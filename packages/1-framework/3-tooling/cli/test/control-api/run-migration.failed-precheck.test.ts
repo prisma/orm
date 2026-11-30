@@ -22,14 +22,14 @@ describe('runMigration, a check that failed before an operation', () => {
     expect((await failureOf(precheckFailed, null))?.failedPrecheck).toEqual({
       operationId: 'column.x',
       description: 'ensure column "x" is missing',
-      planStartsFromMarker: false,
+      planStartsFromSignature: false,
     });
   });
 
   it('says the plan starts from a marker when it has an origin', async () => {
     expect(
       (await failureOf(precheckFailed, { storageHash: APP_HASH }))?.failedPrecheck,
-    ).toMatchObject({ planStartsFromMarker: true });
+    ).toMatchObject({ planStartsFromSignature: true });
   });
 
   it('names the check from the typed fact, whatever the runner wrote in its why', async () => {
@@ -46,7 +46,7 @@ describe('runMigration, a check that failed before an operation', () => {
     ).toEqual({
       operationId: 'column.x',
       description: 'ensure column "x" is missing',
-      planStartsFromMarker: false,
+      planStartsFromSignature: false,
     });
   });
 });

@@ -111,7 +111,7 @@ export const mongoTargetDescriptor: MongoControlTargetDescriptor<MongoTargetCont
           if (expectedDatabasePolicies !== undefined) {
             cachedDeps ??= family.createRunnerDependencies({ driver });
             const checked = await checkDatabasePolicies(
-              cachedDeps.markerOps,
+              cachedDeps.signatureOps,
               expectedDatabasePolicies,
             );
             if (!checked.ok) return notOk(checked.failure);

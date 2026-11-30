@@ -111,7 +111,7 @@ No error or advice offers the flag unless the user gave it in the command being 
 
 The policies are written when the run succeeds, so a failed deploy never leaves a database with a loosened policy and none of the change that needed it. On Postgres, SQLite and MySQL the write is part of the run's transaction. MongoDB has no transaction around a run, so it writes the policies with the application space's marker after the last migration.
 
-Another process may change the policies while a command runs. The runner therefore compares the policies the command checked with those the database records before it applies the first space, while it holds its lock, as it already does for the contract hash. MongoDB has no lock: it compares them before the first space and writes the application space's marker only while the marker still records them. A concurrent change fails the run with `MIGRATION.MARKER_CAS_FAILURE`; it is never overridden.
+Another process may change the policies while a command runs. The runner therefore compares the policies the command checked with those the database records before it applies the first space, while it holds its lock, as it already does for the contract hash. MongoDB has no lock: it compares them before the first space and writes the application space's marker only while the marker still records them. A concurrent change fails the run with `MIGRATION.SIGNATURE_CAS_FAILURE`; it is never overridden.
 
 ## What each command enforces
 

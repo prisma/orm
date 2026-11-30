@@ -3,7 +3,7 @@ import { writeRef } from '@internal/migration-tools/refs';
 import type { Diagnostic } from '@prisma/cli-engine/protocol';
 import { join } from 'pathe';
 import { BIN_COMMANDS, BIN_GROUPS } from '../../../src/orm/cli';
-import { configOfAppMarker } from '../../helpers/database-config';
+import { configOfAppSignature } from '../../helpers/database-config';
 import { createOrmTestCli } from '../../helpers/orm-test-cli';
 import {
   contractJson,
@@ -29,7 +29,7 @@ interface FakeDatabaseScript {
     }
   >;
   readonly ledger?: ReadonlyArray<{ readonly migrationHash: string }>;
-  readonly readMarkersError?: Error;
+  readonly readSignaturesError?: Error;
   /** The database's config, when it is not what the application marker records. */
   readonly config?: DatabaseConfigRecord;
   /** Thrown by the read of the database's config, as a role that may not read it gets. */
@@ -48,9 +48,9 @@ export function fakeDatabase(script: FakeDatabaseScript = {}) {
   const familyInstance = {
     databaseConfigLocation: 'the table prisma.config',
     deserializeContract: (json: unknown) => json,
-    readAllMarkers: async () => {
-      if (script.readMarkersError !== undefined) {
-        throw script.readMarkersError;
+    readAllSignatures: async () => {
+      if (script.readSignaturesError !== undefined) {
+        throw script.readSignaturesError;
       }
       return script.markers ?? new Map();
     },
@@ -59,7 +59,7 @@ export function fakeDatabase(script: FakeDatabaseScript = {}) {
       if (script.readConfigError !== undefined) {
         throw script.readConfigError;
       }
-      return script.config ?? configOfAppMarker(script.markers);
+      return script.config ?? configOfAppSignature(script.markers);
     },
     readLedger: async () => script.ledger ?? [],
   };
@@ -140,7 +140,7 @@ export async function projectWithTwoMigrations(): Promise<
   return { ...project, baseMigrationHash: base.migrationHash };
 }
 
-export function markersAt(storageHash: string) {
+export function signaturesAt(storageHash: string) {
   return new Map([['app', { storageHash, meta: {}, invariants: [] as readonly string[] }]]);
 }
 
@@ -179,7 +179,7 @@ export function withAllExternalExtension(config: Record<string, unknown>): Recor
   return { ...config, extensions: [allExternalExtension()] };
 }
 
-export function markersWithExternalAtHead(appHash: string) {
+export function signaturesWithExternalAtHead(appHash: string) {
   return new Map([
     ['app', { storageHash: appHash, meta: {}, invariants: [] as readonly string[] }],
     [EXTERNAL_SPACE, { storageHash: HASH_EXTERNAL_HEAD, invariants: [] as readonly string[] }],

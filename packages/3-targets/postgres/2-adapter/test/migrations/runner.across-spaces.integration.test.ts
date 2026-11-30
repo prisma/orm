@@ -177,10 +177,10 @@ describe('PostgresMigrationRunner.execute', { concurrent: false }, () => {
     // No marker rows should exist for either space (the marker
     // table itself may not have been created since the whole
     // transaction rolled back).
-    const markerSchemaExists = await driver!.query<{ exists: boolean }>(
+    const signatureSchemaExists = await driver!.query<{ exists: boolean }>(
       `select exists(select 1 from information_schema.schemata where schema_name = 'prisma') as exists`,
     );
-    if (markerSchemaExists.rows[0]?.exists) {
+    if (signatureSchemaExists.rows[0]?.exists) {
       const markers = await driver!.query<{ space: string }>(
         "select space from prisma.signatures where space <> '_prisma'",
       );
@@ -211,10 +211,10 @@ describe('PostgresMigrationRunner.execute', { concurrent: false }, () => {
 
     expect(result.ok).toBe(true);
 
-    const markerRow = await driver!.query<{ space: string; core_hash: string }>(
+    const signatureRow = await driver!.query<{ space: string; core_hash: string }>(
       "select space, core_hash from prisma.signatures where space <> '_prisma' order by space",
     );
-    expect(markerRow.rows).toEqual([
+    expect(signatureRow.rows).toEqual([
       {
         space: 'ext',
         core_hash: extensionContract.storage.storageHash,

@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { errorConfigFileNotFound, errorContractValidationFailed } from '../src/control';
-import { errorMarkerMissing, errorMarkerRequired, errorMarkerRowCorrupt } from '../src/execution';
+import {
+  errorMarkerRequired,
+  errorSignatureMissing,
+  errorSignatureRowCorrupt,
+} from '../src/execution';
 import { errorMigrationFileMissing } from '../src/migration';
 
 /**
@@ -81,8 +85,8 @@ describe('converted factories carry typed nextActions', () => {
     ]);
   });
 
-  it('errorMarkerMissing', () => {
-    const error = errorMarkerMissing();
+  it('errorSignatureMissing', () => {
+    const error = errorSignatureMissing();
 
     expect(error.fix).toBe('Run `{bin} db sign --db <url>` to sign the database');
     expect(error.nextActions).toEqual([
@@ -90,11 +94,11 @@ describe('converted factories carry typed nextActions', () => {
     ]);
   });
 
-  it('errorMarkerRowCorrupt offers no next action, so its fix is the advice shown', () => {
-    const error = errorMarkerRowCorrupt({
+  it('errorSignatureRowCorrupt offers no next action, so its fix is the advice shown', () => {
+    const error = errorSignatureRowCorrupt({
       why: 'core_hash must be a string',
       space: 'app',
-      markerLocation: 'prisma_contract.marker',
+      signatureLocation: 'prisma_contract.marker',
     });
 
     expect(error.nextActions).toBeUndefined();

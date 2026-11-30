@@ -171,7 +171,7 @@ describe('PostgresMigrationRunner database policies', { concurrent: false }, () 
     const result = await run([{ plan: selfEdgePlan(['inv-a']), migrationEdges: [] }]);
 
     result.assertOk();
-    const marker = await familyInstance.readMarker({ driver, space: APP_SPACE_ID });
+    const marker = await familyInstance.readSignature({ driver, space: APP_SPACE_ID });
     expect({ invariants: marker?.invariants, policies: await recordedPolicies() }).toEqual({
       invariants: ['inv-a'],
       policies: MIGRATE_ONLY,
@@ -294,7 +294,7 @@ describe('PostgresMigrationRunner database policies', { concurrent: false }, () 
     );
 
     expect(result.assertNotOk()).toMatchObject({
-      code: 'MIGRATION.MARKER_CAS_FAILURE',
+      code: 'MIGRATION.SIGNATURE_CAS_FAILURE',
       why: "The database's policies changed after this run checked them: change moved from migrate, reconcile to migrate; dataProtection.dataLoss moved from data-loss-with-consent to data-loss-forbidden; dataProtection.accessWidening moved from access-widening-with-consent to access-widening-forbidden. Run the command again to check them anew. The failed apply changed nothing.",
       meta: {
         reason: 'databasePolicies',
@@ -302,7 +302,7 @@ describe('PostgresMigrationRunner database policies', { concurrent: false }, () 
         foundDatabasePolicies: MIGRATE_ONLY,
       },
     });
-    const marker = await familyInstance.readMarker({ driver, space: APP_SPACE_ID });
+    const marker = await familyInstance.readSignature({ driver, space: APP_SPACE_ID });
     expect({
       started,
       invariants: marker?.invariants,
@@ -382,7 +382,7 @@ describe('PostgresMigrationRunner database policies', { concurrent: false }, () 
     });
 
     expect(result.assertNotOk()).toMatchObject({
-      code: 'MIGRATION.MARKER_CAS_FAILURE',
+      code: 'MIGRATION.SIGNATURE_CAS_FAILURE',
       meta: { reason: 'databasePolicies', foundDatabasePolicies: MIGRATE_ONLY },
     });
   });

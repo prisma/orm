@@ -107,7 +107,7 @@ export function assertHashIsGraphNode(hash: string, graph: MigrationGraph): asse
 
 **Plan-time enforcement** lives in `resolveFromForPlan` (`cli/src/utils/plan-resolution.ts`). After resolving `from` to a hash and materialising its contract (from a paired snapshot or a bundle `end-contract`), a non-empty graph triggers `assertFromIsGraphNode`. Failure maps to `MIGRATION.HASH_NOT_IN_GRAPH` with reachable ref names — the "forgot-the-flag" diagnostic when the `db` ref points past the graph tip.
 
-**Apply-time enforcement** is complementary: `migrate` reads the live marker before DDL and refuses with `MIGRATION.MARKER_MISMATCH` when the marker hash is not a graph node — catching drift the planner cannot see offline.
+**Apply-time enforcement** is complementary: `migrate` reads the live marker before DDL and refuses with `MIGRATION.SIGNATURE_MISMATCH` when the marker hash is not a graph node — catching drift the planner cannot see offline.
 
 **The one well-defined exception — auto-baseline emission:** when the migration graph is **empty** and `from` resolves to a **non-null** hash with an available paired snapshot (typical: default `db` ref after `db update`), `migration plan` emits **two** bundles instead of refusing:
 
@@ -118,7 +118,7 @@ By the time downstream checks run, the baseline bundle has materialised the `fro
 
 `ref set` enforces the same invariant: the hash being set must be a graph node; the command synthesises the paired snapshot from the matching bundle's `end-contract` files.
 
-**Sibling invariant for `migrate --to`:** Target reachability is separate from the universal `from`-membership rule above. `migrate --to <ref-or-hash>` requires a path from the live marker to the target in the on-disk graph; path resolution refuses with `MIGRATION.PATH_UNREACHABLE` when none exists. At apply time, the live DB marker is the implicit `from` of the apply — it must be a graph node, checked before the runner executes DDL (`MIGRATION.MARKER_MISMATCH`). During the runner's graph walk, `MIGRATION.MARKER_NOT_IN_HISTORY` fires when the marker is not on the path being traversed — a complementary check at a different layer, not a restatement of the plan-time `from` invariant.
+**Sibling invariant for `migrate --to`:** Target reachability is separate from the universal `from`-membership rule above. `migrate --to <ref-or-hash>` requires a path from the live marker to the target in the on-disk graph; path resolution refuses with `MIGRATION.PATH_UNREACHABLE` when none exists. At apply time, the live DB marker is the implicit `from` of the apply — it must be a graph node, checked before the runner executes DDL (`MIGRATION.SIGNATURE_MISMATCH`). During the runner's graph walk, `MIGRATION.SIGNATURE_NOT_IN_HISTORY` fires when the marker is not on the path being traversed — a complementary check at a different layer, not a restatement of the plan-time `from` invariant.
 
 ### (3) Asymmetric ref-advancement
 
@@ -160,7 +160,7 @@ export function computeRefAdvancementName(options: {
 - **Dev → ship transition trap closed.** Empty graph + non-null `db` ref + paired snapshot → auto-baseline two-bundle output; `migrate` finds a path `null → H_B → H_C` and applies the delta while the baseline is idempotently satisfied.
 - **Plans can be applied by construction** for the dev → ship loop: every emitted `from` either was already a graph node or is introduced by the baseline bundle in the same plan invocation.
 - **Offline planner preserved.** No `migration plan` code path opens a database connection to read the marker; drift signal comes from on-disk refs + snapshots + graph membership.
-- **Discoverable recovery.** Plan-time `MIGRATION.HASH_NOT_IN_GRAPH` and `MIGRATION.SNAPSHOT_MISSING`, apply-time `MIGRATION.MARKER_MISMATCH`, and improved `MIGRATION.PATH_UNREACHABLE` payloads name both hashes and suggest concrete next commands (`migration plan --from <reachable>`, `ref set db <marker-hash>`, `db update --advance-ref <name>`).
+- **Discoverable recovery.** Plan-time `MIGRATION.HASH_NOT_IN_GRAPH` and `MIGRATION.SNAPSHOT_MISSING`, apply-time `MIGRATION.SIGNATURE_MISMATCH`, and improved `MIGRATION.PATH_UNREACHABLE` payloads name both hashes and suggest concrete next commands (`migration plan --from <reachable>`, `ref set db <marker-hash>`, `db update --advance-ref <name>`).
 - **Uniform ref namespace.** Framework and user refs share one shape; `db` is not special-cased in storage, only in default advancement rules for dev commands.
 
 ### Negative
@@ -206,7 +206,7 @@ export function computeRefAdvancementName(options: {
 | ADR | Relationship |
 |---|---|
 | [197 — Migration packages snapshot their own contract](ADR%20197%20-%20Migration%20packages%20snapshot%20their%20own%20contract.md) | Paired ref snapshots apply the same snapshot-copy pattern at the ref layer. |
-| [198 — Runner decoupled from driver via visitor SPIs](ADR%20198%20-%20Runner%20decoupled%20from%20driver%20via%20visitor%20SPIs.md) | Apply-time marker-vs-graph drift check (`MIGRATION.MARKER_MISMATCH`) lives in the CLI before the runner executes DDL — not in the runner package. |
+| [198 — Runner decoupled from driver via visitor SPIs](ADR%20198%20-%20Runner%20decoupled%20from%20driver%20via%20visitor%20SPIs.md) | Apply-time marker-vs-graph drift check (`MIGRATION.SIGNATURE_MISMATCH`) lives in the CLI before the runner executes DDL — not in the runner package. |
 | [199 — Storage-only migration identity](ADR%20199%20-%20Storage-only%20migration%20identity.md) | Graph-node identity is by `storageHash` appearing in bundle `from`/`to` bookends; ref pointers store the same hash vocabulary. |
 | [169 — On-disk migration persistence](ADR%20169%20-%20On-disk%20migration%20persistence.md) | Ref file layout and version-control expectations. |
 | [039 — Migration graph path resolution & integrity](ADR%20039%20-%20Migration%20graph%20path%20resolution%20&%20integrity.md) | Pathfinding and `MIGRATION.PATH_UNREACHABLE`; improved CLI `fix` text is additive. |

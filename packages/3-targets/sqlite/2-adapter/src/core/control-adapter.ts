@@ -1,9 +1,12 @@
 import type {
   ColumnDefault,
-  ContractMarkerRecord,
+  ContractSignatureRecord,
   LedgerEntryRecord,
 } from '@internal/contract/types';
-import { parseMarkerRowSafely, withMarkerReadErrorHandling } from '@internal/errors/execution';
+import {
+  parseSignatureRowSafely,
+  withSignatureReadErrorHandling,
+} from '@internal/errors/execution';
 import {
   type ContractColumn,
   checkSqlDefaultText,
@@ -15,7 +18,7 @@ import {
   resolveIntrospectedColumnType,
   type SqlControlAdapter,
 } from '@internal/family-sql/control-adapter';
-import { parseContractMarkerRow } from '@internal/family-sql/verify';
+import { parseContractSignatureRow } from '@internal/family-sql/verify';
 import {
   type CodecLookupWithDescriptors,
   codecForRef,
@@ -26,9 +29,9 @@ import {
   DATABASE_POLICIES_META_KEY,
   type DatabaseConfigRecord,
   type DatabasePolicies,
-  type MarkerDestination,
-  type MarkerInsert,
   type SchemaNodeRef,
+  type SignatureDestination,
+  type SignatureInsert,
   storedDatabasePolicies,
 } from '@internal/framework-components/control';
 import { ledgerOriginFromStored } from '@internal/migration-tools/ledger-origin';
@@ -45,7 +48,7 @@ import type {
   LiteralColumnDefault,
   LoweredStatement,
   LowererContext,
-  MarkerReadResult,
+  SignatureReadResult,
   SqlExecuteRequest,
 } from '@internal/sql-relational-core/ast';
 import {
@@ -66,7 +69,7 @@ import { RelationalSchemaNodeKind, SqlSchemaIR, SqlTableIR } from '@internal/sql
 import { type SqliteCodecRegistry, sqliteNowExpressionFor } from '@internal/target-sqlite/codecs';
 import {
   buildControlTableBootstrapQueries,
-  buildSignMarkerBootstrapQueries,
+  buildSignBootstrapQueries,
 } from '@internal/target-sqlite/contract-free';
 import type { SqliteCreateTable, SqliteDdlNode } from '@internal/target-sqlite/ddl';
 import { readSqliteDefault } from '@internal/target-sqlite/default-normalizer';
@@ -79,7 +82,7 @@ import { renderLoweredSql } from './adapter';
 import { encodeControlQueryParams } from './control-codecs';
 import { coerceLedgerAppliedAt, operationCountFromStored } from './ledger-decode';
 import {
-  decodeSqliteMarkerRow,
+  decodeSqliteSignatureRow,
   execute,
   ledger,
   ledgerReadShape,
@@ -87,7 +90,7 @@ import {
   mergeInvariants,
   NOW,
   sqliteCatalog,
-} from './marker-ledger';
+} from './signature-ledger';
 import type { SqliteContract } from './types';
 
 const SQLITE_MARKER_TABLE = '_prisma_marker';
@@ -145,7 +148,7 @@ type FkAccumulator = {
   onUpdate: string;
 };
 
-function errorNoApplicationMarker(): InvariantError {
+function errorNoApplicationSignature(): InvariantError {
   return new InvariantError(
     "The database's policies are recorded in the application space's marker, and this database has none to record them in.",
   );
@@ -154,7 +157,7 @@ function errorNoApplicationMarker(): InvariantError {
 export class SqliteControlAdapter implements SqlControlAdapter<'sqlite'> {
   readonly familyId = 'sql' as const;
   readonly targetId = 'sqlite' as const;
-  readonly markerLocation = SQLITE_MARKER_TABLE;
+  readonly signatureLocation = SQLITE_MARKER_TABLE;
   readonly databaseConfigLocation = `the application space's marker in ${SQLITE_MARKER_TABLE}`;
 
   private readonly codecRegistry: SqliteCodecRegistry;
@@ -170,8 +173,8 @@ export class SqliteControlAdapter implements SqlControlAdapter<'sqlite'> {
     return buildControlTableBootstrapQueries();
   }
 
-  bootstrapSignMarkerQueries(): readonly DdlNode[] {
-    return buildSignMarkerBootstrapQueries();
+  bootstrapSignQueries(): readonly DdlNode[] {
+    return buildSignBootstrapQueries();
   }
 
   /**
@@ -239,45 +242,51 @@ export class SqliteControlAdapter implements SqlControlAdapter<'sqlite'> {
    * first so a fresh database (no marker table) returns `null` instead of a
    * "no such table" error.
    */
-  async readMarker(
+  async readSignature(
     driver: SqlControlDriverInstance<'sqlite'>,
     space: string,
-  ): Promise<ContractMarkerRecord | null> {
-    const result = await this.readMarkerDiscriminated(driver, space);
+  ): Promise<ContractSignatureRecord | null> {
+    const result = await this.readSignatureDiscriminated(driver, space);
     return result.kind === 'present' ? result.record : null;
   }
 
-  async readMarkerDiscriminated(
+  async readSignatureDiscriminated(
     driver: SqlControlDriverInstance<'sqlite'>,
     space: string,
-  ): Promise<MarkerReadResult> {
-    const markerContext = { space, markerLocation: SQLITE_MARKER_TABLE };
-    return withMarkerReadErrorHandling(() => this.readMarkerResult(driver, space), markerContext);
+  ): Promise<SignatureReadResult> {
+    const signatureContext = { space, signatureLocation: SQLITE_MARKER_TABLE };
+    return withSignatureReadErrorHandling(
+      () => this.readSignatureResult(driver, space),
+      signatureContext,
+    );
   }
 
   /** SQLite records the database's policies in the application space's marker, under `meta.policies`, so its config is read from that marker. */
   async readDatabaseConfig(
     driver: SqlControlDriverInstance<'sqlite'>,
   ): Promise<DatabaseConfigRecord> {
-    const marker = await this.readMarker(driver, APP_SPACE_ID);
+    const marker = await this.readSignature(driver, APP_SPACE_ID);
     return { policies: marker?.meta[DATABASE_POLICIES_META_KEY] };
   }
 
   /**
    * Reads every row from `_prisma_marker` and returns them keyed by
-   * `space`. Mirrors the existence probe in {@link readMarker}: a
+   * `space`. Mirrors the existence probe in {@link readSignature}: a
    * fresh database without the marker table returns an empty map.
    */
-  async readAllMarkers(
+  async readAllSignatures(
     driver: SqlControlDriverInstance<'sqlite'>,
-  ): Promise<ReadonlyMap<string, ContractMarkerRecord>> {
-    const markerContext = { space: APP_SPACE_ID, markerLocation: SQLITE_MARKER_TABLE };
-    return withMarkerReadErrorHandling(() => this.readAllMarkersResult(driver), markerContext);
+  ): Promise<ReadonlyMap<string, ContractSignatureRecord>> {
+    const signatureContext = { space: APP_SPACE_ID, signatureLocation: SQLITE_MARKER_TABLE };
+    return withSignatureReadErrorHandling(
+      () => this.readAllSignaturesResult(driver),
+      signatureContext,
+    );
   }
 
-  private async readAllMarkersResult(
+  private async readAllSignaturesResult(
     driver: SqlControlDriverInstance<'sqlite'>,
-  ): Promise<ReadonlyMap<string, ContractMarkerRecord>> {
+  ): Promise<ReadonlyMap<string, ContractSignatureRecord>> {
     const lower = (query: AnyQueryAst) => this.lower(query, { contract: undefined });
     const probe = sqliteCatalog
       .select(sqliteCatalog.name)
@@ -307,14 +316,18 @@ export class SqliteControlAdapter implements SqlControlAdapter<'sqlite'> {
       'Driver returns rows shaped by SELECT'
     >(rawRows);
 
-    const out = new Map<string, ContractMarkerRecord>();
+    const out = new Map<string, ContractSignatureRecord>();
     for (const row of rows) {
       out.set(
         row.space,
-        parseMarkerRowSafely(row, (raw) => parseContractMarkerRow(decodeSqliteMarkerRow(raw)), {
-          space: row.space,
-          markerLocation: SQLITE_MARKER_TABLE,
-        }),
+        parseSignatureRowSafely(
+          row,
+          (raw) => parseContractSignatureRow(decodeSqliteSignatureRow(raw)),
+          {
+            space: row.space,
+            signatureLocation: SQLITE_MARKER_TABLE,
+          },
+        ),
       );
     }
     return out;
@@ -329,8 +342,11 @@ export class SqliteControlAdapter implements SqlControlAdapter<'sqlite'> {
     driver: SqlControlDriverInstance<'sqlite'>,
     space?: string,
   ): Promise<readonly LedgerEntryRecord[]> {
-    const ledgerContext = { space: space ?? '*', markerLocation: SQLITE_LEDGER_TABLE };
-    return withMarkerReadErrorHandling(() => this.readLedgerResult(driver, space), ledgerContext);
+    const ledgerContext = { space: space ?? '*', signatureLocation: SQLITE_LEDGER_TABLE };
+    return withSignatureReadErrorHandling(
+      () => this.readLedgerResult(driver, space),
+      ledgerContext,
+    );
   }
 
   private async readLedgerResult(
@@ -376,12 +392,12 @@ export class SqliteControlAdapter implements SqlControlAdapter<'sqlite'> {
   /**
    * Stamps the initial marker row for `space` via the shared contract-free DML
    * builder, lowered through {@link lower} and executed on the driver. See the
-   * `SqlControlAdapter.initMarker` contract.
+   * `SqlControlAdapter.initSignature` contract.
    */
-  async insertMarker(
+  async insertSignature(
     driver: SqlControlDriverInstance<'sqlite'>,
     space: string,
-    destination: MarkerInsert,
+    destination: SignatureInsert,
   ): Promise<void> {
     await execute(
       (query) => this.lower(query, { contract: undefined }),
@@ -402,10 +418,10 @@ export class SqliteControlAdapter implements SqlControlAdapter<'sqlite'> {
     );
   }
 
-  async initMarker(
+  async initSignature(
     driver: SqlControlDriverInstance<'sqlite'>,
     space: string,
-    destination: MarkerDestination,
+    destination: SignatureDestination,
   ): Promise<void> {
     const meta = await this.metaWithPolicies(driver, space, destination.databasePolicies);
     await execute(
@@ -440,18 +456,18 @@ export class SqliteControlAdapter implements SqlControlAdapter<'sqlite'> {
 
   /**
    * Compare-and-swap advance of the marker row for `space`. See the
-   * `SqlControlAdapter.updateMarker` contract.
+   * `SqlControlAdapter.updateSignature` contract.
    */
-  async updateMarker(
+  async updateSignature(
     driver: SqlControlDriverInstance<'sqlite'>,
     space: string,
     expectedFrom: string,
-    destination: MarkerDestination,
+    destination: SignatureDestination,
   ): Promise<boolean> {
     const currentInvariants =
       destination.invariants === undefined
         ? []
-        : ((await this.readMarker(driver, space))?.invariants ?? []);
+        : ((await this.readSignature(driver, space))?.invariants ?? []);
     const mergedInvariants =
       destination.invariants === undefined
         ? undefined
@@ -480,8 +496,8 @@ export class SqliteControlAdapter implements SqlControlAdapter<'sqlite'> {
     driver: SqlControlDriverInstance<'sqlite'>,
     policies: DatabasePolicies,
   ): Promise<void> {
-    const current = await this.readMarker(driver, APP_SPACE_ID);
-    if (current === null) throw errorNoApplicationMarker();
+    const current = await this.readSignature(driver, APP_SPACE_ID);
+    if (current === null) throw errorNoApplicationSignature();
     const rows = await execute(
       (query) => this.lower(query, { contract: undefined }),
       driver,
@@ -494,7 +510,7 @@ export class SqliteControlAdapter implements SqlControlAdapter<'sqlite'> {
         .returning(marker.space)
         .build(),
     );
-    if (rows.length === 0) throw errorNoApplicationMarker();
+    if (rows.length === 0) throw errorNoApplicationSignature();
   }
 
   private async metaWithPolicies(
@@ -503,7 +519,7 @@ export class SqliteControlAdapter implements SqlControlAdapter<'sqlite'> {
     policies: DatabasePolicies | undefined,
   ): Promise<Record<string, unknown> | undefined> {
     if (policies === undefined) return undefined;
-    const current = await this.readMarker(driver, space);
+    const current = await this.readSignature(driver, space);
     return {
       ...(current?.meta ?? {}),
       [DATABASE_POLICIES_META_KEY]: storedDatabasePolicies(policies),
@@ -532,7 +548,7 @@ export class SqliteControlAdapter implements SqlControlAdapter<'sqlite'> {
     return result;
   }
 
-  async lockMarker(_driver: SqlControlDriverInstance<'sqlite'>): Promise<void> {}
+  async lockSignature(_driver: SqlControlDriverInstance<'sqlite'>): Promise<void> {}
 
   /**
    * Appends a ledger entry for `space`. See the `SqlControlAdapter.writeLedgerEntry` contract.
@@ -565,7 +581,7 @@ export class SqliteControlAdapter implements SqlControlAdapter<'sqlite'> {
     );
   }
 
-  private async readMarkerResult(driver: SqlControlDriverInstance<'sqlite'>, space: string) {
+  private async readSignatureResult(driver: SqlControlDriverInstance<'sqlite'>, space: string) {
     const lower = (query: AnyQueryAst) => this.lower(query, { contract: undefined });
     const probe = sqliteCatalog
       .select(sqliteCatalog.name)
@@ -592,7 +608,7 @@ export class SqliteControlAdapter implements SqlControlAdapter<'sqlite'> {
     if (!row) return { kind: 'absent' as const };
     return {
       kind: 'present' as const,
-      record: parseContractMarkerRow(decodeSqliteMarkerRow(row)),
+      record: parseContractSignatureRow(decodeSqliteSignatureRow(row)),
     };
   }
 

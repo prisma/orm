@@ -91,22 +91,22 @@ export type {
 export type {
   EmitContractResult,
   IntrospectSchemaResult,
-  MarkerHashes,
   OperationContext,
+  SignatureHashes,
   SpaceDatabasePoliciesConflict,
-  SpaceMarkerConflict,
-  SpaceMarkerHashConflict,
   SpaceSignature,
+  SpaceSignatureConflict,
+  SpaceSignatureHashConflict,
   SpaceSigned,
   SpaceToSign,
   VerifyDatabaseResult,
   VerifyDatabaseSchemaResult,
 } from '../control/control-operation-results';
 export {
-  sameMarkerHashes,
+  sameSignatureHashes,
   VERIFY_CODE_HASH_MISMATCH,
-  VERIFY_CODE_MARKER_MISSING,
   VERIFY_CODE_SCHEMA_FAILURE,
+  VERIFY_CODE_SIGNATURE_MISSING,
   VERIFY_CODE_TARGET_MISMATCH,
 } from '../control/control-operation-results';
 export type {
@@ -180,7 +180,6 @@ export {
   storedDatabasePolicies,
   withDeclaredDatabasePolicies,
 } from '../control/database-policies';
-export type { MarkerDestination, MarkerInsert } from '../control/marker-destination';
 export type {
   AppliedMigrationStatement,
   EnumValueCoordinate,
@@ -252,6 +251,7 @@ export type {
   SchemaVerifyOptions,
   SchemaVerifyResult,
 } from '../control/schema-verifier';
+export type { SignatureDestination, SignatureInsert } from '../control/signature-destination';
 export type {
   VerificationStatus,
   VerifierIssueCategory,

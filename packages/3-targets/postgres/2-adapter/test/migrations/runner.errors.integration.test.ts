@@ -2,7 +2,7 @@ import { INIT_ADDITIVE_POLICY } from '@internal/family-sql/control';
 import { APP_SPACE_ID } from '@internal/framework-components/control';
 import type { PostgresPlanTargetDetails } from '@internal/target-postgres/planner-target-details';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { expectNoMarkerOrLedgerWrites } from '../utils/dbAssertions';
+import { expectNoSignatureOrLedgerWrites } from '../utils/dbAssertions';
 import {
   contract,
   createDriver,
@@ -89,7 +89,7 @@ describe('PostgresMigrationRunner - Error Scenarios', { concurrent: false }, () 
         found: true,
       });
 
-      await expectNoMarkerOrLedgerWrites(driver!);
+      await expectNoSignatureOrLedgerWrites(driver!);
     });
   });
 
@@ -120,7 +120,7 @@ describe('PostgresMigrationRunner - Error Scenarios', { concurrent: false }, () 
       expect(failure.code).toBe('MIGRATION.PRECHECK_FAILED');
       expect(failure.message).toMatch(/precheck/i);
 
-      await expectNoMarkerOrLedgerWrites(driver!);
+      await expectNoSignatureOrLedgerWrites(driver!);
     });
   });
 
@@ -130,7 +130,7 @@ describe('PostgresMigrationRunner - Error Scenarios', { concurrent: false }, () 
     }, async () => {
       await createPrismaTables(driver!);
 
-      await familyInstance.initMarker({
+      await familyInstance.initSignature({
         driver: driver!,
         space: APP_SPACE_ID,
         destination: {
@@ -170,14 +170,14 @@ describe('PostgresMigrationRunner - Error Scenarios', { concurrent: false }, () 
 
       expect(result.ok).toBe(false);
       const failure = result.assertNotOk();
-      expect(failure.code).toBe('MIGRATION.MARKER_ORIGIN_MISMATCH');
+      expect(failure.code).toBe('MIGRATION.SIGNATURE_ORIGIN_MISMATCH');
       expect(failure.message).toMatch(/does not match plan origin/i);
 
-      const markerRow = await driver!.query<{ core_hash: string; profile_hash: string }>(
+      const signatureRow = await driver!.query<{ core_hash: string; profile_hash: string }>(
         'select core_hash, profile_hash from prisma.signatures where space = $1',
         ['app'],
       );
-      expect(markerRow.rows[0]).toMatchObject({
+      expect(signatureRow.rows[0]).toMatchObject({
         core_hash: 'other-contract',
         profile_hash: 'other-profile',
       });
@@ -251,7 +251,7 @@ describe('PostgresMigrationRunner - Error Scenarios', { concurrent: false }, () 
       const failure = result.assertNotOk();
       expect(failure.code).toBe('MIGRATION.SCHEMA_VERIFY_FAILED');
 
-      await expectNoMarkerOrLedgerWrites(driver!);
+      await expectNoSignatureOrLedgerWrites(driver!);
 
       // Verify table was rolled back
       const tableRow = await driver!.query<{ exists: boolean }>(
@@ -332,7 +332,7 @@ describe('PostgresMigrationRunner - Error Scenarios', { concurrent: false }, () 
       expect(tableRow.rows[0]?.exists).toBe(false);
 
       // Verify no marker/ledger writes
-      await expectNoMarkerOrLedgerWrites(driver!);
+      await expectNoSignatureOrLedgerWrites(driver!);
     });
   });
 
@@ -402,7 +402,7 @@ describe('PostgresMigrationRunner - Error Scenarios', { concurrent: false }, () 
       // Normalized error metadata should include sqlState
       expect(failure.meta?.['sqlState']).toBe('42704'); // undefined_object
 
-      await expectNoMarkerOrLedgerWrites(driver!);
+      await expectNoSignatureOrLedgerWrites(driver!);
 
       // Verify table was not created (rolled back)
       const tableRow = await driver!.query<{ exists: boolean }>(

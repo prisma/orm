@@ -697,9 +697,9 @@ describe("applying the Postgres target's _prisma contract space", { concurrent: 
   it('adds the missing tables to a database a release candidate only signed', {
     timeout: testTimeout,
   }, async () => {
-    const [createSchema, createMarker] = releaseCandidatePrismaTables;
-    const [insertMarker] = releaseCandidateRows;
-    for (const statement of [createSchema, createMarker, insertMarker]) {
+    const [createSchema, createSignature] = releaseCandidatePrismaTables;
+    const [insertSignature] = releaseCandidateRows;
+    for (const statement of [createSchema, createSignature, insertSignature]) {
       await driver.query(statement!);
     }
 

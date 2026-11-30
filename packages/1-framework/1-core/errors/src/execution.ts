@@ -14,8 +14,8 @@ import { CliStructuredError } from './control';
 /**
  * Contract marker not found in database.
  */
-export function errorMarkerMissing(options?: { readonly why?: string }): CliStructuredError {
-  return new CliStructuredError('CONTRACT.MARKER_MISSING', 'Database not signed', {
+export function errorSignatureMissing(options?: { readonly why?: string }): CliStructuredError {
+  return new CliStructuredError('CONTRACT.SIGNATURE_MISSING', 'Database not signed', {
     why: options?.why ?? 'No database signature (marker) found',
     fix: 'Run `{bin} db sign --db <url>` to sign the database',
     nextActions: [
@@ -32,7 +32,7 @@ export function errorHashMismatch(options?: {
   readonly expected?: string;
   readonly actual?: string;
 }): CliStructuredError {
-  return new CliStructuredError('CONTRACT.MARKER_MISMATCH', 'Hash mismatch', {
+  return new CliStructuredError('CONTRACT.SIGNATURE_MISMATCH', 'Hash mismatch', {
     why: options?.why ?? 'Contract hash does not match database marker',
     fix: 'Migrate database or re-sign if intentional',
     ...(options?.expected !== undefined || options?.actual !== undefined
@@ -68,18 +68,18 @@ export function errorTargetMismatch(
 /**
  * Marker row exists but column values fail schema validation. It carries no next action: the `db sign` that writes a fresh marker fails the same way until the row is deleted, so the fix, which says to do both, is the advice.
  */
-export function errorMarkerRowCorrupt(options: {
+export function errorSignatureRowCorrupt(options: {
   readonly why: string;
   readonly space: string;
-  readonly markerLocation: string;
+  readonly signatureLocation: string;
   readonly cause?: unknown;
 }): CliStructuredError {
   return new CliStructuredError(
-    'CONTRACT.MARKER_ROW_CORRUPT',
+    'CONTRACT.SIGNATURE_ROW_CORRUPT',
     'Marker row is corrupt or incompatible',
     {
       why: options.why,
-      fix: `The ${options.markerLocation} row for space "${options.space}" contains invalid data. Where the database's change policy permits reconcile, delete the row, then run \`{bin} db sign --db <url>\` to write a fresh marker; where it does not, report the row to whoever owns the database.`,
+      fix: `The ${options.signatureLocation} row for space "${options.space}" contains invalid data. Where the database's change policy permits reconcile, delete the row, then run \`{bin} db sign --db <url>\` to write a fresh marker; where it does not, report the row to whoever owns the database.`,
       meta: { space: options.space },
       ...ifDefined('cause', options.cause),
     },
@@ -133,18 +133,18 @@ export function errorDatabasePoliciesReadFailed(options: {
 /**
  * Driver-level failure while reading the contract marker table.
  */
-export function errorMarkerReadFailed(options: {
+export function errorSignatureReadFailed(options: {
   readonly why: string;
   readonly space: string;
-  readonly markerLocation: string;
+  readonly signatureLocation: string;
   readonly cause?: unknown;
 }): CliStructuredError {
   return new CliStructuredError(
-    'CONTRACT.MARKER_READ_FAILED',
+    'CONTRACT.SIGNATURE_READ_FAILED',
     'Database error while reading contract marker',
     {
       why: options.why,
-      fix: `Could not read marker at ${options.markerLocation} for space "${options.space}". Verify read permissions, connectivity, and locks, then retry.`,
+      fix: `Could not read marker at ${options.signatureLocation} for space "${options.space}". Verify read permissions, connectivity, and locks, then retry.`,
       meta: { space: options.space },
       ...ifDefined('cause', options.cause),
     },
@@ -155,54 +155,54 @@ function isDriverError(err: unknown): boolean {
   return isStructuredError(err) && err.code.startsWith('DRIVER.');
 }
 
-function isMarkerRowCorruptError(err: unknown): err is StructuredError {
-  return isStructuredError(err) && err.code === 'CONTRACT.MARKER_ROW_CORRUPT';
+function isSignatureRowCorruptError(err: unknown): err is StructuredError {
+  return isStructuredError(err) && err.code === 'CONTRACT.SIGNATURE_ROW_CORRUPT';
 }
 
-export function rethrowMarkerReadError(
+export function rethrowSignatureReadError(
   err: unknown,
-  context: { readonly space: string; readonly markerLocation: string },
+  context: { readonly space: string; readonly signatureLocation: string },
 ): never {
   if (CliStructuredError.is(err) || isDriverError(err)) {
     throw err;
   }
-  if (isMarkerRowCorruptError(err)) {
-    throw errorMarkerRowCorrupt({
+  if (isSignatureRowCorruptError(err)) {
+    throw errorSignatureRowCorrupt({
       why: err.message,
       space: context.space,
-      markerLocation: context.markerLocation,
+      signatureLocation: context.signatureLocation,
       cause: err,
     });
   }
   const message = err instanceof Error ? err.message : String(err);
-  throw errorMarkerReadFailed({
+  throw errorSignatureReadFailed({
     why: message,
     space: context.space,
-    markerLocation: context.markerLocation,
+    signatureLocation: context.signatureLocation,
     cause: err,
   });
 }
 
-export async function withMarkerReadErrorHandling<T>(
+export async function withSignatureReadErrorHandling<T>(
   operation: () => Promise<T>,
-  context: { readonly space: string; readonly markerLocation: string },
+  context: { readonly space: string; readonly signatureLocation: string },
 ): Promise<T> {
   try {
     return await operation();
   } catch (err) {
-    rethrowMarkerReadError(err, context);
+    rethrowSignatureReadError(err, context);
   }
 }
 
-export function parseMarkerRowSafely<T>(
+export function parseSignatureRowSafely<T>(
   row: unknown,
   parse: (value: unknown) => T,
-  context: { readonly space: string; readonly markerLocation: string },
+  context: { readonly space: string; readonly signatureLocation: string },
 ): T {
   try {
     return parse(row);
   } catch (err) {
-    rethrowMarkerReadError(err, context);
+    rethrowSignatureReadError(err, context);
   }
 }
 

@@ -136,7 +136,7 @@ withTempDir(({ createTempDir }) => {
           {
             exitCode: verifyBefore.exitCode,
             mismatch: `${verifyBefore.stdout}${verifyBefore.stderr}`.includes(
-              'CONTRACT.MARKER_MISMATCH',
+              'CONTRACT.SIGNATURE_MISMATCH',
             ),
           },
           `U1.05: db verify before migrating: ${verifyBefore.stdout}${verifyBefore.stderr}`,

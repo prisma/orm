@@ -16,7 +16,7 @@ import {
 
 afterEach(removeOfflineProjects);
 
-function markerWithPolicies(policies: unknown, storageHash: string = HASH_HEAD) {
+function signatureWithPolicies(policies: unknown, storageHash: string = HASH_HEAD) {
   return new Map([
     [
       'app',
@@ -47,7 +47,7 @@ async function statusAgainst(args: {
     policies: { change: ['migrate'], dataProtection: { dataLoss: 'data-loss-forbidden' } },
   });
   const db = fakeDatabase({
-    markers: markerWithPolicies(args.policies),
+    markers: signatureWithPolicies(args.policies),
     ledger: [{ migrationHash: project.migrationHash }],
     ...(args.readConfigError === undefined ? {} : { readConfigError: args.readConfigError }),
   });
@@ -191,7 +191,7 @@ describe('migration status --to <ref>, the ref declares policies', () => {
 describe('migration status on a marker outside the migration graph', () => {
   async function offGraphStatus(policies: unknown) {
     const project = await projectWithOneMigration();
-    const db = fakeDatabase({ markers: markerWithPolicies(policies, HASH_UNKNOWN) });
+    const db = fakeDatabase({ markers: signatureWithPolicies(policies, HASH_UNKNOWN) });
     return harness(driverConfig(project, db)).run(['migration', 'status', '--json'], {
       cwd: project.dir,
     });
@@ -204,20 +204,20 @@ describe('migration status on a marker outside the migration graph', () => {
 
     expect(run.presented?.diagnostics).toMatchObject([
       {
-        code: 'MIGRATION.MARKER_NOT_IN_HISTORY',
+        code: 'MIGRATION.SIGNATURE_NOT_IN_HISTORY',
         meta: { space: 'app', change: ['migrate'] },
         nextActions: [{ kind: 'user-choice', label: advice }],
       },
     ]);
     expect(run.presented?.data).toMatchObject({
-      diagnostics: [{ code: 'MIGRATION.MARKER_NOT_IN_HISTORY', hints: [advice] }],
+      diagnostics: [{ code: 'MIGRATION.SIGNATURE_NOT_IN_HISTORY', hints: [advice] }],
     });
   });
 
   it("follows the change policy the database's config records, whatever the markers record", async () => {
     const project = await projectWithOneMigration();
     const db = fakeDatabase({
-      markers: markerWithPolicies(undefined, HASH_UNKNOWN),
+      markers: signatureWithPolicies(undefined, HASH_UNKNOWN),
       config: { policies: { change: ['migrate'] } },
     });
 
@@ -226,7 +226,7 @@ describe('migration status on a marker outside the migration graph', () => {
     });
 
     expect(run.presented?.diagnostics).toMatchObject([
-      { code: 'MIGRATION.MARKER_NOT_IN_HISTORY', meta: { space: 'app', change: ['migrate'] } },
+      { code: 'MIGRATION.SIGNATURE_NOT_IN_HISTORY', meta: { space: 'app', change: ['migrate'] } },
     ]);
   });
 
@@ -235,7 +235,7 @@ describe('migration status on a marker outside the migration graph', () => {
 
     expect(run.presented?.diagnostics).toMatchObject([
       {
-        code: 'MIGRATION.MARKER_NOT_IN_HISTORY',
+        code: 'MIGRATION.SIGNATURE_NOT_IN_HISTORY',
         nextActions: [{ command: 'prisma-test db sign' }, { command: 'prisma-test db update' }],
       },
     ]);
@@ -257,14 +257,14 @@ describe('migration status on a marker outside the migration graph', () => {
           },
         ],
       },
-      { code: 'MIGRATION.MARKER_NOT_IN_HISTORY', severity: 'warn', nextActions: [] },
+      { code: 'MIGRATION.SIGNATURE_NOT_IN_HISTORY', severity: 'warn', nextActions: [] },
     ]);
     expect(run.presented?.data).toMatchObject({
       summary: `Database marker ${HASH_UNKNOWN.slice(0, 12)} is not in the on-disk migration graph`,
       diagnostics: [
         { code: 'CONTRACT.DATABASE_POLICIES_CORRUPT' },
         {
-          code: 'MIGRATION.MARKER_NOT_IN_HISTORY',
+          code: 'MIGRATION.SIGNATURE_NOT_IN_HISTORY',
           hints: [
             "The database's change policy cannot be read, so the way back onto the graph cannot be chosen: have whoever owns the database make its policies readable first",
           ],

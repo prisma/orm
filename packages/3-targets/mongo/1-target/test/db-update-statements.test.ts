@@ -1,7 +1,7 @@
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { executeDbUpdate } from '@internal/cli/control-api';
-import type { Contract, ContractMarkerRecord } from '@internal/contract/types';
+import type { Contract, ContractSignatureRecord } from '@internal/contract/types';
 import type {
   ControlAdapterInstance,
   ControlDriverInstance,
@@ -50,7 +50,7 @@ function contractWithModel(storageHash: string, model: string): Contract {
 const origin = contractWithModel(ORIGIN_HASH, 'Profile');
 const destination = contractWithModel(DESTINATION_HASH, 'User');
 
-const marker: ContractMarkerRecord = {
+const marker: ContractSignatureRecord = {
   storageHash: ORIGIN_HASH,
   profileHash: '',
   contractJson: null,
@@ -63,7 +63,7 @@ const marker: ContractMarkerRecord = {
 
 const family = {
   familyId: 'mongo',
-  readAllMarkers: async () => new Map([['app', marker]]),
+  readAllSignatures: async () => new Map([['app', marker]]),
   readDatabaseConfig: async () => ({ policies: undefined }),
   databaseConfigLocation: "the application space's marker in _prisma_migrations",
   introspect: async () =>
@@ -163,7 +163,7 @@ describe('db update with statements on MongoDB', () => {
       adapter: {} as unknown as ControlAdapterInstance<'mongo', 'mongo'>,
       familyInstance: {
         ...family,
-        readAllMarkers: async () =>
+        readAllSignatures: async () =>
           new Map([['app', { ...marker, storageHash: from.storage.storageHash }]]),
         introspect: async () =>
           new MongoSchemaIR([schemaCollection('users', { required: ['email', 'name'] })], {
@@ -238,7 +238,7 @@ describe('db update with statements on MongoDB', () => {
         adapter: {} as unknown as ControlAdapterInstance<'mongo', 'mongo'>,
         familyInstance: {
           ...family,
-          readAllMarkers: async () =>
+          readAllSignatures: async () =>
             new Map([['app', { ...marker, storageHash: from.storage.storageHash }]]),
           introspect: async () =>
             new MongoSchemaIR(

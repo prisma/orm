@@ -30,8 +30,8 @@ import type {
   AnyQueryAst,
   ContractCodecRegistry,
   LoweredStatement,
-  MarkerReadResult,
   PreparedExecuteRequest,
+  SignatureReadResult,
   SqlCodecCallContext,
   SqlConnection,
   SqlDriver,
@@ -834,7 +834,7 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
     const endOperation = this.beginOperation(this.driver, options);
     let connection: SqlConnection;
     try {
-      await this.ensureMarkerChecked();
+      await this.ensureSignatureChecked();
       connection = await this.driver.acquireConnection();
     } finally {
       endOperation();
@@ -877,10 +877,10 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
     this.familyAdapter.validatePlan(exec, this.contract);
     this._pendingTelemetry = null;
     this._telemetryCache = null;
-    await this.ensureMarkerChecked();
+    await this.ensureSignatureChecked();
   }
 
-  private ensureMarkerChecked(): Promise<void> {
+  private ensureSignatureChecked(): Promise<void> {
     this.verifyMarkerPromise ??= this.verifyMarker().catch((error: unknown) => {
       this.verifyMarkerPromise = null;
       throw error;
@@ -1612,24 +1612,24 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
     const expectedProfileHash = this.contract.profileHash ?? null;
     const expected = { storageHash: expectedStorageHash, profileHash: expectedProfileHash };
 
-    let readResult: MarkerReadResult;
+    let readResult: SignatureReadResult;
     try {
-      readResult = await this.familyAdapter.markerReader.readMarker(this.driver);
+      readResult = await this.familyAdapter.signatureReader.readSignature(this.driver);
     } catch (error) {
       const unreachable = unreachableDatabaseError(error);
       if (unreachable !== undefined) {
         throw unreachable;
       }
-      const corrupt = isStructuredError(error) && error.code === 'CONTRACT.MARKER_ROW_CORRUPT';
+      const corrupt = isStructuredError(error) && error.code === 'CONTRACT.SIGNATURE_ROW_CORRUPT';
       this.sqlCtx.log.warn({
-        code: corrupt ? 'CONTRACT.MARKER_ROW_CORRUPT' : 'CONTRACT.MARKER_READ_FAILED',
-        scope: 'marker-verification',
+        code: corrupt ? 'CONTRACT.SIGNATURE_ROW_CORRUPT' : 'CONTRACT.SIGNATURE_READ_FAILED',
+        scope: 'signature-verification',
         expected,
         actual: null,
         message: corrupt
           ? 'Contract marker in database could not be decoded'
           : 'Contract marker could not be read from database',
-        error: describeMarkerReadError(error),
+        error: describeSignatureReadError(error),
       });
       return;
     }
@@ -1637,7 +1637,7 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
     if (readResult.kind === 'earlier-release') {
       this.sqlCtx.log.warn({
         code: 'CONTRACT.PRISMA_SPACE_BEHIND',
-        scope: 'marker-verification',
+        scope: 'signature-verification',
         expected,
         actual: null,
         message:
@@ -1648,8 +1648,8 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
 
     if (readResult.kind !== 'present') {
       this.sqlCtx.log.warn({
-        code: 'CONTRACT.MARKER_MISSING',
-        scope: 'marker-verification',
+        code: 'CONTRACT.SIGNATURE_MISSING',
+        scope: 'signature-verification',
         expected,
         actual: null,
         message: 'Contract marker not found in database',
@@ -1664,8 +1664,8 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
 
     if (!storageHashMatch || !profileHashMatch) {
       this.sqlCtx.log.warn({
-        code: 'CONTRACT.MARKER_MISMATCH',
-        scope: 'marker-verification',
+        code: 'CONTRACT.SIGNATURE_MISMATCH',
+        scope: 'signature-verification',
         expected,
         actual: { storageHash: marker.storageHash, profileHash: marker.profileHash ?? null },
         message: 'Contract marker hash does not match runtime contract',
@@ -1730,14 +1730,16 @@ function isConnectionFailure(error: unknown): error is Error {
   );
 }
 
-/** The driver's error when the marker read failed because the database could not be reached, unwrapped from the `CONTRACT.MARKER_READ_FAILED` the marker readers wrap a `SqlConnectionError` in. */
+/** The driver's error when the marker read failed because the database could not be reached, unwrapped from the `CONTRACT.SIGNATURE_READ_FAILED` the marker readers wrap a `SqlConnectionError` in. */
 function unreachableDatabaseError(error: unknown): Error | undefined {
   const driverError =
-    isStructuredError(error) && error.code === 'CONTRACT.MARKER_READ_FAILED' ? error.cause : error;
+    isStructuredError(error) && error.code === 'CONTRACT.SIGNATURE_READ_FAILED'
+      ? error.cause
+      : error;
   return isConnectionFailure(driverError) ? driverError : undefined;
 }
 
-function describeMarkerReadError(error: unknown): {
+function describeSignatureReadError(error: unknown): {
   readonly message: string;
   readonly code?: string;
   readonly why?: string;

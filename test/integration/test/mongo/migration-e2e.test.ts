@@ -268,7 +268,10 @@ describe('MongoDB migration E2E', { timeout: timeouts.spinUpMongoMemoryServer },
           frameworkComponents: [],
         });
 
-        const marker = await controlAdapter.readMarker(new MongoControlDriver(db, client), 'app');
+        const marker = await controlAdapter.readSignature(
+          new MongoControlDriver(db, client),
+          'app',
+        );
         expect(marker).not.toBeNull();
         expect(marker!.storageHash).toBe(indexedContract.storage.storageHash);
       } finally {
@@ -410,7 +413,10 @@ describe('MongoDB migration E2E', { timeout: timeouts.spinUpMongoMemoryServer },
         expect(emailIndex).toBeUndefined();
 
         // Verify marker updated
-        const marker = await controlAdapter.readMarker(new MongoControlDriver(db, client), 'app');
+        const marker = await controlAdapter.readSignature(
+          new MongoControlDriver(db, client),
+          'app',
+        );
         expect(marker!.storageHash).toBe(emptyContract.storage.storageHash);
 
         // Verify second ledger entry with correct target hash

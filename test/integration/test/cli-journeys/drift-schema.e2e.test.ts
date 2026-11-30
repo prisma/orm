@@ -3,7 +3,7 @@
  *
  * M — Manual DDL with unchanged marker: after initialization, a DBA drops a
  *     column via manual DDL. db verify catches that the live schema no longer
- *     matches the contract. db verify --marker-only still performs marker-only
+ *     matches the contract. db verify --signature-only still performs signature-only
  *     verification and therefore passes if the marker row is unchanged.
  *     Recovery via db update succeeds when the planner can use a temporary
  *     default to re-add a dropped NOT NULL column on a non-empty table.
@@ -40,7 +40,7 @@ withTempDir(({ createTempDir }) => {
     const db = useDevDatabase();
 
     it(
-      'init → insert row → manual DDL drop → verify fails → verify --marker-only passes → verify --schema-only fails → update recovers',
+      'init → insert row → manual DDL drop → verify fails → verify --signature-only passes → verify --schema-only fails → update recovers',
       async () => {
         const ctx: JourneyContext = setupJourney({
           connectionString: db.connectionString,
@@ -65,9 +65,9 @@ withTempDir(({ createTempDir }) => {
           'CONTRACT.SCHEMA_VERIFICATION_FAILED',
         );
 
-        // M.02: db verify --marker-only (passes — marker hash still matches)
-        const markerOnlyVerify = await runDbVerify(ctx, ['--marker-only']);
-        expect(markerOnlyVerify.exitCode, 'M.02: db verify --marker-only').toBe(0);
+        // M.02: db verify --signature-only (passes — marker hash still matches)
+        const signatureOnlyVerify = await runDbVerify(ctx, ['--signature-only']);
+        expect(signatureOnlyVerify.exitCode, 'M.02: db verify --signature-only').toBe(0);
 
         // M.03: db verify --schema-only (fails — missing email column)
         const schemaVerify = await runDbVerify(ctx, ['--schema-only']);

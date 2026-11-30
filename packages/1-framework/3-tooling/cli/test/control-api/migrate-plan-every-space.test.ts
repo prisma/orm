@@ -83,7 +83,7 @@ const pgvector = space({
 });
 const supabase = space({ spaceId: 'supabase', packages: [], head: EXT_HEAD, control: 'external' });
 
-function markerAt(storageHash: string) {
+function signatureAt(storageHash: string) {
   return { storageHash, invariants: [] };
 }
 
@@ -108,13 +108,13 @@ function planned(args: {
   });
 }
 
-function planApp(liveMarker: string, targetHash = APP_B, onSpace = app) {
+function planApp(liveSignature: string, targetHash = APP_B, onSpace = app) {
   return planSpacePath({
     space: onSpace,
     aggregate: { targetId: 'postgres', app: onSpace },
     targetHash,
     refInvariants: undefined,
-    liveMarker: markerAt(liveMarker),
+    liveSignature: signatureAt(liveSignature),
     storageNameOf: (operation) => operation.id,
     accessChangesOf: () => [],
   });
@@ -123,9 +123,9 @@ function planApp(liveMarker: string, targetHash = APP_B, onSpace = app) {
 describe('planSpacePath with a marker outside the graph', () => {
   it('reports a marker that is not a graph node', () => {
     expect(planApp(APP_DELETED)).toEqual({
-      kind: 'marker-outside-graph',
+      kind: 'signature-outside-graph',
       spaceId: 'app',
-      markerHash: APP_DELETED,
+      signatureHash: APP_DELETED,
       targetHash: APP_B,
     });
   });
@@ -134,18 +134,18 @@ describe('planSpacePath with a marker outside the graph', () => {
     const withoutMigrations = space({ spaceId: 'app', packages: [], head: APP_B });
 
     expect(planApp(APP_DELETED, APP_B, withoutMigrations)).toEqual({
-      kind: 'marker-outside-graph',
+      kind: 'signature-outside-graph',
       spaceId: 'app',
-      markerHash: APP_DELETED,
+      signatureHash: APP_DELETED,
       targetHash: APP_B,
     });
   });
 
   it('reports a marker outside the graph even when it is the target', () => {
     expect(planApp(APP_DELETED, APP_DELETED)).toEqual({
-      kind: 'marker-outside-graph',
+      kind: 'signature-outside-graph',
       spaceId: 'app',
-      markerHash: APP_DELETED,
+      signatureHash: APP_DELETED,
       targetHash: APP_DELETED,
     });
   });
@@ -166,8 +166,8 @@ describe('planEverySpace', () => {
     const result = await planned({
       extensions: [supabase],
       markers: new Map([
-        ['app', markerAt(APP_B)],
-        ['supabase', markerAt(EXT_OLD)],
+        ['app', signatureAt(APP_B)],
+        ['supabase', signatureAt(EXT_OLD)],
       ]),
       readLedger,
     });
@@ -180,15 +180,15 @@ describe('planEverySpace', () => {
     const result = await planned({
       extensions: [pgvector],
       markers: new Map([
-        ['app', markerAt(APP_B)],
-        ['pgvector', markerAt(EXT_DELETED)],
+        ['app', signatureAt(APP_B)],
+        ['pgvector', signatureAt(EXT_DELETED)],
       ]),
       appTargetHash: APP_ELSEWHERE,
     });
 
     expect(result.ok ? undefined : result.failure.toEnvelope()).toMatchObject({
-      code: 'MIGRATION.MARKER_MISMATCH',
-      meta: { spaceId: 'pgvector', markerHash: EXT_DELETED, targetHash: EXT_HEAD },
+      code: 'MIGRATION.SIGNATURE_MISMATCH',
+      meta: { spaceId: 'pgvector', signatureHash: EXT_DELETED, targetHash: EXT_HEAD },
     });
   });
 
@@ -196,14 +196,14 @@ describe('planEverySpace', () => {
     const result = await planned({
       extensions: [pgvector],
       markers: new Map([
-        ['app', markerAt(APP_DELETED)],
-        ['pgvector', markerAt(EXT_DELETED)],
+        ['app', signatureAt(APP_DELETED)],
+        ['pgvector', signatureAt(EXT_DELETED)],
       ]),
     });
 
     expect(result.ok ? undefined : result.failure.toEnvelope().meta).toEqual({
       spaceId: 'app',
-      markerHash: APP_DELETED,
+      signatureHash: APP_DELETED,
       targetHash: APP_B,
       change: ['migrate', 'reconcile'],
       missingMigrations: [],
@@ -225,14 +225,14 @@ describe('planEverySpace', () => {
 
     const result = await planned({
       extensions: [],
-      markers: new Map([['app', markerAt(APP_DELETED)]]),
+      markers: new Map([['app', signatureAt(APP_DELETED)]]),
       readLedger,
     });
 
     expect(readLedger).toHaveBeenCalledWith('app');
     expect(result.ok ? undefined : result.failure.toEnvelope().meta).toEqual({
       spaceId: 'app',
-      markerHash: APP_DELETED,
+      signatureHash: APP_DELETED,
       targetHash: APP_B,
       change: ['migrate', 'reconcile'],
       lastGraphHash: APP_A,
@@ -243,7 +243,7 @@ describe('planEverySpace', () => {
   it('refuses without the history when the ledger cannot be read', async () => {
     const result = await planned({
       extensions: [],
-      markers: new Map([['app', markerAt(APP_DELETED)]]),
+      markers: new Map([['app', signatureAt(APP_DELETED)]]),
       readLedger: async () => {
         throw new Error('permission denied for table _prisma_ledger');
       },
@@ -251,7 +251,7 @@ describe('planEverySpace', () => {
 
     expect(result.ok ? undefined : result.failure.toEnvelope().meta).toEqual({
       spaceId: 'app',
-      markerHash: APP_DELETED,
+      signatureHash: APP_DELETED,
       targetHash: APP_B,
       change: ['migrate', 'reconcile'],
     });
@@ -260,7 +260,7 @@ describe('planEverySpace', () => {
   it('gives the recovery the change policy of the refused space permits', async () => {
     const result = await planEverySpace({
       aggregate: { targetId: 'postgres', app, extensions: [] },
-      markers: new Map([['app', markerAt(APP_DELETED)]]),
+      markers: new Map([['app', signatureAt(APP_DELETED)]]),
       appTarget: { hash: APP_B, invariants: undefined, refName: undefined },
       storageNameOf: (operation) => operation.id,
       accessChangesOf: () => [],

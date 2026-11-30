@@ -23,7 +23,7 @@ import { createTestProjectDir, writeProjectManifest } from '../utils/test-projec
 
 const mocks = {
   connect: vi.fn(),
-  readMarker: vi.fn(),
+  readSignature: vi.fn(),
   dbUpdate: vi.fn(),
   renderContractDts: vi.fn(),
   close: vi.fn(),
@@ -33,7 +33,7 @@ const commands = createBinCommands(
   () =>
     ({
       connect: mocks.connect,
-      readMarker: mocks.readMarker,
+      readSignature: mocks.readSignature,
       dbUpdate: mocks.dbUpdate,
       renderContractDts: mocks.renderContractDts,
       close: mocks.close,
@@ -57,7 +57,7 @@ afterEach(async () => {
 beforeEach(() => {
   mocks.connect.mockReset().mockResolvedValue(undefined);
   mocks.close.mockReset().mockResolvedValue(undefined);
-  mocks.readMarker.mockReset().mockResolvedValue(null);
+  mocks.readSignature.mockReset().mockResolvedValue(null);
   mocks.dbUpdate.mockReset();
   mocks.renderContractDts
     .mockReset()
@@ -506,7 +506,7 @@ describe('db update --to <ref> --backfill', () => {
       hash: HASH_B,
       invariants: [],
     });
-    mocks.readMarker.mockResolvedValue({ storageHash: HASH_C, invariants: [] });
+    mocks.readSignature.mockResolvedValue({ storageHash: HASH_C, invariants: [] });
 
     const run = await harness(cwd).run(
       ['db', 'update', '--to', 'production', '--permit-policy-change', '--backfill', 'User.email'],
@@ -525,7 +525,7 @@ describe('db update --to <ref> --backfill', () => {
       hash: HASH_B,
       invariants: [],
     });
-    mocks.readMarker.mockResolvedValue({ storageHash: HASH_A, invariants: [] });
+    mocks.readSignature.mockResolvedValue({ storageHash: HASH_A, invariants: [] });
 
     const run = await harness(cwd).run(
       ['db', 'update', '--to', 'production', '--permit-policy-change', '--backfill', 'User.email'],

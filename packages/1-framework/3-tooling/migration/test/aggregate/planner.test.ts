@@ -108,7 +108,7 @@ describe('planMigration', () => {
     const result = await planMigration({
       aggregate,
       currentDBState: {
-        markersBySpaceId: new Map(),
+        signaturesBySpaceId: new Map(),
         schemaIntrospection: { tables: {} },
       },
       adapter: STUB_ADAPTER,
@@ -161,7 +161,7 @@ describe('planMigration', () => {
 
     const result = await planMigration({
       aggregate,
-      currentDBState: { markersBySpaceId: new Map(), schemaIntrospection: { tables: {} } },
+      currentDBState: { signaturesBySpaceId: new Map(), schemaIntrospection: { tables: {} } },
       adapter: STUB_ADAPTER,
       migrations: makeStubMigrations(planner),
       frameworkComponents: [],
@@ -204,7 +204,7 @@ describe('planMigration', () => {
 
     const result = await planMigration({
       aggregate,
-      currentDBState: { markersBySpaceId: new Map(), schemaIntrospection: { tables: {} } },
+      currentDBState: { signaturesBySpaceId: new Map(), schemaIntrospection: { tables: {} } },
       adapter: STUB_ADAPTER,
       migrations: makeStubMigrations(planner),
       frameworkComponents: [],
@@ -259,7 +259,7 @@ describe('planMigration', () => {
 
     const result = await planMigration({
       aggregate,
-      currentDBState: { markersBySpaceId: new Map(), schemaIntrospection: { tables: {} } },
+      currentDBState: { signaturesBySpaceId: new Map(), schemaIntrospection: { tables: {} } },
       adapter: STUB_ADAPTER,
       migrations: makeStubMigrations(planner),
       frameworkComponents: [],
@@ -303,7 +303,7 @@ describe('planMigration', () => {
     const result = await planMigration({
       aggregate,
       currentDBState: {
-        markersBySpaceId: new Map(),
+        signaturesBySpaceId: new Map(),
         schemaIntrospection: { tables: {} },
       },
       adapter: STUB_ADAPTER,
@@ -361,7 +361,7 @@ describe('planMigration', () => {
     const result = await planMigration({
       aggregate,
       currentDBState: {
-        markersBySpaceId: new Map(),
+        signaturesBySpaceId: new Map(),
         schemaIntrospection: { tables: {} },
       },
       adapter: STUB_ADAPTER,
@@ -418,7 +418,7 @@ describe('planMigration', () => {
     const result = await planMigration({
       aggregate,
       currentDBState: {
-        markersBySpaceId: new Map(),
+        signaturesBySpaceId: new Map(),
         schemaIntrospection: { tables: {} },
       },
       adapter: STUB_ADAPTER,
@@ -463,7 +463,7 @@ describe('planMigration', () => {
     const result = await planMigration({
       aggregate,
       currentDBState: {
-        markersBySpaceId: new Map(),
+        signaturesBySpaceId: new Map(),
         schemaIntrospection: { tables: {} },
       },
       adapter: STUB_ADAPTER,
@@ -524,7 +524,7 @@ describe('planMigration', () => {
     const result = await planMigration({
       aggregate,
       currentDBState: {
-        markersBySpaceId: new Map(),
+        signaturesBySpaceId: new Map(),
         schemaIntrospection: { tables: {} },
       },
       adapter: STUB_ADAPTER,
@@ -583,7 +583,7 @@ describe('planMigration', () => {
     const result = await planMigration({
       aggregate,
       currentDBState: {
-        markersBySpaceId: new Map(),
+        signaturesBySpaceId: new Map(),
         schemaIntrospection: { tables: {} },
       },
       adapter: STUB_ADAPTER,
@@ -616,7 +616,7 @@ describe('planMigration', () => {
     const result = await planMigration({
       aggregate,
       currentDBState: {
-        markersBySpaceId: new Map(),
+        signaturesBySpaceId: new Map(),
         schemaIntrospection: { tables: {} },
       },
       adapter: STUB_ADAPTER,

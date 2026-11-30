@@ -46,7 +46,7 @@ import {
   CONTRACT_PLACEHOLDER,
   cliCommand,
   dbMigrateRerun,
-  noMarkerText,
+  noSignatureText,
   onlyWhenEmpty,
   planAction,
   printedChoicePlan,
@@ -59,9 +59,9 @@ import {
 
 export {
   errorHashMismatch,
-  errorMarkerMissing,
   errorMarkerRequired,
   errorRuntime,
+  errorSignatureMissing,
   errorTargetMismatch,
 } from '@internal/errors/execution';
 export {
@@ -1160,7 +1160,7 @@ export function planThenApply(
   const applyCommand = cliCommand(invocation, 'db migrate', invocation.rerunArgs ?? to);
   const listCommand = cliCommand(invocation, 'migration list');
   const showCommand = cliCommand(invocation, 'migration show', ['<bundle>']);
-  const adoptFirst = noMarkerText(invocation, plan);
+  const adoptFirst = noSignatureText(invocation, plan);
   const emptyOnly = onlyWhenEmpty(adoptFirst, plan);
   return {
     fix: [

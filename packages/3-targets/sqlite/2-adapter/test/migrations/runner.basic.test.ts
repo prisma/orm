@@ -73,11 +73,11 @@ describe('SqliteMigrationRunner - Basic Execution', { timeout: timeouts.database
     );
     expect(tableRow.rows[0]!.cnt).toBe(1);
 
-    const markerRow = await driver.query<{ core_hash: string; profile_hash: string }>(
+    const signatureRow = await driver.query<{ core_hash: string; profile_hash: string }>(
       'SELECT core_hash, profile_hash FROM _prisma_marker WHERE space = ?',
       ['app'],
     );
-    expect(markerRow.rows[0]).toMatchObject({
+    expect(signatureRow.rows[0]).toMatchObject({
       core_hash: contract.storage.storageHash,
       profile_hash: contract.profileHash,
     });
@@ -156,11 +156,11 @@ describe('SqliteMigrationRunner - Basic Execution', { timeout: timeouts.database
       operationsExecuted: 0,
     });
 
-    const markerCount = await driver.query<{ cnt: number }>(
+    const signatureCount = await driver.query<{ cnt: number }>(
       'SELECT COUNT(*) as cnt FROM _prisma_marker WHERE space = ?',
       ['app'],
     );
-    expect(markerCount.rows[0]!.cnt).toBe(1);
+    expect(signatureCount.rows[0]!.cnt).toBe(1);
 
     const ledgerCount = await driver.query<{ cnt: number }>(
       'SELECT COUNT(*) as cnt FROM _prisma_ledger',

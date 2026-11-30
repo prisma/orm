@@ -55,7 +55,7 @@ describe('planSpacePath — empty-graph spaces', () => {
       aggregate,
       targetHash: HEAD_HASH,
       refInvariants: undefined,
-      liveMarker: null,
+      liveSignature: null,
     });
 
     expect(outcome.kind).toBe('ok');
@@ -74,7 +74,7 @@ describe('planSpacePath — empty-graph spaces', () => {
       aggregate,
       targetHash: HEAD_HASH,
       refInvariants: undefined,
-      liveMarker: {
+      liveSignature: {
         storageHash: '01d0000000000000000000000000000000000000000000000000000000000000',
         invariants: [],
       },
@@ -94,7 +94,7 @@ describe('planSpacePath — empty-graph spaces', () => {
       aggregate,
       targetHash: HEAD_HASH,
       refInvariants: undefined,
-      liveMarker: { storageHash: HEAD_HASH, invariants: [] },
+      liveSignature: { storageHash: HEAD_HASH, invariants: [] },
     });
 
     expect(outcome.kind).toBe('at-head');
@@ -108,7 +108,7 @@ describe('planSpacePath — empty-graph spaces', () => {
       aggregate,
       targetHash: HEAD_HASH,
       refInvariants: undefined,
-      liveMarker: null,
+      liveSignature: null,
     });
 
     expect(outcome.kind).toBe('unsatisfiable');
@@ -127,13 +127,13 @@ describe('planSpacePath — empty-graph spaces', () => {
       aggregate,
       targetHash: HEAD_HASH,
       refInvariants: undefined,
-      liveMarker: null,
+      liveSignature: null,
     });
 
     expect(outcome).toEqual({
       kind: 'never-planned',
       spaceId: 'broken-extension',
-      liveMarker: null,
+      liveSignature: null,
       targetHash: HEAD_HASH,
     });
   });
@@ -146,13 +146,13 @@ describe('planSpacePath — empty-graph spaces', () => {
       aggregate,
       targetHash: HEAD_HASH,
       refInvariants: undefined,
-      liveMarker: null,
+      liveSignature: null,
     });
 
     expect(outcome).toEqual({
       kind: 'never-planned',
       spaceId: 'app',
-      liveMarker: null,
+      liveSignature: null,
       targetHash: HEAD_HASH,
     });
   });
@@ -176,7 +176,7 @@ describe('planSpacePath — empty-graph spaces', () => {
       aggregate,
       targetHash: EMPTY_CONTRACT_HASH,
       refInvariants: undefined,
-      liveMarker: null,
+      liveSignature: null,
     });
 
     expect(outcome.kind).toBe('at-head');

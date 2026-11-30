@@ -766,7 +766,7 @@ describe('db sign when the policies move while it runs', () => {
 
     expect(run.exitCode).toBe(2);
     expect(envelopeOf(run)?.error).toMatchObject({
-      code: 'MIGRATION.MARKER_CAS_FAILURE',
+      code: 'MIGRATION.SIGNATURE_CAS_FAILURE',
       nextActions: [
         {
           kind: 'run-command',

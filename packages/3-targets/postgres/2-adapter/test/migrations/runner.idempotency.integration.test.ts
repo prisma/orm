@@ -119,11 +119,11 @@ describe('PostgresMigrationRunner - Idempotency', { concurrent: false }, () => {
         });
       }
 
-      const markerCount = await driver!.query<{ count: string }>(
+      const signatureCount = await driver!.query<{ count: string }>(
         'select count(*)::text as count from prisma.signatures where space = $1',
         ['app'],
       );
-      expect(markerCount.rows[0]?.count).toBe('1');
+      expect(signatureCount.rows[0]?.count).toBe('1');
 
       const ledgerRow = await driver!.query<{ operations: unknown }>(
         'select operations from prisma.ledger order by id desc limit 1',

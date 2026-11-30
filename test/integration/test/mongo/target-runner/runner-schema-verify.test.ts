@@ -121,7 +121,7 @@ function makeRunner() {
 function synthEdges(plan: MigrationPlan): readonly AggregateMigrationEdgeRef[] {
   return [
     buildFabricatedMigrationEdge({
-      currentMarkerStorageHash: plan.origin?.storageHash,
+      currentSignatureStorageHash: plan.origin?.storageHash,
       destinationStorageHash: plan.destination.storageHash,
       operationCount: plan.operations.length,
     }),
@@ -148,7 +148,7 @@ describe('MongoMigrationRunner schema verification (integration)', () => {
 
     expect(result.ok).toBe(true);
 
-    const marker = await controlAdapter.readMarker(new MongoControlDriver(db, client), 'app');
+    const marker = await controlAdapter.readSignature(new MongoControlDriver(db, client), 'app');
     expect(marker?.storageHash).toBe('dest');
 
     const ledgerEntries = await db
@@ -196,11 +196,11 @@ describe('MongoMigrationRunner schema verification (integration)', () => {
       });
     }
 
-    const markerAfterFailure = await controlAdapter.readMarker(
+    const signatureAfterFailure = await controlAdapter.readSignature(
       new MongoControlDriver(db, client),
       'app',
     );
-    expect(markerAfterFailure).toBeNull();
+    expect(signatureAfterFailure).toBeNull();
 
     const ledgerAfterFailure = await db
       .collection('_prisma_migrations')
@@ -223,11 +223,11 @@ describe('MongoMigrationRunner schema verification (integration)', () => {
       expect(recoveryResult.value.operationsExecuted).toBe(0);
     }
 
-    const markerAfterRecovery = await controlAdapter.readMarker(
+    const signatureAfterRecovery = await controlAdapter.readSignature(
       new MongoControlDriver(db, client),
       'app',
     );
-    expect(markerAfterRecovery?.storageHash).toBe('dest');
+    expect(signatureAfterRecovery?.storageHash).toBe('dest');
 
     const ledgerAfterRecovery = await db
       .collection('_prisma_migrations')
@@ -259,7 +259,7 @@ describe('MongoMigrationRunner schema verification (integration)', () => {
 
     expect(result.ok).toBe(true);
 
-    const marker = await controlAdapter.readMarker(new MongoControlDriver(db, client), 'app');
+    const marker = await controlAdapter.readSignature(new MongoControlDriver(db, client), 'app');
     expect(marker?.storageHash).toBe('dest');
 
     const ledgerEntries = await db

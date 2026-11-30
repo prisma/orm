@@ -52,11 +52,11 @@ describe('reading Prisma tables an earlier release wrote', { concurrent: false }
     beforeEach(createReleaseCandidateTables, testTimeout);
 
     it('refuses to read every marker row', { timeout: testTimeout }, async () => {
-      await expect(familyInstance.readAllMarkers({ driver })).rejects.toEqual(earlierRelease);
+      await expect(familyInstance.readAllSignatures({ driver })).rejects.toEqual(earlierRelease);
     });
 
     it("refuses to read a space's marker row", { timeout: testTimeout }, async () => {
-      await expect(familyInstance.readMarker({ driver, space: APP_SPACE_ID })).rejects.toEqual(
+      await expect(familyInstance.readSignature({ driver, space: APP_SPACE_ID })).rejects.toEqual(
         earlierRelease,
       );
     });
@@ -72,16 +72,16 @@ describe('reading Prisma tables an earlier release wrote', { concurrent: false }
       timeout: testTimeout,
     }, async () => {
       expect({
-        marker: await familyInstance.readMarker({ driver, space: PRISMA_SPACE_ID }),
+        marker: await familyInstance.readSignature({ driver, space: PRISMA_SPACE_ID }),
         ledger: await familyInstance.readLedger({ driver, space: PRISMA_SPACE_ID }),
-        read: await adapter.readMarkerDiscriminated(driver, PRISMA_SPACE_ID),
+        read: await adapter.readSignatureDiscriminated(driver, PRISMA_SPACE_ID),
       }).toEqual({ marker: null, ledger: [], read: { kind: 'no-table' } });
     });
 
     it("tells the runtime's marker check the tables are in an earlier release's form", {
       timeout: testTimeout,
     }, async () => {
-      expect(await adapter.readMarkerDiscriminated(driver, APP_SPACE_ID)).toEqual({
+      expect(await adapter.readSignatureDiscriminated(driver, APP_SPACE_ID)).toEqual({
         kind: 'earlier-release',
       });
     });
@@ -89,10 +89,10 @@ describe('reading Prisma tables an earlier release wrote', { concurrent: false }
 
   it('reads an empty database as having no rows', { timeout: testTimeout }, async () => {
     expect({
-      markers: await familyInstance.readAllMarkers({ driver }),
-      marker: await familyInstance.readMarker({ driver, space: APP_SPACE_ID }),
+      markers: await familyInstance.readAllSignatures({ driver }),
+      marker: await familyInstance.readSignature({ driver, space: APP_SPACE_ID }),
       ledger: await familyInstance.readLedger({ driver }),
-      read: await adapter.readMarkerDiscriminated(driver, APP_SPACE_ID),
+      read: await adapter.readSignatureDiscriminated(driver, APP_SPACE_ID),
     }).toEqual({ markers: new Map(), marker: null, ledger: [], read: { kind: 'no-table' } });
   });
 });

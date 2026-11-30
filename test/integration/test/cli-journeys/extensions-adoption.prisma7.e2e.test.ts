@@ -85,7 +85,7 @@ async function installedExtensions(connectionString: string): Promise<readonly s
   });
 }
 
-async function markerInvariants(
+async function signatureInvariants(
   connectionString: string,
 ): Promise<Record<string, readonly string[]>> {
   return withClient(connectionString, async (client) => {
@@ -106,7 +106,7 @@ async function appliedMigrations(connectionString: string, spaceId: string): Pro
   });
 }
 
-async function pgvectorMarkerHash(connectionString: string): Promise<string | undefined> {
+async function pgvectorSignatureHash(connectionString: string): Promise<string | undefined> {
   return withClient(connectionString, async (client) => {
     const result = await client.query(
       "SELECT core_hash FROM prisma.signatures WHERE space = 'pgvector'",
@@ -153,8 +153,8 @@ withTempDir(({ createTempDir }) => {
 
         const sign = await runDbSign(ctx);
         expect(sign.exitCode, `db sign\n${output(sign)}`).toBe(0);
-        expect(await markerInvariants(db.connectionString)).toEqual({ app: [], pgvector: [] });
-        expect(await pgvectorMarkerHash(db.connectionString)).toBe(pinned.head);
+        expect(await signatureInvariants(db.connectionString)).toEqual({ app: [], pgvector: [] });
+        expect(await pgvectorSignatureHash(db.connectionString)).toBe(pinned.head);
 
         const verify = await runDbVerify(ctx, ['--strict']);
         expect(verify.exitCode, `db verify --strict\n${output(verify)}`).toBe(0);
@@ -170,8 +170,8 @@ withTempDir(({ createTempDir }) => {
           expect(await appliedMigrations(connectionString, 'pgvector')).toEqual([
             pinned.freshInstall,
           ]);
-          expect(await markerInvariants(connectionString)).toEqual({ app: [], pgvector: [] });
-          expect(await pgvectorMarkerHash(connectionString)).toBe(pinned.head);
+          expect(await signatureInvariants(connectionString)).toEqual({ app: [], pgvector: [] });
+          expect(await pgvectorSignatureHash(connectionString)).toBe(pinned.head);
           const verifyFresh = await runDbVerify(ctx, ['--strict', '--db', connectionString]);
           expect(verifyFresh.exitCode, `db verify --strict\n${output(verifyFresh)}`).toBe(0);
         });

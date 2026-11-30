@@ -1,5 +1,5 @@
 import type { ContractSpace } from '@internal/framework-components/control';
-import type { ContractMarkerRecordLike } from './aggregate/marker-types';
+import type { ContractSignatureRecordLike } from './aggregate/signature-types';
 import { reconstructGraph } from './migration-graph';
 
 /**
@@ -17,17 +17,17 @@ export type InstalledSpacePosition =
   | {
       readonly kind: 'unreachable';
       readonly reason: 'laterMajor' | 'unknownContract';
-      readonly markerHash: string;
+      readonly signatureHash: string;
     };
 
 export interface ClassifyInstalledSpaceRowInputs {
   readonly contractSpace: ContractSpace;
-  readonly row: ContractMarkerRecordLike | null;
+  readonly row: ContractSignatureRecordLike | null;
   /** The space's ledger rows. Consulted only when {@link classificationNeedsLedger} says so; pass `[]` otherwise. */
   readonly ledger: readonly { readonly to: string }[];
 }
 
-function recordsHead(contractSpace: ContractSpace, row: ContractMarkerRecordLike): boolean {
+function recordsHead(contractSpace: ContractSpace, row: ContractSignatureRecordLike): boolean {
   const { headRef } = contractSpace;
   return (
     row.storageHash === headRef.hash &&
@@ -37,14 +37,14 @@ function recordsHead(contractSpace: ContractSpace, row: ContractMarkerRecordLike
 
 function reachedByInstalledMigrations(
   contractSpace: ContractSpace,
-  row: ContractMarkerRecordLike,
+  row: ContractSignatureRecordLike,
 ): boolean {
   return reconstructGraph(contractSpace.migrations).nodes.has(row.storageHash);
 }
 
 function recordsUnknownInvariant(
   contractSpace: ContractSpace,
-  row: ContractMarkerRecordLike,
+  row: ContractSignatureRecordLike,
 ): boolean {
   const providedInvariants = new Set(
     contractSpace.migrations.flatMap((pkg) => pkg.metadata.providedInvariants),
@@ -55,7 +55,7 @@ function recordsUnknownInvariant(
 /** Whether {@link classifyInstalledSpaceRow} needs the space's ledger for this row: only a row at a contract the installed migrations never reach, with no invariant they do not provide, does. */
 export function classificationNeedsLedger(
   contractSpace: ContractSpace,
-  row: ContractMarkerRecordLike | null,
+  row: ContractSignatureRecordLike | null,
 ): boolean {
   return (
     row !== null &&
@@ -71,10 +71,10 @@ export function classifyInstalledSpaceRow(
   const { contractSpace, row, ledger } = inputs;
   if (row === null) return { kind: 'behind' };
   if (recordsUnknownInvariant(contractSpace, row)) {
-    return { kind: 'unreachable', reason: 'laterMajor', markerHash: row.storageHash };
+    return { kind: 'unreachable', reason: 'laterMajor', signatureHash: row.storageHash };
   }
   if (recordsHead(contractSpace, row)) return { kind: 'atHead' };
   if (reachedByInstalledMigrations(contractSpace, row)) return { kind: 'behind' };
   if (ledger.some((entry) => entry.to === contractSpace.headRef.hash)) return { kind: 'ahead' };
-  return { kind: 'unreachable', reason: 'unknownContract', markerHash: row.storageHash };
+  return { kind: 'unreachable', reason: 'unknownContract', signatureHash: row.storageHash };
 }

@@ -103,7 +103,7 @@ withTempDir(({ createTempDir }) => {
      * marker — the user needs to run `migrate` to bring the DB
      * up to date.
      */
-    describe('fresh DB, migrations exist — MIGRATION.NO_MARKER', () => {
+    describe('fresh DB, migrations exist — MIGRATION.NO_SIGNATURE', () => {
       const db = useDevDatabase();
 
       it(
@@ -328,7 +328,7 @@ withTempDir(({ createTempDir }) => {
           expect(status.exitCode).toBe(0);
           expect(out).toContain('@contract @db (db)');
           expect(out).toContain('is not in the on-disk migration graph');
-          expect(out).toContain('MIGRATION.MARKER_NOT_IN_HISTORY');
+          expect(out).toContain('MIGRATION.SIGNATURE_NOT_IN_HISTORY');
           expect(out).not.toContain('Up to date');
         },
         timeouts.spinUpPpgDev,

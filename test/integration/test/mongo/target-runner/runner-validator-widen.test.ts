@@ -46,7 +46,7 @@ afterAll(async () => {
 function synthEdges(plan: MigrationPlan): readonly AggregateMigrationEdgeRef[] {
   return [
     buildFabricatedMigrationEdge({
-      currentMarkerStorageHash: plan.origin?.storageHash,
+      currentSignatureStorageHash: plan.origin?.storageHash,
       destinationStorageHash: plan.destination.storageHash,
       operationCount: plan.operations.length,
     }),
@@ -136,7 +136,7 @@ describe('MongoMigrationRunner - validator widen', () => {
       validationAction: 'error',
     });
 
-    await controlAdapter.initMarker(new MongoControlDriver(db, client), 'app', {
+    await controlAdapter.initSignature(new MongoControlDriver(db, client), 'app', {
       storageHash: 'origin',
       profileHash: 'p1',
     });
@@ -203,7 +203,7 @@ describe('MongoMigrationRunner - validator widen', () => {
     expect(liveProperties).toHaveProperty('avatarUrl');
 
     // Marker must have advanced to the destination hash.
-    const marker = await controlAdapter.readMarker(new MongoControlDriver(db, client), 'app');
+    const marker = await controlAdapter.readSignature(new MongoControlDriver(db, client), 'app');
     expect(marker?.storageHash).toBe('dest');
   });
 
@@ -257,7 +257,7 @@ describe('MongoMigrationRunner - validator widen', () => {
       validationAction: 'error',
     });
 
-    await controlAdapter.initMarker(new MongoControlDriver(db, client), 'app', {
+    await controlAdapter.initSignature(new MongoControlDriver(db, client), 'app', {
       storageHash: 'origin',
       profileHash: 'p1',
     });
@@ -325,7 +325,7 @@ describe('MongoMigrationRunner - validator widen', () => {
 
     // The apply still succeeds: live schema already satisfies the contract, so verify
     // passes and the marker advances to the destination hash.
-    const marker = await controlAdapter.readMarker(new MongoControlDriver(db, client), 'app');
+    const marker = await controlAdapter.readSignature(new MongoControlDriver(db, client), 'app');
     expect(marker?.storageHash).toBe('dest');
   });
 });

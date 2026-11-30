@@ -9,8 +9,8 @@ import {
 import { SqlStorage } from '@internal/sql-contract/types';
 import type {
   Codec,
-  MarkerReadResult,
   PreparedStatementHandle,
+  SignatureReadResult,
   SqlDriver,
   SqlExecuteRequest,
   SqlQueryable,
@@ -201,9 +201,9 @@ export function createRecordingDriver(
   return driver;
 }
 
-type ReadMarker = (queryable: SqlQueryable) => Promise<MarkerReadResult>;
+type ReadSignature = (queryable: SqlQueryable) => Promise<SignatureReadResult>;
 
-function createStubAdapter(readMarker: ReadMarker = async () => ({ kind: 'absent' })) {
+function createStubAdapter(readSignature: ReadSignature = async () => ({ kind: 'absent' })) {
   const codec: Codec<string> = {
     id: 'pg/int4@1',
     toWire: (v: number) => v,
@@ -219,7 +219,7 @@ function createStubAdapter(readMarker: ReadMarker = async () => ({ kind: 'absent
       id: 'test-profile',
       target: 'postgres',
       capabilities: {},
-      readMarker,
+      readSignature,
     },
     lower(ast: Parameters<SqlRuntimeAdapterInstance<'postgres'>['lower']>[0]) {
       const params = [...new Set(ast.collectParamRefs())].map((ref) =>
@@ -273,9 +273,9 @@ export function createTestSetup<
   middleware?: readonly SqlMiddleware[];
   affectedRows?: number;
   driver?: Driver;
-  readMarker?: ReadMarker;
+  readSignature?: ReadSignature;
 }) {
-  const adapter = createStubAdapter(options?.readMarker);
+  const adapter = createStubAdapter(options?.readSignature);
   const driver = options?.driver ?? createRecordingDriver(undefined, options?.affectedRows);
   const targetDescriptor = createTestTargetDescriptor();
   const adapterDescriptor = createTestAdapterDescriptor(adapter);
@@ -304,7 +304,7 @@ export function createTestSetup<
     context,
     adapter: stackInstance.adapter,
     driver: driver as unknown as SqlDriver,
-    verifyMarker: options?.readMarker === undefined ? false : 'onFirstUse',
+    verifyMarker: options?.readSignature === undefined ? false : 'onFirstUse',
     middleware: options?.middleware ?? [],
     closeRefusal: undefined,
   };

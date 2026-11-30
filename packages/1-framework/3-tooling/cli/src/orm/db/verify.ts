@@ -2,7 +2,7 @@ import { ormConfigSection } from '@internal/config-loader';
 import type { VerifyDatabaseResult } from '@internal/framework-components/control';
 import {
   VERIFY_CODE_HASH_MISMATCH,
-  VERIFY_CODE_MARKER_MISSING,
+  VERIFY_CODE_SIGNATURE_MISSING,
   VERIFY_CODE_TARGET_MISMATCH,
 } from '@internal/framework-components/control';
 import { ifDefined } from '@internal/utils/defined';
@@ -15,8 +15,8 @@ import type { DbVerifyMode } from '../../control-api/types';
 import {
   ActionableCliError,
   errorHashMismatch,
-  errorMarkerMissing,
   errorRuntime,
+  errorSignatureMissing,
   errorTargetMismatch,
 } from '../../utils/cli-errors';
 import {
@@ -74,23 +74,23 @@ function errorInvalidVerifyMode(options: {
 }
 
 function resolveMode(flags: {
-  readonly markerOnly: boolean;
+  readonly signatureOnly: boolean;
   readonly schemaOnly: boolean;
   readonly strict: boolean;
 }): Result<DbVerifyMode, CliStructuredError> {
-  if (flags.markerOnly && flags.schemaOnly) {
+  if (flags.signatureOnly && flags.schemaOnly) {
     return notOk(
       errorInvalidVerifyMode({
-        why: '`--marker-only` and `--schema-only` cannot be used together',
+        why: '`--signature-only` and `--schema-only` cannot be used together',
         choose:
-          'Choose one mode: omit both to check the marker and schema, use `--marker-only` to check only the marker, or use `--schema-only` to check only the live schema.',
+          'Choose one mode: omit both to check the marker and schema, use `--signature-only` to check only the marker, or use `--schema-only` to check only the live schema.',
       }),
     );
   }
-  if (flags.markerOnly && flags.strict) {
+  if (flags.signatureOnly && flags.strict) {
     return notOk(
       errorInvalidVerifyMode({
-        why: '`--strict` requires schema verification, but `--marker-only` skips it',
+        why: '`--strict` requires schema verification, but `--signature-only` skips it',
         choose:
           'Remove `--strict`, or use `db verify` / `db verify --schema-only` when you want to check the live schema in strict mode.',
       }),
@@ -99,11 +99,11 @@ function resolveMode(flags: {
   if (flags.schemaOnly) {
     return ok('schema-only');
   }
-  return ok(flags.markerOnly ? 'marker-only' : 'full');
+  return ok(flags.signatureOnly ? 'signature-only' : 'full');
 }
 
 function modeLabel(mode: DbVerifyMode, strict: boolean): string {
-  if (mode === 'marker-only') {
+  if (mode === 'signature-only') {
     return 'marker only';
   }
   const strictness = strict ? 'strict' : 'tolerant';
@@ -115,19 +115,19 @@ function modeLabel(mode: DbVerifyMode, strict: boolean): string {
 function commandLine(mode: DbVerifyMode, strict: boolean): string {
   return [
     'db verify',
-    ...(mode === 'marker-only' ? ['--marker-only'] : []),
+    ...(mode === 'signature-only' ? ['--signature-only'] : []),
     ...(mode === 'schema-only' ? ['--schema-only'] : []),
     ...(strict ? ['--strict'] : []),
   ].join(' ');
 }
 
 /** The marker verdict as a finding, keeping the code the commander raised. */
-function markerFindingDiagnostic(
+function signatureFindingDiagnostic(
   result: VerifyDatabaseResult,
   invocation: CliInvocation,
 ): Diagnostic {
   const { ok: _ok, ...diagnostic } = normalizeError(
-    markerFindingError(result, invocation),
+    signatureFindingError(result, invocation),
   ).toEnvelope();
   return diagnostic;
 }
@@ -137,14 +137,14 @@ function markerFindingDiagnostic(
  * run, keeping the `MIGRATION.CONTRACT_SPACE_VIOLATION` envelope it was
  * raised with.
  */
-function markerDriftDiagnostic(drift: unknown): Diagnostic {
+function signatureDriftDiagnostic(drift: unknown): Diagnostic {
   const { ok: _ok, ...diagnostic } = normalizeError(drift).toEnvelope();
   return diagnostic;
 }
 
-function markerFindingError(result: VerifyDatabaseResult, invocation: CliInvocation) {
-  if (result.code === VERIFY_CODE_MARKER_MISSING) {
-    return errorMarkerMissing();
+function signatureFindingError(result: VerifyDatabaseResult, invocation: CliInvocation) {
+  if (result.code === VERIFY_CODE_SIGNATURE_MISSING) {
+    return errorSignatureMissing();
   }
   if (result.code === VERIFY_CODE_HASH_MISMATCH) {
     const storageMatch = result.marker?.storageHash === result.contract.storageHash;
@@ -189,7 +189,7 @@ function errorProfileHashMismatch(
   },
   invocation: CliInvocation,
 ): ActionableCliError {
-  return new ActionableCliError('CONTRACT.MARKER_MISMATCH', 'Hash mismatch', {
+  return new ActionableCliError('CONTRACT.SIGNATURE_MISMATCH', 'Hash mismatch', {
     why: "Contract profileHash does not match database marker. The database matches the contract's storage, but it was signed for another list of capabilities.",
     nextActions: [
       {
@@ -205,7 +205,7 @@ function errorProfileHashMismatch(
 
 function verifyDocument(inputs: {
   readonly ok: boolean;
-  readonly mode: Extract<DbVerifyMode, 'full' | 'marker-only'>;
+  readonly mode: Extract<DbVerifyMode, 'full' | 'signature-only'>;
   readonly summary: string;
   readonly verified: VerifyDatabaseResult;
   readonly schema: DbVerifyReport['schema'];
@@ -414,7 +414,7 @@ export function createDbVerifyCommand(
       summary: 'Check whether the database marker and live schema match your contract',
       description:
         'Verifies the database marker first, then checks the database schema\n' +
-        'matches your contract. Use `--marker-only` for marker-only verification,\n' +
+        'matches your contract. Use `--signature-only` for signature-only verification,\n' +
         '`--schema-only` to skip marker checks and inspect only the live schema,\n' +
         'and `--strict` to fail if the database includes elements not present in\n' +
         'the contract.\n' +
@@ -426,14 +426,14 @@ export function createDbVerifyCommand(
         'db verify --db $DATABASE_URL',
         'db verify --strict',
         'db verify --schema-only',
-        'db verify --marker-only',
+        'db verify --signature-only',
         'db verify --json',
       ],
     },
     args: {
       flags: {
         db: dbFlag,
-        markerOnly: flag.boolean({
+        signatureOnly: flag.boolean({
           brief: 'Skip schema verification and only check the database marker',
         }),
         schemaOnly: flag.boolean({
@@ -450,7 +450,7 @@ export function createDbVerifyCommand(
     handler: async (args, ctx) => {
       const strict = args.flags.strict;
       const resolved = resolveMode({
-        markerOnly: args.flags.markerOnly,
+        signatureOnly: args.flags.signatureOnly,
         schemaOnly: args.flags.schemaOnly,
         strict,
       });
@@ -505,7 +505,7 @@ export function createDbVerifyCommand(
             migrationsDir,
             strict,
             skipSchema: false,
-            skipMarker: true,
+            skipSignature: true,
             invocation,
             onProgress,
           });
@@ -567,7 +567,7 @@ export function createDbVerifyCommand(
               {
                 data: document,
                 exitCode: FINDINGS_EXIT_CODE,
-                diagnostics: [markerFindingDiagnostic(verified, invocation)],
+                diagnostics: [signatureFindingDiagnostic(verified, invocation)],
               },
               verifyPresentations({ document, header }),
             ),
@@ -578,8 +578,8 @@ export function createDbVerifyCommand(
           contract: emitted.value.contract,
           migrationsDir,
           strict,
-          skipSchema: mode === 'marker-only',
-          skipMarker: false,
+          skipSchema: mode === 'signature-only',
+          skipSignature: false,
           invocation,
           onProgress,
         });
@@ -589,15 +589,15 @@ export function createDbVerifyCommand(
 
         // Per-space marker drift is the verdict of a check that ran to
         // completion, so it settles at exit 4 next to the single-contract
-        // marker findings — including under --marker-only, whose whole job
+        // marker findings — including under --signature-only, whose whole job
         // is that check.
-        const drift = aggregate.value.markerDrift;
+        const drift = aggregate.value.signatureDrift;
         if (drift !== null) {
           // Full mode ran the schema check before the drift verdict, so the
-          // document carries its outcome; --marker-only never ran it and
+          // document carries its outcome; --signature-only never ran it and
           // reports the same absence as the marker branch above.
           const driftCombined =
-            mode === 'marker-only'
+            mode === 'signature-only'
               ? undefined
               : combineVerifyResults(
                   aggregate.value.schemaResults,
@@ -622,7 +622,7 @@ export function createDbVerifyCommand(
                 data: document,
                 exitCode: FINDINGS_EXIT_CODE,
                 diagnostics: [
-                  markerDriftDiagnostic(drift),
+                  signatureDriftDiagnostic(drift),
                   ...(driftCombined !== undefined && !driftCombined.result.ok
                     ? driftDiagnostics({
                         perSpace: aggregate.value.schemaResults,
@@ -637,7 +637,7 @@ export function createDbVerifyCommand(
           );
         }
 
-        if (mode === 'marker-only') {
+        if (mode === 'signature-only') {
           const document = verifyDocument({
             ok: true,
             mode,
@@ -646,7 +646,7 @@ export function createDbVerifyCommand(
             schema: undefined,
             schemaVerification: 'skipped',
             unclaimed: undefined,
-            warning: 'Schema verification skipped because --marker-only was provided',
+            warning: 'Schema verification skipped because --signature-only was provided',
             elapsed: Date.now() - startedAt,
           });
           return ok(

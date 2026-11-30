@@ -110,8 +110,8 @@ describe('db verify + db sign for Mongo (end-to-end)', {
     return new MongoControlDriver(db, client);
   }
 
-  describe('verify (marker-only)', () => {
-    it('returns CONTRACT.MARKER_MISSING when no marker exists', async () => {
+  describe('verify (signature-only)', () => {
+    it('returns CONTRACT.SIGNATURE_MISSING when no marker exists', async () => {
       const instance = createInstance();
       const result = await instance.verify({
         driver: makeDriver(),
@@ -121,12 +121,12 @@ describe('db verify + db sign for Mongo (end-to-end)', {
       });
 
       expect(result.ok).toBe(false);
-      expect(result.code).toBe('CONTRACT.MARKER_MISSING');
+      expect(result.code).toBe('CONTRACT.SIGNATURE_MISSING');
       expect(result.summary).toContain('missing');
     });
 
     it('returns ok when marker matches', async () => {
-      await controlAdapter.initMarker(new MongoControlDriver(db, client), 'app', {
+      await controlAdapter.initSignature(new MongoControlDriver(db, client), 'app', {
         storageHash: baseContract.storage.storageHash,
         profileHash: baseContract.profileHash,
       });
@@ -143,8 +143,8 @@ describe('db verify + db sign for Mongo (end-to-end)', {
       expect(result.summary).toContain('matches');
     });
 
-    it('returns CONTRACT.MARKER_MISMATCH when storage hash differs', async () => {
-      await controlAdapter.initMarker(new MongoControlDriver(db, client), 'app', {
+    it('returns CONTRACT.SIGNATURE_MISMATCH when storage hash differs', async () => {
+      await controlAdapter.initSignature(new MongoControlDriver(db, client), 'app', {
         storageHash: coreHash('old-hash'),
         profileHash: baseContract.profileHash,
       });
@@ -158,11 +158,11 @@ describe('db verify + db sign for Mongo (end-to-end)', {
       });
 
       expect(result.ok).toBe(false);
-      expect(result.code).toBe('CONTRACT.MARKER_MISMATCH');
+      expect(result.code).toBe('CONTRACT.SIGNATURE_MISMATCH');
     });
 
-    it('returns CONTRACT.MARKER_MISMATCH when profile hash differs', async () => {
-      await controlAdapter.initMarker(new MongoControlDriver(db, client), 'app', {
+    it('returns CONTRACT.SIGNATURE_MISMATCH when profile hash differs', async () => {
+      await controlAdapter.initSignature(new MongoControlDriver(db, client), 'app', {
         storageHash: baseContract.storage.storageHash,
         profileHash: profileHash('old-profile'),
       });
@@ -176,7 +176,7 @@ describe('db verify + db sign for Mongo (end-to-end)', {
       });
 
       expect(result.ok).toBe(false);
-      expect(result.code).toBe('CONTRACT.MARKER_MISMATCH');
+      expect(result.code).toBe('CONTRACT.SIGNATURE_MISMATCH');
     });
   });
 
@@ -302,11 +302,11 @@ describe('db verify + db sign for Mongo (end-to-end)', {
   });
 
   describe('signSpaces', () => {
-    const baseMarker = {
+    const baseSignature = {
       storageHash: baseContract.storage.storageHash,
       profileHash: baseContract.profileHash,
     };
-    const signApp = (contract: MongoContract, expected: typeof baseMarker | null) =>
+    const signApp = (contract: MongoContract, expected: typeof baseSignature | null) =>
       createInstance().signSpaces({
         driver: makeDriver(),
         spaces: [{ space: 'app', contract, expected }],
@@ -335,7 +335,7 @@ describe('db verify + db sign for Mongo (end-to-end)', {
     it('re-signing with same contract is idempotent', async () => {
       await signApp(baseContract, null);
 
-      const [signature] = await signApp(baseContract, baseMarker);
+      const [signature] = await signApp(baseContract, baseSignature);
 
       expect(signature).toMatchObject({ status: 'unchanged' });
     });
@@ -343,28 +343,28 @@ describe('db verify + db sign for Mongo (end-to-end)', {
     it('updates marker when contract changes', async () => {
       await signApp(baseContract, null);
 
-      const [signature] = await signApp(updatedContract, baseMarker);
+      const [signature] = await signApp(updatedContract, baseSignature);
 
-      expect(signature).toMatchObject({ status: 'updated', previous: baseMarker });
+      expect(signature).toMatchObject({ status: 'updated', previous: baseSignature });
     });
 
     it('preserves existing invariants when re-signing with a new contract', async () => {
       // Sign re-anchors the marker hashes; it must not clobber the
-      // applied-invariants set. `updateMarker` called without
+      // applied-invariants set. `updateSignature` called without
       // `invariants` leaves the field untouched.
-      await controlAdapter.initMarker(new MongoControlDriver(db, client), 'app', {
+      await controlAdapter.initSignature(new MongoControlDriver(db, client), 'app', {
         storageHash: baseContract.storage.storageHash,
         profileHash: baseContract.profileHash,
         invariants: ['email-verified', 'phone-backfill'],
       });
 
-      const [signature] = await signApp(updatedContract, baseMarker);
+      const [signature] = await signApp(updatedContract, baseSignature);
       expect(signature).toMatchObject({ status: 'updated' });
 
-      const markerDoc = await db
+      const signatureDoc = await db
         .collection<{ _id: string; invariants?: readonly string[] }>('_prisma_migrations')
         .findOne({ _id: 'app' });
-      expect(markerDoc?.invariants).toEqual(['email-verified', 'phone-backfill']);
+      expect(signatureDoc?.invariants).toEqual(['email-verified', 'phone-backfill']);
     });
   });
 });

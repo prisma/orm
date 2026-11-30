@@ -91,8 +91,8 @@ describe('runtime verify-marker: missing marker table', {
       expect(rows.map((r) => r.id)).toEqual([1]);
       expect(log.warn).toHaveBeenCalledOnce();
       expect(log.warn).toHaveBeenCalledWith({
-        code: 'CONTRACT.MARKER_MISSING',
-        scope: 'marker-verification',
+        code: 'CONTRACT.SIGNATURE_MISSING',
+        scope: 'signature-verification',
         expected: {
           storageHash: sqlContract.storage.storageHash,
           profileHash: sqlContract.profileHash ?? null,

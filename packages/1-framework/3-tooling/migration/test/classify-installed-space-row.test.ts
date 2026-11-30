@@ -79,7 +79,7 @@ describe('classifyInstalledSpaceRow', () => {
         row: row('hash-later'),
         ledger: ledgerTo('hash-1', 'hash-later'),
       }),
-    ).toEqual({ kind: 'unreachable', reason: 'unknownContract', markerHash: 'hash-later' });
+    ).toEqual({ kind: 'unreachable', reason: 'unknownContract', signatureHash: 'hash-later' });
   });
 
   it('is unreachable when the row carries an invariant the installed migrations never provide, even though the ledger reached the head', () => {
@@ -89,7 +89,7 @@ describe('classifyInstalledSpaceRow', () => {
         row: row('hash-next-major', ['_prisma:major-8', '_prisma:major-9']),
         ledger: ledgerTo('hash-1', 'hash-2', 'hash-next-major'),
       }),
-    ).toEqual({ kind: 'unreachable', reason: 'laterMajor', markerHash: 'hash-next-major' });
+    ).toEqual({ kind: 'unreachable', reason: 'laterMajor', signatureHash: 'hash-next-major' });
   });
 
   it('is unreachable when the row records the head and an invariant the installed migrations never provide', () => {
@@ -99,7 +99,7 @@ describe('classifyInstalledSpaceRow', () => {
         row: row('hash-2', ['_prisma:major-8', '_prisma:major-9']),
         ledger: [],
       }),
-    ).toEqual({ kind: 'unreachable', reason: 'laterMajor', markerHash: 'hash-2' });
+    ).toEqual({ kind: 'unreachable', reason: 'laterMajor', signatureHash: 'hash-2' });
   });
 
   it('is unreachable when the row records an earlier known contract and an invariant the installed migrations never provide', () => {
@@ -109,7 +109,7 @@ describe('classifyInstalledSpaceRow', () => {
         row: row('hash-1', ['_prisma:major-8', '_prisma:major-9']),
         ledger: [],
       }),
-    ).toEqual({ kind: 'unreachable', reason: 'laterMajor', markerHash: 'hash-1' });
+    ).toEqual({ kind: 'unreachable', reason: 'laterMajor', signatureHash: 'hash-1' });
   });
 });
 

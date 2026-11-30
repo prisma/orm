@@ -4,12 +4,12 @@ import type { Contract } from '@internal/contract/types';
 import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import { normalizeSqlStorage } from '@internal/sql-contract/normal-form';
 import type { SqlStorage } from '@internal/sql-contract/types';
-import { seedTestMarker } from '@internal/sql-runtime/test/utils';
+import { seedTestSignature } from '@internal/sql-runtime/test/utils';
 import { timeouts, withClient, withDevDatabase } from '@repo/test-utils';
 import { join, resolve } from 'pathe';
 import stripAnsi from 'strip-ansi';
 import { describe, expect, it } from 'vitest';
-import { bootstrapPostgresSignMarkerTables } from './postgres-bootstrap';
+import { bootstrapPostgresSignTables } from './postgres-bootstrap';
 import {
   type EngineRunResult,
   loadContractFromDisk,
@@ -133,21 +133,21 @@ function settledError(run: EngineRunResult): unknown {
   return terminal.envelope.error;
 }
 
-async function writeMatchingMarker(
+async function writeMatchingSignature(
   connectionString: string,
   contract: Contract<SqlStorage>,
 ): Promise<void> {
   await withClient(connectionString, async (client) => {
-    await bootstrapPostgresSignMarkerTables(client);
+    await bootstrapPostgresSignTables(client);
 
-    await seedTestMarker(client, {
+    await seedTestSignature(client, {
       storageHash: contract.storage.storageHash,
       profileHash: contract.profileHash ?? contract.storage.storageHash,
     });
   });
 }
 
-async function createMatchingSchemaAndMarker(
+async function createMatchingSchemaAndSignature(
   connectionString: string,
   contract: Contract<SqlStorage>,
 ): Promise<void> {
@@ -161,7 +161,7 @@ async function createMatchingSchemaAndMarker(
     `);
   });
 
-  await writeMatchingMarker(connectionString, contract);
+  await writeMatchingSignature(connectionString, contract);
 }
 
 withTempDir(({ createTempDir }) => {
@@ -183,7 +183,7 @@ withTempDir(({ createTempDir }) => {
             const contractJsonPath = join(testSetup.testDir, 'output', 'contract.json');
             const contract = loadContractFromDisk<Contract<SqlStorage>>(contractJsonPath);
 
-            await createMatchingSchemaAndMarker(connectionString, contract);
+            await createMatchingSchemaAndSignature(connectionString, contract);
 
             const run = await runOnEngine(testSetup, ['db', 'verify', '--json']);
             expect(run.exitCode).toBe(0);
@@ -229,7 +229,7 @@ withTempDir(({ createTempDir }) => {
 
           const contractJsonPath = join(testSetup.testDir, 'output', 'contract.json');
           const contract = loadContractFromDisk<Contract<SqlStorage>>(contractJsonPath);
-          await writeMatchingMarker(connectionString, contract);
+          await writeMatchingSignature(connectionString, contract);
 
           const run = await runOnEngine(testSetup, ['db', 'verify', '--json']);
           expect(run.exitCode).toBe(FINDINGS_EXIT_CODE);
@@ -259,7 +259,7 @@ withTempDir(({ createTempDir }) => {
 
           await withClient(connectionString, async (client) => {
             // Setup marker schema and table but don't write marker
-            await bootstrapPostgresSignMarkerTables(client);
+            await bootstrapPostgresSignTables(client);
           });
 
           const run = await runOnEngine(testSetup, ['db', 'verify', '--json']);
@@ -273,7 +273,7 @@ withTempDir(({ createTempDir }) => {
           expect(run.presented?.diagnostics).toEqual(
             expect.arrayContaining([
               expect.objectContaining({
-                code: 'CONTRACT.MARKER_MISSING',
+                code: 'CONTRACT.SIGNATURE_MISSING',
                 summary: expect.stringContaining('Database not signed'),
                 why: expect.any(String),
               }),
@@ -525,7 +525,7 @@ withTempDir(({ createTempDir }) => {
               )
             `);
           });
-          await writeMatchingMarker(connectionString, contract);
+          await writeMatchingSignature(connectionString, contract);
 
           const run = await runOnEngine(testSetup, ['db', 'verify', '--strict', '--json']);
           expect(run.exitCode).toBe(FINDINGS_EXIT_CODE);
@@ -543,7 +543,7 @@ withTempDir(({ createTempDir }) => {
     );
 
     it(
-      'outputs JSON in marker-only mode when --marker-only flag is provided',
+      'outputs JSON in signature-only mode when --signature-only flag is provided',
       async () => {
         await withDevDatabase(async ({ connectionString }) => {
           const testSetup = setupTestDirectoryFromFixtures(
@@ -558,14 +558,14 @@ withTempDir(({ createTempDir }) => {
           const contractJsonPath = join(testSetup.testDir, 'output', 'contract.json');
           const contract = loadContractFromDisk<Contract<SqlStorage>>(contractJsonPath);
 
-          await writeMatchingMarker(connectionString, contract);
+          await writeMatchingSignature(connectionString, contract);
 
-          const run = await runOnEngine(testSetup, ['db', 'verify', '--marker-only', '--json']);
+          const run = await runOnEngine(testSetup, ['db', 'verify', '--signature-only', '--json']);
           expect(run.exitCode).toBe(0);
 
           expect(run.presented?.data).toMatchObject({
             ok: true,
-            mode: 'marker-only',
+            mode: 'signature-only',
             summary: expect.any(String),
             contract: {
               storageHash: expect.any(String),
@@ -604,7 +604,7 @@ withTempDir(({ createTempDir }) => {
           const run = await runOnEngine(testSetup, [
             'db',
             'verify',
-            '--marker-only',
+            '--signature-only',
             '--schema-only',
             '--json',
           ]);
@@ -633,7 +633,7 @@ withTempDir(({ createTempDir }) => {
           const run = await runOnEngine(testSetup, [
             'db',
             'verify',
-            '--marker-only',
+            '--signature-only',
             '--strict',
             '--json',
           ]);
@@ -663,7 +663,7 @@ withTempDir(({ createTempDir }) => {
 
           await withClient(connectionString, async (client) => {
             // Setup marker schema and table but don't write marker
-            await bootstrapPostgresSignMarkerTables(client);
+            await bootstrapPostgresSignTables(client);
           });
 
           const contractJsonPath = join(testSetup.testDir, 'output', 'contract.json');
@@ -676,7 +676,7 @@ withTempDir(({ createTempDir }) => {
           expect(run.presented?.diagnostics).toEqual(
             expect.arrayContaining([
               expect.objectContaining({
-                code: 'CONTRACT.MARKER_MISSING',
+                code: 'CONTRACT.SIGNATURE_MISSING',
                 summary: expect.stringContaining('Database not signed'),
                 why: expect.any(String),
               }),

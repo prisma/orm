@@ -43,9 +43,9 @@ function recorder(options: RecorderOptions = {}) {
   } as unknown as SqlControlDriverInstance<'mysql'>;
   const family = {
     bootstrapControlTableQueries: () => [],
-    async readMarker() {
-      events.push('readMarker');
-      const thrown = options.throwOn?.('readMarker');
+    async readSignature() {
+      events.push('readSignature');
+      const thrown = options.throwOn?.('readSignature');
       if (thrown !== undefined) throw thrown;
       return null;
     },
@@ -59,8 +59,8 @@ function recorder(options: RecorderOptions = {}) {
       events.push('verifySchema');
       return { ok: true };
     },
-    async initMarker({ space }: { space: string }) {
-      events.push(`initMarker ${space}`);
+    async initSignature({ space }: { space: string }) {
+      events.push(`initSignature ${space}`);
     },
     async writeLedgerEntry({ space }: { space: string }) {
       events.push(`writeLedgerEntry ${space}`);
@@ -123,7 +123,7 @@ describe('the MySQL migration runner', () => {
       ok: true,
       events: [
         'GET_LOCK',
-        'readMarker',
+        'readSignature',
         'POST ext',
         'PRE ext',
         'EXEC ext',
@@ -131,10 +131,10 @@ describe('the MySQL migration runner', () => {
         'introspect',
         'verifySchema',
         'START TRANSACTION',
-        'initMarker ext',
+        'initSignature ext',
         'writeLedgerEntry ext',
         'COMMIT',
-        'readMarker',
+        'readSignature',
         'POST app',
         'PRE app',
         'EXEC app',
@@ -142,7 +142,7 @@ describe('the MySQL migration runner', () => {
         'introspect',
         'verifySchema',
         'START TRANSACTION',
-        'initMarker app',
+        'initSignature app',
         'writeLedgerEntry app',
         'COMMIT',
         'RELEASE_LOCK',
@@ -156,7 +156,7 @@ describe('the MySQL migration runner', () => {
     expect({
       failure: failureFacts(result),
       last: recorded.events.slice(-2),
-      marked: recorded.events.filter((event) => event.startsWith('initMarker')),
+      marked: recorded.events.filter((event) => event.startsWith('initSignature')),
     }).toEqual({
       failure: {
         code: 'MIGRATION.EXECUTION_FAILED',
@@ -164,7 +164,7 @@ describe('the MySQL migration runner', () => {
         databaseUnchanged: false,
       },
       last: ['EXEC app', 'RELEASE_LOCK'],
-      marked: ['initMarker ext'],
+      marked: ['initSignature ext'],
     });
   });
 
@@ -247,14 +247,14 @@ describe('the MySQL migration runner, when something throws', () => {
   );
 
   it('rethrows a structured error with its own code, fix and docs link, naming the space and whether the database changed', async () => {
-    const corrupt = structuredError('CONTRACT.MARKER_ROW_CORRUPT', 'Marker row is corrupt', {
+    const corrupt = structuredError('CONTRACT.SIGNATURE_ROW_CORRUPT', 'Marker row is corrupt', {
       fix: 'Delete the row, then run db sign.',
       docsUrl: 'https://pris.ly/marker',
       meta: { space: 'app' },
     });
     let reads = 0;
     const recorded = recorder({
-      throwOn: (event) => (event === 'readMarker' && ++reads === 2 ? corrupt : undefined),
+      throwOn: (event) => (event === 'readSignature' && ++reads === 2 ? corrupt : undefined),
     });
     const thrown = await run(recorded, ['ext', 'app']).catch((error: unknown) => error);
     expect({
@@ -266,7 +266,7 @@ describe('the MySQL migration runner, when something throws', () => {
       released: recorded.events.at(-1),
     }).toEqual({
       same: true,
-      code: 'CONTRACT.MARKER_ROW_CORRUPT',
+      code: 'CONTRACT.SIGNATURE_ROW_CORRUPT',
       fix: 'Delete the row, then run db sign.',
       docsUrl: 'https://pris.ly/marker',
       meta: { space: 'app', failingSpace: 'app', databaseUnchanged: false },
@@ -284,8 +284,8 @@ describe('the MySQL migration runner, when something throws', () => {
     const recorded = recorder({ failExecute: 'ext' });
     const family = {
       ...recorded.family,
-      async readMarker({ space }: { space: string }) {
-        recorded.events.push('readMarker');
+      async readSignature({ space }: { space: string }) {
+        recorded.events.push('readSignature');
         return space === 'app'
           ? {
               storageHash: HASH,
@@ -345,8 +345,8 @@ describe('the MySQL migration runner, when something throws', () => {
     });
     const family = {
       ...recorded.family,
-      async readMarker({ space }: { space: string }) {
-        recorded.events.push('readMarker');
+      async readSignature({ space }: { space: string }) {
+        recorded.events.push('readSignature');
         return space === 'app'
           ? {
               storageHash: HASH,

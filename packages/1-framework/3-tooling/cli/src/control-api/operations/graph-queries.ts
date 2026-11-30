@@ -3,8 +3,8 @@
  */
 
 import {
-  type ContractMarkerRecordLike,
-  contractHashAtMarker,
+  type ContractSignatureRecordLike,
+  contractHashAtSignature,
 } from '@internal/migration-tools/aggregate';
 import type { MigrationGraph } from '@internal/migration-tools/graph';
 import { findPath, findPathWithInvariants } from '@internal/migration-tools/migration-graph';
@@ -17,7 +17,7 @@ export function hasMigrationPath(graph: MigrationGraph, fromHash: string, toHash
 
 /** The invariants `target` requires that the database at `marker` does not record. */
 function missingInvariants(
-  marker: ContractMarkerRecordLike | null | undefined,
+  marker: ContractSignatureRecordLike | null | undefined,
   target: { readonly invariants: readonly string[] },
 ): ReadonlySet<string> {
   const recorded = new Set(marker?.invariants ?? []);
@@ -53,10 +53,10 @@ export type MigrationsToTarget =
 /** `space.emittedHash` is the contract the caller takes as emitted, as `PlanSpace.emittedHash` describes. */
 export function migrationsToTarget(
   space: { readonly graph: MigrationGraph; readonly emittedHash?: string },
-  marker: ContractMarkerRecordLike | null | undefined,
+  marker: ContractSignatureRecordLike | null | undefined,
   target: { readonly hash: string; readonly invariants: readonly string[] },
 ): MigrationsToTarget {
-  const from = contractHashAtMarker(marker);
+  const from = contractHashAtSignature(marker);
   const missing = missingInvariants(marker, target);
   if (from === target.hash && missing.size === 0) return { kind: 'none-needed' };
   if (findPathWithInvariants(space.graph, from, target.hash, missing) !== null) {

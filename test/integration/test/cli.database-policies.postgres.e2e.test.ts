@@ -46,10 +46,10 @@ withTempDir(({ createTempDir }) => {
           expect((await runContractEmit(ctx)).exitCode).toBe(0);
           expect((await planMigrationAndSelfEmit(ctx, ['--name', 'add-name'])).exitCode).toBe(0);
           const deleted = getLatestMigrationDir(ctx)!;
-          const markerHash = migrationTo(ctx, deleted);
+          const signatureHash = migrationTo(ctx, deleted);
           expect((await runMigrate(ctx, ['--no-advance-ref'])).exitCode).toBe(0);
           await writeRef(join(ctx.testDir, 'migrations', 'app', 'refs'), 'production', {
-            hash: markerHash,
+            hash: signatureHash,
             invariants: [],
             policies: MIGRATE_ONLY_DECLARED,
           });
@@ -73,16 +73,16 @@ withTempDir(({ createTempDir }) => {
 
           const recovery = `This database's change policy permits only migrations. Author migrations that bring it back onto the graph: one from ${initialHash} to its current contract, then one from there to ${targetHash}. Commit them and deploy again.`;
           expect(errorOf(drift)).toEqual({
-            code: 'MIGRATION.MARKER_MISMATCH',
+            code: 'MIGRATION.SIGNATURE_MISMATCH',
             severity: 'error',
             docsUrl:
-              'https://docs.prisma.io/docs/orm/v8/reference/error-reference/MIGRATION.MARKER_MISMATCH',
+              'https://docs.prisma.io/docs/orm/v8/reference/error-reference/MIGRATION.SIGNATURE_MISMATCH',
             summary: 'The database is at a contract that is not in the migration graph',
-            why: `The database's marker names ${markerHash}, which no migration in migrations/app starts or ends at. After ${initialHash}, the last graph contract it reached, it applied ${deleted}, which is no longer on disk.`,
+            why: `The database's marker names ${signatureHash}, which no migration in migrations/app starts or ends at. After ${initialHash}, the last graph contract it reached, it applied ${deleted}, which is no longer on disk.`,
             nextActions: [{ kind: 'user-choice', label: recovery }],
             meta: {
               spaceId: 'app',
-              markerHash,
+              signatureHash,
               targetHash,
               change: ['migrate'],
               lastGraphHash: initialHash,
@@ -92,7 +92,7 @@ withTempDir(({ createTempDir }) => {
           expect(parseJsonOutput(status)).toMatchObject({
             diagnostics: [
               {
-                code: 'MIGRATION.MARKER_NOT_IN_HISTORY',
+                code: 'MIGRATION.SIGNATURE_NOT_IN_HISTORY',
                 hints: [
                   "This database's change policy permits only migrations: author migrations that bring it back onto the migration graph, commit them, and deploy again",
                 ],
@@ -146,8 +146,8 @@ withTempDir(({ createTempDir }) => {
             cli: errorOf(throughCli)['code'],
             controlApi: throughControlApi.ok ? undefined : throughControlApi.failure.code,
           }).toEqual({
-            cli: 'MIGRATION.MARKER_MISMATCH',
-            controlApi: 'MIGRATION.MARKER_MISMATCH',
+            cli: 'MIGRATION.SIGNATURE_MISMATCH',
+            controlApi: 'MIGRATION.SIGNATURE_MISMATCH',
           });
           expect(errorOf(throughCli)['nextActions']).toMatchObject([
             { command: expect.stringMatching(/ db update --to production --dry-run($| )/) },

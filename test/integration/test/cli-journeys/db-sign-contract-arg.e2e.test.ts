@@ -58,19 +58,19 @@ withTempDir(({ createTempDir }) => {
 
         const signDefault = await runDbSign(ctx, ['--json']);
         expect(signDefault.exitCode, 'sign (no arg)').toBe(0);
-        const markerDefault = engineDocument(signDefault);
+        const signatureDefault = engineDocument(signDefault);
 
         const signPositional = await runDbSign(ctx, [hashPrefix, '--json']);
         expect(signPositional.exitCode, 'sign (positional prefix)').toBe(0);
-        const markerPositional = engineDocument(signPositional);
+        const signaturePositional = engineDocument(signPositional);
 
         const signExplicit = await runDbSign(ctx, ['--contract', contractHash, '--json']);
         expect(signExplicit.exitCode, 'sign (--contract hash)').toBe(0);
-        const markerExplicit = engineDocument(signExplicit);
+        const signatureExplicit = engineDocument(signExplicit);
 
         const signRef = await runDbSign(ctx, ['--contract', 'prod', '--json']);
         expect(signRef.exitCode, 'sign (--contract ref)').toBe(0);
-        const markerRef = engineDocument(signRef);
+        const signatureRef = engineDocument(signRef);
 
         const extractHash = (json: Record<string, unknown> | undefined) => {
           const spaces = json?.['spaces'] as
@@ -79,10 +79,10 @@ withTempDir(({ createTempDir }) => {
           return spaces?.find((entry) => entry.space === 'app')?.contract.storageHash;
         };
 
-        const h1 = extractHash(markerDefault);
-        const h2 = extractHash(markerPositional);
-        const h3 = extractHash(markerExplicit);
-        const h4 = extractHash(markerRef);
+        const h1 = extractHash(signatureDefault);
+        const h2 = extractHash(signaturePositional);
+        const h3 = extractHash(signatureExplicit);
+        const h4 = extractHash(signatureRef);
 
         expect(h1, 'default marker hash').toBeTruthy();
         expect(h2, 'positional matches default').toBe(h1);

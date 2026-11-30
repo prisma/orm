@@ -12,13 +12,13 @@ import { collectDeclaredInvariants, toStructuralEdge } from '../../utils/command
 /** Refuses ref invariants neither declared on any graph edge nor present on the live marker. */
 export function refuseUnknownInvariants(args: {
   readonly graph: MigrationGraph;
-  readonly markerInvariants: readonly string[];
+  readonly signatureInvariants: readonly string[];
   readonly refInvariants: readonly string[];
   readonly refName?: string;
 }): CliStructuredError | null {
   const declared = collectDeclaredInvariants(args.graph);
   const known = new Set<string>(declared);
-  for (const id of args.markerInvariants) known.add(id);
+  for (const id of args.signatureInvariants) known.add(id);
   const unknown = args.refInvariants.filter((id) => !known.has(id));
   if (unknown.length === 0) {
     return null;

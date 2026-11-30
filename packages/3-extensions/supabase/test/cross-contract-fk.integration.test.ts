@@ -253,7 +253,7 @@ describe('AC7 — cross-contract FK: public.profile.user_id → auth.users.id', 
           migrationsDir,
           strict: false,
           skipSchema: false,
-          skipMarker: false,
+          skipSignature: false,
         });
 
         expect(

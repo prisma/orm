@@ -70,7 +70,7 @@ describe('assembleAuthoringContributions modelAttributes', () => {
     expect(() =>
       assembleAuthoringContributions([
         createDescriptor({
-          authoring: { modelAttributes: { auditMarker: makeModelAttributeDescriptor('audit') } },
+          authoring: { modelAttributes: { auditSignature: makeModelAttributeDescriptor('audit') } },
         }),
         createDescriptor({
           id: 'other',
@@ -78,7 +78,7 @@ describe('assembleAuthoringContributions modelAttributes', () => {
         }),
       ]),
     ).toThrow(
-      /Duplicate modelAttribute "audit" registered at both "auditMarker" and "anotherAudit"/,
+      /Duplicate modelAttribute "audit" registered at both "auditSignature" and "anotherAudit"/,
     );
   });
 

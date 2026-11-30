@@ -51,9 +51,10 @@ withTempDir(({ createTempDir }) => {
         const c1Hash = parseJsonOutput<{ to: string }>(plan0).to;
         const apply0 = await runMigrate(ctx, ['--json']);
         expect(apply0.exitCode, '1: apply init').toBe(0);
-        expect(parseJsonOutput<{ markerHash: string }>(apply0).markerHash, '1: marker at C1').toBe(
-          c1Hash,
-        );
+        expect(
+          parseJsonOutput<{ signatureHash: string }>(apply0).signatureHash,
+          '1: marker at C1',
+        ).toBe(c1Hash);
 
         // 2. Continue with migrations: C1 → C2 (add phone)
         swapContract(ctx, 'contract-phone');
@@ -70,9 +71,10 @@ withTempDir(({ createTempDir }) => {
         const c2Hash = parseJsonOutput<{ to: string }>(plan1).to;
         const apply1 = await runMigrate(ctx, ['--json']);
         expect(apply1.exitCode, '2: apply C2').toBe(0);
-        expect(parseJsonOutput<{ markerHash: string }>(apply1).markerHash, '2: marker at C2').toBe(
-          c2Hash,
-        );
+        expect(
+          parseJsonOutput<{ signatureHash: string }>(apply1).signatureHash,
+          '2: marker at C2',
+        ).toBe(c2Hash);
 
         // 3. User changes contract to C3 and runs `db update` instead of `migration plan`
         //    DB schema + marker advance to C3. Migration graph still has ∅→C1→C2.
@@ -108,11 +110,11 @@ withTempDir(({ createTempDir }) => {
         expect(apply2.exitCode, '5: apply noop').toBe(0);
         const apply2Result = parseJsonOutput<{
           migrationsApplied: number;
-          markerHash: string;
+          signatureHash: string;
           summary: string;
         }>(apply2);
         expect(apply2Result.migrationsApplied, '5: 0 applied (already there)').toBe(0);
-        expect(apply2Result.markerHash, '5: marker still at C3').toBe(c3Hash);
+        expect(apply2Result.signatureHash, '5: marker still at C3').toBe(c3Hash);
 
         // 6. Future migrations resume normally: C3 → C4 (add avatar)
         swapContract(ctx, 'contract-all');
@@ -135,11 +137,11 @@ withTempDir(({ createTempDir }) => {
         const apply3Result = parseJsonOutput<{
           ok: boolean;
           migrationsApplied: number;
-          markerHash: string;
+          signatureHash: string;
         }>(apply3);
         expect(apply3Result.ok, '6: ok').toBe(true);
         expect(apply3Result.migrationsApplied, '6: applied 1').toBe(1);
-        expect(apply3Result.markerHash, '6: marker at C4').toBe(c4Hash);
+        expect(apply3Result.signatureHash, '6: marker at C4').toBe(c4Hash);
 
         // 7. Status clean
         const status = await runMigrationStatus(ctx, ['--json']);

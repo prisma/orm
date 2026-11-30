@@ -34,8 +34,8 @@ export interface AdapterProfile<TTarget extends string = string> {
   readonly id: string;
   readonly target: TTarget;
   readonly capabilities: Record<string, unknown>;
-  readMarkerStatement(): MarkerStatement;
-  parseMarkerRow(row: unknown): ContractMarkerRecord;
+  readSignatureStatement(): MarkerStatement;
+  parseMarkerRow(row: unknown): ContractSignatureRecord;
 }
 
 // per-target implementer (target package)
@@ -48,7 +48,7 @@ export function createPostgresAdapter(options?: PostgresAdapterOptions) {
 }
 ```
 
-Framework code that needs target-specific behaviour calls a method on the `Adapter` (`adapter.lower(ast, ctx)`, `adapter.profile.readMarkerStatement()`, `adapter.profile.capabilities[…]`). It never asks "is this Postgres?". The adapter is exposed via [Interface + factory function](./interface-plus-factory.md), so the implementation class stays private.
+Framework code that needs target-specific behaviour calls a method on the `Adapter` (`adapter.lower(ast, ctx)`, `adapter.profile.readSignatureStatement()`, `adapter.profile.capabilities[…]`). It never asks "is this Postgres?". The adapter is exposed via [Interface + factory function](./interface-plus-factory.md), so the implementation class stays private.
 
 ## Reference implementations
 

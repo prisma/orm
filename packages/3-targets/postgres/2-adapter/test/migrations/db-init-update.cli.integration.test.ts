@@ -454,11 +454,11 @@ describe('db init / db update aggregate pipeline (CLI) - postgres', { concurrent
       });
       expect(initResult.ok).toBe(true);
 
-      const markersBefore = await drv.query<{ space: string; core_hash: string }>(
+      const signaturesBefore = await drv.query<{ space: string; core_hash: string }>(
         'select space, core_hash from prisma.signatures order by space',
       );
-      const appHashBefore = markersBefore.rows.find((r) => r.space === 'app')!.core_hash;
-      const extHashBefore = markersBefore.rows.find((r) => r.space === EXT_SPACE_ID)!.core_hash;
+      const appHashBefore = signaturesBefore.rows.find((r) => r.space === 'app')!.core_hash;
+      const extHashBefore = signaturesBefore.rows.find((r) => r.space === EXT_SPACE_ID)!.core_hash;
 
       // Bump extension to v2 with a failing op.
       await emitContractSpaceArtifacts(baseline.migrationsDir, EXT_SPACE_ID, {
@@ -511,11 +511,11 @@ describe('db init / db update aggregate pipeline (CLI) - postgres', { concurrent
       expect(updateResult.failure.code).toBe('MIGRATION.EXECUTION_FAILED');
       expect(updateResult.failure.meta).toMatchObject({ failingSpace: EXT_SPACE_ID });
 
-      const markersAfter = await drv.query<{ space: string; core_hash: string }>(
+      const signaturesAfter = await drv.query<{ space: string; core_hash: string }>(
         'select space, core_hash from prisma.signatures order by space',
       );
-      expect(markersAfter.rows.find((r) => r.space === 'app')!.core_hash).toBe(appHashBefore);
-      expect(markersAfter.rows.find((r) => r.space === EXT_SPACE_ID)!.core_hash).toBe(
+      expect(signaturesAfter.rows.find((r) => r.space === 'app')!.core_hash).toBe(appHashBefore);
+      expect(signaturesAfter.rows.find((r) => r.space === EXT_SPACE_ID)!.core_hash).toBe(
         extHashBefore,
       );
     },

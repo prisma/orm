@@ -16,7 +16,7 @@ import type {
 } from '@internal/framework-components/control';
 import type { Result } from '@internal/utils/result';
 import type { PathDecision } from '../migration-graph';
-import type { ContractMarkerRecordLike } from './marker-types';
+import type { ContractSignatureRecordLike } from './signature-types';
 import type { ContractSpaceAggregate } from './types';
 
 /**
@@ -44,7 +44,7 @@ export interface CallerPolicy {
  * Snapshot of the live database state the planner needs to drive
  * strategy selection.
  *
- * - `markersBySpaceId`: per-space marker rows. Absent entry = no
+ * - `signaturesBySpaceId`: per-space marker rows. Absent entry = no
  *   marker yet (greenfield space). The planner treats the marker's
  *   `storageHash` as the recorded-path resolution's `from` node, falling
  *   back to {@link import('../constants').EMPTY_CONTRACT_HASH} when absent.
@@ -55,11 +55,11 @@ export interface CallerPolicy {
  *   drops a node a sibling space owns.
  *
  * Callers (CLI commands) gather this via the family's
- * `readAllMarkers` + `introspect` calls before invoking the planner.
+ * `readAllSignatures` + `introspect` calls before invoking the planner.
  * The planner itself does not touch the database.
  */
 export interface AggregateCurrentDBState {
-  readonly markersBySpaceId: ReadonlyMap<string, ContractMarkerRecordLike | null>;
+  readonly signaturesBySpaceId: ReadonlyMap<string, ContractSignatureRecordLike | null>;
   readonly schemaIntrospection: unknown;
 }
 

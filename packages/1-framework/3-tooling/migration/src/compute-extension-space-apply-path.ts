@@ -54,7 +54,7 @@ export type ExtensionSpaceApplyPathOutcome =
  *
  * - `projectMigrationsDir` is the project's top-level `migrations/` dir.
  * - `spaceId` selects the per-space subdirectory under it.
- * - `currentMarkerHash` / `currentMarkerInvariants` come from the live
+ * - `currentSignatureHash` / `currentSignatureInvariants` come from the live
  *   marker row keyed by `space = <spaceId>`. `null` hash = no marker yet
  *   (the pathfinder treats this as the empty-contract sentinel per ADR
  *   208).
@@ -62,8 +62,8 @@ export type ExtensionSpaceApplyPathOutcome =
 export interface ComputeExtensionSpaceApplyPathInputs {
   readonly projectMigrationsDir: string;
   readonly spaceId: string;
-  readonly currentMarkerHash: string | null;
-  readonly currentMarkerInvariants: readonly string[];
+  readonly currentSignatureHash: string | null;
+  readonly currentSignatureInvariants: readonly string[];
 }
 
 /**
@@ -92,7 +92,8 @@ export interface ComputeExtensionSpaceApplyPathInputs {
 export async function computeExtensionSpaceApplyPath(
   inputs: ComputeExtensionSpaceApplyPathInputs,
 ): Promise<ExtensionSpaceApplyPathOutcome> {
-  const { projectMigrationsDir, spaceId, currentMarkerHash, currentMarkerInvariants } = inputs;
+  const { projectMigrationsDir, spaceId, currentSignatureHash, currentSignatureInvariants } =
+    inputs;
 
   const contractSpaceHeadRef = await readContractSpaceHeadRef(projectMigrationsDir, spaceId);
   if (contractSpaceHeadRef === null) {
@@ -114,9 +115,9 @@ export async function computeExtensionSpaceApplyPath(
   // Live-marker layer encodes "no prior state" as EMPTY_CONTRACT_HASH;
   // mirror the `migrate` flow so a fresh-marker initial walk
   // hits the baseline migration whose `from` is EMPTY_CONTRACT_HASH.
-  const fromHash = currentMarkerHash ?? EMPTY_CONTRACT_HASH;
+  const fromHash = currentSignatureHash ?? EMPTY_CONTRACT_HASH;
   const required = new Set(
-    contractSpaceHeadRef.invariants.filter((id) => !currentMarkerInvariants.includes(id)),
+    contractSpaceHeadRef.invariants.filter((id) => !currentSignatureInvariants.includes(id)),
   );
 
   const outcome = findPathWithDecision(graph, fromHash, contractSpaceHeadRef.hash, { required });

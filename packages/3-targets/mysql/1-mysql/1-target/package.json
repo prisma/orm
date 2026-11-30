@@ -68,7 +68,7 @@
     "./default-normalizer": "./dist/default-normalizer.mjs",
     "./descriptor-meta-runtime": "./dist/descriptor-meta-runtime.mjs",
     "./errors": "./dist/errors.mjs",
-    "./marker-lock": "./dist/marker-lock.mjs",
+    "./signature-lock": "./dist/signature-lock.mjs",
     "./migration": "./dist/migration.mjs",
     "./pack": "./dist/pack.mjs",
     "./runtime": "./dist/runtime.mjs",

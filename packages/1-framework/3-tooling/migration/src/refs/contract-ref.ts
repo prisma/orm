@@ -11,13 +11,13 @@ import type {
 import { findEdgeByDirName, isFullHash, isHexPrefix } from './types';
 
 export const WORKING_CONTRACT_REF = '@contract';
-export const LIVE_MARKER_REF = '@db';
+export const LIVE_SIGNATURE_REF = '@db';
 export const EMPTY_CONTRACT_REF = '@empty';
 
 /** The reserved references, in a fixed order: `@contract`, `@db`, `@empty`. */
 export const RESERVED_CONTRACT_REFS: readonly string[] = [
   WORKING_CONTRACT_REF,
-  LIVE_MARKER_REF,
+  LIVE_SIGNATURE_REF,
   EMPTY_CONTRACT_REF,
 ];
 
@@ -27,8 +27,8 @@ export function isReservedContractRef(input: string): boolean {
 }
 
 /** True for `@db`, the only reserved reference that needs a database read to resolve. */
-export function isLiveMarkerRef(input: string | undefined): boolean {
-  return input === LIVE_MARKER_REF;
+export function isLiveSignatureRef(input: string | undefined): boolean {
+  return input === LIVE_SIGNATURE_REF;
 }
 
 /**
@@ -39,7 +39,7 @@ export function isLiveMarkerRef(input: string | undefined): boolean {
  * - `@contract` — the on-disk working contract hash (offline; requires
  *   `ctx.contractHash` to be set)
  * - `@db` — the live database marker. Callers that accept `@db` test
- *   `isLiveMarkerRef(input)` before parsing and resolve it from the marker;
+ *   `isLiveSignatureRef(input)` before parsing and resolve it from the marker;
  *   the `reserved-db` result carries a placeholder hash that must not be used
  * - `@empty` — the empty contract (offline; resolves to
  *   `EMPTY_CONTRACT_HASH`, the origin with no prior storage state)
@@ -68,7 +68,7 @@ export function parseContractRef(
     return ok({ hash: ctx.contractHash, provenance: { kind: 'reserved-contract' } });
   }
 
-  if (input === LIVE_MARKER_REF) {
+  if (input === LIVE_SIGNATURE_REF) {
     return ok({ hash: '', provenance: { kind: 'reserved-db' } });
   }
 

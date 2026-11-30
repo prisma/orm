@@ -309,7 +309,7 @@ A second entry point would offer a connection without `orm`, to save the 32 kB i
 
 ### `connect` stays lazy
 
-`connect` would create the `pg.Client` and bind the driver, and the first query would open the database connection, as ADR 159 does by default. A bad URL or an unreachable database would then fail at the first query, often as `CONTRACT.MARKER_READ_FAILED`, far from its cause, and a handler could not answer an unreachable database at `connect`. Connecting at `connect` costs nothing for a request that queries, and a request that does not query answers before `connect`.
+`connect` would create the `pg.Client` and bind the driver, and the first query would open the database connection, as ADR 159 does by default. A bad URL or an unreachable database would then fail at the first query, often as `CONTRACT.SIGNATURE_READ_FAILED`, far from its cause, and a handler could not answer an unreachable database at `connect`. Connecting at `connect` costs nothing for a request that queries, and a request that does not query answers before `connect`.
 
 ### The public `cursor` option keeps the driver's `disabled` flag
 

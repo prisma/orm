@@ -9,7 +9,7 @@ import { runOnEngine, setupTestDirectoryFromFixtures, withTempDir } from './util
 import {
   dbRefPath,
   JOURNEY_TIMEOUT,
-  postgresMarkers,
+  postgresSignatures,
   prepareProject,
   signedSpaces,
 } from './utils/db-sign-spaces-helpers';
@@ -54,7 +54,7 @@ withTempDir(({ createTempDir }) => {
               previous: undefined,
             },
           ]);
-          expect(await postgresMarkers(connectionString)).toEqual({});
+          expect(await postgresSignatures(connectionString)).toEqual({});
           expect(await prismaSpaceRow(connectionString)).toEqual([{ space: PRISMA_SPACE_ID }]);
           expect([
             existsSync(dbRefPath(project, 'app')),

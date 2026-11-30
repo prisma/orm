@@ -149,11 +149,11 @@ describe('ref-aware pathfinding integration', { timeout: timeouts.databaseOperat
     const attested = packages;
     const graph = reconstructGraph(attested);
 
-    const markerHash = HASH_B;
-    const forwardPath = findPath(graph, markerHash, entry.hash);
+    const signatureHash = HASH_B;
+    const forwardPath = findPath(graph, signatureHash, entry.hash);
     expect(forwardPath).toBeNull();
 
-    const reversePath = findPath(graph, entry.hash, markerHash);
+    const reversePath = findPath(graph, entry.hash, signatureHash);
     expect(reversePath).toHaveLength(1);
   });
 });

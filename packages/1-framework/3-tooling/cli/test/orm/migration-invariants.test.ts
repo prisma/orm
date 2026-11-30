@@ -2,7 +2,7 @@ import { writeRef } from '@internal/migration-tools/refs';
 import { join } from 'pathe';
 import { afterEach, describe, expect, it } from 'vitest';
 import { BIN_COMMANDS, BIN_GROUPS } from '../../src/orm/cli';
-import { configOfAppMarker } from '../helpers/database-config';
+import { configOfAppSignature } from '../helpers/database-config';
 import { createOrmTestCli } from '../helpers/orm-test-cli';
 import {
   createOfflineProject,
@@ -25,12 +25,15 @@ afterEach(removeOfflineProjects);
 const TO_HASH = `${'a'.repeat(64)}`;
 const REF_HASH = `${'b'.repeat(64)}`;
 
-interface MarkerScript {
+interface SignatureScript {
   readonly hash?: string;
   readonly invariants?: readonly string[];
 }
 
-function driverConfig(project: OfflineProject, marker: MarkerScript = {}): Record<string, unknown> {
+function driverConfig(
+  project: OfflineProject,
+  marker: SignatureScript = {},
+): Record<string, unknown> {
   const markers =
     marker.hash === undefined
       ? new Map()
@@ -43,8 +46,8 @@ function driverConfig(project: OfflineProject, marker: MarkerScript = {}): Recor
       create: () => ({
         deserializeContract: (json: unknown) => json,
         bringPrismaSpaceUpToDate: async () => undefined,
-        readAllMarkers: async () => markers,
-        readDatabaseConfig: async () => configOfAppMarker(markers),
+        readAllSignatures: async () => markers,
+        readDatabaseConfig: async () => configOfAppSignature(markers),
         readLedger: async () => [],
       }),
     },

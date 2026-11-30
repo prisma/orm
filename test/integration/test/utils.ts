@@ -20,7 +20,7 @@ import { createExecutionContext, createSqlExecutionStack } from '@internal/sql-r
 import { setupTestDatabase as setupTestDatabaseBase } from '@internal/sql-runtime/test/utils';
 import postgresTarget from '@internal/target-postgres/runtime';
 import type { Client } from 'pg';
-import { bootstrapPostgresSignMarkerTables } from './postgres-bootstrap';
+import { bootstrapPostgresSignTables } from './postgres-bootstrap';
 
 export interface CreateTestRuntimeOptions {
   readonly verifyMarker?: VerifyMarkerOption;
@@ -128,7 +128,7 @@ export async function setupTestDatabase(
   contract: Contract<SqlStorage>,
   setupFn: (client: Client) => Promise<void>,
 ): Promise<void> {
-  await setupTestDatabaseBase(client, contract, setupFn, bootstrapPostgresSignMarkerTables);
+  await setupTestDatabaseBase(client, contract, setupFn, bootstrapPostgresSignTables);
 }
 
-export { bootstrapPostgresSignMarkerTables } from './postgres-bootstrap';
+export { bootstrapPostgresSignTables } from './postgres-bootstrap';

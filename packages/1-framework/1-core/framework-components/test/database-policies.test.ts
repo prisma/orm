@@ -220,7 +220,7 @@ describe('databasePoliciesMovedFailure', () => {
     const failure = databasePoliciesMovedFailure(DEFAULT_DATABASE_POLICIES, found);
 
     expect({ code: failure.code, why: failure.why, meta: failure.meta }).toEqual({
-      code: 'MIGRATION.MARKER_CAS_FAILURE',
+      code: 'MIGRATION.SIGNATURE_CAS_FAILURE',
       why: "The database's policies changed after this run checked them: change moved from migrate, reconcile to reconcile. Run the command again to check them anew.",
       meta: {
         reason: 'databasePolicies',

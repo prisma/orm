@@ -103,7 +103,7 @@ function apply(
         strictVerification: false,
         migrationEdges: [
           buildFabricatedMigrationEdge({
-            currentMarkerStorageHash: undefined,
+            currentSignatureStorageHash: undefined,
             destinationStorageHash: migration.destination.storageHash,
             operationCount: migration.operations.length,
           }),
@@ -113,11 +113,11 @@ function apply(
   });
 }
 
-async function markerHashes(
+async function signatureHashes(
   family: SqlControlFamilyInstance,
   driver: SqlControlDriverInstance<'mariadb'>,
 ) {
-  const markers = await family.readAllMarkers({ driver });
+  const markers = await family.readAllSignatures({ driver });
   return Object.fromEntries([...markers].map(([space, marker]) => [space, marker.storageHash]));
 }
 
@@ -164,7 +164,7 @@ describe('migrating a MariaDB database', { timeout: timeouts.databaseOperation }
             expect({
               verified: verified.ok ? true : verified,
               planAgain: again.operations.length,
-              markers: await markerHashes(family, driver),
+              markers: await signatureHashes(family, driver),
               signed: signed.map(({ status }) => status),
             }).toEqual({
               verified: true,
@@ -274,7 +274,7 @@ describe('migrating a MariaDB database', { timeout: timeouts.databaseOperation }
           });
           expect({
             signed: signed.map(({ status }) => status),
-            markers: await markerHashes(family, driver),
+            markers: await signatureHashes(family, driver),
           }).toEqual({ signed: ['created'], markers: { app: contract.storage.storageHash } });
         }),
       SERVER,

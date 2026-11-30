@@ -323,7 +323,7 @@ function planBlocks(
  * The app-space marker, for a result that carried no per-space breakdown. The
  * label names what the marker covers rather than calling it "the" signature.
  */
-function fallbackMarkerBlocks(result: MigrationCommandResult): readonly Block[] {
+function fallbackSignatureBlocks(result: MigrationCommandResult): readonly Block[] {
   const marker = result.marker;
   if (marker === undefined || (result.perSpace !== undefined && result.perSpace.length > 0)) {
     return [];
@@ -384,7 +384,7 @@ function applyBlocks(
     ...temporaryValueBlocks(result, invocation, migrationPlan),
     ...appliedStatementBlocks(result.appliedStatements ?? []),
     ...permittedStatementBlocks(result),
-    ...fallbackMarkerBlocks(result),
+    ...fallbackSignatureBlocks(result),
     ...(advanced === null || advanced === undefined
       ? []
       : [

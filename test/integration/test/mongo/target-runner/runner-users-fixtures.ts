@@ -133,7 +133,7 @@ export function useUsersDatabase(dbName: string) {
     for (const collection of await live().listCollections().toArray()) {
       await live().dropCollection(collection.name);
     }
-    await controlAdapter.initMarker(new MongoControlDriver(live(), connected()), 'app', {
+    await controlAdapter.initSignature(new MongoControlDriver(live(), connected()), 'app', {
       storageHash: 'origin',
       profileHash: 'p1',
     });
@@ -151,7 +151,7 @@ export function useUsersDatabase(dbName: string) {
       plan,
       migrationEdges: [
         buildFabricatedMigrationEdge({
-          currentMarkerStorageHash: 'origin',
+          currentSignatureStorageHash: 'origin',
           destinationStorageHash: 'dest',
           operationCount: operations.length,
         }),

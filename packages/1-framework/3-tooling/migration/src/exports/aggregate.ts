@@ -14,7 +14,6 @@ export {
 } from '../aggregate/check-integrity';
 export { buildFabricatedMigrationEdge } from '../aggregate/fabricated-migration-edge';
 export { type LoadAggregateInput, loadContractSpaceAggregate } from '../aggregate/loader';
-export { type ContractMarkerRecordLike, contractHashAtMarker } from '../aggregate/marker-types';
 export {
   type AggregateCurrentDBState,
   type AggregateMigrationEdgeRef,
@@ -28,6 +27,10 @@ export {
   planMigration,
 } from '../aggregate/planner';
 export {
+  type ContractSignatureRecordLike,
+  contractHashAtSignature,
+} from '../aggregate/signature-types';
+export {
   type ContractSpaceWithGraph,
   type ResolveRecordedPathInputs,
   type ResolveRecordedPathOutcome,
@@ -40,9 +43,9 @@ export type {
   ContractSpaceAggregate,
 } from '../aggregate/types';
 export {
-  type MarkerCheckResult,
-  type MarkerCheckSection,
   type SchemaCheckSection,
+  type SignatureCheckResult,
+  type SignatureCheckSection,
   type VerifierError,
   type VerifierInput,
   type VerifierOutput,

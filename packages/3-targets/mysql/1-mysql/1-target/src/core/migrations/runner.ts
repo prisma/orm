@@ -1,4 +1,4 @@
-import type { ContractMarkerRecord } from '@internal/contract/types';
+import type { ContractSignatureRecord } from '@internal/contract/types';
 import {
   checkDatabasePoliciesHeld,
   type MigrationOperationPolicy,
@@ -30,7 +30,7 @@ import { InvariantError, isInvariantError } from '@internal/utils/invariant-erro
 import { notOk, ok, okVoid, type Result } from '@internal/utils/result';
 import { isStructuredError, type StructuredError } from '@internal/utils/structured-error';
 import { mysqlError } from '../errors';
-import { withMarkerLock } from '../marker-lock';
+import { withSignatureLock } from '../signature-lock';
 import type { Op } from './operations';
 import type { MysqlPlanTargetDetails } from './planner-target-details';
 import { readMysqlOperations } from './read-operations';
@@ -106,7 +106,7 @@ class MysqlMigrationRunner implements SqlMigrationRunner<MysqlPlanTargetDetails>
   }): Promise<MigrationRunnerResult> {
     const { driver, perSpaceOptions, expectedDatabasePolicies } = options;
     if (perSpaceOptions.length === 0) return ok({ perSpaceResults: [] });
-    return withMarkerLock(
+    return withSignatureLock(
       driver,
       async () => {
         if (expectedDatabasePolicies !== undefined) {
@@ -183,16 +183,16 @@ class MysqlMigrationRunner implements SqlMigrationRunner<MysqlPlanTargetDetails>
     if (!policyCheck.ok) return policyCheck;
 
     await this.#ensureControlTables(driver, options);
-    const existingMarker = await this.family.readMarker({ driver, space });
-    const originCheck = this.#checkOrigin(existingMarker, options.plan.origin ?? null);
+    const existingSignature = await this.family.readSignature({ driver, space });
+    const originCheck = this.#checkOrigin(existingSignature, options.plan.origin ?? null);
     if (!originCheck.ok) return originCheck;
 
     const isSelfEdge = options.plan.origin?.storageHash === options.plan.destination.storageHash;
     const atDestination =
-      existingMarker !== null &&
-      existingMarker.storageHash === options.plan.destination.storageHash &&
+      existingSignature !== null &&
+      existingSignature.storageHash === options.plan.destination.storageHash &&
       (options.plan.destination.profileHash === undefined ||
-        existingMarker.profileHash === options.plan.destination.profileHash);
+        existingSignature.profileHash === options.plan.destination.profileHash);
     const skipOperations = atDestination && options.plan.origin != null && !isSelfEdge;
 
     const applied: AppliedOperations = skipOperations
@@ -214,7 +214,7 @@ class MysqlMigrationRunner implements SqlMigrationRunner<MysqlPlanTargetDetails>
       });
     }
 
-    const existingInvariants = new Set(existingMarker?.invariants ?? []);
+    const existingInvariants = new Set(existingSignature?.invariants ?? []);
     const incomingIsSubsetOfExisting = options.plan.providedInvariants.every((id) =>
       existingInvariants.has(id),
     );
@@ -226,10 +226,10 @@ class MysqlMigrationRunner implements SqlMigrationRunner<MysqlPlanTargetDetails>
     if (onlyPolicies !== undefined) {
       await this.#recordPoliciesOnly(driver, onlyPolicies, progress);
     } else if (!isSelfEdgeNoOp || options.databasePolicies !== undefined) {
-      const written = await this.#writeMarkerAndLedger(
+      const written = await this.#writeSignatureAndLedger(
         driver,
         options,
-        existingMarker,
+        existingSignature,
         isSelfEdgeNoOp ? undefined : applied.executed,
         progress,
       );
@@ -364,10 +364,10 @@ class MysqlMigrationRunner implements SqlMigrationRunner<MysqlPlanTargetDetails>
     await driver.query('COMMIT');
   }
 
-  async #writeMarkerAndLedger(
+  async #writeSignatureAndLedger(
     driver: Driver,
     options: Options,
-    existingMarker: ContractMarkerRecord | null,
+    existingSignature: ContractSignatureRecord | null,
     /** The operations to record in the ledger, or `undefined` when the run applied none to record. */
     executed: readonly Op[] | undefined,
     progress: SpaceProgress,
@@ -384,26 +384,26 @@ class MysqlMigrationRunner implements SqlMigrationRunner<MysqlPlanTargetDetails>
     };
     await driver.query('START TRANSACTION');
     try {
-      if (existingMarker === null) {
-        await this.family.initMarker({ driver, space: plan.spaceId, destination });
+      if (existingSignature === null) {
+        await this.family.initSignature({ driver, space: plan.spaceId, destination });
       } else {
-        const swapped = await this.family.updateMarker({
+        const swapped = await this.family.updateSignature({
           driver,
           space: plan.spaceId,
-          expectedFrom: existingMarker.storageHash,
+          expectedFrom: existingSignature.storageHash,
           destination,
         });
         if (!swapped) {
           await driver.query('ROLLBACK');
-          const found = await this.family.readMarker({ driver, space: plan.spaceId });
+          const found = await this.family.readSignature({ driver, space: plan.spaceId });
           return runnerFailure(
-            'MIGRATION.MARKER_CAS_FAILURE',
+            'MIGRATION.SIGNATURE_CAS_FAILURE',
             'Marker was modified by another process during migration execution.',
             {
               meta: {
                 reason: 'storageHash',
                 space: plan.spaceId,
-                expectedStorageHash: existingMarker.storageHash,
+                expectedStorageHash: existingSignature.storageHash,
                 foundStorageHash: found?.storageHash ?? null,
                 destinationStorageHash: plan.destination.storageHash,
               },
@@ -502,24 +502,24 @@ class MysqlMigrationRunner implements SqlMigrationRunner<MysqlPlanTargetDetails>
   }
 
   #checkOrigin(
-    marker: ContractMarkerRecord | null,
+    marker: ContractSignatureRecord | null,
     origin: SqlMigrationPlanContractInfo | null,
   ): Checked {
     if (origin === null) return okVoid();
     if (marker === null) {
       return runnerFailure(
-        'MIGRATION.MARKER_ORIGIN_MISMATCH',
+        'MIGRATION.SIGNATURE_ORIGIN_MISMATCH',
         `Missing contract marker: expected origin storage hash ${origin.storageHash}.`,
         { meta: { expectedOriginStorageHash: origin.storageHash } },
       );
     }
     if (marker.storageHash !== origin.storageHash) {
       return runnerFailure(
-        'MIGRATION.MARKER_ORIGIN_MISMATCH',
+        'MIGRATION.SIGNATURE_ORIGIN_MISMATCH',
         `Existing contract marker (${marker.storageHash}) does not match plan origin (${origin.storageHash}).`,
         {
           meta: {
-            markerStorageHash: marker.storageHash,
+            signatureStorageHash: marker.storageHash,
             expectedOriginStorageHash: origin.storageHash,
           },
         },
@@ -527,11 +527,11 @@ class MysqlMigrationRunner implements SqlMigrationRunner<MysqlPlanTargetDetails>
     }
     if (origin.profileHash !== undefined && marker.profileHash !== origin.profileHash) {
       return runnerFailure(
-        'MIGRATION.MARKER_ORIGIN_MISMATCH',
+        'MIGRATION.SIGNATURE_ORIGIN_MISMATCH',
         `Existing contract marker profile hash (${marker.profileHash}) does not match plan origin profile hash (${origin.profileHash}).`,
         {
           meta: {
-            markerProfileHash: marker.profileHash,
+            signatureProfileHash: marker.profileHash,
             expectedOriginProfileHash: origin.profileHash,
           },
         },

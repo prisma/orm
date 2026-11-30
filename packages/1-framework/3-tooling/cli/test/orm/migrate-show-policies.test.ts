@@ -26,7 +26,7 @@ async function projectWithProductionRef(): Promise<string> {
     invariants: [],
     policies: { change: ['migrate'] },
   });
-  mocks.readAllMarkers.mockResolvedValue(new Map());
+  mocks.readAllSignatures.mockResolvedValue(new Map());
   return cwd;
 }
 
@@ -176,7 +176,7 @@ describe('db migrate --show, a database whose data protection policy forbids dat
       ],
     );
     await writeFile(join(cwd, 'contract.json'), JSON.stringify(contractEnvelope(c3)));
-    mocks.readAllMarkers.mockResolvedValue(
+    mocks.readAllSignatures.mockResolvedValue(
       new Map([
         [
           'app',

@@ -54,7 +54,7 @@ describe('createFixtureControlClient', () => {
       migrationsDir: 'migrations',
       strict: false,
       skipSchema: false,
-      skipMarker: false,
+      skipSignature: false,
     });
     expect(dbVerify.assertOk().appSpaceId).toBe(APP_SPACE_ID);
 
@@ -65,10 +65,10 @@ describe('createFixtureControlClient', () => {
     });
     expect(dbSign.assertOk().spaces).toMatchObject([{ space: APP_SPACE_ID, status: 'created' }]);
 
-    const marker = await client.readMarker();
+    const marker = await client.readSignature();
     expect(marker?.storageHash).toBe(FIXTURE_STORAGE_HASH);
 
-    const markers = await client.readAllMarkers();
+    const markers = await client.readAllSignatures();
     expect(markers.get(APP_SPACE_ID)?.storageHash).toBe(FIXTURE_STORAGE_HASH);
 
     const ledger = await client.readLedger();
@@ -80,7 +80,7 @@ describe('createFixtureControlClient', () => {
       contract: {},
       migrationsDir: 'migrations',
     });
-    expect(migrate.assertOk().markerHash).toBe(FIXTURE_STORAGE_HASH);
+    expect(migrate.assertOk().signatureHash).toBe(FIXTURE_STORAGE_HASH);
 
     expect(await client.introspect()).toBeDefined();
     expect(client.toSchemaView({})).toBeUndefined();
@@ -107,7 +107,7 @@ describe('createFixtureControlClient', () => {
     const failure = notOk(new CliStructuredError('MIGRATION.PLANNING_FAILED', 'planner exploded'));
     const client = createFixtureControlClient({
       dbInit: failure,
-      readMarker: null,
+      readSignature: null,
     });
     await client.connect('postgres://fixture');
 
@@ -118,7 +118,7 @@ describe('createFixtureControlClient', () => {
       migrationsDir: 'migrations',
     });
     expect(dbInit.assertNotOk().message).toBe('planner exploded');
-    expect(await client.readMarker()).toBeNull();
+    expect(await client.readSignature()).toBeNull();
 
     // Non-overridden operations keep their defaults.
     expect((await client.verify({ contract: {} })).ok).toBe(true);
@@ -208,11 +208,11 @@ describe('createFixtureControlClient', () => {
             migrationsDir: 'migrations',
             strict: false,
             skipSchema: false,
-            skipMarker: false,
+            skipSignature: false,
           }),
       ],
-      ['readMarker', (c) => c.readMarker()],
-      ['readAllMarkers', (c) => c.readAllMarkers()],
+      ['readSignature', (c) => c.readSignature()],
+      ['readAllSignatures', (c) => c.readAllSignatures()],
       ['readLedger', (c) => c.readLedger()],
       [
         'migrate',
@@ -248,7 +248,7 @@ describe('createFixtureControlClient', () => {
         migrationsDir: 'migrations',
         strict: false,
         skipSchema: false,
-        skipMarker: false,
+        skipSignature: false,
         connection: 'postgres://fixture',
       });
 

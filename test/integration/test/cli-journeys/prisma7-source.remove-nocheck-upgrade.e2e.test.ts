@@ -53,7 +53,7 @@ function output(run: { readonly stdout: string; readonly stderr: string }): stri
   return `${stripAnsi(run.stderr)}\n${stripAnsi(run.stdout)}`;
 }
 
-function markerHash(connectionString: string): Promise<unknown> {
+function signatureHash(connectionString: string): Promise<unknown> {
   return withClient(connectionString, async (client) => {
     const result = await client.query(
       `SELECT core_hash FROM "prisma"."signatures" WHERE space = 'app'`,
@@ -126,7 +126,7 @@ withTempDir(({ createTempDir }) => {
 
         const signAfterScripts = await runDbSign(ctx, ['--db', db.connectionString]);
         expect(signAfterScripts.exitCode, `db sign\n${output(signAfterScripts)}`).toBe(0);
-        expect(await markerHash(db.connectionString)).toBe(currentHash);
+        expect(await signatureHash(db.connectionString)).toBe(currentHash);
 
         const reemit = await runContractEmit(ctx);
         expect(reemit.exitCode, `contract emit\n${output(reemit)}`).toBe(0);
@@ -134,7 +134,7 @@ withTempDir(({ createTempDir }) => {
 
         const signEmitted = await runDbSign(ctx, ['--db', db.connectionString]);
         expect(signEmitted.exitCode, `db sign after contract emit\n${output(signEmitted)}`).toBe(0);
-        expect(await markerHash(db.connectionString)).toBe(currentHash);
+        expect(await signatureHash(db.connectionString)).toBe(currentHash);
 
         const verify = await runDbVerify(ctx);
         expect(verify.exitCode, `db verify\n${output(verify)}`).toBe(0);

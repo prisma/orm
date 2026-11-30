@@ -1,11 +1,11 @@
-import type { ContractMarkerRecord, LedgerEntryRecord } from '@internal/contract/types';
+import type { ContractSignatureRecord, LedgerEntryRecord } from '@internal/contract/types';
 import type {
   ControlAdapterDescriptor,
   ControlAdapterInstance,
   ControlDriverInstance,
   DatabaseConfigRecord,
   DatabasePolicies,
-  MarkerDestination,
+  SignatureDestination,
 } from '@internal/framework-components/control';
 import type { MongoAdapter, MongoQueryable } from '@internal/mongo-lowering';
 import type {
@@ -20,19 +20,19 @@ import type { MongoSchemaIR } from '@internal/mongo-schema-ir';
  * own marker row independently — see ADR 212 for the per-space
  * mechanism.
  */
-export interface MarkerOperations {
+export interface SignatureOperations {
   /** Where the database keeps the contract markers, as messages name it to the user. */
-  readonly markerLocation: string;
+  readonly signatureLocation: string;
   /** Where the database records its config, as messages name it to the user. */
   readonly databaseConfigLocation: string;
-  readMarker(space: string): Promise<ContractMarkerRecord | null>;
+  readSignature(space: string): Promise<ContractSignatureRecord | null>;
   /** Reads the database's config; see `MongoControlAdapter.readDatabaseConfig`. */
   readDatabaseConfig(): Promise<DatabaseConfigRecord>;
-  initMarker(space: string, destination: MarkerDestination): Promise<void>;
-  updateMarker(
+  initSignature(space: string, destination: SignatureDestination): Promise<void>;
+  updateSignature(
     space: string,
     expectedFrom: string,
-    destination: MarkerDestination,
+    destination: SignatureDestination,
     checkedPolicies?: DatabasePolicies,
   ): Promise<boolean>;
   writeLedgerEntry(
@@ -56,7 +56,7 @@ export interface MongoRunnerDependencies {
   readonly adapter: MongoAdapter;
   readonly driver: MongoQueryable;
   readonly executeDdl: (command: AnyMongoDdlCommand) => Promise<void>;
-  readonly markerOps: MarkerOperations;
+  readonly signatureOps: SignatureOperations;
   readonly introspectSchema: () => Promise<MongoSchemaIR>;
 }
 
@@ -76,7 +76,7 @@ export interface MongoRunnerDependencies {
 export interface MongoControlAdapter<TTarget extends string = string>
   extends ControlAdapterInstance<'mongo', TTarget> {
   /** Where the database keeps the contract markers, as messages name it to the user. */
-  readonly markerLocation: string;
+  readonly signatureLocation: string;
 
   /** Where the database records its config, as messages name it to the user: the application space's marker, in its collection. */
   readonly databaseConfigLocation: string;
@@ -94,10 +94,10 @@ export interface MongoControlAdapter<TTarget extends string = string>
    * space owns one document keyed by `_id: <space>` in the
    * `_prisma_migrations` collection.
    */
-  readMarker(
+  readSignature(
     driver: ControlDriverInstance<'mongo', TTarget>,
     space: string,
-  ): Promise<ContractMarkerRecord | null>;
+  ): Promise<ContractSignatureRecord | null>;
 
   /**
    * Reads every marker document (one per contract space) and returns
@@ -105,27 +105,27 @@ export interface MongoControlAdapter<TTarget extends string = string>
    * marker-vs-on-disk drift and orphan marker rows. Returns an empty
    * map when no marker documents exist yet.
    */
-  readAllMarkers(
+  readAllSignatures(
     driver: ControlDriverInstance<'mongo', TTarget>,
-  ): Promise<ReadonlyMap<string, ContractMarkerRecord>>;
+  ): Promise<ReadonlyMap<string, ContractSignatureRecord>>;
 
   /**
    * Inserts an initial marker document for the given space.
    */
-  initMarker(
+  initSignature(
     driver: ControlDriverInstance<'mongo', TTarget>,
     space: string,
-    destination: MarkerDestination,
+    destination: SignatureDestination,
   ): Promise<void>;
 
   /**
    * Atomically updates the marker document for `space` while it holds `expectedFrom` and, when `checkedPolicies` is given, while its `meta.policies` reads as them, however it is stored. Returns `true` when the swap succeeded, `false` when another process changed the marker first.
    */
-  updateMarker(
+  updateSignature(
     driver: ControlDriverInstance<'mongo', TTarget>,
     space: string,
     expectedFrom: string,
-    destination: MarkerDestination,
+    destination: SignatureDestination,
     checkedPolicies?: DatabasePolicies,
   ): Promise<boolean>;
 

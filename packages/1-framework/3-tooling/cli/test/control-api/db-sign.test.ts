@@ -1,4 +1,4 @@
-import type { Contract, ContractMarkerRecord } from '@internal/contract/types';
+import type { Contract, ContractSignatureRecord } from '@internal/contract/types';
 import type {
   ControlDriverInstance,
   ControlFamilyInstance,
@@ -18,7 +18,7 @@ import { createSqlContract } from '@repo/test-utils';
 import { describe, expect, it } from 'vitest';
 import { signContractSpaces } from '../../src/control-api/operations/db-sign';
 import { toEngineDiagnostic } from '../../src/orm/normalize-error';
-import { configOfAppMarker } from '../helpers/database-config';
+import { configOfAppSignature } from '../helpers/database-config';
 
 function contractFor(table: string): Contract {
   return createSqlContract({
@@ -58,7 +58,7 @@ function marker(
   storageHash: string,
   invariants: readonly string[] = [],
   meta: Record<string, unknown> = {},
-): ContractMarkerRecord {
+): ContractSignatureRecord {
   return {
     storageHash,
     profileHash: `${storageHash}-profile`,
@@ -74,7 +74,7 @@ function marker(
 function familySigning(
   signatures: (spaces: readonly SpaceToSign[]) => SpaceSignature[],
   verifies: (contract: unknown) => boolean = () => true,
-  markers: ReadonlyMap<string, ContractMarkerRecord> = new Map([['app', marker('old-app')]]),
+  markers: ReadonlyMap<string, ContractSignatureRecord> = new Map([['app', marker('old-app')]]),
   config?: DatabaseConfigRecord,
 ) {
   const calls: string[] = [];
@@ -84,13 +84,13 @@ function familySigning(
     ControlFamilyInstance<string, unknown>,
     'the family methods db sign calls'
   >({
-    readAllMarkers: async () => {
-      calls.push('readAllMarkers');
+    readAllSignatures: async () => {
+      calls.push('readAllSignatures');
       return markers;
     },
     readDatabaseConfig: async () => {
       calls.push('readDatabaseConfig');
-      return config ?? configOfAppMarker(markers);
+      return config ?? configOfAppSignature(markers);
     },
     introspect: async () => {
       calls.push('introspect');
@@ -104,7 +104,7 @@ function familySigning(
       schema: { issues: [] },
       timings: { total: 0 },
     }),
-    markerLocation: 'prisma_contract.marker',
+    signatureLocation: 'prisma_contract.marker',
     signSpaces: async ({
       spaces,
       expectedDatabasePolicies,
@@ -146,7 +146,7 @@ describe('signContractSpaces', () => {
     });
 
     expect(family.calls).toEqual([
-      'readAllMarkers',
+      'readAllSignatures',
       'readDatabaseConfig',
       'introspect',
       'signSpaces',
@@ -190,7 +190,7 @@ describe('signContractSpaces', () => {
       fix: failure.fix,
       meta: failure.meta,
     }).toEqual({
-      code: 'MIGRATION.MARKER_CAS_FAILURE',
+      code: 'MIGRATION.SIGNATURE_CAS_FAILURE',
       why: "The database's policies changed after db sign checked them: change moved from migrate, reconcile to migrate. db sign did not sign the application space.",
       fix: 'Sign again, which checks the policies anew: {bin} db sign --config config/prisma.config.ts --db <url>',
       meta: {
@@ -297,7 +297,7 @@ describe('signContractSpaces', () => {
       ],
       meta: { spaceId: 'app', command: 'db sign', change: ['migrate'] },
     });
-    expect(family.calls).toEqual(['readAllMarkers', 'readDatabaseConfig']);
+    expect(family.calls).toEqual(['readAllSignatures', 'readDatabaseConfig']);
     expect(JSON.stringify(result.ok ? undefined : result.failure.toEnvelope())).not.toContain(
       '--force',
     );
@@ -331,7 +331,7 @@ describe('signContractSpaces', () => {
           { space: 'app', status: 'created' },
           { space: 'pgvector', status: 'created' },
         ],
-        calls: ['readAllMarkers', 'readDatabaseConfig', 'introspect', 'signSpaces'],
+        calls: ['readAllSignatures', 'readDatabaseConfig', 'introspect', 'signSpaces'],
         checkedPolicies: [migrateOnly],
       });
     });
@@ -401,7 +401,7 @@ describe('signContractSpaces', () => {
         code: 'MIGRATION.CHANGE_POLICY_FORBIDS',
         why: 'The database records change: migrate, so db sign may not sign it.',
       },
-      calls: ['readAllMarkers', 'readDatabaseConfig'],
+      calls: ['readAllSignatures', 'readDatabaseConfig'],
     });
     expect(JSON.stringify(result.ok ? undefined : result.failure.toEnvelope())).not.toMatch(
       /--force|--permit-policy-change|\{bin\} db sign|db sign </,
@@ -427,7 +427,7 @@ describe('signContractSpaces', () => {
 
     expect(result.assertOk().changePolicy).toEqual(DEFAULT_DATABASE_POLICIES.change);
     expect(family.calls).toEqual([
-      'readAllMarkers',
+      'readAllSignatures',
       'readDatabaseConfig',
       'introspect',
       'signSpaces',

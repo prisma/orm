@@ -69,7 +69,7 @@ describe('migrate --show with extension spaces', () => {
     async ({ argv, extensionLabelled }) => {
       const cwd = await buildProject();
       await addExtensionSpace(cwd);
-      mocks.readAllMarkers.mockResolvedValue(
+      mocks.readAllSignatures.mockResolvedValue(
         new Map([
           ['app', { storageHash: C1, invariants: [], meta: {} }],
           ['pgvector', { storageHash: EXT_C1, invariants: [], meta: {} }],

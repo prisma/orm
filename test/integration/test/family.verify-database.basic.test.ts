@@ -20,13 +20,13 @@ import {
 import { normalizeSqlStorage } from '@internal/sql-contract/normal-form';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import { sqlEmission } from '@internal/sql-contract-emitter';
-import { seedTestMarker } from '@internal/sql-runtime/test/utils';
+import { seedTestSignature } from '@internal/sql-runtime/test/utils';
 import postgres from '@internal/target-postgres/control';
 import { PostgresContractSerializer } from '@internal/target-postgres/runtime';
 import { timeouts, withClient, withDevDatabase } from '@repo/test-utils';
 import { describe, expect, it } from 'vitest';
 import { emit } from '../utils/emit';
-import { bootstrapPostgresSignMarkerTables } from './postgres-bootstrap';
+import { bootstrapPostgresSignTables } from './postgres-bootstrap';
 import { createIntegrationTestDir } from './utils/cli-test-helpers';
 
 /**
@@ -164,10 +164,10 @@ describe('family instance verify - basic', () => {
 
           await withClient(connectionString, async (client) => {
             // Setup marker schema and table
-            await bootstrapPostgresSignMarkerTables(client);
+            await bootstrapPostgresSignTables(client);
 
             // Write marker matching contract
-            await seedTestMarker(client, {
+            await seedTestSignature(client, {
               storageHash: contractWithDb.storage.storageHash,
               profileHash: contractWithDb.profileHash ?? contractWithDb.storage.storageHash,
             });

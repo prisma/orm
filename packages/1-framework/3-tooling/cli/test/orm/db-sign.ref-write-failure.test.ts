@@ -294,6 +294,6 @@ describe('db sign when a ref cannot be written after the markers are written', (
       Reflect.get(Object(envelopeOf(run)), 'diagnostics').map(
         (diagnostic: { readonly code: string }) => diagnostic.code,
       ),
-    ).toEqual(['CONTRACT.SCHEMA_VERIFICATION_FAILED', 'MIGRATION.MARKER_CAS_FAILURE']);
+    ).toEqual(['CONTRACT.SCHEMA_VERIFICATION_FAILED', 'MIGRATION.SIGNATURE_CAS_FAILURE']);
   });
 });

@@ -111,7 +111,7 @@ Pass `collections` to give models custom collection classes: `supabase({ contrac
 
 Pass `log` to receive what the runtime logs. It is an object with `info`, `warn`, `error` and an optional `debug` method, each taking one event object; `console` works, and the type is `Log` from `@prisma/orm-family-sql/runtime`. It receives:
 
-- the marker warnings `CONTRACT.MARKER_MISSING`, `CONTRACT.MARKER_MISMATCH`, `CONTRACT.MARKER_READ_FAILED` and `CONTRACT.MARKER_ROW_CORRUPT`, from the client's first use of the database (its first query, connection or transaction);
+- the marker warnings `CONTRACT.SIGNATURE_MISSING`, `CONTRACT.SIGNATURE_MISMATCH`, `CONTRACT.SIGNATURE_READ_FAILED` and `CONTRACT.SIGNATURE_ROW_CORRUPT`, from the client's first use of the database (its first query, connection or transaction);
 - the warning `CONTRACT.CAPABILITIES_NOT_PROVIDED`, once, when the client is created and its connection does not provide a capability the contract requires;
 - the warnings `lints()` emits for rules whose severity is `warn`;
 - `budgets()` violations, only in `mode: 'permissive'` (see the `mode` paragraph below);

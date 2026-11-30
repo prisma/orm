@@ -63,12 +63,12 @@ describe('MongoControlAdapterImpl.createRunnerDependencies', () => {
 
   it('routes marker operations through the control adapter with the control driver', async () => {
     const adapter = new MongoControlAdapterImpl();
-    const readMarker = vi.spyOn(adapter, 'readMarker').mockResolvedValue(null);
+    const readSignature = vi.spyOn(adapter, 'readSignature').mockResolvedValue(null);
     const driver = fakeControlDriver();
 
-    await adapter.createRunnerDependencies(driver).markerOps.readMarker('app');
+    await adapter.createRunnerDependencies(driver).signatureOps.readSignature('app');
 
-    expect(readMarker).toHaveBeenCalledWith(driver, 'app');
+    expect(readSignature).toHaveBeenCalledWith(driver, 'app');
   });
 
   it('routes introspection through the control adapter with the control driver', async () => {

@@ -101,13 +101,13 @@ export function renderMigrateShowGraph(
 
   const sections: string[] = [];
   for (const { space, isApp, rowModel, grid, edgeAnnotations } of spaceLayouts) {
-    const databaseMarkerHash = plan.databaseMarkerHashBySpace?.get(space.spaceId);
+    const databaseSignatureHash = plan.databaseSignatureHashBySpace?.get(space.spaceId);
     const tree = renderMigrationGraphCommand({
       grid,
       rowModel,
       contractHash,
       isAppSpace: isApp,
-      ...(databaseMarkerHash === undefined ? {} : { dbHash: databaseMarkerHash }),
+      ...(databaseSignatureHash === undefined ? {} : { dbHash: databaseSignatureHash }),
       refsByHash: listRefsByContractHash(space),
       edgeAnnotationsByHash: edgeAnnotations,
       colorize: options.colorize,

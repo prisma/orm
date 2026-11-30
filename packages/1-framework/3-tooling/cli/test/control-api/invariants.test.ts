@@ -22,7 +22,7 @@ describe('refuseUnknownInvariants', () => {
     expect(
       refuseUnknownInvariants({
         graph,
-        markerInvariants: [],
+        signatureInvariants: [],
         refInvariants: ['inv-a'],
         refName: 'production',
       }),
@@ -33,7 +33,7 @@ describe('refuseUnknownInvariants', () => {
     expect(
       refuseUnknownInvariants({
         graph,
-        markerInvariants: ['inv-live'],
+        signatureInvariants: ['inv-live'],
         refInvariants: ['inv-live'],
       }),
     ).toBeNull();
@@ -42,7 +42,7 @@ describe('refuseUnknownInvariants', () => {
   it('refuses an invariant neither declared nor on the marker with the UNKNOWN_INVARIANT envelope', () => {
     const refusal = refuseUnknownInvariants({
       graph,
-      markerInvariants: [],
+      signatureInvariants: [],
       refInvariants: ['inv-a', 'inv-x'],
       refName: 'production',
     });

@@ -1,5 +1,5 @@
 import { rmSync } from 'node:fs';
-import type { Contract, ContractMarkerRecord } from '@internal/contract/types';
+import type { Contract, ContractSignatureRecord } from '@internal/contract/types';
 import type {
   ControlAdapterInstance,
   ControlDriverInstance,
@@ -22,7 +22,7 @@ import {
   type StatementText,
 } from '../../src/control-api/statements/statement-text';
 import type { CliInvocation } from '../../src/utils/printed-command';
-import { configOfAppMarker } from '../helpers/database-config';
+import { configOfAppSignature } from '../helpers/database-config';
 import { createTestProjectDir } from '../utils/test-project-dir';
 
 export const TEST_INVOCATION = { cwd: '/work/app', configPath: undefined, dbGiven: false };
@@ -51,7 +51,7 @@ export function contractWithModels(storageHash: string, models: readonly string[
 export const origin = contractWithModels(ORIGIN_HASH, ['Profile']);
 export const destination = contractWithModels(DESTINATION_HASH, ['User']);
 
-export function markerAt(storageHash: string): ContractMarkerRecord {
+export function signatureAt(storageHash: string): ContractSignatureRecord {
   return {
     storageHash,
     profileHash: '',
@@ -70,15 +70,15 @@ export const driver = {
 } as unknown as ControlDriverInstance<'sql', 'postgres'>;
 
 /** A family whose serializer refuses the snapshot of the origin hash when `unreadableOrigin` is set. */
-export function familyWithMarker(
-  marker: ContractMarkerRecord | undefined,
+export function familyWithSignature(
+  marker: ContractSignatureRecord | undefined,
   options: { readonly unreadableOrigin?: boolean } = {},
 ) {
   return {
     familyId: 'sql',
-    readAllMarkers: async () => (marker === undefined ? new Map() : new Map([['app', marker]])),
+    readAllSignatures: async () => (marker === undefined ? new Map() : new Map([['app', marker]])),
     readDatabaseConfig: async () =>
-      configOfAppMarker(marker === undefined ? new Map() : new Map([['app', marker]])),
+      configOfAppSignature(marker === undefined ? new Map() : new Map([['app', marker]])),
     introspect: async () => ({ tables: {} }),
     deserializeContract: (json: unknown) => {
       if (options.unreadableOrigin && (json as Contract).storage.storageHash === ORIGIN_HASH) {
@@ -175,7 +175,7 @@ export async function migrationsDirWithSnapshot(contract: Contract | undefined):
 
 export function update(options: {
   readonly migrationsDir: string;
-  readonly marker: ContractMarkerRecord | undefined;
+  readonly marker: ContractSignatureRecord | undefined;
   readonly renames: readonly string[];
   readonly fieldStatements?: readonly StatementText[];
   readonly destination?: Contract;
@@ -197,7 +197,7 @@ export function update(options: {
     invocation: options.invocation ?? TEST_INVOCATION,
     driver,
     adapter: {} as unknown as ControlAdapterInstance<'sql', 'postgres'>,
-    familyInstance: familyWithMarker(options.marker, {
+    familyInstance: familyWithSignature(options.marker, {
       unreadableOrigin: options.unreadableOrigin ?? false,
     }),
     contract: options.destination ?? destination,

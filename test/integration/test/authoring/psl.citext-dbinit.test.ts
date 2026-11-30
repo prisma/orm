@@ -144,11 +144,11 @@ describe('a citext column applied with db init', () => {
             migrationsDir,
             strict: true,
             skipSchema: false,
-            skipMarker: false,
+            skipSignature: false,
           });
           if (!verified.ok) throw new Error(JSON.stringify(verified.failure, null, 2));
           verify = {
-            markerDrift: verified.value.markerDrift,
+            signatureDrift: verified.value.signatureDrift,
             unclaimed: verified.value.unclaimed,
             issues: [...verified.value.schemaResults.values()].flatMap(
               (result) => result.schema.issues,
@@ -187,7 +187,7 @@ describe('a citext column applied with db init', () => {
           }).toEqual({
             installedBefore: 0,
             columnType: [{ type: 'citext' }],
-            verify: { markerDrift: null, unclaimed: [], issues: [] },
+            verify: { signatureDrift: null, unclaimed: [], issues: [] },
             found: [{ id: 1, email: 'a@x.com' }],
           });
         } finally {

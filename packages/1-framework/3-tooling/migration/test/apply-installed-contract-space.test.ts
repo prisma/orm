@@ -1,4 +1,8 @@
-import type { Contract, ContractMarkerRecord, LedgerEntryRecord } from '@internal/contract/types';
+import type {
+  Contract,
+  ContractSignatureRecord,
+  LedgerEntryRecord,
+} from '@internal/contract/types';
 import type {
   ContractSpace,
   ControlDriverInstance,
@@ -45,7 +49,7 @@ function space(headHash: string, migrations: readonly MigrationPackage[]): Contr
   };
 }
 
-function marker(storageHash: string, invariants: readonly string[] = []): ContractMarkerRecord {
+function marker(storageHash: string, invariants: readonly string[] = []): ContractSignatureRecord {
   return {
     storageHash,
     profileHash: 'profile',
@@ -71,9 +75,9 @@ function ledgerEntry(to: string): LedgerEntryRecord {
 }
 
 function setup(options: {
-  readonly marker: ContractMarkerRecord | null;
+  readonly marker: ContractSignatureRecord | null;
   /** The rows later reads return, in order, after the first. */
-  readonly laterMarkers?: readonly (ContractMarkerRecord | null)[];
+  readonly laterSignatures?: readonly (ContractSignatureRecord | null)[];
   readonly ledger?: readonly LedgerEntryRecord[];
   readonly failure?: MigrationRunnerFailure;
   /** The results of the runner's calls, in order; a call past the end succeeds. */
@@ -81,13 +85,13 @@ function setup(options: {
 }) {
   const ledgerReads: (string | undefined)[] = [];
   const executions: MigrationRunnerPerSpaceOptions<'sql', 'postgres'>[][] = [];
-  const markerReads: string[] = [];
+  const signatureReads: string[] = [];
   const familyInstance = {
-    readMarker: async ({ space: read }: { readonly space: string }) => {
-      markerReads.push(read);
-      return markerReads.length === 1
+    readSignature: async ({ space: read }: { readonly space: string }) => {
+      signatureReads.push(read);
+      return signatureReads.length === 1
         ? options.marker
-        : (options.laterMarkers?.[markerReads.length - 2] ?? options.marker);
+        : (options.laterSignatures?.[signatureReads.length - 2] ?? options.marker);
     },
     readLedger: async ({ space: read }: { readonly space?: string }) => {
       ledgerReads.push(read);
@@ -118,12 +122,12 @@ function setup(options: {
     'postgres',
     ControlFamilyInstance<'sql', unknown>
   >;
-  return { executions, markerReads, ledgerReads, familyInstance, migrations };
+  return { executions, signatureReads, ledgerReads, familyInstance, migrations };
 }
 
 describe('applyInstalledContractSpace', () => {
   it('reads the space row and touches nothing more when it is at the head', async () => {
-    const { executions, markerReads, familyInstance, migrations } = setup({
+    const { executions, signatureReads, familyInstance, migrations } = setup({
       marker: marker('hash-2'),
     });
 
@@ -137,7 +141,7 @@ describe('applyInstalledContractSpace', () => {
     });
 
     expect(result).toEqual(ok({ outcome: 'atHead', operationsExecuted: 0 }));
-    expect(markerReads).toEqual([SPACE]);
+    expect(signatureReads).toEqual([SPACE]);
     expect(executions).toEqual([]);
   });
 
@@ -331,16 +335,16 @@ describe('applyInstalledContractSpace', () => {
 
   describe('when another command moved the row after it was read', () => {
     const originMismatch = {
-      code: 'MIGRATION.MARKER_ORIGIN_MISMATCH',
+      code: 'MIGRATION.SIGNATURE_ORIGIN_MISMATCH',
       summary: 'origin mismatch',
       why: 'another command moved the row',
       meta: { failingSpace: SPACE },
     } as unknown as MigrationRunnerFailure;
 
     it('returns at the head when the other command brought it there', async () => {
-      const { executions, markerReads, familyInstance, migrations } = setup({
+      const { executions, signatureReads, familyInstance, migrations } = setup({
         marker: marker('hash-1'),
-        laterMarkers: [marker('hash-2')],
+        laterSignatures: [marker('hash-2')],
         failures: [originMismatch],
       });
 
@@ -354,8 +358,8 @@ describe('applyInstalledContractSpace', () => {
       });
 
       expect(result).toEqual(ok({ outcome: 'atHead', operationsExecuted: 0 }));
-      expect({ markerReads, executions: executions.length }).toEqual({
-        markerReads: [SPACE, SPACE],
+      expect({ signatureReads, executions: executions.length }).toEqual({
+        signatureReads: [SPACE, SPACE],
         executions: 1,
       });
     });
@@ -363,7 +367,7 @@ describe('applyInstalledContractSpace', () => {
     it('plans again from the row it reads again when that is still behind', async () => {
       const { executions, familyInstance, migrations } = setup({
         marker: null,
-        laterMarkers: [marker('hash-1')],
+        laterSignatures: [marker('hash-1')],
         failures: [originMismatch],
       });
 
@@ -386,7 +390,7 @@ describe('applyInstalledContractSpace', () => {
     it('returns a second origin mismatch as the failure', async () => {
       const { executions, familyInstance, migrations } = setup({
         marker: null,
-        laterMarkers: [marker('hash-1')],
+        laterSignatures: [marker('hash-1')],
         failures: [originMismatch, originMismatch],
       });
 
@@ -412,7 +416,7 @@ describe('applyInstalledContractSpace', () => {
         why: 'because',
         meta: { failingSpace: SPACE },
       } as unknown as MigrationRunnerFailure;
-      const { markerReads, familyInstance, migrations } = setup({ marker: null, failure });
+      const { signatureReads, familyInstance, migrations } = setup({ marker: null, failure });
 
       await applyInstalledContractSpace({
         spaceId: SPACE,
@@ -423,7 +427,7 @@ describe('applyInstalledContractSpace', () => {
         frameworkComponents: [],
       });
 
-      expect(markerReads).toEqual([SPACE]);
+      expect(signatureReads).toEqual([SPACE]);
     });
   });
 });

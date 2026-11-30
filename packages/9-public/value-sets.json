@@ -530,7 +530,7 @@
     },
     {
       "package": "@prisma/orm-family-sql",
-      "type": "MarkerReadResult",
+      "type": "SignatureReadResult",
       "status": "closed",
       "reason": "Fixed by its meaning: the marker row is present, absent, or its table is missing."
     },

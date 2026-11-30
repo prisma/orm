@@ -29,7 +29,7 @@ import { createPrismaTables } from '../postgres-bootstrap';
  *
  * `returning` capability is enabled by default so `create/update/delete` read
  * rows back, matching Prisma Client behaviour. `verifyMarker: false` skips the
- * facade's marker-verification round-trip, which would otherwise acquire its own
+ * facade's signature-verification round-trip, which would otherwise acquire its own
  * connection and deadlock against PGlite's single-connection limit inside a
  * `transaction(...)`.
  */
@@ -145,7 +145,7 @@ async function pushContract(connectionString: string, contractJson: unknown): Pr
           plan,
           migrationEdges: [
             buildFabricatedMigrationEdge({
-              currentMarkerStorageHash: plan.origin?.storageHash,
+              currentSignatureStorageHash: plan.origin?.storageHash,
               destinationStorageHash: plan.destination.storageHash,
               operationCount: plan.operations.length,
             }),

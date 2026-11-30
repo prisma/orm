@@ -243,12 +243,12 @@ export function errorDescriptorHeadHashMismatch(args: {
 
 export function errorInstalledSpaceUnreachable(args: {
   readonly spaceId: string;
-  readonly markerHash: string;
+  readonly signatureHash: string;
   readonly headRefHash: string;
   readonly reason: 'laterMajor' | 'unknownContract';
 }): MigrationToolsError {
-  const { spaceId, markerHash, headRefHash, reason } = args;
-  const recorded = `The database records contract space "${spaceId}" at ${markerHash}, which the installed Prisma packages never reach: their newest is ${headRefHash}.`;
+  const { spaceId, signatureHash, headRefHash, reason } = args;
+  const recorded = `The database records contract space "${spaceId}" at ${signatureHash}, which the installed Prisma packages never reach: their newest is ${headRefHash}.`;
   const why =
     reason === 'laterMajor'
       ? `${recorded} The row also records an invariant that no migration of the installed packages provides, which only a release of a later major version of Prisma writes. That release changed these records in a way this release cannot read.`
@@ -260,7 +260,7 @@ export function errorInstalledSpaceUnreachable(args: {
   return new MigrationToolsError(
     'MIGRATION.INSTALLED_SPACE_UNREACHABLE',
     `The database's contract space "${spaceId}" is at a contract the installed Prisma does not know`,
-    { why, fix, meta: { spaceId, markerHash, headRefHash, reason } },
+    { why, fix, meta: { spaceId, signatureHash, headRefHash, reason } },
   );
 }
 

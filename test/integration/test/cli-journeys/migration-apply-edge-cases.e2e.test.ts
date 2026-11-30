@@ -88,7 +88,7 @@ withTempDir(({ createTempDir }) => {
         const apply0 = await runMigrate(ctx, ['--json']);
         expect(apply0.exitCode, 'apply initial').toBe(0);
 
-        const firstResult = parseJsonOutput<{ migrationsApplied: number; markerHash: string }>(
+        const firstResult = parseJsonOutput<{ migrationsApplied: number; signatureHash: string }>(
           apply0,
         );
         expect(firstResult.migrationsApplied, 'applied 1').toBe(1);
@@ -122,7 +122,7 @@ withTempDir(({ createTempDir }) => {
           ['app'],
         );
         expect(marker.rows[0]?.['core_hash'], 'marker unchanged after failure').toBe(
-          firstResult.markerHash,
+          firstResult.signatureHash,
         );
 
         // Fix: deduplicate emails
@@ -135,11 +135,11 @@ withTempDir(({ createTempDir }) => {
         const applyResume = await runMigrate(ctx, ['--json']);
         expect(applyResume.exitCode, 'resume succeeds').toBe(0);
 
-        const resumeResult = parseJsonOutput<{ migrationsApplied: number; markerHash: string }>(
+        const resumeResult = parseJsonOutput<{ migrationsApplied: number; signatureHash: string }>(
           applyResume,
         );
         expect(resumeResult.migrationsApplied, 'applied 1 on resume').toBe(1);
-        expect(resumeResult.markerHash, 'marker advanced').not.toBe(firstResult.markerHash);
+        expect(resumeResult.signatureHash, 'marker advanced').not.toBe(firstResult.signatureHash);
       },
       timeouts.spinUpPpgDev,
     );
@@ -196,7 +196,7 @@ withTempDir(({ createTempDir }) => {
         const result = parseJsonOutput<{
           ok: boolean;
           migrationsApplied: number;
-          markerHash: string;
+          signatureHash: string;
         }>(apply1);
         expect(result.ok, 'ok flag').toBe(true);
         expect(result.migrationsApplied, 'applied 1').toBe(1);
@@ -215,7 +215,7 @@ withTempDir(({ createTempDir }) => {
           'SELECT core_hash FROM prisma.signatures WHERE space = $1',
           ['app'],
         );
-        expect(marker.rows[0]?.['core_hash'], 'marker matches result').toBe(result.markerHash);
+        expect(marker.rows[0]?.['core_hash'], 'marker matches result').toBe(result.signatureHash);
 
         // db verify passes
         const verify = await runDbVerify(ctx);

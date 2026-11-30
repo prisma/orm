@@ -1,4 +1,4 @@
-import type { Contract, ContractMarkerRecord } from '@internal/contract/types';
+import type { Contract, ContractSignatureRecord } from '@internal/contract/types';
 import type {
   ContractSpace,
   ControlFamilyDescriptor,
@@ -47,7 +47,10 @@ const spaceWithAMigration: ContractSpace = {
   ],
 };
 
-function markerAt(storageHash: string, invariants: readonly string[] = []): ContractMarkerRecord {
+function signatureAt(
+  storageHash: string,
+  invariants: readonly string[] = [],
+): ContractSignatureRecord {
   return {
     storageHash,
     profileHash: 'profile',
@@ -64,24 +67,24 @@ function markerAt(storageHash: string, invariants: readonly string[] = []): Cont
 function clientWith(
   contractSpace: ContractSpace | undefined,
   options: {
-    readonly prismaRow?: ContractMarkerRecord | null;
+    readonly prismaRow?: ContractSignatureRecord | null;
     readonly runnerFailure?: MigrationRunnerFailure;
   } = {},
 ) {
-  const { prismaRow = markerAt(PRISMA_TABLES_HEAD) } = options;
+  const { prismaRow = signatureAt(PRISMA_TABLES_HEAD) } = options;
   const { mockFamilyInstance, mockAdapter, mockDriverDescriptor } = createMockComponents();
   const reads: string[] = [];
   const familyInstance = {
     ...mockFamilyInstance,
-    readMarker: async ({ space }: { readonly space: string }) => {
-      reads.push(`readMarker ${space}`);
+    readSignature: async ({ space }: { readonly space: string }) => {
+      reads.push(`readSignature ${space}`);
       return space === PRISMA_SPACE_ID ? prismaRow : null;
     },
     readLedger: async () => [],
     storageNameOf: () => 'object',
     accessChangesOf: () => [],
-    readAllMarkers: async () => {
-      reads.push('readAllMarkers');
+    readAllSignatures: async () => {
+      reads.push('readAllSignatures');
       return new Map();
     },
     readDatabaseConfig: async () => ({ policies: undefined }),
@@ -132,7 +135,7 @@ describe('bringing the Prisma space up to date', () => {
       outcome: 'atHead',
       operationsExecuted: 0,
     });
-    expect(reads).toEqual([`readMarker ${PRISMA_SPACE_ID}`]);
+    expect(reads).toEqual([`readSignature ${PRISMA_SPACE_ID}`]);
   });
 
   it('does nothing on a target that carries no space for its tables', async () => {
@@ -148,7 +151,7 @@ describe('bringing the Prisma space up to date', () => {
 
     await client.dbSign({ ...dbSignOptions, connection: 'postgres://test' });
 
-    expect(reads.slice(0, 2)).toEqual([`readMarker ${PRISMA_SPACE_ID}`, 'readAllMarkers']);
+    expect(reads.slice(0, 2)).toEqual([`readSignature ${PRISMA_SPACE_ID}`, 'readAllSignatures']);
   });
 
   it('db sign on a target that carries no space reads only the rows it always read', async () => {
@@ -156,7 +159,7 @@ describe('bringing the Prisma space up to date', () => {
 
     await client.dbSign({ ...dbSignOptions, connection: 'postgres://test' });
 
-    expect(reads).not.toContain(`readMarker ${PRISMA_SPACE_ID}`);
+    expect(reads).not.toContain(`readSignature ${PRISMA_SPACE_ID}`);
   });
 
   it('a dry run of db init leaves the tables as they are', async () => {
@@ -172,7 +175,7 @@ describe('bringing the Prisma space up to date', () => {
       })
       .catch(() => undefined);
 
-    expect(reads).not.toContain(`readMarker ${PRISMA_SPACE_ID}`);
+    expect(reads).not.toContain(`readSignature ${PRISMA_SPACE_ID}`);
   });
 
   it("db sign returns, rather than throws, a failure of the space's migrations", async () => {
@@ -189,13 +192,13 @@ describe('bringing the Prisma space up to date', () => {
     expect({ ok: signed.ok, code: signed.ok ? undefined : signed.failure.code, reads }).toEqual({
       ok: false,
       code: 'MIGRATION.PRECHECK_FAILED',
-      reads: [`readMarker ${PRISMA_SPACE_ID}`],
+      reads: [`readSignature ${PRISMA_SPACE_ID}`],
     });
   });
 
   it('db sign returns, rather than throws, a row this release cannot use', async () => {
     const { client } = clientWith(installedSpace, {
-      prismaRow: markerAt('written-by-a-later-major', ['_prisma:major-9']),
+      prismaRow: signatureAt('written-by-a-later-major', ['_prisma:major-9']),
     });
 
     const signed = await client.dbSign({ ...dbSignOptions, connection: 'postgres://test' });
@@ -207,7 +210,7 @@ describe('bringing the Prisma space up to date', () => {
 
   it('bringPrismaSpaceUpToDate throws the same failure', async () => {
     const { client } = clientWith(installedSpace, {
-      prismaRow: markerAt('written-by-a-later-major', ['_prisma:major-9']),
+      prismaRow: signatureAt('written-by-a-later-major', ['_prisma:major-9']),
     });
     await client.connect('postgres://test');
 

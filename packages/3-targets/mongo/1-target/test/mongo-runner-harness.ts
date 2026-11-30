@@ -1,6 +1,6 @@
 import type {
-  MarkerOperations,
   MongoRunnerDependencies,
+  SignatureOperations,
 } from '@internal/family-mongo/control-adapter';
 import type { CodecCallContext } from '@internal/framework-components/codec';
 import type {
@@ -52,13 +52,13 @@ export const ALL_POLICY: MigrationOperationPolicy = {
   allowedOperationClasses: ['additive', 'widening', 'destructive', 'data'],
 };
 
-export const NOOP_MARKER_OPS: MarkerOperations = {
-  markerLocation: '_prisma_migrations',
+export const NOOP_SIGNATURE_OPS: SignatureOperations = {
+  signatureLocation: '_prisma_migrations',
   databaseConfigLocation: "the application space's marker in _prisma_migrations",
-  readMarker: async () => null,
+  readSignature: async () => null,
   readDatabaseConfig: async () => ({ policies: undefined }),
-  initMarker: async () => {},
-  updateMarker: async () => true,
+  initSignature: async () => {},
+  updateSignature: async () => true,
   writeLedgerEntry: async () => {},
 };
 
@@ -256,7 +256,7 @@ export function makePlan(ops: readonly AnyMongoMigrationOperation[]): MigrationP
 export function synthEdges(plan: MigrationPlan): readonly AggregateMigrationEdgeRef[] {
   return [
     buildFabricatedMigrationEdge({
-      currentMarkerStorageHash: plan.origin?.storageHash,
+      currentSignatureStorageHash: plan.origin?.storageHash,
       destinationStorageHash: plan.destination.storageHash,
       operationCount: plan.operations.length,
     }),
@@ -273,7 +273,7 @@ export interface Harness {
 }
 
 export function makeHarness(
-  options: { readonly ddlError?: unknown; readonly markerOps?: MarkerOperations } = {},
+  options: { readonly ddlError?: unknown; readonly signatureOps?: SignatureOperations } = {},
 ): Harness {
   const log = new EventLog();
   const driver = new StubMongoDriver(log);
@@ -289,7 +289,7 @@ export function makeHarness(
       log.record(`ddl:${command.kind}:${command.collection}`);
       if (options.ddlError !== undefined) throw options.ddlError;
     },
-    markerOps: options.markerOps ?? NOOP_MARKER_OPS,
+    signatureOps: options.signatureOps ?? NOOP_SIGNATURE_OPS,
     introspectSchema: async () => new MongoSchemaIR([], { fromDatabase: false }),
   };
   return {

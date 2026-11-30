@@ -1,5 +1,5 @@
 import { rm } from 'node:fs/promises';
-import type { Contract, ContractMarkerRecord } from '@internal/contract/types';
+import type { Contract, ContractSignatureRecord } from '@internal/contract/types';
 import {
   type ControlDriverInstance,
   type ControlFamilyInstance,
@@ -22,7 +22,7 @@ import { createSqlContract } from '@repo/test-utils';
 import { join } from 'pathe';
 import { afterEach, describe, expect, it } from 'vitest';
 import { executeMigrate } from '../../src/control-api/operations/migrate';
-import { configOfAppMarker } from '../helpers/database-config';
+import { configOfAppSignature } from '../helpers/database-config';
 import { createTestProjectDir } from '../utils/test-project-dir';
 
 const APP_CONTRACT: Contract = createSqlContract();
@@ -67,7 +67,10 @@ async function migrationsDirWithOneAppEdge(): Promise<string> {
   return migrationsDir;
 }
 
-function markerAt(storageHash: string, meta: Record<string, unknown> = {}): ContractMarkerRecord {
+function signatureAt(
+  storageHash: string,
+  meta: Record<string, unknown> = {},
+): ContractSignatureRecord {
   return {
     storageHash,
     profileHash: '',
@@ -81,26 +84,26 @@ function markerAt(storageHash: string, meta: Record<string, unknown> = {}): Cont
 }
 
 function fakeFamily(
-  markers: ReadonlyMap<string, ContractMarkerRecord>,
+  markers: ReadonlyMap<string, ContractSignatureRecord>,
   config: DatabaseConfigRecord | undefined,
 ): ControlFamilyInstance<'sql', unknown> {
   const used: Pick<
     ControlFamilyInstance<'sql', unknown>,
     | 'familyId'
     | 'deserializeContract'
-    | 'readAllMarkers'
-    | 'markerLocation'
+    | 'readAllSignatures'
+    | 'signatureLocation'
     | 'databaseConfigLocation'
     | 'accessChangesOf'
     | 'readDatabaseConfig'
   > = {
     familyId: 'sql',
-    markerLocation: 'prisma_contract.marker',
+    signatureLocation: 'prisma_contract.marker',
     databaseConfigLocation: 'the table prisma.config',
     deserializeContract: (json) =>
       blindCast<Contract, 'the snapshots in this test are written from Contract values'>(json),
-    readAllMarkers: async () => markers,
-    readDatabaseConfig: async () => config ?? configOfAppMarker(markers),
+    readAllSignatures: async () => markers,
+    readDatabaseConfig: async () => config ?? configOfAppSignature(markers),
     accessChangesOf: () => [],
   };
   return blindCast<
@@ -135,7 +138,7 @@ function recordingMigrations() {
 }
 
 async function migrate(args: {
-  readonly markers: ReadonlyMap<string, ContractMarkerRecord>;
+  readonly markers: ReadonlyMap<string, ContractSignatureRecord>;
   readonly config?: DatabaseConfigRecord;
   readonly ref?: NamedRef;
   readonly hash?: string;
@@ -219,7 +222,7 @@ describe('executeMigrate, database policies', () => {
 
   it('runs the runner with no migrations to record the policies when nothing is pending', async () => {
     const { result, runnerCalls } = await migrate({
-      markers: new Map([['app', markerAt(APP_HEAD)]]),
+      markers: new Map([['app', signatureAt(APP_HEAD)]]),
       ref: PRODUCTION,
       permitPolicyChange: true,
     });
@@ -253,7 +256,7 @@ describe('executeMigrate, database policies', () => {
 
   it('writes nothing when the ref declares the policies already in force', async () => {
     const { result, runnerCalls } = await migrate({
-      markers: new Map([['app', markerAt(APP_HEAD)]]),
+      markers: new Map([['app', signatureAt(APP_HEAD)]]),
       ref: { ...PRODUCTION, policies: { change: ['reconcile', 'migrate'] } },
     });
 
@@ -274,7 +277,7 @@ describe('executeMigrate, database policies', () => {
   it('refuses a database whose change policy does not permit migrations', async () => {
     const { result, runnerCalls } = await migrate({
       markers: new Map([
-        ['app', markerAt(EMPTY_CONTRACT_HASH, { policies: { change: ['reconcile'] } })],
+        ['app', signatureAt(EMPTY_CONTRACT_HASH, { policies: { change: ['reconcile'] } })],
       ]),
     });
 
@@ -295,7 +298,7 @@ describe('executeMigrate, database policies', () => {
 
   it('refuses a ref that would take migrations away, even with consent', async () => {
     const { result } = await migrate({
-      markers: new Map([['app', markerAt(APP_HEAD)]]),
+      markers: new Map([['app', signatureAt(APP_HEAD)]]),
       ref: { ...PRODUCTION, policies: { change: ['reconcile'] } },
       permitPolicyChange: true,
     });
@@ -309,7 +312,7 @@ describe('executeMigrate, database policies', () => {
 
   it('reports policies that are not valid as corrupt policies, naming where they are recorded', async () => {
     await expect(
-      migrate({ markers: new Map([['app', markerAt(APP_HEAD, { policies: 'strict' })]]) }),
+      migrate({ markers: new Map([['app', signatureAt(APP_HEAD, { policies: 'strict' })]]) }),
     ).rejects.toMatchObject({
       code: 'CONTRACT.DATABASE_POLICIES_CORRUPT',
       why: expect.stringContaining(
@@ -328,11 +331,11 @@ describe('executeMigrate, database policies', () => {
 
   it('reports a marker outside the migration graph before it compares the policies', async () => {
     const { result, runnerCalls } = await migrate({
-      markers: new Map([['app', markerAt('d'.repeat(64))]]),
+      markers: new Map([['app', signatureAt('d'.repeat(64))]]),
       ref: PRODUCTION,
     });
 
-    expect(result.ok ? undefined : result.failure.code).toBe('MIGRATION.MARKER_MISMATCH');
+    expect(result.ok ? undefined : result.failure.code).toBe('MIGRATION.SIGNATURE_MISMATCH');
     expect(runnerCalls).toEqual([]);
   });
 

@@ -1,5 +1,5 @@
 import { rmSync } from 'node:fs';
-import type { Contract, ContractMarkerRecord } from '@internal/contract/types';
+import type { Contract, ContractSignatureRecord } from '@internal/contract/types';
 import type {
   ControlAdapterInstance,
   ControlDriverInstance,
@@ -21,7 +21,7 @@ import { createSqlContract } from '@repo/test-utils';
 import { join } from 'pathe';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { executeDbInit } from '../../src/control-api/operations/db-init';
-import { configOfAppMarker } from '../helpers/database-config';
+import { configOfAppSignature } from '../helpers/database-config';
 import { createTestProjectDir } from '../utils/test-project-dir';
 
 const TEST_INVOCATION = { cwd: '/work/app', configPath: undefined, dbGiven: false };
@@ -88,7 +88,7 @@ function auditExtension(space: AuditSpace): ControlExtensionDescriptor<'sql', 'p
   };
 }
 
-function markerAt(storageHash: string): ContractMarkerRecord {
+function signatureAt(storageHash: string): ContractSignatureRecord {
   return {
     storageHash,
     profileHash: '',
@@ -101,12 +101,13 @@ function markerAt(storageHash: string): ContractMarkerRecord {
   };
 }
 
-function familyWithAuditMarker(hash: string | undefined) {
+function familyWithAuditSignature(hash: string | undefined) {
   return {
     familyId: 'sql',
-    readAllMarkers: async () => new Map(hash === undefined ? [] : [[AUDIT_SPACE, markerAt(hash)]]),
+    readAllSignatures: async () =>
+      new Map(hash === undefined ? [] : [[AUDIT_SPACE, signatureAt(hash)]]),
     readDatabaseConfig: async () =>
-      configOfAppMarker(new Map(hash === undefined ? [] : [[AUDIT_SPACE, markerAt(hash)]])),
+      configOfAppSignature(new Map(hash === undefined ? [] : [[AUDIT_SPACE, signatureAt(hash)]])),
     introspect: async () => ({ tables: {} }),
     deserializeContract: (json: unknown) => json as Contract,
     storageNameOf: (operation: MigrationPlanOperation) => operation.id,
@@ -150,12 +151,12 @@ async function migrationsDirWith(space: AuditSpace): Promise<string> {
   return migrationsDir;
 }
 
-async function dbInitPlan(space: AuditSpace, markerHash: string | undefined) {
+async function dbInitPlan(space: AuditSpace, signatureHash: string | undefined) {
   return executeDbInit({
     invocation: TEST_INVOCATION,
     driver: { close: vi.fn() } as unknown as ControlDriverInstance<'sql', 'postgres'>,
     adapter: {} as unknown as ControlAdapterInstance<'sql', 'postgres'>,
-    familyInstance: familyWithAuditMarker(markerHash),
+    familyInstance: familyWithAuditSignature(signatureHash),
     contract: createSqlContract(),
     mode: 'plan',
     migrations,

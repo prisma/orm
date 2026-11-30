@@ -424,7 +424,7 @@ export const config: RecordingsConfig = {
         {
           ordinal: '02',
           slug: 'db-verify-marker-only-pass',
-          command: 'prisma db verify --marker-only',
+          command: 'prisma db verify --signature-only',
           description: 'Marker-only verification still passes when the marker row is unchanged',
           dbState: 'email column dropped, marker still matches contract',
           sleepAfterEnter: '10s',

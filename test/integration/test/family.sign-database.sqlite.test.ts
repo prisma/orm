@@ -88,7 +88,7 @@ describe('family instance signSpaces on SQLite', () => {
         }),
       ).rejects.toThrow(/marker write refused/);
 
-      const markers = await familyInstance.readAllMarkers({ driver });
+      const markers = await familyInstance.readAllSignatures({ driver });
       expect([...markers].map(([space, marker]) => [space, marker.storageHash])).toEqual([
         [APP_SPACE_ID, firstContract.storage.storageHash],
       ]);

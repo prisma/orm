@@ -67,17 +67,17 @@ export function contractUnreadableFinding(
  * fits it only when it is empty, and how to adopt it when it is not. An `info`, since a new empty
  * database is in this state too.
  */
-export function markerMissingFinding(adoptFirst: string): StatusFinding {
+export function signatureMissingFinding(adoptFirst: string): StatusFinding {
   const message = 'Database not signed';
   return {
     document: {
-      code: 'CONTRACT.MARKER_MISSING',
+      code: 'CONTRACT.SIGNATURE_MISSING',
       severity: 'info',
       message,
       hints: [adoptFirst],
     },
     diagnostic: {
-      code: 'CONTRACT.MARKER_MISSING',
+      code: 'CONTRACT.SIGNATURE_MISSING',
       severity: 'info',
       summary: message,
       why: 'No marker is found in the database, and the application has migrations left to apply.',
@@ -94,7 +94,7 @@ const AUTHOR_MIGRATIONS_BACK =
  * change policy `change`; when the policies cannot be read (`undefined`), it recommends no command,
  * since the policy might forbid it.
  */
-export function markerNotInHistoryFinding(
+export function signatureNotInHistoryFinding(
   space: string,
   change: readonly ChangeStrategy[] | undefined,
   invocation: CliInvocation | undefined,
@@ -104,13 +104,13 @@ export function markerNotInHistoryFinding(
   if (change === undefined) {
     return {
       document: {
-        code: 'MIGRATION.MARKER_NOT_IN_HISTORY',
+        code: 'MIGRATION.SIGNATURE_NOT_IN_HISTORY',
         severity: 'warn',
         message,
         hints: [POLICIES_FIRST],
       },
       diagnostic: {
-        code: 'MIGRATION.MARKER_NOT_IN_HISTORY',
+        code: 'MIGRATION.SIGNATURE_NOT_IN_HISTORY',
         severity: 'warn',
         summary: message,
         why: `${why} ${POLICIES_FIRST}.`,
@@ -129,9 +129,9 @@ export function markerNotInHistoryFinding(
       ]
     : [AUTHOR_MIGRATIONS_BACK];
   return {
-    document: { code: 'MIGRATION.MARKER_NOT_IN_HISTORY', severity: 'warn', message, hints },
+    document: { code: 'MIGRATION.SIGNATURE_NOT_IN_HISTORY', severity: 'warn', message, hints },
     diagnostic: {
-      code: 'MIGRATION.MARKER_NOT_IN_HISTORY',
+      code: 'MIGRATION.SIGNATURE_NOT_IN_HISTORY',
       severity: 'warn',
       summary: message,
       why,

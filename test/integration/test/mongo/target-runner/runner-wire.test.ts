@@ -58,7 +58,7 @@ beforeEach(async () => {
 function synthEdges(plan: MigrationPlan): readonly AggregateMigrationEdgeRef[] {
   return [
     buildFabricatedMigrationEdge({
-      currentMarkerStorageHash: plan.origin?.storageHash,
+      currentSignatureStorageHash: plan.origin?.storageHash,
       destinationStorageHash: plan.destination.storageHash,
       operationCount: plan.operations.length,
     }),
@@ -334,7 +334,7 @@ describe('MongoMigrationRunner', () => {
   });
 
   it('returns MARKER_ORIGIN_MISMATCH when marker hash differs', async () => {
-    await controlAdapter.initMarker(new MongoControlDriver(db, client), 'app', {
+    await controlAdapter.initSignature(new MongoControlDriver(db, client), 'app', {
       storageHash: 'different',
       profileHash: 'p1',
     });
@@ -357,7 +357,7 @@ describe('MongoMigrationRunner', () => {
 
     expect(result.ok).toBe(false);
     if (!result.ok) {
-      expect(result.failure.code).toBe('MIGRATION.MARKER_ORIGIN_MISMATCH');
+      expect(result.failure.code).toBe('MIGRATION.SIGNATURE_ORIGIN_MISMATCH');
     }
   });
 
@@ -365,7 +365,7 @@ describe('MongoMigrationRunner', () => {
     // `plan.origin == null` skips origin validation: the caller (`db update`)
     // does its own correctness check via live-schema introspection, so
     // marker continuity is not required.
-    await controlAdapter.initMarker(new MongoControlDriver(db, client), 'app', {
+    await controlAdapter.initSignature(new MongoControlDriver(db, client), 'app', {
       storageHash: 'existing',
       profileHash: 'p1',
     });
@@ -408,12 +408,12 @@ describe('MongoMigrationRunner', () => {
 
     expect(result.ok).toBe(false);
     if (!result.ok) {
-      expect(result.failure.code).toBe('MIGRATION.MARKER_ORIGIN_MISMATCH');
+      expect(result.failure.code).toBe('MIGRATION.SIGNATURE_ORIGIN_MISMATCH');
     }
   });
 
   it('returns MARKER_CAS_FAILURE when concurrent marker change causes CAS miss', async () => {
-    await controlAdapter.initMarker(new MongoControlDriver(db, client), 'app', {
+    await controlAdapter.initSignature(new MongoControlDriver(db, client), 'app', {
       storageHash: 'origin',
       profileHash: 'profile',
     });
@@ -447,7 +447,7 @@ describe('MongoMigrationRunner', () => {
     expect(result.ok).toBe(false);
     if (!result.ok) {
       expect(result.failure).toMatchObject({
-        code: 'MIGRATION.MARKER_CAS_FAILURE',
+        code: 'MIGRATION.SIGNATURE_CAS_FAILURE',
         meta: {
           reason: 'storageHash',
           space: 'app',
@@ -499,7 +499,7 @@ describe('MongoMigrationRunner', () => {
       frameworkComponents: [],
     });
 
-    const marker = await controlAdapter.readMarker(new MongoControlDriver(db, client), 'app');
+    const marker = await controlAdapter.readSignature(new MongoControlDriver(db, client), 'app');
     expect(marker).not.toBeNull();
     expect(marker?.storageHash).toBe('dest');
 

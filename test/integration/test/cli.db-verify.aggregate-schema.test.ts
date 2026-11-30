@@ -6,11 +6,11 @@ import { computeMigrationHash } from '@internal/migration-tools/hash';
 import { materialiseMigrationPackage } from '@internal/migration-tools/io';
 import { emitContractSpaceArtifacts } from '@internal/migration-tools/spaces';
 import type { SqlStorage } from '@internal/sql-contract/types';
-import { seedTestMarker } from '@internal/sql-runtime/test/utils';
+import { seedTestSignature } from '@internal/sql-runtime/test/utils';
 import { timeouts, withClient, withDevDatabase } from '@repo/test-utils';
 import { describe, expect, it } from 'vitest';
 import testContractSpaceExtension from './contract-space-fixture/control';
-import { bootstrapPostgresSignMarkerTables } from './postgres-bootstrap';
+import { bootstrapPostgresSignTables } from './postgres-bootstrap';
 import {
   loadContractFromDisk,
   runOnEngine,
@@ -117,15 +117,15 @@ withTempDir(({ createTempDir }) => {
               )
             `);
 
-            await bootstrapPostgresSignMarkerTables(client);
+            await bootstrapPostgresSignTables(client);
 
-            await seedTestMarker(client, {
+            await seedTestSignature(client, {
               space: APP_SPACE_ID,
               storageHash: appContract.storage.storageHash,
               profileHash: appContract.profileHash ?? appContract.storage.storageHash,
             });
 
-            await seedTestMarker(client, {
+            await seedTestSignature(client, {
               space: EXT_SPACE_ID,
               storageHash: extContractJson.storage.storageHash,
               profileHash: extContractJson.profileHash ?? extContractJson.storage.storageHash,

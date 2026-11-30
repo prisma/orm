@@ -287,20 +287,22 @@ describe('multi-extension-monorepo end-to-end (PGlite)', {
       }>(
         "select space, core_hash, invariants from prisma.signatures where space <> '_prisma' order by space",
       );
-      const markerBySpace = new Map(markers.rows.map((row) => [row.space, row]));
+      const signatureBySpace = new Map(markers.rows.map((row) => [row.space, row]));
 
-      expect([...markerBySpace.keys()].sort()).toEqual(
+      expect([...signatureBySpace.keys()].sort()).toEqual(
         ['app', AUDIT_SPACE_ID, FEATURE_FLAGS_SPACE_ID].sort(),
       );
 
-      expect(markerBySpace.get('app')?.core_hash).toBe(APP_CONTRACT_HASH_VALUE);
-      expect(markerBySpace.get(AUDIT_SPACE_ID)?.core_hash).toBe(AUDIT_STORAGE_HASH);
-      expect(markerBySpace.get(FEATURE_FLAGS_SPACE_ID)?.core_hash).toBe(FEATURE_FLAGS_STORAGE_HASH);
+      expect(signatureBySpace.get('app')?.core_hash).toBe(APP_CONTRACT_HASH_VALUE);
+      expect(signatureBySpace.get(AUDIT_SPACE_ID)?.core_hash).toBe(AUDIT_STORAGE_HASH);
+      expect(signatureBySpace.get(FEATURE_FLAGS_SPACE_ID)?.core_hash).toBe(
+        FEATURE_FLAGS_STORAGE_HASH,
+      );
 
-      expect([...(markerBySpace.get(AUDIT_SPACE_ID)?.invariants ?? [])].sort()).toEqual(
+      expect([...(signatureBySpace.get(AUDIT_SPACE_ID)?.invariants ?? [])].sort()).toEqual(
         [...auditHeadRef.invariants].sort(),
       );
-      expect([...(markerBySpace.get(FEATURE_FLAGS_SPACE_ID)?.invariants ?? [])].sort()).toEqual(
+      expect([...(signatureBySpace.get(FEATURE_FLAGS_SPACE_ID)?.invariants ?? [])].sort()).toEqual(
         [...featureFlagsHeadRef.invariants].sort(),
       );
 
@@ -373,11 +375,13 @@ describe('multi-extension-monorepo end-to-end (PGlite)', {
         space: string;
         core_hash: string;
       }>("select space, core_hash from prisma.signatures where space <> '_prisma' order by space");
-      const markerBySpace = new Map(markers.rows.map((row) => [row.space, row]));
+      const signatureBySpace = new Map(markers.rows.map((row) => [row.space, row]));
 
-      expect(markerBySpace.get(AUDIT_SPACE_ID)?.core_hash).toBe(AUDIT_STORAGE_HASH);
-      expect(markerBySpace.get(FEATURE_FLAGS_SPACE_ID)?.core_hash).toBe(FEATURE_FLAGS_STORAGE_HASH);
-      expect(markerBySpace.get('app')?.core_hash).toBe(APP_CONTRACT_HASH_VALUE);
+      expect(signatureBySpace.get(AUDIT_SPACE_ID)?.core_hash).toBe(AUDIT_STORAGE_HASH);
+      expect(signatureBySpace.get(FEATURE_FLAGS_SPACE_ID)?.core_hash).toBe(
+        FEATURE_FLAGS_STORAGE_HASH,
+      );
+      expect(signatureBySpace.get('app')?.core_hash).toBe(APP_CONTRACT_HASH_VALUE);
     });
   });
 });

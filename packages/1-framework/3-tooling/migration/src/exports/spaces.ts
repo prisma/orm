@@ -50,7 +50,7 @@ export {
 export {
   type ContractSpaceHeadRecord,
   listContractSpaceDirectories,
-  type SpaceMarkerRecord,
+  type SpaceSignatureRecord,
   type SpaceVerifierViolation,
   type VerifyContractSpacesInputs,
   type VerifyContractSpacesResult,

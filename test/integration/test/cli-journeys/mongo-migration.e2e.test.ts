@@ -468,7 +468,7 @@ MigrationCLI.run(import.meta.url, M);
     expect(apply1.exitCode, `migrate additive: ${apply1.stdout}\n${apply1.stderr}`).toBe(0);
     const apply1Result = parseJsonOutput<{
       ok: boolean;
-      markerHash: string;
+      signatureHash: string;
       pathDecision?: {
         requiredInvariants: readonly string[];
         satisfiedInvariants: readonly string[];
@@ -524,11 +524,11 @@ MigrationCLI.run(import.meta.url, M);
     // postcheck sees all names already lower-case so data is byte-identical.
     const apply2 = await runMigrate(ctx, ['--to', 'prod', '--json']);
     expect(apply2.exitCode, `re-apply: ${apply2.stdout}\n${apply2.stderr}`).toBe(0);
-    const apply2Result = parseJsonOutput<{ ok: boolean; markerHash: string; summary: string }>(
+    const apply2Result = parseJsonOutput<{ ok: boolean; signatureHash: string; summary: string }>(
       apply2,
     );
     expect(apply2Result.ok, 're-apply ok').toBe(true);
-    expect(apply2Result.markerHash, 'marker unchanged').toBe(apply1Result.markerHash);
+    expect(apply2Result.signatureHash, 'marker unchanged').toBe(apply1Result.signatureHash);
     expect(apply2Result.summary, 'noop summary').toMatch(/up to date/i);
 
     const usersAfterReApply = await client

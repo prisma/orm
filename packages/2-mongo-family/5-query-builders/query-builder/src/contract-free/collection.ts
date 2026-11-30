@@ -131,16 +131,16 @@ export class FilteredBuilder<Shape extends DocShape> {
  * `new MongoMatchStage(...)`, `MongoAndExpr.of([...])`, or `new AggregateCommand(...)`.
  *
  * ```ts
- * const markerLedger = collection<MarkerLedgerDocShape>('_prisma_migrations');
+ * const signatureLedger = collection<SignatureLedgerDocShape>('_prisma_migrations');
  *
  * // aggregate
- * markerLedger.aggregate().match(f => f._id.eq(space)).limit(1).build();
+ * signatureLedger.aggregate().match(f => f._id.eq(space)).limit(1).build();
  *
  * // insertOne
- * markerLedger.insertOne({ _id: space, space, storageHash });
+ * signatureLedger.insertOne({ _id: space, space, storageHash });
  *
  * // findOneAndUpdate (CAS)
- * markerLedger.match(f => f._id.eq(space)).match(f => f.storageHash.eq(expectedFrom))
+ * signatureLedger.match(f => f._id.eq(space)).match(f => f.storageHash.eq(expectedFrom))
  *   .findOneAndUpdate(f => [f.stage.set({ storageHash: newHash })], { upsert: false });
  * ```
  */

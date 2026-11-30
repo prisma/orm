@@ -16,13 +16,13 @@ import {
   postgresDriver,
 } from '@internal/postgres/contract-builder';
 import type { SqlStorage } from '@internal/sql-contract/types';
-import { seedTestMarker } from '@internal/sql-runtime/test/utils';
+import { seedTestSignature } from '@internal/sql-runtime/test/utils';
 import postgres from '@internal/target-postgres/control';
 import { PostgresContractSerializer } from '@internal/target-postgres/runtime';
 import type { DevDatabase } from '@repo/test-utils';
 import { createDevDatabase, timeouts, withClient } from '@repo/test-utils';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { bootstrapPostgresSignMarkerTables } from './postgres-bootstrap';
+import { bootstrapPostgresSignTables } from './postgres-bootstrap';
 
 /**
  * Creates a test contract for testing.
@@ -76,7 +76,7 @@ describe('family instance signSpaces', () => {
         // Clean up any existing marker
         await client.query('drop schema if exists prisma cascade');
         // Create schema and table
-        await bootstrapPostgresSignMarkerTables(client);
+        await bootstrapPostgresSignTables(client);
         // Create table matching contract
         await client.query(`
           create table if not exists "user" (
@@ -130,7 +130,7 @@ describe('family instance signSpaces', () => {
           ]);
 
           // Verify marker was written to database
-          const marker = await familyInstance.readMarker({ driver, space: APP_SPACE_ID });
+          const marker = await familyInstance.readSignature({ driver, space: APP_SPACE_ID });
           expect(marker).not.toBeNull();
           expect(marker?.storageHash).toBe(validatedContract.storage.storageHash);
         } finally {
@@ -201,7 +201,7 @@ describe('family instance signSpaces', () => {
         // Clean up any existing marker
         await client.query('drop schema if exists prisma cascade');
         // Create schema and table
-        await bootstrapPostgresSignMarkerTables(client);
+        await bootstrapPostgresSignTables(client);
         // Create table matching contract
         await client.query(`
           create table if not exists "user" (
@@ -211,7 +211,7 @@ describe('family instance signSpaces', () => {
           )
         `);
         // Write initial marker with different hash
-        await seedTestMarker(client, {
+        await seedTestSignature(client, {
           storageHash: 'old-hash',
           profileHash: 'old-profile-hash',
         });
@@ -267,7 +267,7 @@ describe('family instance signSpaces', () => {
           ]);
 
           // Verify marker was updated in database
-          const marker = await familyInstance.readMarker({ driver, space: APP_SPACE_ID });
+          const marker = await familyInstance.readSignature({ driver, space: APP_SPACE_ID });
           expect(marker).not.toBeNull();
           expect(marker?.storageHash).toBe(validatedContract.storage.storageHash);
           expect(marker?.storageHash).not.toBe('old-hash');
@@ -321,7 +321,7 @@ describe('family instance signSpaces', () => {
             ],
           });
 
-          const marker = await familyInstance.readMarker({ driver, space: APP_SPACE_ID });
+          const marker = await familyInstance.readSignature({ driver, space: APP_SPACE_ID });
           expect(marker?.storageHash).toBe(validatedContract.storage.storageHash);
           expect(marker?.invariants).toEqual(['email-verified', 'phone-backfill']);
         } finally {
@@ -387,7 +387,7 @@ describe('family instance signSpaces', () => {
             }),
           ).rejects.toThrow(/marker write refused/);
 
-          const markers = await familyInstance.readAllMarkers({ driver });
+          const markers = await familyInstance.readAllSignatures({ driver });
           expect(
             [...markers]
               .filter(([space]) => space !== PRISMA_SPACE_ID)
@@ -411,7 +411,7 @@ describe('family instance signSpaces', () => {
         // Clean up any existing marker
         await client.query('drop schema if exists prisma cascade');
         // Create schema and table
-        await bootstrapPostgresSignMarkerTables(client);
+        await bootstrapPostgresSignTables(client);
         // Create table matching contract
         await client.query(`
           create table if not exists "user" (
@@ -455,8 +455,11 @@ describe('family instance signSpaces', () => {
           expect(first).toMatchObject({ status: 'created' });
 
           // Get the marker's updated_at timestamp
-          const markerAfterFirst = await familyInstance.readMarker({ driver, space: APP_SPACE_ID });
-          const firstUpdatedAt = markerAfterFirst?.updatedAt;
+          const signatureAfterFirst = await familyInstance.readSignature({
+            driver,
+            space: APP_SPACE_ID,
+          });
+          const firstUpdatedAt = signatureAfterFirst?.updatedAt;
 
           const [second] = await familyInstance.signSpaces({
             driver,
@@ -474,11 +477,11 @@ describe('family instance signSpaces', () => {
           expect(second).toMatchObject({ status: 'unchanged' });
 
           // Verify marker was not updated (updated_at should be the same)
-          const markerAfterSecond = await familyInstance.readMarker({
+          const signatureAfterSecond = await familyInstance.readSignature({
             driver,
             space: APP_SPACE_ID,
           });
-          expect(markerAfterSecond?.updatedAt).toEqual(firstUpdatedAt);
+          expect(signatureAfterSecond?.updatedAt).toEqual(firstUpdatedAt);
         } finally {
           await driver.close();
         }

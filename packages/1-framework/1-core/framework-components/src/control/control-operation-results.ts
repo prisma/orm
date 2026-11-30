@@ -2,8 +2,8 @@ import type { Contract } from '@internal/contract/types';
 import type { DatabasePolicies, DatabasePoliciesComparison } from './database-policies';
 import type { SchemaDiffIssue } from './schema-diff';
 
-export const VERIFY_CODE_MARKER_MISSING = 'CONTRACT.MARKER_MISSING';
-export const VERIFY_CODE_HASH_MISMATCH = 'CONTRACT.MARKER_MISMATCH';
+export const VERIFY_CODE_SIGNATURE_MISSING = 'CONTRACT.SIGNATURE_MISSING';
+export const VERIFY_CODE_HASH_MISMATCH = 'CONTRACT.SIGNATURE_MISMATCH';
 export const VERIFY_CODE_TARGET_MISMATCH = 'CONTRACT.TARGET_MISMATCH';
 export const VERIFY_CODE_SCHEMA_FAILURE = 'CONTRACT.SCHEMA_VERIFICATION_FAILED';
 
@@ -106,13 +106,13 @@ export interface IntrospectSchemaResult<TSchemaIR> {
 }
 
 /** The two hashes a contract marker holds. */
-export interface MarkerHashes {
+export interface SignatureHashes {
   readonly storageHash: string;
   readonly profileHash: string;
 }
 
 /** Whether two markers hold the same hashes, `null` standing for no marker. */
-export function sameMarkerHashes(a: MarkerHashes | null, b: MarkerHashes | null): boolean {
+export function sameSignatureHashes(a: SignatureHashes | null, b: SignatureHashes | null): boolean {
   if (a === null || b === null) return a === b;
   return a.storageHash === b.storageHash && a.profileHash === b.profileHash;
 }
@@ -124,7 +124,7 @@ export interface SpaceToSign {
   /**
    * The space's marker as the caller read it before verifying the space, or `null` when it had none. The marker is written only while it still holds these hashes.
    */
-  readonly expected: MarkerHashes | null;
+  readonly expected: SignatureHashes | null;
 }
 
 /**
@@ -134,25 +134,25 @@ export type SpaceSigned =
   | {
       readonly status: 'created' | 'unchanged';
       readonly space: string;
-      readonly contract: MarkerHashes;
+      readonly contract: SignatureHashes;
     }
   | {
       readonly status: 'updated';
       readonly space: string;
-      readonly contract: MarkerHashes;
-      readonly previous: MarkerHashes;
+      readonly contract: SignatureHashes;
+      readonly previous: SignatureHashes;
     };
 
 /**
  * A space whose marker did not hold `expected`, the hashes the caller read before it verified the space, when the family came to write it. `found` is what the marker held instead. The marker was left as it was.
  */
-export interface SpaceMarkerHashConflict {
+export interface SpaceSignatureHashConflict {
   readonly status: 'conflict';
   readonly reason: 'storageHash';
   readonly space: string;
-  readonly contract: MarkerHashes;
-  readonly expected: MarkerHashes | null;
-  readonly found: MarkerHashes | null;
+  readonly contract: SignatureHashes;
+  readonly expected: SignatureHashes | null;
+  readonly found: SignatureHashes | null;
 }
 
 /**
@@ -166,7 +166,7 @@ export interface SpaceDatabasePoliciesConflict {
   readonly comparison: Exclude<DatabasePoliciesComparison, { readonly kind: 'held' }>;
 }
 
-export type SpaceMarkerConflict = SpaceMarkerHashConflict | SpaceDatabasePoliciesConflict;
+export type SpaceSignatureConflict = SpaceSignatureHashConflict | SpaceDatabasePoliciesConflict;
 
 /** What signing did to one contract space's marker. */
-export type SpaceSignature = SpaceSigned | SpaceMarkerConflict;
+export type SpaceSignature = SpaceSigned | SpaceSignatureConflict;

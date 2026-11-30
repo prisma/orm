@@ -73,7 +73,7 @@ async function seedAuthUsers(db: Db): Promise<void> {
   await db.collection('auth_users').createIndex({ email: 1 }, { unique: true });
 }
 
-async function markerHash(db: Db): Promise<unknown> {
+async function signatureHash(db: Db): Promise<unknown> {
   const marker = await db
     .collection('_prisma_migrations')
     .findOne({ space: 'app', storageHash: { $exists: true } });
@@ -138,7 +138,7 @@ describe('Journeys (MongoDB): a plan with no operations', {
 
     const applied = await runMigrate(ctx);
     expect(applied.exitCode, `N1.06: migrate: ${applied.stderr}`).toBe(0);
-    expect(await markerHash(db), 'N1.06: the marker').toBe(readEmittedContractStorageHash(ctx));
+    expect(await signatureHash(db), 'N1.06: the marker').toBe(readEmittedContractStorageHash(ctx));
     const verify = await runDbVerify(ctx);
     expect(verify.exitCode, `N1.07: db verify: ${verify.stderr}`).toBe(0);
   });
@@ -156,7 +156,7 @@ describe('Journeys (MongoDB): a plan with no operations', {
 
     const update = await runDbUpdate(ctx);
     expect(update.exitCode, `N2.04: db update: ${update.stderr}`).toBe(0);
-    expect(await markerHash(db), 'N2.04: the marker').toBe(readEmittedContractStorageHash(ctx));
+    expect(await signatureHash(db), 'N2.04: the marker').toBe(readEmittedContractStorageHash(ctx));
     const verify = await runDbVerify(ctx);
     expect(verify.exitCode, `N2.05: db verify: ${verify.stderr}`).toBe(0);
   });

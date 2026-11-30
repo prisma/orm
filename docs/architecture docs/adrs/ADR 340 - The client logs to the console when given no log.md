@@ -17,8 +17,8 @@ The runtime's first use of the database checks the signature, finds a mismatch, 
 
 ```ts
 {
-  code: 'CONTRACT.MARKER_MISMATCH',
-  scope: 'marker-verification',
+  code: 'CONTRACT.SIGNATURE_MISMATCH',
+  scope: 'signature-verification',
   expected: { storageHash: '…', profileHash: '…' },
   actual: { storageHash: '…', profileHash: '…' },
   message: 'Contract marker hash does not match runtime contract',

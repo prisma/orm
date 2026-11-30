@@ -245,7 +245,7 @@ describe('Mongo contract-space aggregate e2e', {
 
       // Both markers advanced — per-space marker-level atomicity gated on
       // post-apply strict verify (option C, recorded in spec § Atomicity).
-      const markers = await controlAdapter.readAllMarkers(new MongoControlDriver(db, client));
+      const markers = await controlAdapter.readAllSignatures(new MongoControlDriver(db, client));
       expect(markers.size).toBe(2);
       expect(markers.get(APP_SPACE_ID)?.storageHash).toBe(appContract.storage.storageHash);
       expect(markers.get(MONGO_TEST_SPACE_ID)?.storageHash).toBe(extContract.storage.storageHash);

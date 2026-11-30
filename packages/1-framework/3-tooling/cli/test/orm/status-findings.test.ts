@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   contractUnreadableFinding,
-  markerNotInHistoryFinding,
   missingInvariantsFinding,
+  signatureNotInHistoryFinding,
 } from '../../src/orm/migration/status-findings';
 import type { CliInvocation } from '../../src/utils/printed-command';
 
@@ -15,7 +15,7 @@ const noConnection: CliInvocation = {
 
 describe('migration status findings', () => {
   it('names the database in db sign and db update for a marker off the graph when db.connection in the config has no value', () => {
-    const finding = markerNotInHistoryFinding('app', ['reconcile'], noConnection);
+    const finding = signatureNotInHistoryFinding('app', ['reconcile'], noConnection);
     expect({
       hints: 'hints' in finding.document ? finding.document.hints : undefined,
       commands: finding.diagnostic.nextActions?.map((action) =>

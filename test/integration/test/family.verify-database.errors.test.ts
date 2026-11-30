@@ -19,13 +19,13 @@ import {
 import { normalizeSqlStorage } from '@internal/sql-contract/normal-form';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import { sqlEmission } from '@internal/sql-contract-emitter';
-import { seedTestMarker } from '@internal/sql-runtime/test/utils';
+import { seedTestSignature } from '@internal/sql-runtime/test/utils';
 import postgres from '@internal/target-postgres/control';
 import { PostgresContractSerializer } from '@internal/target-postgres/runtime';
 import { timeouts, withClient, withDevDatabase } from '@repo/test-utils';
 import { describe, expect, it } from 'vitest';
 import { emit } from '../utils/emit';
-import { bootstrapPostgresSignMarkerTables } from './postgres-bootstrap';
+import { bootstrapPostgresSignTables } from './postgres-bootstrap';
 import { createIntegrationTestDir } from './utils/cli-test-helpers';
 
 /**
@@ -163,7 +163,7 @@ describe('family instance verify - errors', () => {
 
           await withClient(connectionString, async (client) => {
             // Setup marker schema and table but don't write marker
-            await bootstrapPostgresSignMarkerTables(client);
+            await bootstrapPostgresSignTables(client);
           });
 
           // Load contract and verify
@@ -183,7 +183,7 @@ describe('family instance verify - errors', () => {
 
           expect(result).toMatchObject({
             ok: false,
-            code: 'CONTRACT.MARKER_MISSING',
+            code: 'CONTRACT.SIGNATURE_MISSING',
             summary: 'Marker missing',
             contract: expectedContract,
           });
@@ -211,10 +211,10 @@ describe('family instance verify - errors', () => {
 
           await withClient(connectionString, async (client) => {
             // Setup marker schema and table
-            await bootstrapPostgresSignMarkerTables(client);
+            await bootstrapPostgresSignTables(client);
 
             // Write marker with different hash
-            await seedTestMarker(client, {
+            await seedTestSignature(client, {
               storageHash: 'different-hash',
               profileHash: contractWithDb.profileHash ?? contractWithDb.storage.storageHash,
             });
@@ -237,7 +237,7 @@ describe('family instance verify - errors', () => {
 
           expect(result).toMatchObject({
             ok: false,
-            code: 'CONTRACT.MARKER_MISMATCH',
+            code: 'CONTRACT.SIGNATURE_MISMATCH',
             summary: 'Hash mismatch',
             contract: expectedContract,
             marker: { storageHash: 'different-hash' },
@@ -265,10 +265,10 @@ describe('family instance verify - errors', () => {
 
           await withClient(connectionString, async (client) => {
             // Setup marker schema and table
-            await bootstrapPostgresSignMarkerTables(client);
+            await bootstrapPostgresSignTables(client);
 
             // Write marker with different profileHash
-            await seedTestMarker(client, {
+            await seedTestSignature(client, {
               storageHash: contractWithDb.storage.storageHash,
               profileHash: 'different-profile-hash',
             });
@@ -291,7 +291,7 @@ describe('family instance verify - errors', () => {
 
           expect(result).toMatchObject({
             ok: false,
-            code: 'CONTRACT.MARKER_MISMATCH',
+            code: 'CONTRACT.SIGNATURE_MISMATCH',
             summary: 'Hash mismatch',
             contract: expectedContract,
             marker: { profileHash: 'different-profile-hash' },
@@ -358,9 +358,9 @@ describe('family instance verify - errors', () => {
           const contractWithDb = await emitContract(testContract, testDirWithDb);
 
           await withClient(connectionString, async (client) => {
-            await bootstrapPostgresSignMarkerTables(client);
+            await bootstrapPostgresSignTables(client);
 
-            await seedTestMarker(client, {
+            await seedTestSignature(client, {
               storageHash: contractWithDb.storage.storageHash,
               profileHash: contractWithDb.profileHash ?? contractWithDb.storage.storageHash,
             });

@@ -191,9 +191,9 @@ withTempDir(({ createTempDir }) => {
           db.connectionString,
           "SELECT core_hash FROM prisma.signatures WHERE space = 'app'",
         );
-        const markerHash = String(marker.rows[0]?.['core_hash']).replace(/^sha256:/, '');
+        const signatureHash = String(marker.rows[0]?.['core_hash']).replace(/^sha256:/, '');
         expect(JSON.stringify(engineError(refused)?.nextActions)).toContain(
-          `migration plan --from ${markerHash} --backfill User.nick`,
+          `migration plan --from ${signatureHash} --backfill User.nick`,
         );
 
         const failed = await runDbUpdate(ctx, ['--json']);

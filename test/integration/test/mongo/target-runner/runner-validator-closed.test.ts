@@ -183,7 +183,7 @@ describe('MongoMigrationRunner - closed validators', () => {
       validationLevel: 'strict',
       validationAction: 'error',
     });
-    await controlAdapter.initMarker(new MongoControlDriver(db, client), 'app', {
+    await controlAdapter.initSignature(new MongoControlDriver(db, client), 'app', {
       storageHash: 'origin',
       profileHash: 'p1',
     });
@@ -228,7 +228,7 @@ describe('MongoMigrationRunner - closed validators', () => {
       plan: serializePlan(planResult.plan),
       migrationEdges: [
         buildFabricatedMigrationEdge({
-          currentMarkerStorageHash: planResult.plan.origin?.storageHash,
+          currentSignatureStorageHash: planResult.plan.origin?.storageHash,
           destinationStorageHash: planResult.plan.destination.storageHash,
           operationCount: planResult.plan.operations.length,
         }),
@@ -253,7 +253,7 @@ describe('MongoMigrationRunner - closed validators', () => {
       db.collection('users').insertOne({ email: 'junk@example.com', undeclared: 'nope' }),
     ).rejects.toThrow();
 
-    const marker = await controlAdapter.readMarker(new MongoControlDriver(db, client), 'app');
+    const marker = await controlAdapter.readSignature(new MongoControlDriver(db, client), 'app');
     expect(marker?.storageHash).toBe('dest');
   });
 

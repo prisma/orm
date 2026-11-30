@@ -285,20 +285,20 @@ export function describeOrmReads(server: LiveServer): void {
           const { sql, params } = await adapter.lowerToExecuteRequest(node);
           await driver.query(sql, params);
         }
-        await adapter.initMarker(driver, 'app', {
+        await adapter.initSignature(driver, 'app', {
           storageHash: 'sha256:other',
           profileHash: contract.profileHash,
         });
         const differs = await warnings();
-        await adapter.initMarker(driver, 'app', {
+        await adapter.initSignature(driver, 'app', {
           storageHash: contract.storage.storageHash,
           profileHash: contract.profileHash,
         });
         const matches = await warnings();
 
         expect({ missing, differs, matches }).toEqual({
-          missing: ['CONTRACT.MARKER_MISSING'],
-          differs: ['CONTRACT.MARKER_MISMATCH'],
+          missing: ['CONTRACT.SIGNATURE_MISSING'],
+          differs: ['CONTRACT.SIGNATURE_MISMATCH'],
           matches: [],
         });
       });

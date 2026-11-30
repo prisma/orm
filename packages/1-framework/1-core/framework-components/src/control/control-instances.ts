@@ -1,4 +1,8 @@
-import type { Contract, ContractMarkerRecord, LedgerEntryRecord } from '@internal/contract/types';
+import type {
+  Contract,
+  ContractSignatureRecord,
+  LedgerEntryRecord,
+} from '@internal/contract/types';
 import type {
   AdapterInstance,
   DriverInstance,
@@ -39,7 +43,7 @@ export interface ControlFamilyInstance<TFamilyId extends string, TSchemaIR>
   accessChangesOf(operations: readonly MigrationPlanOperation[]): readonly MigrationAccessChange[];
 
   /** Where the database keeps the contract markers, as messages name it to the user, such as `prisma.signatures` on PostgreSQL. The control adapter names it. */
-  readonly markerLocation: string;
+  readonly signatureLocation: string;
 
   /** A phrase that names where the database records its config, for messages that tell the user what to correct or grant access to. The control adapter names it. */
   readonly databaseConfigLocation: string;
@@ -100,19 +104,19 @@ export interface ControlFamilyInstance<TFamilyId extends string, TSchemaIR>
    * reject any non-`APP_SPACE_ID` value rather than silently ignoring
    * it; see the family-specific implementation for details.
    */
-  readMarker(options: {
+  readSignature(options: {
     readonly driver: ControlDriverInstance<TFamilyId, string>;
     readonly space: string;
-  }): Promise<ContractMarkerRecord | null>;
+  }): Promise<ContractSignatureRecord | null>;
 
   /**
-   * Reads every marker row keyed by `space`, signatures alone, as {@link readMarker} does. Used by the per-space
+   * Reads every marker row keyed by `space`, signatures alone, as {@link readSignature} does. Used by the per-space
    * verifier to detect orphan marker rows and marker-vs-on-disk drift.
    * Returns an empty map when the marker table does not yet exist.
    */
-  readAllMarkers(options: {
+  readAllSignatures(options: {
     readonly driver: ControlDriverInstance<TFamilyId, string>;
-  }): Promise<ReadonlyMap<string, ContractMarkerRecord>>;
+  }): Promise<ReadonlyMap<string, ContractSignatureRecord>>;
 
   /**
    * Reads the database's config: the one record of settings for the whole database, whatever contract spaces it has signed. A database that records none reads as a record whose fields are all `undefined`. A read that cannot see all of it fails rather than return a record missing what it could not see.

@@ -239,16 +239,16 @@ describe('pgvector contract space through db init (PGlite)', {
       core_hash: string;
       invariants: string;
     }>('select space, core_hash, invariants from prisma.signatures order by space');
-    const markerBySpace = new Map(markers.rows.map((row) => [row.space, row]));
+    const signatureBySpace = new Map(markers.rows.map((row) => [row.space, row]));
 
-    expect(markerBySpace.has('app')).toBe(true);
-    expect(markerBySpace.has(PGVECTOR_SPACE_ID)).toBe(true);
+    expect(signatureBySpace.has('app')).toBe(true);
+    expect(signatureBySpace.has(PGVECTOR_SPACE_ID)).toBe(true);
 
-    const pgvectorMarker = markerBySpace.get(PGVECTOR_SPACE_ID);
-    expect(pgvectorMarker?.core_hash).toBe(PGVECTOR_STORAGE_HASH);
-    expect([...parsePostgresListText(pgvectorMarker?.invariants)]).toEqual([]);
+    const pgvectorSignature = signatureBySpace.get(PGVECTOR_SPACE_ID);
+    expect(pgvectorSignature?.core_hash).toBe(PGVECTOR_STORAGE_HASH);
+    expect([...parsePostgresListText(pgvectorSignature?.invariants)]).toEqual([]);
 
-    expect(markerBySpace.get('app')?.core_hash).toBe(
+    expect(signatureBySpace.get('app')?.core_hash).toBe(
       buildAppContractDocument().storage.storageHash,
     );
 

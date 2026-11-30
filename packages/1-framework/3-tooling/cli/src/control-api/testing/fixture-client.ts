@@ -1,4 +1,4 @@
-import type { ContractMarkerRecord, LedgerEntryRecord } from '@internal/contract/types';
+import type { ContractSignatureRecord, LedgerEntryRecord } from '@internal/contract/types';
 import { CliStructuredError } from '@internal/errors/control';
 import type { AuthoringPslBlockDescriptorNamespace } from '@internal/framework-components/authoring';
 import type {
@@ -60,8 +60,8 @@ export interface ControlClientFixtures {
   readonly dbVerify: ExecuteDbVerifyResult;
   readonly dbSign: ExecuteDbSignResult;
   readonly bringPrismaSpaceUpToDate: InstalledContractSpaceApplied | undefined;
-  readonly readMarker: ContractMarkerRecord | null;
-  readonly readAllMarkers: ReadonlyMap<string, ContractMarkerRecord>;
+  readonly readSignature: ContractSignatureRecord | null;
+  readonly readAllSignatures: ReadonlyMap<string, ContractSignatureRecord>;
   readonly readDatabaseConfig: DatabaseConfigRecord;
   readonly readLedger: readonly LedgerEntryRecord[];
   readonly migrate: MigrateResult;
@@ -98,7 +98,7 @@ const fixtureOperation = {
   operationClass: 'additive',
 } as const;
 
-function fixtureMarker(): ContractMarkerRecord {
+function fixtureSignature(): ContractSignatureRecord {
   return {
     storageHash: FIXTURE_STORAGE_HASH,
     profileHash: FIXTURE_PROFILE_HASH,
@@ -164,7 +164,7 @@ export function defaultControlClientFixtures(): ControlClientFixtures {
       unclaimed: [],
       spaceOrder: [APP_SPACE_ID],
       appSpaceId: APP_SPACE_ID,
-      markerDrift: null,
+      signatureDrift: null,
     }),
     dbSign: ok({
       spaces: [
@@ -177,8 +177,8 @@ export function defaultControlClientFixtures(): ControlClientFixtures {
       changePolicy: ['migrate', 'reconcile'],
     }),
     bringPrismaSpaceUpToDate: undefined,
-    readMarker: fixtureMarker(),
-    readAllMarkers: new Map([[APP_SPACE_ID, fixtureMarker()]]),
+    readSignature: fixtureSignature(),
+    readAllSignatures: new Map([[APP_SPACE_ID, fixtureSignature()]]),
     readDatabaseConfig: { policies: undefined },
     readLedger: [
       {
@@ -193,7 +193,7 @@ export function defaultControlClientFixtures(): ControlClientFixtures {
     ],
     migrate: ok({
       migrationsApplied: 1,
-      markerHash: FIXTURE_STORAGE_HASH,
+      signatureHash: FIXTURE_STORAGE_HASH,
       applied: [
         {
           spaceId: APP_SPACE_ID,
@@ -324,12 +324,12 @@ class FixtureControlClientImpl implements FixtureControlClient {
     );
   }
 
-  async readMarker(): Promise<ContractMarkerRecord | null> {
-    return this.recordConnected('readMarker', undefined, this.fixtures.readMarker);
+  async readSignature(): Promise<ContractSignatureRecord | null> {
+    return this.recordConnected('readSignature', undefined, this.fixtures.readSignature);
   }
 
-  async readAllMarkers(): Promise<ReadonlyMap<string, ContractMarkerRecord>> {
-    return this.recordConnected('readAllMarkers', undefined, this.fixtures.readAllMarkers);
+  async readAllSignatures(): Promise<ReadonlyMap<string, ContractSignatureRecord>> {
+    return this.recordConnected('readAllSignatures', undefined, this.fixtures.readAllSignatures);
   }
 
   async readDatabaseConfig(): Promise<DatabaseConfigRecord> {

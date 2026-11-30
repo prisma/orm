@@ -7,7 +7,7 @@ import type { ChangeStrategy } from '@internal/framework-components/control';
 import {
   type AggregateContractSpace,
   type ContractSpaceAggregate,
-  contractHashAtMarker,
+  contractHashAtSignature,
   spacesInApplyOrder,
 } from '@internal/migration-tools/aggregate';
 import { EMPTY_CONTRACT_HASH } from '@internal/migration-tools/constants';
@@ -36,8 +36,8 @@ import {
 } from './migrate';
 import { appSpaceOf, type DatabasePosition, databasePositionOf } from './plan-arguments';
 import {
-  liveMarkerUse,
-  requireDatabaseForLiveMarkerUse,
+  liveSignatureUse,
+  requireDatabaseForLiveSignatureUse,
   resolveContractRef,
 } from './ref-resolution';
 
@@ -83,12 +83,12 @@ export interface MigrateShowPlanSuccess {
   readonly migrations: readonly MigrateShowMigration[];
   readonly summary: string;
   /** Present when the preview read the database: the marker hash, or the empty contract, of each space whose plan uses the marker. */
-  readonly databaseMarkerHashBySpace?: ReadonlyMap<string, string>;
+  readonly databaseSignatureHashBySpace?: ReadonlyMap<string, string>;
 }
 
 /**
  * Computes the path through the SAME seam as `executeMigrate`:
- * - `readAllMarkers()` for the from-state (when no `--from` is given), preserving
+ * - `readAllSignatures()` for the from-state (when no `--from` is given), preserving
  *   the full marker including `invariants` (not just `storageHash`).
  * - `planSpacePath()` (shared with `executeMigrate`) for per-space path selection,
  *   which feeds `resolveRecordedPath()` with the same target hash, target invariants,
@@ -109,12 +109,12 @@ export async function executeMigrateShowPlan(
   const dbConnection = options.db ?? config.db?.connection;
   const driver = config.driver;
   const hasExplicitFrom = options.from !== undefined;
-  const { liveOrigin, liveTarget, needsDatabase } = liveMarkerUse({
+  const { liveOrigin, liveTarget, needsDatabase } = liveSignatureUse({
     from: options.from,
     to: options.to,
   });
 
-  const missingDb = requireDatabaseForLiveMarkerUse({
+  const missingDb = requireDatabaseForLiveSignatureUse({
     from: options.from,
     to: options.to,
     dbConnection,
@@ -181,19 +181,19 @@ export async function executeMigrateShowPlan(
 
   // Resolve the from-state.
   // - Explicit --from other than @db: parse it offline (no connection).
-  // - Omitted or @db: read the live DB marker via readAllMarkers() — the same source migrate uses.
+  // - Omitted or @db: read the live DB marker via readAllSignatures() — the same source migrate uses.
   //
   // Full marker records (storageHash + invariants) are preserved so planSpacePath
-  // can feed resolveRecordedPath the complete currentMarker — exactly as executeMigrate
-  // does via familyInstance.readAllMarkers(). A stripped { storageHash, invariants: [] }
+  // can feed resolveRecordedPath the complete currentSignature — exactly as executeMigrate
+  // does via familyInstance.readAllSignatures(). A stripped { storageHash, invariants: [] }
   // marker would produce a different `required` set and a different (incorrect) path.
-  type LiveMarker = { readonly storageHash: string; readonly invariants: readonly string[] };
-  const markerBySpace = new Map<string, LiveMarker | null>();
-  let databaseMarkers: ReadonlyMap<string, LiveMarker> | undefined;
+  type LiveSignature = { readonly storageHash: string; readonly invariants: readonly string[] };
+  const signatureBySpace = new Map<string, LiveSignature | null>();
+  let databaseSignatures: ReadonlyMap<string, LiveSignature> | undefined;
   const allSpaces: ReadonlyArray<AggregateContractSpace> = [aggregate.app, ...aggregate.extensions];
   const planInputs = () => ({
     aggregate,
-    markers: markerBySpace,
+    markers: signatureBySpace,
     appTarget: { hash: targetHash, invariants: refInvariants, refName: undefined },
     storageNameOf,
     accessChangesOf,
@@ -207,13 +207,13 @@ export async function executeMigrateShowPlan(
       return notOk(fromResult.failure);
     }
     // The --from contract carries a hash and no invariants, and applies to the app
-    // space only. Extension spaces stay out of markerBySpace, so they plan from the
+    // space only. Extension spaces stay out of signatureBySpace, so they plan from the
     // empty contract to their own head.
     const fromHash = fromResult.value.hash;
     offlineFromHash = fromHash;
-    const offlineMarker: LiveMarker | null =
+    const offlineSignature: LiveSignature | null =
       fromHash === EMPTY_CONTRACT_HASH ? null : { storageHash: fromHash, invariants: [] };
-    markerBySpace.set(aggregate.app.spaceId, offlineMarker);
+    signatureBySpace.set(aggregate.app.spaceId, offlineSignature);
   }
 
   let changeInForce: readonly ChangeStrategy[] | undefined;
@@ -227,19 +227,19 @@ export async function executeMigrateShowPlan(
     });
     try {
       await client.connect(dbConnection);
-      const allMarkers = await client.readAllMarkers();
-      databaseMarkers = allMarkers;
-      const appMarker = allMarkers.get(aggregate.app.spaceId);
+      const allSignatures = await client.readAllSignatures();
+      databaseSignatures = allSignatures;
+      const appSignature = allSignatures.get(aggregate.app.spaceId);
       // Store the full marker record (storageHash + invariants) per space.
-      // This is the same data executeMigrate uses via familyInstance.readAllMarkers().
+      // This is the same data executeMigrate uses via familyInstance.readAllSignatures().
       if (liveOrigin) {
         for (const space of allSpaces) {
-          const marker = allMarkers.get(space.spaceId);
-          markerBySpace.set(space.spaceId, marker ?? null);
+          const marker = allSignatures.get(space.spaceId);
+          signatureBySpace.set(space.spaceId, marker ?? null);
         }
       }
       if (liveTarget) {
-        targetHash = contractHashAtMarker(appMarker);
+        targetHash = contractHashAtSignature(appSignature);
       }
       const inForce = databasePoliciesInForce(
         await client.readDatabaseConfig(),
@@ -250,7 +250,7 @@ export async function executeMigrateShowPlan(
       // graphs exactly as db migrate checks them.
       const checked = await planEverySpace({
         ...planInputs(),
-        markers: allMarkers,
+        markers: allSignatures,
         migrationsDir,
         invocation: options.invocation,
         readLedger: (spaceId) => client.readLedger(spaceId),
@@ -263,7 +263,7 @@ export async function executeMigrateShowPlan(
       const permitted = checkRunPolicies({
         command: 'db migrate',
         app: appSpaceOf(aggregate),
-        markers: allMarkers,
+        markers: allSignatures,
         inForce,
         ref: namedRef,
         permitPolicyChange: options.permitPolicyChange ?? false,
@@ -300,20 +300,20 @@ export async function executeMigrateShowPlan(
 
   // Walk the path via planSpacePath — the same helper executeMigrate uses.
   // planSpacePath feeds resolveRecordedPath identical inputs (targetHash, targetInvariants,
-  // currentMarker with full invariants), so the preview path is always the path migrate runs.
+  // currentSignature with full invariants), so the preview path is always the path migrate runs.
   //
   // An offline --from is not a database marker, so a --from outside the graph is a path that does
-  // not exist rather than MIGRATION.MARKER_MISMATCH.
+  // not exist rather than MIGRATION.SIGNATURE_MISMATCH.
   const planned = outcomes ?? planSpaces(planInputs());
   const requestedTarget: MigrateTarget | undefined = targetsEmittedContract
     ? undefined
     : namedRef === undefined
       ? { kind: 'hash', hash: targetHash }
       : { kind: 'ref', ref: namedRef };
-  /** Where a space is by `markerHash`; the application space under an offline `--from` is at that contract, the empty one included. */
-  const positionOf = (spaceId: string, markerHash: string | undefined): DatabasePosition =>
+  /** Where a space is by `signatureHash`; the application space under an offline `--from` is at that contract, the empty one included. */
+  const positionOf = (spaceId: string, signatureHash: string | undefined): DatabasePosition =>
     databasePositionOf(
-      markerHash ?? (spaceId === aggregate.app.spaceId ? offlineFromHash : undefined),
+      signatureHash ?? (spaceId === aggregate.app.spaceId ? offlineFromHash : undefined),
     );
   const orderedMigrations: MigrateShowMigration[] = [];
   for (const space of spacesInApplyOrder(aggregate)) {
@@ -329,7 +329,7 @@ export async function executeMigrateShowPlan(
     if (outcome.kind === 'never-planned') {
       return notOk(
         neverPlannedSpaceFailure(
-          { ...outcome, position: positionOf(outcome.spaceId, outcome.liveMarker?.storageHash) },
+          { ...outcome, position: positionOf(outcome.spaceId, outcome.liveSignature?.storageHash) },
           {
             appSpaceId: aggregate.app.spaceId,
             appSpace: appSpaceOf(aggregate),
@@ -341,21 +341,21 @@ export async function executeMigrateShowPlan(
         ),
       );
     }
-    if (outcome.kind === 'unreachable' || outcome.kind === 'marker-outside-graph') {
+    if (outcome.kind === 'unreachable' || outcome.kind === 'signature-outside-graph') {
       return notOk(
         unreachableSpaceFailure(
           {
             spaceId: outcome.spaceId,
             fromHash:
-              outcome.kind === 'marker-outside-graph'
-                ? outcome.markerHash
-                : contractHashAtMarker(outcome.liveMarker),
+              outcome.kind === 'signature-outside-graph'
+                ? outcome.signatureHash
+                : contractHashAtSignature(outcome.liveSignature),
             targetHash: outcome.targetHash,
             position: positionOf(
               outcome.spaceId,
-              outcome.kind === 'marker-outside-graph'
-                ? outcome.markerHash
-                : outcome.liveMarker?.storageHash,
+              outcome.kind === 'signature-outside-graph'
+                ? outcome.signatureHash
+                : outcome.liveSignature?.storageHash,
             ),
           },
           {
@@ -399,14 +399,14 @@ export async function executeMigrateShowPlan(
       ? 'Already up to date — nothing to run'
       : `${count} migration${count === 1 ? '' : 's'} will run`;
 
-  const spacesUsingMarker = liveOrigin ? allSpaces : [aggregate.app];
-  const databaseMarkerHashBySpace =
-    databaseMarkers === undefined
+  const spacesUsingSignature = liveOrigin ? allSpaces : [aggregate.app];
+  const databaseSignatureHashBySpace =
+    databaseSignatures === undefined
       ? undefined
       : new Map(
-          spacesUsingMarker.map((space) => [
+          spacesUsingSignature.map((space) => [
             space.spaceId,
-            contractHashAtMarker(databaseMarkers.get(space.spaceId)),
+            contractHashAtSignature(databaseSignatures.get(space.spaceId)),
           ]),
         );
 
@@ -415,6 +415,6 @@ export async function executeMigrateShowPlan(
     contractHash,
     migrations: orderedMigrations,
     summary,
-    ...ifDefined('databaseMarkerHashBySpace', databaseMarkerHashBySpace),
+    ...ifDefined('databaseSignatureHashBySpace', databaseSignatureHashBySpace),
   });
 }

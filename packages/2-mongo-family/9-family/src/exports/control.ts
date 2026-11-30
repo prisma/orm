@@ -7,10 +7,10 @@ export {
 export type { MongoControlTargetDescriptor } from '../core/control-target-descriptor';
 export type { MongoControlExtensionDescriptor } from '../core/control-types';
 export { type FieldRewrite, fieldRewriteOf } from '../core/field-rewrite';
-export { type MarkerSwapFailure, markerSwapFailure } from '../core/marker-policies';
 export {
   formatMongoOperations,
   mongoOperationsToPreview,
 } from '../core/operation-preview';
 export { diffMongoSchemas } from '../core/schema-diff';
 export { canonicalizeSchemasForVerification } from '../core/schema-verify/canonicalize-introspection';
+export { type SignatureSwapFailure, signatureSwapFailure } from '../core/signature-policies';

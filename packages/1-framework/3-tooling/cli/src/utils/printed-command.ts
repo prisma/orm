@@ -7,7 +7,7 @@ import {
   type MigrationPlanArguments,
   type MigrationPlanTargetArgument,
   migrationPlanFromForStatements,
-  noMarkerReplayText,
+  noSignatureReplayText,
 } from '../control-api/operations/plan-arguments';
 import { shellQuoted } from '../control-api/statements/statement-flag';
 import { chooseAction, runCommandAction } from './next-actions';
@@ -263,7 +263,7 @@ export function printedWayToTarget(
       };
     case 'on-disk': {
       const onDisk = `Migrations on disk already lead from the database to ${target}, so a migration planned now would be a second path between the same two contracts, and \`db migrate\` applies only one of them`;
-      const adoptFirst = noMarkerText(invocation, plan);
+      const adoptFirst = noSignatureText(invocation, plan);
       const reason = adoptFirst === undefined ? onDisk : `${onDisk}. ${adoptFirst}`;
       const applyThem = onlyWhenEmpty(adoptFirst, plan)
         ? 'On an empty database, apply them'
@@ -286,7 +286,7 @@ export function printedWayToTarget(
       };
     }
     case 'plan-needed': {
-      const adoptFirst = noMarkerText(invocation, plan);
+      const adoptFirst = noSignatureText(invocation, plan);
       if (
         plan.startsAfterUnapplied === true &&
         carriesStatement(flags) &&
@@ -322,12 +322,12 @@ export function printedWayToTarget(
  * is empty, and how to adopt it when it is not, or that `db sign` cannot when its change policy
  * refuses it.
  */
-export function noMarkerText(
+export function noSignatureText(
   invocation: CliInvocation | undefined,
   plan: MigrationPlanArguments,
 ): string | undefined {
   if (plan.position?.kind !== 'unmarked' || plan.startsAfterUnapplied !== true) return undefined;
-  return noMarkerReplayText(
+  return noSignatureReplayText(
     plan.signRefused === true
       ? undefined
       : cliCommand(invocation, 'db sign', [CONTRACT_PLACEHOLDER]),

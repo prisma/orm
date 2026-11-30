@@ -170,7 +170,7 @@ function failedPrecheckOf(
   return {
     operationId: check.operationId,
     description: check.description,
-    planStartsFromMarker: resolution !== undefined && resolution.entry.plan.origin !== null,
+    planStartsFromSignature: resolution !== undefined && resolution.entry.plan.origin !== null,
   };
 }
 
@@ -326,7 +326,7 @@ export async function runMigration<TFamilyId extends string, TTargetId extends s
   );
 
   const perSpace = buildPerSpaceBreakdown(orderedResolutions, aggregate.app.spaceId, {
-    includeMarkers: true,
+    includeSignatures: true,
   });
 
   return ok({
@@ -341,7 +341,7 @@ export async function runMigration<TFamilyId extends string, TTargetId extends s
  * Project the planner's per-space resolutions into the
  * `PerSpaceExecutionEntry[]` shape the CLI surfaces.
  *
- * `includeMarkers` is `true` for apply-mode (each space's marker is
+ * `includeSignatures` is `true` for apply-mode (each space's marker is
  * the `destination.storageHash` of its plan, which the runner
  * advances as the last step of applying each space) and `false`
  * for plan-mode (no marker has been written yet).
@@ -352,7 +352,7 @@ export async function runMigration<TFamilyId extends string, TTargetId extends s
 export function buildPerSpaceBreakdown(
   orderedResolutions: readonly OrderedResolution[],
   appSpaceId: string,
-  options: { readonly includeMarkers: boolean },
+  options: { readonly includeSignatures: boolean },
 ): readonly PerSpaceExecutionEntry[] {
   return orderedResolutions.map((r) => {
     const operations = r.entry.displayOps.map((op) => ({
@@ -365,7 +365,7 @@ export function buildPerSpaceBreakdown(
       kind: r.spaceId === appSpaceId ? 'app' : 'extension',
       operations,
     };
-    if (!options.includeMarkers) return base;
+    if (!options.includeSignatures) return base;
     return {
       ...base,
       marker: { storageHash: r.entry.plan.destination.storageHash },

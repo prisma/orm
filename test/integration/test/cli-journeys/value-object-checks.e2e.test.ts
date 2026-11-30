@@ -242,7 +242,7 @@ async function checkNames(connectionString: string, table: string): Promise<read
   return rows.map((row) => String(row['conname']));
 }
 
-async function markerHash(connectionString: string): Promise<unknown> {
+async function signatureHash(connectionString: string): Promise<unknown> {
   const { rows } = await sql(
     connectionString,
     "SELECT core_hash FROM prisma.signatures WHERE space = 'app'",
@@ -395,7 +395,7 @@ withTempDir(({ createTempDir }) => {
           `INSERT INTO "user" (id, address) VALUES (1, '{"street": "Main St", "city": "Oslo"}')`,
         );
         const before = await checkNames(db.connectionString, 'user');
-        const marker = await markerHash(db.connectionString);
+        const marker = await signatureHash(db.connectionString);
 
         await emit(ctx, ADDRESS_WITH_NUMBERED_CITY, 'V3.03');
         let failed: Parameters<typeof engineError>[0];
@@ -446,7 +446,7 @@ withTempDir(({ createTempDir }) => {
         expect(await checkNames(db.connectionString, 'user'), 'V3.05: the old check stays').toEqual(
           before,
         );
-        expect(await markerHash(db.connectionString), 'V3.05: the marker stays').toBe(marker);
+        expect(await signatureHash(db.connectionString), 'V3.05: the marker stays').toBe(marker);
         expect(
           (await sql(db.connectionString, 'SELECT id, address FROM "user"')).rows,
           'V3.05: the row stays',
@@ -545,7 +545,7 @@ withTempDir(({ createTempDir }) => {
         } else {
           expect(await apply(ctx, via, 'V5.04'), 'V5.04: no operations').toEqual([]);
         }
-        expect(await markerHash(db.connectionString), 'V5.05: the marker').toBe(after);
+        expect(await signatureHash(db.connectionString), 'V5.05: the marker').toBe(after);
         await expectSettled(ctx, via, 'V5.06');
       },
       timeouts.spinUpPpgDev,

@@ -19,7 +19,7 @@ import { SqliteCreateTable } from '@internal/target-sqlite/ddl';
 import { isStructuredError } from '@internal/utils/structured-error';
 import { describe, expect, it } from 'vitest';
 import { createSqliteAdapter, sqliteRawCodecInferer } from '../src/core/adapter';
-import { decodeSqliteMarkerRow } from '../src/core/marker-ledger';
+import { decodeSqliteSignatureRow } from '../src/core/signature-ledger';
 import type { SqliteContract } from '../src/core/types';
 import { createTestSqliteControlAdapter } from './helpers/test-control-adapter';
 
@@ -212,9 +212,9 @@ describe('structured error codes', () => {
     });
   });
 
-  it('CONTRACT.MARKER_ROW_CORRUPT when marker invariants are not valid JSON', () => {
-    const err = catchError(() => decodeSqliteMarkerRow({ invariants: '{not json' }));
+  it('CONTRACT.SIGNATURE_ROW_CORRUPT when marker invariants are not valid JSON', () => {
+    const err = catchError(() => decodeSqliteSignatureRow({ invariants: '{not json' }));
     expect(isStructuredError(err)).toBe(true);
-    expect(err).toMatchObject({ code: 'CONTRACT.MARKER_ROW_CORRUPT' });
+    expect(err).toMatchObject({ code: 'CONTRACT.SIGNATURE_ROW_CORRUPT' });
   });
 });

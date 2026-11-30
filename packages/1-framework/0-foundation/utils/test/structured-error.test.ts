@@ -27,11 +27,11 @@ describe('isStructuredErrorCode', () => {
 
 describe('isStructuredError', () => {
   it('true for a value created by structuredError', () => {
-    expect(isStructuredError(structuredError('CONTRACT.MARKER_MISSING', 'm'))).toBe(true);
+    expect(isStructuredError(structuredError('CONTRACT.SIGNATURE_MISSING', 'm'))).toBe(true);
   });
 
   it('true for a bare object of the right shape (no instanceof check — must survive plane/network boundaries)', () => {
-    expect(isStructuredError({ code: 'CONTRACT.MARKER_MISSING', message: 'm' })).toBe(true);
+    expect(isStructuredError({ code: 'CONTRACT.SIGNATURE_MISSING', message: 'm' })).toBe(true);
   });
 
   it('false for a plain Error without a code', () => {
@@ -56,13 +56,13 @@ describe('isStructuredError', () => {
 
 describe('structuredError', () => {
   it('sets code and message', () => {
-    const error = structuredError('CONTRACT.MARKER_MISSING', 'Marker missing');
-    expect(error.code).toBe('CONTRACT.MARKER_MISSING');
+    const error = structuredError('CONTRACT.SIGNATURE_MISSING', 'Marker missing');
+    expect(error.code).toBe('CONTRACT.SIGNATURE_MISSING');
     expect(error.message).toBe('Marker missing');
   });
 
   it('sets why, fix, where, severity, meta, and docsUrl when passed', () => {
-    const error = structuredError('CONTRACT.MARKER_MISSING', 'Marker missing', {
+    const error = structuredError('CONTRACT.SIGNATURE_MISSING', 'Marker missing', {
       why: 'No marker row found.',
       fix: 'Run migration verify.',
       where: { path: 'schema.psl', line: 12 },
@@ -80,7 +80,7 @@ describe('structuredError', () => {
   });
 
   it('omits optional fields when not passed', () => {
-    const error = structuredError('CONTRACT.MARKER_MISSING', 'Marker missing');
+    const error = structuredError('CONTRACT.SIGNATURE_MISSING', 'Marker missing');
     expect('why' in error).toBe(false);
     expect('fix' in error).toBe(false);
     expect('nextActions' in error).toBe(false);
@@ -99,7 +99,7 @@ describe('structuredError', () => {
         reason: 'Writes a fresh contract marker.',
       },
     ];
-    const error = structuredError('CONTRACT.MARKER_MISSING', 'Marker missing', { nextActions });
+    const error = structuredError('CONTRACT.SIGNATURE_MISSING', 'Marker missing', { nextActions });
 
     expect(error.nextActions).toEqual(nextActions);
   });
@@ -117,20 +117,20 @@ describe('structuredError', () => {
       { kind: 'edit-file', label: 'Fill in the placeholder' },
       { kind: 'done', label: 'Nothing further to do' },
     ];
-    const error = structuredError('CONTRACT.MARKER_MISSING', 'Marker missing', { nextActions });
+    const error = structuredError('CONTRACT.SIGNATURE_MISSING', 'Marker missing', { nextActions });
 
     expect(error.nextActions).toEqual(nextActions);
   });
 
   it('sets cause when passed', () => {
     const cause = new Error('root cause');
-    const error = structuredError('CONTRACT.MARKER_MISSING', 'Marker missing', { cause });
+    const error = structuredError('CONTRACT.SIGNATURE_MISSING', 'Marker missing', { cause });
     expect(error.cause).toBe(cause);
   });
 
   it('is throwable and catchable, and still passes isStructuredError', () => {
     try {
-      throw structuredError('CONTRACT.MARKER_MISSING', 'Marker missing');
+      throw structuredError('CONTRACT.SIGNATURE_MISSING', 'Marker missing');
     } catch (caught) {
       expect(isStructuredError(caught)).toBe(true);
     }
@@ -138,15 +138,15 @@ describe('structuredError', () => {
 
   it('is throwable via expect().toThrow()', () => {
     expect(() => {
-      throw structuredError('CONTRACT.MARKER_MISSING', 'Marker missing');
+      throw structuredError('CONTRACT.SIGNATURE_MISSING', 'Marker missing');
     }).toThrow('Marker missing');
   });
 });
 
 describe('docsUrlFor', () => {
   it('builds the docs URL from the code fragment', () => {
-    expect(docsUrlFor('CONTRACT.MARKER_MISSING')).toBe(
-      'https://docs.prisma.io/docs/orm/v8/reference/error-reference#CONTRACT.MARKER_MISSING',
+    expect(docsUrlFor('CONTRACT.SIGNATURE_MISSING')).toBe(
+      'https://docs.prisma.io/docs/orm/v8/reference/error-reference#CONTRACT.SIGNATURE_MISSING',
     );
   });
 });

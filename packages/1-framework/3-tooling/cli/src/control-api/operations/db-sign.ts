@@ -1,4 +1,4 @@
-import type { Contract, ContractMarkerRecord } from '@internal/contract/types';
+import type { Contract, ContractSignatureRecord } from '@internal/contract/types';
 import { errorDatabasePoliciesCorrupt } from '@internal/errors/execution';
 import type { TargetBoundComponentDescriptor } from '@internal/framework-components/components';
 import type {
@@ -6,7 +6,7 @@ import type {
   ControlDriverInstance,
   ControlExtensionDescriptor,
   ControlFamilyInstance,
-  MarkerHashes,
+  SignatureHashes,
   SpaceDatabasePoliciesConflict,
   SpaceSignature,
   SpaceToSign,
@@ -54,7 +54,7 @@ export interface ExecuteDbSignOptions<TFamilyId extends string, TTargetId extend
 export interface DbSignSpaceFailure {
   readonly space: string;
   readonly status: 'failed';
-  readonly contract: MarkerHashes;
+  readonly contract: SignatureHashes;
   readonly schema: VerifyDatabaseSchemaResult;
 }
 
@@ -62,7 +62,7 @@ export interface DbSignSpaceFailure {
 export interface DbSignSpaceMissingInvariants {
   readonly space: string;
   readonly status: 'missing-invariants';
-  readonly contract: MarkerHashes;
+  readonly contract: SignatureHashes;
   readonly missingInvariants: readonly string[];
   readonly schema?: VerifyDatabaseSchemaResult;
 }
@@ -123,7 +123,7 @@ export interface SignContractSpacesOptions<TFamilyId extends string, TTargetId e
   readonly onProgress?: OnControlProgress;
 }
 
-function markerHashes(marker: ContractMarkerRecord | undefined): MarkerHashes | null {
+function signatureHashes(marker: ContractSignatureRecord | undefined): SignatureHashes | null {
   return marker === undefined
     ? null
     : { storageHash: marker.storageHash, profileHash: marker.profileHash };
@@ -131,7 +131,7 @@ function markerHashes(marker: ContractMarkerRecord | undefined): MarkerHashes | 
 
 function missingInvariants(
   space: AggregateContractSpace,
-  marker: ContractMarkerRecord | undefined,
+  marker: ContractSignatureRecord | undefined,
 ): readonly string[] {
   const recorded = new Set(marker?.invariants ?? []);
   return requireHeadRef(space)
@@ -139,7 +139,7 @@ function missingInvariants(
     .sort();
 }
 
-function contractHashes(space: AggregateContractSpace): MarkerHashes {
+function contractHashes(space: AggregateContractSpace): SignatureHashes {
   const contract = space.contract();
   return { storageHash: contract.storage.storageHash, profileHash: contract.profileHash };
 }
@@ -153,7 +153,7 @@ export async function signContractSpaces<TFamilyId extends string, TTargetId ext
   options: SignContractSpacesOptions<TFamilyId, TTargetId>,
 ): Promise<ExecuteDbSignResult> {
   const { driver, familyInstance, aggregate, frameworkComponents, onProgress } = options;
-  const markers = await familyInstance.readAllMarkers({ driver });
+  const markers = await familyInstance.readAllSignatures({ driver });
   const appSpaceId = aggregate.app.spaceId;
   const inForce = databasePoliciesInForce(
     await familyInstance.readDatabaseConfig({ driver }),
@@ -181,7 +181,7 @@ export async function signContractSpaces<TFamilyId extends string, TTargetId ext
   });
   const verified = verifyMigration({
     aggregate,
-    markersBySpaceId: markers,
+    signaturesBySpaceId: markers,
     schemaIntrospection,
     mode: 'lenient',
     verifySchemaForSpace: (schema, space) =>
@@ -224,7 +224,7 @@ export async function signContractSpaces<TFamilyId extends string, TTargetId ext
     .map((space) => ({
       space: space.spaceId,
       contract: space.contract(),
-      expected: markerHashes(markers.get(space.spaceId)),
+      expected: signatureHashes(markers.get(space.spaceId)),
     }));
 
   onProgress?.({ action: 'dbSign', kind: 'spanStart', spanId: 'sign', label: 'Signing database' });

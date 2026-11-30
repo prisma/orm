@@ -54,7 +54,7 @@ export interface InstalledContractSpaceApplied {
 /**
  * Brings a contract space that an installed package carries up to date: reads the space's own marker row, classifies it with {@link classifyInstalledSpaceRow}, and when it is behind, applies the path from it to the head with the target's runner, in one call for this space alone. Reads nothing from the user's repository. A database without the marker table reads as having no row, so the path then starts from the empty contract.
  *
- * When the runner fails because another command moved the row after it was read (`MIGRATION.MARKER_ORIGIN_MISMATCH`), it reads the row again and classifies it again, once: at or ahead of the head it returns that, still behind it plans and runs again, and a second such failure is returned.
+ * When the runner fails because another command moved the row after it was read (`MIGRATION.SIGNATURE_ORIGIN_MISMATCH`), it reads the row again and classifies it again, once: at or ahead of the head it returns that, still behind it plans and runs again, and a second such failure is returned.
  *
  * Throws when a migration in the space does not match its hash or no path covers the head's invariants, which are faults of the package, and `MIGRATION.INSTALLED_SPACE_UNREACHABLE` when the row is one this release cannot use. Returns the runner's other failures unchanged.
  */
@@ -74,7 +74,7 @@ export async function applyInstalledContractSpace<
   }
 
   const first = await applyFromCurrentRow(inputs);
-  if (first.ok || first.failure.code !== 'MIGRATION.MARKER_ORIGIN_MISMATCH') return first;
+  if (first.ok || first.failure.code !== 'MIGRATION.SIGNATURE_ORIGIN_MISMATCH') return first;
   return applyFromCurrentRow(inputs);
 }
 
@@ -84,7 +84,7 @@ async function applyFromCurrentRow<TFamilyId extends string, TTargetId extends s
   const { spaceId, contractSpace, driver, familyInstance } = inputs;
   const { headRef, migrations: packages } = contractSpace;
 
-  const marker = await familyInstance.readMarker({ driver, space: spaceId });
+  const marker = await familyInstance.readSignature({ driver, space: spaceId });
   const ledger = classificationNeedsLedger(contractSpace, marker)
     ? await familyInstance.readLedger({ driver, space: spaceId })
     : [];
@@ -95,7 +95,7 @@ async function applyFromCurrentRow<TFamilyId extends string, TTargetId extends s
   if (position.kind === 'unreachable') {
     throw errorInstalledSpaceUnreachable({
       spaceId,
-      markerHash: position.markerHash,
+      signatureHash: position.signatureHash,
       headRefHash: headRef.hash,
       reason: position.reason,
     });
@@ -111,7 +111,7 @@ async function applyFromCurrentRow<TFamilyId extends string, TTargetId extends s
       graph: () => graph,
       contract: () => familyInstance.deserializeContract(contractSpace.contractJson),
     },
-    currentMarker: marker,
+    currentSignature: marker,
     storageNameOf: (operation) => familyInstance.storageNameOf(operation),
     accessChangesOf: (operations) => familyInstance.accessChangesOf(operations),
   });

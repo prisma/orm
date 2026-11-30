@@ -5,7 +5,7 @@
  * Postgres accepts no parameter in these positions. Each is therefore validated before a statement
  * exists; anything unrecognized throws `RUNTIME.ARGUMENT_INVALID`.
  *
- * The headline markers are the only free text among them, and `checkMarker` restricts their
+ * The headline markers are the only free text among them, and `checkSignature` restricts their
  * characters precisely so that the literal path never carries a quote or a backslash for
  * `escapeLiteral` to have to reason about.
  */
@@ -102,7 +102,7 @@ const DEFAULT_MAX_WORDS = 35;
 /** Non-empty, and none of `"` `,` `=` `\` or whitespace. */
 const MARKER = /^[^"=,\\\s]+$/;
 
-function checkMarker(method: string, argument: string, value: string): void {
+function checkSignature(method: string, argument: string, value: string): void {
   if (!MARKER.test(value)) {
     throw invalid(
       method,
@@ -124,11 +124,11 @@ export function headlineOptionsLiteral(
 ): LiteralExpr | undefined {
   const pairs: string[] = [];
   if (options.startSel !== undefined) {
-    checkMarker(method, 'startSel', options.startSel);
+    checkSignature(method, 'startSel', options.startSel);
     pairs.push(`StartSel=${options.startSel}`);
   }
   if (options.stopSel !== undefined) {
-    checkMarker(method, 'stopSel', options.stopSel);
+    checkSignature(method, 'stopSel', options.stopSel);
     pairs.push(`StopSel=${options.stopSel}`);
   }
   if (options.maxWords !== undefined) {

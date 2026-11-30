@@ -623,10 +623,10 @@ describe('db init / db update aggregate pipeline (CLI) - sqlite', {
     expect(updateResult.value.execution).toBeDefined();
     expect(updateResult.value.execution!.operationsExecuted).toBe(0);
 
-    const markersAfter = await testDb!.driver.query<{ space: string }>(
+    const signaturesAfter = await testDb!.driver.query<{ space: string }>(
       'SELECT space FROM _prisma_marker ORDER BY space',
     );
-    expect(markersAfter.rows.map((r) => r.space)).toEqual(['app']);
+    expect(signaturesAfter.rows.map((r) => r.space)).toEqual(['app']);
   });
 
   it('rolls back ALL spaces and preserves pre-execution markers when any space fails (locks AM4-rollback CLI half)', async () => {
@@ -653,11 +653,11 @@ describe('db init / db update aggregate pipeline (CLI) - sqlite', {
     });
     expect(initResult.ok).toBe(true);
 
-    const markersBefore = await testDb!.driver.query<{ space: string; core_hash: string }>(
+    const signaturesBefore = await testDb!.driver.query<{ space: string; core_hash: string }>(
       'SELECT space, core_hash FROM _prisma_marker ORDER BY space',
     );
-    const appHashBefore = markersBefore.rows.find((r) => r.space === 'app')!.core_hash;
-    const extHashBefore = markersBefore.rows.find((r) => r.space === EXT_SPACE_ID)!.core_hash;
+    const appHashBefore = signaturesBefore.rows.find((r) => r.space === 'app')!.core_hash;
+    const extHashBefore = signaturesBefore.rows.find((r) => r.space === EXT_SPACE_ID)!.core_hash;
 
     // Bump extension to v2 with a *failing* op.
     await emitContractSpaceArtifacts(baseline.migrationsDir, EXT_SPACE_ID, {
@@ -710,10 +710,12 @@ describe('db init / db update aggregate pipeline (CLI) - sqlite', {
     expect(updateResult.failure.code).toBe('MIGRATION.EXECUTION_FAILED');
     expect(updateResult.failure.meta).toMatchObject({ failingSpace: EXT_SPACE_ID });
 
-    const markersAfter = await testDb!.driver.query<{ space: string; core_hash: string }>(
+    const signaturesAfter = await testDb!.driver.query<{ space: string; core_hash: string }>(
       'SELECT space, core_hash FROM _prisma_marker ORDER BY space',
     );
-    expect(markersAfter.rows.find((r) => r.space === 'app')!.core_hash).toBe(appHashBefore);
-    expect(markersAfter.rows.find((r) => r.space === EXT_SPACE_ID)!.core_hash).toBe(extHashBefore);
+    expect(signaturesAfter.rows.find((r) => r.space === 'app')!.core_hash).toBe(appHashBefore);
+    expect(signaturesAfter.rows.find((r) => r.space === EXT_SPACE_ID)!.core_hash).toBe(
+      extHashBefore,
+    );
   });
 });

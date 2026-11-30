@@ -1,4 +1,4 @@
-import type { ContractMarkerRecord } from '@internal/contract/types';
+import type { ContractSignatureRecord } from '@internal/contract/types';
 import type { SqlQueryable } from './driver-types';
 import type { LoweredStatement } from './types';
 
@@ -12,8 +12,8 @@ export type AdapterTarget = string;
  * changes the database brings up to date. Callers distinguish these to produce appropriate log
  * diagnostics for each case.
  */
-export type MarkerReadResult =
-  | { readonly kind: 'present'; readonly record: ContractMarkerRecord }
+export type SignatureReadResult =
+  | { readonly kind: 'present'; readonly record: ContractSignatureRecord }
   | { readonly kind: 'absent' }
   | { readonly kind: 'no-table' }
   | { readonly kind: 'earlier-release' };
@@ -25,7 +25,7 @@ export interface AdapterProfile<TTarget extends AdapterTarget = AdapterTarget> {
   /**
    * Reads the contract marker via the supplied queryable. The adapter owns the full flow — probing for the marker storage, issuing the read, and decoding the row — so callers receive a tagged result rather than a raw driver error when the marker storage is absent.
    */
-  readMarker(queryable: SqlQueryable): Promise<MarkerReadResult>;
+  readSignature(queryable: SqlQueryable): Promise<SignatureReadResult>;
 }
 
 export interface LowererContext<TContract = unknown> {

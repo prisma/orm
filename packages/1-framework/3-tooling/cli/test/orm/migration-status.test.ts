@@ -1,5 +1,8 @@
 import { rm } from 'node:fs/promises';
-import { errorDatabasePoliciesReadFailed, errorMarkerRowCorrupt } from '@internal/errors/execution';
+import {
+  errorDatabasePoliciesReadFailed,
+  errorSignatureRowCorrupt,
+} from '@internal/errors/execution';
 import { EMPTY_CONTRACT_HASH } from '@internal/migration-tools/constants';
 import { writeRef } from '@internal/migration-tools/refs';
 import { join } from 'pathe';
@@ -24,10 +27,10 @@ import {
   HASH_HEAD,
   HASH_UNKNOWN,
   harness,
-  markersAt,
-  markersWithExternalAtHead,
   projectWithOneMigration,
   projectWithTwoMigrations,
+  signaturesAt,
+  signaturesWithExternalAtHead,
   withAllExternalExtension,
 } from './fixtures/status-database';
 
@@ -37,7 +40,7 @@ describe('migration status', () => {
   it('settles as a completed envelope carrying the status document', async () => {
     const project = await projectWithOneMigration();
     const db = fakeDatabase({
-      markers: markersAt(HASH_HEAD),
+      markers: signaturesAt(HASH_HEAD),
       ledger: [{ migrationHash: project.migrationHash }],
     });
 
@@ -65,7 +68,7 @@ describe('migration status', () => {
   it('records an unreadable contract as a warn diagnostic and still exits 0', async () => {
     const project = await projectWithOneMigration();
     await rm(project.contractPath);
-    const db = fakeDatabase({ markers: markersAt(HASH_HEAD) });
+    const db = fakeDatabase({ markers: signaturesAt(HASH_HEAD) });
 
     const run = await harness(driverConfig(project, db)).run(['migration', 'status', '--json'], {
       cwd: project.dir,
@@ -83,7 +86,7 @@ describe('migration status', () => {
 
   it('records a marker outside the graph as a warn diagnostic and still exits 0', async () => {
     const project = await projectWithOneMigration();
-    const db = fakeDatabase({ markers: markersAt(HASH_UNKNOWN) });
+    const db = fakeDatabase({ markers: signaturesAt(HASH_UNKNOWN) });
 
     const run = await harness(driverConfig(project, db)).run(['migration', 'status', '--json'], {
       cwd: project.dir,
@@ -91,7 +94,7 @@ describe('migration status', () => {
 
     expect(run.exitCode).toBe(0);
     expect(codesAndSeverities(run.presented?.diagnostics ?? [])).toEqual([
-      { code: 'MIGRATION.MARKER_NOT_IN_HISTORY', severity: 'warn' },
+      { code: 'MIGRATION.SIGNATURE_NOT_IN_HISTORY', severity: 'warn' },
     ]);
     expect(run.presented?.diagnostics.at(0)).toMatchObject({ meta: { space: 'app' } });
     expect(run.presented?.data).toMatchObject({
@@ -107,7 +110,7 @@ describe('migration status', () => {
       from: null,
       to: HASH_BASE,
     });
-    const db = fakeDatabase({ markers: markersAt(HASH_HEAD) });
+    const db = fakeDatabase({ markers: signaturesAt(HASH_HEAD) });
 
     const run = await harness(driverConfig(project, db)).run(['migration', 'status', '--json'], {
       cwd: project.dir,
@@ -115,7 +118,7 @@ describe('migration status', () => {
 
     expect(run.exitCode).toBe(0);
     expect(codesAndSeverities(run.presented?.diagnostics ?? [])).toEqual([
-      { code: 'MIGRATION.MARKER_NOT_IN_HISTORY', severity: 'warn' },
+      { code: 'MIGRATION.SIGNATURE_NOT_IN_HISTORY', severity: 'warn' },
     ]);
     expect(run.presented?.data).toMatchObject({
       summary: `Database marker ${HASH_HEAD.slice(0, 12)} is not in the on-disk migration graph`,
@@ -125,7 +128,7 @@ describe('migration status', () => {
 
   it('stays quiet when the app space has no migrations and the marker is the emitted contract', async () => {
     const project = await createOfflineProject({ storageHash: HASH_HEAD });
-    const db = fakeDatabase({ markers: markersAt(HASH_HEAD) });
+    const db = fakeDatabase({ markers: signaturesAt(HASH_HEAD) });
 
     const run = await harness(driverConfig(project, db)).run(['migration', 'status'], {
       cwd: project.dir,
@@ -174,7 +177,7 @@ describe('migration status', () => {
 
   it('warns when the app space has no migrations and the marker is another contract', async () => {
     const project = await createOfflineProject({ storageHash: HASH_HEAD });
-    const db = fakeDatabase({ markers: markersAt(HASH_UNKNOWN) });
+    const db = fakeDatabase({ markers: signaturesAt(HASH_UNKNOWN) });
 
     const run = await harness(driverConfig(project, db)).run(['migration', 'status', '--json'], {
       cwd: project.dir,
@@ -182,7 +185,7 @@ describe('migration status', () => {
 
     expect(run.exitCode).toBe(0);
     expect(codesAndSeverities(run.presented?.diagnostics ?? [])).toEqual([
-      { code: 'MIGRATION.MARKER_NOT_IN_HISTORY', severity: 'warn' },
+      { code: 'MIGRATION.SIGNATURE_NOT_IN_HISTORY', severity: 'warn' },
     ]);
   });
 
@@ -190,7 +193,7 @@ describe('migration status', () => {
     const project = await projectWithOneMigration();
     await addAllExternalSpace(project);
     const db = fakeDatabase({
-      markers: markersWithExternalAtHead(HASH_HEAD),
+      markers: signaturesWithExternalAtHead(HASH_HEAD),
       ledger: [{ migrationHash: project.migrationHash }],
     });
 
@@ -217,7 +220,7 @@ describe('migration status', () => {
     const project = await projectWithOneMigration();
     await addAllExternalSpace(project);
     const db = fakeDatabase({
-      markers: markersAt(HASH_HEAD),
+      markers: signaturesAt(HASH_HEAD),
       ledger: [{ migrationHash: project.migrationHash }],
     });
 
@@ -251,7 +254,7 @@ describe('migration status', () => {
       hash: HASH_HEAD,
       invariants: ['users.email.unique'],
     });
-    const db = fakeDatabase({ markers: markersAt(HASH_BASE) });
+    const db = fakeDatabase({ markers: signaturesAt(HASH_BASE) });
 
     const run = await harness(driverConfig(project, db)).run(
       ['migration', 'status', '--to', 'production', '--json'],
@@ -270,7 +273,7 @@ describe('migration status', () => {
 
   it('keeps the findings in the json document as well as on the envelope', async () => {
     const project = await projectWithOneMigration();
-    const db = fakeDatabase({ markers: markersAt(HASH_UNKNOWN) });
+    const db = fakeDatabase({ markers: signaturesAt(HASH_UNKNOWN) });
 
     const run = await harness(driverConfig(project, db)).run(['migration', 'status', '--json'], {
       cwd: project.dir,
@@ -279,7 +282,7 @@ describe('migration status', () => {
 
     expect(document.diagnostics).toEqual([
       {
-        code: 'MIGRATION.MARKER_NOT_IN_HISTORY',
+        code: 'MIGRATION.SIGNATURE_NOT_IN_HISTORY',
         severity: 'warn',
         message:
           'Database was updated outside the migration system (marker for space "app" does not match any migration)',
@@ -290,7 +293,7 @@ describe('migration status', () => {
 
   it('heads the human output with the migrations directory and the masked database', async () => {
     const project = await projectWithOneMigration();
-    const db = fakeDatabase({ markers: markersAt(HASH_HEAD) });
+    const db = fakeDatabase({ markers: signaturesAt(HASH_HEAD) });
 
     const run = await harness(driverConfig(project, db)).run(['migration', 'status'], {
       cwd: project.dir,
@@ -309,7 +312,7 @@ describe('migration status', () => {
 
   it('draws the space tree as toned spans rather than a pre-coloured string', async () => {
     const project = await projectWithOneMigration();
-    const db = fakeDatabase({ markers: markersAt(HASH_HEAD) });
+    const db = fakeDatabase({ markers: signaturesAt(HASH_HEAD) });
 
     const run = await harness(driverConfig(project, db)).run(['migration', 'status'], {
       cwd: project.dir,
@@ -326,7 +329,7 @@ describe('migration status', () => {
 
   it('renders the tree and the headline to stderr', async () => {
     const project = await projectWithOneMigration();
-    const db = fakeDatabase({ markers: markersAt(HASH_HEAD) });
+    const db = fakeDatabase({ markers: signaturesAt(HASH_HEAD) });
 
     const run = await harness(driverConfig(project, db)).run(['migration', 'status'], {
       cwd: project.dir,
@@ -341,7 +344,7 @@ describe('migration status', () => {
 
   it('prints the migration list fields plus status per migration, in document order; status is empty when it is null', async () => {
     const project = await projectWithTwoMigrations();
-    const db = fakeDatabase({ markers: markersAt(HASH_BASE) });
+    const db = fakeDatabase({ markers: signaturesAt(HASH_BASE) });
 
     const run = await harness(driverConfig(project, db)).run(['migration', 'status'], {
       cwd: project.dir,
@@ -368,7 +371,7 @@ describe('migration status', () => {
       summary: `1 pending — run \`{bin} db migrate --to ${HASH_HEAD.slice(0, 12)} --db <url>\``,
       diagnostics: [
         {
-          code: 'CONTRACT.MARKER_MISSING',
+          code: 'CONTRACT.SIGNATURE_MISSING',
           severity: 'info',
           message: 'Database not signed',
           hints: [adoptFirst],
@@ -377,7 +380,7 @@ describe('migration status', () => {
     });
     expect(run.presented?.diagnostics).toEqual([
       {
-        code: 'CONTRACT.MARKER_MISSING',
+        code: 'CONTRACT.SIGNATURE_MISSING',
         severity: 'info',
         summary: 'Database not signed',
         why: 'No marker is found in the database, and the application has migrations left to apply.',
@@ -404,7 +407,7 @@ describe('migration status', () => {
     });
     expect(run.presented?.diagnostics).toEqual([
       expect.objectContaining({
-        code: 'CONTRACT.MARKER_MISSING',
+        code: 'CONTRACT.SIGNATURE_MISSING',
         nextActions: [{ kind: 'user-choice', label: notice }],
       }),
     ]);
@@ -432,7 +435,7 @@ describe('migration status', () => {
     }).toEqual({
       exitCode: 0,
       configReads: 1,
-      codes: ['CONTRACT.DATABASE_POLICIES_READ_FAILED', 'CONTRACT.MARKER_MISSING'],
+      codes: ['CONTRACT.DATABASE_POLICIES_READ_FAILED', 'CONTRACT.SIGNATURE_MISSING'],
     });
     const notice = JSON.stringify(diagnostics[1]);
     expect(notice).not.toContain('change policy');
@@ -450,13 +453,15 @@ describe('migration status', () => {
 
     expect(run.exitCode).toBe(0);
     expect(
-      (run.presented?.diagnostics ?? []).filter(({ code }) => code === 'CONTRACT.MARKER_MISSING'),
+      (run.presented?.diagnostics ?? []).filter(
+        ({ code }) => code === 'CONTRACT.SIGNATURE_MISSING',
+      ),
     ).toEqual([]);
   });
 
   it('says nothing of adopting a database whose marker a migration records', async () => {
     const project = await projectWithTwoMigrations();
-    const db = fakeDatabase({ markers: markersAt(HASH_BASE) });
+    const db = fakeDatabase({ markers: signaturesAt(HASH_BASE) });
 
     const run = await harness(driverConfig(project, db)).run(['migration', 'status', '--json'], {
       cwd: project.dir,
@@ -630,7 +635,7 @@ describe('migration status', () => {
   it('closes the connection and keeps the structured error when the marker read fails', async () => {
     const project = await projectWithOneMigration();
     const db = fakeDatabase({
-      readMarkersError: new Error('connection reset'),
+      readSignaturesError: new Error('connection reset'),
       closeError: new Error('close failed'),
     });
 
@@ -649,10 +654,10 @@ describe('migration status', () => {
   it('prints the whole advice of a corrupt marker row in plain text, not only a command that fails the same way', async () => {
     const project = await projectWithOneMigration();
     const db = fakeDatabase({
-      readMarkersError: errorMarkerRowCorrupt({
+      readSignaturesError: errorSignatureRowCorrupt({
         why: 'Invalid contract marker row: core_hash must be a string (was null)',
         space: 'app',
-        markerLocation: 'prisma.signatures',
+        signatureLocation: 'prisma.signatures',
       }),
     });
 

@@ -76,7 +76,7 @@ The engine's own convention is in the `@prisma/cli-engine` README.
 - Up to 3 tied suggestions are shown.
 
 ## Errors
-- Codes: dotted `NAMESPACE.SUBCODE` (e.g., `CONFIG.CONTRACT_MISSING`, `MIGRATION.UNFILLED_PLACEHOLDER`, `CONTRACT.MARKER_ROW_CORRUPT`, `CLI.UNKNOWN_FLAG`). The namespace *is* the category — there is no separate `domain`. Namespaces come from the closed list in [ADR 239](architecture%20docs/adrs/ADR%20239%20-%20Errors%20are%20structural%20envelopes%20with%20dotted%20namespace%20codes.md), which also carries the crosswalk from the retired numeric `PN-DOMAIN-NNNN` codes.
+- Codes: dotted `NAMESPACE.SUBCODE` (e.g., `CONFIG.CONTRACT_MISSING`, `MIGRATION.UNFILLED_PLACEHOLDER`, `CONTRACT.SIGNATURE_ROW_CORRUPT`, `CLI.UNKNOWN_FLAG`). The namespace *is* the category — there is no separate `domain`. Namespaces come from the closed list in [ADR 239](architecture%20docs/adrs/ADR%20239%20-%20Errors%20are%20structural%20envelopes%20with%20dotted%20namespace%20codes.md), which also carries the crosswalk from the retired numeric `PN-DOMAIN-NNNN` codes.
 - Human layout (TTY):
   - First line: `✖` concise summary + code
   - Why: one line cause
@@ -233,10 +233,10 @@ Concrete examples (from the migration CLI verb refactor, TML-2546). Each entry b
 - `db verify` (canonical):
   - Loads config + contract, connects via `--db` or `config.db.connection`.
   - Default mode checks marker presence, `storageHash`/`profileHash` equality, target match, then runs schema verification.
-  - `--marker-only` performs marker-only verification.
+  - `--signature-only` performs signature-only verification.
   - `--schema-only` skips marker checks and verifies only that the live schema satisfies the contract.
   - `--strict` makes schema verification fail when the database includes elements not present in the contract.
-  - `--marker-only` cannot be combined with `--schema-only` or `--strict` (exit code 2, `CLI.INVALID_VERIFY_MODE`). `--schema-only --strict` is valid.
+  - `--signature-only` cannot be combined with `--schema-only` or `--strict` (exit code 2, `CLI.INVALID_VERIFY_MODE`). `--schema-only --strict` is valid.
   - Non‑interactive; single JSON with `--json`.
 - `db sign` (canonical):
   - For every contract space (the application's and each extension's), runs the schema verification that `db verify --schema-only` runs (non-strict) and skips the marker checks, since the database being signed usually has no marker yet. A space that fails is not signed and is reported with its findings; the other spaces are still signed, and the command exits 4.

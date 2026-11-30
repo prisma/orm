@@ -160,8 +160,8 @@ describe('buildStatusHeadline', () => {
       buildStatusHeadline({
         pendingCount: 0,
         targetHash: 'abc',
-        markerDiverged: false,
-        markerHash: 'abc',
+        signatureDiverged: false,
+        signatureHash: 'abc',
         invocation: undefined,
       }),
     ).toBe('Up to date');
@@ -172,8 +172,8 @@ describe('buildStatusHeadline', () => {
       buildStatusHeadline({
         pendingCount: 2,
         targetHash: 'deadbeef',
-        markerDiverged: false,
-        markerHash: 'marker',
+        signatureDiverged: false,
+        signatureHash: 'marker',
         invocation: undefined,
       }),
     ).toBe('2 pending — run `{bin} db migrate --to deadbeef`');
@@ -185,8 +185,8 @@ describe('buildStatusHeadline', () => {
         pendingCount: 2,
         targetHash: 'deadbeef',
         refName: 'production',
-        markerDiverged: false,
-        markerHash: 'marker',
+        signatureDiverged: false,
+        signatureHash: 'marker',
         invocation: undefined,
       }),
     ).toBe('2 pending — run `{bin} db migrate --to production`');
@@ -197,8 +197,8 @@ describe('buildStatusHeadline', () => {
       buildStatusHeadline({
         pendingCount: 1,
         targetHash: 'b'.repeat(64),
-        markerDiverged: true,
-        markerHash: 'a'.repeat(64),
+        signatureDiverged: true,
+        signatureHash: 'a'.repeat(64),
         invocation: undefined,
       }),
     ).toBe('Database marker aaaaaaaaaaaa is not in the on-disk migration graph');

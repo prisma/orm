@@ -6,7 +6,7 @@
  * ref whose contract a migration records, or no `--from` when there are no migrations.
  */
 
-import type { ContractMarkerRecordLike } from '@internal/migration-tools/aggregate';
+import type { ContractSignatureRecordLike } from '@internal/migration-tools/aggregate';
 import { EMPTY_CONTRACT_HASH } from '@internal/migration-tools/constants';
 import type { MigrationGraph } from '@internal/migration-tools/graph';
 import {
@@ -155,7 +155,7 @@ export function migrationPlanChoice(space: PlanSpace | undefined, reason: string
   return { kind: 'ambiguous', reason, candidates };
 }
 
-const NO_MARKER = 'The database has no marker';
+const NO_SIGNATURE = 'The database has no marker';
 const ADOPT_FIRST = 'A database that is not empty needs adopting first';
 export const SIGN_REFUSED =
   "This database's change policy permits only migrations, so `db sign` cannot adopt it: if it is not empty, report it to whoever owns the database";
@@ -164,8 +164,8 @@ export const SIGN_REFUSED =
  * Why a database with no marker in a space with no migrations gets a plan from `@empty` only as a
  * choice: `sign` is the `db sign` advice prints, undefined when the change policy refuses it.
  */
-function noMarkerReason(sign: string | undefined): string {
-  const lead = `${NO_MARKER}, so a plan from \`@empty\` fits only an empty database`;
+function noSignatureReason(sign: string | undefined): string {
+  const lead = `${NO_SIGNATURE}, so a plan from \`@empty\` fits only an empty database`;
   return sign === undefined
     ? `${lead}. ${SIGN_REFUSED}`
     : `${lead}. ${ADOPT_FIRST}: emit the contract that describes it as it is, before your change, and record it with \`${sign}\`, then plan from there`;
@@ -176,8 +176,8 @@ function noMarkerReason(sign: string | undefined): string {
  * database, and how to adopt one that is not: `sign` is the `db sign <contract>` and `list` the
  * `migration list` advice prints; with no `sign`, the change policy refuses `db sign`.
  */
-export function noMarkerReplayText(sign: string | undefined, list: string): string {
-  const lead = `${NO_MARKER}, so \`db migrate\` applies the migrations on disk from the first one, which fits only an empty database`;
+export function noSignatureReplayText(sign: string | undefined, list: string): string {
+  const lead = `${NO_SIGNATURE}, so \`db migrate\` applies the migrations on disk from the first one, which fits only an empty database`;
   return sign === undefined
     ? `${lead}. ${SIGN_REFUSED}`
     : `${lead}. ${ADOPT_FIRST}: record the contract it is at with \`${sign}\`, naming the migration whose result it matches (\`${list}\` shows them), and \`db migrate\` then applies only the migrations after it`;
@@ -228,7 +228,7 @@ function startAtPosition(
 /** Where a database with no marker starts: `sign` is the `db sign` that adopts it, which advice prints. */
 function startUnmarked(space: PlanSpace, sign: string | undefined): Start {
   return space.graph.nodes.size === 0
-    ? at({ kind: 'ambiguous', reason: noMarkerReason(sign), candidates: ['@empty'] })
+    ? at({ kind: 'ambiguous', reason: noSignatureReason(sign), candidates: ['@empty'] })
     : startAtEmptyHistoryEnd(space.graph);
 }
 
@@ -359,7 +359,7 @@ export function migrationPlanReplacing(
  */
 export function migrationPlanForDatabase(
   space: PlanSpace,
-  marker: ContractMarkerRecordLike | null | undefined,
+  marker: ContractSignatureRecordLike | null | undefined,
   end: PlanEnd,
   sign: string | undefined,
 ): MigrationPlanArguments {
@@ -392,10 +392,10 @@ function planEndContract(
   }
 }
 
-/** Where a database whose marker names `markerHash`, or that has none, is. */
-export function databasePositionOf(markerHash: string | undefined): DatabasePosition {
-  if (markerHash === undefined) return { kind: 'unmarked' };
-  return { kind: 'contract', hash: markerHash };
+/** Where a database whose marker names `signatureHash`, or that has none, is. */
+export function databasePositionOf(signatureHash: string | undefined): DatabasePosition {
+  if (signatureHash === undefined) return { kind: 'unmarked' };
+  return { kind: 'contract', hash: signatureHash };
 }
 
 /**

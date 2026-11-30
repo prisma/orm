@@ -48,7 +48,7 @@ describe('assembleAttributeSpecs', () => {
       assembleAuthoringContributions([
         {
           id: 'target',
-          authoring: { modelAttributes: { auditMarker: descriptor('audit', audit) } },
+          authoring: { modelAttributes: { auditSignature: descriptor('audit', audit) } },
         },
       ]),
     );

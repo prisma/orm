@@ -12,11 +12,11 @@ import { APP_SPACE_ID } from './space-layout';
  * - `migrationDirectory` is the on-disk migration directory for the
  *   space — `<projectRoot>/migrations/<space-id>` (uniform; the app
  *   subspaces under its own `<APP_SPACE_ID>/` directory).
- * - `currentMarkerHash` and `currentMarkerInvariants` are the values
+ * - `currentSignatureHash` and `currentSignatureInvariants` are the values
  *   read from the marker row (in `prisma.signatures` on PostgreSQL) keyed by `space = <space-id>`
  *   (T1.1). `null` hash = no marker row yet.
  * - `path` is the per-space operation list resolved from
- *   `findPathWithDecision(currentMarker, ref.hash, effectiveRequired)`
+ *   `findPathWithDecision(currentSignature, ref.hash, effectiveRequired)`
  *   per ADR 208, materialised against the on-disk migration packages.
  *
  * @see specs/framework-mechanism.spec.md § 4 — Runner.
@@ -24,8 +24,8 @@ import { APP_SPACE_ID } from './space-layout';
 export interface SpaceApplyInput<TOp> {
   readonly spaceId: string;
   readonly migrationDirectory: string;
-  readonly currentMarkerHash: string | null;
-  readonly currentMarkerInvariants: readonly string[];
+  readonly currentSignatureHash: string | null;
+  readonly currentSignatureInvariants: readonly string[];
   readonly path: readonly TOp[];
 }
 

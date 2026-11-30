@@ -1,4 +1,4 @@
-import type { Contract, ContractMarkerRecord } from '@internal/contract/types';
+import type { Contract, ContractSignatureRecord } from '@internal/contract/types';
 import type {
   ControlAdapterInstance,
   ControlDriverInstance,
@@ -15,7 +15,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { executeDbUpdate } from '../../src/control-api/operations/db-update';
 import type { PlanQuestion } from '../../src/control-api/statements/plan-questions';
 import { toEngineDiagnostic } from '../../src/orm/normalize-error';
-import { configOfAppMarker } from '../helpers/database-config';
+import { configOfAppSignature } from '../helpers/database-config';
 
 const TEST_INVOCATION = { cwd: '/work/app', configPath: undefined, dbGiven: false };
 
@@ -24,7 +24,10 @@ const FAKE_MIGRATIONS_DIR = '/tmp/__test-db-update-migrations';
 const noQuestions = async (questions: readonly PlanQuestion[]) =>
   questions.map((question) => ({ verb: 'delete' as const, text: question.subject }));
 
-function markerRecord(meta: Record<string, unknown>, storageHash = 'origin'): ContractMarkerRecord {
+function signatureRecord(
+  meta: Record<string, unknown>,
+  storageHash = 'origin',
+): ContractSignatureRecord {
   return {
     storageHash,
     profileHash: '',
@@ -47,17 +50,17 @@ function createMockDriver() {
 const STUB_ADAPTER = {} as unknown as ControlAdapterInstance<'sql', 'postgres'>;
 
 function createMockFamilyInstance(overrides?: {
-  readAllMarkers?: () => Promise<ReadonlyMap<string, ContractMarkerRecord>>;
+  readAllSignatures?: () => Promise<ReadonlyMap<string, ContractSignatureRecord>>;
   config?: DatabaseConfigRecord;
   introspect?: () => Promise<unknown>;
 }) {
   return {
     familyId: 'sql',
-    markerLocation: 'prisma_contract.marker',
-    readAllMarkers: overrides?.readAllMarkers ?? (async () => new Map()),
+    signatureLocation: 'prisma_contract.marker',
+    readAllSignatures: overrides?.readAllSignatures ?? (async () => new Map()),
     readDatabaseConfig: async () =>
       overrides?.config ??
-      configOfAppMarker((overrides?.readAllMarkers ?? (async () => new Map()))()),
+      configOfAppSignature((overrides?.readAllSignatures ?? (async () => new Map()))()),
     introspect: overrides?.introspect ?? (async () => ({ tables: {} })),
     deserializeContract: (ir: unknown) => ir as Contract,
     // Stub `OperationPreviewCapable` so the plan path produces an empty
@@ -136,7 +139,7 @@ const MIGRATE_ONLY = { policies: { change: ['migrate'] } };
 
 function update(args: {
   readonly mode: 'plan' | 'apply';
-  readonly markers: ReadonlyMap<string, ContractMarkerRecord>;
+  readonly markers: ReadonlyMap<string, ContractSignatureRecord>;
   readonly config?: DatabaseConfigRecord;
   readonly ref?: NamedRef;
   readonly permitPolicyChange?: boolean;
@@ -147,7 +150,7 @@ function update(args: {
     driver: createMockDriver(),
     adapter: STUB_ADAPTER,
     familyInstance: createMockFamilyInstance({
-      readAllMarkers: async () => args.markers,
+      readAllSignatures: async () => args.markers,
       ...(args.config === undefined ? {} : { config: args.config }),
     }),
     contract: dummyContract,
@@ -176,7 +179,7 @@ describe('executeDbUpdate, database policies', () => {
       const execute = vi.fn();
       const result = await update({
         mode,
-        markers: new Map([['app', markerRecord(MIGRATE_ONLY)]]),
+        markers: new Map([['app', signatureRecord(MIGRATE_ONLY)]]),
         executeSpy: execute,
       });
 
@@ -232,7 +235,7 @@ describe('executeDbUpdate, database policies', () => {
   it("refuses by the change policy the database's config records, whatever the markers record", async () => {
     const result = await update({
       mode: 'plan',
-      markers: new Map([['app', markerRecord({})]]),
+      markers: new Map([['app', signatureRecord({})]]),
       config: MIGRATE_ONLY,
     });
 
@@ -245,7 +248,7 @@ describe('executeDbUpdate, database policies', () => {
   it('ends the plan it advises at the ref db update was given', async () => {
     const result = await update({
       mode: 'plan',
-      markers: new Map([['app', markerRecord(MIGRATE_ONLY, EMPTY_CONTRACT_HASH)]]),
+      markers: new Map([['app', signatureRecord(MIGRATE_ONLY, EMPTY_CONTRACT_HASH)]]),
       ref: { name: 'dev', hash: 'dummy', invariants: [] },
     });
 
@@ -351,12 +354,12 @@ describe('executeDbUpdate, database policies', () => {
   });
 
   it('refuses a ref that names another contract than the one it reconciles to as invalid arguments, before it reads the database', async () => {
-    const readAllMarkers = vi.fn();
+    const readAllSignatures = vi.fn();
     const result = await executeDbUpdate({
       invocation: TEST_INVOCATION,
       driver: createMockDriver(),
       adapter: STUB_ADAPTER,
-      familyInstance: createMockFamilyInstance({ readAllMarkers }),
+      familyInstance: createMockFamilyInstance({ readAllSignatures }),
       contract: dummyContract,
       mode: 'plan',
       migrations: createMockMigrations(),
@@ -382,7 +385,7 @@ describe('executeDbUpdate, database policies', () => {
       ],
       meta: { refName: 'dev', refHash: 'elsewhere', contractStorageHash: 'dummy' },
     });
-    expect(readAllMarkers).not.toHaveBeenCalled();
+    expect(readAllSignatures).not.toHaveBeenCalled();
   });
 
   it('refuses consent without a ref before it runs anything', async () => {

@@ -4,7 +4,11 @@ import type {
   ContractSourceProvider,
   PrismaConfig,
 } from '@internal/config/config-types';
-import type { Contract, ContractMarkerRecord, LedgerEntryRecord } from '@internal/contract/types';
+import type {
+  Contract,
+  ContractSignatureRecord,
+  LedgerEntryRecord,
+} from '@internal/contract/types';
 import type { AuthoringPslBlockDescriptorNamespace } from '@internal/framework-components/authoring';
 import type {
   ControlAdapterDescriptor,
@@ -327,17 +331,17 @@ export interface DbUpdateOptions
 
 /**
  * The verification lanes the client offers: `full` runs the marker check and
- * the schema check, `marker-only` maps to `skipSchema: true`, and
- * `schema-only` runs {@link ControlClient.dbVerify} with `skipMarker: true`.
+ * the schema check, `signature-only` maps to `skipSchema: true`, and
+ * `schema-only` runs {@link ControlClient.dbVerify} with `skipSignature: true`.
  */
-export type DbVerifyMode = 'full' | 'marker-only' | 'schema-only';
+export type DbVerifyMode = 'full' | 'signature-only' | 'schema-only';
 
 /**
  * Options for the dbVerify operation.
  *
  * Drives the loader → aggregate-verifier pipeline. `strict` maps to
  * `verifyMigration({ mode: 'strict' | 'lenient' })`; `skipSchema`
- * mirrors the `--marker-only` CLI flag and short-circuits the schema
+ * mirrors the `--signature-only` CLI flag and short-circuits the schema
  * portion of the verifier.
  */
 export interface DbVerifyOptions {
@@ -351,7 +355,7 @@ export interface DbVerifyOptions {
   readonly migrationsDir: string;
   readonly strict: boolean;
   readonly skipSchema: boolean;
-  readonly skipMarker: boolean;
+  readonly skipSignature: boolean;
   readonly connection?: unknown;
   /** The command line the advice of a marker mismatch repeats: its `--config` and `--db`. */
   readonly invocation?: CliInvocation;
@@ -601,7 +605,7 @@ export interface FailedPrecheckReport {
   /**
    * Whether the failing space's plan starts from the contract its marker names. True only for `db migrate` on a database with a marker; `db init` and `db update` plan from no origin, so it is false for them whatever the database holds.
    */
-  readonly planStartsFromMarker: boolean;
+  readonly planStartsFromSignature: boolean;
 }
 
 /** What a runner failure's advice names, in the words the advice uses. Only the CLI knows these. */
@@ -797,7 +801,7 @@ export interface MigrateRanEntry {
 
 /**
  * Successful migrate result. Carries both the top-level fields
- * (`markerHash` is the **app space's** post-migrate marker) and the
+ * (`signatureHash` is the **app space's** post-migrate marker) and the
  * per-space breakdown (`perSpace` — markers / operations in canonical
  * schedule order).
  */
@@ -829,7 +833,7 @@ export interface MigratePathDecision {
 
 export interface MigrateSuccess {
   readonly migrationsApplied: number;
-  readonly markerHash: string;
+  readonly signatureHash: string;
   readonly applied: readonly MigrateRanEntry[];
   readonly summary: string;
   /**
@@ -1038,14 +1042,14 @@ export interface ControlClient {
    *
    * @throws If not connected or infrastructure failure
    */
-  readMarker(): Promise<ContractMarkerRecord | null>;
+  readSignature(): Promise<ContractSignatureRecord | null>;
 
   /**
    * Reads every marker row (one per contract space). Used by the
    * per-space verifier to detect orphan marker rows and marker-vs-on-disk
    * drift after a database connection has been established.
    */
-  readAllMarkers(): Promise<ReadonlyMap<string, ContractMarkerRecord>>;
+  readAllSignatures(): Promise<ReadonlyMap<string, ContractSignatureRecord>>;
 
   /**
    * Reads the database's config, which records its policies: the one record for the whole database, whatever contract spaces it has signed.

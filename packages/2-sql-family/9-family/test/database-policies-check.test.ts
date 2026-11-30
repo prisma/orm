@@ -14,7 +14,7 @@ function familyRecording(policies: unknown) {
       reads.push('config');
       return { policies };
     },
-    readMarker: async () => {
+    readSignature: async () => {
       reads.push('marker');
       return null;
     },
@@ -37,7 +37,7 @@ describe('checkDatabasePoliciesHeld', () => {
     const result = await checkDatabasePoliciesHeld(family, driver, DEFAULT_DATABASE_POLICIES);
 
     expect(result.assertNotOk()).toMatchObject({
-      code: 'MIGRATION.MARKER_CAS_FAILURE',
+      code: 'MIGRATION.SIGNATURE_CAS_FAILURE',
       meta: {
         reason: 'databasePolicies',
         checkedDatabasePolicies: DEFAULT_DATABASE_POLICIES,

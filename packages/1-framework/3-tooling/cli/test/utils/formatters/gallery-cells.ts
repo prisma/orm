@@ -100,9 +100,9 @@ export interface ScenarioContractAnnotation {
   /** User refs pointing at this contract, e.g. `['prod']` → drawn `(prod)`. */
   readonly refs?: readonly string[];
   /** True when this contract is the app's working contract (`@contract`). */
-  readonly contractMarker?: boolean;
+  readonly contractSignature?: boolean;
   /** True when this contract is the live DB marker (`@db`). */
-  readonly dbMarker?: boolean;
+  readonly dbSignature?: boolean;
 }
 
 export interface ScenarioInput {

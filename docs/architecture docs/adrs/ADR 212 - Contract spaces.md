@@ -250,7 +250,7 @@ Both flows reduce to the same per-space recipe (per [ADR 208 — Invariant-aware
    - app-space: read from the project root contract (or compute inline for greenfield).
    - extension-space: read the pinned `migrations/<space-id>/refs/head.json`.
 2. Compute `effectiveRequired = ref.invariants − marker.invariants`.
-3. Run `findPathWithDecision(currentMarker, ref.hash, effectiveRequired)`.
+3. Run `findPathWithDecision(currentSignature, ref.hash, effectiveRequired)`.
 4. Concatenate all per-space results in the cross-space ordering convention and apply them in that order.
 
 For app-space, the existing greenfield synthesis is preserved: when no app-space migrations are on disk, the framework synthesises a `∅ → head` edge from the contract IR. For extension-space, synthesis from the contract alone is impossible (the IR vocabulary doesn't admit functions / operators / etc., which are the body of opaque DDL ops), so the runner walks the explicit migration graph emitted under `migrations/<space-id>/`.
@@ -283,7 +283,7 @@ $ prisma-next migrate     # ✗ MIGRATION.EXTENSION_DESCRIPTOR_NOT_FOUND
 | Kind | Cause |
 |---|---|
 | `declaredButUnmigrated` | Extension declared in `extensions` but no pinned `contract.json` on disk. |
-| `orphanMarker` | Marker row for a space not in `extensions`. |
+| `orphanSignature` | Marker row for a space not in `extensions`. |
 | `orphanPinnedDir` | Pinned `migrations/<space-id>/` directory for a space not in `extensions`. |
 | `hashMismatch` | Marker row's hash differs from pinned contract's hash (or descriptor's hash, depending on which side is being checked). |
 | `invariantsMismatch` | Pinned contract's required invariants are not all in the marker row's applied invariants set. |
@@ -340,7 +340,7 @@ A single `migrate` invocation produces one migration directory per space whose c
 The legacy `dependency_missing` `SchemaIssue` kind is removed. The same diagnostic is now reported through the per-space verifier as one of:
 
 - `EXTENSION_HEAD_REF_DRIFT` — pinned head ref's hash differs from the marker (extension is "behind" or "ahead").
-- `EXTENSION_HEAD_REF_MISSING` — marker row exists but the pinned head ref is absent (or vice versa) — typically `declaredButUnmigrated` or `orphanMarker`.
+- `EXTENSION_HEAD_REF_MISSING` — marker row exists but the pinned head ref is absent (or vice versa) — typically `declaredButUnmigrated` or `orphanSignature`.
 
 The reporting is structurally richer than `dependency_missing` because each kind is independently triggerable and carries a specific remediation hint.
 

@@ -38,14 +38,14 @@ describe('CliStructuredError.toEnvelope()', () => {
     expect(envelope.docsUrl).toBe(docsUrlFor('CONFIG.DRIVER_REQUIRED'));
   });
 
-  it('converts readMarker error to envelope with CONFIG.FAMILY_READ_MARKER_REQUIRED', () => {
+  it('converts readSignature error to envelope with CONFIG.FAMILY_READ_MARKER_REQUIRED', () => {
     const error = errorFamilyReadMarkerSqlRequired();
     const envelope = error.toEnvelope();
 
     expect(envelope.code).toBe('CONFIG.FAMILY_READ_MARKER_REQUIRED');
-    expect(envelope.summary).toBe('Family readMarker() is required');
+    expect(envelope.summary).toBe('Family readSignature() is required');
     expect(envelope.fix).toBe(
-      'Ensure family.verify.readMarker() is exported by your family package',
+      'Ensure family.verify.readSignature() is exported by your family package',
     );
     expect(envelope.docsUrl).toBe(docsUrlFor('CONFIG.FAMILY_READ_MARKER_REQUIRED'));
   });

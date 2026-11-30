@@ -79,8 +79,8 @@ describe('migrate — pending migration resolution', {
     const attested = packages;
     const graph = reconstructGraph(attested);
 
-    const markerHash = EMPTY_CONTRACT_HASH;
-    const path = findPath(graph, markerHash, 'hash-a');
+    const signatureHash = EMPTY_CONTRACT_HASH;
+    const path = findPath(graph, signatureHash, 'hash-a');
 
     expect(path).not.toBeNull();
     expect(path).toHaveLength(1);

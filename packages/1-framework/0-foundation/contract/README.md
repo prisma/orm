@@ -21,7 +21,7 @@ This package is a **foundation-layer leaf** — it has no framework-domain depen
 ```typescript
 import type {
   Contract,
-  ContractMarkerRecord,
+  ContractSignatureRecord,
   DocumentContract,
   PlanMeta,
 } from '@internal/contract/types';

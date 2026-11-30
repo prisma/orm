@@ -8,7 +8,7 @@ import { writeFileSync } from 'node:fs';
 import { join } from 'pathe';
 import { expect, it } from 'vitest';
 import {
-  appMarker,
+  appSignature,
   errorOf,
   latestMigrationTo,
   MIGRATE_ONLY_DECLARED,
@@ -96,7 +96,7 @@ export function definePolicyEnforcementJourneys(
         expect(errorOf(dryRun)).toEqual(forbidsMigrationsOnly('db update', base));
         expect(errorOf(update)).toEqual(forbidsMigrationsOnly('db update', base));
         expect(errorOf(sign)).toEqual(forbidsMigrationsOnly('db sign', base));
-        expect((await appMarker(project))?.storageHash).toBe(base);
+        expect((await appSignature(project))?.storageHash).toBe(base);
 
         const plan = await planMigrationAndSelfEmit(project.ctx, [
           '--from',
@@ -150,7 +150,7 @@ export function definePolicyEnforcementJourneys(
         expect(migrate?.slice(0, 2)).toEqual(['db', 'migrate']);
         const migrated = await runMigrate(project.ctx, [...(migrate ?? []).slice(2)]);
         expect(migrated.exitCode, `db migrate: ${migrated.stdout}\n${migrated.stderr}`).toBe(0);
-        expect((await appMarker(project))?.storageHash).toBe(next);
+        expect((await appSignature(project))?.storageHash).toBe(next);
       });
     },
     timeout,
@@ -226,7 +226,7 @@ export function definePolicyEnforcementJourneys(
           ok: false,
           spaces: [{ space: 'app', status: 'failed' }],
         });
-        expect((await appMarker(project))?.storageHash).toBe(base);
+        expect((await appSignature(project))?.storageHash).toBe(base);
       });
     },
     timeout,

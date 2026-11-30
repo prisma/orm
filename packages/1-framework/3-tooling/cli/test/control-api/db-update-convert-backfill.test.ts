@@ -3,10 +3,10 @@ import { describe, expect, it } from 'vitest';
 import type { StatementText } from '../../src/control-api/statements/statement-text';
 import {
   DESTINATION_HASH,
-  markerAt,
   migrationsDirWithSnapshot,
   ORIGIN_HASH,
   recordingMigrations,
+  signatureAt,
   update,
 } from './db-update-statement-fixtures';
 import { contractOf } from './statements/statement-fixtures';
@@ -47,7 +47,7 @@ async function updateWith(fieldStatements: readonly StatementText[]) {
   const recording = recordingMigrations();
   const result = update({
     migrationsDir: await migrationsDirWithSnapshot(origin),
-    marker: markerAt(ORIGIN_HASH),
+    marker: signatureAt(ORIGIN_HASH),
     renames: [],
     fieldStatements,
     destination,
@@ -100,7 +100,7 @@ describe('executeDbUpdate with convert and backfill statements', () => {
       const recording = recordingMigrations();
       const result = update({
         migrationsDir: await migrationsDirWithSnapshot(undefined),
-        marker: markerAt(ORIGIN_HASH),
+        marker: signatureAt(ORIGIN_HASH),
         renames: [],
         fieldStatements,
         destination,

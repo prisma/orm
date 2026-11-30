@@ -1,5 +1,9 @@
 import { rmSync } from 'node:fs';
-import { asNamespaceId, type Contract, type ContractMarkerRecord } from '@internal/contract/types';
+import {
+  asNamespaceId,
+  type Contract,
+  type ContractSignatureRecord,
+} from '@internal/contract/types';
 import type {
   ControlAdapterInstance,
   ControlDriverInstance,
@@ -18,7 +22,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { executeDbUpdate } from '../../src/control-api/operations/db-update';
 import type { PlanQuestion } from '../../src/control-api/statements/plan-questions';
 import type { StatementText } from '../../src/control-api/statements/statement-text';
-import { configOfAppMarker } from '../helpers/database-config';
+import { configOfAppSignature } from '../helpers/database-config';
 import { createTestProjectDir } from '../utils/test-project-dir';
 
 const TEST_INVOCATION = { cwd: '/work/app', configPath: undefined, dbGiven: false };
@@ -57,7 +61,7 @@ const DISABLE_RLS = {
 } as const;
 const RENAME = { id: 'renameTable.Profile', label: 'Rename table Profile to User' };
 
-function markerWith(policies: DeclaredDatabasePolicies | undefined): ContractMarkerRecord {
+function signatureWith(policies: DeclaredDatabasePolicies | undefined): ContractSignatureRecord {
   return {
     storageHash: ORIGIN_HASH,
     profileHash: '',
@@ -174,10 +178,10 @@ async function update(args: {
     adapter: {} as unknown as ControlAdapterInstance<'sql', 'postgres'>,
     familyInstance: {
       familyId: 'sql',
-      markerLocation: 'prisma_contract.marker',
-      readAllMarkers: async () => new Map([['app', markerWith(args.policies)]]),
+      signatureLocation: 'prisma_contract.marker',
+      readAllSignatures: async () => new Map([['app', signatureWith(args.policies)]]),
       readDatabaseConfig: async () =>
-        configOfAppMarker(new Map([['app', markerWith(args.policies)]])),
+        configOfAppSignature(new Map([['app', signatureWith(args.policies)]])),
       introspect: async () => ({ tables: {} }),
       deserializeContract: (json: unknown) => json as Contract,
       toOperationPreview: () => ({ statements: [] }),

@@ -31,7 +31,7 @@ describe('resolveRecordedPath', () => {
     const outcome = resolveRecordedPath({
       aggregateTargetId: 'postgres',
       space: makeSpace([pkg], headHash),
-      currentMarker: null,
+      currentSignature: null,
       storageNameOf: (operation) => `storage of ${operation.id}`,
       accessChangesOf: () => [],
     });
@@ -64,7 +64,7 @@ describe('resolveRecordedPath', () => {
     const outcome = resolveRecordedPath({
       aggregateTargetId: 'postgres',
       space: makeSpace([first, second], headHash),
-      currentMarker: null,
+      currentSignature: null,
       storageNameOf: (operation) => operation.id,
       accessChangesOf: (operations) => {
         asked.push(operations.map(({ id }) => id));
@@ -105,7 +105,7 @@ describe('resolveRecordedPath', () => {
       resolveRecordedPath({
         aggregateTargetId: 'postgres',
         space: makeSpace([first, second], headHash),
-        currentMarker: null,
+        currentSignature: null,
         storageNameOf: (operation) => operation.id,
         accessChangesOf: (operations) => {
           if (operations === second.ops) {
@@ -135,7 +135,7 @@ describe('resolveRecordedPath', () => {
     const outcome = resolveRecordedPath({
       aggregateTargetId: 'postgres',
       space: makeSpace([pkg], headHash),
-      currentMarker: null,
+      currentSignature: null,
       storageNameOf: (operation) => operation.id,
       accessChangesOf: () => [],
     });
@@ -164,7 +164,7 @@ describe('resolveRecordedPath', () => {
     const outcome = resolveRecordedPath({
       aggregateTargetId: 'postgres',
       space: makeSpace([baseline, delta], headHash),
-      currentMarker: null,
+      currentSignature: null,
       storageNameOf: (operation) => operation.id,
       accessChangesOf: () => [],
     });
@@ -185,7 +185,7 @@ describe('resolveRecordedPath', () => {
     const outcome = resolveRecordedPath({
       aggregateTargetId: 'postgres',
       space: makeSpace([pkg], headHash),
-      currentMarker: null,
+      currentSignature: null,
       storageNameOf: (operation) => operation.id,
       accessChangesOf: () => [],
     });
@@ -206,7 +206,7 @@ describe('resolveRecordedPath', () => {
     const outcome = resolveRecordedPath({
       aggregateTargetId: 'postgres',
       space: makeSpace([pkg], headHash),
-      currentMarker: null,
+      currentSignature: null,
       storageNameOf: (operation) => operation.id,
       accessChangesOf: () => [],
     });
@@ -223,7 +223,7 @@ describe('resolveRecordedPath', () => {
     const outcome = resolveRecordedPath({
       aggregateTargetId: 'postgres',
       space,
-      currentMarker: null,
+      currentSignature: null,
       storageNameOf: (operation) => operation.id,
       accessChangesOf: () => [],
     });
@@ -240,7 +240,7 @@ describe('resolveRecordedPath', () => {
     const outcome = resolveRecordedPath({
       aggregateTargetId: 'postgres',
       space: makeSpace([pkg], headHash),
-      currentMarker: null,
+      currentSignature: null,
       refName: 'prod',
       storageNameOf: (operation) => operation.id,
       accessChangesOf: () => [],
@@ -258,7 +258,7 @@ describe('resolveRecordedPath', () => {
     const outcome = resolveRecordedPath({
       aggregateTargetId: 'postgres',
       space: makeSpace([pkg], headHash),
-      currentMarker: null,
+      currentSignature: null,
       storageNameOf: (operation) => operation.id,
       accessChangesOf: () => [],
     });
@@ -275,7 +275,7 @@ describe('resolveRecordedPath', () => {
     const outcome = resolveRecordedPath({
       aggregateTargetId: 'postgres',
       space: makeSpace([pkg], headHash),
-      currentMarker: { storageHash: headHash, invariants: [] },
+      currentSignature: { storageHash: headHash, invariants: [] },
       storageNameOf: (operation) => operation.id,
       accessChangesOf: () => [],
     });
@@ -293,7 +293,7 @@ describe('resolveRecordedPath', () => {
     const outcome = resolveRecordedPath({
       aggregateTargetId: 'postgres',
       space: makeSpace([], EMPTY_CONTRACT_HASH),
-      currentMarker: null,
+      currentSignature: null,
       storageNameOf: (operation) => operation.id,
       accessChangesOf: () => [],
     });

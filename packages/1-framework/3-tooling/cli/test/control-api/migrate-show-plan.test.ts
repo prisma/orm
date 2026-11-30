@@ -138,7 +138,7 @@ describe('executeMigrateShowPlan', () => {
         },
       ]);
       expect(result.value.summary).toBe('1 migration will run');
-      expect(result.value.databaseMarkerHashBySpace).toBeUndefined();
+      expect(result.value.databaseSignatureHashBySpace).toBeUndefined();
       expect(result.value.contractHash).toBe(HASH_B);
     }
     expect(mocks.createControlClient).not.toHaveBeenCalled();

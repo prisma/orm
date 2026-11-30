@@ -21,7 +21,7 @@ async function searchPathOfNewConnection(connectionString: string): Promise<stri
   });
 }
 
-async function pgvectorMarkerHash(connectionString: string): Promise<string | undefined> {
+async function pgvectorSignatureHash(connectionString: string): Promise<string | undefined> {
   return withClient(connectionString, async (client) => {
     const exists = await client.query<{ present: boolean }>(
       "SELECT to_regclass('prisma.signatures') IS NOT NULL AS present",
@@ -68,7 +68,7 @@ withTempDir(({ createTempDir }) => {
 
           const sign = await runOnEngine(project, ['db', 'sign']);
           expect(sign.exitCode, `db sign: ${sign.stdout}${sign.stderr}`).toBe(0);
-          expect(await pgvectorMarkerHash(connectionString)).toBe(headHash);
+          expect(await pgvectorSignatureHash(connectionString)).toBe(headHash);
 
           const verify = await runOnEngine(project, ['db', 'verify', '--strict']);
           expect(verify.exitCode, `db verify --strict: ${verify.stderr}`).toBe(0);
@@ -89,7 +89,7 @@ withTempDir(({ createTempDir }) => {
           expect(`${sign.stdout}${sign.stderr}`).toContain(
             'extension "vector" is installed in schema "extensions", which is not on the search path (pg_catalog, public). Add schema "extensions" to the connection\'s search_path, or reinstall the extension in a schema on it.',
           );
-          expect(await pgvectorMarkerHash(connectionString)).toBeUndefined();
+          expect(await pgvectorSignatureHash(connectionString)).toBeUndefined();
         });
       },
       JOURNEY_TIMEOUT,

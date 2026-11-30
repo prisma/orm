@@ -10,7 +10,7 @@ export function migrateFailedPrecheckAdvice(
   invocation: CliInvocation,
   signPermitted: boolean,
 ): RunnerAdvice {
-  if (report.planStartsFromMarker) {
+  if (report.planStartsFromSignature) {
     return [
       chooseAction(
         `The database has drifted from its migration history: it is not in the state the migrations before this one leave. See how it differs from the contract with \`${cliCommand(invocation, 'db verify')}\`, change the database or the migration so they agree, and run \`${dbMigrateRerun(invocation)}\` again`,

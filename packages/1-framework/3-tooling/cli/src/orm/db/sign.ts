@@ -4,7 +4,7 @@ import type { Contract } from '@internal/contract/types';
 import {
   APP_SPACE_ID,
   createControlStack,
-  sameMarkerHashes,
+  sameSignatureHashes,
   type VerifyDatabaseSchemaResult,
 } from '@internal/framework-components/control';
 import { MigrationToolsError } from '@internal/migration-tools/errors';
@@ -302,14 +302,14 @@ function rerunCommand(invocation: CliInvocation): string {
   return cliCommand(invocation, 'db sign', invocation.rerunArgs ?? []);
 }
 
-function markerConflictDiagnostic(
+function signatureConflictDiagnostic(
   outcome: Extract<DbSignSpaceOutcome, { readonly status: 'conflict' }>,
   rerun: string,
 ): Diagnostic {
   const { expected, found } = outcome;
-  const changedBack = expected !== null && sameMarkerHashes(found, expected);
+  const changedBack = expected !== null && sameSignatureHashes(found, expected);
   return {
-    code: 'MIGRATION.MARKER_CAS_FAILURE',
+    code: 'MIGRATION.SIGNATURE_CAS_FAILURE',
     severity: 'error',
     summary: `Marker of space "${outcome.space}" changed while db sign ran`,
     why: changedBack
@@ -323,7 +323,7 @@ function markerConflictDiagnostic(
       },
     ],
     meta: {
-      reason: changedBack ? 'markerChanged' : 'storageHash',
+      reason: changedBack ? 'signatureChanged' : 'storageHash',
       space: outcome.space,
       expectedStorageHash: expected?.storageHash ?? null,
       foundStorageHash: found?.storageHash ?? null,
@@ -779,7 +779,7 @@ export function createDbSignCommand(
             case 'failed':
               return [verdictDiagnostic(outcome.space, outcome.schema)];
             case 'conflict':
-              return [markerConflictDiagnostic(outcome, rerun)];
+              return [signatureConflictDiagnostic(outcome, rerun)];
             case 'missing-invariants':
               return [
                 missingInvariantsDiagnostic(outcome, { migrate, refusingSpaces: refusing }),

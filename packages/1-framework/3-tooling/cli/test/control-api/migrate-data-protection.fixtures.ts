@@ -1,5 +1,5 @@
 import { rm } from 'node:fs/promises';
-import type { Contract, ContractMarkerRecord } from '@internal/contract/types';
+import type { Contract, ContractSignatureRecord } from '@internal/contract/types';
 import type {
   ControlDriverInstance,
   ControlExtensionDescriptor,
@@ -24,7 +24,7 @@ import { ok } from '@internal/utils/result';
 import { createSqlContract } from '@repo/test-utils';
 import { join } from 'pathe';
 import { executeMigrate } from '../../src/control-api/operations/migrate';
-import { configOfAppMarker } from '../helpers/database-config';
+import { configOfAppSignature } from '../helpers/database-config';
 import { createTestProjectDir } from '../utils/test-project-dir';
 
 const APP_CONTRACT: Contract = createSqlContract();
@@ -153,10 +153,10 @@ const auditExtension: ControlExtensionDescriptor<'sql', 'postgres'> = {
   create: () => ({ familyId: 'sql', targetId: 'postgres' }),
 };
 
-export function markerAt(
+export function signatureAt(
   storageHash: string,
   policies?: DeclaredDatabasePolicies,
-): ContractMarkerRecord {
+): ContractSignatureRecord {
   return {
     storageHash,
     profileHash: '',
@@ -170,24 +170,24 @@ export function markerAt(
 }
 
 function fakeFamily(
-  markers: ReadonlyMap<string, ContractMarkerRecord>,
+  markers: ReadonlyMap<string, ContractSignatureRecord>,
 ): ControlFamilyInstance<'sql', unknown> {
   const used: Pick<
     ControlFamilyInstance<'sql', unknown>,
     | 'familyId'
     | 'deserializeContract'
-    | 'readAllMarkers'
-    | 'markerLocation'
+    | 'readAllSignatures'
+    | 'signatureLocation'
     | 'storageNameOf'
     | 'accessChangesOf'
     | 'readDatabaseConfig'
   > = {
     familyId: 'sql',
-    markerLocation: 'prisma_contract.marker',
+    signatureLocation: 'prisma_contract.marker',
     deserializeContract: (json) =>
       blindCast<Contract, 'the snapshots in this test are written from Contract values'>(json),
-    readAllMarkers: async () => markers,
-    readDatabaseConfig: async () => configOfAppMarker(markers),
+    readAllSignatures: async () => markers,
+    readDatabaseConfig: async () => configOfAppSignature(markers),
     storageNameOf: (operation) => `stored ${operation.id}`,
     accessChangesOf: (operations) =>
       operations.flatMap((operation, operationIndex): MigrationAccessChange[] =>
@@ -227,7 +227,7 @@ function recordingMigrations() {
 
 export async function migrate(args: {
   readonly appOps: readonly MigrationPlanOperation[];
-  readonly markers: ReadonlyMap<string, ContractMarkerRecord>;
+  readonly markers: ReadonlyMap<string, ContractSignatureRecord>;
   readonly ref?: NamedRef;
   readonly permitPolicyChange?: boolean;
   readonly withAuditSpace?: boolean;
@@ -260,8 +260,8 @@ export async function migrate(args: {
 
 export function forbidding(
   policies: DeclaredDatabasePolicies,
-): ReadonlyMap<string, ContractMarkerRecord> {
-  return new Map([['app', markerAt(EMPTY_CONTRACT_HASH, policies)]]);
+): ReadonlyMap<string, ContractSignatureRecord> {
+  return new Map([['app', signatureAt(EMPTY_CONTRACT_HASH, policies)]]);
 }
 
 export const DATA_LOSS_FORBIDDEN = { dataProtection: { dataLoss: 'data-loss-forbidden' } } as const;

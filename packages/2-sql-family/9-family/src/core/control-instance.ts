@@ -1,5 +1,9 @@
 import { isContractBuiltInMemory } from '@internal/contract/stored-format';
-import type { Contract, ContractMarkerRecord, LedgerEntryRecord } from '@internal/contract/types';
+import type {
+  Contract,
+  ContractSignatureRecord,
+  LedgerEntryRecord,
+} from '@internal/contract/types';
 import {
   type AuthoringEntityTypeNamespace,
   isAuthoringEntityTypeDescriptor,
@@ -14,8 +18,6 @@ import type {
   CoreSchemaView,
   DatabaseConfigRecord,
   DiffSubjectGranularity,
-  MarkerDestination,
-  MarkerHashes,
   MigrationAccessChange,
   MigrationPlanOperation,
   OperationPreview,
@@ -25,6 +27,8 @@ import type {
   PslContractInferCapable,
   SchemaDiffIssue,
   SchemaViewCapable,
+  SignatureDestination,
+  SignatureHashes,
   SpaceSignature,
   SpaceToSign,
   VerifyDatabaseResult,
@@ -35,9 +39,9 @@ import {
   compareDatabasePolicies,
   type DatabasePolicies,
   SchemaTreeNode,
-  sameMarkerHashes,
+  sameSignatureHashes,
   VERIFY_CODE_HASH_MISMATCH,
-  VERIFY_CODE_MARKER_MISSING,
+  VERIFY_CODE_SIGNATURE_MISSING,
   VERIFY_CODE_TARGET_MISMATCH,
 } from '@internal/framework-components/control';
 import type { TypesImportSpec } from '@internal/framework-components/emission';
@@ -159,7 +163,7 @@ function createVerifyResult(options: {
   summary: string;
   contractStorageHash: string;
   contractProfileHash?: string;
-  marker?: ContractMarkerRecord;
+  marker?: ContractSignatureRecord;
   expectedTargetId: string;
   actualTargetId?: string;
   missingCodecs?: readonly string[];
@@ -293,23 +297,23 @@ export interface SqlControlFamilyInstance
   /**
    * Inserts the initial marker row for `space` (upsert on `space`).
    * Delegates to the target control adapter's write SPI; see
-   * `SqlControlAdapter.initMarker`.
+   * `SqlControlAdapter.initSignature`.
    */
-  initMarker(options: {
+  initSignature(options: {
     readonly driver: SqlControlDriverInstance<string>;
     readonly space: string;
-    readonly destination: MarkerDestination;
+    readonly destination: SignatureDestination;
   }): Promise<void>;
 
   /**
    * Compare-and-swap advance of the marker row for `space`. Returns `true`
-   * when the swap matched a row; see `SqlControlAdapter.updateMarker`.
+   * when the swap matched a row; see `SqlControlAdapter.updateSignature`.
    */
-  updateMarker(options: {
+  updateSignature(options: {
     readonly driver: SqlControlDriverInstance<string>;
     readonly space: string;
     readonly expectedFrom: string;
-    readonly destination: MarkerDestination;
+    readonly destination: SignatureDestination;
   }): Promise<boolean>;
 
   /**
@@ -683,7 +687,7 @@ export function createSqlFamilyInstance<TTargetId extends string>(
         : contractOrJson,
     );
 
-  const contractHashesOf = (contract: SpaceToSign['contract']): MarkerHashes => {
+  const contractHashesOf = (contract: SpaceToSign['contract']): SignatureHashes => {
     const storageHash = contract.storage.storageHash;
     const profileHash =
       'profileHash' in contract && typeof contract.profileHash === 'string'
@@ -692,7 +696,7 @@ export function createSqlFamilyInstance<TTargetId extends string>(
     return { storageHash, profileHash };
   };
 
-  const signSpaceMarker = async (
+  const signSpaceSignature = async (
     controlAdapter: SqlControlAdapter<string>,
     driver: SqlControlDriverInstance<string>,
     { space, contract, expected }: SpaceToSign,
@@ -700,24 +704,24 @@ export function createSqlFamilyInstance<TTargetId extends string>(
     const { storageHash, profileHash } = contractHashesOf(contract);
     const signed = { space, contract: { storageHash, profileHash } };
 
-    const readHashes = async (): Promise<MarkerHashes | null> => {
-      const marker = await controlAdapter.readMarker(driver, space);
+    const readHashes = async (): Promise<SignatureHashes | null> => {
+      const marker = await controlAdapter.readSignature(driver, space);
       return marker === null
         ? null
         : { storageHash: marker.storageHash, profileHash: marker.profileHash };
     };
     const existing = await readHashes();
-    if (!sameMarkerHashes(existing, expected)) {
+    if (!sameSignatureHashes(existing, expected)) {
       return { ...signed, status: 'conflict', reason: 'storageHash', expected, found: existing };
     }
     if (existing === null) {
-      await controlAdapter.insertMarker(driver, space, { storageHash, profileHash });
+      await controlAdapter.insertSignature(driver, space, { storageHash, profileHash });
       return { ...signed, status: 'created' };
     }
     if (existing.storageHash === storageHash && existing.profileHash === profileHash) {
       return { ...signed, status: 'unchanged' };
     }
-    const updated = await controlAdapter.updateMarker(driver, space, existing.storageHash, {
+    const updated = await controlAdapter.updateSignature(driver, space, existing.storageHash, {
       storageHash,
       profileHash,
     });
@@ -762,15 +766,15 @@ export function createSqlFamilyInstance<TTargetId extends string>(
       return [];
     }
     const controlAdapter = getControlAdapter();
-    const createMarkerTable = async () => {
-      for (const query of controlAdapter.bootstrapSignMarkerQueries()) {
+    const createSignatureTable = async () => {
+      for (const query of controlAdapter.bootstrapSignQueries()) {
         const lowered = await controlAdapter.lowerToExecuteRequest(query, {
           contract: first.contract,
         });
         await driver.query(lowered.sql, lowered.params);
       }
     };
-    const writeMarkers = async (): Promise<readonly SpaceSignature[]> => {
+    const writeSignatures = async (): Promise<readonly SpaceSignature[]> => {
       if (expectedDatabasePolicies !== undefined) {
         const conflict = await databasePoliciesConflict(
           controlAdapter,
@@ -781,20 +785,20 @@ export function createSqlFamilyInstance<TTargetId extends string>(
       }
       const signatures: SpaceSignature[] = [];
       for (const space of spaces) {
-        signatures.push(await signSpaceMarker(controlAdapter, driver, space));
+        signatures.push(await signSpaceSignature(controlAdapter, driver, space));
       }
       return signatures;
     };
-    if (controlAdapter.holdMarkerLock === undefined) {
+    if (controlAdapter.holdSignatureLock === undefined) {
       return controlAdapter.withTransaction(driver, async () => {
-        await controlAdapter.lockMarker(driver);
-        await createMarkerTable();
-        return writeMarkers();
+        await controlAdapter.lockSignature(driver);
+        await createSignatureTable();
+        return writeSignatures();
       });
     }
-    return controlAdapter.holdMarkerLock(driver, async () => {
-      await createMarkerTable();
-      return controlAdapter.withTransaction(driver, writeMarkers);
+    return controlAdapter.holdSignatureLock(driver, async () => {
+      await createSignatureTable();
+      return controlAdapter.withTransaction(driver, writeSignatures);
     });
   };
 
@@ -803,8 +807,8 @@ export function createSqlFamilyInstance<TTargetId extends string>(
     codecTypeImports,
     extensionIds,
 
-    get markerLocation(): string {
-      return getControlAdapter().markerLocation;
+    get signatureLocation(): string {
+      return getControlAdapter().signatureLocation;
     },
 
     get databaseConfigLocation(): string {
@@ -837,7 +841,7 @@ export function createSqlFamilyInstance<TTargetId extends string>(
       const contractProfileHash = contract.profileHash;
       const contractTarget = contract.target;
 
-      const marker = await getControlAdapter().readMarker(driver, APP_SPACE_ID);
+      const marker = await getControlAdapter().readSignature(driver, APP_SPACE_ID);
 
       let missingCodecs: readonly string[] | undefined;
       let codecCoverageSkipped = false;
@@ -857,7 +861,7 @@ export function createSqlFamilyInstance<TTargetId extends string>(
         const totalTime = Date.now() - startTime;
         return createVerifyResult({
           ok: false,
-          code: VERIFY_CODE_MARKER_MISSING,
+          code: VERIFY_CODE_SIGNATURE_MISSING,
           summary: 'Marker missing',
           contractStorageHash,
           expectedTargetId,
@@ -1004,16 +1008,16 @@ export function createSqlFamilyInstance<TTargetId extends string>(
     }): Promise<readonly SpaceSignature[]> {
       return signSpaces(options.driver, options.spaces, options.expectedDatabasePolicies);
     },
-    async readMarker(options: {
+    async readSignature(options: {
       readonly driver: SqlControlDriverInstance<string>;
       readonly space: string;
-    }): Promise<ContractMarkerRecord | null> {
-      return getControlAdapter().readMarker(options.driver, options.space);
+    }): Promise<ContractSignatureRecord | null> {
+      return getControlAdapter().readSignature(options.driver, options.space);
     },
-    async readAllMarkers(options: {
+    async readAllSignatures(options: {
       readonly driver: SqlControlDriverInstance<string>;
-    }): Promise<ReadonlyMap<string, ContractMarkerRecord>> {
-      return getControlAdapter().readAllMarkers(options.driver);
+    }): Promise<ReadonlyMap<string, ContractSignatureRecord>> {
+      return getControlAdapter().readAllSignatures(options.driver);
     },
     async readDatabaseConfig(options: {
       readonly driver: SqlControlDriverInstance<string>;
@@ -1032,20 +1036,20 @@ export function createSqlFamilyInstance<TTargetId extends string>(
     }): Promise<readonly LedgerEntryRecord[]> {
       return getControlAdapter().readLedger(options.driver, options.space);
     },
-    async initMarker(options: {
+    async initSignature(options: {
       readonly driver: SqlControlDriverInstance<string>;
       readonly space: string;
-      readonly destination: MarkerDestination;
+      readonly destination: SignatureDestination;
     }): Promise<void> {
-      return getControlAdapter().initMarker(options.driver, options.space, options.destination);
+      return getControlAdapter().initSignature(options.driver, options.space, options.destination);
     },
-    async updateMarker(options: {
+    async updateSignature(options: {
       readonly driver: SqlControlDriverInstance<string>;
       readonly space: string;
       readonly expectedFrom: string;
-      readonly destination: MarkerDestination;
+      readonly destination: SignatureDestination;
     }): Promise<boolean> {
-      return getControlAdapter().updateMarker(
+      return getControlAdapter().updateSignature(
         options.driver,
         options.space,
         options.expectedFrom,

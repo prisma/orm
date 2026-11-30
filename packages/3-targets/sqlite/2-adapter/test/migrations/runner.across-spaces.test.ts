@@ -253,14 +253,14 @@ describe('SqliteMigrationRunner.execute', {
     // been created if it survived the rollback through SQLite's
     // BEGIN EXCLUSIVE — but typically also rolls back; either way no
     // rows are expected).
-    const markerExists = await driver.query<{ cnt: number }>(
+    const signatureExists = await driver.query<{ cnt: number }>(
       "SELECT COUNT(*) as cnt FROM sqlite_master WHERE type = 'table' AND name = '_prisma_marker'",
     );
-    if (markerExists.rows[0]!.cnt > 0) {
-      const markerCount = await driver.query<{ cnt: number }>(
+    if (signatureExists.rows[0]!.cnt > 0) {
+      const signatureCount = await driver.query<{ cnt: number }>(
         'SELECT COUNT(*) as cnt FROM _prisma_marker',
       );
-      expect(markerCount.rows[0]!.cnt).toBe(0);
+      expect(signatureCount.rows[0]!.cnt).toBe(0);
     }
   });
 

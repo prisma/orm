@@ -19,7 +19,7 @@ export type {
   TransactionActivity,
   TransactionEnded,
 } from '@internal/framework-components/runtime';
-export type { MarkerReadResult } from '@internal/sql-relational-core/ast';
+export type { SignatureReadResult } from '@internal/sql-relational-core/ast';
 export {
   type ActivityExecuteOptions,
   type ActivityHandle,
@@ -75,9 +75,9 @@ export type {
   PreparedStatement,
 } from '../prepared/types';
 export type {
-  MarkerReader,
   RuntimeFamilyAdapter,
   RuntimeTelemetryEvent,
+  SignatureReader,
   TelemetryOutcome,
   VerifyMarkerOption,
 } from '../runtime-spi';

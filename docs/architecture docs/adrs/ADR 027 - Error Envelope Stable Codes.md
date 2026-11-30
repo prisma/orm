@@ -138,8 +138,8 @@ The migration authoring subsystem uses a separate error construction (`CliStruct
 - **PREFLIGHT.INSUFFICIENT_SIGNAL**: explain-only mode lacks required fields
 
 #### CONTRACT
-- **CONTRACT.MARKER_MISSING**: DB not stamped with contract marker
-- **CONTRACT.MARKER_MISMATCH**: DB marker hash differs from app
+- **CONTRACT.SIGNATURE_MISSING**: DB not stamped with contract marker
+- **CONTRACT.SIGNATURE_MISMATCH**: DB marker hash differs from app
 - **CONTRACT.NEGOTIATION_FAILED**: profile capability negotiation failed
 
 #### CONFIG

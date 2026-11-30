@@ -14,8 +14,8 @@ const makeInput = (
 ): SpaceApplyInput<FakeOp> => ({
   spaceId,
   migrationDirectory: `/repo/migrations/${spaceId === 'app' ? '' : spaceId}`,
-  currentMarkerHash: null,
-  currentMarkerInvariants: [],
+  currentSignatureHash: null,
+  currentSignatureInvariants: [],
   path: ops,
 });
 

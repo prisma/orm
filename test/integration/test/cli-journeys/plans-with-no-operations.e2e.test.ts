@@ -58,7 +58,7 @@ async function emitContract(ctx: JourneyContext, psl: string, label: string): Pr
   expect(emit.exitCode, `${label}: emit: ${emit.stderr}`).toBe(0);
 }
 
-async function markerHash(connectionString: string): Promise<unknown> {
+async function signatureHash(connectionString: string): Promise<unknown> {
   const { rows } = await sql(
     connectionString,
     "SELECT core_hash FROM prisma.signatures WHERE space = 'app'",
@@ -106,7 +106,7 @@ withTempDir(({ createTempDir }) => {
 
         const applied = await runMigrate(ctx);
         expect(applied.exitCode, `N1.06: migrate: ${applied.stderr}`).toBe(0);
-        expect(await markerHash(db.connectionString), 'N1.06: the marker').toBe(
+        expect(await signatureHash(db.connectionString), 'N1.06: the marker').toBe(
           readEmittedContractStorageHash({ ...ctx, outputDir: ctx.testDir }),
         );
         const verify = await runDbVerify(ctx);
@@ -149,7 +149,7 @@ withTempDir(({ createTempDir }) => {
           ],
           summary: expect.stringContaining('What changed: table "public.auth_users".'),
         });
-        expect(await markerHash(db.connectionString), 'N2.04: the marker').toBe(
+        expect(await signatureHash(db.connectionString), 'N2.04: the marker').toBe(
           readEmittedContractStorageHash({ ...ctx, outputDir: ctx.testDir }),
         );
         const verify = await runDbVerify(ctx);

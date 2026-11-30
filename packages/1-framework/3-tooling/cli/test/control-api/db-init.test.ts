@@ -12,7 +12,7 @@ import {
 import { notOk, ok } from '@internal/utils/result';
 import { describe, expect, it, vi } from 'vitest';
 import { executeDbInit } from '../../src/control-api/operations/db-init';
-import { configOfAppMarker } from '../helpers/database-config';
+import { configOfAppSignature } from '../helpers/database-config';
 
 const TEST_INVOCATION = { cwd: '/work/app', configPath: undefined, dbGiven: false };
 
@@ -25,7 +25,7 @@ function createMockDriver() {
 function createMockFamilyInstance() {
   return {
     familyId: 'sql',
-    readAllMarkers: async () => new Map(),
+    readAllSignatures: async () => new Map(),
     readDatabaseConfig: async () => ({ policies: undefined }),
     introspect: async () => ({ tables: {} }),
     deserializeContract: (ir: unknown) => ir as Contract,
@@ -72,9 +72,9 @@ describe('executeDbInit', () => {
         adapter: {} as unknown as ControlAdapterInstance<'sql', 'postgres'>,
         familyInstance: {
           ...createMockFamilyInstance(),
-          readAllMarkers: async () => new Map([[space, marker]]),
-          readDatabaseConfig: async () => configOfAppMarker(new Map([[space, marker]])),
-          markerLocation: 'prisma.marker',
+          readAllSignatures: async () => new Map([[space, marker]]),
+          readDatabaseConfig: async () => configOfAppSignature(new Map([[space, marker]])),
+          signatureLocation: 'prisma.marker',
         } as unknown as ControlFamilyInstance<'sql', unknown>,
         contract: dummyContract,
         mode: 'apply',
@@ -92,7 +92,7 @@ describe('executeDbInit', () => {
     it('refuses a row of a space nothing declares', async () => {
       await expect(applyWithRowOf('cipher')).rejects.toMatchObject({
         code: 'MIGRATION.CONTRACT_SPACE_VIOLATION',
-        meta: { violations: [{ kind: 'orphanMarker', spaceId: 'cipher' }] },
+        meta: { violations: [{ kind: 'orphanSignature', spaceId: 'cipher' }] },
       });
     });
   });

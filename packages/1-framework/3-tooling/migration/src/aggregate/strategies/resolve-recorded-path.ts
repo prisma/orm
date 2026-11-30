@@ -15,8 +15,8 @@ import { EMPTY_CONTRACT_HASH } from '../../constants';
 import { findPathWithDecision } from '../../migration-graph';
 import type { MigrationOps } from '../../package';
 import { requireHeadRef } from '../aggregate';
-import type { ContractMarkerRecordLike } from '../marker-types';
 import type { AggregateMigrationEdgeRef, PerSpacePlan } from '../planner-types';
+import type { ContractSignatureRecordLike } from '../signature-types';
 import type { AggregateContractSpace } from '../types';
 
 /**
@@ -43,7 +43,7 @@ export interface ContractSpaceWithGraph
 export interface ResolveRecordedPathInputs {
   readonly aggregateTargetId: string;
   readonly space: ContractSpaceWithGraph;
-  readonly currentMarker: ContractMarkerRecordLike | null;
+  readonly currentSignature: ContractSignatureRecordLike | null;
   /**
    * Optional ref name to decorate the resulting `PathDecision`. Used by
    * `migrate` to surface the user-supplied `--to <name>` in
@@ -111,16 +111,16 @@ function accessChangesOfMigration(
  * `computeExtensionSpaceApplyPath` semantics.
  */
 export function resolveRecordedPath(input: ResolveRecordedPathInputs): ResolveRecordedPathOutcome {
-  const { aggregateTargetId, space, currentMarker, refName } = input;
+  const { aggregateTargetId, space, currentSignature, refName } = input;
   const headRef = requireHeadRef(space);
   const graph = space.graph();
   const packagesByMigrationHash = new Map<string, MigrationPackage>(
     space.packages.map((pkg) => [pkg.metadata.migrationHash, pkg]),
   );
 
-  const fromHash = currentMarker?.storageHash ?? EMPTY_CONTRACT_HASH;
-  const markerInvariants = new Set(currentMarker?.invariants ?? []);
-  const required = new Set(headRef.invariants.filter((id) => !markerInvariants.has(id)));
+  const fromHash = currentSignature?.storageHash ?? EMPTY_CONTRACT_HASH;
+  const signatureInvariants = new Set(currentSignature?.invariants ?? []);
+  const required = new Set(headRef.invariants.filter((id) => !signatureInvariants.has(id)));
 
   const outcome = findPathWithDecision(graph, fromHash, headRef.hash, {
     required,
@@ -165,7 +165,7 @@ export function resolveRecordedPath(input: ResolveRecordedPathInputs): ResolveRe
   const plan: MigrationPlan = {
     targetId: aggregateTargetId,
     spaceId: space.spaceId,
-    origin: currentMarker === null ? null : { storageHash: currentMarker.storageHash },
+    origin: currentSignature === null ? null : { storageHash: currentSignature.storageHash },
     destination: { storageHash: headRef.hash },
     operations: pathOps,
     providedInvariants: [...providedInvariantsSet].sort(),

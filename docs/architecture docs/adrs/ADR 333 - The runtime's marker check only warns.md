@@ -3,7 +3,7 @@
 **Status:** Accepted
 **Date:** 2026-11-24
 **Domain:** Runtime & Execution
-**Supersedes:** in [ADR 021](ADR%20021%20-%20Contract%20Marker%20Storage.md), the last sentence of the 2026-11-20 amendment ("A read that cannot reach the database still fails the call with `CONTRACT.MARKER_READ_FAILED`"), the strict-mode refusals under "Verification modes" and "Drift handling", and, for the runtime only, the statement that a singleton-shape marker fails when read
+**Supersedes:** in [ADR 021](ADR%20021%20-%20Contract%20Marker%20Storage.md), the last sentence of the 2026-11-20 amendment ("A read that cannot reach the database still fails the call with `CONTRACT.SIGNATURE_READ_FAILED`"), the strict-mode refusals under "Verification modes" and "Drift handling", and, for the runtime only, the statement that a singleton-shape marker fails when read
 
 ## At a glance
 
@@ -18,12 +18,12 @@ The runtime reads the marker once, before its first use of the database. The row
 
 ```ts
 log.warn({
-  code: 'CONTRACT.MARKER_ROW_CORRUPT',
-  scope: 'marker-verification',
+  code: 'CONTRACT.SIGNATURE_ROW_CORRUPT',
+  scope: 'signature-verification',
   expected: { storageHash: '6b46…', profileHash: '9d1f…' },
   actual: null,
   message: 'Contract marker in database could not be decoded',
-  error: { code: 'CONTRACT.MARKER_ROW_CORRUPT', message: '…', why: '…' },
+  error: { code: 'CONTRACT.SIGNATURE_ROW_CORRUPT', message: '…', why: '…' },
 });
 ```
 
@@ -35,10 +35,10 @@ The check that compares a running application's contract with the database's mar
 
 | What the check finds | Log code |
 | --- | --- |
-| The marker's hashes differ from the contract's | `CONTRACT.MARKER_MISMATCH` |
-| No marker | `CONTRACT.MARKER_MISSING` |
-| The marker row cannot be decoded | `CONTRACT.MARKER_ROW_CORRUPT` |
-| The marker cannot be read, for any other reason | `CONTRACT.MARKER_READ_FAILED` |
+| The marker's hashes differ from the contract's | `CONTRACT.SIGNATURE_MISMATCH` |
+| No marker | `CONTRACT.SIGNATURE_MISSING` |
+| The marker row cannot be decoded | `CONTRACT.SIGNATURE_ROW_CORRUPT` |
+| The marker cannot be read, for any other reason | `CONTRACT.SIGNATURE_READ_FAILED` |
 
 The check runs once for each runtime instance, before the runtime's first statement or the first connection it takes to hold. A check that ends in any row of this table is that one check, including a marker that could not be read. It is not tried again.
 
@@ -64,7 +64,7 @@ A logger that throws does not fail the call either. The runtime discards an erro
 
 ## What does not change
 
-The control plane still stops on a marker it cannot read or decode. `prisma db verify`, `prisma db migrate` and `prisma db sign` report `CONTRACT.MARKER_READ_FAILED` and `CONTRACT.MARKER_ROW_CORRUPT` as errors, because they are about to act on what the marker says. An operator who wants a deploy to stop on drift runs `prisma db verify` in the deploy.
+The control plane still stops on a marker it cannot read or decode. `prisma db verify`, `prisma db migrate` and `prisma db sign` report `CONTRACT.SIGNATURE_READ_FAILED` and `CONTRACT.SIGNATURE_ROW_CORRUPT` as errors, because they are about to act on what the marker says. An operator who wants a deploy to stop on drift runs `prisma db verify` in the deploy.
 
 The MongoDB runtime makes no marker check, and this decision adds none; it changes only the outcomes of the check the SQL runtime makes, on every SQL target.
 

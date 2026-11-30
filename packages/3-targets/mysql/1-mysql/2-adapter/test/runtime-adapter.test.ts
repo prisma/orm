@@ -22,7 +22,7 @@ import mysqlRuntimeAdapter, {
 } from '../src/core/runtime/runtime-adapter';
 import { MysqlSqlRenderer } from '../src/core/sql-renderer';
 
-const markerRow = {
+const signatureRow = {
   space: 'app',
   core_hash: 'sha256:core',
   profile_hash: 'sha256:profile',
@@ -138,11 +138,11 @@ describe('the MySQL runtime adapter', () => {
 
   it('reads the marker from the control tables 2b writes', async () => {
     const adapter = createAdapter();
-    const present = queryable(['_prisma_marker'], [markerRow]);
+    const present = queryable(['_prisma_marker'], [signatureRow]);
     expect({
-      noTable: await adapter.profile.readMarker(queryable([], [])),
-      absent: await adapter.profile.readMarker(queryable(['_prisma_marker'], [])),
-      present: await adapter.profile.readMarker(present),
+      noTable: await adapter.profile.readSignature(queryable([], [])),
+      absent: await adapter.profile.readSignature(queryable(['_prisma_marker'], [])),
+      present: await adapter.profile.readSignature(present),
       read: present.requests.at(-1),
     }).toEqual({
       noTable: { kind: 'no-table' },

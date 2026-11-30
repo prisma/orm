@@ -90,11 +90,11 @@ describe('SqliteMigrationRunner - Idempotency', { timeout: timeouts.databaseOper
       operationsExecuted: 0,
     });
 
-    const markerCount = await driver.query<{ cnt: number }>(
+    const signatureCount = await driver.query<{ cnt: number }>(
       'SELECT COUNT(*) as cnt FROM _prisma_marker WHERE space = ?',
       ['app'],
     );
-    expect(markerCount.rows[0]!.cnt).toBe(1);
+    expect(signatureCount.rows[0]!.cnt).toBe(1);
 
     const ledgerRow = await driver.query<{ operations: string }>(
       'SELECT operations FROM _prisma_ledger ORDER BY id DESC LIMIT 1',

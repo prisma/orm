@@ -179,7 +179,7 @@ withTempDir(({ createTempDir }) => {
         expect(applyRef.exitCode, 'apply --to prod').toBe(0);
         const applyResult = parseJsonOutput<{
           ok: boolean;
-          markerHash: string;
+          signatureHash: string;
           pathDecision?: {
             requiredInvariants: readonly string[];
             satisfiedInvariants: readonly string[];
@@ -187,7 +187,7 @@ withTempDir(({ createTempDir }) => {
           };
         }>(applyRef);
         expect(applyResult.ok, 'O.07: ok').toBe(true);
-        expect(applyResult.markerHash, 'O.07: marker advanced to C2').toBe(c2Hash);
+        expect(applyResult.signatureHash, 'O.07: marker advanced to C2').toBe(c2Hash);
         expect(applyResult.pathDecision?.requiredInvariants, 'O.07: required reflects ref').toEqual(
           [INVARIANT_ID],
         );
@@ -233,11 +233,11 @@ withTempDir(({ createTempDir }) => {
         expect(reapply.exitCode, 're-apply --to prod').toBe(0);
         const reapplyResult = parseJsonOutput<{
           ok: boolean;
-          markerHash: string;
+          signatureHash: string;
           summary: string;
         }>(reapply);
         expect(reapplyResult.ok, 'O.10: ok').toBe(true);
-        expect(reapplyResult.markerHash, 'O.10: marker unchanged').toBe(c2Hash);
+        expect(reapplyResult.signatureHash, 'O.10: marker unchanged').toBe(c2Hash);
         expect(reapplyResult.summary, 'O.10: noop summary').toMatch(/up to date/i);
       },
       timeouts.spinUpPpgDev,
@@ -508,7 +508,7 @@ withTempDir(({ createTempDir }) => {
         const apply1 = await runMigrate(ctx, ['--to', 'prod', '--json']);
         expect(apply1.exitCode, 'apply --to prod after rollback').toBe(0);
         expect(
-          parseJsonOutput<{ markerHash: string }>(apply1).markerHash,
+          parseJsonOutput<{ signatureHash: string }>(apply1).signatureHash,
           'R.02: marker at C2',
         ).toBe(c2Hash);
 
@@ -521,28 +521,28 @@ withTempDir(({ createTempDir }) => {
           `UPDATE "prisma"."signatures" SET core_hash = $1 WHERE space = 'app'`,
           [c1Hash],
         );
-        const markerAfterReset = await sql(
+        const signatureAfterReset = await sql(
           db.connectionString,
           `SELECT core_hash, invariants FROM "prisma"."signatures" WHERE space = 'app'`,
         );
-        expect(markerAfterReset.rows[0]?.['core_hash'], 'R.03: storage hash rolled back').toBe(
+        expect(signatureAfterReset.rows[0]?.['core_hash'], 'R.03: storage hash rolled back').toBe(
           c1Hash,
         );
         expect(
-          markerAfterReset.rows[0]?.['invariants'],
+          signatureAfterReset.rows[0]?.['invariants'],
           'R.03: invariants survive the rollback',
         ).toEqual([INVARIANT_ID]);
 
         const apply2 = await runMigrate(ctx, ['--to', 'prod', '--json']);
         expect(apply2.exitCode, 're-apply --to prod after rollback').toBe(0);
         const apply2Result = parseJsonOutput<{
-          markerHash: string;
+          signatureHash: string;
           pathDecision?: {
             requiredInvariants: readonly string[];
             satisfiedInvariants: readonly string[];
           };
         }>(apply2);
-        expect(apply2Result.markerHash, 'R.04: marker advanced back to C2').toBe(c2Hash);
+        expect(apply2Result.signatureHash, 'R.04: marker advanced back to C2').toBe(c2Hash);
         // effectiveRequired empties out: the marker still has the id, so the
         // CLI's marker-subtraction strips it from the required set before
         // routing. requiredInvariants in pathDecision reflects the EFFECTIVE
@@ -552,13 +552,13 @@ withTempDir(({ createTempDir }) => {
           'R.04: effectiveRequired empty after marker subtraction',
         ).toEqual([]);
 
-        const markerAfterReapply = await sql(
+        const signatureAfterReapply = await sql(
           db.connectionString,
           `SELECT core_hash, invariants FROM "prisma"."signatures" WHERE space = 'app'`,
         );
-        expect(markerAfterReapply.rows[0]?.['core_hash'], 'R.05: marker at C2').toBe(c2Hash);
+        expect(signatureAfterReapply.rows[0]?.['core_hash'], 'R.05: marker at C2').toBe(c2Hash);
         expect(
-          markerAfterReapply.rows[0]?.['invariants'],
+          signatureAfterReapply.rows[0]?.['invariants'],
           'R.05: invariants unchanged after re-apply (set union with already-present id is a no-op)',
         ).toEqual([INVARIANT_ID]);
       },
@@ -658,7 +658,7 @@ MigrationCLI.run(import.meta.url, M);
           `apply --to prod (subset ref): ${applyRef.stdout}\n${applyRef.stderr}`,
         ).toBe(0);
         const applyResult = parseJsonOutput<{
-          markerHash: string;
+          signatureHash: string;
           applied: readonly {
             dirName: string;
             from: string;
@@ -670,7 +670,7 @@ MigrationCLI.run(import.meta.url, M);
             selectedPath: readonly { from: string; to: string; invariants: readonly string[] }[];
           };
         }>(applyRef);
-        expect(applyResult.markerHash, 'S.05: marker still at C1').toBe(c1Hash);
+        expect(applyResult.signatureHash, 'S.05: marker still at C1').toBe(c1Hash);
         expect(applyResult.applied[0]?.operationsExecuted, 'S.05: data transform executed').toBe(1);
         expect(
           applyResult.pathDecision?.satisfiedInvariants,
@@ -690,12 +690,12 @@ MigrationCLI.run(import.meta.url, M);
           { id: 2, email: NORMALIZED_EMAIL },
         ]);
 
-        const markerRow = await sql(
+        const signatureRow = await sql(
           db.connectionString,
           `SELECT invariants FROM "prisma"."signatures" WHERE space = 'app'`,
         );
         expect(
-          markerRow.rows[0]?.['invariants'],
+          signatureRow.rows[0]?.['invariants'],
           'S.07: marker.invariants accumulated the id',
         ).toEqual(['normalize-user-email']);
       },
@@ -784,12 +784,12 @@ MigrationCLI.run(import.meta.url, M);
         expect((await runMigrate(ctx, ['--to', 'prod'])).exitCode, 'T.03: migrate --to prod').toBe(
           0,
         );
-        const markerAfterApply = await sql(
+        const signatureAfterApply = await sql(
           db.connectionString,
           `SELECT invariants FROM "prisma"."signatures" WHERE space = 'app'`,
         );
         expect(
-          markerAfterApply.rows[0]?.['invariants'],
+          signatureAfterApply.rows[0]?.['invariants'],
           'T.03: marker.invariants populated by apply',
         ).toEqual([SELF_EDGE_INVARIANT]);
 
@@ -800,14 +800,15 @@ MigrationCLI.run(import.meta.url, M);
           db.connectionString,
           `UPDATE "prisma"."signatures" SET invariants = '{}' WHERE space = 'app'`,
         );
-        const markerAfterReset = await sql(
+        const signatureAfterReset = await sql(
           db.connectionString,
           `SELECT core_hash, invariants FROM "prisma"."signatures" WHERE space = 'app'`,
         );
-        expect(markerAfterReset.rows[0]?.['core_hash'], 'T.04: marker still at c1').toBe(c1Hash);
-        expect(markerAfterReset.rows[0]?.['invariants'], 'T.04: marker.invariants cleared').toEqual(
-          [],
-        );
+        expect(signatureAfterReset.rows[0]?.['core_hash'], 'T.04: marker still at c1').toBe(c1Hash);
+        expect(
+          signatureAfterReset.rows[0]?.['invariants'],
+          'T.04: marker.invariants cleared',
+        ).toEqual([]);
 
         // status --to must report INVARIANTS_PENDING, NOT UP_TO_DATE.
         const statusResult = await runMigrationStatus(ctx, ['--to', 'prod', '--json']);

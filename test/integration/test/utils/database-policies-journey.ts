@@ -6,7 +6,7 @@
 
 import { readFileSync, writeFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
-import type { ContractMarkerRecord } from '@internal/contract/types';
+import type { ContractSignatureRecord } from '@internal/contract/types';
 import type { DeclaredDatabasePolicies } from '@internal/framework-components/control';
 import { readRef, writeRef } from '@internal/migration-tools/refs';
 import { createMongoControlClient } from '@internal/mongo/control';
@@ -273,11 +273,13 @@ function controlClient(project: PolicyProject) {
 }
 
 /** The application space's marker, as the database holds it. */
-export async function appMarker(project: PolicyProject): Promise<ContractMarkerRecord | undefined> {
+export async function appSignature(
+  project: PolicyProject,
+): Promise<ContractSignatureRecord | undefined> {
   const client = controlClient(project);
   try {
     await client.connect(project.connection);
-    return (await client.readAllMarkers()).get('app');
+    return (await client.readAllSignatures()).get('app');
   } finally {
     await client.close();
   }

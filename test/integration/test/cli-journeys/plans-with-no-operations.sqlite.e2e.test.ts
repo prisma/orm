@@ -69,7 +69,7 @@ async function emitContract(ctx: JourneyContext, psl: string, label: string): Pr
   expect(emit.exitCode, `${label}: emit: ${emit.stderr}`).toBe(0);
 }
 
-function markerHash(dbPath: string): unknown {
+function signatureHash(dbPath: string): unknown {
   const db = new DatabaseSync(dbPath);
   try {
     return db.prepare(`SELECT core_hash FROM "_prisma_marker" WHERE space = 'app'`).get()?.[
@@ -117,7 +117,7 @@ withTempDir(({ createTempDir }) => {
 
         const applied = await runMigrate(ctx);
         expect(applied.exitCode, `N1.06: migrate: ${applied.stderr}`).toBe(0);
-        expect(markerHash(ctx.dbPath), 'N1.06: the marker').toBe(
+        expect(signatureHash(ctx.dbPath), 'N1.06: the marker').toBe(
           readEmittedContractStorageHash(ctx),
         );
         const verify = await runDbVerify(ctx);
@@ -142,7 +142,7 @@ withTempDir(({ createTempDir }) => {
         expect(`${update.stdout}${update.stderr}`, 'N2.04: names the changed value set').toContain(
           'The storage the contract describes changed, but the database needs no operation for it, so none ran and the database was signed with the new contract. What changed: value set "Role".',
         );
-        expect(markerHash(ctx.dbPath), 'N2.04: the marker').toBe(
+        expect(signatureHash(ctx.dbPath), 'N2.04: the marker').toBe(
           readEmittedContractStorageHash(ctx),
         );
         const verify = await runDbVerify(ctx);

@@ -13,7 +13,7 @@ import { join, relative } from 'pathe';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ControlClient } from '../../src/control-api/types';
 import { BIN_GROUPS, createBinCommands } from '../../src/orm/cli';
-import { configOfAppMarker } from '../helpers/database-config';
+import { configOfAppSignature } from '../helpers/database-config';
 import { createOrmTestCli } from '../helpers/orm-test-cli';
 import { createTestProjectDir } from '../utils/test-project-dir';
 
@@ -28,7 +28,7 @@ import { createTestProjectDir } from '../utils/test-project-dir';
 
 const mocks = {
   connect: vi.fn(),
-  readAllMarkers: vi.fn(),
+  readAllSignatures: vi.fn(),
   migrate: vi.fn(),
   close: vi.fn(),
 };
@@ -38,8 +38,8 @@ const commands = createBinCommands(
     ({
       connect: mocks.connect,
       bringPrismaSpaceUpToDate: async () => undefined,
-      readAllMarkers: mocks.readAllMarkers,
-      readDatabaseConfig: async () => configOfAppMarker(mocks.readAllMarkers()),
+      readAllSignatures: mocks.readAllSignatures,
+      readDatabaseConfig: async () => configOfAppSignature(mocks.readAllSignatures()),
       migrate: mocks.migrate,
       renderContractDts: async () => ok({ contractDts: '' }),
       close: mocks.close,
@@ -74,14 +74,18 @@ afterEach(async () => {
 beforeEach(() => {
   mocks.connect.mockReset().mockResolvedValue(undefined);
   mocks.close.mockReset().mockResolvedValue(undefined);
-  mocks.readAllMarkers
+  mocks.readAllSignatures
     .mockReset()
     .mockResolvedValue(new Map([['app', { storageHash: C2, invariants: [], meta: {} }]]));
-  mocks.migrate
-    .mockReset()
-    .mockResolvedValue(
-      ok({ migrationsApplied: 1, markerHash: C1, applied: [], summary: 'applied', perSpace: [] }),
-    );
+  mocks.migrate.mockReset().mockResolvedValue(
+    ok({
+      migrationsApplied: 1,
+      signatureHash: C1,
+      applied: [],
+      summary: 'applied',
+      perSpace: [],
+    }),
+  );
 });
 
 async function writeBundle(
@@ -173,7 +177,7 @@ function ormConfig(cwd: string, overrides: Record<string, unknown> = {}): Record
   };
 }
 
-function markerAt(
+function signatureAt(
   storageHash: string,
 ): Map<string, { storageHash: string; invariants: string[]; meta: Record<string, unknown> }> {
   return new Map([['app', { storageHash, invariants: [], meta: {} }]]);
@@ -288,7 +292,7 @@ describe('migrate --to reserved references and refs', () => {
     const cwd = await buildAppliedProject();
     const emitted = { ...contractEnvelope(C2), models: { onlyInContractJson: {} } };
     await writeFile(join(cwd, 'contract.json'), JSON.stringify(emitted));
-    mocks.readAllMarkers.mockResolvedValue(markerAt(C1));
+    mocks.readAllSignatures.mockResolvedValue(signatureAt(C1));
 
     const run = await harness(ormConfig(cwd)).run(
       ['db', 'migrate', '--to', '@contract', '--json'],
@@ -303,11 +307,11 @@ describe('migrate --to reserved references and refs', () => {
 
   it('resolves @db to the live marker so there is nothing to run', async () => {
     const cwd = await buildAppliedProject();
-    mocks.readAllMarkers.mockResolvedValue(markerAt(C1));
+    mocks.readAllSignatures.mockResolvedValue(signatureAt(C1));
     mocks.migrate.mockResolvedValue(
       ok({
         migrationsApplied: 0,
-        markerHash: C1,
+        signatureHash: C1,
         applied: [],
         summary: 'Already up to date',
         perSpace: [],
@@ -331,7 +335,7 @@ describe('migrate --to reserved references and refs', () => {
     expect(run.presented?.data).toMatchObject({
       ok: true,
       migrationsApplied: 0,
-      markerHash: C1,
+      signatureHash: C1,
       summary: 'Already up to date',
     });
   });
@@ -341,7 +345,7 @@ describe('migrate --to reserved references and refs', () => {
     { to: '@empty', reason: 'the empty contract' },
   ])('passes the empty contract as the target for --to $to ($reason)', async ({ to }) => {
     const cwd = await buildAppliedProject();
-    mocks.readAllMarkers.mockResolvedValue(new Map());
+    mocks.readAllSignatures.mockResolvedValue(new Map());
 
     const run = await harness(ormConfig(cwd)).run(['db', 'migrate', '--to', to, '--json'], {
       cwd,

@@ -1,4 +1,4 @@
-import type { Contract, ContractMarkerRecord } from '@internal/contract/types';
+import type { Contract, ContractSignatureRecord } from '@internal/contract/types';
 import type {
   MigrationOperationPolicy,
   SqlControlFamilyInstance,
@@ -68,7 +68,6 @@ import {
   TABLE_DEPENDENTS_SQL,
   tableDependentsOf,
 } from './dependent-objects';
-import { MARKER_LOCK_KEY, MARKER_LOCK_SQL } from './marker-lock';
 import { holdingStoredValue } from './operations/stored-values';
 import { qualifyTableName } from './planner-sql-checks';
 import type { PostgresPlanTargetDetails } from './planner-target-details';
@@ -85,6 +84,7 @@ import {
   unexpectedObjectsSummary,
   unexpectedSchemaObjectsParams,
 } from './schema-contents';
+import { SIGNATURE_LOCK_KEY, SIGNATURE_LOCK_SQL } from './signature-lock';
 import { postgresMarkedRemoval, postgresStoredValueCallClasses } from './stored-value-calls';
 import {
   tableHoldsOnlyColumnsOf,
@@ -245,14 +245,17 @@ class PostgresMigrationRunner implements SqlMigrationRunner<PostgresPlanTargetDe
       const tablesCheck = await this.ensurePrismaTablesExist(driver);
       if (!tablesCheck.ok) return tablesCheck;
     }
-    const existingMarker = await this.family.readMarker({ driver, space });
+    const existingSignature = await this.family.readSignature({ driver, space });
 
-    const markerCheck = this.ensureMarkerCompatibility(existingMarker, options.plan);
-    if (!markerCheck.ok) return markerCheck;
+    const signatureCheck = this.ensureSignatureCompatibility(existingSignature, options.plan);
+    if (!signatureCheck.ok) return signatureCheck;
 
-    const markerAtDestination = this.markerMatchesDestination(existingMarker, options.plan);
+    const signatureAtDestination = this.signatureMatchesDestination(
+      existingSignature,
+      options.plan,
+    );
     const isSelfEdge = options.plan.origin?.storageHash === options.plan.destination.storageHash;
-    const skipOperations = markerAtDestination && options.plan.origin != null && !isSelfEdge;
+    const skipOperations = signatureAtDestination && options.plan.origin != null && !isSelfEdge;
     let applyValue: ApplyPlanSuccessValue;
 
     if (skipOperations) {
@@ -287,20 +290,20 @@ class PostgresMigrationRunner implements SqlMigrationRunner<PostgresPlanTargetDe
     }
 
     const incomingInvariants = options.plan.providedInvariants ?? [];
-    const existingInvariants = new Set(existingMarker?.invariants ?? []);
+    const existingInvariants = new Set(existingSignature?.invariants ?? []);
     const incomingIsSubsetOfExisting = incomingInvariants.every((id) => existingInvariants.has(id));
     const isSelfEdgeNoOp =
       isSelfEdge && applyValue.operationsExecuted === 0 && incomingIsSubsetOfExisting;
 
     const onlyPolicies =
-      applyValue.operationsExecuted === 0 && markerAtDestination && incomingIsSubsetOfExisting
+      applyValue.operationsExecuted === 0 && signatureAtDestination && incomingIsSubsetOfExisting
         ? options.databasePolicies
         : undefined;
     if (onlyPolicies !== undefined) {
       await this.family.recordDatabasePolicies({ driver, policies: onlyPolicies });
     } else if (!isSelfEdgeNoOp) {
-      const markerResult = await this.upsertMarker(driver, options, existingMarker, space);
-      if (!markerResult.ok) return markerResult;
+      const signatureResult = await this.upsertSignature(driver, options, existingSignature, space);
+      if (!signatureResult.ok) return signatureResult;
     }
     if (!isSelfEdgeNoOp && onlyPolicies === undefined) {
       await this.recordLedgerEntries(
@@ -486,7 +489,7 @@ class PostgresMigrationRunner implements SqlMigrationRunner<PostgresPlanTargetDe
     if (missing.length === 0) return okVoid();
     return runnerFailure('MIGRATION.PRISMA_TABLES_MISSING', prismaTablesMissingSummary(missing), {
       why: PRISMA_TABLES_MISSING_WHY,
-      meta: { markerLocation: this.family.markerLocation },
+      meta: { signatureLocation: this.family.signatureLocation },
     });
   }
 
@@ -851,8 +854,8 @@ class PostgresMigrationRunner implements SqlMigrationRunner<PostgresPlanTargetDe
     });
   }
 
-  private markerMatchesDestination(
-    marker: ContractMarkerRecord | null,
+  private signatureMatchesDestination(
+    marker: ContractSignatureRecord | null,
     plan: SqlMigrationRunnerExecuteOptions<PostgresPlanTargetDetails>['plan'],
   ): boolean {
     if (!marker) {
@@ -918,8 +921,8 @@ class PostgresMigrationRunner implements SqlMigrationRunner<PostgresPlanTargetDe
     return okVoid();
   }
 
-  private ensureMarkerCompatibility(
-    marker: ContractMarkerRecord | null,
+  private ensureSignatureCompatibility(
+    marker: ContractSignatureRecord | null,
     plan: SqlMigrationRunnerExecuteOptions<PostgresPlanTargetDetails>['plan'],
   ): Result<void, SqlMigrationRunnerFailure> {
     const origin = plan.origin ?? null;
@@ -932,7 +935,7 @@ class PostgresMigrationRunner implements SqlMigrationRunner<PostgresPlanTargetDe
 
     if (!marker) {
       return runnerFailure(
-        'MIGRATION.MARKER_ORIGIN_MISMATCH',
+        'MIGRATION.SIGNATURE_ORIGIN_MISMATCH',
         `Missing contract marker: expected origin storage hash ${origin.storageHash}.`,
         {
           meta: {
@@ -943,11 +946,11 @@ class PostgresMigrationRunner implements SqlMigrationRunner<PostgresPlanTargetDe
     }
     if (marker.storageHash !== origin.storageHash) {
       return runnerFailure(
-        'MIGRATION.MARKER_ORIGIN_MISMATCH',
+        'MIGRATION.SIGNATURE_ORIGIN_MISMATCH',
         `Existing contract marker (${marker.storageHash}) does not match plan origin (${origin.storageHash}).`,
         {
           meta: {
-            markerStorageHash: marker.storageHash,
+            signatureStorageHash: marker.storageHash,
             expectedOriginStorageHash: origin.storageHash,
           },
         },
@@ -955,11 +958,11 @@ class PostgresMigrationRunner implements SqlMigrationRunner<PostgresPlanTargetDe
     }
     if (origin.profileHash && marker.profileHash !== origin.profileHash) {
       return runnerFailure(
-        'MIGRATION.MARKER_ORIGIN_MISMATCH',
+        'MIGRATION.SIGNATURE_ORIGIN_MISMATCH',
         `Existing contract marker profile hash (${marker.profileHash}) does not match plan origin profile hash (${origin.profileHash}).`,
         {
           meta: {
-            markerProfileHash: marker.profileHash,
+            signatureProfileHash: marker.profileHash,
             expectedOriginProfileHash: origin.profileHash,
           },
         },
@@ -1003,10 +1006,10 @@ class PostgresMigrationRunner implements SqlMigrationRunner<PostgresPlanTargetDe
     return okVoid();
   }
 
-  private async upsertMarker(
+  private async upsertSignature(
     driver: SqlMigrationRunnerExecuteOptions<PostgresPlanTargetDetails>['driver'],
     options: SqlMigrationRunnerExecuteOptions<PostgresPlanTargetDetails>,
-    existingMarker: ContractMarkerRecord | null,
+    existingSignature: ContractSignatureRecord | null,
     space: string,
   ): Promise<Result<void, SqlMigrationRunnerFailure>> {
     const destination = {
@@ -1018,26 +1021,26 @@ class PostgresMigrationRunner implements SqlMigrationRunner<PostgresPlanTargetDe
       invariants: options.plan.providedInvariants ?? [],
       ...ifDefined('databasePolicies', options.databasePolicies),
     };
-    if (!existingMarker) {
-      await this.family.initMarker({ driver, space, destination });
+    if (!existingSignature) {
+      await this.family.initSignature({ driver, space, destination });
       return okVoid();
     }
-    const updated = await this.family.updateMarker({
+    const updated = await this.family.updateSignature({
       driver,
       space,
-      expectedFrom: existingMarker.storageHash,
+      expectedFrom: existingSignature.storageHash,
       destination,
     });
     if (!updated) {
-      const found = await this.family.readMarker({ driver, space });
+      const found = await this.family.readSignature({ driver, space });
       return runnerFailure(
-        'MIGRATION.MARKER_CAS_FAILURE',
+        'MIGRATION.SIGNATURE_CAS_FAILURE',
         'Marker was modified by another process during migration execution.',
         {
           meta: {
             reason: 'storageHash',
             space,
-            expectedStorageHash: existingMarker.storageHash,
+            expectedStorageHash: existingSignature.storageHash,
             foundStorageHash: found?.storageHash ?? null,
             destinationStorageHash: options.plan.destination.storageHash,
           },
@@ -1088,7 +1091,7 @@ class PostgresMigrationRunner implements SqlMigrationRunner<PostgresPlanTargetDe
   private async acquireLock(
     driver: SqlMigrationRunnerExecuteOptions<PostgresPlanTargetDetails>['driver'],
   ): Promise<void> {
-    await driver.query(MARKER_LOCK_SQL, [MARKER_LOCK_KEY]);
+    await driver.query(SIGNATURE_LOCK_SQL, [SIGNATURE_LOCK_KEY]);
   }
 
   /** The migration's DDL can hold money literals, such as `DEFAULT '12.34'::money`, which PostgreSQL reads by the session's monetary locale. */

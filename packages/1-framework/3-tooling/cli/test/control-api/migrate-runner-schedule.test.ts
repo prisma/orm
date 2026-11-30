@@ -1,5 +1,5 @@
 import { rm } from 'node:fs/promises';
-import type { Contract, ContractMarkerRecord } from '@internal/contract/types';
+import type { Contract, ContractSignatureRecord } from '@internal/contract/types';
 import type {
   ControlDriverInstance,
   ControlExtensionDescriptor,
@@ -24,7 +24,7 @@ import { createSqlContract } from '@repo/test-utils';
 import { join } from 'pathe';
 import { afterEach, describe, expect, it } from 'vitest';
 import { executeMigrate } from '../../src/control-api/operations/migrate';
-import { configOfAppMarker } from '../helpers/database-config';
+import { configOfAppSignature } from '../helpers/database-config';
 import { createTestProjectDir } from '../utils/test-project-dir';
 
 const EXTERNAL_SPACE = 'external';
@@ -104,7 +104,7 @@ function allExternalExtension(): ControlExtensionDescriptor<'sql', 'postgres'> {
   };
 }
 
-function markerAt(storageHash: string): ContractMarkerRecord {
+function signatureAt(storageHash: string): ContractSignatureRecord {
   return {
     storageHash,
     profileHash: '',
@@ -125,17 +125,21 @@ function fakeDriver(): ControlDriverInstance<'sql', 'postgres'> {
 }
 
 function fakeFamily(
-  markers: ReadonlyMap<string, ContractMarkerRecord>,
+  markers: ReadonlyMap<string, ContractSignatureRecord>,
 ): ControlFamilyInstance<'sql', unknown> {
   const used: Pick<
     ControlFamilyInstance<'sql', unknown>,
-    'familyId' | 'deserializeContract' | 'readAllMarkers' | 'accessChangesOf' | 'readDatabaseConfig'
+    | 'familyId'
+    | 'deserializeContract'
+    | 'readAllSignatures'
+    | 'accessChangesOf'
+    | 'readDatabaseConfig'
   > = {
     familyId: 'sql',
     deserializeContract: (json) =>
       blindCast<Contract, 'the snapshots in this test are written from Contract values'>(json),
-    readAllMarkers: async () => markers,
-    readDatabaseConfig: async () => configOfAppMarker(markers),
+    readAllSignatures: async () => markers,
+    readDatabaseConfig: async () => configOfAppSignature(markers),
     accessChangesOf: () => [],
   };
   return blindCast<
@@ -191,7 +195,7 @@ function schemaCheckFailingMigrations(issues: readonly SchemaDiffIssue[]) {
 
 function migrateOptions(args: {
   readonly migrationsDir: string;
-  readonly markers: ReadonlyMap<string, ContractMarkerRecord>;
+  readonly markers: ReadonlyMap<string, ContractSignatureRecord>;
   readonly migrations: TargetMigrationsCapability<
     'sql',
     'postgres',
@@ -260,8 +264,8 @@ describe('executeMigrate runner schedule', () => {
         migrateOptions({
           migrationsDir,
           markers: new Map([
-            ['app', markerAt(APP_HEAD)],
-            [EXTERNAL_SPACE, markerAt(EXTERNAL_HEAD)],
+            ['app', signatureAt(APP_HEAD)],
+            [EXTERNAL_SPACE, signatureAt(EXTERNAL_HEAD)],
           ]),
           migrations,
           extensions: [allExternalExtension()],
@@ -325,7 +329,7 @@ describe('executeMigrate runner schedule', () => {
     const result = await executeMigrate(
       migrateOptions({
         migrationsDir,
-        markers: new Map([['app', markerAt(APP_HEAD)]]),
+        markers: new Map([['app', signatureAt(APP_HEAD)]]),
         migrations,
       }),
     );
@@ -342,7 +346,7 @@ describe('executeMigrate runner schedule', () => {
     const result = await executeMigrate(
       migrateOptions({
         migrationsDir,
-        markers: new Map([['app', markerAt(APP_HEAD)]]),
+        markers: new Map([['app', signatureAt(APP_HEAD)]]),
         migrations,
         extensions: [allExternalExtension()],
       }),

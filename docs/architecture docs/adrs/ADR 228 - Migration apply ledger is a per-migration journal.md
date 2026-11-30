@@ -79,7 +79,7 @@ Every adapter implements the same `readLedger(space?: string)` signature and ret
 
 ## Consequences
 
-- `readLedger` is a pure read on the control-family instance, beside `readMarker` / `readAllMarkers`; it carries no write side-effects.
+- `readLedger` is a pure read on the control-family instance, beside `readSignature` / `readAllSignatures`; it carries no write side-effects.
 - `migration log` is online-only — the database is the source of truth for apply history; it never reconstructs the timeline from on-disk state.
 - `operationCount` is denormalized onto the row to keep the journal self-contained. Only `migrationName` / `migrationHash` / `from` / `to` / `appliedAt` are needed by `status` and `log`, so heavier fields can be made opt-in later without changing either consumer.
 - The ledger has no schema-migration path: a database whose ledger is in any other shape is not read; the next `migrate` writes rows in this shape.

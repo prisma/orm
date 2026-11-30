@@ -263,15 +263,15 @@ export function movedDatabasePoliciesWhy(
 }
 
 /**
- * `MIGRATION.MARKER_CAS_FAILURE` for a run whose checked policies moved before it changed anything:
+ * `MIGRATION.SIGNATURE_CAS_FAILURE` for a run whose checked policies moved before it changed anything:
  * the meta carries the policies checked and found, not the marker's hashes.
  */
 export function databasePoliciesMovedFailure(
   checked: DatabasePolicies,
   found: DatabasePolicies,
-): MigrationRunnerFailure & { readonly code: 'MIGRATION.MARKER_CAS_FAILURE' } {
+): MigrationRunnerFailure & { readonly code: 'MIGRATION.SIGNATURE_CAS_FAILURE' } {
   return migrationRunnerFailure(
-    'MIGRATION.MARKER_CAS_FAILURE',
+    'MIGRATION.SIGNATURE_CAS_FAILURE',
     "The database's policies changed during the run",
     {
       why: `${movedDatabasePoliciesWhy('this run', checked, found)} Run the command again to check them anew.`,

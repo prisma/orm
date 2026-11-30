@@ -71,7 +71,7 @@ async function migrateContract(connectionString: string): Promise<void> {
           plan: planResult.plan,
           migrationEdges: [
             buildFabricatedMigrationEdge({
-              currentMarkerStorageHash: planResult.plan.origin?.storageHash,
+              currentSignatureStorageHash: planResult.plan.origin?.storageHash,
               destinationStorageHash: planResult.plan.destination.storageHash,
               operationCount: planResult.plan.operations.length,
             }),

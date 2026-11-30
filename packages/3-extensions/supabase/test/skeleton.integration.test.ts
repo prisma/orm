@@ -238,7 +238,7 @@ describe('supabase walking skeleton — external-contract migrate/verify + publi
           migrationsDir,
           strict: false,
           skipSchema: false,
-          skipMarker: false,
+          skipSignature: false,
         });
 
         expect(
@@ -529,7 +529,7 @@ describe('supabase RLS behavioral e2e — filtering + drift-fails-verify', () =>
         migrationsDir,
         strict: false,
         skipSchema: false,
-        skipMarker: false,
+        skipSignature: false,
       });
 
       // The operation itself succeeds (connectivity, markers ok); the schema
@@ -674,7 +674,7 @@ describe('supabase RLS behavioral e2e — filtering + drift-fails-verify', () =>
         migrationsDir,
         strict: false,
         skipSchema: false,
-        skipMarker: false,
+        skipSignature: false,
       });
       expect(
         verifyResult.ok,
@@ -755,7 +755,7 @@ describe('supabase RLS behavioral e2e — filtering + drift-fails-verify', () =>
         migrationsDir,
         strict: false,
         skipSchema: false,
-        skipMarker: false,
+        skipSignature: false,
       });
       expect(
         verifyResult.ok,
@@ -913,7 +913,7 @@ describe('supabase RLS behavioral e2e — filtering + drift-fails-verify', () =>
         migrationsDir,
         strict: false,
         skipSchema: false,
-        skipMarker: true,
+        skipSignature: true,
       });
 
       expect(

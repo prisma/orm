@@ -114,7 +114,7 @@ function createStubAdapter(extraCodecs: readonly Codec<string>[] = []) {
       id: 'test-profile',
       target: 'postgres',
       capabilities: {},
-      readMarker: async () => ({ kind: 'absent' as const }),
+      readSignature: async () => ({ kind: 'absent' as const }),
     },
     lower(ast: unknown) {
       return Object.freeze({ sql: JSON.stringify(ast), params: [] });

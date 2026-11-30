@@ -89,7 +89,7 @@ describe('PostgresControlAdapter.withTransaction', () => {
   });
 });
 
-describe('PostgresControlAdapter.lockMarker', () => {
+describe('PostgresControlAdapter.lockSignature', () => {
   const adapter = createTestPostgresControlAdapter(
     createPostgresBuiltinCodecLookup(),
     createPostgresBuiltinDataTypeLookup(),
@@ -98,7 +98,7 @@ describe('PostgresControlAdapter.lockMarker', () => {
   it('takes the one advisory lock of the marker table, whatever the space or contract', async () => {
     const driver = createCapturingDriver();
 
-    await adapter.lockMarker(driver);
+    await adapter.lockSignature(driver);
 
     expect(driver.calls).toEqual([
       {

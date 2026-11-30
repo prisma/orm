@@ -9,10 +9,10 @@ import {
   RELEASE_CANDIDATE_PRISMA_TABLES_SCHEMA,
 } from '@internal/target-postgres/contract-free';
 import {
-  type PostgresMarkerDriver,
-  type PostgresMarkerLower,
+  type PostgresSignatureDriver,
+  type PostgresSignatureLower,
   prismaTableExists,
-} from './marker-ledger';
+} from './signature-ledger';
 
 /**
  * Whether Prisma's own tables are in the form an earlier release left them: the marker table is present in the schema the release candidates used. Asked only once a table this release reads was not found in {@link PRISMA_TABLES_SCHEMA}.
@@ -20,8 +20,8 @@ import {
  * Never for a read of the `_prisma` space's own row or ledger: no earlier release wrote either, and the space's first migration reads them to find it has not run yet.
  */
 export async function prismaTablesFromEarlierRelease(
-  lower: PostgresMarkerLower,
-  driver: PostgresMarkerDriver,
+  lower: PostgresSignatureLower,
+  driver: PostgresSignatureDriver,
   space: string | undefined,
 ): Promise<boolean> {
   if (space !== undefined && isPrismaSpace(space)) return false;
@@ -43,7 +43,7 @@ export function errorPrismaTablesFromEarlierRelease(): CliStructuredError {
 /** Writing a signature row before Prisma's own tables exist, as the migration runner refuses to do with the same code. */
 export function errorPrismaTablesMissing(
   missing: readonly PrismaTableName[],
-  markerLocation: string,
+  signatureLocation: string,
 ): CliStructuredError {
   return new CliStructuredError(
     'MIGRATION.PRISMA_TABLES_MISSING',
@@ -51,7 +51,7 @@ export function errorPrismaTablesMissing(
     {
       why: PRISMA_TABLES_MISSING_WHY,
       fix: "Run `{bin} db sign`, `{bin} db migrate`, `{bin} db init` or `{bin} db update`, which bring Prisma's own tables up to date first, or call bringPrismaSpaceUpToDate on the control client before signing.",
-      meta: { markerLocation },
+      meta: { signatureLocation },
     },
   );
 }

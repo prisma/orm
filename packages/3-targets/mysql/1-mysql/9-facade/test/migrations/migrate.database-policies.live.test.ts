@@ -108,7 +108,7 @@ async function applyContract(
   if (planned.kind !== 'success') throw new Error(JSON.stringify(planned.conflicts));
   const migrationEdges = [
     buildFabricatedMigrationEdge({
-      currentMarkerStorageHash: undefined,
+      currentSignatureStorageHash: undefined,
       destinationStorageHash: destination.storageHash,
       operationCount: planned.plan.operations.length,
     }),
@@ -144,7 +144,7 @@ function selfEdgePlan(
 }
 
 async function recordedPolicies(family: SqlControlFamilyInstance, driver: MysqlControlDriver) {
-  return (await family.readMarker({ driver, space: 'app' }))?.meta['policies'];
+  return (await family.readSignature({ driver, space: 'app' }))?.meta['policies'];
 }
 
 async function ledgerLength(family: SqlControlFamilyInstance, driver: MysqlControlDriver) {
@@ -163,7 +163,7 @@ describe('MySQL database policies', { timeout: timeouts.databaseOperation }, () 
           migrationEdges: [],
         });
 
-        const marker = await family.readMarker({ driver, space: 'app' });
+        const marker = await family.readSignature({ driver, space: 'app' });
         expect({
           recorded,
           later: later.ok,
@@ -236,7 +236,7 @@ describe('MySQL database policies', { timeout: timeouts.databaseOperation }, () 
           }),
           migrationEdges: [
             buildFabricatedMigrationEdge({
-              currentMarkerStorageHash: destination.storageHash,
+              currentSignatureStorageHash: destination.storageHash,
               destinationStorageHash: destination.storageHash,
               operationCount: 0,
             }),
@@ -299,7 +299,7 @@ describe('MySQL database policies', { timeout: timeouts.databaseOperation }, () 
           policies: await recordedPolicies(family, driver),
         }).toMatchObject({
           failure: {
-            code: 'MIGRATION.MARKER_CAS_FAILURE',
+            code: 'MIGRATION.SIGNATURE_CAS_FAILURE',
             meta: {
               reason: 'databasePolicies',
               databaseUnchanged: true,

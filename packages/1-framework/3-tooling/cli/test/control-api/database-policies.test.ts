@@ -26,7 +26,7 @@ function check(args: {
   readonly permitPolicyChange: boolean;
   readonly overrideChangePolicy?: boolean;
   readonly graph?: MigrationGraph;
-  readonly markerHash?: string;
+  readonly signatureHash?: string;
 }) {
   const ref =
     args.ref ??
@@ -41,7 +41,7 @@ function check(args: {
       refs: ref === undefined ? {} : { [ref.name]: ref },
       emittedHash: TARGET,
     },
-    markers: new Map([['app', { storageHash: args.markerHash ?? ORIGIN, invariants: [] }]]),
+    markers: new Map([['app', { storageHash: args.signatureHash ?? ORIGIN, invariants: [] }]]),
     inForce: args.inForce,
     ref,
     permitPolicyChange: args.permitPolicyChange,
@@ -84,7 +84,7 @@ describe('checkRunPolicies', () => {
             inForce: MIGRATE_ONLY,
             permitPolicyChange: false,
             graph: LEADS_TO_TARGET,
-            markerHash: TARGET,
+            signatureHash: TARGET,
           }),
         ),
       ).toBe(
@@ -116,7 +116,7 @@ describe('checkRunPolicies', () => {
         inForce: MIGRATE_ONLY,
         permitPolicyChange: true,
         graph: LEADS_TO_TARGET,
-        markerHash: TARGET,
+        signatureHash: TARGET,
         ref: { name: 'production', hash: TARGET, invariants: ['seeded', 'indexed'] },
       }),
     );
@@ -134,7 +134,7 @@ describe('checkRunPolicies', () => {
         inForce: MIGRATE_ONLY,
         permitPolicyChange: false,
         graph: LEADS_TO_TARGET,
-        markerHash: ORIGIN,
+        signatureHash: ORIGIN,
         ref: { name: 'staging', hash: ORIGIN, invariants: ['seeded'] },
       }),
     );
@@ -151,7 +151,7 @@ describe('checkRunPolicies', () => {
         inForce: MIGRATE_ONLY,
         permitPolicyChange: false,
         graph: buildGraph([]),
-        markerHash: ORIGIN,
+        signatureHash: ORIGIN,
         ref: { name: 'staging', hash: ORIGIN, invariants: ['seeded'] },
       }),
     );
@@ -171,7 +171,7 @@ describe('checkRunPolicies', () => {
           inForce: MIGRATE_ONLY,
           permitPolicyChange: false,
           graph: buildGraph([...LEADS_TO_TARGET.migrationByHash.values(), seeds]),
-          markerHash: TARGET,
+          signatureHash: TARGET,
           ref: { name: 'production', hash: TARGET, invariants: ['seeded'] },
         }),
       ),

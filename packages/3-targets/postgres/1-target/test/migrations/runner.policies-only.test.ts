@@ -47,8 +47,8 @@ const destination = {
 function familyAtDestination() {
   const writes: string[] = [];
   const family = {
-    markerLocation: 'prisma.signatures',
-    readMarker: async () => ({
+    signatureLocation: 'prisma.signatures',
+    readSignature: async () => ({
       ...destination,
       contractJson: null,
       canonicalVersion: null,
@@ -59,11 +59,11 @@ function familyAtDestination() {
     }),
     introspect: async () => ({}),
     verifySchema: () => ({ ok: true }),
-    initMarker: async () => {
-      writes.push('initMarker');
+    initSignature: async () => {
+      writes.push('initSignature');
     },
-    updateMarker: async () => {
-      writes.push('updateMarker');
+    updateSignature: async () => {
+      writes.push('updateSignature');
       return true;
     },
     writeLedgerEntry: async () => {

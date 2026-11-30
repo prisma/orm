@@ -1,4 +1,4 @@
-import type { ContractMarkerRecord } from '@internal/contract/types';
+import type { ContractSignatureRecord } from '@internal/contract/types';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
   ACCESS_FORBIDDEN,
@@ -10,10 +10,10 @@ import {
   DROP_COLUMN,
   forbidding,
   LATER_MIGRATION,
-  markerAt,
   migrate,
   production,
   removeProjectDirs,
+  signatureAt,
 } from './migrate-data-protection.fixtures';
 
 const KEEP_DATA =
@@ -101,7 +101,7 @@ describe('executeMigrate, data protection', () => {
   });
 
   it.each([
-    { level: 'data-loss-with-consent', markers: new Map<string, ContractMarkerRecord>() },
+    { level: 'data-loss-with-consent', markers: new Map<string, ContractSignatureRecord>() },
     {
       level: 'data-loss-permitted',
       markers: forbidding({ dataProtection: { dataLoss: 'data-loss-permitted' } }),
@@ -150,7 +150,7 @@ describe('executeMigrate, data protection', () => {
   it('records the policies of a run with nothing pending, since it has no operation to refuse', async () => {
     const { result, runnerCalls } = await migrate({
       appOps: [DROP_COLUMN],
-      markers: new Map([['app', markerAt(APP_HEAD)]]),
+      markers: new Map([['app', signatureAt(APP_HEAD)]]),
       ref: production(DATA_LOSS_FORBIDDEN),
       permitPolicyChange: true,
     });

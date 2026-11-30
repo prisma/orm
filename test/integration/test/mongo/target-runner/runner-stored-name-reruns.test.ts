@@ -19,7 +19,7 @@ function labels(planned: {
 describe('a db update that stopped part way, run again', {
   timeout: timeouts.spinUpMongoMemoryServer,
 }, () => {
-  const { db, planAndRun, documents, initMarker, runOperations } =
+  const { db, planAndRun, documents, initSignature, runOperations } =
     useStatementsDatabase('stored_name_reruns');
 
   it('finishes a collection and field rename that a document holding both keys stopped after renameCollection', async () => {
@@ -44,7 +44,7 @@ describe('a db update that stopped part way, run again', {
     await db()
       .collection('app_users')
       .updateMany({}, { $unset: { email_address: '' } });
-    const second = await planAndRun(ORIGIN, to, [], [], { initMarker: false });
+    const second = await planAndRun(ORIGIN, to, [], [], { initSignature: false });
     expect({
       labels: labels(second.planned),
       ok: second.result.ok,
@@ -146,7 +146,7 @@ describe('a db update that stopped part way, run again', {
     });
     await db().collection('users').insertOne({ email: 'a@example.com' });
     await db().collection('accounts').insertOne({ name: 'Acme', title: 'stale' });
-    await initMarker(from);
+    await initSignature(from);
     const planned = new MongoMigrationPlanner().plan({
       contract: to,
       schema: await introspectSchema(db()),

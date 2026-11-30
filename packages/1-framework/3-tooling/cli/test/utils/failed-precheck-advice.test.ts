@@ -9,8 +9,8 @@ const runnerFailed = {
   why: undefined,
 } as const;
 
-function failedPrecheck(description: string, planStartsFromMarker: boolean) {
-  return { operationId: 'index.Item.Item_state_idx', description, planStartsFromMarker };
+function failedPrecheck(description: string, planStartsFromSignature: boolean) {
+  return { operationId: 'index.Item.Item_state_idx', description, planStartsFromSignature };
 }
 
 describe('the advice for a check that fails before an operation runs', () => {

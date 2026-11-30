@@ -4,14 +4,14 @@ import {
   createControlStack,
   type DatabasePolicyDifference,
 } from '@internal/framework-components/control';
-import { contractHashAtMarker } from '@internal/migration-tools/aggregate';
+import { contractHashAtSignature } from '@internal/migration-tools/aggregate';
 import { EMPTY_CONTRACT_HASH } from '@internal/migration-tools/constants';
 import {
   contractSnapshotDir,
   hasContractSnapshot,
 } from '@internal/migration-tools/contract-snapshot-store';
 import { errorInvalidRefName } from '@internal/migration-tools/errors';
-import { isLiveMarkerRef } from '@internal/migration-tools/ref-resolution';
+import { isLiveSignatureRef } from '@internal/migration-tools/ref-resolution';
 import { advanceRef, type RefEntry, validateRefName } from '@internal/migration-tools/refs';
 import { blindCast, castAs } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
@@ -107,7 +107,7 @@ interface MigrateDocument {
   readonly ok: boolean;
   readonly migrationsApplied: number;
   readonly migrationsTotal: number;
-  readonly markerHash: string;
+  readonly signatureHash: string;
   readonly applied: readonly {
     readonly spaceId: string;
     readonly dirName: string;
@@ -393,8 +393,13 @@ function resolveRequestedTarget(
   return ok({ entry: context.refs[refName], refName });
 }
 
-function liveMarkerTarget(appMarker: { readonly storageHash: string } | null): RequestedTarget {
-  return { entry: { hash: contractHashAtMarker(appMarker), invariants: [] }, refName: undefined };
+function liveSignatureTarget(
+  appSignature: { readonly storageHash: string } | null,
+): RequestedTarget {
+  return {
+    entry: { hash: contractHashAtSignature(appSignature), invariants: [] },
+    refName: undefined,
+  };
 }
 
 export function createMigrateCommand(
@@ -500,7 +505,7 @@ export function createMigrateCommand(
               runList: migrateShowRunListRows(plan.migrations, rendering, paint),
               migrationsDir: migrationsRelative,
               database:
-                plan.databaseMarkerHashBySpace !== undefined && typeof dbConnection === 'string'
+                plan.databaseSignatureHashBySpace !== undefined && typeof dbConnection === 'string'
                   ? maskConnectionUrl(dbConnection)
                   : undefined,
               from: args.flags.from,
@@ -510,7 +515,7 @@ export function createMigrateCommand(
         );
       }
 
-      const liveTarget = isLiveMarkerRef(args.flags.to);
+      const liveTarget = isLiveSignatureRef(args.flags.to);
       const startedAt = Date.now();
       const prepared = await prepareMigrationRun({
         config: ctx.config,
@@ -598,11 +603,11 @@ export function createMigrateCommand(
         const prismaSpace = await client.bringPrismaSpaceUpToDate();
         if (prismaSpace?.outcome === 'applied') reportPrismaSpaceApplied(ctx.report);
         const appGraph = aggregate.app.graph();
-        const markers = await client.readAllMarkers();
-        const appMarker = markers.get(aggregate.app.spaceId) ?? null;
+        const markers = await client.readAllSignatures();
+        const appSignature = markers.get(aggregate.app.spaceId) ?? null;
 
         const target: RequestedTarget =
-          offlineTarget === undefined ? liveMarkerTarget(appMarker) : offlineTarget.value;
+          offlineTarget === undefined ? liveSignatureTarget(appSignature) : offlineTarget.value;
 
         const refEntry = target.entry;
         const permitPolicyChange = args.flags.permitPolicyChange === true;
@@ -631,7 +636,7 @@ export function createMigrateCommand(
         if (refEntry !== undefined && refEntry.invariants.length > 0) {
           const invariantRefusal = refuseUnknownInvariants({
             graph: appGraph,
-            markerInvariants: appMarker?.invariants ?? [],
+            signatureInvariants: appSignature?.invariants ?? [],
             refInvariants: refEntry.invariants,
             ...ifDefined('refName', target.refName),
           });
@@ -751,7 +756,7 @@ export function createMigrateCommand(
         let advancedRef: { name: string; hash: string } | null = null;
         const invocation = cliInvocation(ctx, args.flags.db);
         if (advancement !== null) {
-          const ref = { name: advancement.name, hash: value.markerHash };
+          const ref = { name: advancement.name, hash: value.signatureHash };
           const written = await writeAdvancedRef(
             {
               refsDir,
@@ -795,7 +800,7 @@ export function createMigrateCommand(
           ok: true,
           migrationsApplied: value.migrationsApplied,
           migrationsTotal: value.applied.length,
-          markerHash: value.markerHash,
+          signatureHash: value.signatureHash,
           applied: value.applied,
           summary: value.summary,
           perSpace: value.perSpace,

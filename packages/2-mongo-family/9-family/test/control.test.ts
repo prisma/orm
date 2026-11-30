@@ -64,10 +64,10 @@ describe('createMongoFamilyInstance', () => {
       createControlStack({
         family: mongoFamilyDescriptor,
         target: stubMongoTargetDescriptor,
-        adapter: stubAdapterDescriptor({ markerLocation: 'stub_markers' }),
+        adapter: stubAdapterDescriptor({ signatureLocation: 'stub_markers' }),
       }),
     );
-    expect(instance.markerLocation).toBe('stub_markers');
+    expect(instance.signatureLocation).toBe('stub_markers');
   });
 
   it('names the config location its control adapter names', () => {
@@ -138,16 +138,18 @@ describe('createMongoFamilyInstance', () => {
     expect(hasSchemaView(instance)).toBe(true);
   });
 
-  it('readMarker() with a non-mongo driver raises CONTRACT.TARGET_MISMATCH', async () => {
+  it('readSignature() with a non-mongo driver raises CONTRACT.TARGET_MISMATCH', async () => {
     const stack = createControlStack({
       family: mongoFamilyDescriptor,
       target: stubMongoTargetDescriptor,
       adapter: stubAdapterDescriptor({}),
     });
     const instance = createMongoFamilyInstance(stack);
-    const driver = { targetId: 'postgres' } as Parameters<typeof instance.readMarker>[0]['driver'];
+    const driver = { targetId: 'postgres' } as Parameters<
+      typeof instance.readSignature
+    >[0]['driver'];
     try {
-      await instance.readMarker({ driver, space: 'app' });
+      await instance.readSignature({ driver, space: 'app' });
       expect.fail('expected throw');
     } catch (e) {
       expect(isStructuredError(e)).toBe(true);
@@ -163,8 +165,8 @@ describe('createMongoFamilyInstance', () => {
       { storageHash: 'moved', profileHash: 'moved-profile' },
     ];
     const adapter = {
-      readMarker: async () => reads.shift() ?? null,
-      updateMarker: async () => false,
+      readSignature: async () => reads.shift() ?? null,
+      updateSignature: async () => false,
     } as unknown as MongoControlAdapter<'mongo'>;
     const stack = createControlStack({
       family: mongoFamilyDescriptor,
@@ -204,12 +206,12 @@ describe('createMongoFamilyInstance', () => {
   it('signSpaces() writes the marker of each space it is given', async () => {
     const writes: string[] = [];
     const adapter = {
-      readMarker: async (_driver: unknown, space: string) =>
+      readSignature: async (_driver: unknown, space: string) =>
         space === 'app' ? null : { storageHash: 'old', profileHash: 'old' },
-      initMarker: async (_driver: unknown, space: string) => {
+      initSignature: async (_driver: unknown, space: string) => {
         writes.push(`init ${space}`);
       },
-      updateMarker: async (_driver: unknown, space: string) => {
+      updateSignature: async (_driver: unknown, space: string) => {
         writes.push(`update ${space}`);
         return true;
       },
@@ -251,11 +253,11 @@ describe('createMongoFamilyInstance', () => {
   it('signSpaces() leaves a marker that changed after verification as it was', async () => {
     const writes: string[] = [];
     const adapter = {
-      readMarker: async () => ({ storageHash: 'moved', profileHash: 'moved-profile' }),
-      initMarker: async (_driver: unknown, space: string) => {
+      readSignature: async () => ({ storageHash: 'moved', profileHash: 'moved-profile' }),
+      initSignature: async (_driver: unknown, space: string) => {
         writes.push(`init ${space}`);
       },
-      updateMarker: async (_driver: unknown, space: string) => {
+      updateSignature: async (_driver: unknown, space: string) => {
         writes.push(`update ${space}`);
         return true;
       },
@@ -301,12 +303,12 @@ describe('createMongoFamilyInstance', () => {
       let policies: unknown = recorded;
       let changed = false;
       const adapter = {
-        readMarker: async () => ({ ...expected, meta: { policies } }),
+        readSignature: async () => ({ ...expected, meta: { policies } }),
         readDatabaseConfig: async () => ({ policies }),
-        initMarker: async (...args: unknown[]) => {
+        initSignature: async (...args: unknown[]) => {
           writes.push(['init', ...args.slice(1)]);
         },
-        updateMarker: async (...args: unknown[]) => {
+        updateSignature: async (...args: unknown[]) => {
           writes.push(['update', ...args.slice(1)]);
           if (options.policiesAfterCheck !== undefined && !changed) {
             policies = options.policiesAfterCheck;

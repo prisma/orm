@@ -130,7 +130,7 @@ describe('SqliteMigrationRunner database policies', { timeout: timeouts.database
   }
 
   async function recordedPolicies(): Promise<unknown> {
-    return (await familyInstance.readMarker({ driver, space: APP_SPACE_ID }))?.meta['policies'];
+    return (await familyInstance.readSignature({ driver, space: APP_SPACE_ID }))?.meta['policies'];
   }
 
   async function ledgerLength(): Promise<number> {
@@ -149,7 +149,7 @@ describe('SqliteMigrationRunner database policies', { timeout: timeouts.database
     const result = await run([{ plan: selfEdgePlan(['inv-a']), migrationEdges: [] }]);
 
     result.assertOk();
-    const marker = await familyInstance.readMarker({ driver, space: APP_SPACE_ID });
+    const marker = await familyInstance.readSignature({ driver, space: APP_SPACE_ID });
     expect({ invariants: marker?.invariants, policies: marker?.meta['policies'] }).toEqual({
       invariants: ['inv-a'],
       policies: MIGRATE_ONLY,
@@ -254,7 +254,7 @@ describe('SqliteMigrationRunner database policies', { timeout: timeouts.database
     );
 
     expect(result.assertNotOk()).toMatchObject({
-      code: 'MIGRATION.MARKER_CAS_FAILURE',
+      code: 'MIGRATION.SIGNATURE_CAS_FAILURE',
       why: "The database's policies changed after this run checked them: change moved from migrate, reconcile to migrate; dataProtection.dataLoss moved from data-loss-with-consent to data-loss-forbidden; dataProtection.accessWidening moved from access-widening-with-consent to access-widening-forbidden. Run the command again to check them anew. The failed apply changed nothing.",
       meta: {
         reason: 'databasePolicies',
@@ -262,7 +262,7 @@ describe('SqliteMigrationRunner database policies', { timeout: timeouts.database
         foundDatabasePolicies: MIGRATE_ONLY,
       },
     });
-    const marker = await familyInstance.readMarker({ driver, space: APP_SPACE_ID });
+    const marker = await familyInstance.readSignature({ driver, space: APP_SPACE_ID });
     expect({
       started,
       invariants: marker?.invariants,
@@ -306,13 +306,13 @@ describe('SqliteMigrationRunner database policies', { timeout: timeouts.database
     );
 
     result.assertOk();
-    const extensionMarker = await familyInstance.readMarker({
+    const extensionSignature = await familyInstance.readSignature({
       driver,
       space: LEDGER_TEST_SPACE_ID,
     });
     expect({
       app: await recordedPolicies(),
-      extension: extensionMarker?.meta['policies'],
+      extension: extensionSignature?.meta['policies'],
     }).toEqual({ app: RECONCILE_ONLY, extension: MIGRATE_ONLY });
   });
 });

@@ -313,7 +313,7 @@ describe('Config Errors', () => {
   it('errorFamilyReadMarkerSqlRequired creates correct error', () => {
     const error = errorFamilyReadMarkerSqlRequired();
     expect(error.code).toBe('CONFIG.FAMILY_READ_MARKER_REQUIRED');
-    expect(error.message).toBe('Family readMarker() is required');
+    expect(error.message).toBe('Family readSignature() is required');
   });
 
   it('errorFamilyReadMarkerSqlRequired with custom why', () => {

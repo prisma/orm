@@ -109,7 +109,7 @@ describe('SqlControlFamilyInstance OperationPreviewCapable', () => {
         kind: 'adapter',
         types: {},
         // biome-ignore lint/suspicious/noExplicitAny: minimal stub for capability test
-        create: () => ({ introspect: () => ({}), readMarker: () => null }) as any,
+        create: () => ({ introspect: () => ({}), readSignature: () => null }) as any,
       },
       extensions: [],
       codecTypeImports: [],

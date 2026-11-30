@@ -34,9 +34,9 @@ import postgresServerless from '../src/runtime/postgres-serverless';
 
 const fixtureContract = contractFromJson<Contract>(fixtureContractJson);
 const url = 'postgres://localhost:5432/db';
-const markerMissing = expect.objectContaining({
-  code: 'CONTRACT.MARKER_MISSING',
-  scope: 'marker-verification',
+const signatureMissing = expect.objectContaining({
+  code: 'CONTRACT.SIGNATURE_MISSING',
+  scope: 'signature-verification',
 });
 
 function spyLog() {
@@ -48,13 +48,13 @@ beforeEach(() => {
 });
 
 describe('postgres log option', () => {
-  it('receives the marker-verification warning when the database has no marker', async () => {
+  it('receives the signature-verification warning when the database has no marker', async () => {
     const log = spyLog();
     const db = postgres({ contract: fixtureContract, url, log });
 
     await db.orm.public.User.first();
 
-    expect(log.warn).toHaveBeenCalledWith(markerMissing);
+    expect(log.warn).toHaveBeenCalledWith(signatureMissing);
     await db.close();
   });
 
@@ -82,7 +82,7 @@ describe('postgres log option', () => {
 });
 
 describe('postgresServerless log option', () => {
-  it('receives the marker-verification warning when the database has no marker', async () => {
+  it('receives the signature-verification warning when the database has no marker', async () => {
     const log = spyLog();
     const db = await postgresServerless({ contract: fixtureContract, log }).connect({
       url,
@@ -90,7 +90,7 @@ describe('postgresServerless log option', () => {
 
     await db.orm.public.User.first();
 
-    expect(log.warn).toHaveBeenCalledWith(markerMissing);
+    expect(log.warn).toHaveBeenCalledWith(signatureMissing);
     await db.close();
   });
 

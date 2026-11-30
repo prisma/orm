@@ -81,7 +81,7 @@
     "./full-text": "./dist/full-text.mjs",
     "./full-text-index-authoring": "./dist/full-text-index-authoring.mjs",
     "./issue-planner": "./dist/issue-planner.mjs",
-    "./marker-lock": "./dist/marker-lock.mjs",
+    "./signature-lock": "./dist/signature-lock.mjs",
     "./migration": "./dist/migration.mjs",
     "./native-type-normalizer": "./dist/native-type-normalizer.mjs",
     "./op-factory-call": "./dist/op-factory-call.mjs",

@@ -22,7 +22,7 @@ _prisma_migrations
 
 ### The marker
 
-A singleton document (`_id: "marker"`) that records the storage hash and profile hash of the contract the database currently satisfies. This is the Mongo implementation of the marker described in [ADR 021 (Contract Marker Storage)](ADR%20021%20-%20Contract%20Marker%20Storage.md), mapping directly to the framework's `ContractMarkerRecord` interface.
+A singleton document (`_id: "marker"`) that records the storage hash and profile hash of the contract the database currently satisfies. This is the Mongo implementation of the marker described in [ADR 021 (Contract Marker Storage)](ADR%20021%20-%20Contract%20Marker%20Storage.md), mapping directly to the framework's `ContractSignatureRecord` interface.
 
 The runner performs three operations on the marker:
 

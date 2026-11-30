@@ -15,7 +15,7 @@ import {
   type WithPolicyProject,
 } from './utils/database-policies-enforcement';
 import {
-  appMarker,
+  appSignature,
   errorOf,
   MIGRATE_ONLY_DECLARED,
   planTo,
@@ -82,7 +82,7 @@ withTempDir(({ createTempDir }) => {
         code: 'MIGRATION.EXECUTION_FAILED',
         meta: { failingSpace: 'app' },
       });
-      const afterFailure = await appMarker(project);
+      const afterFailure = await appSignature(project);
       const [usersCollection] = await client.db(name).listCollections({ name: 'users' }).toArray();
       await users.deleteOne({ email: 'a@x.io' });
       const retried = await runMigrate(project.ctx, deploy);
@@ -102,7 +102,7 @@ withTempDir(({ createTempDir }) => {
         nameInValidator: true,
         retried: 0,
       });
-      const marker = await appMarker(project);
+      const marker = await appSignature(project);
       expect({ storageHash: marker?.storageHash, meta: marker?.meta }).toEqual({
         storageHash: unique,
         meta: {

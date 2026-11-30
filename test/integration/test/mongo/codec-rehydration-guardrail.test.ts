@@ -272,7 +272,7 @@ describe('codec-rehydration guardrail', { timeout: timeouts.spinUpMongoMemorySer
       expect(result.ok).toBe(true);
       if (!result.ok) throw new Error('unreachable');
 
-      const markers = await controlAdapter.readAllMarkers(new MongoControlDriver(db, client));
+      const markers = await controlAdapter.readAllSignatures(new MongoControlDriver(db, client));
       expect(markers.size).toBe(2);
       expect(markers.get(APP_SPACE_ID)?.storageHash).toBe(app.storage.storageHash);
       expect(markers.get(EXT_SPACE)?.storageHash).toBe(ext.storage.storageHash);

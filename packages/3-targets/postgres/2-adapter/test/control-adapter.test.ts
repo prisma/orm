@@ -63,7 +63,7 @@ describe('PostgresControlAdapter', () => {
       createPostgresBuiltinCodecLookup(),
       createPostgresBuiltinDataTypeLookup(),
     );
-    expect(adapter.markerLocation).toBe('prisma.signatures');
+    expect(adapter.signatureLocation).toBe('prisma.signatures');
   });
 
   describe('introspect', () => {
@@ -1980,7 +1980,7 @@ describe('PostgresControlAdapter', () => {
     });
   });
 
-  describe('readMarker', () => {
+  describe('readSignature', () => {
     const validSignatureRow = {
       core_hash: 'abc',
       profile_hash: 'def',
@@ -1996,7 +1996,7 @@ describe('PostgresControlAdapter', () => {
       const driver = createMockDriver([
         { match: includes('"information_schema"."tables"'), rows: [] },
       ]);
-      await expect(adapter.readMarker(driver, 'app')).resolves.toBeNull();
+      await expect(adapter.readSignature(driver, 'app')).resolves.toBeNull();
     });
 
     it('returns null when marker table exists but row is absent', async () => {
@@ -2011,7 +2011,7 @@ describe('PostgresControlAdapter', () => {
         },
         { match: includes('"prisma"."signatures"'), rows: [] },
       ]);
-      await expect(adapter.readMarker(driver, 'app')).resolves.toBeNull();
+      await expect(adapter.readSignature(driver, 'app')).resolves.toBeNull();
     });
 
     it('rejects native array invariants with a structured marker error', async () => {
@@ -2030,11 +2030,11 @@ describe('PostgresControlAdapter', () => {
         },
       ]);
 
-      await expect(adapter.readMarker(driver, 'app')).rejects.toSatisfy((err: unknown) => {
+      await expect(adapter.readSignature(driver, 'app')).rejects.toSatisfy((err: unknown) => {
         expect(CliStructuredError.is(err)).toBe(true);
         const structured = err as CliStructuredError & { readonly cause?: unknown };
         const envelope = structured.toEnvelope();
-        expect(envelope.code).toBe('CONTRACT.MARKER_ROW_CORRUPT');
+        expect(envelope.code).toBe('CONTRACT.SIGNATURE_ROW_CORRUPT');
         expect(envelope.why).toContain('Invalid contract marker row');
         expect(envelope.why).toContain('expected raw text for a Postgres array');
         expect(structured.cause).toBeInstanceOf(TypeError);
@@ -2061,7 +2061,7 @@ describe('PostgresControlAdapter', () => {
         },
       ]);
 
-      await expect(adapter.readMarker(driver, 'app')).resolves.toEqual({
+      await expect(adapter.readSignature(driver, 'app')).resolves.toEqual({
         storageHash: 'abc',
         profileHash: 'def',
         contractJson: null,
@@ -2089,12 +2089,12 @@ describe('PostgresControlAdapter', () => {
         },
       ]);
 
-      await expect(adapter.readMarker(driver, 'app')).rejects.toSatisfy((err: unknown) => {
+      await expect(adapter.readSignature(driver, 'app')).rejects.toSatisfy((err: unknown) => {
         expect(CliStructuredError.is(err)).toBe(true);
         const structured = err as CliStructuredError & { readonly cause?: unknown };
         const envelope = structured.toEnvelope();
         expect(envelope).toMatchObject({
-          code: 'CONTRACT.MARKER_ROW_CORRUPT',
+          code: 'CONTRACT.SIGNATURE_ROW_CORRUPT',
           why: expect.stringContaining('Invalid contract marker row'),
           meta: { space: 'app' },
         });
@@ -2108,7 +2108,7 @@ describe('PostgresControlAdapter', () => {
       });
     });
 
-    it('throws CONTRACT.MARKER_READ_FAILED when marker read query fails', async () => {
+    it('throws CONTRACT.SIGNATURE_READ_FAILED when marker read query fails', async () => {
       const adapter = createTestPostgresControlAdapter(
         createPostgresBuiltinCodecLookup(),
         createPostgresBuiltinDataTypeLookup(),
@@ -2125,16 +2125,16 @@ describe('PostgresControlAdapter', () => {
         close: async () => {},
       };
 
-      await expect(adapter.readMarker(driver, 'app')).rejects.toSatisfy((err: unknown) => {
+      await expect(adapter.readSignature(driver, 'app')).rejects.toSatisfy((err: unknown) => {
         expect((err as unknown as CliStructuredError).toEnvelope().code).toBe(
-          'CONTRACT.MARKER_READ_FAILED',
+          'CONTRACT.SIGNATURE_READ_FAILED',
         );
         return true;
       });
     });
   });
 
-  describe('readAllMarkers', () => {
+  describe('readAllSignatures', () => {
     it('decodes invariants array text before marker validation', async () => {
       const adapter = createTestPostgresControlAdapter(
         createPostgresBuiltinCodecLookup(),
@@ -2156,11 +2156,11 @@ describe('PostgresControlAdapter', () => {
         },
       ]);
 
-      const result = await adapter.readAllMarkers(driver);
+      const result = await adapter.readAllSignatures(driver);
       expect(result.get('app')?.invariants).toEqual(['inv-a', 'inv-b']);
     });
 
-    it('throws CONTRACT.MARKER_ROW_CORRUPT on first corrupt row', async () => {
+    it('throws CONTRACT.SIGNATURE_ROW_CORRUPT on first corrupt row', async () => {
       const adapter = createTestPostgresControlAdapter(
         createPostgresBuiltinCodecLookup(),
         createPostgresBuiltinDataTypeLookup(),
@@ -2181,10 +2181,10 @@ describe('PostgresControlAdapter', () => {
         },
       ]);
 
-      await expect(adapter.readAllMarkers(driver)).rejects.toSatisfy((err: unknown) => {
+      await expect(adapter.readAllSignatures(driver)).rejects.toSatisfy((err: unknown) => {
         expect(CliStructuredError.is(err)).toBe(true);
         expect((err as unknown as CliStructuredError).toEnvelope().code).toBe(
-          'CONTRACT.MARKER_ROW_CORRUPT',
+          'CONTRACT.SIGNATURE_ROW_CORRUPT',
         );
         return true;
       });
@@ -2232,7 +2232,7 @@ describe('PostgresControlAdapter', () => {
     it("read the application space's signature without reading or carrying the policies", async () => {
       const { driver, statements } = driverReturning([signatureRow('app')]);
 
-      const record = await adapter.readMarker(driver, 'app');
+      const record = await adapter.readSignature(driver, 'app');
 
       expect({ meta: record?.meta, statements }).toEqual({
         meta: {},
@@ -2243,7 +2243,7 @@ describe('PostgresControlAdapter', () => {
     it('read every signature without reading or carrying the policies', async () => {
       const { driver, statements } = driverReturning([signatureRow('app'), signatureRow('ext')]);
 
-      const markers = await adapter.readAllMarkers(driver);
+      const markers = await adapter.readAllSignatures(driver);
 
       expect({
         app: markers.get('app')?.meta,
@@ -2444,9 +2444,9 @@ describe('PostgresControlAdapter', () => {
         createPostgresBuiltinDataTypeLookup(),
       );
 
-      const own = await adapter.readMarker(driver, '_prisma');
+      const own = await adapter.readSignature(driver, '_prisma');
       const ownStatements = statements.splice(0);
-      const all = await adapter.readAllMarkers(driver);
+      const all = await adapter.readAllSignatures(driver);
       const allStatements = statements.splice(0);
 
       expect({

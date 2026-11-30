@@ -123,7 +123,7 @@ describe('SqliteControlAdapter marker lock', () => {
       await signer.query('CREATE TABLE t (x integer)');
 
       await adapter.withTransaction(signer, async () => {
-        await adapter.lockMarker(signer);
+        await adapter.lockSignature(signer);
         expect(() => runner.exec('BEGIN EXCLUSIVE')).toThrow(/database is locked/);
       });
     } finally {
@@ -136,7 +136,7 @@ describe('SqliteControlAdapter marker lock', () => {
   it('issues no statement of its own, because the transaction already holds the lock', async () => {
     const driver = createMemoryDriver();
 
-    await adapter.lockMarker(driver);
+    await adapter.lockSignature(driver);
 
     expect(driver.statements).toEqual([]);
   });

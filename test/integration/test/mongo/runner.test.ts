@@ -350,7 +350,7 @@ describe('mongoTargetDescriptor.execute (across spaces)', {
       if (!result.ok) throw new Error('unreachable');
       expect(result.value.perSpaceResults.map((r) => r.space)).toEqual([EXT_SPACE, APP_SPACE_ID]);
 
-      const markers = await controlAdapter.readAllMarkers(new MongoControlDriver(db, client));
+      const markers = await controlAdapter.readAllSignatures(new MongoControlDriver(db, client));
       expect(markers.size).toBe(2);
       expect(markers.get(APP_SPACE_ID)?.storageHash).toBe(appContract.storage.storageHash);
       expect(markers.get(EXT_SPACE)?.storageHash).toBe(extContract.storage.storageHash);
@@ -473,16 +473,16 @@ describe('mongoTargetDescriptor.execute (across spaces)', {
       });
       expect(failingResult.failure.message).not.toBe('');
 
-      const extMarkerAfterFail = await controlAdapter.readMarker(
+      const extSignatureAfterFail = await controlAdapter.readSignature(
         new MongoControlDriver(db, client),
         EXT_SPACE,
       );
-      expect(extMarkerAfterFail?.storageHash).toBe(extContract.storage.storageHash);
-      const appMarkerAfterFail = await controlAdapter.readMarker(
+      expect(extSignatureAfterFail?.storageHash).toBe(extContract.storage.storageHash);
+      const appSignatureAfterFail = await controlAdapter.readSignature(
         new MongoControlDriver(db, client),
         APP_SPACE_ID,
       );
-      expect(appMarkerAfterFail).toBeNull();
+      expect(appSignatureAfterFail).toBeNull();
 
       // Re-run with the corrected app plan (covers both
       // collections). ext is already at head — the runner's no-op
@@ -531,7 +531,7 @@ describe('mongoTargetDescriptor.execute (across spaces)', {
         APP_SPACE_ID,
       ]);
 
-      const markers = await controlAdapter.readAllMarkers(new MongoControlDriver(db, client));
+      const markers = await controlAdapter.readAllSignatures(new MongoControlDriver(db, client));
       expect(markers.size).toBe(2);
       expect(markers.get(APP_SPACE_ID)?.storageHash).toBe(appContractFull.storage.storageHash);
       expect(markers.get(EXT_SPACE)?.storageHash).toBe(extContract.storage.storageHash);

@@ -472,7 +472,7 @@ describe('LedgerEntryRecord.operationCount parity across targets', {
     const pgDest = pgContract.storage.storageHash;
     const pgSynthEdges = [
       buildFabricatedMigrationEdge({
-        currentMarkerStorageHash: null,
+        currentSignatureStorageHash: null,
         destinationStorageHash: pgDest,
         operationCount: 1,
       }),
@@ -521,7 +521,7 @@ describe('LedgerEntryRecord.operationCount parity across targets', {
     const sqliteDest = sqliteContract.storage.storageHash;
     const sqliteSynthEdges = [
       buildFabricatedMigrationEdge({
-        currentMarkerStorageHash: null,
+        currentSignatureStorageHash: null,
         destinationStorageHash: sqliteDest,
         operationCount: 1,
       }),
@@ -576,7 +576,7 @@ describe('LedgerEntryRecord.operationCount parity across targets', {
     };
     const mongoSynthEdges = [
       buildFabricatedMigrationEdge({
-        currentMarkerStorageHash: null,
+        currentSignatureStorageHash: null,
         destinationStorageHash: mongoDest,
         operationCount: mongoPlan.operations.length,
       }),

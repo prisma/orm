@@ -320,16 +320,16 @@ Verify that a database instance matches the emitted contract by checking the mar
 
 **Command:**
 ```bash
-prisma db verify [--db <url>] [--config <path>] [--marker-only | --schema-only] [--strict] [--json] [-v] [-q] [--color/--no-color]
+prisma db verify [--db <url>] [--config <path>] [--signature-only | --schema-only] [--strict] [--json] [-v] [-q] [--color/--no-color]
 ```
 
 Options:
 - `--db <url>`: Database connection string (optional; defaults to `config.db.connection` if set)
 - `--config <path>`: Optional. Path to `prisma.config.ts` (defaults to `./prisma.config.ts` if present)
-- `--marker-only`: Skip schema verification and only check the database marker
+- `--signature-only`: Skip schema verification and only check the database marker
 - `--schema-only`: Skip marker verification and only check whether the live schema satisfies the contract
 - `--strict`: When schema verification runs, schema elements not present in the contract are considered an error
-- `--marker-only` cannot be combined with `--schema-only` or `--strict` (exit code 2, `PN-CLI-4012`). `--schema-only --strict` is valid.
+- `--signature-only` cannot be combined with `--schema-only` or `--strict` (exit code 2, `PN-CLI-4012`). `--schema-only --strict` is valid.
 - `--json`: Output as JSON object
 - `-q, --quiet`: Quiet mode (errors only)
 - `-v, --verbose`: Verbose output (debug info, timings)
@@ -345,7 +345,7 @@ prisma db verify
 prisma db verify --db postgresql://user:pass@localhost/db
 
 # Marker-only verification when callers accept the trade-off
-prisma db verify --db postgresql://user:pass@localhost/db --marker-only
+prisma db verify --db postgresql://user:pass@localhost/db --signature-only
 
 # Schema-only verification without relying on marker state
 prisma db verify --db postgresql://user:pass@localhost/db --schema-only
@@ -402,7 +402,7 @@ export default defineConfig({
    - Compares storage hash: Returns `PN-RUN-3002` if `storageHash` doesn't match
    - Compares profile hash: Returns `PN-RUN-3002` if `profileHash` doesn't match (when present)
    - Checks codec coverage (optional): Compares contract column types against supported codec types and reports missing codecs
-5. **Verify Schema (default)**: Unless `--marker-only` is provided, calls `familyInstance.schemaVerify()` to catch schema mismatches such as missing tables or columns after manual DDL. By default this runs in tolerant mode; `--strict` treats schema elements not present in the contract as an error.
+5. **Verify Schema (default)**: Unless `--signature-only` is provided, calls `familyInstance.schemaVerify()` to catch schema mismatches such as missing tables or columns after manual DDL. By default this runs in tolerant mode; `--strict` treats schema elements not present in the contract as an error.
 6. **Schema-only mode**: `--schema-only` skips marker verification entirely and runs only `schemaVerify()`. This is useful for brownfield adoption and corrupt-marker diagnosis.
 
 **Output Format (TTY):**
@@ -418,11 +418,11 @@ Success:
 Marker-only success:
 ```text
 ✔ Database marker matches contract
-  verification: marker only (--marker-only)
+  verification: marker only (--signature-only)
   storageHash: abc123...
   profileHash: def456...
 
-⚠ Schema verification skipped because --marker-only was provided
+⚠ Schema verification skipped because --signature-only was provided
 ```
 
 Marker failure:
@@ -514,7 +514,7 @@ interface ControlFamilyInstance {
 
 Use `createControlStack()` from `@internal/framework-components/control` to create the stack with sensible defaults (`driver` defaults to `undefined`, `extensions` defaults to `[]`).
 
-The SQL family provides this via `@internal/family-sql/control`. The `verify()` method handles marker checks, full `db verify` follows it with `schemaVerify()`, `--marker-only` skips that schema step, and `--schema-only` runs `schemaVerify()` without marker checks.
+The SQL family provides this via `@internal/family-sql/control`. The `verify()` method handles marker checks, full `db verify` follows it with `schemaVerify()`, `--signature-only` skips that schema step, and `--schema-only` runs `schemaVerify()` without marker checks.
 
 ### `prisma db schema`
 
@@ -872,7 +872,7 @@ database  postgresql://localhost/app
 }
 ```
 
-Each space has `space`, `status` and `contract`. `status` is `created` (the space had no marker), `updated` (with `previous`, the hashes the marker held), `unchanged` (the marker already held the contract's hashes), `failed`, `conflict`, or `missing-invariants` (the space's head ref requires invariants its marker does not record, listed in `missingInvariants`; run `db migrate`). A failed space also carries `schema`, the schema verification result; `ok` is then `false` and `summary` names the failed and the signed spaces, for example `Database schema does not satisfy contract for space "app"; signed "pgvector"`. Each failed space also produces one diagnostic with `space` in its meta, under the verification result's code: `CONTRACT.SCHEMA_VERIFICATION_FAILED` for a SQL schema that does not match, or `CONTRACT.VERIFY_FAILED` when the result carries no dotted code. A space refused because the database does not provide what its contract requires, whether or not its schema also differs, makes `summary` say, for example, `The database does not provide what the contract requires for space "app"; signed nothing`, and produces one `CONTRACT.DATABASE_CAPABILITIES_NOT_PROVIDED` diagnostic whose summary is the refusal's text and which has no next actions. While any space is refused, no space in the run gets advice that would change the database, because `db update`, `db init` and `db migrate` refuse it: another space's drift has no next actions and its `why` says so, and a space whose marker lacks invariants gets no `db migrate`. A space in conflict carries `expected` and `found`, the marker hashes `db sign` read and the ones it found when it came to write; `summary` then says, for example, `Marker of space "app" changed while db sign ran; signed "pgvector"`, and the space produces one `MIGRATION.MARKER_CAS_FAILURE` diagnostic with `reason: 'storageHash'`, `space`, `expectedStorageHash`, `foundStorageHash` and `destinationStorageHash` in its meta.
+Each space has `space`, `status` and `contract`. `status` is `created` (the space had no marker), `updated` (with `previous`, the hashes the marker held), `unchanged` (the marker already held the contract's hashes), `failed`, `conflict`, or `missing-invariants` (the space's head ref requires invariants its marker does not record, listed in `missingInvariants`; run `db migrate`). A failed space also carries `schema`, the schema verification result; `ok` is then `false` and `summary` names the failed and the signed spaces, for example `Database schema does not satisfy contract for space "app"; signed "pgvector"`. Each failed space also produces one diagnostic with `space` in its meta, under the verification result's code: `CONTRACT.SCHEMA_VERIFICATION_FAILED` for a SQL schema that does not match, or `CONTRACT.VERIFY_FAILED` when the result carries no dotted code. A space refused because the database does not provide what its contract requires, whether or not its schema also differs, makes `summary` say, for example, `The database does not provide what the contract requires for space "app"; signed nothing`, and produces one `CONTRACT.DATABASE_CAPABILITIES_NOT_PROVIDED` diagnostic whose summary is the refusal's text and which has no next actions. While any space is refused, no space in the run gets advice that would change the database, because `db update`, `db init` and `db migrate` refuse it: another space's drift has no next actions and its `why` says so, and a space whose marker lacks invariants gets no `db migrate`. A space in conflict carries `expected` and `found`, the marker hashes `db sign` read and the ones it found when it came to write; `summary` then says, for example, `Marker of space "app" changed while db sign ran; signed "pgvector"`, and the space produces one `MIGRATION.SIGNATURE_CAS_FAILURE` diagnostic with `reason: 'storageHash'`, `space`, `expectedStorageHash`, `foundStorageHash` and `destinationStorageHash` in its meta.
 
 **Exit codes:**
 - `0`: every space signed or already signed
@@ -881,7 +881,7 @@ Each space has `space`, `status` and `contract`. `status` is `created` (the spac
 
 **Relationship to Other Commands:**
 - **`db verify`**: checks that the marker exists and matches the contract, then runs schema verification by default. `db sign` writes the marker that `db verify` checks.
-- **`migrate`**: refuses with `MIGRATION.MARKER_MISMATCH` when the marker names a hash the migration history does not contain, for example after an upgrade that changed every contract's storage hash. `db sign` brings the marker back in step when the database already satisfies the contract.
+- **`migrate`**: refuses with `MIGRATION.SIGNATURE_MISMATCH` when the marker names a hash the migration history does not contain, for example after an upgrade that changed every contract's storage hash. `db sign` brings the marker back in step when the database already satisfies the contract.
 
 **Idempotency:**
 Running `db sign` again changes nothing: every marker already holds its contract's hashes and each ref already points at it. It is safe to run in CI and deployment pipelines.
@@ -911,7 +911,7 @@ interface ControlFamilyInstance {
 }
 ```
 
-`signSpaces` writes the marker of each space it is given with its contract's hashes, if the marker still holds `expected`, and returns one `SpaceSignature` per space: `{ status, space, contract }`, where `status` is `created`, `updated` (with `previous`, the hashes the marker held) or `unchanged`, or `{ status: 'conflict', reason: 'storageHash', space, contract, expected, found }` for a space whose marker no longer holds `expected` when it is read or when it is written. Given `expectedDatabasePolicies`, the policies the command checked, it compares them with the application space's marker before it writes any marker; when they no longer hold it signs nothing further and returns `{ status: 'conflict', reason: 'databasePolicies', space, checked, comparison }` for the application space, and `db sign` then fails with `MIGRATION.MARKER_CAS_FAILURE`, naming each setting that moved. It does not verify; the command verifies every space first, and gives the spaces in the order `migrate` applies them, extension spaces first. The SQL family implements it through `SqlControlAdapter.withTransaction` and `SqlControlAdapter.lockMarker`, which takes the one lock the migration runner holds while it reads and writes markers, whatever the space. The Mongo family writes each marker on its own.
+`signSpaces` writes the marker of each space it is given with its contract's hashes, if the marker still holds `expected`, and returns one `SpaceSignature` per space: `{ status, space, contract }`, where `status` is `created`, `updated` (with `previous`, the hashes the marker held) or `unchanged`, or `{ status: 'conflict', reason: 'storageHash', space, contract, expected, found }` for a space whose marker no longer holds `expected` when it is read or when it is written. Given `expectedDatabasePolicies`, the policies the command checked, it compares them with the application space's marker before it writes any marker; when they no longer hold it signs nothing further and returns `{ status: 'conflict', reason: 'databasePolicies', space, checked, comparison }` for the application space, and `db sign` then fails with `MIGRATION.SIGNATURE_CAS_FAILURE`, naming each setting that moved. It does not verify; the command verifies every space first, and gives the spaces in the order `migrate` applies them, extension spaces first. The SQL family implements it through `SqlControlAdapter.withTransaction` and `SqlControlAdapter.lockSignature`, which takes the one lock the migration runner holds while it reads and writes markers, whatever the space. The Mongo family writes each marker on its own.
 
 ### `prisma db init`
 
@@ -1269,7 +1269,7 @@ prisma migration status [--db <url>] [--to <contract>] [--from <contract>] [--sp
 2. Resolves the origin (the database marker, or `--from`) and the target (the emitted contract, or `--to`)
 3. With a database connection, reads each space's marker and ledger to mark migrations applied or pending
 4. Draws each space's graph with `@db`, `@contract` and ref labels, and summarises what is pending
-5. Warns `MIGRATION.MARKER_NOT_IN_HISTORY` when a marker is not in its space's history (a graph node, or the head of a space with no migrations), and reports the `info` diagnostic `CONTRACT.MARKER_MISSING` when the database has no marker and the application space has migrations left that start from the empty contract: `db migrate` would apply them from the first one, so a database that is not empty is adopted first with `db sign <contract>`
+5. Warns `MIGRATION.SIGNATURE_NOT_IN_HISTORY` when a marker is not in its space's history (a graph node, or the head of a space with no migrations), and reports the `info` diagnostic `CONTRACT.SIGNATURE_MISSING` when the database has no marker and the application space has migrations left that start from the empty contract: `db migrate` would apply them from the first one, so a database that is not empty is adopted first with `db sign <contract>`
 
 ### `prisma db migrate`
 
@@ -1661,7 +1661,7 @@ try {
 | `connect(url)` | Establishes database connection |
 | `close()` | Closes connection (idempotent) |
 | `bringPrismaSpaceUpToDate()` | Applies the Prisma space, the contract space for what Prisma itself stores in the database that the target's control descriptor carries, as every command that changes a database does first, and throws when that fails. `dbInit` and `dbUpdate` in apply mode, `dbSign` and `migrate` do it themselves and return a failed migration of it, or a row nothing explains, as their own failure; a fault in the installed package itself, such as a migration whose hash does not match, is thrown, as an internal error is by every method. They call their `onPrismaSpaceApplied` option when they applied it; the commands print one line then. Does nothing on a target that carries no such space, or that has no migrations capability to apply one |
-| `readMarker()` | Reads contract marker from database (null if none) |
+| `readSignature()` | Reads contract marker from database (null if none) |
 | `verify(options)` | Verifies database marker matches contract |
 | `schemaVerify(options)` | Verifies database schema satisfies contract |
 | `dbSign(options)` | Verifies every contract space and writes the marker of each space that verified, as `db sign` does |
@@ -1674,7 +1674,7 @@ try {
 
 Operations return structured result types:
 
-- `readMarker()` → `ContractMarkerRecord | null`
+- `readSignature()` → `ContractSignatureRecord | null`
 - `verify()` → `VerifyDatabaseResult`
 - `schemaVerify()` → `VerifyDatabaseSchemaResult`
 - `dbSign()` → `ExecuteDbSignResult`, a `Result` whose success lists one `DbSignSpaceOutcome` per contract space

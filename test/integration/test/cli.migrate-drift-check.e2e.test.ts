@@ -62,7 +62,7 @@ interface MigrateErrorJson {
   readonly ok?: boolean;
   readonly code?: string;
   readonly meta?: {
-    readonly markerHash?: string;
+    readonly signatureHash?: string;
     readonly lastGraphHash?: string;
     readonly missingMigrations?: readonly string[];
     readonly fromHash?: string;
@@ -95,7 +95,7 @@ function removeAppMigrationBundles(ctx: JourneyContext): void {
 interface Incident {
   readonly initialHash: string;
   readonly deleted: string;
-  readonly markerHash: string;
+  readonly signatureHash: string;
   readonly targetHash: string;
 }
 
@@ -113,7 +113,7 @@ async function incidentDatabase(ctx: JourneyContext): Promise<Incident> {
   expect((await runContractEmit(ctx)).exitCode).toBe(0);
   expect((await planMigrationAndSelfEmit(ctx, ['--name', 'add-name'])).exitCode).toBe(0);
   const deleted = getLatestMigrationDir(ctx)!;
-  const markerHash = migrationTo(ctx, deleted);
+  const signatureHash = migrationTo(ctx, deleted);
   expect((await runMigrate(ctx, ['--no-advance-ref'])).exitCode).toBe(0);
 
   rmSync(join(appMigrationsDir(ctx), deleted), { recursive: true, force: true });
@@ -121,7 +121,7 @@ async function incidentDatabase(ctx: JourneyContext): Promise<Incident> {
   expect((await runContractEmit(ctx)).exitCode).toBe(0);
   expect((await planMigrationAndSelfEmit(ctx, ['--name', 'add-phone'])).exitCode).toBe(0);
   const targetHash = migrationTo(ctx, getLatestMigrationDir(ctx)!);
-  return { initialHash, deleted, markerHash, targetHash };
+  return { initialHash, deleted, signatureHash, targetHash };
 }
 
 /** The `db update` arguments of a printed next action, after `<bin> db update`. */
@@ -152,8 +152,8 @@ withTempDir(({ createTempDir }) => {
             expect((await planMigrationAndSelfEmit(ctx, ['--name', 'initial'])).exitCode).toBe(0);
             const firstApply = await runMigrate(ctx, ['--no-advance-ref', '--json']);
             expect(firstApply.exitCode).toBe(0);
-            const firstJson = parseJsonOutput<{ markerHash: string }>(firstApply);
-            const staleMarker = firstJson.markerHash;
+            const firstJson = parseJsonOutput<{ signatureHash: string }>(firstApply);
+            const staleSignature = firstJson.signatureHash;
 
             removeAppMigrationBundles(ctx);
             swapContract(ctx, 'contract-additive');
@@ -165,8 +165,11 @@ withTempDir(({ createTempDir }) => {
             const drift = await runMigrate(ctx, ['--json']);
             expect(drift.exitCode).not.toBe(0);
             const err = parseJsonOutput<MigrateErrorJson>(drift);
-            expect(err.code).toBe('MIGRATION.MARKER_MISMATCH');
-            expect(err.meta).toMatchObject({ markerHash: staleMarker, missingMigrations: [] });
+            expect(err.code).toBe('MIGRATION.SIGNATURE_MISMATCH');
+            expect(err.meta).toMatchObject({
+              signatureHash: staleSignature,
+              missingMigrations: [],
+            });
             expect(err.meta?.lastGraphHash).toBeUndefined();
             expect(remediation(err)).toMatch(/db update/);
             expect(remediation(err)).not.toMatch(/ref set db/);
@@ -181,18 +184,18 @@ withTempDir(({ createTempDir }) => {
       async () => {
         await withDevDatabase(async ({ connectionString }) => {
           await withJourney(createTempDir, connectionString, async (ctx) => {
-            const { initialHash, deleted, markerHash, targetHash } = await incidentDatabase(ctx);
+            const { initialHash, deleted, signatureHash, targetHash } = await incidentDatabase(ctx);
 
             const drift = await runMigrate(ctx, ['--json']);
 
             expect(drift.exitCode).toBe(2);
             expect(parseJsonOutput(drift)).toEqual({
-              code: 'MIGRATION.MARKER_MISMATCH',
+              code: 'MIGRATION.SIGNATURE_MISMATCH',
               severity: 'error',
               docsUrl:
-                'https://docs.prisma.io/docs/orm/v8/reference/error-reference/MIGRATION.MARKER_MISMATCH',
+                'https://docs.prisma.io/docs/orm/v8/reference/error-reference/MIGRATION.SIGNATURE_MISMATCH',
               summary: 'The database is at a contract that is not in the migration graph',
-              why: `The database's marker names ${markerHash}, which no migration in migrations/app starts or ends at. After ${initialHash}, the last graph contract it reached, it applied ${deleted}, which is no longer on disk.`,
+              why: `The database's marker names ${signatureHash}, which no migration in migrations/app starts or ends at. After ${initialHash}, the last graph contract it reached, it applied ${deleted}, which is no longer on disk.`,
               nextActions: [
                 {
                   kind: 'run-command',
@@ -207,7 +210,7 @@ withTempDir(({ createTempDir }) => {
               ],
               meta: {
                 spaceId: 'app',
-                markerHash,
+                signatureHash,
                 targetHash,
                 change: ['migrate', 'reconcile'],
                 lastGraphHash: initialHash,
@@ -227,7 +230,7 @@ withTempDir(({ createTempDir }) => {
           await withJourney(createTempDir, connectionString, async (ctx) => {
             const { targetHash } = await incidentDatabase(ctx);
             const refused = parseJsonOutput<MigrateErrorJson>(await runMigrate(ctx, ['--json']));
-            expect(refused.code).toBe('MIGRATION.MARKER_MISMATCH');
+            expect(refused.code).toBe('MIGRATION.SIGNATURE_MISMATCH');
 
             const preview = await runDbUpdate(ctx, [
               ...printedDbUpdateArgs(refused, 'Preview the changes'),
@@ -245,7 +248,9 @@ withTempDir(({ createTempDir }) => {
 
             const migrated = await runMigrate(ctx, ['--json']);
             expect(migrated.exitCode).toBe(0);
-            expect(parseJsonOutput<{ markerHash: string }>(migrated).markerHash).toBe(targetHash);
+            expect(parseJsonOutput<{ signatureHash: string }>(migrated).signatureHash).toBe(
+              targetHash,
+            );
           });
         });
       },
@@ -296,8 +301,8 @@ withTempDir(({ createTempDir }) => {
             const drift = await runMigrate(ctx, ['--json']);
             expect(drift.exitCode).not.toBe(0);
             const err = parseJsonOutput<MigrateErrorJson>(drift);
-            expect(err.code).toBe('MIGRATION.MARKER_MISMATCH');
-            expect(err.meta?.markerHash).toMatch(/^[a-f0-9]{64}$/);
+            expect(err.code).toBe('MIGRATION.SIGNATURE_MISMATCH');
+            expect(err.meta?.signatureHash).toMatch(/^[a-f0-9]{64}$/);
             expect(err.meta?.missingMigrations).toEqual([]);
           });
         });
@@ -327,7 +332,7 @@ withTempDir(({ createTempDir }) => {
             const drift = await runMigrate(ctx, ['--to', bundleDir, '--json']);
             expect(drift.exitCode).not.toBe(0);
             const err = parseJsonOutput<MigrateErrorJson>(drift);
-            expect(err.code).toBe('MIGRATION.MARKER_MISMATCH');
+            expect(err.code).toBe('MIGRATION.SIGNATURE_MISMATCH');
           });
         });
       },

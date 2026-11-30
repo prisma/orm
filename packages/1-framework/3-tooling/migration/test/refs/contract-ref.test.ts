@@ -4,7 +4,7 @@ import { reconstructGraph } from '../../src/migration-graph';
 import type { OnDiskMigrationPackage } from '../../src/package';
 import type { Refs } from '../../src/refs';
 import {
-  isLiveMarkerRef,
+  isLiveSignatureRef,
   isReservedContractRef,
   parseContractRef,
 } from '../../src/refs/contract-ref';
@@ -215,14 +215,14 @@ describe('parseContractRef', () => {
   });
 
   describe('@db reserved reference', () => {
-    it('returns a reserved-db provenance that callers must resolve via readAllMarkers', () => {
+    it('returns a reserved-db provenance that callers must resolve via readAllSignatures', () => {
       const ctx = createContext();
       const result = parseContractRef('@db', ctx);
       expect(result.ok).toBe(true);
       if (result.ok) {
         expect(result.value.provenance).toEqual({ kind: 'reserved-db' });
         // The hash is a placeholder — callers must NOT use it directly.
-        // They must check provenance.kind === 'reserved-db' and call readAllMarkers().
+        // They must check provenance.kind === 'reserved-db' and call readAllSignatures().
       }
     });
   });
@@ -269,7 +269,7 @@ describe('reserved contract references', () => {
   });
 
   it('only @db names the live marker', () => {
-    expect([undefined, '@contract', '@db', '@empty'].map(isLiveMarkerRef)).toEqual([
+    expect([undefined, '@contract', '@db', '@empty'].map(isLiveSignatureRef)).toEqual([
       false,
       false,
       true,

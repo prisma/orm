@@ -1,6 +1,6 @@
 export type {
-  MarkerOperations,
   MongoControlAdapter,
   MongoControlAdapterDescriptor,
   MongoRunnerDependencies,
+  SignatureOperations,
 } from '../core/control-adapter';

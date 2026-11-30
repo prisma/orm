@@ -39,7 +39,7 @@ import {
   emitContractSpaceArtifacts,
   listContractSpaceDirectories,
   type SpaceApplyInput,
-  type SpaceMarkerRecord,
+  type SpaceSignatureRecord,
   verifyContractSpaces,
 } from '../src/exports/spaces';
 import { writeTestPackage } from './fixtures';
@@ -119,11 +119,11 @@ describe('per-space verifier + runner against a project with deleted node_module
 
     const dirs = await listContractSpaceDirectories(fixture.projectMigrationsDir);
     const result = verifyContractSpaces({
-      markerLocation: 'prisma_contract.marker',
+      signatureLocation: 'prisma_contract.marker',
       loadedSpaces: new Set(['app', TEST_SPACE_ID]),
       spaceDirsOnDisk: dirs,
       headRefsBySpace: new Map([[TEST_SPACE_ID, headJson]]),
-      markerRowsBySpace: new Map<string, SpaceMarkerRecord>([
+      signatureRowsBySpace: new Map<string, SpaceSignatureRecord>([
         [TEST_SPACE_ID, { hash: headJson.hash, invariants: [...headJson.invariants] }],
       ]),
     });
@@ -134,13 +134,13 @@ describe('per-space verifier + runner against a project with deleted node_module
   it('verifyContractSpaces flags hash drift on the test space, again without descriptor access', async () => {
     const dirs = await listContractSpaceDirectories(fixture.projectMigrationsDir);
 
-    const driftedMarker: SpaceMarkerRecord = {
+    const driftedSignature: SpaceSignatureRecord = {
       hash: '00000000000000000000000000000000000000000000000000000000deadbeef',
       invariants: [TEST_INVARIANT],
     };
 
     const result = verifyContractSpaces({
-      markerLocation: 'prisma_contract.marker',
+      signatureLocation: 'prisma_contract.marker',
       loadedSpaces: new Set(['app', TEST_SPACE_ID]),
       spaceDirsOnDisk: dirs,
       headRefsBySpace: new Map([
@@ -149,7 +149,7 @@ describe('per-space verifier + runner against a project with deleted node_module
           { hash: TEST_HEAD_HASH, invariants: [TEST_INVARIANT] } satisfies ContractSpaceHeadRecord,
         ],
       ]),
-      markerRowsBySpace: new Map([[TEST_SPACE_ID, driftedMarker]]),
+      signatureRowsBySpace: new Map([[TEST_SPACE_ID, driftedSignature]]),
     });
 
     expect(result.ok).toBe(false);
@@ -166,15 +166,15 @@ describe('per-space verifier + runner against a project with deleted node_module
     const appInput: SpaceApplyInput<{ readonly id: string }> = {
       spaceId: 'app',
       migrationDirectory: fixture.projectMigrationsDir,
-      currentMarkerHash: null,
-      currentMarkerInvariants: [],
+      currentSignatureHash: null,
+      currentSignatureInvariants: [],
       path: [{ id: 'app-create-table' }],
     };
     const testSpaceInput: SpaceApplyInput<{ readonly id: string }> = {
       spaceId: TEST_SPACE_ID,
       migrationDirectory: join(fixture.projectMigrationsDir, TEST_SPACE_ID),
-      currentMarkerHash: null,
-      currentMarkerInvariants: [],
+      currentSignatureHash: null,
+      currentSignatureInvariants: [],
       path: [{ id: 'test-contract-space-create-test_box' }],
     };
 
@@ -278,11 +278,11 @@ describe('aggregate pipeline (loader → planner → verifier) against deleted n
     expect(aggregate.extensions.map((e) => e.spaceId)).toEqual([TEST_SPACE_ID]);
 
     // Verifier runs without descriptor access — schemaIntrospection and
-    // markerRows would in production come from the live DB; here a
+    // signatureRows would in production come from the live DB; here a
     // synthetic shape exercises the pipeline.
     const verifyResult = verifyMigration({
       aggregate,
-      markersBySpaceId: new Map(),
+      signaturesBySpaceId: new Map(),
       schemaIntrospection: { tables: { user: { columns: {} }, test_box: { columns: {} } } },
       mode: 'lenient',
       verifySchemaForSpace: () => ({
@@ -298,8 +298,10 @@ describe('aggregate pipeline (loader → planner → verifier) against deleted n
     });
     expect(verifyResult.ok).toBe(true);
     if (!verifyResult.ok) return;
-    expect(verifyResult.value.markerCheck.perSpace.get('app')).toEqual({ kind: 'absent' });
-    expect(verifyResult.value.markerCheck.perSpace.get(TEST_SPACE_ID)).toEqual({ kind: 'absent' });
+    expect(verifyResult.value.signatureCheck.perSpace.get('app')).toEqual({ kind: 'absent' });
+    expect(verifyResult.value.signatureCheck.perSpace.get(TEST_SPACE_ID)).toEqual({
+      kind: 'absent',
+    });
     expect(verifyResult.value.schemaCheck.perSpace.get('app')?.ok).toBe(true);
   });
 });

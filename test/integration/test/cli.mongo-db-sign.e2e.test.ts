@@ -160,7 +160,7 @@ describe('mongo db sign command (e2e)', { timeout: timeouts.spinUpMongoMemorySer
         spaces: [{ space: 'app', status: 'created' }],
       });
 
-      const marker = await controlAdapter.readMarker(new MongoControlDriver(db, client), 'app');
+      const marker = await controlAdapter.readSignature(new MongoControlDriver(db, client), 'app');
       expect(marker).not.toBeNull();
       expect(marker!.storageHash).toBe(testContract.storage.storageHash);
       expect(dbRefHash(testSetup.testDir)).toBe(testContract.storage.storageHash);
@@ -224,7 +224,7 @@ describe('mongo db sign command (e2e)', { timeout: timeouts.spinUpMongoMemorySer
         spaces: [{ space: 'app', status: 'updated' }],
       });
 
-      const marker = await controlAdapter.readMarker(new MongoControlDriver(db, client), 'app');
+      const marker = await controlAdapter.readSignature(new MongoControlDriver(db, client), 'app');
       expect(marker).toMatchObject({
         storageHash: updatedContract.storage.storageHash,
         profileHash: updatedContract.profileHash,

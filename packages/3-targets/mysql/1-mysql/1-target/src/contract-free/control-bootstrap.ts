@@ -42,7 +42,7 @@ const ledgerTable = createTable({
 });
 
 /** The DDL that creates the marker table `db sign` writes, when it does not exist. */
-export function buildSignMarkerBootstrapQueries(): readonly MysqlDdlNode[] {
+export function buildSignBootstrapQueries(): readonly MysqlDdlNode[] {
   return [markerTable];
 }
 

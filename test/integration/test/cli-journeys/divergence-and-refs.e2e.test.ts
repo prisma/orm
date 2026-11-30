@@ -106,11 +106,11 @@ withTempDir(({ createTempDir }) => {
         const applyResult = parseJsonOutput<{
           ok: boolean;
           migrationsApplied: number;
-          markerHash: string;
+          signatureHash: string;
         }>(applyRef);
         expect(applyResult.ok, 'L.06: ok').toBe(true);
         expect(applyResult.migrationsApplied, 'L.06: applied 1').toBe(1);
-        expect(applyResult.markerHash, 'L.06: marker at C3').toBe(c3Hash);
+        expect(applyResult.signatureHash, 'L.06: marker at C3').toBe(c3Hash);
 
         // status with --to production resolves the target via the ref
         // even on a divergent graph (also covers the deleted
