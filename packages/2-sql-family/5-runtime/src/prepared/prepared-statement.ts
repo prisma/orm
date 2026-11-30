@@ -34,13 +34,13 @@ export class PreparedStatementImpl<Params, Row>
   readonly decodeContext: DecodeContext;
   readonly paramMetadata: readonly ParamMetadata[];
 
-  constructor(internals: LoweredPreparedStatement) {
-    this.sql = internals.sql;
-    this.ast = internals.ast;
-    this.meta = internals.meta;
-    this.slots = internals.slots;
-    this.decodeContext = internals.decodeContext;
-    this.paramMetadata = internals.paramMetadata;
+  constructor(lowered: LoweredPreparedStatement) {
+    this.sql = lowered.sql;
+    this.ast = lowered.ast;
+    this.meta = lowered.meta;
+    this.slots = lowered.slots;
+    this.decodeContext = lowered.decodeContext;
+    this.paramMetadata = lowered.paramMetadata;
     Object.freeze(this);
   }
 
@@ -71,13 +71,13 @@ export class PreparedExecutionImpl<Params>
   readonly decodeContext: DecodeContext;
   readonly paramMetadata: readonly ParamMetadata[];
 
-  constructor(internals: LoweredPreparedStatement) {
-    this.sql = internals.sql;
-    this.ast = internals.ast;
-    this.meta = internals.meta;
-    this.slots = internals.slots;
-    this.decodeContext = internals.decodeContext;
-    this.paramMetadata = internals.paramMetadata;
+  constructor(lowered: LoweredPreparedStatement) {
+    this.sql = lowered.sql;
+    this.ast = lowered.ast;
+    this.meta = lowered.meta;
+    this.slots = lowered.slots;
+    this.decodeContext = lowered.decodeContext;
+    this.paramMetadata = lowered.paramMetadata;
     Object.freeze(this);
   }
 

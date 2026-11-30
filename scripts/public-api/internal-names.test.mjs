@@ -14,6 +14,7 @@ describe('internalNamesOf', () => {
           './runtime: class InternalError extends Error',
           './runtime: class Kept, readonly required property isPrismaInternalError = true',
           './runtime: interface Runtime, required method internalState(): void',
+          "./runtime: interface Features, readonly required property 'x/internal': boolean",
         ),
       }),
       [
@@ -21,6 +22,7 @@ describe('internalNamesOf', () => {
         '@prisma/orm-example: ./runtime exports InternalError',
         '@prisma/orm-example: ./runtime Kept has the member isPrismaInternalError',
         '@prisma/orm-example: ./runtime Runtime has the member internalState',
+        "@prisma/orm-example: ./runtime Features has the member 'x/internal'",
       ],
     );
   });

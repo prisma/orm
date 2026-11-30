@@ -12,7 +12,8 @@ import { fileURLToPath } from 'node:url';
 import { compareCodeUnits, exportOfLine } from './api-lines.mjs';
 
 const INTERNAL = /internal/i;
-const MEMBER = /^(?:[a-z]+ )*(?:property|method|getter|setter|accessor) (\[?[\w$]+\]?)/;
+const MEMBER =
+  /^(?:[a-z]+ )*(?:property|method|getter|setter|accessor) (\[?[\w$]+\]?|'[^']*'|"[^"]*")/;
 
 /** The member a line of `api.txt` describes, such as `isPrismaInvariantError` in `class InvariantError, readonly required property isPrismaInvariantError = true`. */
 function memberOf(line, name) {

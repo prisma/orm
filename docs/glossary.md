@@ -327,6 +327,13 @@ A named pointer at a contract, stored as `migrations/<space>/refs/<name>.json` (
 
 A ref is a specific kind of [contract reference](#contract-reference) — the named, file-backed, persistent kind.
 
+### Invariant
+
+Two different things, which share the word.
+
+- **A data invariant** belongs to a migration. It names a data change, such as a backfill, that the migration performs and declares in `providedInvariants`. A [ref](#ref-contract-ref) lists the invariants its database must have had applied (`{hash, invariants}`), so routing picks a path through migrations that provide them. A ref that names a data invariant no migration provides is a user error, reported with the structured code `MIGRATION.UNKNOWN_INVARIANT`.
+- **A code invariant** is a condition Prisma's own code assumes, such as a switch over every known kind. When one breaks, `invariant()` and `assertNever()` throw `InvariantError`, from `@prisma/orm-framework/utils/invariant-error`. That is a bug in Prisma, not a user error: it carries no structured code, and the CLI reports it as a bug to report ([ADR 239](architecture%20docs/adrs/ADR%20239%20-%20Errors%20are%20structural%20envelopes%20with%20dotted%20namespace%20codes.md)).
+
 ### Ledger
 
 An append-only audit log of executed migrations, per database. The ledger records what migration ran when. The framework reads the [marker](#marker) (not the ledger) for routing decisions; the ledger is for visualization and auditing.
