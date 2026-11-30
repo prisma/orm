@@ -34,7 +34,8 @@ export type ContractRefProvenance =
    * (`EMPTY_CONTRACT_HASH`), the origin with no prior storage state.
    * Offline-resolvable.
    */
-  | { readonly kind: 'reserved-empty' };
+  | { readonly kind: 'reserved-empty' }
+  | { readonly kind: '%future added value' };
 
 /** A resolved contract reference: the target hash and how it was derived. */
 export interface ContractRef {
@@ -44,7 +45,8 @@ export interface ContractRef {
 
 export type MigrationRefProvenance =
   | { readonly kind: 'dir-name'; readonly dirName: string }
-  | { readonly kind: 'hash'; readonly input: string };
+  | { readonly kind: 'hash'; readonly input: string }
+  | { readonly kind: '%future added value' };
 
 /** A resolved migration reference. */
 export interface MigrationRef {
@@ -58,20 +60,20 @@ export interface MigrationRef {
 export interface RefResolutionNotFound {
   readonly kind: 'not-found';
   readonly input: string;
-  readonly grammar: 'contract' | 'migration';
+  readonly grammar: 'contract' | 'migration' | (string & {});
 }
 
 export interface RefResolutionAmbiguous {
   readonly kind: 'ambiguous';
   readonly input: string;
   readonly candidates: readonly string[];
-  readonly grammar: 'contract' | 'migration';
+  readonly grammar: 'contract' | 'migration' | (string & {});
 }
 
 export interface RefResolutionWrongGrammar {
   readonly kind: 'wrong-grammar';
   readonly input: string;
-  readonly expectedGrammar: 'contract' | 'migration';
+  readonly expectedGrammar: 'contract' | 'migration' | (string & {});
   readonly message: string;
   readonly fix: string;
 }
@@ -86,7 +88,8 @@ export type RefResolutionError =
   | RefResolutionNotFound
   | RefResolutionAmbiguous
   | RefResolutionWrongGrammar
-  | RefResolutionInvalidFormat;
+  | RefResolutionInvalidFormat
+  | { readonly kind: '%future added value'; readonly input: string };
 
 const FULL_HASH_PATTERN = /^([0-9a-f]{64}|empty)$/;
 const HEX_PREFIX_PATTERN = /^[0-9a-f]{6,}$/;

@@ -536,6 +536,8 @@ export function resolveFieldTypeDescriptor(
       throw new InvariantError(
         `The type of ${entityLabel} resolved to a ${resolution.kind}; a type reference never names one. This is a binder bug.`,
       );
+    case '%future added value':
+      throw new InvariantError(`The type of ${entityLabel} resolved to a ${resolution.kind}.`);
   }
 
   if (call !== undefined) {

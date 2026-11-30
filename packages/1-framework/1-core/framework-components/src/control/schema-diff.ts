@@ -56,7 +56,8 @@ export interface DatabaseCapabilitiesNotProvidedExplanation {
 
 export type MismatchExplanation =
   | NodeMismatchExplanation
-  | DatabaseCapabilitiesNotProvidedExplanation;
+  | DatabaseCapabilitiesNotProvidedExplanation
+  | { readonly text: string; readonly cause: '%future added value' };
 
 /**
  * The three ways an actual state can fail an expectation: it lacks a node that

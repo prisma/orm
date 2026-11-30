@@ -210,6 +210,7 @@ function accessEntriesJson(
 }
 
 function updateDocument(inputs: {
+  readonly mode: 'plan' | 'apply';
   readonly value: DbUpdateSuccess;
   readonly targetId: string;
   readonly advancedRef: { readonly name: string; readonly hash: string } | null;
@@ -222,7 +223,7 @@ function updateDocument(inputs: {
   const { value } = inputs;
   return {
     ok: true,
-    mode: value.mode,
+    mode: inputs.mode,
     plan: {
       targetId: inputs.targetId,
       destination: {
@@ -258,7 +259,7 @@ function updateDocument(inputs: {
     ...ifDefined('permitted', value.permitted),
     appliedStatements: value.appliedStatements,
     temporaryValues: value.temporaryValues,
-    ...(value.mode === 'plan'
+    ...(inputs.mode === 'plan'
       ? {
           dataLoss: dataLossEntriesJson(
             value.dataLoss,
@@ -503,7 +504,7 @@ export function createDbUpdateCommand(createClient: CreateControlClient) {
         }
 
         const advancementHash =
-          result.value.mode === 'apply'
+          mode === 'apply'
             ? (result.value.marker?.storageHash ?? result.value.destination.storageHash)
             : result.value.destination.storageHash;
         const advanced =
@@ -514,7 +515,7 @@ export function createDbUpdateCommand(createClient: CreateControlClient) {
                 refsDir,
                 migrationsDir,
                 contractIR: advancement.contractIR,
-                mode: result.value.mode,
+                mode,
                 hash: advancementHash,
               });
         if (!advanced.ok) {
@@ -523,6 +524,7 @@ export function createDbUpdateCommand(createClient: CreateControlClient) {
 
         migrationPlan = result.value.migrationPlan;
         document = updateDocument({
+          mode,
           value: result.value,
           targetId: ctx.config.target.targetId,
           advancedRef: advanced.value.advancedRef,
