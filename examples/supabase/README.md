@@ -20,7 +20,7 @@ contract: { path: './src/contract.prisma', requiredCapabilities: [...postgres18,
 extensions: [supabasePack],
 ```
 
-The contract is a single `Profile` model in `public` with a cross-contract FK into `auth.users` and three RLS policies (own-read, public-read, own-update-with-check). The queries live in [`src/profile-queries.ts`](src/profile-queries.ts) (app tables via a `RoleBoundDb`) and [`src/session-queries.ts`](src/session-queries.ts) (the `auth.sessions` admin read via `SupabaseInternalDb`, typed by its native `aal_level` enum).
+The contract is a single `Profile` model in `public` with a cross-contract FK into `auth.users` and three RLS policies (own-read, public-read, own-update-with-check). The queries live in [`src/profile-queries.ts`](src/profile-queries.ts) (app tables via a `RoleBoundDb`) and [`src/session-queries.ts`](src/session-queries.ts) (the `auth.sessions` admin read via `SupabaseSchemasDb`, typed by its native `aal_level` enum).
 
 ## Running the tests
 

@@ -34,7 +34,7 @@ import {
   storedAsListColumn,
 } from '@internal/sql-contract-ts/contract-builder';
 import { ifDefined } from '@internal/utils/defined';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import type { DeprecatedTypeNameWarner } from './deprecated-type-names';
 import { getAttribute, storageName } from './psl-attribute-parsing';
 import type { ColumnDescriptor } from './psl-column-resolution';
@@ -149,7 +149,7 @@ const REMOVED_ATTRIBUTE_RULES: ReadonlyMap<string, RemovedAttributeRule> = new M
     Object.hasOwn(sqlAttributeSpecs.field, name),
   );
   if (overlap.length > 0) {
-    throw new InternalError(
+    throw new InvariantError(
       `Registered SQL field attributes and REMOVED_ATTRIBUTE_RULES must not overlap. Names in both: ${overlap.join(', ')}`,
     );
   }
@@ -327,7 +327,7 @@ export function collectResolvedFields(input: CollectResolvedFieldsInput): Resolv
       }
       descriptor = scalarColumnDescriptors.get(valueObjectStorageTypeName);
       if (descriptor === undefined) {
-        throw new InternalError(
+        throw new InvariantError(
           `The stack declares "${valueObjectStorageTypeName}" as its value-object storage type, but it is not one of the stack's scalar types; the control stack checks this when it is assembled.`,
         );
       }

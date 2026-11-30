@@ -18,6 +18,44 @@ function caught(run: () => unknown): unknown {
 }
 
 describe('ref file format version 1', () => {
+  it('reads a version 1 file as this release writes it, policies included', () => {
+    const written = {
+      formatVersion: 1,
+      hash: 'ab4b37f4e30e5935f5e9dc3b6cffb6fca4827e975950a41dfe30a10ed89f5cc3',
+      invariants: ['backfill-exit-code'],
+      policies: {
+        change: ['migrate'],
+        dataProtection: {
+          dataLoss: 'data-loss-with-consent',
+          accessWidening: 'access-widening-forbidden',
+        },
+      },
+    };
+    expect(parseRefDocument(written, '/r/production.json').assertOk()).toEqual({
+      hash: 'ab4b37f4e30e5935f5e9dc3b6cffb6fca4827e975950a41dfe30a10ed89f5cc3',
+      invariants: ['backfill-exit-code'],
+      policies: {
+        change: ['migrate'],
+        dataProtection: {
+          dataLoss: 'data-loss-with-consent',
+          accessWidening: 'access-widening-forbidden',
+        },
+      },
+    });
+  });
+
+  it('reads a version 1 file without policies, as head.json is written', () => {
+    const written = {
+      formatVersion: 1,
+      hash: 'a0e4c3476c5fa8ce9aa00e6c403b4718161a5d06ff775f9cf14adfc0b675fd6c',
+      invariants: [],
+    };
+    expect(parseRefDocument(written, '/r/head.json').assertOk()).toEqual({
+      hash: 'a0e4c3476c5fa8ce9aa00e6c403b4718161a5d06ff775f9cf14adfc0b675fd6c',
+      invariants: [],
+    });
+  });
+
   it('prints the format version first', () => {
     const document = printRefDocument(content);
     expect(Object.keys(document)[0]).toBe('formatVersion');

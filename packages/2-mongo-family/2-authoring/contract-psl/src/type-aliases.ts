@@ -45,7 +45,7 @@ import {
 } from '@internal/psl-parser/interpret';
 import type { FieldAttributeAst, PslSources } from '@internal/psl-parser/syntax';
 import { ifDefined } from '@internal/utils/defined';
-import { isInternalError } from '@internal/utils/internal-error';
+import { isInvariantError } from '@internal/utils/invariant-error';
 import type { DeprecatedTypeNameWarner } from './deprecated-type-names';
 import { unloweredAttributeHint } from './mongo-attribute-specs';
 
@@ -100,7 +100,7 @@ export function scalarTypeOfConstructor(input: {
   try {
     validateAuthoringHelperArguments(helperPath, descriptor.args, args);
   } catch (error) {
-    if (isInternalError(error)) throw error;
+    if (isInvariantError(error)) throw error;
     return refuse(error instanceof Error ? error.message : String(error), argumentIndexOf(error));
   }
   const output = instantiateAuthoringTypeConstructorFromValues(

@@ -19,6 +19,13 @@ describe('SQL contract hashes', () => {
             executionHash: '5fef4d209ecf689f61efcbb145d08eb7cfaa7ecd798f00b05535f139863b6a7e',
           },
           {
+            name: 'postgres, with value objects, value sets, checks, index options, polymorphic models and extension packs',
+            contract: savedContract('postgres-many-constructs'),
+            storageHash: 'e774846c4aacfff32e488a4955be1df8e6573dc91dcba6f5fda7483f53357f05',
+            profileHash: 'f4faf93e1cddab09bdeafc949a76b457e79e08c78c276f7a8a57a5997d19b622',
+            executionHash: 'df20266dec0224257db2aeffd21920d2d64611f95004001eb0c1b0224eaaf885',
+          },
+          {
             name: 'mysql',
             contract: savedContract('mysql'),
             storageHash: 'ea6044a890bc269bc48128d193095a1e52303c067584cf75752c12aeacf07415',

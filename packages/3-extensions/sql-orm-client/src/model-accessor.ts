@@ -21,7 +21,7 @@ import {
 import type { ExecutionContext } from '@internal/sql-relational-core/query-lane-context';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { plainAggregateExpr } from './aggregate-codecs';
 import { createCallbackTools } from './callback-tools';
 import {
@@ -145,7 +145,7 @@ function indexReferencesOf(
   const { namespaceId, tableName } = aliasedTable.storage;
   const resolved = resolveTableForContract(contract, namespaceId, tableName);
   if (!resolved) {
-    throw new InternalError(
+    throw new InvariantError(
       `Model "${modelName}" is stored in table "${tableName}", which the contract does not have`,
     );
   }
@@ -157,7 +157,7 @@ function indexReferencesOf(
     column: (columnName) => {
       const column = table.columns[columnName];
       if (!column) {
-        throw new InternalError(
+        throw new InvariantError(
           `An index of table "${tableName}" covers column "${columnName}", which the table does not have`,
         );
       }
@@ -308,7 +308,7 @@ function createModelAccessorInScope<
           columnName,
         );
         if (!column) {
-          throw new InternalError(
+          throw new InvariantError(
             `Field "${modelName}.${prop}" maps column "${columnName}", which table "${fieldStorage.tableName}" does not have`,
           );
         }
@@ -685,7 +685,7 @@ function planRelationFilterMode(
 function firstJoinColumn(columns: readonly string[], label: string): string {
   const first = columns[0];
   if (!first) {
-    throw new InternalError(`Relation metadata is missing ${label}`);
+    throw new InvariantError(`Relation metadata is missing ${label}`);
   }
   return first;
 }
@@ -697,19 +697,19 @@ function buildPairedColumnExprs(
   rightColumns: readonly string[],
 ): AnyExpression {
   if (leftColumns.length !== rightColumns.length) {
-    throw new InternalError(
+    throw new InvariantError(
       `Relation metadata has mismatched join column counts: ${leftColumns.length} left column(s), ${rightColumns.length} right column(s)`,
     );
   }
   if (leftColumns.length === 0) {
-    throw new InternalError('Relation metadata is missing join columns');
+    throw new InvariantError('Relation metadata is missing join columns');
   }
   const exprs: AnyExpression[] = [];
   for (let i = 0; i < leftColumns.length; i++) {
     const left = leftColumns[i];
     const right = rightColumns[i];
     if (!left || !right) {
-      throw new InternalError(`Relation metadata is missing a join column pair at index ${i}`);
+      throw new InvariantError(`Relation metadata is missing a join column pair at index ${i}`);
     }
     exprs.push(BinaryExpr.eq(leftTable.column(left), rightTable.column(right)));
   }
@@ -760,14 +760,14 @@ function toRelationWhereExpr<TContract extends Contract<SqlStorage>>(
     >(accessor);
     const fieldAccessor = fieldAccessors[fieldName];
     if (!fieldAccessor) {
-      throw new InternalError(
+      throw new InvariantError(
         `Shorthand filter on "${relatedModelName}.${fieldName}": the field's column is missing from its table`,
       );
     }
 
     if (value === null) {
       if (!fieldAccessor.isNull) {
-        throw new InternalError(
+        throw new InvariantError(
           `Shorthand filter on "${relatedModelName}.${fieldName}": isNull is unexpectedly missing — this is a bug in trait gating`,
         );
       }
@@ -832,7 +832,7 @@ function buildJoinWhere<TContract extends Contract<SqlStorage>>(
   }
 
   if (joinExprs.length === 0) {
-    throw new InternalError('Relation metadata is missing join columns');
+    throw new InvariantError('Relation metadata is missing join columns');
   }
 
   const firstExpr = joinExprs[0];

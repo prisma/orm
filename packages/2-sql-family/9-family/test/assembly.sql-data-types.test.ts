@@ -5,7 +5,7 @@ import {
   sqlExpressionDataType,
 } from '@internal/sql-contract/sql-expression';
 import { blindCast } from '@internal/utils/casts';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { type } from 'arktype';
 import { describe, expect, it } from 'vitest';
 import { enforceSqlDataTypeInvariants } from '../src/core/assembly';
@@ -54,7 +54,7 @@ describe('enforceSqlDataTypeInvariants', () => {
         read: (json) => json,
         texts: [{ text: 'integer', catalog: true }],
       });
-      expect(() => enforceSqlDataTypeInvariants(declaredWith([other]), [])).toThrow(InternalError);
+      expect(() => enforceSqlDataTypeInvariants(declaredWith([other]), [])).toThrow(InvariantError);
       expect(() => enforceSqlDataTypeInvariants(declaredWith([other]), [])).toThrow(
         /pg\/int4.*postgres.*ext\/integer.*ext|ext\/integer.*ext.*pg\/int4.*postgres/s,
       );
@@ -140,7 +140,7 @@ describe('enforceSqlDataTypeInvariants', () => {
       const stamp = sqlDataType('ext/stamp', { read: (json) => json, storedAs: int4.id });
       const moment = sqlDataType('ext/moment', { read: (json) => json, storedAs: stamp.id });
       expect(() => enforceSqlDataTypeInvariants(declaredWith([stamp, moment]), [])).toThrow(
-        new InternalError(
+        new InvariantError(
           'Data type "ext/moment" contributed by "ext" is stored as "ext/stamp", which is itself stored as "pg/int4". Name "pg/int4" as the type it is stored as.',
         ),
       );
@@ -176,7 +176,7 @@ describe('enforceSqlDataTypeInvariants', () => {
             codecsOf(represented),
           ),
         ).toThrow(
-          new InternalError(
+          new InvariantError(
             `Codec "${represented.id}@1" represents data type "${represented.id}" contributed by "${contributedBy}", which is not a SQL data type. In a SQL stack a codec represents a column's type, so its data type is declared with sqlDataType.`,
           ),
         );

@@ -1,4 +1,4 @@
-import { isInternalError } from '@internal/utils/internal-error';
+import { isInvariantError } from '@internal/utils/invariant-error';
 import type {
   ArgsSpec,
   CommandDefinition,
@@ -23,7 +23,7 @@ import { normalizeError } from './normalize-error';
  * through fields the engine's own class has and this one does not. The envelope that results is
  * off-protocol. Catching here means every handler settles through the single conversion instead.
  *
- * An `InternalError` is the one thing this boundary does not convert. Its own contract says never
+ * An `InvariantError` is the one thing this boundary does not convert. Its own contract says never
  * to catch it outside the outermost boundary: it means an invariant broke, which is a bug in
  * Prisma ORM rather than something the user did. Re-throwing lets the engine settle it as a bug
  * at exit 1, where converting it would report the same number as a bad connection string.
@@ -58,7 +58,7 @@ export function defineOrmCommand<
       try {
         return await def.handler(args, ctx);
       } catch (error) {
-        if (isInternalError(error) || (ctx.signal.aborted && error === ctx.signal.reason)) {
+        if (isInvariantError(error) || (ctx.signal.aborted && error === ctx.signal.reason)) {
           throw error;
         }
         return notOk(normalizeError(error));

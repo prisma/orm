@@ -7,7 +7,7 @@ import type {
   MigrationRunnerFailure,
   TargetMigrationsCapability,
 } from '@internal/framework-components/control';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import type { Result } from '@internal/utils/result';
 import { notOk, ok } from '@internal/utils/result';
 import { resolveRecordedPath } from './aggregate/strategies/resolve-recorded-path';
@@ -67,7 +67,7 @@ export async function applyInstalledContractSpace<
   const { spaceId, contractSpace } = inputs;
   for (const pkg of contractSpace.migrations) {
     if (!verifyMigrationHash(pkg).ok) {
-      throw new InternalError(
+      throw new InvariantError(
         `Migration "${pkg.dirName}" of the installed contract space "${spaceId}" does not match its migrationHash.`,
       );
     }
@@ -116,12 +116,12 @@ async function applyFromCurrentRow<TFamilyId extends string, TTargetId extends s
     accessChangesOf: (operations) => familyInstance.accessChangesOf(operations),
   });
   if (outcome.kind === 'unreachable') {
-    throw new InternalError(
+    throw new InvariantError(
       `The installed contract space "${spaceId}" does not lead from ${marker?.storageHash ?? 'the empty contract'} to its head ${headRef.hash}.`,
     );
   }
   if (outcome.kind === 'unsatisfiable') {
-    throw new InternalError(
+    throw new InvariantError(
       `No path through the installed contract space "${spaceId}" provides the invariants ${outcome.missing.join(', ')}.`,
     );
   }

@@ -1301,13 +1301,6 @@
     },
     {
       "package": "@prisma/orm-framework",
-      "type": "TokenKind",
-      "status": "pending",
-      "recommended": "open",
-      "reason": "In the framework domain (packages/1-framework); pending until we agree whether this work may change that domain. The PSL syntax tree and its tokens: users only receive them, and new PSL syntax may add kinds, so open; where the members are classes with shared methods, closed, because the sentinel cannot carry those methods. Its import path psl-parser/tokenizer is removed by the export reduction."
-    },
-    {
-      "package": "@prisma/orm-framework",
       "type": "TransactionEnded.outcome",
       "status": "pending",
       "recommended": "open",
@@ -1414,30 +1407,6 @@
     },
     {
       "package": "@prisma/orm-target-postgres",
-      "type": "AnyAlterTableAction",
-      "status": "closed",
-      "reason": "Each kind has a required method on AlterTableActionVisitor, an interface users implement, so a new kind is already a break for every visitor; the set changes only in a major version."
-    },
-    {
-      "package": "@prisma/orm-target-postgres",
-      "type": "AnyPostgresDdlNode",
-      "status": "closed",
-      "reason": "Each kind has a required method on PostgresDdlVisitor, an interface users implement, so a new kind is already a break for every visitor; the set changes only in a major version."
-    },
-    {
-      "package": "@prisma/orm-target-postgres",
-      "type": "ColumnTypeCheck",
-      "status": "closed",
-      "reason": "Fixed by its meaning: a column's type is checked by its catalog text or by its identity."
-    },
-    {
-      "package": "@prisma/orm-target-postgres",
-      "type": "DropConstraintCall.kind",
-      "status": "closed",
-      "reason": "The constraints this migration call drops; dropping another kind of constraint is a new migration call, not a new value here."
-    },
-    {
-      "package": "@prisma/orm-target-postgres",
       "type": "FullTextSearchLanguage",
       "status": "input",
       "reason": "Users write these values and pass them to us; adding one never breaks them, and a catch-all member would remove the spelling check, so it stays a plain union."
@@ -1456,33 +1425,15 @@
     },
     {
       "package": "@prisma/orm-target-postgres",
-      "type": "PostgresReportedDefault",
-      "status": "input",
-      "reason": "The target's default normalizer builds it from the default PostgreSQL reports, and the planner and verifier read it; adding a value never breaks them, and a catch-all member would remove their spelling check."
-    },
-    {
-      "package": "@prisma/orm-target-postgres",
       "type": "PostgresVersion",
       "status": "type-parameter",
       "reason": "The keys of the record of capabilities per PostgreSQL version in server-version.ts, the only record keyed by it, which our code supplies; no exported function, option or record takes it, so adding a version is our own change, made with that record's entry, and breaks no user."
     },
     {
       "package": "@prisma/orm-target-postgres",
-      "type": "PrismaTableName",
-      "status": "input",
-      "reason": "Callers pass these names to qualifiedPrismaTable and prismaTableLocation. A later 8.x may add one of Prisma's own tables, which adds a name and breaks no caller; a catch-all member would let a caller name a table Prisma does not have."
-    },
-    {
-      "package": "@prisma/orm-target-postgres",
       "type": "RlsPolicyOperation",
       "status": "closed",
       "reason": "Fixed by its meaning: the five commands PostgreSQL's CREATE POLICY accepts."
-    },
-    {
-      "package": "@prisma/orm-target-postgres",
-      "type": "SetDefaultCall.operationClass",
-      "status": "closed",
-      "reason": "Fixed by its meaning: setting a default only ever adds to or widens what a column accepts."
     },
     {
       "package": "@prisma/orm-target-sqlite",
@@ -1509,13 +1460,6 @@
       "type": "ContractEntryInput",
       "status": "pending",
       "recommended": "input",
-      "reason": "In the framework domain (packages/1-framework); pending until we agree whether this work may change that domain."
-    },
-    {
-      "package": "@prisma/orm-toolchain",
-      "type": "ContractRefProvenance",
-      "status": "pending",
-      "recommended": "open",
       "reason": "In the framework domain (packages/1-framework); pending until we agree whether this work may change that domain."
     },
     {
@@ -1611,13 +1555,6 @@
     },
     {
       "package": "@prisma/orm-toolchain",
-      "type": "GatingDisabledReason",
-      "status": "pending",
-      "recommended": "open",
-      "reason": "In the framework domain (packages/1-framework); pending until we agree whether this work may change that domain."
-    },
-    {
-      "package": "@prisma/orm-toolchain",
       "type": "InitProbeResult",
       "status": "pending",
       "recommended": "open",
@@ -1660,13 +1597,6 @@
     },
     {
       "package": "@prisma/orm-toolchain",
-      "type": "MigrationRefProvenance",
-      "status": "pending",
-      "recommended": "open",
-      "reason": "In the framework domain (packages/1-framework); pending until we agree whether this work may change that domain."
-    },
-    {
-      "package": "@prisma/orm-toolchain",
       "type": "PackageLoadProblem",
       "status": "pending",
       "recommended": "open",
@@ -1698,34 +1628,6 @@
       "type": "PrismaVitePluginOptions.logLevel",
       "status": "pending",
       "recommended": "input",
-      "reason": "In the framework domain (packages/1-framework); pending until we agree whether this work may change that domain."
-    },
-    {
-      "package": "@prisma/orm-toolchain",
-      "type": "RefResolutionAmbiguous.grammar",
-      "status": "pending",
-      "recommended": "open",
-      "reason": "In the framework domain (packages/1-framework); pending until we agree whether this work may change that domain."
-    },
-    {
-      "package": "@prisma/orm-toolchain",
-      "type": "RefResolutionError",
-      "status": "pending",
-      "recommended": "open",
-      "reason": "In the framework domain (packages/1-framework); pending until we agree whether this work may change that domain."
-    },
-    {
-      "package": "@prisma/orm-toolchain",
-      "type": "RefResolutionNotFound.grammar",
-      "status": "pending",
-      "recommended": "open",
-      "reason": "In the framework domain (packages/1-framework); pending until we agree whether this work may change that domain."
-    },
-    {
-      "package": "@prisma/orm-toolchain",
-      "type": "RefResolutionWrongGrammar.expectedGrammar",
-      "status": "pending",
-      "recommended": "open",
       "reason": "In the framework domain (packages/1-framework); pending until we agree whether this work may change that domain."
     },
     {

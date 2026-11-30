@@ -257,17 +257,17 @@ function isFrameworkFile(file: string): boolean {
 }
 
 /**
- * The framework modules an init entrypoint may load. A facade builds the config's contract entry as a `TsExpression` node, as migration files are written, so its init entrypoint loads `ts-render`, the stateless helpers of `@internal/utils` and `@internal/contract` that `ts-render` imports, and `InternalError` for a config module that lacks an export the entry imports. The CLI calls the node's methods and recognises errors by their shape, never by class, so it does not matter that these come from another installed copy of the framework.
+ * The framework modules an init entrypoint may load. A facade builds the config's contract entry as a `TsExpression` node, as migration files are written, so its init entrypoint loads `ts-render`, the stateless helpers of `@internal/utils` and `@internal/contract` that `ts-render` imports, and `InvariantError` for a config module that lacks an export the entry imports. The CLI calls the node's methods and recognises errors by their shape, never by class, so it does not matter that these come from another installed copy of the framework.
  */
 const RENDERING_MODULES = [
   '@internal/contract/hashing-utils',
   '@internal/ts-render',
-  '@internal/utils/internal-error',
+  '@internal/utils/invariant-error',
   '@internal/utils/structured-error',
 ];
 const PUBLIC_RENDERING_MODULES = [
   '@prisma/orm-framework/ts-render',
-  '@prisma/orm-framework/utils/internal-error',
+  '@prisma/orm-framework/utils/invariant-error',
 ];
 
 describe('the init entrypoints import no framework code that runs, but what renders TypeScript', () => {

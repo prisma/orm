@@ -193,7 +193,7 @@ describe('mapPslHelperArgs on a value argument with no expression', () => {
       }),
     ).toThrow(
       expect.objectContaining({
-        name: 'InternalError',
+        name: 'InvariantError',
         message: expect.stringContaining('received argument #1 with no expression'),
       }),
     );

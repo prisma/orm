@@ -1,5 +1,5 @@
 import type { JsonValue } from '@internal/contract/types';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import type { CodecLookupWithDescriptors, CodecRef } from './codec-types';
 import type { DataTypeId } from './data-type';
 import { storedValueKey } from './enum-stored-members';
@@ -48,7 +48,7 @@ export function discriminatorRefusals<Key>(input: {
   const { field } = input;
   const textDataTypes = input.dataTypes.textDataTypes ?? [];
   if (textDataTypes.length === 0) {
-    throw new InternalError(
+    throw new InvariantError(
       'The stack names no text data types, so no field can be a discriminator; the target names its text types in its authoring contributions.',
     );
   }
@@ -147,7 +147,7 @@ export function applyDiscriminatorRule<Key>(input: {
   }
   const ref = field.ref;
   if (ref === undefined) {
-    throw new InternalError('A discriminator field the rule accepts has a codec.');
+    throw new InvariantError('A discriminator field the rule accepts has a codec.');
   }
   const reads = input.variants.map(({ key, written }) => ({
     key,
@@ -182,7 +182,7 @@ export function applyDiscriminatorRule<Key>(input: {
       continue;
     }
     if (typeof reading.value !== 'string') {
-      throw new InternalError(
+      throw new InvariantError(
         `Discriminator field codec "${ref.codecId}" stores a text value as ${typeof reading.value}.`,
       );
     }

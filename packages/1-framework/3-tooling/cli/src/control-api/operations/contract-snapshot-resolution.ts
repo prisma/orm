@@ -4,7 +4,7 @@
 
 import { readFile } from 'node:fs/promises';
 import type { PrismaConfig } from '@internal/config/config-types';
-import { convertContractDocument } from '@internal/contract/internal/format-version';
+import { convertContractDocument } from '@internal/contract/format-version';
 import {
   contractSnapshotDir,
   readContractSnapshotJson,

@@ -260,10 +260,6 @@
     "forwarded": "@prisma/orm-family-sql/relational-core/aggregate-descriptor-registry"
   },
   {
-    "path": "@prisma/orm-postgres/relational-core/ast",
-    "forwarded": "@prisma/orm-family-sql/relational-core/ast"
-  },
-  {
     "path": "@prisma/orm-postgres/relational-core/codec-descriptor-registry",
     "forwarded": "@prisma/orm-family-sql/relational-core/codec-descriptor-registry"
   },
@@ -764,10 +760,6 @@
     "forwarded": "@prisma/orm-family-sql/relational-core/aggregate-descriptor-registry"
   },
   {
-    "path": "@prisma/orm-sqlite/relational-core/ast",
-    "forwarded": "@prisma/orm-family-sql/relational-core/ast"
-  },
-  {
     "path": "@prisma/orm-sqlite/relational-core/codec-descriptor-registry",
     "forwarded": "@prisma/orm-family-sql/relational-core/codec-descriptor-registry"
   },
@@ -1208,10 +1200,6 @@
     "forwarded": "@prisma/orm-family-sql/relational-core/aggregate-descriptor-registry"
   },
   {
-    "path": "@prisma/orm-mysql/relational-core/ast",
-    "forwarded": "@prisma/orm-family-sql/relational-core/ast"
-  },
-  {
     "path": "@prisma/orm-mysql/relational-core/codec-descriptor-registry",
     "forwarded": "@prisma/orm-family-sql/relational-core/codec-descriptor-registry"
   },
@@ -1642,10 +1630,6 @@
   {
     "path": "@prisma/orm-mariadb/relational-core/aggregate-descriptor-registry",
     "forwarded": "@prisma/orm-family-sql/relational-core/aggregate-descriptor-registry"
-  },
-  {
-    "path": "@prisma/orm-mariadb/relational-core/ast",
-    "forwarded": "@prisma/orm-family-sql/relational-core/ast"
   },
   {
     "path": "@prisma/orm-mariadb/relational-core/codec-descriptor-registry",

@@ -30,7 +30,7 @@ import {
 import type { CollationOptions } from '@internal/mongo-value/mongodb-types';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import {
   isDisabledChangeStream,
   isSimpleCollation,
@@ -163,7 +163,7 @@ function sortTextKeys(
     const next = sortedText[textIdx++];
     /* v8 ignore next 3 -- @preserve invariant guard: textIdx is always < sortedText.length here because we only consume sortedText for text-direction entries and sortedText is built from the same filter. */
     if (next === undefined) {
-      throw new InternalError('sortTextKeys: text-key counts mismatched');
+      throw new InvariantError('sortTextKeys: text-key counts mismatched');
     }
     return next;
   });

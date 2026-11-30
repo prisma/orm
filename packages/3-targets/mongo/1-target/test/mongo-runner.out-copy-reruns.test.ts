@@ -1,6 +1,6 @@
 import { ListCollectionsCommand } from '@internal/mongo-query-ast/control';
 import { MongoFieldFilter } from '@internal/mongo-query-ast/execution';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { MongoServerError, MongoWriteConcernError } from 'mongodb';
 import { describe, expect, it } from 'vitest';
 import {
@@ -266,10 +266,10 @@ describe('MongoMigrationRunner, a stop after a copy that ends in $out', () => {
     expect(why).toContain(STOPPED_EVENTS);
   });
 
-  it('throws an InternalError again as it is, with no advice', async () => {
+  it('throws an InvariantError again as it is, with no advice', async () => {
     const harness = makeHarness();
     harness.driver.queueResponse([]);
-    const bug = new InternalError('an invariant broke');
+    const bug = new InvariantError('an invariant broke');
     harness.driver.failUpdateManyWith(bug);
 
     await expect(execute(harness, [unionCopy, failingUpdate, deletion])).rejects.toBe(bug);

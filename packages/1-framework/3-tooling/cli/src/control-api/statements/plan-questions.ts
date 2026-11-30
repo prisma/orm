@@ -17,7 +17,7 @@ import {
   valueObjectFieldStatementText,
 } from '@internal/framework-components/control';
 import { ifDefined } from '@internal/utils/defined';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { notOk, ok, type Result } from '@internal/utils/result';
 import {
   errorConsentUnused,
@@ -775,7 +775,7 @@ function newFieldText(field: MigrationSubject, destination: ContractWithDomain):
     case 'valueObjectField':
       return valueObjectFieldStatementText(destination, field);
     default:
-      throw new InternalError(
+      throw new InvariantError(
         `A new required field is a field or a value object field, not a ${field.kind}`,
       );
   }
@@ -1019,14 +1019,14 @@ function checkAnswers(
   );
   const open = answers.findIndex((answer) => answer === undefined);
   if (open !== -1 && !plansAgain) {
-    throw new InternalError(
+    throw new InvariantError(
       `answerQuestions left "${questions[open]?.question}" open, which it may do only beside a rename or convert answer that plans again.`,
       { cause: { questions: questions.map(({ subject }) => subject), answers } },
     );
   }
   if (answers.length !== questions.length) {
     const noun = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`;
-    throw new InternalError(
+    throw new InvariantError(
       `answerQuestions gave ${noun(answers.length, 'answer')} for ${noun(questions.length, 'question')}; answer each question in order, or throw to refuse.`,
       { cause: { questions: questions.map(({ subject }) => subject), answers } },
     );
@@ -1036,14 +1036,14 @@ function checkAnswers(
     if (answer === undefined) return;
     const cause = { cause: { question: question.subject, verbs: question.verbs, answer } };
     if (!question.verbs.includes(answer.verb)) {
-      throw new InternalError(
+      throw new InvariantError(
         `answerQuestions answered "${question.question}" with ${answer.verb}, which it does not accept; it accepts ${question.verbs.join(' or ')}.`,
         cause,
       );
     }
     const rejected = question.validate(answer.verb, answer.text);
     if (rejected !== undefined) {
-      throw new InternalError(
+      throw new InvariantError(
         `answerQuestions answered "${question.question}" wrongly: ${rejected}`,
         cause,
       );
