@@ -421,6 +421,7 @@ export default async function supabase<
       adapter,
       driver,
       ...toRuntimeOptions(options),
+      prepare: options.prepare,
       closeRefusal: 'at-once',
       ownsDriver: false,
     } as const;

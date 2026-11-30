@@ -323,6 +323,7 @@ postgres({
   },
   // cursor: { batchSize: 100 },  // optional — stream reads in batches instead of buffering
   // log: logger,                 // optional — where marker and lints() warnings go; the console by default
+  // prepare: 'client',          // optional — send `db.prepare()` statements unnamed, for poolers without prepared-statement support; also on postgresServerless() and supabase()
 });
 
 // BYO pool — pass a pg.Pool you already created.

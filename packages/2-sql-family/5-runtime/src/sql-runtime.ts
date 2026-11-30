@@ -156,7 +156,7 @@ export interface RuntimeOptions<TContract extends Contract<SqlStorage> = Contrac
   readonly driver: SqlDriver<unknown>;
   readonly closeRefusal?: CloseRefusal | undefined;
   /**
-   * Where statements from `prepare()` are prepared. `'database'` (the default) hands the driver a prepared-statement handle, so a driver that supports it prepares the statement once in the database and reuses it. `'client'` keeps the pre-lowered statement but sends it without a handle, so the driver runs it as an unnamed statement; use it behind poolers that do not support database-level prepared statements.
+   * Where statements from `prepare()` are prepared. `'database'` (the default) hands the driver a prepared-statement handle, so a driver that supports it prepares the statement once on each connection and reuses it there. `'client'` keeps the pre-lowered statement but sends it without a handle, so the driver runs it as an unnamed statement; use it behind poolers that do not support database-level prepared statements.
    */
   readonly prepare?: 'client' | 'database' | undefined;
   /** Whether `close()` closes the driver; `true` by default. Pass `false` for a runtime that shares a driver its owner closes: its `close()` refuses new work and waits for work in flight, and leaves the driver open. */
