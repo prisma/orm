@@ -152,6 +152,7 @@ export {
   valueObjectStoredNamesOf,
 } from '../stored-names';
 export { validateMongoStorage } from '../validate-storage';
+export type { ValidatedCollectionsInput } from '../validated-collections';
 export {
   validatorEnumMemberRefusalOf,
   validatorEnumRefusalOf,

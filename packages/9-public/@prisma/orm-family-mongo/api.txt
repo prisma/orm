@@ -879,8 +879,7 @@
 ./contract: interface CollectionControlPolicies
 ./contract: interface CollectionControlPolicies, readonly required property collections: Readonly<Record<string, ControlPolicy | undefined>>
 ./contract: interface CollectionControlPolicies, readonly required property defaultControlPolicy: ControlPolicy | undefined
-./contract: interface CollectionValidatorsInput extends ModelValidatorSources
-./contract: interface CollectionValidatorsInput, readonly required property controlPolicies: CollectionControlPolicies
+./contract: interface CollectionValidatorsInput extends ModelValidatorSources, ValidatedCollectionsInput
 ./contract: interface CollectionValidatorsInput, readonly required property models: Record<string, CollectionModel>
 ./contract: interface MongoChangeStreamPreAndPostImagesOptionsInput
 ./contract: interface MongoChangeStreamPreAndPostImagesOptionsInput, readonly required property enabled: boolean
@@ -923,8 +922,7 @@
 ./contract: interface MongoCollectionOptionsInput, readonly optional property indexOptionDefaults?: MongoIndexOptionDefaults | MongoIndexOptionDefaultsInput
 ./contract: interface MongoCollectionOptionsInput, readonly optional property storageEngine?: MongoJsonObject
 ./contract: interface MongoCollectionOptionsInput, readonly optional property timeseries?: MongoTimeSeriesCollectionOptions | MongoTimeSeriesCollectionOptionsInput
-./contract: interface MongoContractRefusalsInput
-./contract: interface MongoContractRefusalsInput, readonly required property controlPolicies: CollectionControlPolicies
+./contract: interface MongoContractRefusalsInput extends ValidatedCollectionsInput
 ./contract: interface MongoContractRefusalsInput, readonly required property enums: Record<string, ContractEnum>
 ./contract: interface MongoContractRefusalsInput, readonly required property lookups: TypeLookups
 ./contract: interface MongoContractRefusalsInput, readonly required property models: Record<string, ContractModel<MongoModelStorage>>
@@ -996,6 +994,9 @@
 ./contract: interface SelectedVariant
 ./contract: interface SelectedVariant, readonly required property field: string
 ./contract: interface SelectedVariant, readonly required property value: unknown
+./contract: interface ValidatedCollectionsInput
+./contract: interface ValidatedCollectionsInput, readonly required property controlPolicies: CollectionControlPolicies
+./contract: interface ValidatedCollectionsInput, readonly required property timeSeriesCollections: ReadonlySet<string>
 ./contract: interface ValidatorDiscriminator
 ./contract: interface ValidatorDiscriminator, readonly required property field: string
 ./contract: interface ValidatorDiscriminator, readonly required property value: unknown

@@ -1447,6 +1447,35 @@ function isDuplicateKeyError(error: unknown): error is object {
   );
 }
 
+/** An error the MongoDB server answered a command with, which carries the server's error code. */
+function isServerRefusal(error: unknown): error is object {
+  return (
+    typeof error === 'object' &&
+    error !== null &&
+    typeof Reflect.get(error, 'code') === 'number' &&
+    typeof Reflect.get(error, 'errmsg') === 'string'
+  );
+}
+
+/** The failure for a DDL command the server refused, such as a create with options it does not allow together. */
+function refusedCommandFailure(
+  op: MongoMigrationPlanOperation,
+  error: object,
+  before: Ran,
+): MongoMigrationRunnerResult {
+  return runnerFailure(
+    'MIGRATION.EXECUTION_FAILED',
+    `Operation ${op.id} failed: MongoDB refused the command: ${mongoErrorText(error)}`,
+    {
+      why: rerunText(
+        'Fix what MongoDB names in the contract or the migration, then run the command again',
+        before,
+      ),
+      meta: { operationId: op.id, mongoCode: Reflect.get(error, 'code') },
+    },
+  );
+}
+
 function indexBuildFailure(
   op: MongoMigrationPlanOperation,
   command: CreateIndexCommand,
@@ -2074,7 +2103,8 @@ export class MongoMigrationRunner {
           } catch (error) {
             const { command } = step;
             if (!(command instanceof CreateIndexCommand) || !isDuplicateKeyError(error)) {
-              throw error;
+              if (!isServerRefusal(error)) throw error;
+              return refusedCommandFailure(operation, error, ran(operationIndex));
             }
             const inPlace = await this.collectionInPlace(command.collection);
             return indexBuildFailure(

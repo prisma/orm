@@ -226,6 +226,14 @@ function planCollectionDiff(
   const collDrops: OpFactoryCall[] = [];
   const conflicts: MigrationPlannerConflict[] = [];
 
+  if (destColl?.options?.timeseries !== undefined && destColl.validator !== undefined) {
+    conflicts.push({
+      kind: 'timeSeriesValidator',
+      summary: `Collection ${collName} is a time-series collection, so it cannot have a validator`,
+      why: `MongoDB refuses a validator on a time-series collection, when it creates the collection and in a later collMod. Remove the validator from collection ${collName} in the contract, or remove its timeseries option. A contract built from models gives a time-series collection no validator.`,
+    });
+  }
+
   if (!originColl) {
     // Provision contract-declared collections that are absent from
     // the live database. MongoDB lazily materialises a collection

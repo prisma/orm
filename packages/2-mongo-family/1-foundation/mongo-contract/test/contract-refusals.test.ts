@@ -31,6 +31,7 @@ function refusals(input: Partial<Parameters<typeof mongoContractRefusalsOf>[0]>)
     enums: {},
     lookups: mongoTypeLookups,
     controlPolicies: { collections: {}, defaultControlPolicy: undefined },
+    timeSeriesCollections: new Set(),
     ...input,
   });
 }
@@ -156,6 +157,24 @@ describe('mongoContractRefusalsOf', () => {
           ),
         },
         controlPolicies: { collections: { jobs: 'external' }, defaultControlPolicy: undefined },
+      }),
+    ).toEqual([]);
+  });
+
+  it('accepts an enum a validator cannot list when only a time-series collection stores it', () => {
+    expect(
+      refusals({
+        enums: unlistableEnums,
+        models: {
+          Job: model(
+            {
+              size: enumField('mongo/int64@1', 'Big'),
+              ratio: enumField('mongo/double@1', 'Ratio'),
+            },
+            { storage: { collection: 'jobs' } },
+          ),
+        },
+        timeSeriesCollections: new Set(['jobs']),
       }),
     ).toEqual([]);
   });

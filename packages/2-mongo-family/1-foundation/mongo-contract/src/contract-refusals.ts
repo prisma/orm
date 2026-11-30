@@ -6,7 +6,6 @@ import type {
   ContractValueObject,
 } from '@internal/contract/types';
 import type { TypeLookups } from '@internal/framework-components/codec';
-import { type CollectionControlPolicies, isManaged } from './collection-control-policies';
 import { collectionRootModelsOf } from './collection-root-models';
 import type { MongoModelStorage } from './contract-types';
 import { documentIdBsonTypesOf, documentIdRefusalOf } from './document-id-refusal';
@@ -14,6 +13,7 @@ import { type FieldBsonTypeRefusal, fieldBsonTypeRefusalOf } from './field-bson-
 import { bsonTypesOfCodec } from './mongo-data-type';
 import { isEmbedRelation } from './relation-fields';
 import { ownDocumentIdFieldOf } from './stored-names';
+import { getsValidator, type ValidatedCollectionsInput } from './validated-collections';
 import { validatorEnumMemberRefusalOf, validatorEnumRefusalOf } from './validator-enum-refusal';
 
 export type FieldOwner =
@@ -70,12 +70,11 @@ export type MongoContractRefusal =
     }
   | { readonly kind: '%future added value' };
 
-export interface MongoContractRefusalsInput {
+export interface MongoContractRefusalsInput extends ValidatedCollectionsInput {
   readonly models: Record<string, ContractModel<MongoModelStorage>>;
   readonly valueObjects: Record<string, ContractValueObject>;
   readonly enums: Record<string, ContractEnum>;
   readonly lookups: TypeLookups;
-  readonly controlPolicies: CollectionControlPolicies;
 }
 
 /** Why an embed relation cannot target `embeddedModel`, a model with variants; the subject is the relation. */
@@ -107,13 +106,13 @@ export function lookupFreeRefusalsOf(
 }
 
 /**
- * The enums a collection validator lists: those stored by a model in a managed collection, by one of its variants or embedded models, or by a value object any of them holds. A model field refers to its domain enum and a value object member to the enum's storage value set; both carry the enum's name.
+ * The enums a collection validator lists: those stored by a model in a collection that gets a validator, by one of its variants or embedded models, or by a value object any of them holds. A model field refers to its domain enum and a value object member to the enum's storage value set; both carry the enum's name.
  */
 function validatedEnumNames(input: MongoContractRefusalsInput): ReadonlySet<string> {
-  const { models, valueObjects, controlPolicies } = input;
+  const { models, valueObjects } = input;
   const visitedModels = new Set(
     Object.entries(collectionRootModelsOf(models)).flatMap(([collection, names]) =>
-      isManaged(collection, controlPolicies) ? names : [],
+      getsValidator(collection, input) ? names : [],
     ),
   );
   const visitedValueObjects = new Set<string>();
@@ -208,7 +207,7 @@ function documentIdRefusals(
 }
 
 /**
- * Every part of a built MongoDB contract that its collection validators cannot describe: an embed relation to a model with variants, an enum a validator of a managed collection cannot list, a field whose codec has no MongoDB data type, and a root model's field stored as `_id` that can hold a BSON type an `_id` cannot have. Both authoring surfaces call it on what they built, so the rules are decided in one place.
+ * Every part of a built MongoDB contract that its collection validators cannot describe: an embed relation to a model with variants, an enum the validator of a collection that gets one cannot list, a field whose codec has no MongoDB data type, and a root model's field stored as `_id` that can hold a BSON type an `_id` cannot have. Both authoring surfaces call it on what they built, so the rules are decided in one place.
  */
 export function mongoContractRefusalsOf(
   input: MongoContractRefusalsInput,

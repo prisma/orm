@@ -585,4 +585,14 @@ describe('deriveCollectionValidators and the document id', () => {
       expect(validators).toEqual({});
     });
   });
+
+  it('derives none for a time-series collection, on which MongoDB refuses one', () => {
+    const validators = derive({
+      roots: { users: crossRef('User'), readings: crossRef('Reading') },
+      models: { User: model({ _id: objectId() }), Reading: model({ _id: objectId() }) },
+      timeSeriesCollections: new Set(['readings']),
+    });
+
+    expect(Object.keys(validators)).toEqual(['users']);
+  });
 });

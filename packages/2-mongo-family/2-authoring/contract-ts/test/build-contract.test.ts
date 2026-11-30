@@ -139,6 +139,25 @@ describe('buildMongoContractFromDefinition', () => {
     }).toEqual({ with: true, without: false });
   });
 
+  it('gives a time-series collection no validator, since MongoDB refuses one on it', () => {
+    const contract = contractOf({
+      models: [
+        user([scalar('name')]),
+        {
+          modelName: 'Reading',
+          collection: 'readings',
+          fields: [id, scalar('at')],
+          collectionOptions: { timeseries: { timeField: 'at' } },
+        },
+      ],
+    });
+
+    expect({
+      users: hasValidator(contract, 'users'),
+      readings: hasValidator(contract, 'readings'),
+    }).toEqual({ users: true, readings: false });
+  });
+
   it('returns the warnings the definition carries', () => {
     const sourceWarning = {
       code: 'TEST_WARNING',

@@ -41,8 +41,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "0f79bf7902f73397",
-    "reason": "The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "1068fbf8b5b9c230",
+    "reason": "The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. Its input now takes a required `timeSeriesCollections`, the collections created as time-series collections: MongoDB refuses a validator on one, so such a collection gets no validator, and an enum a validator cannot list is not refused when only time-series collections store it. Pass `new Set()` when no collection is a time-series collection."
   },
   {
     "path": "./contract",
@@ -493,5 +493,14 @@
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "f3fddee26aa84067",
     "reason": "Not a break for code written for 8.0.0-rc.25. The type check reports a difference in the return type of the runtime's prepare method, MongoPreparedFor: prisma/orm#31192 gives RawAggregateCommand and RawDeleteManyCommand optional members, and TypeScript relates two conditional types only when the types they test against are identical, so the release's prepare type and this build's are not related; code that calls prepare is not affected. prisma/orm#31244 also gives MongoRuntimeOptions an optional log property, as it does the other databases' client options. Options built in a variable that already carried an unrelated log value would no longer compile; docs/Public API Compatibility.md lists adding an optional property as not a break, and the check treats it so for those clients."
+  },
+  {
+    "path": "./contract",
+    "export": "deriveCollectionValidators",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "0688ca2a196e547e",
+    "reason": "Its input now takes a required `timeSeriesCollections`, the collections created as time-series collections: MongoDB refuses a validator on one, so such a collection gets no validator, and an enum a validator cannot list is not refused when only time-series collections store it. Pass `new Set()` when no collection is a time-series collection."
   }
 ]

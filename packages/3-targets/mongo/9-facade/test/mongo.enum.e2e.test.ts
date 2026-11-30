@@ -95,6 +95,7 @@ const ACCOUNT_VALIDATOR = deriveCollectionValidators({
   storage: { namespaces: {} },
   valueSets: storageValueSets,
   controlPolicies: { collections: {}, defaultControlPolicy: undefined },
+  timeSeriesCollections: new Set(),
 })['accounts'];
 if (ACCOUNT_VALIDATOR === undefined) throw new Error('expected a validator for accounts');
 

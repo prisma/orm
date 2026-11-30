@@ -64,7 +64,10 @@ export function storageWithValueObjects(
 
 /** Test inputs that may give value objects by name, as stored in the unbound namespace, in place of storage. */
 export type ValidatorTestSources = Partial<
-  Pick<CollectionValidatorsInput, 'storage' | 'valueSets' | 'controlPolicies'> & {
+  Pick<
+    CollectionValidatorsInput,
+    'storage' | 'valueSets' | 'controlPolicies' | 'timeSeriesCollections'
+  > & {
     readonly valueObjects: Record<string, ContractValueObject>;
   }
 >;
@@ -89,6 +92,7 @@ export function derive(
     storage: storageWithValueObjects(valueObjects ?? {}),
     valueSets: {},
     controlPolicies: { collections: {}, defaultControlPolicy: undefined },
+    timeSeriesCollections: new Set(),
     ...sources,
     models: stored,
   });
