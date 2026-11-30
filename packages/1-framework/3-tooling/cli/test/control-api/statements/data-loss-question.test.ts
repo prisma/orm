@@ -1,4 +1,5 @@
 import { asNamespaceId } from '@internal/contract/types';
+import type { MigrationSubject } from '@internal/framework-components/control';
 import { describe, expect, it } from 'vitest';
 import {
   consentDescription,
@@ -216,6 +217,81 @@ describe('dataLossQuestion for a removed model', () => {
         }),
       ),
     ).toEqual({ rename: 'Account:Person' });
+  });
+});
+
+describe('dataLossQuestion for storage a new object takes', () => {
+  const app = asNamespaceId('app');
+  const loss = (subject: MigrationSubject) =>
+    ({ operationIndex: 0, label: 'An operation', subject, loss: 'drop' }) as const;
+  const contractsOf = (origin: typeof destination, target: typeof destination) => ({
+    origin,
+    destination: target,
+    statements: [],
+    canConvert: true,
+    originKnown: true,
+    temporaryValues: [],
+  });
+
+  it('says the new model is stored where the removed one was', () => {
+    const question = dataLossQuestion(
+      loss({ kind: 'model', namespaceId: app, model: 'Account' }),
+      contractsOf(
+        contractOf({ app: { models: { Account: { storage: { table: 'accounts' } } } } }),
+        contractOf({ app: { models: { Person: { storage: { table: 'accounts' } } } } }),
+      ),
+    );
+    expect(question.question).toContain(
+      'New model "Person" is stored where model "Account" was, so without an answer its data would read as the new model\'s.',
+    );
+  });
+
+  it('offers the field stored in the reused column, though the model has another new field', () => {
+    const storage = (fields: Record<string, string>) => ({
+      table: 'users',
+      fields: Object.fromEntries(
+        Object.entries(fields).map(([field, column]) => [field, { column }]),
+      ),
+    });
+    const question = dataLossQuestion(
+      loss({ kind: 'field', namespaceId: app, model: 'User', field: 'nick' }),
+      contractsOf(
+        contractOf({
+          app: { models: { User: { fields: ['nick'], storage: storage({ nick: 'n' }) } } },
+        }),
+        contractOf({
+          app: {
+            models: {
+              User: { fields: ['alias', 'age'], storage: storage({ alias: 'n', age: 'age' }) },
+            },
+          },
+        }),
+      ),
+    );
+    expect([question.forms, question.question]).toEqual([
+      { rename: 'User.nick:User.alias' },
+      expect.stringContaining('New field "User.alias" is stored where field "User.nick" was'),
+    ]);
+  });
+
+  it('offers no rename for a removed variant whose base has no new variant', () => {
+    const question = dataLossQuestion(
+      loss({ kind: 'model', namespaceId: app, model: 'Bug' }),
+      contractsOf(
+        contractOf({
+          app: {
+            models: {
+              Task: { fields: ['type'], discriminator: 'type', variants: { bug: 'Bug' } },
+              Bug: { base: 'Task', storage: { table: 'bug' } },
+            },
+          },
+        }),
+        contractOf({
+          app: { models: { Task: { fields: ['type'] }, Defect: { storage: { table: 'bug' } } } },
+        }),
+      ),
+    );
+    expect(question.verbs).toEqual(['delete']);
   });
 });
 

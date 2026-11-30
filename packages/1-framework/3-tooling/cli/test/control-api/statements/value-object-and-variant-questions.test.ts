@@ -390,14 +390,14 @@ describe('a question about a removed variant', () => {
     'Delete the rows of "tasks" that hold value "bug" in column "type"',
   ];
 
-  it('asks one question about the model for its column drop and its row deletion', async () => {
+  it('asks one question about the model for its column drop and its row deletion, offering no rename when the base has no new variant', async () => {
     const { asked } = await questionsOf({ origin, destination, subject: bug, labels });
     expect(asked).toMatchObject([
       {
         subject: 'Bug',
         question:
           'These operations would lose the data of model "Bug":\n- Drop column "severity" of "tasks"\n- Delete the rows of "tasks" that hold value "bug" in column "type"',
-        verbs: ['rename', 'delete'],
+        verbs: ['delete'],
       },
     ]);
   });

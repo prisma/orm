@@ -21,9 +21,10 @@ function flagsOf(error: { readonly nextActions?: readonly { readonly label?: str
   return (error.nextActions ?? []).map(({ label }) => label);
 }
 
-async function refusedFlags(journey: StoredNameJourney, label: string) {
+async function refusedFlags(journey: StoredNameJourney, label: string, says = '') {
   const error = await refusal(journey, [], label);
   expect(error.code, `${label}: ${JSON.stringify(error)}`).toBe('CLI.CONSENT_REQUIRED');
+  expect(error.why, `${label}: the question says why`).toContain(says);
   return flagsOf(error);
 }
 
@@ -67,7 +68,7 @@ async function expectSameStorageRefusal(
     `${label}: ${JSON.stringify(error)}`,
   ).toEqual(['CLI.CONSENT_REQUIRED', false]);
   expect(error.why, label).toContain(
-    'so --delete is not offered: db migrate refuses a migration that starts and ends at the same storage. To let the data go, make the change in two migrations',
+    'so --delete is not offered: no migration can delete the data, since a database already at this storage runs no migration to reach it.',
   );
 }
 
@@ -102,9 +103,14 @@ export async function reusedTableJourney(
 ): Promise<void> {
   await start(journey, ACCOUNT, ACCOUNT_SEED, 'M1.01');
   await emit(journey, PERSON, 'M1.02');
-  expect(await refusedFlags(journey, 'M1.03'), 'M1.03: asked about Account').toEqual(
-    sameStorageFlags(journey, MODEL_FLAGS),
-  );
+  expect(
+    await refusedFlags(
+      journey,
+      'M1.03',
+      'New model "Person" is stored where model "Account" was, so without an answer its data would read as the new model\'s.',
+    ),
+    'M1.03: asked about Account',
+  ).toEqual(sameStorageFlags(journey, MODEL_FLAGS));
 
   if (answer === 'rename') {
     expect(await applySameStorage(journey, ['--rename', 'Account:Person'], 'M1.04')).toEqual([]);
@@ -187,7 +193,7 @@ export async function reusedReferencedTableJourney(journey: StoredNameJourney): 
   expect([error.code, flagsOf(error), error.why], 'M3.03: asked about Account').toEqual([
     'CLI.CONSENT_REQUIRED',
     MODEL_FLAGS,
-    `Delete every row of "accounts" would lose the data of model "Account". Deleting these rows also deletes the rows of "orders" that reference them, as the foreign keys' ON DELETE says. To keep those rows, first change their references so that they no longer point at these rows.`,
+    `Delete every row of "accounts" would lose the data of model "Account". New model "Person" is stored where model "Account" was, so without an answer its data would read as the new model's. Deleting these rows also deletes the rows of "orders" that reference them, as the foreign keys' ON DELETE says. To keep those rows, first change their references so that they no longer point at these rows.`,
   ]);
   expect(await planAndApply(journey, ['--delete', 'Account'], 'M3.04')).toEqual([
     { label: 'Delete every row of "accounts"', operationClass: 'destructive' },
@@ -280,7 +286,14 @@ export async function reusedStoredValueJourney(
     'E1.01',
   );
   await emit(journey, contract('  OPEN = "open"\n  VOIDED = "cancelled"\n'), 'E1.02');
-  expect(await refusedFlags(journey, 'E1.03'), 'E1.03: asked about Status.CANCELLED').toEqual(
+  expect(
+    await refusedFlags(
+      journey,
+      'E1.03',
+      'New enum value "Status.VOIDED" stores the value of "Status.CANCELLED"',
+    ),
+    'E1.03: asked about Status.CANCELLED',
+  ).toEqual(
     sameStorageFlags(journey, [
       'Run the command again with --rename Status.CANCELLED:Status.VOIDED',
       'Run the command again with --delete Status.CANCELLED',
@@ -379,9 +392,9 @@ export async function requiredReusedStoredValueJourney(
     'E2.03: the apply stops at its check, and the advice names the rename',
   ).toEqual([
     'MIGRATION.PRECHECK_FAILED',
-    expect.arrayContaining([
-      `To keep that data under a new enum value, add a member to enum "Status" in the contract source, run \`prisma-test contract emit\`, then run \`prisma-test db update --rename 'Status.CANCELLED:Status.<new member>'\``,
-    ]),
+    [
+      'To keep that data, rename to the member that already stores the value: run `prisma-test db update --rename Status.CANCELLED:Status.VOIDED`',
+    ],
   ]);
   expect(
     await rows(journey, 'SELECT id, status FROM "task" ORDER BY id'),
@@ -438,9 +451,9 @@ export async function removedVariantTableJourney(
     'V1.01',
   );
   await emit(journey, variantContract(DEFECT), 'V1.02');
-  expect(await refusedFlags(journey, 'V1.03'), 'V1.03: asked about Bug').toContain(
+  expect(await refusedFlags(journey, 'V1.03'), 'V1.03: asked about Bug').toEqual([
     'Run the command again with --delete Bug',
-  );
+  ]);
   const stored = async () => [
     await rows(journey, 'SELECT id, type FROM "task" ORDER BY id'),
     await rows(journey, 'SELECT id, severity FROM "bug" ORDER BY id'),

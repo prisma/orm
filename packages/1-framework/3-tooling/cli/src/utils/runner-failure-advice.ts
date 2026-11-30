@@ -279,6 +279,18 @@ function storedValuesText(reports: readonly RowsHoldingValueReport[]): string {
     : `each of the stored values ${values.join(', ')} to one its enum keeps`;
 }
 
+/**
+ * The renames to the members that already store the removed values, when every removed value is
+ * still stored by another member: renaming to it keeps the rows as they are.
+ */
+function storedByFlags(reports: readonly RowsHoldingValueReport[]): readonly string[] | undefined {
+  const unique = onePerEnumValue(reports);
+  if (!unique.every(({ storedBy }) => storedBy !== undefined)) return undefined;
+  return unique.map(({ enumValue, storedBy }) =>
+    statementFlag({ verb: 'rename', text: `${enumValue}:${storedBy}` }),
+  );
+}
+
 /** The way out when the data of required columns holds stored values `db update` removes. */
 export function dbUpdateRowsHoldingValueAdvice(
   reports: readonly RowsHoldingValueReport[],
@@ -286,6 +298,14 @@ export function dbUpdateRowsHoldingValueAdvice(
   invocation: CliInvocation,
 ): RunnerAdvice {
   const others = otherStatements(invocation, reports);
+  const kept = storedByFlags(reports);
+  if (kept !== undefined) {
+    return [
+      chooseAction(
+        `To keep that data, rename to the member that already stores the value: run ${quoted(cliCommand(invocation, 'db update', [...others, ...kept]))}`,
+      ),
+    ];
+  }
   const deletes = deleteFlags(reports);
   const rename = chooseAction(
     `${newMember(reports, invocation)}, then run ${quoted(cliCommand(invocation, 'db update', [...others, ...renameFlags(reports)]))}`,
@@ -316,6 +336,20 @@ function migrateRowsHoldingValueAdvice(
   invocation: CliInvocation,
 ): RunnerAdvice {
   const { file, run } = failedMigrationFile(failedMigration);
+  const kept = storedByFlags(reports);
+  if (kept !== undefined && failedMigration !== undefined) {
+    return [
+      replan(
+        'To keep that data, rename to the member that already stores the value: delete',
+        kept,
+        failedMigration,
+        deleteFlags(reports)
+          .map((flag) => `\`${flag}\``)
+          .join(' or '),
+        `put any code you copied into the migration.ts it writes, ${runWrittenFile(invocation)}`,
+      ),
+    ];
+  }
   const swaps = swapCalls(reports);
   const byHand =
     swaps === undefined

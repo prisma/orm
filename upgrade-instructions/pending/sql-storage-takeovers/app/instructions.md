@@ -45,6 +45,8 @@ Before, `Status { ARCHIVED = "archived", DONE = "done" }` changed to `Status { A
 
 ## `migration-plan-same-storage`
 
-When the change keeps the storage, such as the `Account` to `Person` change above, `migration plan` used to report no change. Now it asks. With `--rename Account:Person` it writes no migration, since the data already reads as `Person`. It does not offer `--delete Account`, since `db migrate` refuses a migration that starts and ends at the same storage. To start `Person` empty, remove `Account` in one migration, then add `Person` in the next.
+When the change keeps the storage, such as the `Account` to `Person` change above, `migration plan` used to report no change. Now it asks. With `--rename Account:Person` it writes no migration, since the data already reads as `Person`. It does not offer `--delete Account`: no migration can carry it, since a database already at that storage runs no migration to reach it. To start `Person` empty, delete the rows of `accounts` in each database yourself, then pass `--rename Account:Person`.
+
+One answer covers every database at that storage. The project keeps one contract per storage, so after `db update --delete Account` against one database, another database at the same storage is not asked again, and its rows read as `Person`'s.
 
 A swap of two tables or columns of the same shape (`User` moves to `accounts` and `Account` to `users`) used to be reported as no change by `migration plan`, and the rows then read as the other model's. It is now refused, as `db update` refuses it; its message gives a route through names nothing uses.

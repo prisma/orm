@@ -175,7 +175,7 @@ MongoDB takes the same rule: a collection rename for a model, a `$rename` of the
 - Swaps, chains and takeovers that used to plan with no question are refused.
 - No target produces a `KeepDataEdit` for an enum member that keeps its name, and the CLI no longer gives its own route for one. `KeepDataEdit.swapsValues` stays in the framework, unset.
 - A rename answered once must not be asked again, so the origin snapshot follows the contract last applied at a storage ([ADR 240](ADR%20240%20-%20Contract%20snapshots%20live%20in%20a%20content-addressed%20store.md)).
-- When the storage does not change, `migration plan` still compares the two contracts: it asks what the plan would lose, and refuses what the plan refuses, such as a swap of identically shaped tables. A delete would be a migration from a storage to itself, which `db migrate` refuses, so it is not offered there.
+- When the storage does not change, `migration plan` still compares the two contracts: it asks what the plan would lose, and refuses what the plan refuses, such as a swap of identically shaped tables. A delete would be a migration from a storage to itself, which `db migrate` refuses, and a route through two migrations would reach only the database it is applied to, so it is not offered there.
 - A change that removes a model, field or enum member and adds another stored the same way asks about the removed one on SQL, where it used to keep the data with no question.
 - On MongoDB, `--rename` of a model whose collection another model shares is refused, where it used to move the other models' documents with it. Enum stored values that swap or chain, which used to be asked about with advice to use two migrations, are refused with a two-plan route.
 

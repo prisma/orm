@@ -7,6 +7,7 @@ import type { TargetBoundComponentDescriptor } from '@internal/framework-compone
 import type {
   ControlDriverInstance,
   ControlFamilyInstance,
+  EnumValueCoordinate,
   FailedTypeChange,
   MigrationOperationPolicy,
   MigrationRunner,
@@ -87,7 +88,24 @@ function rowsHoldingValueReport(
     value: fact.value,
     rows: fact.rows,
     ...ifDefined('keepDataEdit', fact.keepDataEdit),
+    ...ifDefined('storedBy', memberStoring(contract, enumValue, fact.value)),
   };
+}
+
+/** The member of the destination enum, other than the removed one, whose stored value is `value`. */
+function memberStoring(
+  contract: OrderedResolution['entry']['destinationContract'],
+  enumValue: EnumValueCoordinate,
+  value: string | number,
+): string | undefined {
+  const member = contract.domain.namespaces[enumValue.namespaceId]?.enum?.[
+    enumValue.enum
+  ]?.members.find(
+    ({ name, value: stored }) => name !== enumValue.member && String(stored) === String(value),
+  );
+  return member === undefined
+    ? undefined
+    : enumValueStatementText(contract, { ...enumValue, member: member.name });
 }
 
 function rowsFailingCheckReport(

@@ -628,6 +628,8 @@ export interface RowsHoldingValueReport {
   readonly rows: number;
   /** The edit to the migration.ts that keeps the data, when the target gives one. */
   readonly keepDataEdit?: KeepDataEdit;
+  /** The member of the destination enum that stores the same value, as a statement names it, such as `Status.VOIDED`. */
+  readonly storedBy?: string;
 }
 
 /** A field that was to become required while rows had no value for it, as the advice names it. */

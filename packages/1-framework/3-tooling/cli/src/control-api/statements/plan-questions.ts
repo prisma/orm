@@ -582,6 +582,111 @@ function newRootModelsStoredAs(
   );
 }
 
+/** How a field is stored, as its model's storage writes it; undefined when the storage names no fields. */
+function fieldStoredWhere(
+  contract: ContractWithDomain,
+  field: FieldCoordinate,
+): string | undefined {
+  const fields = domainModel(contract, field.namespaceId, field.model)?.storage['fields'];
+  if (typeof fields !== 'object' || fields === null) return undefined;
+  const stored = Object.entries(fields).find(([name]) => name === field.field)?.[1];
+  return stored === undefined ? undefined : canonicalizeJson(stored);
+}
+
+/** The new fields of the field's destination model that are stored where the removed field was. */
+function newModelFieldsStoredAs(
+  subject: FieldCoordinate,
+  contracts: StatementContracts & { readonly destination: ContractWithDomain },
+): readonly string[] {
+  const where = fieldStoredWhere(contracts.origin, subject);
+  if (where === undefined) return [];
+  const model = renamedModel(subject, contracts) ?? subject;
+  return newModelFields(subject, contracts).filter(
+    (field) => fieldStoredWhere(contracts.destination, { ...model, field }) === where,
+  );
+}
+
+/** The new member of the destination enum that stores the value of a removed member. */
+function newMemberStoringValueOf(
+  subject: EnumValueCoordinate,
+  contracts: StatementContracts & { readonly destination: ContractWithDomain },
+): string | undefined {
+  const originMembers =
+    domainEnum(contracts.origin, subject.namespaceId, subject.enum)?.members ?? [];
+  const value = originMembers.find(({ name }) => name === subject.member)?.value;
+  if (value === undefined) return undefined;
+  const renamed = renamedEnumValue(subject, contracts) ?? subject;
+  return domainEnum(contracts.destination, renamed.namespaceId, renamed.enum)?.members.find(
+    (member) =>
+      !originMembers.some(({ name }) => name === member.name) &&
+      canonicalizeJson(member.value) === canonicalizeJson(value),
+  )?.name;
+}
+
+/**
+ * The rename a removed model, field or enum member can only have been: the one new object stored
+ * where it was. Without an answer its data would read as that object's, which the question says.
+ */
+/** The field a removed field can only have been renamed to: the one new field stored where it was, else the one new field. */
+function onlyFieldRenameTarget(
+  subject: FieldCoordinate,
+  contracts: StatementContracts & { readonly destination: ContractWithDomain },
+): string | undefined {
+  const [stored, ...others] = newModelFieldsStoredAs(subject, contracts);
+  return stored !== undefined && others.length === 0
+    ? stored
+    : onlyNewModelField(subject, contracts);
+}
+
+/** A removed variant whose base has no new variant: a rename to a model that is not a variant is refused. */
+function variantWithNoVariantToRenameTo(
+  subject: MigrationSubject,
+  contracts: StatementContracts & { readonly destination: ContractWithDomain },
+): boolean {
+  return (
+    subject.kind === 'model' &&
+    domainModel(contracts.origin, subject.namespaceId, subject.model)?.base !== undefined &&
+    newVariantsOfBase(contracts.origin, contracts.destination, subject, modelsRenamedTo(contracts))
+      .length === 0
+  );
+}
+
+function storedInItsPlace(
+  subject: MigrationSubject,
+  contracts: StatementContracts & { readonly destination: ContractWithDomain },
+): string | undefined {
+  if (subject.kind === 'model') {
+    if (domainModel(contracts.origin, subject.namespaceId, subject.model)?.base !== undefined) {
+      return undefined;
+    }
+    const [only, ...rest] = newRootModelsStoredAs(subject, contracts, modelsRenamedTo(contracts));
+    return only === undefined || rest.length > 0
+      ? undefined
+      : `New model "${modelStatementText(contracts.destination, only)}" is stored where model "${modelStatementText(contracts.origin, subject)}" was, so without an answer its data would read as the new model's.`;
+  }
+  if (subject.kind === 'field') {
+    const [only, ...rest] = newModelFieldsStoredAs(subject, contracts);
+    const model = renamedModel(subject, contracts) ?? subject;
+    return only === undefined || rest.length > 0
+      ? undefined
+      : `New field "${modelStatementText(contracts.destination, model)}.${only}" is stored where field "${modelStatementText(contracts.origin, subject)}.${subject.field}" was, so without an answer its values would read as the new field's.`;
+  }
+  if (subject.kind === 'enumValue') {
+    const member = newMemberStoringValueOf(subject, contracts);
+    const renamed = renamedEnumValue(subject, contracts) ?? subject;
+    return member === undefined
+      ? undefined
+      : `New enum value "${enumValueStatementText(contracts.destination, { ...renamed, member })}" stores the value of "${enumValueStatementText(contracts.origin, subject)}", so without an answer the data that holds it would read as the new member's.`;
+  }
+  return undefined;
+}
+
+function modelsRenamedTo(contracts: StatementContracts): readonly ModelCoordinate[] {
+  return resolvedRenames(contracts).flatMap((statement) =>
+    statement.kind === 'rename' && statement.entity === 'model' ? [statement.to] : [],
+  );
+}
+
 function renameForm(
   subject: MigrationSubject,
   text: string,
@@ -589,9 +694,7 @@ function renameForm(
 ): string {
   if (subject.kind === 'storage') return `${text}:<new name>`;
   if (subject.kind === 'model') {
-    const renamedTo = resolvedRenames(contracts).flatMap((statement) =>
-      statement.kind === 'rename' && statement.entity === 'model' ? [statement.to] : [],
-    );
+    const renamedTo = modelsRenamedTo(contracts);
     const added =
       domainModel(contracts.origin, subject.namespaceId, subject.model)?.base === undefined
         ? newRootModelsStoredAs(subject, contracts, renamedTo)
@@ -605,7 +708,7 @@ function renameForm(
       ? onlyNewMember(subject, contracts)
       : subject.kind === 'valueObjectField'
         ? onlyNewValueObjectField(subject, contracts)
-        : onlyNewModelField(subject, contracts);
+        : onlyFieldRenameTarget(subject, contracts);
   return `${text}:${parent}.${only ?? '<new name>'}`;
 }
 
@@ -664,8 +767,8 @@ type DataLossContracts = StatementContracts & {
   readonly originKnown: boolean;
   /** Whether the command writes a migration whose conversion the user fills in. */
   readonly canConvert: boolean;
-  /** Set when the command cannot carry out a delete answer: why, and the route it gives instead. */
-  readonly deleteUnavailable?: string;
+  /** Set when the command cannot carry out a delete answer: why, and what the user can do instead, for the subject named. */
+  readonly deleteUnavailable?: (subject: string) => string;
   /** For a command that writes no migration, the `migration plan` that would write a value it cannot. */
   readonly migrationPlan?: QuestionMigrationPlan;
   /** The command's words for the edits that keep a subject's data; none when it gives none. */
@@ -903,7 +1006,9 @@ export function dataLossQuestion(
         );
   const lost = lossText(loss.subject, subject, contracts.originKnown, loss.loss);
   const operations = [...new Set(labels)];
+  const reused = loss.loss === 'drop' ? storedInItsPlace(loss.subject, contracts) : undefined;
   const advice = [
+    ...(reused === undefined ? [] : [reused]),
     ...typeChangeNote(loss, contracts.canConvert),
     ...changedVariantNote(loss.subject, contracts),
     ...(missingModel === undefined ? [] : [modelRenameAdvice(missingModel, contracts)]),
@@ -971,11 +1076,15 @@ export function dataLossQuestion(
   const renamable =
     missingModel === undefined &&
     loss.subject.kind !== 'storage' &&
+    !variantWithNoVariantToRenameTo(loss.subject, contracts) &&
     !inDestination(loss.subject, contracts) &&
     !renamedByPlan(loss.subject, contracts);
   const deletable = contracts.deleteUnavailable === undefined;
   return {
-    question: deletable ? question : `${question} ${contracts.deleteUnavailable}`,
+    question:
+      contracts.deleteUnavailable === undefined
+        ? question
+        : `${question} ${contracts.deleteUnavailable(`${ENTITY_WORDS[loss.subject.kind]} "${subject}"`)}`,
     ...ifDefined('keepDataWays', keepData?.ways),
     subject,
     verbs: [
@@ -1189,8 +1298,8 @@ export async function askPlanQuestions<TPlan extends PlannedQuestions, TFailure>
   readonly askAccess: boolean;
   /** Whether a type change may be answered with `convert`: the command writes a migration to fill in. */
   readonly canConvert: boolean;
-  /** Set when a delete answer cannot be carried out: why, and the route instead. */
-  readonly deleteUnavailable?: string;
+  /** Set when a delete answer cannot be carried out: why, and what the user can do instead. */
+  readonly deleteUnavailable?: (subject: string) => string;
   /** The rename, convert and backfill statements the plan carries out, in the order given. */
   readonly statements: readonly StatementText[];
   readonly preAnswers: readonly StatementText[];

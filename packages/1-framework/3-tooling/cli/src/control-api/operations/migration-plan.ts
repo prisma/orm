@@ -387,8 +387,8 @@ async function answerPlannedDataLoss(input: {
   readonly destination: ContractWithDomain;
   readonly answer: AnswerPlanQuestions;
   readonly invocation: CliInvocation;
-  /** Set when a delete answer cannot be planned: why, and the route instead. */
-  readonly deleteUnavailable: string | undefined;
+  /** Set when a delete answer cannot be planned: why, and what the user can do instead. */
+  readonly deleteUnavailable: ((subject: string) => string) | undefined;
   readonly planDelta: (
     statements: readonly StatementText[],
   ) => Promise<Result<PlannerSuccess, CliStructuredError>>;
@@ -935,7 +935,7 @@ async function executeMigrationPlanCommandInner(
         destination: toContract,
         answer: options.answerQuestions,
         invocation: invocationOf(options),
-        deleteUnavailable: fromHash === toStorageHash ? SAME_STORAGE_DELETE : undefined,
+        deleteUnavailable: fromHash === toStorageHash ? sameStorageDelete : undefined,
         planDelta: async (planned) => {
           const resolved = resolveStatements({
             statements: planned,
@@ -1329,8 +1329,14 @@ async function snapshotHolds(
   return stored === written;
 }
 
-const SAME_STORAGE_DELETE =
-  'The origin and destination contracts have the same storage, so --delete is not offered: db migrate refuses a migration that starts and ends at the same storage. To let the data go, make the change in two migrations: first remove it from the contract, and plan and apply that; then make the rest of the change, and plan again.';
+/**
+ * Why `--delete` is not offered between two contracts of the same storage. A migration that starts
+ * and ends at one storage is one `db migrate` refuses, and a route through two migrations reaches
+ * only the database it is applied to: every other database already at that storage runs neither.
+ */
+function sameStorageDelete(subject: string): string {
+  return `The origin and destination contracts have the same storage, so --delete is not offered: no migration can delete the data, since a database already at this storage runs no migration to reach it. To let the data of ${subject} go, delete it in each database yourself, then run this command again with the rename; to keep it, pass the rename.`;
+}
 
 /**
  * The refusal of a plan whose operations change data between two contracts of the same storage:
@@ -1351,16 +1357,14 @@ function sameStorageRefusal(
     ),
   ];
   const labels = labelsText(leg.plannedOps.map(({ label }) => label));
-  const first =
-    removed.length === 0
-      ? 'make the part of the change that alters the storage'
-      : `remove ${andList(removed)} from the contract`;
+  const data =
+    removed.length === 0 ? 'the data these operations change' : `the data of ${andList(removed)}`;
   return errorMigrationPlanningFailed({
     conflicts: [
       {
         kind: 'unsupportedOperation',
         summary: `Cannot write a migration for ${labels.charAt(0).toLowerCase()}${labels.slice(1)}: the origin and destination contracts have the same storage`,
-        why: `A migration leads from one storage to another, and db migrate refuses one that starts and ends at the same storage. Make the change in two migrations: first ${first}, and plan and apply that; then make the rest of the change, and plan again.`,
+        why: `A migration leads from one storage to another, and db migrate refuses one that starts and ends at the same storage; a database already at this storage would run none. Change ${data} in each database yourself, then plan again.`,
       },
     ],
   });

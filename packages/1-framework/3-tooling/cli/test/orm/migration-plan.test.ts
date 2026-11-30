@@ -522,7 +522,7 @@ describe('migration plan', () => {
       expect(JSON.stringify(envelope)).toContain('so --delete is not offered');
     });
 
-    it('refuses --delete between contracts of the same storage, giving the route in two migrations', async () => {
+    it('refuses --delete between contracts of the same storage, saying what to do in each database', async () => {
       const project = await takeoverProject();
 
       const run = await harness(project, { script: takeoverScript }).run(
@@ -535,7 +535,7 @@ describe('migration plan', () => {
       };
       expect([run.exitCode, envelope.error.code]).toEqual([2, 'CLI.CONSENT_REQUIRED']);
       expect(envelope.error.why).toContain(
-        'To let the data go, make the change in two migrations: first remove it from the contract',
+        'no migration can delete the data, since a database already at this storage runs no migration to reach it. To let the data of model "Legacy" go, delete it in each database yourself',
       );
       expect(await plannedDirs(project)).toEqual(['20260101T0000_initial']);
     });

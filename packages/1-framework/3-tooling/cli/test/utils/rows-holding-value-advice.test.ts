@@ -47,6 +47,26 @@ function labels(error: { readonly nextActions?: readonly { readonly label: strin
 }
 
 describe('the advice when a removed enum value is still held by rows of a required column', () => {
+  it('on db update, says only to rename to the member that already stores the value, when one does', () => {
+    const error = dbUpdateRunnerFailureError(
+      failure,
+      {
+        rowsHoldingValue: [{ ...rowsHoldingValue, storedBy: 'Status.RETIRED' }],
+        failedPrecheck: {
+          operationId: 'removeStoredValue.task.status.archived',
+          description:
+            'ensure column "status" of "task" takes NULL, or no row holds "archived" in it',
+          planStartsFromMarker: false,
+        },
+      },
+      { migrationPlan: toEmitted(originOf(FROM)), invocation: WITH_STATEMENTS },
+    );
+
+    expect(labels(error)).toEqual([
+      'To keep that data, rename to the member that already stores the value: run `{bin} db update --rename Prio.High:Prio.Higher --rename Status.ARCHIVED:Status.RETIRED`',
+    ]);
+  });
+
   it('on db update, says to rename the value, or to keep the rows by hand through migration plan, with the run statements', () => {
     const error = dbUpdateRunnerFailureError(
       failure,
