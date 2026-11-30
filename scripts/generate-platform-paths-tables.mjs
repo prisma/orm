@@ -5,7 +5,7 @@
  * `fixtures/names-without-a-home.json`. Run it after a build and `pnpm api:update`, and again
  * after each merge of `main`, from the repository root:
  *
- *   node test/integration/test/upgrade-instructions/platform-paths-an-extension-uses/generate-tables.mjs [base]
+ *   node scripts/generate-platform-paths-tables.mjs [base]
  *
  * `base` is the commit of `main` this branch last merged, `origin/main` by default. A path is in the
  * table when release 8.0.0-rc.25 and `base` both publish it and the build either does not publish
@@ -21,7 +21,7 @@ import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import ts from 'typescript';
-import { exportOfLine } from '../../../../../scripts/public-api/api-lines.mjs';
+import { exportOfLine } from './public-api/api-lines.mjs';
 
 const PACKAGES = [
   '@prisma/orm-framework',

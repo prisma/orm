@@ -39,7 +39,7 @@ const repoRoot = join(here, '../../../../..');
 
 /**
  * Each path release 8.0.0-rc.25 published that this change removes or that no longer exports some of
- * its names, with the names it exported at that release. `generate-tables.mjs` writes it.
+ * its names, with the names it exported at that release. `scripts/generate-platform-paths-tables.mjs` writes it.
  */
 const removedPaths: ReadonlyArray<{ readonly path: string; readonly names: readonly string[] }> =
   JSON.parse(readFileSync(join(here, 'fixtures/removed-paths.json'), 'utf8'));

@@ -44,9 +44,11 @@ const VOCABULARY_CONFIG_PATH = join(GIT_ROOT, 'scripts', 'framework-vocabulary-t
 // codemods cannot import structuredError/InvariantError (they run standalone —
 // pre-build, or via `pnpm exec tsx` from a consumer project with no
 // `@internal/*` resolvable), so the ban would prescribe an impossible fix
-// there. The plugin still reports them; only the CI count ignores them.
+// there. An upgrade step's script sits under `upgrade-instructions/pending/`
+// until a release copies it into the skills, and runs the same way from both.
+// The plugin still reports them; only the CI count ignores them.
 const UNCOUNTED_THROW_PATH_RE =
-  /biome-plugins\/fixtures\/|(^|\/)scripts\/[^/]+\.(mjs|ts)$|(^|\/)skills\/.+\/upgrades\//;
+  /biome-plugins\/fixtures\/|(^|\/)scripts\/[^/]+\.(mjs|ts)$|(^|\/)skills\/.+\/upgrades\/|(^|\/)upgrade-instructions\/pending\/[^/]+\/[^/]+\/scripts\//;
 
 function isPluginDiag(d, plugin) {
   return (
