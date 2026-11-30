@@ -23,7 +23,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "97c2a8d6010575ad",
+    "fingerprint": "392baa8195a45246",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). A type it uses also changes in prisma/orm#31200: an unreadable-contract integrity violation (`contractUnreadable`) carries `hash`, the head whose snapshot could not be read, and the options of `db update` gain the optional `onUnreadableOrigin`. `db sign` also takes `force`, which signs even when the database's change policy permits only migrations, and its success result gains `changePolicy`, the change policy the database records. This release also gives `CliInvocation` the optional `configLacksConnection`, and the verify, plan-target and statement inputs an optional `invocation`, so advice can add `--db <url>` (prisma/orm#31268)."
   },
   {
@@ -95,7 +95,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "82ec3454d518e673",
+    "fingerprint": "2418d6705ed1f101",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). This release also gives `CliInvocation` the optional `configLacksConnection`, and the verify, plan-target and statement inputs an optional `invocation`, so advice can add `--db <url>` (prisma/orm#31268)."
   },
   {
@@ -113,7 +113,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "da2d52883217686a",
+    "fingerprint": "c0be80b533009a62",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). A type it uses also changes in prisma/orm#31200: an unreadable-contract integrity violation (`contractUnreadable`) carries `hash`, the head whose snapshot could not be read, and the options of `db update` gain the optional `onUnreadableOrigin`. Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332). This release also gives `CliInvocation` the optional `configLacksConnection`, and the verify, plan-target and statement inputs an optional `invocation`, so advice can add `--db <url>` (prisma/orm#31268)."
   },
   {
@@ -149,7 +149,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "42a88dae098428f7",
+    "fingerprint": "5d060087b4b0165d",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). A type it uses also changes in prisma/orm#31200: an unreadable-contract integrity violation (`contractUnreadable`) carries `hash`, the head whose snapshot could not be read, and the options of `db update` gain the optional `onUnreadableOrigin`. Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332). This release also gives `CliInvocation` the optional `configLacksConnection`, and the verify, plan-target and statement inputs an optional `invocation`, so advice can add `--db <url>` (prisma/orm#31268)."
   },
   {
@@ -203,7 +203,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "ccd5508c662c75a2",
+    "fingerprint": "aa708df6fd4d8405",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). This release also gives `CliInvocation` the optional `configLacksConnection`, and the verify, plan-target and statement inputs an optional `invocation`, so advice can add `--db <url>` (prisma/orm#31268)."
   },
   {
@@ -212,7 +212,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "4f62583b92a8de14",
+    "fingerprint": "b66239103e361c89",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). A type it uses also changes in prisma/orm#31200: an unreadable-contract integrity violation (`contractUnreadable`) carries `hash`, the head whose snapshot could not be read, and the options of `db update` gain the optional `onUnreadableOrigin`. Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332). This release also gives `CliInvocation` the optional `configLacksConnection`, and the verify, plan-target and statement inputs an optional `invocation`, so advice can add `--db <url>` (prisma/orm#31268). `ControlClient` gains the required method `bringPrismaSpaceUpToDate`, so a `createClient` factory passed to `executeMigrateShowPlan` must return a client that has it (prisma/orm#31234)."
   },
   {
@@ -221,7 +221,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "1171ca3e55676229",
+    "fingerprint": "be616da0ee894944",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). A type it uses also changes in prisma/orm#31200: an unreadable-contract integrity violation (`contractUnreadable`) carries `hash`, the head whose snapshot could not be read, and the options of `db update` gain the optional `onUnreadableOrigin`. Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332). This release also gives `CliInvocation` the optional `configLacksConnection`, and the verify, plan-target and statement inputs an optional `invocation`, so advice can add `--db <url>` (prisma/orm#31268)."
   },
   {
@@ -230,7 +230,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "e354ef0b23069525",
+    "fingerprint": "e24e9146a666fde5",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). A type it uses also changes in prisma/orm#31200: an unreadable-contract integrity violation (`contractUnreadable`) carries `hash`, the head whose snapshot could not be read, and the options of `db update` gain the optional `onUnreadableOrigin`. Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332). This release also gives `CliInvocation` the optional `configLacksConnection`, and the verify, plan-target and statement inputs an optional `invocation`, so advice can add `--db <url>` (prisma/orm#31268)."
   },
   {
@@ -1670,7 +1670,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "92993736b5146aba",
+    "fingerprint": "79ed6c3b775780e2",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. Its `space` now needs only a space's contract, migration graph, head reference and migrations, so the Prisma space, which has no folder on disk, can be passed (prisma/orm#31234)."
   },
   {
@@ -1720,20 +1720,11 @@
   },
   {
     "path": "./migration-tools",
-    "export": "requireHeadRef",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "5b928348a8bd6ec4",
-    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection."
-  },
-  {
-    "path": "./migration-tools",
     "export": "resolveRecordedPath",
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "c3c50d513c720958",
+    "fingerprint": "488279a17b10db1d",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection."
   },
   {
@@ -1832,7 +1823,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "92993736b5146aba",
+    "fingerprint": "79ed6c3b775780e2",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. Its `space` now needs only a space's contract, migration graph, head reference and migrations, so the Prisma space, which has no folder on disk, can be passed (prisma/orm#31234)."
   },
   {
@@ -1882,56 +1873,11 @@
   },
   {
     "path": "./migration-tools/aggregate",
-    "export": "requireHeadRef",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "5b928348a8bd6ec4",
-    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection."
-  },
-  {
-    "path": "./migration-tools/aggregate",
     "export": "resolveRecordedPath",
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "c3c50d513c720958",
+    "fingerprint": "488279a17b10db1d",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection."
-  },
-  {
-    "path": "./cli/control-api/testing",
-    "export": "ControlClientFixtures",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "4b6cf5d6b1b5f781",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). `db sign`'s success result also gains `changePolicy`, the change policy the database records."
-  },
-  {
-    "path": "./cli/control-api/testing",
-    "export": "FixtureControlClient",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "7c86bb0a71359852",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). A type it uses also changes in prisma/orm#31200: an unreadable-contract integrity violation (`contractUnreadable`) carries `hash`, the head whose snapshot could not be read, and the options of `db update` gain the optional `onUnreadableOrigin`. `db sign` also takes `force`, which signs even when the database's change policy permits only migrations, and its success result gains `changePolicy`, the change policy the database records. This release also gives `CliInvocation` the optional `configLacksConnection`, and the verify, plan-target and statement inputs an optional `invocation`, so advice can add `--db <url>` (prisma/orm#31268)."
-  },
-  {
-    "path": "./cli/control-api/testing",
-    "export": "createFixtureControlClient",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "a98ae2abbb3433f0",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). A type it uses also changes in prisma/orm#31200: an unreadable-contract integrity violation (`contractUnreadable`) carries `hash`, the head whose snapshot could not be read, and the options of `db update` gain the optional `onUnreadableOrigin`. `db sign`'s success result also gains `changePolicy`, the change policy the database records, so the fixture's result must give it. This release also gives `CliInvocation` the optional `configLacksConnection`, and the verify, plan-target and statement inputs an optional `invocation`, so advice can add `--db <url>` (prisma/orm#31268)."
-  },
-  {
-    "path": "./cli/control-api/testing",
-    "export": "defaultControlClientFixtures",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "95eaa1e10d38d79b",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). `db sign`'s success result also gains `changePolicy`, the change policy the database records."
   }
 ]

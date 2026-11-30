@@ -23,7 +23,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "cd3f8914641eb200",
+    "fingerprint": "30068e3800e982c3",
     "reason": "The PostgreSQL schema tree holds the server's version as the number `serverVersionNumber`, read from `server_version_num`, in place of the text `pgVersion` (prisma/orm#31218). `markerLocation` is now typed `string`, no longer the literal `\"prisma_contract.marker\"`, and the class gains the method `readSignatureDiscriminated`, which reads a space's row of `prisma.signatures` (prisma/orm#31234)."
   },
   {
@@ -32,7 +32,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "cd3f8914641eb200",
+    "fingerprint": "30068e3800e982c3",
     "reason": "The PostgreSQL schema tree holds the server's version as the number `serverVersionNumber`, read from `server_version_num`, in place of the text `pgVersion` (prisma/orm#31218). `markerLocation` is now typed `string`, no longer the literal `\"prisma_contract.marker\"`, and the class gains the method `readSignatureDiscriminated`, which reads a space's row of `prisma.signatures` (prisma/orm#31234)."
   },
   {
@@ -50,7 +50,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "de7236849976d2a0",
+    "fingerprint": "1611fa7b0f2d9740",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). The runner can now refuse because Prisma's own tables do not exist yet (prisma/orm#31234)."
   },
   {
@@ -439,59 +439,5 @@
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "1584b5498adfa492",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection."
-  },
-  {
-    "path": "./adapter",
-    "export": "PostgresControlAdapter",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "cd3f8914641eb200",
-    "reason": "The PostgreSQL schema tree holds the server's version as the number `serverVersionNumber`, read from `server_version_num`, in place of the text `pgVersion` (prisma/orm#31218). `markerLocation` is now typed `string`, no longer the literal `\"prisma_contract.marker\"`, and the class gains the method `readSignatureDiscriminated`, which reads a space's row of `prisma.signatures` (prisma/orm#31234)."
-  },
-  {
-    "path": "./adapter",
-    "export": "PostgresControlAdapter",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "cd3f8914641eb200",
-    "reason": "The PostgreSQL schema tree holds the server's version as the number `serverVersionNumber`, read from `server_version_num`, in place of the text `pgVersion` (prisma/orm#31218). `markerLocation` is now typed `string`, no longer the literal `\"prisma_contract.marker\"`, and the class gains the method `readSignatureDiscriminated`, which reads a space's row of `prisma.signatures` (prisma/orm#31234)."
-  },
-  {
-    "path": "./target",
-    "export": "buildControlTableBootstrapQueries",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "e3b0c44298fc1c14",
-    "reason": "Prisma's own tables are created by the Prisma space's migration, not by these statements (prisma/orm#31234)."
-  },
-  {
-    "path": "./target",
-    "export": "buildSignMarkerBootstrapQueries",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "e3b0c44298fc1c14",
-    "reason": "Prisma's own tables are created by the Prisma space's migration, not by these statements (prisma/orm#31234)."
-  },
-  {
-    "path": "./target/contract-free",
-    "export": "buildControlTableBootstrapQueries",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "e3b0c44298fc1c14",
-    "reason": "Prisma's own tables are created by the Prisma space's migration, not by these statements (prisma/orm#31234)."
-  },
-  {
-    "path": "./target/contract-free",
-    "export": "buildSignMarkerBootstrapQueries",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "e3b0c44298fc1c14",
-    "reason": "Prisma's own tables are created by the Prisma space's migration, not by these statements (prisma/orm#31234)."
   }
 ]

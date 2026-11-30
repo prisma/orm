@@ -595,7 +595,7 @@
 ./adapter/control: class PostgresControlAdapter implements SqlControlAdapter<'postgres'>
 ./adapter/control: class PostgresControlAdapter, constructor(codecRegistry: PostgresCodecRegistry, dataTypeLookup: DataTypeLookup, declaredDataTypes: readonly DataType[])
 ./adapter/control: class PostgresControlAdapter, readonly required property familyId: "sql"
-./adapter/control: class PostgresControlAdapter, readonly required property markerLocation = "prisma_contract.marker"
+./adapter/control: class PostgresControlAdapter, readonly required property markerLocation: string
 ./adapter/control: class PostgresControlAdapter, readonly required property targetId: "postgres"
 ./adapter/control: class PostgresControlAdapter, required method bootstrapControlTableQueries(): readonly DdlNode[]
 ./adapter/control: class PostgresControlAdapter, required method bootstrapSignMarkerQueries(): readonly DdlNode[]
@@ -609,6 +609,7 @@
 ./adapter/control: class PostgresControlAdapter, required method readLedger(driver: SqlControlDriverInstance<'postgres'>, space?: string): Promise<readonly LedgerEntryRecord[]>
 ./adapter/control: class PostgresControlAdapter, required method readMarker(driver: SqlControlDriverInstance<'postgres'>, space: string): Promise<ContractMarkerRecord | null>
 ./adapter/control: class PostgresControlAdapter, required method readMarkerDiscriminated(driver: SqlControlDriverInstance<'postgres'>, space: string): Promise<MarkerReadResult>
+./adapter/control: class PostgresControlAdapter, required method readSignatureDiscriminated(driver: SqlControlDriverInstance<'postgres'>, space: string): Promise<MarkerReadResult>
 ./adapter/control: class PostgresControlAdapter, required method renderColumnDefault(column: DdlColumn, table: string): Promise<string>
 ./adapter/control: class PostgresControlAdapter, required method updateMarker(driver: SqlControlDriverInstance<'postgres'>, space: string, expectedFrom: string, destination: MarkerDestination): Promise<boolean>
 ./adapter/control: class PostgresControlAdapter, required method withTransaction<T>(driver: SqlControlDriverInstance<'postgres'>, fn: () => Promise<T>): Promise<T>
