@@ -281,6 +281,30 @@ describe('signContractSpaces', () => {
     },
   );
 
+  it('names the spaces whose markers it wrote when the family reports another outcome it does not know', async () => {
+    const family = familySigning((spaces) =>
+      signedEverySpace(spaces).map((signature) =>
+        signature.space === 'pgvector'
+          ? { status: '%future added value', space: 'pgvector' }
+          : signature,
+      ),
+    );
+
+    const result = await signContractSpaces({
+      driver,
+      familyInstance: family.familyInstance,
+      aggregate,
+      frameworkComponents: [],
+      invocation: INVOCATION,
+    });
+
+    const failure = result.assertNotOk();
+    expect({ why: failure.why, fix: failure.fix }).toEqual({
+      why: 'The family\'s signing reported the outcome "%future added value", which this version of the CLI cannot read. The family package may be from a later release than the CLI. The markers of space "app" now hold its contract\'s hashes, but no ref was advanced.',
+      fix: "Install the same release of every Prisma package, then run db sign again. Running it again is safe: a marker that already holds its contract's hashes is left unchanged.",
+    });
+  });
+
   it('reports a space that fails verification with both of its contract hashes', async () => {
     const family = familySigning(signedEverySpace, (contract) => contract !== extContract);
 

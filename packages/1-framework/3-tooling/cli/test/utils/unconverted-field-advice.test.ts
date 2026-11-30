@@ -61,6 +61,33 @@ describe('the advice for a type change whose cast failed', () => {
     );
   });
 
+  it.each([
+    [
+      'the failed migration',
+      { directory: `${PROJECT}/migrations/app/20261012T1041_lossy`, from: FROM },
+      'The change of field "User.age" to its new type failed. Check how `migrations/app/20261012T1041_lossy/migration.ts` converts the values of field "User.age", run `node migrations/app/20261012T1041_lossy/migration.ts`, and re-run `{bin} db migrate`.',
+    ],
+    [
+      'a migration it does not know',
+      undefined,
+      'The change of field "User.age" to its new type failed. Find the migration that changes field "User.age" with `{bin} migration list`, check how it converts the values of the field, and re-run `{bin} db migrate`.',
+    ],
+  ])(
+    'advises on a type change converted in a way a later release adds, naming no cast, for %s',
+    (_, failedMigration, fix) => {
+      expect(
+        migrateError(
+          {
+            ...runnerFailed,
+            failedTypeChange: { field: 'User.age', by: '%future added value', reason: 'timedOut' },
+            ...(failedMigration === undefined ? {} : { failedMigration }),
+          },
+          FROM_PROJECT,
+        ).fix,
+      ).toBe(fix);
+    },
+  );
+
   it('says the failed migration casts the field with a cast the database does not have, when it has none', () => {
     const advice = migrateError(
       {

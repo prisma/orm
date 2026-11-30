@@ -87,7 +87,7 @@ export type KnownDbSignSpaceOutcome = Exclude<
 >;
 
 /** The signature, or what it says that this release does not know: a family of a later release may report one. */
-function knownSignature(signature: SpaceSignature): KnownSpaceSignature | string {
+function signatureOrUnknownText(signature: SpaceSignature): KnownSpaceSignature | string {
   switch (signature.status) {
     case 'created':
     case 'updated':
@@ -286,7 +286,7 @@ export async function signContractSpaces<TFamilyId extends string, TTargetId ext
     spaces: toSign,
     expectedDatabasePolicies: inForce,
   });
-  const read = signatures.map(knownSignature);
+  const read = signatures.map(signatureOrUnknownText);
   const unknown = read.find((signature) => typeof signature === 'string');
   const known = read.filter(
     (signature): signature is KnownSpaceSignature => typeof signature !== 'string',
@@ -302,13 +302,20 @@ export async function signContractSpaces<TFamilyId extends string, TTargetId ext
     outcome: policiesConflict === undefined && unknown === undefined ? 'ok' : 'error',
   });
   if (unknown !== undefined) {
+    const signed = known.flatMap((signature) =>
+      signature.status === 'conflict' ? [] : [`"${signature.space}"`],
+    );
+    const written =
+      signed.length === 0
+        ? ''
+        : ` The markers of ${signed.length === 1 ? 'space' : 'spaces'} ${signed.join(', ')} now hold ${signed.length === 1 ? 'its' : 'their'} contract's hashes, but no ref was advanced.`;
     return notOk(
       new CliStructuredError(
         'CLI.UNEXPECTED',
         'Signing reported an outcome this CLI does not know',
         {
-          why: `The family's signing reported ${unknown}, which this version of the CLI cannot read. The family package may be from a later release than the CLI.`,
-          fix: 'Install the same release of every Prisma package, then run db sign again.',
+          why: `The family's signing reported ${unknown}, which this version of the CLI cannot read. The family package may be from a later release than the CLI.${written}`,
+          fix: "Install the same release of every Prisma package, then run db sign again. Running it again is safe: a marker that already holds its contract's hashes is left unchanged.",
         },
       ),
     );

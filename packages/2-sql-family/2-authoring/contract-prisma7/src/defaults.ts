@@ -461,20 +461,28 @@ function resolveGenerator(
     },
   );
   if (resolution.ok) return resolution.generator;
-  if (resolution.reason === 'refused') {
-    const written =
-      input.attribute.args.find((arg) => arg.kind === 'positional')?.value.trim() ?? `${fn}()`;
-    input.diagnostics.push(
-      prisma7Diagnostic(
-        'PSL.PRISMA7_GENERATOR_REFUSED',
-        `${label}: @default(${written}) cannot fill its column: ${resolution.message}`,
-        input.sourceId,
-        span,
-      ),
-    );
-    return undefined;
+  switch (resolution.reason) {
+    case 'refused': {
+      const written =
+        input.attribute.args.find((arg) => arg.kind === 'positional')?.value.trim() ?? `${fn}()`;
+      input.diagnostics.push(
+        prisma7Diagnostic(
+          'PSL.PRISMA7_GENERATOR_REFUSED',
+          `${label}: @default(${written}) cannot fill its column: ${resolution.message}`,
+          input.sourceId,
+          span,
+        ),
+      );
+      return undefined;
+    }
+    case 'not-bound':
+    case 'unknown-function':
+      return unknown(`function "${fn}()" cannot fill a column of codec "${input.codecId}".`, span);
+    default: {
+      const later: '%future added value' = resolution.reason;
+      throw new InvariantError(`A generator function did not resolve for the reason "${later}".`);
+    }
   }
-  return unknown(`function "${fn}()" cannot fill a column of codec "${input.codecId}".`, span);
 }
 
 /**

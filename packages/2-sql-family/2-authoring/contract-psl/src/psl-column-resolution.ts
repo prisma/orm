@@ -28,7 +28,10 @@ import type {
   AnyCodecDescriptor,
   CodecLookupWithDescriptors,
 } from '@internal/framework-components/codec';
-import type { GeneratorFunctionRegistry } from '@internal/framework-components/components';
+import type {
+  GeneratorFunctionRegistry,
+  GeneratorFunctionResolution,
+} from '@internal/framework-components/components';
 import type {
   ControlMutationDefaultRegistry,
   DefaultFunctionLoweringContext,
@@ -961,10 +964,11 @@ export function lowerTypeGenerators(input: {
     }
     input.diagnostics.push({
       code: 'PSL_GENERATOR_NOT_APPLICABLE',
-      message:
-        resolution.reason === 'refused'
-          ? `${label}: ${resolution.message}`
-          : `${label}: ${call.fn}() does not apply to codec "${input.columnDescriptor.codecId}".`,
+      message: unresolvedGeneratorMessage(
+        resolution,
+        `${label}: ${call.fn}() does not apply to codec "${input.columnDescriptor.codecId}".`,
+        label,
+      ),
       ...diagnosticSource(input.sources, node.syntax).at(call.span),
     });
   }
@@ -1034,4 +1038,23 @@ export function lowerEnumDefault(input: {
       >(match.value),
     },
   };
+}
+
+/** The message for a generator call that does not resolve: the generator's own reason when it refuses the field, else `notApplicable`. */
+function unresolvedGeneratorMessage(
+  resolution: Extract<GeneratorFunctionResolution, { readonly ok: false }>,
+  notApplicable: string,
+  label: string,
+): string {
+  switch (resolution.reason) {
+    case 'refused':
+      return `${label}: ${resolution.message}`;
+    case 'not-bound':
+    case 'unknown-function':
+      return notApplicable;
+    default: {
+      const later: '%future added value' = resolution.reason;
+      throw new InvariantError(`A generator function did not resolve for the reason "${later}".`);
+    }
+  }
 }

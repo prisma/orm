@@ -532,13 +532,36 @@ function migrateFailedTypeChangeAdvice(
 ): RunnerAdvice {
   const changeText = failedTypeChangeText(change);
   const { file, run } = failedMigrationFile(failedMigration);
-  if (change.by === 'conversion') {
-    return [
-      editFileAction(
-        `${changeText} Fix the conversion in ${file}, ${run}, and re-run ${dbMigrateAgain(invocation)}`,
-      ),
-    ];
+  switch (change.by) {
+    case 'conversion':
+      return [
+        editFileAction(
+          `${changeText} Fix the conversion in ${file}, ${run}, and re-run ${dbMigrateAgain(invocation)}`,
+        ),
+      ];
+    case 'cast':
+      return migrateFailedCastAdvice(change, changeText, failedMigration, invocation);
+    default:
+      change.by satisfies '%future added value';
+      return [
+        failedMigration === undefined
+          ? chooseAction(
+              `${changeText} Find the migration that changes field "${change.field}" with ${quoted(cliCommand(invocation, 'migration list'))}, check how it converts the values of the field, and re-run ${dbMigrateAgain(invocation)}`,
+            )
+          : editFileAction(
+              `${changeText} Check how ${file} converts the values of field "${change.field}", ${run}, and re-run ${dbMigrateAgain(invocation)}`,
+            ),
+      ];
   }
+}
+
+function migrateFailedCastAdvice(
+  change: FailedTypeChangeReport,
+  changeText: string,
+  failedMigration: FailedMigrationText | undefined,
+  invocation: CliInvocation,
+): RunnerAdvice {
+  const { file, run } = failedMigrationFile(failedMigration);
   const convert = statementFlag({ verb: 'convert', text: change.field });
   if (failedMigration === undefined) {
     return [
