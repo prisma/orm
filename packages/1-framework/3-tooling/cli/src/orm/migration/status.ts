@@ -54,6 +54,7 @@ import {
 import {
   type DatabasePosition,
   databasePositionOf,
+  type MigrationPlanArguments,
   migrationPlanArguments,
   type PlanEnd,
 } from '../../control-api/operations/plan-arguments';
@@ -87,6 +88,7 @@ import {
   type CliInvocation,
   cliCommand,
   cliInvocation,
+  cliSubcommand,
   noSignatureText,
   type PrintedPlan,
   planAction,
@@ -641,7 +643,7 @@ export const migrationStatusCommand = defineOrmCommand({
       let divergedSignature: { readonly space: string; readonly signatureHash: string } | undefined;
       let noPath: StatusNoPath | undefined;
       let firstPlan: PrintedPlan | undefined;
-      let adoptFirst: (() => Promise<string | undefined>) | undefined;
+      let adoptFirst: (() => Promise<MigrationPlanArguments>) | undefined;
       let appHasMigrationsLeft = false;
       let headlineTargetHash = activeRefHash ?? contractHash;
       let totalPending = 0;
@@ -704,7 +706,7 @@ export const migrationStatusCommand = defineOrmCommand({
             '<name>',
           ]);
         if (isAppSpace && origin?.kind === 'database') {
-          adoptFirst = async () => noSignatureText(invocation, await appPlanArguments(true));
+          adoptFirst = () => appPlanArguments(true);
         }
         if (isAppSpace && originHash !== targetHash && graph.nodes.size === 0) {
           firstPlan = await appPlan();
@@ -870,9 +872,11 @@ export const migrationStatusCommand = defineOrmCommand({
           ? `${pathSummary}; policies differ from ${activeRefName}`
           : pathSummary;
 
-      const adoptFirstText = appHasMigrationsLeft ? await adoptFirst?.() : undefined;
-      if (adoptFirstText !== undefined) {
-        findings.push(signatureMissingFinding(adoptFirstText));
+      const adoptPlan = appHasMigrationsLeft ? await adoptFirst?.() : undefined;
+      const adoptFirstText = adoptPlan && noSignatureText(invocation, adoptPlan);
+      const adoptFirstHint = adoptPlan && noSignatureText(invocation, adoptPlan, cliSubcommand);
+      if (adoptFirstText !== undefined && adoptFirstHint !== undefined) {
+        findings.push(signatureMissingFinding(adoptFirstText, adoptFirstHint));
       }
 
       const diagnostics: readonly Diagnostic[] = findings.map((finding) => finding.diagnostic);

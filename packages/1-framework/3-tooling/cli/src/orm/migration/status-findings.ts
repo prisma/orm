@@ -67,14 +67,15 @@ export function contractUnreadableFinding(
  * fits it only when it is empty, and how to adopt it when it is not. An `info`, since a new empty
  * database is in this state too.
  */
-export function signatureMissingFinding(adoptFirst: string): StatusFinding {
+/** `hint` is `adoptFirst` without `{bin}`, which the engine fills in only for next actions. */
+export function signatureMissingFinding(adoptFirst: string, hint: string): StatusFinding {
   const message = 'Database not signed';
   return {
     document: {
       code: 'CONTRACT.SIGNATURE_MISSING',
       severity: 'info',
       message,
-      hints: [adoptFirst],
+      hints: [hint],
     },
     diagnostic: {
       code: 'CONTRACT.SIGNATURE_MISSING',

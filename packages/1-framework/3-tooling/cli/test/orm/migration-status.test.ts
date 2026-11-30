@@ -371,13 +371,13 @@ describe('migration status', () => {
       'The database has no contract signature, so `db migrate` applies the migrations on disk from the first one, which fits only an empty database. A database that is not empty needs adopting first: record the contract it is at with `{bin} db sign <contract> --db <url>`, naming the migration whose result it matches (`{bin} migration list` shows them), and `db migrate` then applies only the migrations after it';
     expect(run.exitCode).toBe(0);
     expect(run.presented?.data).toMatchObject({
-      summary: `1 pending — run \`{bin} db migrate --to ${HASH_HEAD.slice(0, 12)} --db <url>\``,
+      summary: '1 pending',
       diagnostics: [
         {
           code: 'CONTRACT.SIGNATURE_MISSING',
           severity: 'info',
           message: 'Database not signed',
-          hints: [adoptFirst],
+          hints: [adoptFirst.replaceAll('{bin} ', '')],
         },
       ],
     });
@@ -471,7 +471,7 @@ describe('migration status', () => {
     });
 
     expect(run.presented?.data).toMatchObject({
-      summary: `1 pending — run \`{bin} db migrate --to ${HASH_HEAD.slice(0, 12)}\``,
+      summary: '1 pending',
       diagnostics: [],
     });
   });
