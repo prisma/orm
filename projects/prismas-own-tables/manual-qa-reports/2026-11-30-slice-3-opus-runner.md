@@ -629,3 +629,111 @@ The summary is now "Could not read the database's policies", and the next step i
 2. The `CHANGE_POLICY_FORBIDS` advice says "if it is not empty, report it to whoever owns the database", then "Apply them with `prisma db migrate --to …`". It is unclear whether the last sentence applies to a database that is not empty. When run on these databases, it worked, because the schema matched and the postchecks held. The earlier sentence says this route "fits only an empty database".
 3. `CONTRACT.MARKER_ROW_CORRUPT` gives "Delete the row" before the condition about `reconcile`. A user who acts on the first sentence deletes the row before reading that, on this database, they should go to the owner instead.
 4. In `migration status --to db`, the `DATABASE_POLICIES_READ_FAILED` warning has no "→ Grant …" line, unlike the same error from `db migrate`. The `why` line is enough to act on.
+
+# Re-run after 4c4dc93219
+
+Scenarios 2 and 3, plus a failing precheck on scenario 2's database. No build was run; the coordinator said the worktree's build is current for this commit, and the changed messages appear in the output. The cluster was started as before (process 38335) and stopped at the end; process 38335 is gone. Fresh databases `qa5_t2` and `qa5_t3` were made with `CREATE DATABASE … TEMPLATE qa5_s1`, and the projects are copies of `s1`. Transcripts are in `wip/qa/s3/t2.log` and `t3.log`.
+
+Result: both scenarios pass, and the precheck advice no longer offers `db sign`. One thing is still hard for a user: the corrupt-row advice depends on the database's change policy, and nothing the user can run shows what that policy is.
+
+## Scenario 2 again — Pass
+
+`delete from prisma.signatures where space = 'app'` → `DELETE 1`.
+
+```
+$ prisma db update
+✘ [MIGRATION.CHANGE_POLICY_FORBIDS] This database's change policy permits only migrations
+  why: The database records change: migrate, so db update may not move it.
+→ Migrations on disk already lead from the database to `20f81b5c32441a1964f9d5f662d014f0dc4287e8e075232bda78f76838f89509`, so a migration planned now would be a second path between the same two contracts, and `db migrate` applies only one of them. The database has no marker, so `db migrate` applies every migration on disk from the first, which fits only an empty database. This database's change policy permits only migrations, so `db sign` cannot adopt it: if it is not empty, report it to whoever owns the database. On an empty database, apply them with `prisma db migrate --to 20f81b5c32441a1964f9d5f662d014f0dc4287e8e075232bda78f76838f89509`, which names the migration.ts to change if one of them fails.
+  docs: https://docs.prisma.io/docs/orm/v8/reference/error-reference/MIGRATION.CHANGE_POLICY_FORBIDS
+exit 2
+
+$ prisma db sign
+▸ Connecting to database...
+✔ Connecting to database...
+✘ [MIGRATION.CHANGE_POLICY_FORBIDS] This database's change policy permits only migrations
+  why: The database records change: migrate, so db sign may not sign it.
+→ (same advice as db update)
+exit 2
+
+$ prisma migration status
+…both migrations ⧗ pending…
+⚠ 2 pending — run `prisma db migrate --to 20f81b5c3244`
+exit 0
+
+$ prisma db verify
+…
+✘ [CONTRACT.MARKER_MISSING] Database not signed
+  why: No database signature (marker) found
+→ Sign the database: prisma db sign --db <url>
+  docs: https://docs.prisma.io/docs/orm/v8/reference/error-reference/CONTRACT.MARKER_MISSING
+exit 4
+```
+
+SQL: no `app` row in `signatures`; `config` still `{"change": ["migrate"], …}`; `ledger` unchanged. Nothing was signed, and no message offers `--force` or `--permit-policy-change`.
+
+The refusal now reads clearly. On a database that is not empty, report it to the owner. On an empty one, `db migrate --to …`. Both are true. Still stumbled on:
+
+- `db verify`'s "Sign the database: prisma db sign --db <url>" still leads to this refusal. It is not new.
+- `migration status`'s "run `prisma db migrate --to 20f81b5c3244`" does not carry the "on an empty database" condition. On this database, which matches the migrations, it worked in the last run, so it is not wrong here.
+
+## A failing precheck on scenario 2's database — advice no longer offers `db sign`
+
+The state was cheap to produce once I read the migrations' checks (`ops.json`). Only an operation whose postcheck fails and whose precheck also fails reaches a precheck failure. My first two attempts did not:
+
+- I changed `User.email` to `integer` and dropped `User_email_key`. That gave `MIGRATION.SCHEMA_VERIFY_FAILED` (the column type mismatch after apply), not a precheck failure. Its advice is about re-planning `add_name` and does not mention `db sign`.
+- I changed `email` back to `text` and inserted two rows with the same email. That gave `MIGRATION.EXECUTION_FAILED` ("could not create unique index "User_email_key""), not a precheck failure. Its advice: "Resolve the cause the failure names, then re-run `prisma db migrate`".
+
+Third attempt: `delete from public."User"; alter table public."User" add constraint "User_email_key" unique (name)`. The constraint now has the right name but is on the wrong column, so the postcheck ("exists on (email)") fails and the precheck ("does not exist") fails.
+
+```
+$ prisma db migrate
+▸ Running migration plan across spaces
+✘ Running migration plan across spaces
+✘ [MIGRATION.PRECHECK_FAILED] Operation unique.User.User_email_key failed during precheck: ensure constraint "User_email_key" does not exist
+  why: Before operation unique.User.User_email_key runs, it checks: ensure constraint "User_email_key" does not exist. That check failed: the database already has constraint "User_email_key" on "User". The failed apply changed nothing.
+→ The database has no migration marker, so `prisma db migrate` applies every migration from the first, and the database may already be ahead of this one. This database's change policy permits only migrations, so `db sign` cannot adopt it: if it is not empty, report it to whoever owns the database
+  docs: https://docs.prisma.io/docs/orm/v8/reference/error-reference#MIGRATION.PRECHECK_FAILED
+exit 2
+```
+
+SQL after: `signatures`, `config` and `ledger` are unchanged. The advice does not offer `db sign` and tells the user to go to the owner. Still stumbled on:
+
+- The `why` says the database "already has constraint "User_email_key" on "User"", but not that it is on the wrong column (`name`). A user comparing it with the contract would see a constraint that looks right by name.
+- The advice line has no full stop at the end, and the docs link uses `#MIGRATION.PRECHECK_FAILED` rather than `/MIGRATION.PRECHECK_FAILED` (this was noted in earlier runs).
+
+## Scenario 3 again — Pass
+
+`alter table prisma.signatures alter column core_hash drop not null; update prisma.signatures set core_hash = null where space = 'app'`.
+
+```
+$ prisma db verify
+▸ Connecting to database...
+✔ Connecting to database...
+▸ Verifying database marker...
+✘ Verifying database marker...
+✘ [CONTRACT.MARKER_ROW_CORRUPT] Marker row is corrupt or incompatible
+  why: Invalid contract marker row: core_hash must be a string (was null)
+→ The prisma.signatures row for space "app" contains invalid data. Where the database's change policy permits reconcile, delete the row, then run `prisma db sign --db <url>` to write a fresh marker; where it does not, report the row to whoever owns the database.
+  docs: https://docs.prisma.io/docs/orm/v8/reference/error-reference/CONTRACT.MARKER_ROW_CORRUPT
+exit 2
+
+$ prisma migration status
+✘ [CONTRACT.MARKER_ROW_CORRUPT] … (same message)
+exit 2
+```
+
+The condition now comes first, so a user who reads to the semicolon does not delete the row by mistake. The advice is true on this database: its policy permits only `migrate`, so the right step is to report the row to the owner.
+
+A user who does not know the policy and deletes the row anyway (`DELETE 1`) and runs `prisma db sign --db <url>` gets `MIGRATION.CHANGE_POLICY_FORBIDS` with the scenario 2 advice ("`db sign` cannot adopt it: if it is not empty, report it to whoever owns the database"). That is also true. The row stays deleted (`count = 0`) and the policy is not loosened.
+
+Still stumbled on:
+
+- **The user cannot easily find out the database's change policy, which the advice now depends on.** The message does not say what this database's policy is, though the command could read it. `migration status` stops on the same corrupt-row error. When it does run, it shows the policy only as a difference from a ref named with `--to`. A user has to read `migrations/app/refs/<ref>.json` (which may not match the database) or query `prisma.config` by hand. Saying "This database's change policy permits only migrations, so report the row to whoever owns the database" would remove the guess.
+- "write a fresh marker" still says "marker" (slice 4).
+
+## Wording a user may still stumble on, after 4c4dc93219
+
+1. `CONTRACT.MARKER_ROW_CORRUPT` depends on a change policy that the user cannot see from the CLI in that state.
+2. `CONTRACT.MARKER_MISSING` from `db verify` still says "Sign the database: prisma db sign --db <url>" on a database whose policy refuses it.
+3. `MIGRATION.PRECHECK_FAILED` for a constraint with the right name on the wrong column says only that the constraint "already" exists.
