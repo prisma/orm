@@ -7,7 +7,7 @@ The SQL DSL and optional ORM produce a dialect-agnostic relational AST. Relation
 ## Decision
 
 Introduce an Adapter SPI responsible for lowering the relational AST into concrete SQL and params for a target:
-- Capabilities are explicit flags a contract requires (e.g., `db.lateral`, `db.jsonAgg`); lowering reads the contract's list
+- Capabilities are explicit flags a contract requires (e.g., `db.lateral`, `db.jsonAgg`); the query builders read the contract's list to decide which methods exist and which strategy to use, and the adapter renders the tree it is given
 - Adapters must provide deterministic output given the same inputs and adapter version
 - Golden SQL tests are mandatory for adapter changes to guarantee stability
 
@@ -32,6 +32,7 @@ Introduce an Adapter SPI responsible for lowering the relational AST into concre
 export interface AdapterProfile {
   target: 'postgres' | 'mysql' | 'sqlite'
   version: string
+  capabilities: Record<string, unknown> // what the adapter provides; empty on PostgreSQL
   lower(query: QueryAST, ctx: LoweringContext): LoweringResult
   explain?(sql: string, params: unknown[], ctx: ExplainContext): Promise<ExplainResult>
 }
@@ -53,7 +54,8 @@ export interface LoweringResult {
 ```
 
 ## Capability flags
-- Capabilities are yes-or-no facts a contract requires, such as `db.lateral`, `db.jsonAgg`, `db.returning` and `db.distinctOn` ([ADR 335](ADR%20335%20-%20A%20contract%20lists%20the%20capabilities%20it%20requires.md)). Lowering reads them from `contract.requiredCapabilities`
+- Capabilities are yes-or-no facts a contract requires, such as `db.lateral`, `db.jsonAgg`, `db.returning` and `db.distinctOn` ([ADR 335](ADR%20335%20-%20A%20contract%20lists%20the%20capabilities%20it%20requires.md)). The query builders read them from `contract.requiredCapabilities`; the PostgreSQL adapter reads only the lock capabilities, to refuse a lock the contract does not require
+- The client checks the contract's `conn.` capabilities against the adapter's `capabilities` and the driver's
 - Lanes and higher layers must branch on capabilities rather than probing the dialect at runtime
 - A feature that needs a capability the contract does not require is refused, as a type error where the types can see it, otherwise with `ORM.CAPABILITY_MISSING`
 
@@ -98,7 +100,7 @@ When the contract does not require a capability a traversal needs, the query cli
 
 ## Interaction with ORM
 - ORM produces higher-level nodes that the adapter profile lowers into relational nodes or directly into SQL fragments as needed
-- The one call → one statement rule from ADR 015 must be preserved
+- The one Plan → one statement rule from ADR 015 binds the lanes and this lowering; the ORM client of [ADR 164](ADR%20164%20-%20Repository%20Layer.md) may run several statements for one call, choosing by the contract's capabilities
 - If an ORM feature needs a capability the contract does not require, it is refused as a type error or with `ORM.CAPABILITY_MISSING`, or the ORM client picks another strategy, such as loading includes with one query per relation
 
 ## Interaction with runtime and plans

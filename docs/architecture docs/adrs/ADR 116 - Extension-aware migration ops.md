@@ -68,7 +68,7 @@ Every extension op serialized in a migration edge must follow this shape:
 
 ### Database version
 
-- Before applying, the runner checks that the database's version provides the contract's `db.` capabilities (`MIGRATION.DATABASE_CAPABILITIES_NOT_PROVIDED`, [ADR 335](ADR%20335%20-%20A%20contract%20lists%20the%20capabilities%20it%20requires.md))
+- Before applying, the PostgreSQL runner checks that the database's version provides the contract's `db.` capabilities (`MIGRATION.DATABASE_CAPABILITIES_NOT_PROVIDED`, [ADR 335](ADR%20335%20-%20A%20contract%20lists%20the%20capabilities%20it%20requires.md))
 
 ### Deterministic naming
 

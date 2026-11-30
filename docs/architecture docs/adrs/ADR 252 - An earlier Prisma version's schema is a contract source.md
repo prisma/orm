@@ -15,11 +15,13 @@ Prisma 8 describes a database with a contract, and every command reads that cont
 ```ts
 // prisma.config.ts
 import { definePrismaConfig } from 'prisma/config';
-import { defineConfig as ormConfig, prisma7Schema } from '@prisma/orm-postgres/config';
+import { defineConfig as ormConfig, postgres18, postgresDriver, prisma7Schema } from '@prisma/orm-postgres/config';
 
 export default definePrismaConfig({
   orm: ormConfig({
-    contract: prisma7Schema('prisma/schema.prisma'),
+    contract: prisma7Schema('prisma/schema.prisma', {
+      requiredCapabilities: [...postgres18, ...postgresDriver],
+    }),
     db: { connection: process.env['DATABASE_URL']! },
   }),
 });
@@ -119,8 +121,11 @@ flowchart LR
 **The facade publishes one function** that wires the two together:
 
 ```ts
-export function prisma7Schema(schemaPath: string): ContractConfig {
-  return prisma7Contract(schemaPath, { binding: prisma7PostgresBinding });
+export function prisma7Schema(schemaPath: string, options?: Prisma7SchemaOptions): ContractConfig {
+  return prisma7Contract(schemaPath, {
+    binding: prisma7PostgresBinding,
+    requiredCapabilities: requiredCapabilitiesFor(options?.requiredCapabilities ?? defaultRequiredCapabilities),
+  });
 }
 ```
 
@@ -130,7 +135,7 @@ A second family or target adds a package and a binding. Neither adds a branch to
 
 Each facade publishes one function, named after the Prisma version whose schema it reads, and no aliases:
 
-- `prisma7Schema(path)` on `@prisma/orm-postgres/config` reads a Prisma 7 PostgreSQL schema.
+- `prisma7Schema(path, { requiredCapabilities })` on `@prisma/orm-postgres/config` reads a Prisma 7 PostgreSQL schema.
 - The MongoDB reader is `prisma6Schema(path)` on `@prisma/orm-mongo/config`, because Prisma 6 is the last version with a MongoDB connector.
 - `prisma7Contract(path, { binding })` is the family-level factory the facades wrap. The facade name says `Schema` because the user points it at a schema file; the family name says `Contract` because it returns a `ContractConfig`.
 

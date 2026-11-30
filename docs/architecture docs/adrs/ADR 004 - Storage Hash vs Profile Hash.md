@@ -11,7 +11,7 @@
 
 - Split hashing into two layers
 - **storageHash** (previously referred to as “coreHash” in early docs): a deterministic hash of the contract’s `storage` section, in its family’s normal form
-- **profileHash (pinned)**: a deterministic hash of the capabilities the contract requires (`requiredCapabilities`), counting only the flags that are on
+- **profileHash**: a deterministic hash of the capabilities the contract requires (`requiredCapabilities`), counting only the flags that are on
 - Store both in artifacts and in the database marker
 - Use storageHash for applicability of migrations and plan verification
 - The runtime compares the marker's `profile_hash` with the contract's `profileHash` and warns when they differ; `prisma db verify` reports the difference. The runtime never computes a profile of its own
@@ -68,7 +68,6 @@
 ### Trade-offs
 
 - Slightly more complexity in artifacts and marker schema
-- Requires careful classification of fields into core vs profile
 
 ## Scope and non-goals
 
@@ -76,7 +75,7 @@
 
 - Define canonicalization rules and implement both hashes in emitter
 - Persist both hashes in the database marker and artifacts
-- Runtime verification against storageHash and errors for profileHash drift
+- Runtime comparison of both hashes with the marker, with a warning on a mismatch (`CONTRACT.MARKER_MISMATCH`)
 - Preflight diagnostics for both categories
 
 ### Out of scope for MVP
@@ -92,11 +91,10 @@
 
 ## Open questions
 
-- Exact boundary for collations and encodings between core and profile
 - How to report combined core/profile diffs in a single, readable diagnostic for CI and PPg
 
 ## Decision record
 
-- Adopt a two-layer hashing scheme with storageHash for storage identity and profileHash for pinned capability profile
+- Adopt a two-layer hashing scheme with storageHash for storage identity and profileHash for the capabilities the contract requires
 - Verify storageHash for applicability and safety, surface profileHash drift with advisor guidance
 - Persist both in artifacts and database markers to support deterministic planning, safe execution, and platform insights

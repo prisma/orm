@@ -46,7 +46,7 @@ That means:
 ### Canonical artifact
 
 - `contract.json` is canonical, deterministic, and cross-platform stable
-- Hashing follows ADR 004: meaning hashes (e.g. `storageHash`, optional `executionHash`) plus `profileHash` for pinned capability profile
+- Hashing follows ADR 004: meaning hashes (e.g. `storageHash`, optional `executionHash`) plus `profileHash` for the capabilities the contract requires
 - `.d.ts` provides types only, no generated runtime objects
 
 ### Responsibility split (how we decouple framework from authoring)

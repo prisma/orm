@@ -14,7 +14,7 @@ Adopt a thin core, fat targets architecture:
 
 - **Core** provides stable types, lifecycle, and verification primitives, but no database-specific behavior
 - **Targets** implement dialect or engine specifics behind well-defined adapter interfaces
-- **Capabilities** are declared by the component that knows the fact (the target for the database, by version; the driver for the connection), a contract lists those it requires, and query code reads that list instead of branching on the target
+- **Capabilities** are declared by the component that knows the fact (on PostgreSQL, the target for the database, by version, and the driver for the connection; on MySQL, MariaDB and SQLite, the adapter declares a fixed list), a contract lists those it requires, and query code reads that list instead of branching on the target
 - **Extensions** are namespaced to the target to avoid polluting the core schema
 
 ## Details

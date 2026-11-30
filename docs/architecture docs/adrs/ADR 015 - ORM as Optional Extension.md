@@ -9,7 +9,7 @@ The base system provides a small SQL DSL that compiles to a relational AST and a
 Ship the ORM as an optional package layered on top of the SQL DSL and the data contract. The ORM is purely ergonomic: it emits the same core `QueryAST` as the SQL DSL, including first-class relationship traversal nodes, and performs no dialect-specific lowering itself.
 
 - `@prisma/orm` depends on `@prisma/sql` and `@prisma/relational-ir` but not vice versa
-- Enforce the one call → one statement rule for ORM operations; each ORM invocation compiles to exactly one SQL statement and one Plan
+- The one call → one statement rule binds the lanes and the adapter's lowering: each Plan they build is exactly one SQL statement. The ORM client of [ADR 164](ADR%20164%20-%20Repository%20Layer.md) may run several statements for one call, choosing its strategy by the contract's required capabilities
 - Dialect-specific lowering for relationship traversal lives in adapter profiles (per ADR 016); ORM does not lower
 - Keep the SQL DSL free of ORM-only surface; both DSL and ORM can author the same core nodes (`nestArray`, `joinFlat`)
 
@@ -32,11 +32,11 @@ Ship the ORM as an optional package layered on top of the SQL DSL and the data c
 ### Out of scope for this ADR
 - M:N traversal strategies
 - Nested writes or unit-of-work semantics
-- Multi-statement orchestration or batching under a single ORM call
+- Multi-statement orchestration under a single ORM call, which the ORM client of [ADR 164](ADR%20164%20-%20Repository%20Layer.md) owns
 - Caching, identity map, or change tracking
 
 ## Adapter responsibilities
-- Lower relationship traversal by the capabilities the contract requires, such as `db.lateral` and `db.jsonAgg`
+- Render the relationship traversal the query client builds; the query client reads the contract's required capabilities, such as `db.jsonAgg`, to choose the strategy
 - Provide lowering routines for the core `QueryAST` nodes (`nestArray`, `joinFlat`, including M:N via junction)
 - Guarantee deterministic SQL emission from the same inputs and capabilities
 - Emit helpful diagnostics if a requested traversal is unsupported or lacks required capabilities
@@ -60,8 +60,8 @@ Ship the ORM as an optional package layered on top of the SQL DSL and the data c
 ### Embedding ORM features directly in the DSL
 - Would bloat the core and entangle dialect decisions with the base AST
 
-### Allowing ORM calls to orchestrate multiple statements
-- Complicates budgets and safety guarantees and undermines Plan identity
+### Allowing a lane's Plan to hold multiple statements
+- Complicates budgets and safety guarantees and undermines Plan identity; the ORM client of [ADR 164](ADR%20164%20-%20Repository%20Layer.md) runs several Plans instead
 
 ### Implementing per-dialect logic inside the ORM package
 - Duplicates adapter concerns and breaks thin core, fat target
@@ -71,7 +71,7 @@ Ship the ORM as an optional package layered on top of the SQL DSL and the data c
 ### Positive
 - Clean separation of concerns between ergonomics (ORM), composition (DSL), and execution (runtime)
 - Easier to add new dialects by implementing adapter profiles without touching ORM public API
-- Predictable performance and safety due to the one call → one statement invariant
+- Predictable performance and safety due to the one Plan → one statement invariant
 
 ### Trade-offs
 - Some advanced relational shaping may not be expressible as a single statement in all dialects and will surface as compilation errors instead of automatic batching
@@ -81,7 +81,7 @@ Ship the ORM as an optional package layered on top of the SQL DSL and the data c
 - Golden SQL snapshots for representative ORM patterns per adapter profile
 - Equivalence tests showing ORM-produced Plans match hand-written DSL Plans for the same shape
 - Tests that each include strategy is chosen from the contract's required capabilities
-- Performance smoke tests to confirm one statement per call and budget adherence
+- Performance smoke tests to confirm one statement per Plan and budget adherence
 
 ## Migration and compatibility
 - Existing DSL code remains valid and unchanged
@@ -94,4 +94,4 @@ Ship the ORM as an optional package layered on top of the SQL DSL and the data c
 - Standardized aliasing and projection rules to ensure stable typings across adapters
 
 ## Decision record
-ORM is an optional layer over the DSL that compiles to exactly one SQL statement per call. Dialect-specific lowering resides in adapter profiles, not in DSL core. Plans produced by ORM follow the same contract, hashing, guardrails, and runtime hooks as all other lanes.
+ORM is an optional layer over the DSL whose every Plan is exactly one SQL statement; the ORM client of [ADR 164](ADR%20164%20-%20Repository%20Layer.md) may run several Plans for one call. Dialect-specific lowering resides in adapter profiles, not in DSL core. Plans produced by ORM follow the same contract, hashing, guardrails, and runtime hooks as all other lanes.

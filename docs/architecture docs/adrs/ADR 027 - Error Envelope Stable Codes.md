@@ -27,9 +27,8 @@ export type ErrorCategory =
   | 'LINT'       // Guardrail rule violations
   | 'MIGRATION'  // Planner, runner, pre/post checks
   | 'PREFLIGHT'  // CI and PPg preflight
-  | 'CONTRACT'   // Contract hash, marker, required capabilities
+  | 'CONTRACT'   // Contract hash, marker
   | 'CONFIG'     // Misconfiguration, unsupported options
-  | 'ORM'        // ORM client
 
 export interface RuntimeError {
   code: string                 // Stable code, e.g. 'ADAPTER.TIMEOUT'
@@ -113,7 +112,6 @@ NAMESPACE.SUBCODE where NAMESPACE ∈ { PLAN, RUNTIME, ADAPTER, BUDGET, LINT, MI
 - **MIGRATION.PRECHECK_FAILED**: preconditions not met
 - **MIGRATION.POSTCHECK_FAILED**: postconditions not satisfied
 - **MIGRATION.CONFLICT**: state differs in conflicting ways
-- **MIGRATION.DATABASE_CAPABILITIES_NOT_PROVIDED**: the database's version does not provide a `db.` capability the contract requires; the runner changes nothing
 - **MIGRATION.NON_TRANSACTIONAL_STEP**: requires compensation plan
 - **MIGRATION.DIR_EXISTS**: migration directory already exists on disk
 - **MIGRATION.FILE_MISSING**: expected migration file (migration.json or ops.json) not found
@@ -141,12 +139,6 @@ The migration authoring subsystem uses a separate error construction (`CliStruct
 #### CONTRACT
 - **CONTRACT.MARKER_MISSING**: DB not stamped with contract marker
 - **CONTRACT.MARKER_MISMATCH**: DB marker hash differs from app
-- **CONTRACT.DATABASE_CAPABILITIES_NOT_PROVIDED**: schema verification found that the database's version does not provide a `db.` capability the contract requires
-- **CONTRACT.CAPABILITIES_NOT_PROVIDED**: the client's connection does not provide a `conn.` capability the contract requires; a warning
-- **CONTRACT.REQUIRED_CAPABILITIES_NOT_LISTED**: the contract's source lists no required capabilities; a warning until `8.0`
-
-#### ORM
-- **ORM.CAPABILITY_MISSING**: a feature needs a capability the contract does not require ([ADR 335](ADR%20335%20-%20A%20contract%20lists%20the%20capabilities%20it%20requires.md))
 
 #### CONFIG
 - **CONFIG.INVALID**: invalid project or runtime configuration

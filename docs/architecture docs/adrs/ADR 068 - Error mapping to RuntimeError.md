@@ -102,7 +102,6 @@ Use codes from ADR 027, examples included here for clarity:
 - TLS failure → `E.RUNTIME.CONNECTION`, `retryable: false`, `details.vendor.tlsReason`
 
 ### Compile profile examples
-- A feature needs a capability the contract does not require, such as a prepared read with includes and no `db.jsonAgg` → `ORM.CAPABILITY_MISSING`, `suggestedAction`: add the capability to the contract's required capabilities
 - Placeholder style mismatch detected at compile time → `E.PLAN.VALIDATION`
 
 ### Adapter/runtime examples

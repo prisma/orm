@@ -109,7 +109,7 @@ Prisma 8 does not convert a marker of the singleton shape: the project keeps no 
 ### Error taxonomy
 - contract/marker-missing when the marker table or row is absent
 - contract/hash-mismatch when DB core_hash and Plan coreHash differ
-- contract/target-mismatch when DB profile_hash and contract profileHash differ (run `prisma db sign` if the contract's required capabilities changed on purpose)
+- `CONTRACT.MARKER_MISMATCH` when DB profile_hash and contract profileHash differ (run `prisma db sign` if the contract's required capabilities changed on purpose)
 
 ### Behavior
 - In strict mode these are blocking errors

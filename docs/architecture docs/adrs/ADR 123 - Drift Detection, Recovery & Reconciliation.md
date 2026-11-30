@@ -53,6 +53,14 @@ These affect the contract marker — the source of truth for database state.
 - **Recoverability:** Depends on which is true
 - **Recovery:** See transaction/marker-update-failed below
 
+**profile/mismatch**
+- **Description:** The marker's `profile_hash` differs from the contract's `profileHash`: the database was signed for another list of required capabilities
+- **Detection:** At startup the runtime compares the marker's profile hash with the contract's and warns (`CONTRACT.MARKER_MISMATCH`); `prisma db verify` reports it
+- **Cause:** The contract's required capabilities changed since the database was signed
+- **Recoverability:** Recoverable
+- **Implications:** The database has not been checked against the contract's current list
+- **Recovery:** `prisma db sign`, which checks the database's version and writes the new profile hash
+
 ### Schema-Level Drifts
 
 These affect the actual database schema structure.
@@ -124,28 +132,6 @@ These affect the migration graph and reachability.
 - **Implications:** Pathfinding algorithm may fail or behave unexpectedly
 - **Recovery:** Remove or redefine edges to break cycle
 
-### Capability Drifts
-
-These affect whether the database provides what the contract requires ([ADR 335](ADR%20335%20-%20A%20contract%20lists%20the%20capabilities%20it%20requires.md)).
-
-**Database version lacks a required capability**
-- **Description:** The database's version does not provide a `db.` capability the contract requires
-- **Detection:** `prisma db verify`, `db sign`, `db update`, `db init` and `db migrate`, which refuse with `CONTRACT.DATABASE_CAPABILITIES_NOT_PROVIDED` or `MIGRATION.DATABASE_CAPABILITIES_NOT_PROVIDED`
-- **Cause:** The database runs an older version than the contract requires, or the contract requires a capability no known version provides
-- **Recoverability:** Requires admin action or a contract change
-- **Implications:** The database cannot be signed or migrated for this contract
-- **Recovery:** Upgrade the database, or remove the capability from the contract's required capabilities
-
-**profile/mismatch**
-- **Description:** The marker's `profile_hash` differs from the contract's `profileHash`: the database was signed for another list of required capabilities
-- **Detection:** At startup the runtime compares the marker's profile hash with the contract's and warns (`CONTRACT.MARKER_MISMATCH`); `prisma db verify` reports it
-- **Cause:** The contract's required capabilities changed since the database was signed
-- **Recoverability:** Recoverable
-- **Implications:** The database has not been checked against the contract's current list
-- **Recovery:** `prisma db sign`, which checks the database's version and writes the new profile hash
-
-A connection that lacks a `conn.` capability the contract requires is not database drift. It is a type error when the client is created, and a `CONTRACT.CAPABILITIES_NOT_PROVIDED` warning when its runtime is created. A missing PostgreSQL extension is a storage difference that schema verification reports, not a capability drift.
-
 ### Transactional Drifts
 
 These occur when atomic operations fail mid-way.
@@ -197,6 +183,12 @@ These affect schema versioning and compatibility.
 - **Recoverability:** Depends on backward compatibility
 - **Implications:** May not be able to interpret or apply old migrations
 - **Recovery:** Update marker version or recompute contracts with current rules
+
+## Refusals that are not drift
+
+A database whose version lacks a capability the contract requires is not drift: no change to its tables can add the capability, so it is reported as a refusal of its own and the CLI gives no drift advice for it ([ADR 335](ADR%20335%20-%20A%20contract%20lists%20the%20capabilities%20it%20requires.md)). On PostgreSQL, `prisma db verify`, `db sign`, `db update`, `db init` and `db migrate` refuse with `CONTRACT.DATABASE_CAPABILITIES_NOT_PROVIDED` or `MIGRATION.DATABASE_CAPABILITIES_NOT_PROVIDED`. The refusal names each capability the database lacks and the first version that provides it, or says that no known version provides it. Recovery: upgrade the database, or remove the capabilities from the contract's required capabilities and emit the contract again, then run `prisma db sign`.
+
+A connection that lacks a `conn.` capability the contract requires is not database drift either. It is a type error when the client is created, and a `CONTRACT.CAPABILITIES_NOT_PROVIDED` warning when its runtime is created. A missing PostgreSQL extension is a storage difference that schema verification reports.
 
 ## Detection Mechanisms
 
@@ -393,22 +385,6 @@ Developers can manually run introspection:
    - Preflight new migration
    - Apply via runner
    - Marker updated to target
-
-### Database version lacks a required capability: Recovery
-
-**Status:** Requires admin action or a contract change
-
-**Workflow:**
-
-1. **Read the refusal**
-   - It names each capability the database lacks and the first version that provides it, or says that no known version provides it
-
-2. **Upgrade the database, or change the contract**
-   - Upgrade the database to a version that provides the capabilities, or
-   - Remove them from the contract's required capabilities and emit the contract again
-
-3. **Sign**
-   - Run `prisma db sign`, which checks the database's version and writes the marker
 
 ## Idempotency and Drift Recovery
 
