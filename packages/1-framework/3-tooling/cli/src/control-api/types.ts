@@ -14,6 +14,7 @@ import type {
   ControlFamilyDescriptor,
   ControlTargetDescriptor,
   CoreSchemaView,
+  DatabaseConfigRecord,
   DatabasePolicyDifference,
   FailedCast,
   FailedConversion,
@@ -106,7 +107,8 @@ export type ControlActionName =
   | 'verify'
   | 'schemaVerify'
   | 'introspect'
-  | 'emit';
+  | 'emit'
+  | (string & {});
 
 /**
  * Progress event emitted during control-api operation execution.
@@ -134,6 +136,11 @@ export type ControlProgressEvent =
       readonly kind: 'spanEnd';
       readonly spanId: string;
       readonly outcome: 'ok' | 'skipped' | 'error';
+    }
+  | {
+      readonly action: ControlActionName;
+      readonly kind: '%future added value';
+      readonly spanId: string;
     };
 
 /**
@@ -457,7 +464,7 @@ export interface PerSpaceExecutionEntry {
  * Successful dbInit result.
  */
 export interface DbInitSuccess {
-  readonly mode: 'plan' | 'apply';
+  readonly mode: 'plan' | 'apply' | (string & {});
   readonly plan: {
     readonly operations: ReadonlyArray<{
       readonly id: string;
@@ -517,7 +524,7 @@ export interface AskedAccessChange extends AskedSubject, MigrationAccessChange {
  */
 export interface DbUpdateSuccess
   extends MigrationPlanSubjects<AskedDataLoss, AskedAccessChange, TemporaryValueReport> {
-  readonly mode: 'plan' | 'apply';
+  readonly mode: 'plan' | 'apply' | (string & {});
   /** The namespaces the application space's plan removes and adds, when its planner reports them. */
   readonly namespaces?: MigrationPlanNamespaces;
   readonly plan: {
@@ -638,7 +645,7 @@ export interface RowsWithoutValueReport {
    * `nullValues`: rows hold no value for the field. `newField`: the field is new, and can be added only where there are no
    * rows. `backfillMissedRows`: the migration's backfill step for the field left rows without a value.
    */
-  readonly reason: 'nullValues' | 'newField' | 'backfillMissedRows';
+  readonly reason: 'nullValues' | 'newField' | 'backfillMissedRows' | (string & {});
   /** How many rows have no value. */
   readonly rows: number;
   /** Whether the field is its model's discriminator, which the contract cannot make optional. */
@@ -673,7 +680,8 @@ export interface EmitSuccess {
 export type EmitFailureCode =
   | 'CONTRACT_SOURCE_INVALID'
   | 'CONTRACT_VALIDATION_FAILED'
-  | 'EMIT_FAILED';
+  | 'EMIT_FAILED'
+  | (string & {});
 
 /**
  * Failure details for emit operation.
@@ -1038,6 +1046,11 @@ export interface ControlClient {
    * drift after a database connection has been established.
    */
   readAllMarkers(): Promise<ReadonlyMap<string, ContractMarkerRecord>>;
+
+  /**
+   * Reads the database's config, which records its policies: the one record for the whole database, whatever contract spaces it has signed.
+   */
+  readDatabaseConfig(): Promise<DatabaseConfigRecord>;
 
   /**
    * Reads the per-migration ledger journal for `space` in apply order.

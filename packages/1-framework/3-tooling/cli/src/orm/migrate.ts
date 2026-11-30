@@ -65,7 +65,11 @@ import {
   errorContractValidationFailed,
   errorRefTargetEmpty,
 } from '../utils/cli-errors';
-import { closeQuietly, maskConnectionUrl } from '../utils/command-helpers';
+import {
+  closeQuietly,
+  maskConnectionUrl,
+  migrationDirResolutionFor,
+} from '../utils/command-helpers';
 import { ALL_CONTRACT_REF_FORMS } from '../utils/contract-ref-forms';
 import { contractValidationMeta } from '../utils/contract-validation-meta';
 import { toDeclaredExtensionsFromRaw } from '../utils/extension-pack-inputs';
@@ -579,6 +583,7 @@ export function createMigrateCommand(
             graph: aggregate.app.graph(),
             refs: aggregate.app.refs,
             contractHash: aggregate.app.contract().storage.storageHash,
+            migrationDirResolution: migrationDirResolutionFor(ctx.config, ctx.cwd),
           });
       if (offlineTarget !== undefined && !offlineTarget.ok) {
         return notOk(offlineTarget.failure);
@@ -607,9 +612,8 @@ export function createMigrateCommand(
         const refEntry = target.entry;
         const permitPolicyChange = args.flags.permitPolicyChange === true;
         const inForce = databasePoliciesInForce(
-          markers,
-          aggregate.app.spaceId,
-          familyInstance.markerLocation,
+          await client.readDatabaseConfig(),
+          familyInstance.databaseConfigLocation,
         );
         const planned = await planEverySpace({
           aggregate,
@@ -738,6 +742,7 @@ export function createMigrateCommand(
             ...cliInvocation(ctx, args.flags.db),
             rerunArgs: rerunFlags(args.flags),
             ...ifDefined('targetRef', target.refName),
+            ...ifDefined('refToAdvance', decision.kind === 'advance' ? decision.name : undefined),
           },
           onProgress: controlProgressReporter(ctx.report),
           ...ifDefined('target', migrateTargetOf(target)),

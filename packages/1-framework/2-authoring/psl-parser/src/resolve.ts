@@ -12,7 +12,7 @@ import { printSyntax } from './syntax/ast-helpers';
 import type { SyntaxNode } from './syntax/red';
 
 export interface ResolvedAttributeArg {
-  readonly kind: 'positional' | 'named';
+  readonly kind: 'positional' | 'named' | (string & {});
   readonly name?: string;
   readonly value: string;
   readonly expression?: ExpressionAst;

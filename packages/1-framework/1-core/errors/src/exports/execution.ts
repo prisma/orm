@@ -1,7 +1,8 @@
 export {
+  errorDatabasePoliciesCorrupt,
+  errorDatabasePoliciesReadFailed,
   errorHashMismatch,
   errorMarkerMissing,
-  errorMarkerPoliciesCorrupt,
   errorMarkerReadFailed,
   errorMarkerRequired,
   errorMarkerRowCorrupt,

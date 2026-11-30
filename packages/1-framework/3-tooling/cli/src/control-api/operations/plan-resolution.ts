@@ -4,8 +4,12 @@ import { EMPTY_CONTRACT_HASH } from '@internal/migration-tools/constants';
 import { MigrationToolsError } from '@internal/migration-tools/errors';
 import type { MigrationGraph } from '@internal/migration-tools/graph';
 import { assertHashIsGraphNode, isGraphNode } from '@internal/migration-tools/migration-graph';
-import type { ContractRef } from '@internal/migration-tools/ref-resolution';
-import { parseContractRef } from '@internal/migration-tools/ref-resolution';
+import type { ContractRef, MigrationDirResolution } from '@internal/migration-tools/ref-resolution';
+import {
+  EMPTY_CONTRACT_REF,
+  isReservedContractRef,
+  parseContractRef,
+} from '@internal/migration-tools/ref-resolution';
 import type { NamedRef, Refs } from '@internal/migration-tools/refs';
 import { ifDefined } from '@internal/utils/defined';
 import { notOk, ok, type Result } from '@internal/utils/result';
@@ -16,7 +20,12 @@ import {
   errorSnapshotMissing,
   mapRefResolutionError,
 } from '../../utils/cli-errors';
-import type { CliInvocation } from '../../utils/printed-command';
+import {
+  RECORDED_CONTRACT_REF_FORMS,
+  RECORDED_OR_EMPTY_CONTRACT_REF_FORMS,
+  reservedContractRefRefusal,
+} from '../../utils/contract-ref-forms';
+import { type CliInvocation, cliCommand } from '../../utils/printed-command';
 import { mapContractAtError } from './contract-at-errors';
 
 const FULL_HASH_PATTERN = /^([0-9a-f]{64}|empty)$/;
@@ -50,11 +59,14 @@ export type FromResolution =
       fromContract: Contract;
       defaultOriginForks?: DefaultOriginForks;
     }
-  | { kind: 'auto-baseline'; fromHash: string; fromContract: Contract };
+  | { kind: 'auto-baseline'; fromHash: string; fromContract: Contract }
+  | { kind: '%future added value'; fromHash: string | null; fromContract: Contract | null };
 
 export interface ResolveFromForPlanInput {
   readonly optionsFrom?: string | undefined;
   readonly space: AggregateContractSpace;
+  /** What a path to a migration directory is resolved against. */
+  readonly migrationDirResolution: MigrationDirResolution;
   /** Where `migration plan` ran and the `--config` it was given, which the commands its errors print repeat. */
   readonly invocation?: CliInvocation;
 }
@@ -239,6 +251,61 @@ async function resolveFromPolicy(
   });
 }
 
+/** Where an explicit `--from` starts: the empty contract, or a contract a migration records. */
+export type ExplicitOrigin =
+  | { readonly kind: 'empty' }
+  | { readonly kind: 'contract'; readonly ref: ContractRef };
+
+/**
+ * The `--from` of `migration plan` and `migration new`: refuses `@contract` and `@db`, reads the
+ * reference, and refuses a contract no migration records through `notInGraph`. On a graph with no
+ * migrations, a contract outside it is the caller's to judge.
+ */
+export function resolveExplicitOrigin(
+  input: string,
+  args: {
+    readonly space: AggregateContractSpace;
+    readonly migrationDirResolution: MigrationDirResolution;
+    readonly invocation: CliInvocation | undefined;
+    readonly notInGraph: (hash: string) => CliStructuredError;
+  },
+): Result<ExplicitOrigin, CliStructuredError> {
+  if (isReservedContractRef(input) && input !== EMPTY_CONTRACT_REF) {
+    return notOk(
+      mapRefResolutionError(
+        reservedContractRefRefusal({
+          input,
+          argument: '--from',
+          accepted: 'a contract recorded in the migrations directory',
+          forms: RECORDED_OR_EMPTY_CONTRACT_REF_FORMS,
+          fix: `Name a contract recorded in the migrations directory, or ${EMPTY_CONTRACT_REF} to start from an empty database; \`${cliCommand(args.invocation, 'migration list')}\` shows the migrations.`,
+        }),
+      ),
+    );
+  }
+  if (input === EMPTY_CONTRACT_HASH) {
+    return ok({ kind: 'empty' });
+  }
+  const graph = args.space.graph();
+  const parsed = parseContractRef(input, {
+    graph,
+    refs: args.space.refs,
+    migrationDirResolution: args.migrationDirResolution,
+  });
+  if (!parsed.ok) {
+    return notOk(
+      looksLikeFullHash(input) ? args.notInGraph(input) : mapRefResolutionError(parsed.failure),
+    );
+  }
+  if (parsed.value.hash === EMPTY_CONTRACT_HASH) {
+    return ok({ kind: 'empty' });
+  }
+  if (!graphIsEmpty(args.space) && !isGraphNode(parsed.value.hash, graph)) {
+    return notOk(args.notInGraph(parsed.value.hash));
+  }
+  return ok({ kind: 'contract', ref: parsed.value });
+}
+
 export async function resolveFromForPlan(
   input: ResolveFromForPlanInput,
 ): Promise<Result<FromResolution, CliStructuredError>> {
@@ -277,35 +344,33 @@ export async function resolveFromForPlan(
     return resolved;
   }
 
-  const refResult = parseContractRef(optionsFrom, { graph, refs });
-  if (!refResult.ok) {
-    if (looksLikeFullHash(optionsFrom)) {
-      if (graphIsEmpty(space)) {
-        return notOk(
-          errorSnapshotMissing(optionsFrom, { viaRef: false, invocation: input.invocation }),
-        );
-      }
-      return notOk(
-        errorPlanForgotTheFlag(
-          optionsFrom,
-          getReachableRefs(refs, graph),
-          { graph, refs },
-          { invocation: input.invocation },
-        ),
-      );
-    }
-    return notOk(mapRefResolutionError(refResult.failure));
+  const origin = resolveExplicitOrigin(optionsFrom, {
+    space,
+    migrationDirResolution: input.migrationDirResolution,
+    invocation: input.invocation,
+    notInGraph: (hash) =>
+      graphIsEmpty(space)
+        ? errorSnapshotMissing(hash, { viaRef: false, invocation: input.invocation })
+        : errorPlanForgotTheFlag(
+            hash,
+            getReachableRefs(refs, graph),
+            { graph, refs },
+            { invocation: input.invocation },
+          ),
+  });
+  if (!origin.ok) {
+    return origin;
   }
-
-  if (refResult.value.provenance.kind === 'reserved-empty') {
+  if (origin.value.kind === 'empty') {
     return ok({ kind: 'greenfield', fromHash: null, fromContract: null, defaulted: false });
   }
-
-  return resolveFromPolicy(refResult.value, input, refs, optionsFrom);
+  return resolveFromPolicy(origin.value.ref, input, refs, optionsFrom);
 }
 
 export interface ResolveToForPlanInput {
   readonly space: AggregateContractSpace;
+  /** What a path to a migration directory is resolved against. */
+  readonly migrationDirResolution: MigrationDirResolution;
   /** Where `migration plan` ran and the `--config` it was given, which the commands its errors print repeat. */
   readonly invocation?: CliInvocation;
 }
@@ -325,7 +390,25 @@ export async function resolveToForPlan(
   const graph = space.graph();
   const refs = space.refs;
 
-  const refResult = parseContractRef(optionsTo, { graph, refs });
+  if (isReservedContractRef(optionsTo) && optionsTo !== EMPTY_CONTRACT_REF) {
+    return notOk(
+      mapRefResolutionError(
+        reservedContractRefRefusal({
+          input: optionsTo,
+          argument: '--to',
+          accepted: 'a contract recorded in the migrations directory',
+          forms: RECORDED_CONTRACT_REF_FORMS,
+          fix: 'Name a contract recorded in the migrations directory, or omit --to to plan to the emitted contract.',
+        }),
+      ),
+    );
+  }
+
+  const refResult = parseContractRef(optionsTo, {
+    graph,
+    refs,
+    migrationDirResolution: input.migrationDirResolution,
+  });
   if (!refResult.ok) {
     return notOk(mapRefResolutionError(refResult.failure));
   }
@@ -341,7 +424,7 @@ export async function resolveToForPlan(
         expectedGrammar: 'contract',
         message:
           'The empty contract is only valid as an origin (`--from @empty`); planning a migration to the empty contract is not supported through this shortcut',
-        fix: 'Pass `--to` a contract hash, ref name, or migration directory name. To plan starting from an empty database, use `--from @empty`.',
+        fix: 'Pass `--to` a contract hash, ref name, or migration directory name or path. To plan starting from an empty database, use `--from @empty`.',
       }),
     );
   }

@@ -23,7 +23,10 @@ export function resolvedNodeAt(token: SyntaxToken, binder: Binder): ResolvedNode
   return found === 'declaration' ? undefined : found;
 }
 
-export function pslSymbolOf(resolution: Resolution): PslSymbol | undefined {
+/** A symbol of a kind this release declares. */
+export type DeclaredPslSymbol = Exclude<PslSymbol, { readonly kind: '%future added value' }>;
+
+export function pslSymbolOf(resolution: Resolution): DeclaredPslSymbol | undefined {
   switch (resolution.kind) {
     case 'model':
     case 'compositeType':
@@ -41,6 +44,7 @@ export function pslSymbolOf(resolution: Resolution): PslSymbol | undefined {
     case 'function':
     case 'constant':
     case 'unresolved':
+    case '%future added value':
       return undefined;
   }
 }

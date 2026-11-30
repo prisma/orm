@@ -1,9 +1,5 @@
 import type { Contract } from '@internal/contract/types';
-import {
-  APP_SPACE_ID,
-  databasePoliciesOf,
-  PRISMA_SPACE_ID,
-} from '@internal/framework-components/control';
+import { databasePoliciesOf, PRISMA_SPACE_ID } from '@internal/framework-components/control';
 import { applyInstalledContractSpace } from '@internal/migration-tools/spaces';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -215,12 +211,12 @@ describe("applying the Postgres target's _prisma contract space", { concurrent: 
 
     await apply();
 
-    const marker = await controlAdapter.readMarker(driver, APP_SPACE_ID);
+    const config = await controlAdapter.readDatabaseConfig(driver);
     expect({
       policies: await recordedPolicies(),
-      meta: marker?.meta,
-      readable: databasePoliciesOf(marker).ok,
-    }).toEqual({ policies: [null], meta: { policies: null }, readable: false });
+      config,
+      readable: databasePoliciesOf(config).ok,
+    }).toEqual({ policies: [null], config: { policies: null }, readable: false });
   });
 
   it("changes nothing on a second call after moving a release candidate's rows", {

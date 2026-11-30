@@ -31,7 +31,8 @@ import type { AggregateContractSpace } from '../types';
 export type ResolveRecordedPathOutcome =
   | { readonly kind: 'ok'; readonly result: PerSpacePlan }
   | { readonly kind: 'unreachable' }
-  | { readonly kind: 'unsatisfiable'; readonly missing: readonly string[] };
+  | { readonly kind: 'unsatisfiable'; readonly missing: readonly string[] }
+  | { readonly kind: '%future added value' };
 
 /** What a path is resolved over: a space's migration packages, held in memory or read from disk, with its head ref, graph and contract. */
 export interface ContractSpaceWithGraph

@@ -2,6 +2,7 @@ import { writeRef } from '@internal/migration-tools/refs';
 import { join } from 'pathe';
 import { afterEach, describe, expect, it } from 'vitest';
 import { BIN_COMMANDS, BIN_GROUPS } from '../../src/orm/cli';
+import { configOfAppMarker } from '../helpers/database-config';
 import { createOrmTestCli } from '../helpers/orm-test-cli';
 import {
   createOfflineProject,
@@ -43,6 +44,7 @@ function driverConfig(project: OfflineProject, marker: MarkerScript = {}): Recor
         deserializeContract: (json: unknown) => json,
         bringPrismaSpaceUpToDate: async () => undefined,
         readAllMarkers: async () => markers,
+        readDatabaseConfig: async () => configOfAppMarker(markers),
         readLedger: async () => [],
       }),
     },

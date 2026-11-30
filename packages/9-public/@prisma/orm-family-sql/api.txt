@@ -2313,6 +2313,7 @@
 ./family/control-adapter: interface Lowerer
 ./family/control-adapter: interface Lowerer, required method lower(ast: AnyQueryAst | DdlNode, context: LowererContext<unknown>): LoweredStatement
 ./family/control-adapter: interface SqlControlAdapter, optional method holdMarkerLock?<T>(driver: SqlControlDriverInstance<TTarget>, work: () => Promise<T>): Promise<T>
+./family/control-adapter: interface SqlControlAdapter, readonly required property databaseConfigLocation: string
 ./family/control-adapter: interface SqlControlAdapter, readonly required property markerLocation: string
 ./family/control-adapter: interface SqlControlAdapter, required method bootstrapControlTableQueries(): readonly DdlNode[]
 ./family/control-adapter: interface SqlControlAdapter, required method bootstrapSignMarkerQueries(): readonly DdlNode[]
@@ -2321,8 +2322,10 @@
 ./family/control-adapter: interface SqlControlAdapter, required method introspect(driver: SqlControlDriverInstance<TTarget>, contract?: unknown, schema?: string): Promise<SqlSchemaIRNode>
 ./family/control-adapter: interface SqlControlAdapter, required method lockMarker(driver: SqlControlDriverInstance<TTarget>): Promise<void>
 ./family/control-adapter: interface SqlControlAdapter, required method readAllMarkers(driver: SqlControlDriverInstance<TTarget>): Promise<ReadonlyMap<string, ContractMarkerRecord>>
+./family/control-adapter: interface SqlControlAdapter, required method readDatabaseConfig(driver: SqlControlDriverInstance<TTarget>): Promise<DatabaseConfigRecord>
 ./family/control-adapter: interface SqlControlAdapter, required method readLedger(driver: SqlControlDriverInstance<TTarget>, space?: string): Promise<readonly LedgerEntryRecord[]>
 ./family/control-adapter: interface SqlControlAdapter, required method readMarker(driver: SqlControlDriverInstance<TTarget>, space: string): Promise<ContractMarkerRecord | null>
+./family/control-adapter: interface SqlControlAdapter, required method recordDatabasePolicies(driver: SqlControlDriverInstance<TTarget>, policies: DatabasePolicies): Promise<void>
 ./family/control-adapter: interface SqlControlAdapter, required method updateMarker(driver: SqlControlDriverInstance<TTarget>, space: string, expectedFrom: string, destination: MarkerDestination): Promise<boolean>
 ./family/control-adapter: interface SqlControlAdapter, required method withTransaction<T>(driver: SqlControlDriverInstance<TTarget>, fn: () => Promise<T>): Promise<T>
 ./family/control-adapter: interface SqlControlAdapter, required method writeLedgerEntry(driver: SqlControlDriverInstance<TTarget>, space: string, entry: { readonly edgeId: string; readonly from: string; readonly to: string; readonly migrationName: string; readonly migrationHash: string; readonly operations: readonly unknown[]; readonly destinationContractJson?: unknown; }): Promise<void>
@@ -2621,6 +2624,7 @@
 ./family/control: interface SqlControlFamilyInstance, required method initMarker(options: { readonly driver: SqlControlDriverInstance<string>; readonly space: string; readonly destination: MarkerDestination; }): Promise<void>
 ./family/control: interface SqlControlFamilyInstance, required method introspect(options: { readonly driver: SqlControlDriverInstance<string>; readonly contract?: unknown; }): Promise<SqlSchemaIRNode>
 ./family/control: interface SqlControlFamilyInstance, required method lowerAst(ast: AnyQueryAst | DdlNode, context: LowererContext<unknown>): Promise<SqlExecuteRequest>
+./family/control: interface SqlControlFamilyInstance, required method recordDatabasePolicies(options: { readonly driver: SqlControlDriverInstance<string>; readonly policies: DatabasePolicies; }): Promise<void>
 ./family/control: interface SqlControlFamilyInstance, required method storageNameOf(operation: MigrationPlanOperation): string
 ./family/control: interface SqlControlFamilyInstance, required method toOperationPreview(operations: readonly MigrationPlanOperation[]): OperationPreview
 ./family/control: interface SqlControlFamilyInstance, required method updateMarker(options: { readonly driver: SqlControlDriverInstance<string>; readonly space: string; readonly expectedFrom: string; readonly destination: MarkerDestination; }): Promise<boolean>
@@ -5314,7 +5318,7 @@
 ./runtime: interface ActivityHandle<K extends ClientActivityKind> extends RuntimeQueryable, ActivitySource, ActivitySourceTarget
 ./runtime: interface ActivityRoute
 ./runtime: interface ActivityRoute, readonly required property runtimeWork: boolean
-./runtime: interface ActivityRoute, readonly required property scope: ActivityContext['scope']
+./runtime: interface ActivityRoute, readonly required property scope: NonNullable<RuntimeExecuteOptions['scope']>
 ./runtime: interface ActivityRoute, readonly required property transaction: <R>(parent: ActivityParent, fn: (tx: TransactionContext) => PromiseLike<R>, options?: RuntimeTransactionOptions) => Promise<R>
 ./runtime: interface ActivityRoute, required method execute(plan: SqlExecutionPlan<unknown> | SqlQueryPlan<unknown>, options: ActivityExecuteOptions): Promise<SqlStatementStats>
 ./runtime: interface ActivityRoute, required method parent(): ActivityParent | undefined

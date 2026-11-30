@@ -156,7 +156,7 @@ describe('PostgresControlAdapter signature, policies and ledger writes (end-to-e
     return result.rows.map((row) => row.policies);
   }
 
-  it('initMarker records databasePolicies as the one row of prisma.config, which the application space reads back as meta.policies', {
+  it('initMarker records databasePolicies as the one row of prisma.config, which the config read returns and the signature does not carry', {
     timeout: testTimeout,
   }, async () => {
     await adapter.initMarker(driver!, 'app', {
@@ -167,8 +167,9 @@ describe('PostgresControlAdapter signature, policies and ledger writes (end-to-e
 
     expect({
       config: await recordedPolicies(),
+      read: await adapter.readDatabaseConfig(driver!),
       appMeta: (await adapter.readMarker(driver!, 'app'))!.meta,
-    }).toEqual({ config: [MIGRATE_ONLY], appMeta: { policies: MIGRATE_ONLY } });
+    }).toEqual({ config: [MIGRATE_ONLY], read: { policies: MIGRATE_ONLY }, appMeta: {} });
   });
 
   it('re-stamping and advancing without databasePolicies leave the recorded policies as they were', {

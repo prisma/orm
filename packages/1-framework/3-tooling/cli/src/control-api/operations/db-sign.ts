@@ -1,5 +1,5 @@
 import type { Contract, ContractMarkerRecord } from '@internal/contract/types';
-import { errorMarkerPoliciesCorrupt } from '@internal/errors/execution';
+import { errorDatabasePoliciesCorrupt } from '@internal/errors/execution';
 import type { TargetBoundComponentDescriptor } from '@internal/framework-components/components';
 import type {
   ChangeStrategy,
@@ -78,8 +78,8 @@ export type DbSignSpaceOutcome =
 export interface ExecuteDbSignSuccess {
   /** The app space first, then each extension space in declaration order. */
   readonly spaces: readonly DbSignSpaceOutcome[];
-  /** The database's change policy in force, or `undefined` when it has no marker and so no policy. */
-  readonly changePolicy: readonly ChangeStrategy[] | undefined;
+  /** The database's change policy in force: the one it records, or the default when it records none. */
+  readonly changePolicy: readonly ChangeStrategy[];
 }
 
 export type ExecuteDbSignResult = Result<ExecuteDbSignSuccess, CliStructuredError>;
@@ -155,23 +155,22 @@ export async function signContractSpaces<TFamilyId extends string, TTargetId ext
   const { driver, familyInstance, aggregate, frameworkComponents, onProgress } = options;
   const markers = await familyInstance.readAllMarkers({ driver });
   const appSpaceId = aggregate.app.spaceId;
-  const inForce = markers.has(appSpaceId)
-    ? databasePoliciesInForce(markers, appSpaceId, familyInstance.markerLocation)
-    : undefined;
-  if (inForce !== undefined) {
-    const permitted = checkRunPolicies({
-      command: 'db sign',
-      app: appSpaceOf(aggregate),
-      markers,
-      inForce,
-      ref: undefined,
-      permitPolicyChange: false,
-      overrideChangePolicy: options.force === true,
-      targetHash: aggregate.app.contract().storage.storageHash,
-      invocation: options.invocation,
-    });
-    if (!permitted.ok) return notOk(permitted.failure);
-  }
+  const inForce = databasePoliciesInForce(
+    await familyInstance.readDatabaseConfig({ driver }),
+    familyInstance.databaseConfigLocation,
+  );
+  const permitted = checkRunPolicies({
+    command: 'db sign',
+    app: appSpaceOf(aggregate),
+    markers,
+    inForce,
+    ref: undefined,
+    permitPolicyChange: false,
+    overrideChangePolicy: options.force === true,
+    targetHash: aggregate.app.contract().storage.storageHash,
+    invocation: options.invocation,
+  });
+  if (!permitted.ok) return notOk(permitted.failure);
 
   const schemaIntrospection = await runIntrospection({
     action: 'dbSign',
@@ -232,7 +231,7 @@ export async function signContractSpaces<TFamilyId extends string, TTargetId ext
   const signatures = await familyInstance.signSpaces({
     driver,
     spaces: toSign,
-    ...ifDefined('expectedDatabasePolicies', inForce),
+    expectedDatabasePolicies: inForce,
   });
   const policiesConflict = signatures.find(
     (signature): signature is SpaceDatabasePoliciesConflict =>
@@ -247,10 +246,9 @@ export async function signContractSpaces<TFamilyId extends string, TTargetId ext
   if (policiesConflict !== undefined) {
     const { comparison } = policiesConflict;
     if (comparison.kind === 'unreadable') {
-      throw errorMarkerPoliciesCorrupt({
+      throw errorDatabasePoliciesCorrupt({
         why: comparison.why,
-        space: appSpaceId,
-        markerLocation: familyInstance.markerLocation,
+        databaseConfigLocation: familyInstance.databaseConfigLocation,
       });
     }
     return notOk(
@@ -286,6 +284,6 @@ export async function signContractSpaces<TFamilyId extends string, TTargetId ext
             ...(schema.ok ? {} : { schema }),
           };
     }),
-    changePolicy: inForce?.change,
+    changePolicy: inForce.change,
   });
 }

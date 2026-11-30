@@ -21,7 +21,13 @@ export { isRuntimeError, runtimeError } from '../shared/runtime-error';
 export const RUNTIME_ABORTED = 'RUNTIME.ABORTED' as const;
 
 /** Discriminator placed in `details.phase` of a `RUNTIME.ABORTED` envelope. */
-export type RuntimeAbortedPhase = 'encode' | 'decode' | 'stream' | 'beforeEncode' | 'onRow';
+export type RuntimeAbortedPhase =
+  | 'encode'
+  | 'decode'
+  | 'stream'
+  | 'beforeEncode'
+  | 'onRow'
+  | (string & {});
 
 /**
  * Construct a `RUNTIME.ABORTED` envelope. Phase distinguishes where the

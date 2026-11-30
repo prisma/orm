@@ -308,7 +308,29 @@ const ONE_END_SPACE = {
 describe('errorPlanOriginUnknown', () => {
   it('offers db update only for a database whose migration history does not need to be kept', () => {
     expect(errorPlanOriginUnknown([], ONE_END_SPACE).fix?.split('\n')[0]).toBe(
-      `Point the db ref at the contract your database is at with \`{bin} migration ref set db <contract>\`, replacing <contract> with one of \`${'b'.repeat(64)}\`, or, on a database whose migration history does not need to be kept, advance it via \`{bin} db update\`.`,
+      `Point the db ref at the contract your database is at with \`{bin} migration ref set db <contract>\`, replacing <contract> with \`${'b'.repeat(64)}\`, or, on a database whose migration history does not need to be kept, advance it via \`{bin} db update\`.`,
+    );
+  });
+});
+
+describe('the db ref choice when the history ends past contracts the database may be at', () => {
+  const FIRST = 'a'.repeat(64);
+  const END = 'b'.repeat(64);
+  const twoMigrations = {
+    graph: buildGraph([entry(EMPTY_CONTRACT_HASH, FIRST, 'initial'), entry(FIRST, END, 'second')]),
+    refs: {},
+  };
+
+  it.each([
+    ['errorPlanOriginUnknown', () => errorPlanOriginUnknown([], twoMigrations)],
+    ['errorPlanForgotTheFlag', () => errorPlanForgotTheFlag('c'.repeat(64), [], twoMigrations)],
+  ] as const)('%s does not limit the db ref to where the history ends', (_, make) => {
+    const labels = (make().nextActions ?? []).map(({ label }) => label);
+    expect(labels.filter((label) => label.startsWith('Point the db ref'))).toEqual([
+      "Point the db ref at the contract your database is at with `{bin} migration ref set db <contract>`, replacing <contract> with a contract `{bin} migration list` shows (`{bin} migration status` shows the contract the database's marker names)",
+    ]);
+    expect(labels.find((label) => label.startsWith('Plan from an explicit origin'))).toContain(
+      `with \`{bin} migration plan --from ${END}\`. `,
     );
   });
 });
@@ -353,7 +375,7 @@ describe('errorPlanOriginUnknown and errorPlanForgotTheFlag under --config', () 
       unknown: [
         {
           kind: 'user-choice',
-          label: `Point the db ref at the contract your database is at with \`{bin} migration ref set db <contract> --config ${CONFIG}\`, replacing <contract> with one of \`${END}\``,
+          label: `Point the db ref at the contract your database is at with \`{bin} migration ref set db <contract> --config ${CONFIG}\`, replacing <contract> with \`${END}\``,
         },
         {
           kind: 'user-choice',
@@ -372,7 +394,7 @@ describe('errorPlanOriginUnknown and errorPlanForgotTheFlag under --config', () 
         },
         {
           kind: 'user-choice',
-          label: `Point the db ref at the contract your database is at with \`{bin} migration ref set db <contract> --config ${CONFIG}\`, replacing <contract> with one of \`${END}\``,
+          label: `Point the db ref at the contract your database is at with \`{bin} migration ref set db <contract> --config ${CONFIG}\`, replacing <contract> with \`${END}\``,
         },
       ],
       withRef: `Or pass the origin explicitly: \`{bin} migration plan --from staging --config ${CONFIG}\`.`,
@@ -409,9 +431,12 @@ describe('errorPlanOriginUnknown and errorPlanForgotTheFlag under --config', () 
 
 describe('errorRefSetEmptySentinel', () => {
   it('emits MIGRATION.REF_SET_EMPTY_SENTINEL', () => {
-    const envelope = errorRefSetEmptySentinel('empty').toEnvelope();
-    expect(envelope.code).toBe('MIGRATION.REF_SET_EMPTY_SENTINEL');
-    expect(envelope.summary).toContain('empty-database sentinel');
+    const envelope = errorRefSetEmptySentinel('@empty', 'empty').toEnvelope();
+    expect(envelope).toMatchObject({
+      code: 'MIGRATION.REF_SET_EMPTY_SENTINEL',
+      summary: 'A ref cannot point at the empty contract: "@empty"',
+      meta: { input: '@empty', hash: 'empty' },
+    });
   });
 });
 

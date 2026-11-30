@@ -5,6 +5,7 @@ import type { ControlTargetDescriptor } from '@internal/framework-components/con
 import { hasMigrations } from '@internal/framework-components/control';
 import type { NoInvariantPathStructuralEdge } from '@internal/migration-tools/errors';
 import type { MigrationEdge, MigrationGraph } from '@internal/migration-tools/graph';
+import type { MigrationDirResolution } from '@internal/migration-tools/ref-resolution';
 import { APP_SPACE_ID, spaceMigrationDirectory } from '@internal/migration-tools/spaces';
 import { ifDefined } from '@internal/utils/defined';
 import { notOk, ok, type Result } from '@internal/utils/result';
@@ -102,6 +103,14 @@ export function resolveMigrationPaths(
     appMigrationsRelative,
     refsDir,
   };
+}
+
+/** What a path to an app-space migration directory, given as a contract reference, is resolved against. */
+export function migrationDirResolutionFor(
+  config: { baseDir?: string; migrations?: { dir?: string } },
+  cwd: string,
+): MigrationDirResolution {
+  return { cwd, spaceMigrationsDir: resolveMigrationPaths(config, cwd).appMigrationsDir };
 }
 
 export function collectDeclaredInvariants(graph: MigrationGraph): ReadonlySet<string> {

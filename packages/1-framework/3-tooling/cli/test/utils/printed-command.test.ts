@@ -229,7 +229,7 @@ describe('printedWayToTarget', () => {
   const ON_DISK =
     'Migrations on disk already lead from the database to the emitted contract, so a migration planned now would be a second path between the same two contracts, and `db migrate` applies only one of them';
   const NO_MARKER =
-    'The database has no marker, so `db migrate` applies every migration on disk from the first, which fits only an empty database. A database that is not empty needs adopting first: record the contract it is at with `{bin} db sign <contract> --db <url>`, naming the migration whose result it matches (`{bin} migration list` shows them), and `db migrate` then applies only the migrations after it';
+    'The database has no marker, so `db migrate` applies the migrations on disk from the first one, which fits only an empty database. A database that is not empty needs adopting first: record the contract it is at with `{bin} db sign <contract> --db <url>`, naming the migration whose result it matches (`{bin} migration list` shows them), and `db migrate` then applies only the migrations after it';
   const UNAPPLIED =
     'Migrations on disk that the database has not applied come before where a plan for this change would start, and one of them may already make the change, so the plan could not carry it';
   const APPLY_FIRST = `Apply them first with \`{bin} db migrate --to ${B} --db <url>\`, which names the migration.ts to change if one of them fails, then run the command again`;

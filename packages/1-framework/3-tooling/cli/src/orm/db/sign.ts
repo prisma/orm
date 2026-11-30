@@ -35,7 +35,11 @@ import {
   errorSignRefsNotWritten,
   type UnwrittenRef,
 } from '../../utils/cli-errors';
-import { closeQuietly, maskConnectionUrl } from '../../utils/command-helpers';
+import {
+  closeQuietly,
+  maskConnectionUrl,
+  migrationDirResolutionFor,
+} from '../../utils/command-helpers';
 import { RECORDED_CONTRACT_REF_FORMS } from '../../utils/contract-ref-forms';
 import { contractValidationMeta } from '../../utils/contract-validation-meta';
 import { type SnapshotHead, snapshotRewriteAt } from '../../utils/next-actions';
@@ -612,6 +616,7 @@ export function createDbSignCommand(
         const resolvedRef = await resolveContractRefToSnapshot({
           config: ctx.config,
           migrationsDir,
+          migrationDirResolution: migrationDirResolutionFor(ctx.config, ctx.cwd),
           refInput: contractRef,
           argument: 'the contract argument',
           contractPathAbsolute: emitted.value.path,
@@ -740,21 +745,20 @@ export function createDbSignCommand(
         }
         const migrate = cliCommand(cliInvocation(ctx, args.flags.db), 'db migrate');
         const changePolicy = signed.value.changePolicy;
-        const recovery: SchemaDriftRecovery =
-          changePolicy === undefined || changePolicy.includes('reconcile')
-            ? { kind: 'db-update' }
-            : {
-                kind: 'migrations',
-                signEarlier: cliCommand(cliInvocation(ctx, args.flags.db), 'db sign', [
-                  MIGRATION_DIRECTORY_PLACEHOLDER,
-                  ...signRerunArgs({
-                    contractRef: undefined,
-                    advanceRef: args.flags.advanceRef,
-                    noAdvanceRef: args.flags.noAdvanceRef,
-                    force: args.flags.force,
-                  }),
-                ]),
-              };
+        const recovery: SchemaDriftRecovery = changePolicy.includes('reconcile')
+          ? { kind: 'db-update' }
+          : {
+              kind: 'migrations',
+              signEarlier: cliCommand(cliInvocation(ctx, args.flags.db), 'db sign', [
+                MIGRATION_DIRECTORY_PLACEHOLDER,
+                ...signRerunArgs({
+                  contractRef: undefined,
+                  advanceRef: args.flags.advanceRef,
+                  noAdvanceRef: args.flags.noAdvanceRef,
+                  force: args.flags.force,
+                }),
+              ]),
+            };
         const refusing = spacesRefusingDatabase(
           spaces.map(
             (outcome) => [outcome.space, failedSchemaOf(outcome)?.schema.issues ?? []] as const,

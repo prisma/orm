@@ -273,7 +273,11 @@ The [contract space](architecture%20docs/adrs/ADR%20212%20-%20Contract%20spaces.
 
 ### Marker
 
-A small record stored in the database that tracks which contract the database is currently migrated to. Before running queries or migrations, Prisma 8 checks that the marker matches the contract the application is carrying. This catches situations where the database and application have drifted out of sync — for example, if a migration was run but the application wasn't redeployed. There is one marker per contract space. On PostgreSQL each is a row of `prisma.signatures`, and the database's [change policy](#change-policy) and [data protection policy](#data-protection-policy) are in a table of their own, `prisma.config`; on the other targets the marker also records them, under `meta.policies`.
+A small record stored in the database that tracks which contract the database is currently migrated to. Before running queries or migrations, Prisma 8 checks that the marker matches the contract the application is carrying. This catches situations where the database and application have drifted out of sync — for example, if a migration was run but the application wasn't redeployed. There is one marker per contract space. On PostgreSQL each is a row of `prisma.signatures`. A marker records a space's signature, not the database's policies: those are the [database config](#database-config), which on SQLite, MySQL, MariaDB and MongoDB is still kept in the application space's marker, under `meta.policies`, and is read apart from the markers on every target.
+
+### Database Config
+
+The settings a database records for itself as a whole, one record per database, apart from every contract space's [marker](#marker). Today it holds one setting, the database's policies: its [change policy](#change-policy) and [data protection policy](#data-protection-policy). On PostgreSQL it is the one row of the table `prisma.config`; on SQLite, MySQL, MariaDB and MongoDB it is kept in the application space's marker under `meta.policies`. A family reads it with `readDatabaseConfig` and names where it is kept, for messages, with `databaseConfigLocation`. Not the project's config file, `prisma.config.ts`. See [ADR 320](architecture%20docs/adrs/ADR%20320%20-%20Databases%20record%20a%20change%20policy%20and%20a%20data%20protection%20policy.md).
 
 ### Change Policy
 
@@ -356,7 +360,7 @@ The content-addressed hash over a migration's `(strippedManifest, ops)`. The ide
 
 ### Contract Reference
 
-The argument grammar for "name a contract" across every flag and positional that accepts one (`db migrate --to`, `db update --to`, `db sign [<contract>]`, `migration plan --from`, `migration status --to/--from`, `migration ref set`'s second argument). All forms resolve to a contract storage hash:
+The argument grammar for "name a contract" across every flag and positional that accepts one (`db migrate --to`, `db migrate --show --from/--to`, `db update --to`, `db sign [<contract>]`, `migration plan --from/--to`, `migration new --from`, `migration status --to/--from`, `migration ref set`'s second argument). All forms resolve to a contract storage hash:
 
 | Form | Meaning |
 | --- | --- |
@@ -364,9 +368,9 @@ The argument grammar for "name a contract" across every flag and positional that
 | `<ref-name>` | The contract the named ref points at |
 | `<migration-dir-name>` | The migration's `to`-contract |
 | `<migration-dir-name>^` | The migration's `from`-contract |
-| `<filesystem-path>` | The contract file at that path (prefixed with `./`) |
+| `<migration-dir-path>` and `<migration-dir-path>^` | The same as the directory name and `<migration-dir-name>^`: a path, resolved against the working directory (absolute paths work too), to a directory directly inside the app space's migrations directory, as `migration plan` prints it |
 
-Ambiguity within a namespace (two hashes sharing a short prefix; a hex-named directory colliding with a hash prefix) produces an explicit error with candidate listing — the same rule Git uses for short SHAs.
+Ambiguity within a namespace (two hashes sharing a short prefix; a hex-named directory colliding with a hash prefix) produces an explicit error with candidate listing — the same rule Git uses for short SHAs. The reserved references `@contract`, `@db` and `@empty`, and which argument accepts which, are in the [contract-reference grammar](architecture%20docs/subsystems/7.%20Migration%20System.md#contract-reference-grammar).
 
 ### Migration Reference
 

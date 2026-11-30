@@ -149,6 +149,11 @@ export type SpaceVerifierViolation =
       readonly onDiskInvariants: readonly string[];
       readonly markerInvariants: readonly string[];
       readonly remediation: string;
+    }
+  | {
+      readonly kind: '%future added value';
+      readonly spaceId: string;
+      readonly remediation: string;
     };
 
 export type VerifyContractSpacesResult =
@@ -264,6 +269,7 @@ export function verifyContractSpaces(
     orphanSpaceDir: 2,
     hashMismatch: 3,
     invariantsMismatch: 4,
+    '%future added value': 5,
   };
 
   violations.sort((a, b) => {

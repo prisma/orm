@@ -21,6 +21,7 @@ import { join } from 'pathe';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { executeDbUpdate } from '../../src/control-api/operations/db-update';
 import type { PlanQuestion } from '../../src/control-api/statements/plan-questions';
+import { configOfAppMarker } from '../helpers/database-config';
 import { createTestProjectDir } from '../utils/test-project-dir';
 import { contractOf } from './statements/statement-fixtures';
 
@@ -83,6 +84,7 @@ function familyAt(markerRecord: ContractMarkerRecord) {
     familyId: 'sql',
     markerLocation: 'prisma_contract.marker',
     readAllMarkers: async () => new Map([['app', markerRecord]]),
+    readDatabaseConfig: async () => configOfAppMarker(new Map([['app', markerRecord]])),
     introspect: async () => ({ tables: {} }),
     deserializeContract: (json: unknown) => json as Contract,
     toOperationPreview: () => ({ statements: [] }),

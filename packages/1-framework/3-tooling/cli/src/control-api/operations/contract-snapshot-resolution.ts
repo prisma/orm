@@ -15,8 +15,8 @@ import {
 } from '@internal/migration-tools/errors';
 import {
   isReservedContractRef,
+  type MigrationDirResolution,
   parseContractRef,
-  type RefResolutionWrongGrammar,
 } from '@internal/migration-tools/ref-resolution';
 import type { NamedRef } from '@internal/migration-tools/refs';
 import { blindCast, castAs } from '@internal/utils/casts';
@@ -30,7 +30,10 @@ import {
   errorUnexpected,
   mapRefResolutionError,
 } from '../../utils/cli-errors';
-import { RECORDED_CONTRACT_REF_FORMS } from '../../utils/contract-ref-forms';
+import {
+  RECORDED_CONTRACT_REF_FORMS,
+  reservedContractRefRefusal,
+} from '../../utils/contract-ref-forms';
 import { snapshotVerifierFor } from '../../utils/snapshot-content-verification';
 import { errorFromCaught, readFailureReportedAsItself } from './caught-errors';
 import { buildReadAggregate } from './contract-space-aggregate-loader';
@@ -42,7 +45,9 @@ function isEnoent(error: unknown): boolean {
 interface ResolveContractRefToSnapshotBaseOptions {
   readonly config: PrismaConfig;
   readonly migrationsDir: string;
-  /** User-supplied contract reference (hash, prefix, ref name, migration dir name, or <dir>^). */
+  /** What a path to a migration directory in `refInput` is resolved against. */
+  readonly migrationDirResolution: MigrationDirResolution;
+  /** User-supplied contract reference (hash, prefix, ref name, migration directory name or path, or <dir>^). */
   readonly refInput: string;
   /** How errors name the argument that carried `refInput`, for example `--to`. */
   readonly argument: string;
@@ -68,23 +73,21 @@ export interface ResolveContractRefToSnapshotSuccess {
   readonly contractJson: Record<string, unknown>;
   /** snapshot → join(contractSnapshotDir(migrationsDir, hash), 'contract.json'); emitted → contractPathAbsolute. */
   readonly contractJsonPath: string;
-  readonly source: 'snapshot' | 'emitted';
+  readonly source: 'snapshot' | 'emitted' | (string & {});
   /** The ref the input named, with everything it declares; absent when the input named no ref. */
   readonly ref?: NamedRef;
 }
 
-function reservedRefRefusal(
-  options: ResolveContractRefToSnapshotOptions,
-): RefResolutionWrongGrammar {
+function reservedRefRefusal(options: ResolveContractRefToSnapshotOptions) {
   const { refInput: input, argument } = options;
   const accepted = `${options.fallbackToEmitted ? 'a contract' : 'a migration destination'} recorded in the migrations directory`;
-  return {
-    kind: 'wrong-grammar',
+  return reservedContractRefRefusal({
     input,
-    expectedGrammar: 'contract',
-    message: `"${input}" is a reserved reference; ${argument} takes ${accepted} (${RECORDED_CONTRACT_REF_FORMS})`,
+    argument,
+    accepted,
+    forms: RECORDED_CONTRACT_REF_FORMS,
     fix: `Name ${accepted}, or omit ${argument} to use the emitted contract.`,
-  };
+  });
 }
 
 export async function resolveContractRefToSnapshot(
@@ -103,7 +106,11 @@ export async function resolveContractRefToSnapshot(
     const graph = loaded.value.aggregate.app.graph();
     const bundles = loaded.value.aggregate.app.packages;
     const refs = loaded.value.aggregate.app.refs;
-    const refResult = parseContractRef(options.refInput, { graph, refs });
+    const refResult = parseContractRef(options.refInput, {
+      graph,
+      refs,
+      migrationDirResolution: options.migrationDirResolution,
+    });
     if (!refResult.ok) {
       return notOk(mapRefResolutionError(refResult.failure));
     }

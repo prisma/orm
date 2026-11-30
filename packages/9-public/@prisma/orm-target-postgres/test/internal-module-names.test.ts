@@ -39,4 +39,13 @@ describe('the shell build rewrites internal module names in declarations', () =>
       '@prisma/orm-target-postgres refers to @internal/target-postgres/planner, which @prisma/orm-target-postgres bundles but does not publish',
     );
   });
+
+  it('throws for a reference to a module another shell bundles but does not publish', () => {
+    expect(() =>
+      rewriteInternalModuleNames(
+        'type Server = import("@internal/language-server").Server;',
+        '@prisma/orm-target-postgres',
+      ),
+    ).toThrow(/@prisma\/orm-toolchain bundles but does not publish/);
+  });
 });

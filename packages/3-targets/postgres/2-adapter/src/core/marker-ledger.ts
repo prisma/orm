@@ -1,12 +1,8 @@
 import type { SqlControlDriverInstance } from '@internal/sql-contract/types';
 import {
   type AnyQueryAst,
-  JoinAst,
-  LiteralExpr,
   type LoweredStatement,
-  ProjectionItem,
   RawExpr,
-  type SelectAst,
 } from '@internal/sql-relational-core/ast';
 import { PG_TIMESTAMPTZ_STRING_CODEC_ID } from '@internal/target-postgres/codec-ids';
 import {
@@ -50,20 +46,6 @@ export const PRISMA_SPACE_SIGNATURE_COLUMNS = [
   signatures.profile_hash,
   signatures.invariants,
 ] as const;
-
-/** The alias under which {@link withPolicies} says whether `prisma.config` has a row, which tells a missing row apart from policies stored as JSON `null`. */
-export const CONFIG_ROW_ALIAS = 'config_row';
-
-/** `query`, a read of `prisma.signatures`, with the policies of `prisma.config` beside each row, in the same statement, so a signature and the policies are read from the same state. */
-export function withPolicies(query: SelectAst): SelectAst {
-  return query
-    .withProjection([
-      ...query.projection,
-      config.policies.toProjectionItem(),
-      ProjectionItem.of(CONFIG_ROW_ALIAS, config.policies.isNotNull().ast),
-    ])
-    .withJoins([JoinAst.left(config.source, LiteralExpr.of(true))]);
-}
 
 /**
  * Writeable subset of the `prisma.ledger` table. Omits the
