@@ -188,6 +188,11 @@ export type DatabasePolicyDifference =
       readonly setting: 'dataProtection.accessWidening';
       readonly declared: AccessWideningLevel;
       readonly inForce: AccessWideningLevel;
+    }
+  | {
+      readonly setting: '%future added value';
+      readonly declared: string | readonly string[];
+      readonly inForce: string | readonly string[];
     };
 
 /** The settings `declared` carries whose value differs from the one in force, in a fixed order. */

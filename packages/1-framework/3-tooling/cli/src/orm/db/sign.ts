@@ -20,7 +20,10 @@ import { dirname, relative } from 'pathe';
 import { createControlClient } from '../../control-api/client';
 import { readFailureReportedAsItself } from '../../control-api/operations/caught-errors';
 import { resolveContractRefToSnapshot } from '../../control-api/operations/contract-snapshot-resolution';
-import type { DbSignSpaceOutcome } from '../../control-api/operations/db-sign';
+import {
+  type KnownDbSignSpaceOutcome,
+  knownDbSignSpaceOutcome,
+} from '../../control-api/operations/db-sign';
 import {
   advanceRefSafely,
   type ContractIR,
@@ -116,7 +119,7 @@ async function previousRefHash(refsDir: string, name: string): Promise<string | 
 interface DbSignDocument {
   readonly ok: boolean;
   readonly summary: string;
-  readonly spaces: readonly DbSignSpaceOutcome[];
+  readonly spaces: readonly KnownDbSignSpaceOutcome[];
   readonly advancedRefs: readonly AdvancedRef[];
 }
 
@@ -150,7 +153,7 @@ function hashSpans(hash: string, previousHash: string | undefined): readonly Spa
   ];
 }
 
-function spaceNode(outcome: DbSignSpaceOutcome): TreeNode {
+function spaceNode(outcome: KnownDbSignSpaceOutcome): TreeNode {
   switch (outcome.status) {
     case 'created':
       return {
@@ -214,13 +217,13 @@ function spaceNode(outcome: DbSignSpaceOutcome): TreeNode {
   }
 }
 
-function isSigned(outcome: DbSignSpaceOutcome): boolean {
+function isSigned(outcome: KnownDbSignSpaceOutcome): boolean {
   return (
     outcome.status === 'created' || outcome.status === 'updated' || outcome.status === 'unchanged'
   );
 }
 
-function quotedList(spaces: readonly DbSignSpaceOutcome[]): string {
+function quotedList(spaces: readonly KnownDbSignSpaceOutcome[]): string {
   return spaces.map((outcome) => `"${outcome.space}"`).join(', ');
 }
 
@@ -231,22 +234,22 @@ function verificationFailure(schema: VerifyDatabaseSchemaResult): string {
     : 'the schema does not satisfy its contract';
 }
 
-function failedSchemaOf(outcome: DbSignSpaceOutcome): VerifyDatabaseSchemaResult | undefined {
+function failedSchemaOf(outcome: KnownDbSignSpaceOutcome): VerifyDatabaseSchemaResult | undefined {
   if (outcome.status === 'failed') return outcome.schema;
   if (outcome.status === 'missing-invariants') return outcome.schema;
   return undefined;
 }
 
-function refusedForDatabaseCapabilities(outcome: DbSignSpaceOutcome): boolean {
+function refusedForDatabaseCapabilities(outcome: KnownDbSignSpaceOutcome): boolean {
   const schema = failedSchemaOf(outcome);
   return schema !== undefined && includesDatabaseCapabilitiesNotProvided(schema.schema.issues);
 }
 
-function failsSchema(outcome: DbSignSpaceOutcome): boolean {
+function failsSchema(outcome: KnownDbSignSpaceOutcome): boolean {
   return failedSchemaOf(outcome) !== undefined && !refusedForDatabaseCapabilities(outcome);
 }
 
-function signSummary(spaces: readonly DbSignSpaceOutcome[]): string {
+function signSummary(spaces: readonly KnownDbSignSpaceOutcome[]): string {
   const failed = spaces.filter(failsSchema);
   const lacking = spaces.filter(refusedForDatabaseCapabilities);
   const conflicts = spaces.filter((outcome) => outcome.status === 'conflict');
@@ -307,7 +310,7 @@ function rerunCommand(invocation: CliInvocation): string {
 }
 
 function markerConflictDiagnostic(
-  outcome: Extract<DbSignSpaceOutcome, { readonly status: 'conflict' }>,
+  outcome: Extract<KnownDbSignSpaceOutcome, { readonly status: 'conflict' }>,
   rerun: string,
 ): Diagnostic {
   const { expected, found } = outcome;
@@ -337,7 +340,7 @@ function markerConflictDiagnostic(
 }
 
 function missingInvariantsDiagnostic(
-  outcome: Extract<DbSignSpaceOutcome, { readonly status: 'missing-invariants' }>,
+  outcome: Extract<KnownDbSignSpaceOutcome, { readonly status: 'missing-invariants' }>,
   inputs: { readonly migrate: string; readonly refusingSpaces: readonly string[] },
 ): Diagnostic {
   const missing = outcome.missingInvariants.map((id) => `"${id}"`).join(', ');
@@ -718,7 +721,7 @@ export function createDbSignCommand(
         if (!signed.ok) {
           return notOk(normalizeError(signed.failure));
         }
-        const spaces = signed.value.spaces;
+        const spaces = signed.value.spaces.map(knownDbSignSpaceOutcome);
 
         const advanced: (AdvancedRef & { readonly previousHash: string | undefined })[] = [];
         const unwritten: (UnwrittenRef & { readonly cause: unknown })[] = [];

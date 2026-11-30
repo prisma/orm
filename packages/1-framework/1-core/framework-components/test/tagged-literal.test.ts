@@ -124,6 +124,11 @@ describe('describeTaggedLiteralFailure', () => {
       `Tagged literal exceeds ${TAGGED_LITERAL_MAX_BYTES} bytes.`,
     );
   });
+  it('words a reason a later release may add', () => {
+    expect(describeTaggedLiteralFailure('%future added value')).toBe(
+      'Tagged literal text cannot be read.',
+    );
+  });
 });
 
 describe('printTaggedLiteral', () => {

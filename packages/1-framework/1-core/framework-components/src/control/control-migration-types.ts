@@ -565,7 +565,13 @@ export interface FailedConversion extends FailedTypeChangeOf {
 }
 
 /** A type change that failed: who converted the values, and why it failed. */
-export type FailedTypeChange = FailedCast | FailedConversion;
+export type FailedTypeChange =
+  | FailedCast
+  | FailedConversion
+  | (FailedTypeChangeOf & {
+      readonly by: '%future added value';
+      readonly reason: string & {};
+    });
 
 /**
  * Result type for migration runner execution.

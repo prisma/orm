@@ -11,17 +11,20 @@ export type TaggedLiteralCanonicalization =
       readonly ok: false;
       readonly reason: 'nul' | 'too-large';
       readonly offset: number;
-    };
+    }
+  | { readonly ok: false; readonly reason: '%future added value'; readonly offset: number };
 
 export const TAGGED_LITERAL_MAX_BYTES = 65536;
 
 /** The message a tagged literal's canonicalization failure is reported with, in PSL and in TypeScript. */
-export function describeTaggedLiteralFailure(reason: 'nul' | 'too-large'): string {
+export function describeTaggedLiteralFailure(reason: 'nul' | 'too-large' | (string & {})): string {
   switch (reason) {
     case 'nul':
       return 'Tagged literals must not contain NUL characters.';
     case 'too-large':
       return `Tagged literal exceeds ${TAGGED_LITERAL_MAX_BYTES} bytes.`;
+    default:
+      return 'Tagged literal text cannot be read.';
   }
 }
 

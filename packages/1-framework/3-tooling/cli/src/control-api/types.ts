@@ -591,7 +591,8 @@ export interface DbUpdateSuccess
  */
 export type FailedTypeChangeReport =
   | (Pick<FailedCast, 'by' | 'reason'> & { readonly field: string })
-  | (Pick<FailedConversion, 'by' | 'reason'> & { readonly field: string });
+  | (Pick<FailedConversion, 'by' | 'reason'> & { readonly field: string })
+  | { readonly by: '%future added value'; readonly reason: string; readonly field: string };
 
 /** A check that failed before its operation ran. */
 export interface FailedPrecheckReport {

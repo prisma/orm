@@ -75,6 +75,59 @@ export type DbSignSpaceOutcome =
   | DbSignSpaceFailure
   | DbSignSpaceMissingInvariants;
 
+type KnownSpaceSignature = Exclude<
+  SpaceSignature,
+  { readonly status: '%future added value' } | { readonly reason: '%future added value' }
+>;
+
+/** The outcomes this release's {@link executeDbSign} returns: it refuses a signature it does not know. */
+export type KnownDbSignSpaceOutcome = Exclude<
+  DbSignSpaceOutcome,
+  { readonly status: '%future added value' } | { readonly reason: '%future added value' }
+>;
+
+/** The signature, or what it says that this release does not know: a family of a later release may report one. */
+function knownSignature(signature: SpaceSignature): KnownSpaceSignature | string {
+  switch (signature.status) {
+    case 'created':
+    case 'updated':
+    case 'unchanged':
+      return signature;
+    case 'conflict': {
+      if (signature.reason === 'storageHash' || signature.reason === 'databasePolicies') {
+        return signature;
+      }
+      const later: '%future added value' = signature.reason;
+      return `a marker conflict for the reason "${later}"`;
+    }
+    default: {
+      const later: '%future added value' = signature.status;
+      return `the outcome "${later}"`;
+    }
+  }
+}
+
+/** The outcome {@link executeDbSign} returned, as this release's own code reads it. */
+export function knownDbSignSpaceOutcome(outcome: DbSignSpaceOutcome): KnownDbSignSpaceOutcome {
+  switch (outcome.status) {
+    case 'created':
+    case 'updated':
+    case 'unchanged':
+    case 'failed':
+    case 'missing-invariants':
+      return outcome;
+    case 'conflict': {
+      if (outcome.reason === 'storageHash') return outcome;
+      const later: '%future added value' = outcome.reason;
+      throw new InvariantError(`db sign returned a marker conflict for the reason "${later}".`);
+    }
+    default: {
+      const later: '%future added value' = outcome.status;
+      throw new InvariantError(`db sign returned the outcome "${later}".`);
+    }
+  }
+}
+
 export interface ExecuteDbSignSuccess {
   /** The app space first, then each extension space in declaration order. */
   readonly spaces: readonly DbSignSpaceOutcome[];
@@ -233,7 +286,12 @@ export async function signContractSpaces<TFamilyId extends string, TTargetId ext
     spaces: toSign,
     expectedDatabasePolicies: inForce,
   });
-  const policiesConflict = signatures.find(
+  const read = signatures.map(knownSignature);
+  const unknown = read.find((signature) => typeof signature === 'string');
+  const known = read.filter(
+    (signature): signature is KnownSpaceSignature => typeof signature !== 'string',
+  );
+  const policiesConflict = known.find(
     (signature): signature is SpaceDatabasePoliciesConflict =>
       signature.status === 'conflict' && signature.reason === 'databasePolicies',
   );
@@ -241,8 +299,20 @@ export async function signContractSpaces<TFamilyId extends string, TTargetId ext
     action: 'dbSign',
     kind: 'spanEnd',
     spanId: 'sign',
-    outcome: policiesConflict === undefined ? 'ok' : 'error',
+    outcome: policiesConflict === undefined && unknown === undefined ? 'ok' : 'error',
   });
+  if (unknown !== undefined) {
+    return notOk(
+      new CliStructuredError(
+        'CLI.UNEXPECTED',
+        'Signing reported an outcome this CLI does not know',
+        {
+          why: `The family's signing reported ${unknown}, which this version of the CLI cannot read. The family package may be from a later release than the CLI.`,
+          fix: 'Install the same release of every Prisma package, then run db sign again.',
+        },
+      ),
+    );
+  }
   if (policiesConflict !== undefined) {
     const { comparison } = policiesConflict;
     if (comparison.kind === 'unreadable') {
@@ -261,7 +331,7 @@ export async function signContractSpaces<TFamilyId extends string, TTargetId ext
     );
   }
   const signatureOf = new Map(
-    signatures.flatMap((signature) =>
+    known.flatMap((signature) =>
       signature.status === 'conflict' && signature.reason === 'databasePolicies'
         ? []
         : [[signature.space, signature] as const],

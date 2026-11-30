@@ -59,16 +59,19 @@ export function failedTypeChangeText(change: FailedTypeChangeReport): string {
         return `The database's cast of field "${change.field}" to its new type failed.`;
     }
   }
-  switch (change.reason) {
-    case 'value':
-      return `The conversion of field "${change.field}" failed on a value its new type cannot hold.`;
-    case 'invalidResult':
-      return `The conversion of field "${change.field}" left a value its new type cannot hold.`;
-    case 'expressionError':
-      return `The conversion of field "${change.field}" failed with an error in its expression.`;
-    default:
-      return `The conversion of field "${change.field}" failed.`;
+  if (change.by === 'conversion') {
+    switch (change.reason) {
+      case 'value':
+        return `The conversion of field "${change.field}" failed on a value its new type cannot hold.`;
+      case 'invalidResult':
+        return `The conversion of field "${change.field}" left a value its new type cannot hold.`;
+      case 'expressionError':
+        return `The conversion of field "${change.field}" failed with an error in its expression.`;
+      default:
+        return `The conversion of field "${change.field}" failed.`;
+    }
   }
+  return `The change of field "${change.field}" to its new type failed.`;
 }
 
 function quoted(command: string): string {

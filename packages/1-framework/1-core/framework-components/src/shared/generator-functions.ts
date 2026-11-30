@@ -65,7 +65,8 @@ export type GeneratorFunctionResolution =
       readonly ok: false;
       readonly reason: 'unknown-function' | 'not-bound';
       readonly boundCodecIds: readonly string[];
-    };
+    }
+  | { readonly ok: false; readonly reason: '%future added value' };
 
 /** The call that produces a stored generator, and its PSL text, such as `uuid(7)`. */
 export interface PrintedGeneratorCall {

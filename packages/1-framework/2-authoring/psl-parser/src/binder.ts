@@ -83,7 +83,7 @@ import { IdentifierAst } from './syntax/ast/identifier';
 import type { QualifiedNameAst } from './syntax/ast/qualified-name';
 import { type AstNode, printSyntax } from './syntax/ast-helpers';
 import type { SyntaxNode } from './syntax/red';
-import { readWrittenScalar } from './written-scalar';
+import { isWrittenLiteral, readWrittenScalar } from './written-scalar';
 
 export const PSL_UNRESOLVED_REFERENCE =
   'PSL_UNRESOLVED_REFERENCE' satisfies ContributedPslDiagnosticCode;
@@ -888,8 +888,7 @@ function tryBindExpression(
       return { matched, references, diagnostics };
     }
     case 'dataTypeValue': {
-      const literal = readWrittenScalar(expression);
-      const matched = literal.ok || literal.reason !== 'not-a-literal';
+      const matched = isWrittenLiteral(readWrittenScalar(expression));
       return { matched, references, diagnostics };
     }
     case 'rejecting':

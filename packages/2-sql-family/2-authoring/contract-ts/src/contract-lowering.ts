@@ -979,21 +979,34 @@ function resolveGeneratorCalls(input: {
       continue;
     }
     const meta = { modelName, fieldName, codecId: column.codecId, function: call.name };
-    if (resolution.reason === 'unknown-function') {
-      throw contractError(
-        'CONTRACT.DEFAULT_INVALID',
-        `Field "${modelName}.${fieldName}": no pack in the contract declares the generator function "${call.name}".`,
-        { meta: { ...meta, reason: 'generator-unknown' } },
-      );
+    const applying = () =>
+      generatorFunctions.functionsFor(column.codecId).map(({ name }) => `${name}()`);
+    switch (resolution.reason) {
+      case 'unknown-function':
+        throw contractError(
+          'CONTRACT.DEFAULT_INVALID',
+          `Field "${modelName}.${fieldName}": no pack in the contract declares the generator function "${call.name}".`,
+          { meta: { ...meta, reason: 'generator-unknown' } },
+        );
+      case 'refused':
+        throw contractError(
+          'CONTRACT.DEFAULT_INVALID',
+          `Field "${modelName}.${fieldName}": ${resolution.message}`,
+          { meta: { ...meta, reason: 'generator-not-applicable' } },
+        );
+      case 'not-bound': {
+        const functions = applying();
+        throw contractError(
+          'CONTRACT.DEFAULT_INVALID',
+          `Field "${modelName}.${fieldName}": ${call.name}() does not apply to codec "${column.codecId}". ${functions.length === 0 ? 'No generator function applies to this codec.' : `Functions that apply: ${functions.join(', ')}.`}`,
+          { meta: { ...meta, reason: 'generator-not-applicable' } },
+        );
+      }
+      default: {
+        const later: '%future added value' = resolution.reason;
+        throw new InvariantError(`A generator function did not resolve for the reason "${later}".`);
+      }
     }
-    const applying = generatorFunctions.functionsFor(column.codecId).map(({ name }) => `${name}()`);
-    throw contractError(
-      'CONTRACT.DEFAULT_INVALID',
-      resolution.reason === 'refused'
-        ? `Field "${modelName}.${fieldName}": ${resolution.message}`
-        : `Field "${modelName}.${fieldName}": ${call.name}() does not apply to codec "${column.codecId}". ${applying.length === 0 ? 'No generator function applies to this codec.' : `Functions that apply: ${applying.join(', ')}.`}`,
-      { meta: { ...meta, reason: 'generator-not-applicable' } },
-    );
   }
   return phases;
 }

@@ -341,10 +341,11 @@ function sectionBlock(section: SpaceSection): Block {
   return { kind: 'drawing', lines: [...heading, ...body] };
 }
 
-function policyDifferenceJson(difference: DatabasePolicyDifference) {
-  return difference.setting === 'change'
-    ? { ...difference, declared: [...difference.declared], inForce: [...difference.inForce] }
-    : difference;
+const policyValueJson = (value: DatabasePolicyDifference['declared']) =>
+  typeof value === 'string' ? value : [...value];
+
+function policyDifferenceJson({ setting, declared, inForce }: DatabasePolicyDifference) {
+  return { setting, declared: policyValueJson(declared), inForce: policyValueJson(inForce) };
 }
 
 /** Each policy setting the ref declares that differs from the one the database records. */

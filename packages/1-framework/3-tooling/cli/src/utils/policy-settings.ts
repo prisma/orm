@@ -29,7 +29,7 @@ export const PERMITTED_LEVEL = {
 } as const satisfies LevelOf;
 
 /** A policy setting, named by its key path in a ref's `policies`, as errors and output name it: `change`, `dataProtection.dataLoss`. */
-export type PolicySetting = DatabasePolicyDifference['setting'];
+export type PolicySetting = Exclude<DatabasePolicyDifference['setting'], '%future added value'>;
 
 /** The value setting `S` holds: change strategies, or a level. */
 export type PolicySettingValue<S extends PolicySetting = PolicySetting> = Extract<
@@ -101,7 +101,10 @@ export function declaredEntries(
 
 /** `change: migrate; dataProtection.dataLoss: data-loss-forbidden`. */
 export function settingsText(
-  entries: readonly (readonly [PolicySetting, PolicySettingValue])[],
+  entries: readonly (readonly [
+    DatabasePolicyDifference['setting'],
+    DatabasePolicyDifference['declared'],
+  ])[],
 ): string {
   return entries
     .map(([setting, value]) => `${setting}: ${databasePolicyValueText(value)}`)

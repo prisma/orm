@@ -5,6 +5,8 @@ import { FieldAttributeAst } from '../src/syntax/ast/attributes';
 import { type ExpressionAst, NumberLiteralExprAst } from '../src/syntax/ast/expressions';
 import { greenNode } from '../src/syntax/green';
 import { createSyntaxTree } from '../src/syntax/red';
+import { taggedLiteralFailureCode } from '../src/tagged-literal-failure-code';
+import { isWrittenLiteral, type WrittenScalarResult } from '../src/written-scalar';
 
 function expressionOf(source: string): ExpressionAst {
   const cursor = new Cursor('schema.prisma', `@x(${source})`);
@@ -81,5 +83,32 @@ describe('readWrittenScalar', () => {
       reason: 'not-a-literal',
       found: 'an expression',
     });
+  });
+});
+
+describe('reasons a later release may add', () => {
+  it('reads each reason it knows as a literal or not', () => {
+    const results: readonly WrittenScalarResult[] = [
+      { ok: false, reason: 'nul' },
+      { ok: false, reason: 'too-large' },
+      { ok: false, reason: 'not-a-literal', found: 'a list' },
+    ];
+    expect(results.map(isWrittenLiteral)).toEqual([true, true, false]);
+  });
+
+  it('treats a reason its own release cannot produce as a bug', () => {
+    expect(() => isWrittenLiteral({ ok: false, reason: '%future added value' })).toThrow(
+      'A written scalar could not be read for the reason "%future added value".',
+    );
+  });
+
+  it('gives each tagged literal failure its code, and treats one its own release cannot produce as a bug', () => {
+    expect([taggedLiteralFailureCode('nul'), taggedLiteralFailureCode('too-large')]).toEqual([
+      'PSL_TAGGED_LITERAL_NUL',
+      'PSL_TAGGED_LITERAL_TOO_LARGE',
+    ]);
+    expect(() => taggedLiteralFailureCode('%future added value')).toThrow(
+      'A tagged literal failed to canonicalize for the reason "%future added value".',
+    );
   });
 });

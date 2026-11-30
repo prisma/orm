@@ -249,6 +249,38 @@ describe('signContractSpaces', () => {
     ]);
   });
 
+  it.each([
+    [
+      'an outcome',
+      { status: '%future added value', space: 'app' } as const,
+      'the outcome "%future added value"',
+    ],
+    [
+      'a marker conflict',
+      { status: 'conflict', reason: '%future added value', space: 'app' } as const,
+      'a marker conflict for the reason "%future added value"',
+    ],
+  ])(
+    'fails as unexpected when the family reports %s this release does not know',
+    async (_, signature, named) => {
+      const family = familySigning(() => [signature]);
+
+      const result = await signContractSpaces({
+        driver,
+        familyInstance: family.familyInstance,
+        aggregate,
+        frameworkComponents: [],
+        invocation: INVOCATION,
+      });
+
+      const failure = result.assertNotOk();
+      expect({ code: failure.code, why: failure.why }).toEqual({
+        code: 'CLI.UNEXPECTED',
+        why: `The family's signing reported ${named}, which this version of the CLI cannot read. The family package may be from a later release than the CLI.`,
+      });
+    },
+  );
+
   it('reports a space that fails verification with both of its contract hashes', async () => {
     const family = familySigning(signedEverySpace, (contract) => contract !== extContract);
 

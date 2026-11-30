@@ -1,4 +1,5 @@
 import type { WrittenScalar } from '@internal/framework-components/authoring';
+import { InvariantError } from '@internal/utils/invariant-error';
 import {
   ArrayLiteralAst,
   BooleanLiteralExprAst,
@@ -23,8 +24,10 @@ export type WrittenScalarResult =
         | 'a function call'
         | 'a list'
         | 'an object'
-        | 'an expression';
-    };
+        | 'an expression'
+        | (string & {});
+    }
+  | { readonly ok: false; readonly reason: '%future added value' };
 
 const AN_EXPRESSION: WrittenScalarResult = {
   ok: false,
@@ -73,4 +76,20 @@ export function readWrittenScalar(expression: ExpressionAst): WrittenScalarResul
     return { ok: false, reason: 'not-a-literal', found: 'an object' };
   }
   return AN_EXPRESSION;
+}
+
+/** Whether `readWrittenScalar` read a literal: a value, or a tagged literal whose text cannot be canonicalized. */
+export function isWrittenLiteral(result: WrittenScalarResult): boolean {
+  if (result.ok) return true;
+  switch (result.reason) {
+    case 'nul':
+    case 'too-large':
+      return true;
+    case 'not-a-literal':
+      return false;
+    default: {
+      const later: '%future added value' = result.reason;
+      throw new InvariantError(`A written scalar could not be read for the reason "${later}".`);
+    }
+  }
 }

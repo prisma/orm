@@ -12,6 +12,7 @@ import {
 } from '@internal/migration-tools/ref-resolution';
 import type { NamedRef, Refs } from '@internal/migration-tools/refs';
 import { ifDefined } from '@internal/utils/defined';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { notOk, ok, type Result } from '@internal/utils/result';
 import {
   CliStructuredError,
@@ -174,19 +175,16 @@ async function resolveContractRef(
   try {
     const at = await space.contractAt(hash, refName !== undefined ? { refName } : undefined);
 
-    if (at.provenance === 'ref') {
-      return ok({
-        kind: 'ref',
-        hash: at.hash,
-        contract: at.contract,
-      });
+    switch (at.provenance) {
+      case 'ref':
+        return ok({ kind: 'ref', hash: at.hash, contract: at.contract });
+      case 'graph-node':
+        return ok({ kind: 'graph-node', hash: at.hash, contract: at.contract });
+      default: {
+        const later: '%future added value' = at.provenance;
+        throw new InvariantError(`A contract was found by a lookup of the kind "${later}".`);
+      }
     }
-
-    return ok({
-      kind: 'graph-node',
-      hash: at.hash,
-      contract: at.contract,
-    });
   } catch (error) {
     return mapContractAtError(error, {
       ...ifDefined('artifactRole', options.artifactRole),

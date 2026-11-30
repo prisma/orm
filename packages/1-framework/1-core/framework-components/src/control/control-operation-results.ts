@@ -166,7 +166,13 @@ export interface SpaceDatabasePoliciesConflict {
   readonly comparison: Exclude<DatabasePoliciesComparison, { readonly kind: 'held' }>;
 }
 
-export type SpaceMarkerConflict = SpaceMarkerHashConflict | SpaceDatabasePoliciesConflict;
+export type SpaceMarkerConflict =
+  | SpaceMarkerHashConflict
+  | SpaceDatabasePoliciesConflict
+  | { readonly status: 'conflict'; readonly reason: '%future added value'; readonly space: string };
 
 /** What signing did to one contract space's marker. */
-export type SpaceSignature = SpaceSigned | SpaceMarkerConflict;
+export type SpaceSignature =
+  | SpaceSigned
+  | SpaceMarkerConflict
+  | { readonly status: '%future added value'; readonly space: string };

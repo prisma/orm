@@ -25,6 +25,12 @@ export type ContractAtResult =
       readonly hash: string;
       readonly contractJson: unknown;
       readonly contract: Contract;
+    }
+  | {
+      readonly provenance: '%future added value';
+      readonly hash: string;
+      readonly contractJson: unknown;
+      readonly contract: Contract;
     };
 
 /**
