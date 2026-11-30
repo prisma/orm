@@ -1,104 +1,5 @@
 [
   {
-    "path": "./config",
-    "export": "defineConfig",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "20b7a45161f792ee",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
-  },
-  {
-    "path": "./control",
-    "export": "createSqliteControlClient",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "ac490dfccce2d4b9",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
-  },
-  {
-    "path": "./family-runtime/internal/prepared-query",
-    "export": "*",
-    "test": "path",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "e3b0c44298fc1c14",
-    "reason": "The internal prepared-query entry is removed; an extension imports ea_preparedStatementQuery, ea_preparedStatementExecute, ea_transactionStart, ea_createTransactionStart and their Ea_ target types from ./family-runtime; its other names (settlementOf, transactionSettlement, wasRefusedBeforeBegin, SettledTransactionTarget, TransactionSettlementState, TransactionStart) are no longer exported."
-  },
-  {
-    "path": "./orm-client",
-    "export": "OrmClientRootMembers",
-    "test": "exists",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "e3b0c44298fc1c14",
-    "reason": "Removed: the ORM client returned by orm() holds only the contract's namespaces or models. `fragment` is a member of the facade's client, `db.fragment(...)`, so a namespace or model named `fragment` no longer hides it."
-  },
-  {
-    "path": "./runtime",
-    "export": "SqliteClient",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "05f45a15201d19f5",
-    "reason": "A column name that several joined tables share must now name its table (prisma/orm#31150). It uses ColumnDefault, AccessWideningLevel, ChangeStrategy, ContractFieldType, DataLossLevel, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. The rule that a name we add never hides a user's also moves `fragment` from the ORM client to the facade's client: `db.orm.fragment(...)` is now `db.fragment(...)`, so a namespace or model named `fragment` no longer hides it."
-  },
-  {
-    "path": "./runtime",
-    "export": "SqliteOrm",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "cc23be5eb634c365",
-    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. `fragment` is no longer a member of the ORM client: it is on the facade's client, `db.fragment(...)`, so a model named `fragment` no longer hides it."
-  },
-  {
-    "path": "./runtime",
-    "export": "SqliteQueryMembers",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "08937ec8770a4442",
-    "reason": "A column name that several joined tables share must now name its table (prisma/orm#31150). The rule that a name we add never hides a user's also moves `fragment` from the ORM client to the facade's client: `db.orm.fragment(...)` is now `db.fragment(...)`, so a namespace or model named `fragment` no longer hides it."
-  },
-  {
-    "path": "./runtime",
-    "export": "SqliteRuntime",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "5e4959203118d7a2",
-    "reason": "The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./runtime",
-    "export": "SqliteStaticMembers",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "67873102585bd53a",
-    "reason": "A column name that several joined tables share must now name its table (prisma/orm#31150). It uses ColumnDefault, AccessWideningLevel, ChangeStrategy, ContractFieldType, DataLossLevel, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. The rule that a name we add never hides a user's also moves `fragment` from the ORM client to the facade's client: `db.orm.fragment(...)` is now `db.fragment(...)`, so a namespace or model named `fragment` no longer hides it."
-  },
-  {
-    "path": "./runtime",
-    "export": "SqliteTransactionContext",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "c2813fd856b257dd",
-    "reason": "A column name that several joined tables share must now name its table (prisma/orm#31150). The rule that a name we add never hides a user's also moves `fragment` from the ORM client to the facade's client: `db.orm.fragment(...)` is now `db.fragment(...)`, so a namespace or model named `fragment` no longer hides it."
-  },
-  {
-    "path": "./static",
-    "export": "SqliteStaticContext",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "8c27fe98e3b8f1d4",
-    "reason": "A column name that several joined tables share must now name its table (prisma/orm#31150). The rule that a name we add never hides a user's also moves `fragment` from the ORM client to the facade's client: `db.orm.fragment(...)` is now `db.fragment(...)`, so a namespace or model named `fragment` no longer hides it."
-  },
-  {
     "path": "./adapter",
     "export": "*",
     "test": "path",
@@ -252,6 +153,24 @@
     "reason": "The facade no longer forwards this path; import `@prisma/orm-framework/components/utils`, which publishes the same module."
   },
   {
+    "path": "./config",
+    "export": "SqliteConfigOptions",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "88dc9ad8c56fd589",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It uses ColumnDefault, ContractFieldType, MigrationOperationClass, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./config",
+    "export": "defineConfig",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "20b7a45161f792ee",
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
+  },
+  {
     "path": "./contract",
     "export": "*",
     "test": "path",
@@ -259,6 +178,15 @@
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "e3b0c44298fc1c14",
     "reason": "The facade no longer forwards this path; import `@prisma/orm-framework/contract`, which publishes the same module, with the changes the `contract-hash-inputs` change makes in the same release: `StorageSort` is now `NormalizeStorage`, and `PathPattern`, `PreserveEmptyPathSegment`, `PreserveEmptyPredicate`, `createPreserveEmptyPredicate` and `matchesPathPattern` are no longer published. Because the contract marker is now called the contract signature, after the command that writes it, `db sign`, that module also renames names: `ContractMarkerRecord` is `ContractSignatureRecord`."
+  },
+  {
+    "path": "./contract-builder",
+    "export": "field",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e83d5ee9fb7a4bda",
+    "reason": "It uses ColumnDefault, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./contract/apply-specifier-default-control-policy",
@@ -360,6 +288,24 @@
     "reason": "The facade no longer forwards this path; import `@prisma/orm-framework/contract/validate-storage`, which publishes the same module."
   },
   {
+    "path": "./control",
+    "export": "SqliteControlClientOptions",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "d9bfae8d05878fff",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It uses AccessWideningLevel, ChangeStrategy, ColumnDefault, ContractFieldType, DataLossLevel, DatabaseCapabilitiesNotProvidedFinding, MigrationOperationClass, MigrationSubject, MismatchExplanation, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./control",
+    "export": "createSqliteControlClient",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "ac490dfccce2d4b9",
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
+  },
+  {
     "path": "./driver",
     "export": "*",
     "test": "path",
@@ -385,87 +331,6 @@
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "e3b0c44298fc1c14",
     "reason": "A facade wires its own driver, so it no longer forwards the driver; import `@prisma/orm-target-sqlite/driver/runtime`."
-  },
-  {
-    "path": "./family/control-adapter",
-    "export": "*",
-    "test": "path",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "e3b0c44298fc1c14",
-    "reason": "The facade no longer forwards this path; import `@prisma/orm-family-sql/family/control-adapter`, which publishes the same module."
-  },
-  {
-    "path": "./family/diff",
-    "export": "*",
-    "test": "path",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "e3b0c44298fc1c14",
-    "reason": "The facade no longer forwards this path; import `@prisma/orm-family-sql/family/diff`, which publishes the same module."
-  },
-  {
-    "path": "./family/ir",
-    "export": "*",
-    "test": "path",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "e3b0c44298fc1c14",
-    "reason": "The facade no longer forwards this path; import `@prisma/orm-family-sql/family/ir`, which publishes the same module."
-  },
-  {
-    "path": "./family/migration",
-    "export": "*",
-    "test": "path",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "e3b0c44298fc1c14",
-    "reason": "The facade no longer forwards this path; import `@prisma/orm-family-sql/family/migration`, which publishes the same module."
-  },
-  {
-    "path": "./family/pack",
-    "export": "*",
-    "test": "path",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "e3b0c44298fc1c14",
-    "reason": "The facade no longer forwards this path; the same pack is the default export of `@prisma/orm-family-sql/family/pack`."
-  },
-  {
-    "path": "./family/psl-build",
-    "export": "*",
-    "test": "path",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "e3b0c44298fc1c14",
-    "reason": "The facade no longer forwards this path; import `@prisma/orm-family-sql/family/psl-build`, which publishes the same module."
-  },
-  {
-    "path": "./family/psl-infer",
-    "export": "*",
-    "test": "path",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "e3b0c44298fc1c14",
-    "reason": "The facade no longer forwards this path; import `@prisma/orm-family-sql/family/psl-infer`, which publishes the same module."
-  },
-  {
-    "path": "./family/runtime",
-    "export": "*",
-    "test": "path",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "e3b0c44298fc1c14",
-    "reason": "The facade no longer forwards this path; import `@prisma/orm-family-sql/family/runtime`, which publishes the same module."
-  },
-  {
-    "path": "./family/verify",
-    "export": "*",
-    "test": "path",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "e3b0c44298fc1c14",
-    "reason": "The facade no longer forwards this path; import `@prisma/orm-family-sql/family/verify`, which publishes the same module. Because the contract marker is now called the contract signature, after the command that writes it, `db sign`, that module also renames names: `parseContractMarkerRow` is `parseContractSignatureRow` and `ContractMarkerRow` is `ContractSignatureRow`."
   },
   {
     "path": "./family-contract",
@@ -657,6 +522,105 @@
     "reason": "The facade no longer forwards this path; import `@prisma/orm-family-sql/contract/value-set-derivation-hook`, which publishes the same module."
   },
   {
+    "path": "./family-runtime/internal/prepared-query",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The internal prepared-query entry is removed; an extension imports ea_preparedStatementQuery, ea_preparedStatementExecute, ea_transactionStart, ea_createTransactionStart and their Ea_ target types from ./family-runtime; its other names (settlementOf, transactionSettlement, wasRefusedBeforeBegin, SettledTransactionTarget, TransactionSettlementState, TransactionStart) are no longer exported."
+  },
+  {
+    "path": "./family/control-adapter",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards this path; import `@prisma/orm-family-sql/family/control-adapter`, which publishes the same module."
+  },
+  {
+    "path": "./family/diff",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards this path; import `@prisma/orm-family-sql/family/diff`, which publishes the same module."
+  },
+  {
+    "path": "./family/ir",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards this path; import `@prisma/orm-family-sql/family/ir`, which publishes the same module."
+  },
+  {
+    "path": "./family/migration",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards this path; import `@prisma/orm-family-sql/family/migration`, which publishes the same module."
+  },
+  {
+    "path": "./family/pack",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards this path; the same pack is the default export of `@prisma/orm-family-sql/family/pack`."
+  },
+  {
+    "path": "./family/psl-build",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards this path; import `@prisma/orm-family-sql/family/psl-build`, which publishes the same module."
+  },
+  {
+    "path": "./family/psl-infer",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards this path; import `@prisma/orm-family-sql/family/psl-infer`, which publishes the same module."
+  },
+  {
+    "path": "./family/runtime",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards this path; import `@prisma/orm-family-sql/family/runtime`, which publishes the same module."
+  },
+  {
+    "path": "./family/verify",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards this path; import `@prisma/orm-family-sql/family/verify`, which publishes the same module. Because the contract marker is now called the contract signature, after the command that writes it, `db sign`, that module also renames names: `parseContractMarkerRow` is `parseContractSignatureRow` and `ContractMarkerRow` is `ContractSignatureRow`."
+  },
+  {
+    "path": "./init",
+    "export": "default",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "4d4f99933a35f4b5",
+    "reason": "It uses ContractSourceFormat and ContractEntryInput, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
     "path": "./migration-tools/contract-snapshot-store",
     "export": "*",
     "test": "path",
@@ -709,6 +673,15 @@
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "e3b0c44298fc1c14",
     "reason": "The facade no longer forwards this path; import `@prisma/orm-family-sql/relational-core/contract-free`, which publishes the same module."
+  },
+  {
+    "path": "./relational-core/expression",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards this path; import `param` from `./runtime`, which re-exports it, and any other name from `@prisma/orm-family-sql/relational-core/expression`."
   },
   {
     "path": "./relational-core/functions",
@@ -765,6 +738,87 @@
     "reason": "The facade no longer forwards this path; import `@prisma/orm-family-sql/relational-core/types`, which publishes the same module."
   },
   {
+    "path": "./runtime",
+    "export": "SqliteClient",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "05f45a15201d19f5",
+    "reason": "A column name that several joined tables share must now name its table (prisma/orm#31150). It uses ColumnDefault, AccessWideningLevel, ChangeStrategy, ContractFieldType, DataLossLevel, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. The rule that a name we add never hides a user's also moves `fragment` from the ORM client to the facade's client: `db.orm.fragment(...)` is now `db.fragment(...)`, so a namespace or model named `fragment` no longer hides it."
+  },
+  {
+    "path": "./runtime",
+    "export": "SqliteOptions",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "26d94d9b31c31e7b",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It uses ColumnDefault, Activity, ActivityContext.mode, ActivityContext.scope, ActivityEndedResult, ActivityFinalizedResult.outcome, ClientActivityEnded.outcome, ClientActivityEnded.source, ContractFieldType, StatementActivity.returns, StatementEnded, SyntaxKind, TokenKind and TransactionEnded.outcome, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./runtime",
+    "export": "SqliteOptionsBase",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "f894d3220ef610d4",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It uses ColumnDefault, Activity, ActivityContext.mode, ActivityContext.scope, ActivityEndedResult, ActivityFinalizedResult.outcome, ClientActivityEnded.outcome, ClientActivityEnded.source, ContractFieldType, StatementActivity.returns, StatementEnded, SyntaxKind, TokenKind and TransactionEnded.outcome, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./runtime",
+    "export": "SqliteQueryMembers",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "08937ec8770a4442",
+    "reason": "A column name that several joined tables share must now name its table (prisma/orm#31150). The rule that a name we add never hides a user's also moves `fragment` from the ORM client to the facade's client: `db.orm.fragment(...)` is now `db.fragment(...)`, so a namespace or model named `fragment` no longer hides it."
+  },
+  {
+    "path": "./runtime",
+    "export": "SqliteRuntime",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "5e4959203118d7a2",
+    "reason": "The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./runtime",
+    "export": "SqliteRuntimeImpl",
+    "test": "constructor",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "c6a6e58d022526da",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It uses Activity, ActivityContext.mode, ActivityContext.scope, ActivityEndedResult, ActivityFinalizedResult.outcome, ClientActivityEnded.outcome, ClientActivityEnded.source, ColumnDefault, ContractFieldType, StatementActivity.returns, StatementEnded and TransactionEnded.outcome, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./runtime",
+    "export": "SqliteStaticMembers",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "67873102585bd53a",
+    "reason": "A column name that several joined tables share must now name its table (prisma/orm#31150). It uses ColumnDefault, AccessWideningLevel, ChangeStrategy, ContractFieldType, DataLossLevel, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. The rule that a name we add never hides a user's also moves `fragment` from the ORM client to the facade's client: `db.orm.fragment(...)` is now `db.fragment(...)`, so a namespace or model named `fragment` no longer hides it."
+  },
+  {
+    "path": "./runtime",
+    "export": "SqliteTransactionContext",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "c2813fd856b257dd",
+    "reason": "A column name that several joined tables share must now name its table (prisma/orm#31150). The rule that a name we add never hides a user's also moves `fragment` from the ORM client to the facade's client: `db.orm.fragment(...)` is now `db.fragment(...)`, so a namespace or model named `fragment` no longer hides it."
+  },
+  {
+    "path": "./runtime",
+    "export": "default",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "3a56ac236f950b8b",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It uses AccessWideningLevel, Activity, ActivityContext.mode, ActivityContext.scope, ActivityEndedResult, ActivityFinalizedResult.outcome, ChangeStrategy, ClientActivityEnded.outcome, ClientActivityEnded.source, ColumnDefault, ContractFieldType, DataLossLevel, StatementActivity.returns, StatementEnded, SyntaxKind, TokenKind and TransactionEnded.outcome, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It also changes because `fragment` moved from the ORM client to the facade's client (ADR 342)."
+  },
+  {
     "path": "./schema-ir/types",
     "export": "*",
     "test": "path",
@@ -772,6 +826,24 @@
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "e3b0c44298fc1c14",
     "reason": "The facade no longer forwards this path; import `@prisma/orm-family-sql/schema-ir/types`, which publishes the same module."
+  },
+  {
+    "path": "./static",
+    "export": "SqliteStaticContext",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "8c27fe98e3b8f1d4",
+    "reason": "A column name that several joined tables share must now name its table (prisma/orm#31150). The rule that a name we add never hides a user's also moves `fragment` from the ORM client to the facade's client: `db.orm.fragment(...)` is now `db.fragment(...)`, so a namespace or model named `fragment` no longer hides it."
+  },
+  {
+    "path": "./static",
+    "export": "default",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "9159618935220e8c",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It uses AccessWideningLevel, ChangeStrategy, ColumnDefault, ContractFieldType, DataLossLevel, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It also changes because `fragment` moved from the ORM client to the facade's client (ADR 342)."
   },
   {
     "path": "./target/aggregates",
@@ -1089,24 +1161,6 @@
     "reason": "The facade no longer forwards the general helpers; write the helper in your own code, or import `@prisma/orm-framework/utils/types`."
   },
   {
-    "path": "./relational-core/expression",
-    "export": "*",
-    "test": "path",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "e3b0c44298fc1c14",
-    "reason": "The facade no longer forwards this path; import `param` from `./runtime`, which re-exports it, and any other name from `@prisma/orm-family-sql/relational-core/expression`."
-  },
-  {
-    "path": "./config",
-    "export": "SqliteConfigOptions",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "88dc9ad8c56fd589",
-    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It uses ColumnDefault, ContractFieldType, MigrationOperationClass, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
     "path": "./contract-builder",
     "export": "defineContract",
     "test": "value",
@@ -1116,40 +1170,13 @@
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection."
   },
   {
-    "path": "./control",
-    "export": "SqliteControlClientOptions",
+    "path": "./runtime",
+    "export": "SqliteOrm",
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "d9bfae8d05878fff",
-    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It uses AccessWideningLevel, ChangeStrategy, ColumnDefault, ContractFieldType, DataLossLevel, DatabaseCapabilitiesNotProvidedFinding, MigrationOperationClass, MigrationSubject, MismatchExplanation, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./runtime",
-    "export": "SqliteOptions",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "26d94d9b31c31e7b",
-    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It uses ColumnDefault, Activity, ActivityContext.mode, ActivityContext.scope, ActivityEndedResult, ActivityFinalizedResult.outcome, ClientActivityEnded.outcome, ClientActivityEnded.source, ContractFieldType, StatementActivity.returns, StatementEnded, SyntaxKind, TokenKind and TransactionEnded.outcome, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./runtime",
-    "export": "SqliteOptionsBase",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "f894d3220ef610d4",
-    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It uses ColumnDefault, Activity, ActivityContext.mode, ActivityContext.scope, ActivityEndedResult, ActivityFinalizedResult.outcome, ClientActivityEnded.outcome, ClientActivityEnded.source, ContractFieldType, StatementActivity.returns, StatementEnded, SyntaxKind, TokenKind and TransactionEnded.outcome, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./runtime",
-    "export": "SqliteRuntimeImpl",
-    "test": "constructor",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "c6a6e58d022526da",
-    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It uses Activity, ActivityContext.mode, ActivityContext.scope, ActivityEndedResult, ActivityFinalizedResult.outcome, ClientActivityEnded.outcome, ClientActivityEnded.source, ColumnDefault, ContractFieldType, StatementActivity.returns, StatementEnded and TransactionEnded.outcome, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "cc23be5eb634c365",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. `fragment` is no longer a member of the ORM client: it is on the facade's client, `db.fragment(...)`, so a model named `fragment` no longer hides it."
   },
   {
     "path": "./runtime",
@@ -1170,15 +1197,6 @@
     "reason": "The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection."
   },
   {
-    "path": "./runtime",
-    "export": "default",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "3a56ac236f950b8b",
-    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It uses AccessWideningLevel, Activity, ActivityContext.mode, ActivityContext.scope, ActivityEndedResult, ActivityFinalizedResult.outcome, ChangeStrategy, ClientActivityEnded.outcome, ClientActivityEnded.source, ColumnDefault, ContractFieldType, DataLossLevel, StatementActivity.returns, StatementEnded, SyntaxKind, TokenKind and TransactionEnded.outcome, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It also changes because `fragment` moved from the ORM client to the facade's client (ADR 342)."
-  },
-  {
     "path": "./static",
     "export": "contractFromJson",
     "test": "value",
@@ -1186,24 +1204,6 @@
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "021d8f45dc5521b6",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection."
-  },
-  {
-    "path": "./static",
-    "export": "default",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "9159618935220e8c",
-    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It uses AccessWideningLevel, ChangeStrategy, ColumnDefault, ContractFieldType, DataLossLevel, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It also changes because `fragment` moved from the ORM client to the facade's client (ADR 342)."
-  },
-  {
-    "path": "./family-runtime",
-    "export": "PreparedStatementInternals",
-    "test": "exists",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "e3b0c44298fc1c14",
-    "reason": "Renamed to `LoweredPreparedStatement`, because a published name says what it is, not \"internal\"."
   },
   {
     "path": "./contract-types",
@@ -1629,22 +1629,13 @@
     "reason": "`contract-types` forwards types only, as its source always did: the declarations wrongly listed its values, which the module never exported, so importing one compiled and then failed when the module loaded."
   },
   {
-    "path": "./contract-builder",
-    "export": "field",
-    "test": "value",
+    "path": "./family-runtime",
+    "export": "PreparedStatementInternals",
+    "test": "exists",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "e83d5ee9fb7a4bda",
-    "reason": "It uses ColumnDefault, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./init",
-    "export": "default",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "4d4f99933a35f4b5",
-    "reason": "It uses ContractSourceFormat and ContractEntryInput, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "Renamed to `LoweredPreparedStatement`, because a published name says what it is, not \"internal\"."
   },
   {
     "path": "./contract/types",
@@ -1744,5 +1735,14 @@
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "e3b0c44298fc1c14",
     "reason": "`MarkerReadResult` is renamed `ContractSignatureReadResult` because the contract marker is now called the contract signature, after the command that writes it, `db sign`."
+  },
+  {
+    "path": "./orm-client",
+    "export": "OrmClientRootMembers",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "Removed: the ORM client returned by orm() holds only the contract's namespaces or models. `fragment` is a member of the facade's client, `db.fragment(...)`, so a namespace or model named `fragment` no longer hides it."
   }
 ]

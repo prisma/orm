@@ -1,122 +1,5 @@
 [
   {
-    "path": "./runtime",
-    "export": "ServiceRoleDb",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "d010f06ef1e4fe84",
-    "reason": "A column name that several joined tables share must now name its table (prisma/orm#31150), and `transaction()` is a type error for a contract that does not require `conn.interactiveTransactions` (prisma/orm#31218). The Supabase contract's storage and profile hash literals also take the values this release's hash rules give the same contract (ADR 332). A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. Its `supabase` member is typed `SupabaseSchemasDb`, the new name of `SupabaseInternalDb`, over `SupabaseSchemasContract`, the new name of `SupabaseExtensionContract`. A column name that several joined tables share must now name its table (prisma/orm#31150), and `transaction()` is a type error for a contract that does not require `sql.interactiveTransactions`; a release candidate's contract may still call it (prisma/orm#31218). The rule that a name we add never hides a user's also moves `fragment` from the ORM client to the facade's client: `db.orm.fragment(...)` is now `db.fragment(...)`, so a namespace or model named `fragment` no longer hides it."
-  },
-  {
-    "path": "./runtime",
-    "export": "SupabaseDb",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "d8de5e6f9125cac0",
-    "reason": "A column name that several joined tables share must now name its table (prisma/orm#31150), and `transaction()` is a type error for a contract that does not require `conn.interactiveTransactions` (prisma/orm#31218). The Supabase contract's storage and profile hash literals also take the values this release's hash rules give the same contract (ADR 332). A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. A marker read can now report that Prisma's own tables are in a release candidate's schema (prisma/orm#31234). Its `supabase` member is typed `SupabaseSchemasDb`, the new name of `SupabaseInternalDb`, over `SupabaseSchemasContract`, the new name of `SupabaseExtensionContract`. It uses ColumnDefault, AccessWideningLevel, ChangeStrategy, ContractFieldType, DataLossLevel, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. A column name that several joined tables share must now name its table (prisma/orm#31150), and `transaction()` is a type error for a contract that does not require `sql.interactiveTransactions`; a release candidate's contract may still call it (prisma/orm#31218). The rule that a name we add never hides a user's also moves `fragment` from the ORM client to the facade's client: `db.orm.fragment(...)` is now `db.fragment(...)`, so a namespace or model named `fragment` no longer hides it."
-  },
-  {
-    "path": "./runtime",
-    "export": "SupabaseInternalDb",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "e3b0c44298fc1c14",
-    "reason": "Renamed to `SupabaseSchemasDb`, because a published name says what it is, not \"internal\". The rule that a name we add never hides a user's also moves `fragment` from the ORM client to the facade's client: `db.orm.fragment(...)` is now `db.fragment(...)`, so a namespace or model named `fragment` no longer hides it."
-  },
-  {
-    "path": "./runtime",
-    "export": "SupabaseRuntime",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "120bee8b7948371d",
-    "reason": "The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./runtime",
-    "export": "SupabaseTransactionContext",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "192a7de67f01c3fd",
-    "reason": "A column name that several joined tables share must now name its table (prisma/orm#31150)."
-  },
-  {
-    "path": "./pack",
-    "export": "default",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "8900678b8d6a3836",
-    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It uses ColumnDefault, ContractFieldType, MigrationOperationClass, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./pack",
-    "export": "supabasePackWith",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "43ad7102d5856ef4",
-    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It uses ColumnDefault, ContractFieldType, MigrationOperationClass, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./runtime",
-    "export": "RoleBoundDb",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "bb7347288fc8a354",
-    "reason": "A column name that several joined tables share must now name its table (prisma/orm#31150), and `transaction()` is a type error for a contract that does not require `conn.interactiveTransactions` (prisma/orm#31218)."
-  },
-  {
-    "path": "./runtime",
-    "export": "SupabaseExtensionContract",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "e3b0c44298fc1c14",
-    "reason": "Renamed to `SupabaseSchemasContract`, the contract of `SupabaseSchemasDb`, so the two names share one noun."
-  },
-  {
-    "path": "./runtime",
-    "export": "SupabaseRuntimeImpl",
-    "test": "constructor",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "c9a7eef3dc87a906",
-    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It uses Activity, ActivityContext.mode, ActivityContext.scope, ActivityEndedResult, ActivityFinalizedResult.outcome, ClientActivityEnded.outcome, ClientActivityEnded.source, ColumnDefault, ContractFieldType, StatementActivity.returns, StatementEnded and TransactionEnded.outcome, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./runtime",
-    "export": "SupabaseRuntimeImpl",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "c9a7eef3dc87a906",
-    "reason": "The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It also uses Activity, ActivityContext.mode, ActivityContext.scope, ActivityEndedResult, ActivityFinalizedResult.outcome, ClientActivityEnded.outcome, ClientActivityEnded.source, ColumnDefault, ContractFieldType, StatementActivity.returns, StatementEnded and TransactionEnded.outcome, which now carry one too."
-  },
-  {
-    "path": "./runtime",
-    "export": "SupabaseRuntimeImpl",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "c9a7eef3dc87a906",
-    "reason": "The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection."
-  },
-  {
-    "path": "./runtime",
-    "export": "supabase",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "7bbf118690ba44c1",
-    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It also changes because `fragment` moved from the ORM client to the facade's client (ADR 342)."
-  },
-  {
     "path": "./contract",
     "export": "AuthIdentity",
     "test": "value",
@@ -153,6 +36,24 @@
     "reason": "It uses ColumnDefault, AccessWideningLevel, ChangeStrategy, ContractFieldType and DataLossLevel, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
+    "path": "./pack",
+    "export": "default",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "8900678b8d6a3836",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It uses ColumnDefault, ContractFieldType, MigrationOperationClass, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./pack",
+    "export": "supabasePackWith",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "43ad7102d5856ef4",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It uses ColumnDefault, ContractFieldType, MigrationOperationClass, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
     "path": "./runtime",
     "export": "SupabaseOptions",
     "test": "type",
@@ -163,11 +64,110 @@
   },
   {
     "path": "./runtime",
+    "export": "SupabaseRuntime",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "120bee8b7948371d",
+    "reason": "The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./runtime",
+    "export": "SupabaseRuntimeImpl",
+    "test": "constructor",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "c9a7eef3dc87a906",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It uses Activity, ActivityContext.mode, ActivityContext.scope, ActivityEndedResult, ActivityFinalizedResult.outcome, ClientActivityEnded.outcome, ClientActivityEnded.source, ColumnDefault, ContractFieldType, StatementActivity.returns, StatementEnded and TransactionEnded.outcome, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./runtime",
     "export": "default",
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "3cefff85226a1cbb",
     "reason": "It uses ColumnDefault, ContractFieldType, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./runtime",
+    "export": "RoleBoundDb",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "bb7347288fc8a354",
+    "reason": "A column name that several joined tables share must now name its table (prisma/orm#31150), and `transaction()` is a type error for a contract that does not require `conn.interactiveTransactions` (prisma/orm#31218)."
+  },
+  {
+    "path": "./runtime",
+    "export": "ServiceRoleDb",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "d010f06ef1e4fe84",
+    "reason": "A column name that several joined tables share must now name its table (prisma/orm#31150), and `transaction()` is a type error for a contract that does not require `conn.interactiveTransactions` (prisma/orm#31218). The Supabase contract's storage and profile hash literals also take the values this release's hash rules give the same contract (ADR 332). A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. Its `supabase` member is typed `SupabaseSchemasDb`, the new name of `SupabaseInternalDb`, over `SupabaseSchemasContract`, the new name of `SupabaseExtensionContract`. The rule that a name we add never hides a user's also moves `fragment` from the ORM client to the facade's client: `db.orm.fragment(...)` is now `db.fragment(...)`, so a namespace or model named `fragment` no longer hides it."
+  },
+  {
+    "path": "./runtime",
+    "export": "SupabaseDb",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "d8de5e6f9125cac0",
+    "reason": "A column name that several joined tables share must now name its table (prisma/orm#31150), and `transaction()` is a type error for a contract that does not require `conn.interactiveTransactions` (prisma/orm#31218). The Supabase contract's storage and profile hash literals also take the values this release's hash rules give the same contract (ADR 332). A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. A marker read can now report that Prisma's own tables are in a release candidate's schema (prisma/orm#31234). Its `supabase` member is typed `SupabaseSchemasDb`, the new name of `SupabaseInternalDb`, over `SupabaseSchemasContract`, the new name of `SupabaseExtensionContract`. It uses ColumnDefault, AccessWideningLevel, ChangeStrategy, ContractFieldType, DataLossLevel, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. The rule that a name we add never hides a user's also moves `fragment` from the ORM client to the facade's client: `db.orm.fragment(...)` is now `db.fragment(...)`, so a namespace or model named `fragment` no longer hides it."
+  },
+  {
+    "path": "./runtime",
+    "export": "SupabaseExtensionContract",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "Renamed to `SupabaseSchemasContract`, the contract of `SupabaseSchemasDb`, so the two names share one noun."
+  },
+  {
+    "path": "./runtime",
+    "export": "SupabaseInternalDb",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "Renamed to `SupabaseSchemasDb`, because a published name says what it is, not \"internal\"."
+  },
+  {
+    "path": "./runtime",
+    "export": "SupabaseRuntimeImpl",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "c9a7eef3dc87a906",
+    "reason": "The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It also uses Activity, ActivityContext.mode, ActivityContext.scope, ActivityEndedResult, ActivityFinalizedResult.outcome, ClientActivityEnded.outcome, ClientActivityEnded.source, ColumnDefault, ContractFieldType, StatementActivity.returns, StatementEnded and TransactionEnded.outcome, which now carry one too."
+  },
+  {
+    "path": "./runtime",
+    "export": "SupabaseRuntimeImpl",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "c9a7eef3dc87a906",
+    "reason": "The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection."
+  },
+  {
+    "path": "./runtime",
+    "export": "supabase",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "7bbf118690ba44c1",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It also changes because `fragment` moved from the ORM client to the facade's client (ADR 342)."
+  },
+  {
+    "path": "./runtime",
+    "export": "SupabaseTransactionContext",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "192a7de67f01c3fd",
+    "reason": "A column name that several joined tables share must now name its table (prisma/orm#31150)."
   }
 ]
