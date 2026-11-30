@@ -787,3 +787,9 @@ Why deferred: the snapshot store lives in the framework domain, and a migration'
 **Found:** time-series validator fix, dispatch 4, and its round 4 reviews, 2026-11-30. The MongoDB runner counts a DDL error as a refusal that changed nothing only when its code is on `REFUSAL_CODES` (`isServerRefusal` in `packages/3-targets/mongo/1-target/src/core/migrations/mongo-runner.ts`), and then reports `databaseUnchanged: true`. On a sharded cluster `mongos` can relay such a code (for example 85, `IndexOptionsConflict`) from one shard after the command succeeded on another, such as an index built on some shards. The claim is then false. The runner cannot tell this from the error. The error reference says so.
 
 Why deferred: no test runs a sharded cluster, and the fix depends on the topology. A fix could have `isServerRefusal` not claim "unchanged" for index commands when the deployment is sharded.
+
+## Under `db update`, a statement naming a missing field gets different errors by kind
+
+**Found:** manual QA of the time-series validator fix, round 6 (finding 1), 2026-11-30. On `main` too. Under `db update --dry-run`, `--convert` of a field the model does not have gets `MIGRATION.STATEMENT_UNRESOLVED`, which names the missing field, while `--backfill` of the same field gets `MIGRATION.STATEMENT_NEEDS_MIGRATION_FILE`, which does not, so the user is not told the name is wrong. The two also describe the database differently: one gives the storage hash, the other says "the emitted contract". The texts are in `packages/1-framework/3-tooling/cli/src/utils/cli-errors.ts`.
+
+Why deferred: the order of the two checks is in the database-neutral CLI and applies to every target, outside this fix. A fix could resolve the statement's subject before checking whether the command can carry it.
