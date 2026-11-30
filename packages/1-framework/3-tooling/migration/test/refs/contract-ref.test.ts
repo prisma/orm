@@ -285,26 +285,36 @@ describe('parseContractRef', () => {
     });
 
     it.each([
-      { input: 'other/20260101-add-users', resolved: '/project/other/20260101-add-users' },
+      {
+        input: 'other/20260101-add-users',
+        resolved: '/project/other/20260101-add-users',
+        asRef: 'No ref is named "other/20260101-add-users". ',
+      },
       {
         input: 'migrations/ext/20260101-add-users',
         resolved: '/project/migrations/ext/20260101-add-users',
+        asRef: 'No ref is named "migrations/ext/20260101-add-users". ',
       },
       {
         input: 'migrations/app/20260101-add-users/migration.json',
         resolved: '/project/migrations/app/20260101-add-users/migration.json',
+        asRef: '',
       },
-      { input: 'migrations/app', resolved: '/project/migrations/app' },
+      {
+        input: 'migrations/app',
+        resolved: '/project/migrations/app',
+        asRef: 'No ref is named "migrations/app". ',
+      },
     ])(
       'does not resolve $input, and says it is not directly inside the space',
-      ({ input, resolved }) => {
+      ({ input, resolved, asRef }) => {
         const result = parseContractRef(input, { ...createContext(), migrationDirResolution });
         expect(result).toMatchObject({
           ok: false,
           failure: {
             kind: 'not-found',
             input,
-            reason: `"${input}" resolves to ${resolved}, which is not directly inside /project/migrations/app, the directory a path must name a migration directory in.`,
+            reason: `${asRef}"${input}" resolves to ${resolved}, which is not directly inside /project/migrations/app, the directory a path must name a migration directory in.`,
           },
         });
       },
@@ -320,7 +330,7 @@ describe('parseContractRef', () => {
         failure: {
           kind: 'not-found',
           reason:
-            '"migrations/app/nonexistent" resolves to /project/migrations/app/nonexistent, and no migration in /project/migrations/app has the directory name "nonexistent".',
+            'No ref is named "migrations/app/nonexistent". "migrations/app/nonexistent" resolves to /project/migrations/app/nonexistent, and no migration in /project/migrations/app has the directory name "nonexistent".',
         },
       });
     });
@@ -343,7 +353,27 @@ describe('parseContractRef', () => {
         failure: {
           kind: 'not-found',
           reason:
-            '"migrations/app/20260101-add-users" looks like a path, and this argument cannot resolve a path to a migration directory.',
+            'No ref is named "migrations/app/20260101-add-users". "migrations/app/20260101-add-users" looks like a path, and this argument cannot resolve a path to a migration directory.',
+        },
+      });
+    });
+
+    it('says first that no ref has the name when the input is also a valid ref name', () => {
+      const result = parseContractRef('staging/uk', {
+        ...createContext({
+          refs: {
+            'staging/eu': { hash: HASH_A, invariants: [] },
+            'staging/us': { hash: HASH_B, invariants: [] },
+          },
+        }),
+        migrationDirResolution,
+      });
+      expect(result).toMatchObject({
+        ok: false,
+        failure: {
+          kind: 'not-found',
+          reason:
+            'No ref is named "staging/uk". "staging/uk" resolves to /project/staging/uk, which is not directly inside /project/migrations/app, the directory a path must name a migration directory in.',
         },
       });
     });

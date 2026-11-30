@@ -364,7 +364,7 @@ The argument grammar for "name a contract" across every flag and positional that
 | `<ref-name>` | The contract the named ref points at |
 | `<migration-dir-name>` | The migration's `to`-contract |
 | `<migration-dir-name>^` | The migration's `from`-contract |
-| `<migration-dir-path>` and `<migration-dir-path>^` | The same as the directory name and `<migration-dir-name>^`: a path, relative to the working directory, to a directory directly inside the app space's migrations directory, as `migration plan` prints it |
+| `<migration-dir-path>` and `<migration-dir-path>^` | The same as the directory name and `<migration-dir-name>^`: a path, resolved against the working directory (absolute paths work too), to a directory directly inside the app space's migrations directory, as `migration plan` prints it |
 
 Ambiguity within a namespace (two hashes sharing a short prefix; a hex-named directory colliding with a hash prefix) produces an explicit error with candidate listing — the same rule Git uses for short SHAs. The reserved references `@contract`, `@db` and `@empty`, and which argument accepts which, are in the [contract-reference grammar](architecture%20docs/subsystems/7.%20Migration%20System.md#contract-reference-grammar).
 

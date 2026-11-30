@@ -174,7 +174,7 @@ export async function executeMigrationNewCommand(
           fix:
             aggregate.app.refs['db'] === undefined
               ? `Omit --from, or pass ${empty}: the first migration starts from an empty database.`
-              : `Pass ${empty} to start from an empty database, or run \`${cliCommand(invocation, 'migration plan')}\` first, which writes the baseline migration for the db ref.`,
+              : `Run \`${cliCommand(invocation, 'migration plan')}\` first, which writes the baseline migration for the db ref. Pass ${empty} only for a database that is empty: one at the db ref's contract cannot apply a migration from an empty database.`,
           meta: { input: from },
         }),
       );

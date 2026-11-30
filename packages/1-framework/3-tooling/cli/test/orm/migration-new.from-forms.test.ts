@@ -184,6 +184,15 @@ describe('migration new --from on an empty migrations directory', () => {
     });
   });
 
+  it.each(['@db', '@contract'])('refuses the reserved reference %s as one', async (from) => {
+    const empty = await createOfflineProject({ storageHash: HASH_TO });
+
+    expect(await scaffold(empty, from)).toMatchObject({
+      exitCode: 2,
+      envelope: { ok: false, error: { code: 'MIGRATION.REF_WRONG_GRAMMAR' } },
+    });
+  });
+
   it.each([
     {
       dbRef: false,
@@ -191,7 +200,7 @@ describe('migration new --from on an empty migrations directory', () => {
     },
     {
       dbRef: true,
-      fix: 'Pass --from @empty to start from an empty database, or run `prisma-test migration plan` first, which writes the baseline migration for the db ref.',
+      fix: "Run `prisma-test migration plan` first, which writes the baseline migration for the db ref. Pass --from @empty only for a database that is empty: one at the db ref's contract cannot apply a migration from an empty database.",
     },
   ])('refuses any other contract, and says what to do (db ref: $dbRef)', async ({ dbRef, fix }) => {
     const empty = await createOfflineProject({ storageHash: HASH_TO });

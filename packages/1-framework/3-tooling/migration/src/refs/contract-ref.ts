@@ -10,6 +10,7 @@ import type {
   ContractRefProvenance,
   RefResolutionContext,
   RefResolutionError,
+  RefResolutionNotFound,
 } from './types';
 import { findEdgeByDirName, isFullHash, isHexPrefix } from './types';
 
@@ -65,7 +66,7 @@ function findMigrationEdge(dirNameOrPath: string, ctx: RefResolutionContext): Mi
       };
 }
 
-function notFound(input: string, lookup: MigrationLookup): RefResolutionError {
+function notFound(input: string, lookup: MigrationLookup): RefResolutionNotFound {
   return {
     kind: 'not-found',
     input,
@@ -196,5 +197,10 @@ export function parseContractRef(
     });
   }
 
-  return notOk(notFound(input, lookup));
+  const notFoundAsPath = notFound(input, lookup);
+  return notOk(
+    validateRefName(input) && notFoundAsPath.reason !== undefined
+      ? { ...notFoundAsPath, reason: `No ref is named "${input}". ${notFoundAsPath.reason}` }
+      : notFoundAsPath,
+  );
 }
