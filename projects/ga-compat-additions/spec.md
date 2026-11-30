@@ -64,7 +64,7 @@ What it changes:
 
 - `db.orm.fragment(fields, body)` becomes `db.fragment(fields, body)` on every facade client and transaction (`tx.fragment`). The ORM client returned by `orm()` holds only the contract's namespaces or models. The SQLite facade's special case (`fragment` beside the models unless a model is named `fragment`) goes away.
 - A contributed aggregate operation stays beside the builder methods. `orm()` refuses one only when its name is a member a collection has in 8.0 (`ORM.AGGREGATE_OPERATION_RESERVED`). One named like a member we add later is installed and wins on that client's collections, so adding a member never makes a working extension throw. Moving contributed operations under `using` was considered and not chosen: it would change every extension's call sites, and the fixed list removes the harm without that.
-- Spaces our packages and extensions both add to (column operators, aggregate operations, `using` methods) still refuse two contributions with one name at start-up. ADR 214 asks extensions to prefix their names, which keeps such a clash with a name we add unlikely; making that a check is not part of this project.
+- Spaces our packages and extensions both add to (column operators, aggregate operations, `using` methods) are refused at start-up today when two contributions clash. For these the slice decides, with evidence, between making the prefix convention of ADR 214 a check and splitting the space. This is recorded in the decision record.
 
 ## Interfaces users implement
 
@@ -79,5 +79,5 @@ ADR 336 decided how the API check sees a new required member on an interface use
 ## Done when
 
 - Each requirement is built, merged, and covered by a test that fails without it.
-- The name rule is written in a decision record (ADR 342), ADRs 020 and 259 are updated to it, and section 5.1 of the stream spec states the client half of it.
+- The name rule is written in a decision record, ADRs 020, 259 and 272 are updated to it, and section 5.1 of the stream spec states the client half of it.
 - The stream plan shows project 5 done.

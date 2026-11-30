@@ -15,10 +15,8 @@
 // them. Such an error, or one a deliberate break causes, is recorded in
 // examples/last-release-errors.json, which records.mjs describes. The tag's files never change, so
 // a record names its error by app, file, line, code and message, the message as the report prints
-// it, with `import("…")` qualifiers left out. A record may also name the column, and then matches
-// only the error there; the report prints one for errors that share a line and a message. Each
-// record must match exactly one error (line 0 for an error with no location); one that matches
-// none fails the run.
+// it, with `import("…")` qualifiers left out. Each record must match exactly one error (line 0 for
+// an error with no location); one that matches none fails the run.
 //
 // An error that is not recorded fails the run. Needs network access to the
 // origin remote, for the release tags.
@@ -306,15 +304,11 @@ const recordMatches = (record, app, error) =>
   record.app === app &&
   record.file === error.file &&
   record.line === error.line &&
-  (record.column === undefined || record.column === error.column) &&
   record.code === error.code &&
   normaliseMessage(record.message) === error.message;
 
-const recordPlace = ({ file, line, column }) =>
-  `${file}:${line}${column === undefined ? '' : `:${column}`}`;
-
 const recordLabel = (record) =>
-  `the record for ${record.app} ${recordPlace(record)} ${record.code}`;
+  `the record for ${record.app} ${record.file}:${record.line} ${record.code}`;
 
 // Marks each error a record of this release covers. Records of apps that were not checked are
 // left alone; records of earlier releases are listed as removable.
@@ -334,14 +328,15 @@ export function applyRecords({ results, records, version }) {
       const matches = checked
         .get(record.app)
         .errors.filter((error) => recordMatches(record, record.app, error));
+      const expected = record.count ?? 1;
       if (matches.length === 0)
         problems.push(`${recordLabel(record)} matches no error. Remove it.`);
-      else if (matches.length > 1) {
+      else if (matches.length !== expected) {
         problems.push(
-          `${recordLabel(record)} matches ${matches.length} errors; it must match exactly one.${record.column === undefined ? ' Add "column" to tell them apart.' : ''}`,
+          `${recordLabel(record)} matches ${matches.length} errors; it must match exactly ${expected === 1 ? 'one' : expected}.`,
         );
       } else {
-        matches[0].recorded = { kind: record.kind, reason: record.reason };
+        for (const match of matches) match.recorded = { kind: record.kind, reason: record.reason };
         recorded.push(record);
       }
     }
@@ -373,41 +368,41 @@ const count = (n, noun) => `${n} ${noun}${n === 1 ? '' : 's'}`;
 const describeError = ({ file, line, column, code, message }) =>
   `${file}(${line},${column}): ${code} ${message}`;
 
-const describeRecord = (record) =>
-  `${record.app} ${recordPlace(record)} ${record.code} (last release ${record.lastRelease}): ${record.reason}`;
+const describeRecord = ({ app, file, line, code, lastRelease: last, reason }) =>
+  `${app} ${file}:${line} ${code} (last release ${last}): ${reason}`;
 
-const twinsOf = (errors, error) =>
+const sameMessage = (errors, error) =>
   errors.filter(
     (other) =>
       other.file === error.file &&
       other.line === error.line &&
       other.code === error.code &&
       other.message === error.message,
-  );
+  ).length;
 
-// Whether a record can name the error alone: it has no twin on its line, or its column is one no
-// twin shares.
-const recordable = (errors, error) => {
-  const twins = twinsOf(errors, error);
-  return (
-    twins.length === 1 ||
-    (error.column > 0 && twins.filter((other) => other.column === error.column).length === 1)
-  );
-};
-
-// The record that would accept an error, ready to paste with its kind and reason. It names the
-// column only when another error shares the line and the message.
-const recordOf = (app, errors, { file, line, column, code, message }, lastRelease) => ({
+// The record that would accept an error, and the errors that share its line, code and message,
+// ready to paste with its kind and reason.
+const recordOf = (app, { file, line, code, message }, lastRelease, count = 1) => ({
   app,
   file,
   line,
-  ...(twinsOf(errors, { file, line, code, message }).length > 1 ? { column } : {}),
   code,
   message,
+  ...(count > 1 ? { count } : {}),
   kind: 'break',
   lastRelease,
   reason: '…',
 });
+
+// The first of the errors that share a line, code and message stands for them all.
+const isFirstTwin = (errors, error) =>
+  errors.find(
+    (other) =>
+      other.file === error.file &&
+      other.line === error.line &&
+      other.code === error.code &&
+      other.message === error.message,
+  ) === error;
 
 const recordedLabel = ({ recorded }) =>
   recorded === undefined
@@ -443,11 +438,16 @@ export function reportText(report) {
       for (const error of errors) {
         lines.push(`    ${describeError(error)}${recordedLabel(error)}`);
         if (error.recorded === undefined) {
-          lines.push(
-            recordable(result.errors, error)
-              ? `      to record it: ${JSON.stringify(recordOf(result.app, result.errors, error, report.version))}`
-              : `      no record printed: ${twinsOf(result.errors, error).length} errors on this line have this message, and their columns cannot tell them apart`,
-          );
+          const twins = sameMessage(result.errors, error);
+          if (twins === 1) {
+            lines.push(
+              `      to record it: ${JSON.stringify(recordOf(result.app, error, report.version))}`,
+            );
+          } else if (isFirstTwin(result.errors, error)) {
+            lines.push(
+              `      to record these ${twins}: ${JSON.stringify(recordOf(result.app, error, report.version, twins))}`,
+            );
+          }
         }
       }
     }
@@ -513,7 +513,7 @@ export function reportMarkdown(report, { maxBytes } = {}) {
     ]);
     items.push(...result.problems.map((problem) => `- problem: ${cell(problem)}`));
     const unrecorded = result.errors.filter(
-      (error) => error.recorded === undefined && recordable(result.errors, error),
+      (error) => error.recorded === undefined && isFirstTwin(result.errors, error),
     );
     if (unrecorded.length > 0) {
       items.push(
@@ -522,7 +522,9 @@ export function reportMarkdown(report, { maxBytes } = {}) {
         '',
         '```json',
         ...unrecorded.map((error) =>
-          JSON.stringify(recordOf(result.app, result.errors, error, report.version)),
+          JSON.stringify(
+            recordOf(result.app, error, report.version, sameMessage(result.errors, error)),
+          ),
         ),
         '```',
       );

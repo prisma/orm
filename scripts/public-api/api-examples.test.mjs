@@ -360,7 +360,7 @@ describe('checkExamples', () => {
     ]) {
       await rejects(
         withRecords([record], () => check()),
-        /last-release-errors\.json: [\s\S]*Each record is \{ "app", "file", "line", "column" \(optional\), "code", "message", "kind", "lastRelease", "reason" \}/,
+        /last-release-errors\.json: [\s\S]*Each record is \{ "app", "file", "line", "code", "message", "count", "kind", "lastRelease", "reason" \}/,
       );
     }
   });
@@ -550,34 +550,27 @@ describe('applyRecords', () => {
     strictEqual(unrecorded.failsRun, true);
   });
 
-  it('fails a record that matches more than one error, and says to add the column', () => {
+  it('fails a record that matches more than one error', () => {
     const { problems } = apply([error(), error({ column: 9 })], [record()]);
     deepStrictEqual(problems, [
-      'the record for a src/a.ts:3 TS2322 matches 2 errors; it must match exactly one. Add "column" to tell them apart.',
+      'the record for a src/a.ts:3 TS2322 matches 2 errors; it must match exactly one.',
     ]);
   });
 
-  it('covers only the error at the column a record names, so twins on a line can be recorded', () => {
-    const first = error({ column: 17 });
-    const second = error({ column: 57 });
-    const { problems } = apply(
-      [first, second],
-      [record({ column: 17, reason: 'first' }), record({ column: 57, reason: 'second' })],
-    );
+  it('covers errors that share a line, code and message with one record that counts them', () => {
+    const twins = [error(), error({ column: 9 })];
+    const { problems } = apply(twins, [record({ count: 2 })]);
+    deepStrictEqual(problems, []);
     deepStrictEqual(
-      { problems, first: first.recorded, second: second.recorded },
-      {
-        problems: [],
-        first: { kind: 'allowed', reason: 'first' },
-        second: { kind: 'allowed', reason: 'second' },
-      },
+      twins.map((twin) => twin.failsRun),
+      [false, false],
     );
   });
 
-  it('fails a record whose column matches no error', () => {
-    const { problems } = apply([error({ column: 17 })], [record({ column: 9 })]);
+  it('fails a record whose count is not the number of errors it matches', () => {
+    const { problems } = apply([error(), error({ column: 9 })], [record({ count: 3 })]);
     deepStrictEqual(problems, [
-      'the record for a src/a.ts:3:9 TS2322 matches no error. Remove it.',
+      'the record for a src/a.ts:3 TS2322 matches 2 errors; it must match exactly 3.',
     ]);
   });
 
@@ -773,9 +766,9 @@ describe('the record printed for an error', () => {
     reason: '…',
   };
 
-  const twinsReport = () => {
+  it('is printed once, with their count, for errors that share a line and a message', () => {
     const same = { file: 'src/a.ts', line: 3, code: 'TS2322', message: 'Same.', failsRun: true };
-    return {
+    const text = reportText({
       ...report,
       results: [
         {
@@ -787,78 +780,10 @@ describe('the record printed for an error', () => {
           problems: [],
         },
       ],
-    };
-  };
-  const twinRecord = (column) => ({
-    app: 'demo',
-    file: 'src/a.ts',
-    line: 3,
-    column,
-    code: 'TS2322',
-    message: 'Same.',
-    kind: 'break',
-    lastRelease: '1.0.0',
-    reason: '…',
-  });
-
-  it('names the column for errors that share a line and a message', () => {
-    const text = reportText(twinsReport());
-    for (const column of [1, 9]) {
-      strictEqual(
-        text.includes(`\n      to record it: ${JSON.stringify(twinRecord(column))}\n`),
-        true,
-      );
-    }
-  });
-
-  it('is not printed when the column cannot tell errors on a line apart, and says why', () => {
-    const same = { file: 'src/a.ts', line: 3, code: 'TS2322', message: 'Same.', failsRun: true };
-    for (const columns of [
-      [4, 4],
-      [0, 0],
-    ]) {
-      const twins = {
-        ...report,
-        results: [
-          {
-            app: 'demo',
-            errors: columns.map((column) => ({ ...same, column })),
-            problems: [],
-          },
-        ],
-      };
-      const text = reportText(twins);
-      strictEqual(text.includes('to record it'), false);
-      match(
-        text,
-        /no record printed: 2 errors on this line have this message, and their columns cannot tell them apart/,
-      );
-      strictEqual(reportMarkdown(twins).includes('```json'), false);
-    }
-  });
-
-  it('lists a recorded or removable record with its column', () => {
-    const withColumn = { ...twinRecord(9), reason: 'a deliberate break' };
-    const text = reportText({
-      ...report,
-      recorded: [withColumn],
-      removable: [{ ...withColumn, lastRelease: '0.9.0' }],
     });
-    strictEqual(text.split('demo src/a.ts:3:9 TS2322').length - 1, 2);
-    strictEqual(
-      reportMarkdown({ ...report, recorded: [withColumn] }).includes('demo src/a.ts:3:9 TS2322'),
-      true,
-    );
-  });
-
-  it('names the column in the job summary for errors that share a line and a message', () => {
-    const summary = reportMarkdown(twinsReport());
-    strictEqual(
-      summary.includes(
-        `\n\`\`\`json\n${JSON.stringify(twinRecord(1))}\n${JSON.stringify(twinRecord(9))}\n\`\`\``,
-      ),
-      true,
-    );
+    strictEqual(text.includes('to record it'), false);
+    strictEqual(text.split('to record these 2').length - 1, 1);
+    match(text, /"message":"Same\.","count":2,"kind":"break"/);
   });
 
   it('is printed, ready to paste, under each unrecorded error, and not under a recorded one', () => {
