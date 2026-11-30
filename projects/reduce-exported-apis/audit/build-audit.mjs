@@ -1,7 +1,14 @@
 // Joins the import census with the decisions and writes the tables of ../audit.md between its markers.
 // Run from the repository root: node projects/reduce-exported-apis/audit/build-audit.mjs
 import { readFileSync, writeFileSync } from 'node:fs';
-import { facadeOverrides, facadeRules, gaPackages, overrides } from './dispositions.mjs';
+import {
+  facadeOverrides,
+  facadeRules,
+  gaPackages,
+  overrides,
+  unusedByApplications,
+  unusedOutside,
+} from './dispositions.mjs';
 
 const { rows } = JSON.parse(readFileSync('wip/ga3/census.json', 'utf8'));
 const auditFile = 'projects/reduce-exported-apis/audit.md';
@@ -29,6 +36,10 @@ const short = (shell) => shell.replace('@prisma/orm-', '');
 const subpathOf = (row) => (row.subpath === '.' ? '.' : row.subpath.slice(2));
 const isCode = (file) => !/\.(md|mdx|mdc)$/.test(file);
 const isStoredSnapshot = (file) => /snapshots\//.test(file) || /upgrade-instructions/.test(file);
+const isChangeRecord = (file) =>
+  /(^|\/)(docs\/releases\/|skills\/prisma-8\/upgrading\/[^/]+\/upgrades\/|upgrade-instructions\/)/.test(
+    file,
+  );
 
 function evidence(row) {
   const found = {
@@ -36,6 +47,8 @@ function evidence(row) {
     generated: 0,
     stored: 0,
     docs: 0,
+    changeRecords: 0,
+    docsSite: 0,
     strings: 0,
     extensions: new Set(),
     targets: new Set(),
@@ -48,7 +61,11 @@ function evidence(row) {
   };
   for (const [category, files] of Object.entries(row.importers)) {
     if (category === 'app') found.app += files.length;
-    else if (category === 'docs') found.docs += files.length;
+    else if (category === 'docs') {
+      const earlier = files.filter(isChangeRecord).length;
+      found.changeRecords += earlier;
+      found.docs += files.length - earlier;
+    } else if (category === 'docs-site') found.docsSite += files.length;
     else if (category === 'source-string') found.strings += files.length;
     else if (category === 'generated' || category.endsWith(':generated')) {
       const current = files.filter(
@@ -67,6 +84,7 @@ function evidence(row) {
     } else if (category.startsWith('outside:')) {
       const name = outsideNames[category.split(':')[1]];
       if (files.some(isCode)) found.outside.add(name);
+      else if (files.every(isChangeRecord)) found.changeRecords += files.length;
       else found.outsideDocs.add(name);
     }
   }
@@ -79,6 +97,8 @@ function describe(found) {
   if (found.stored) parts.push('stored generated files');
   if (found.app) parts.push(`example applications (${found.app})`);
   if (found.docs || found.outsideDocs.size) parts.push('docs');
+  if (found.docsSite) parts.push(`the docs site (${found.docsSite})`);
+  if (found.changeRecords) parts.push('release notes and upgrade guides');
   if (found.extensions.size) parts.push(`our extensions (${[...found.extensions].join(', ')})`);
   if (found.targets.size) parts.push(`our targets (${[...found.targets].join(', ')})`);
   if (found.families.size) parts.push(`our families (${[...found.families].join(', ')})`);
@@ -156,9 +176,14 @@ function decideByEvidence(row) {
     };
   if (found.strings)
     return { decision: 'keep', reason: 'package source names it for generated or loaded code' };
-  if (found.docs || found.outsideDocs.size)
+  if (found.docs || found.docsSite || found.outsideDocs.size)
     return { decision: 'remove', reason: 'only documents name it; they change to a kept path' };
-  return { decision: 'remove', reason: 'nothing outside its own package imports it' };
+  if (found.changeRecords)
+    return {
+      decision: 'remove',
+      reason: 'only release notes and upgrade guides name it, to record what changed',
+    };
+  return { decision: 'remove', reason: unusedOutside };
 }
 
 for (const row of rows)
@@ -228,6 +253,29 @@ for (const row of mismatched)
     `${row.specifier}: the audit says ${decisions.get(row.specifier).decision}, but the build ${row.published ? 'publishes' : 'does not publish'} it`,
   );
 if (mismatched.length > 0) process.exitCode = 1;
+// A reason that says nobody uses a path must agree with the census.
+const usedByApplications = (found) =>
+  found.app +
+    found.generated +
+    found.stored +
+    found.docs +
+    found.docsSite +
+    found.strings +
+    found.outside.size +
+    found.outsideDocs.size >
+  0;
+const contradicted = rows.filter((row) => {
+  const { reason } = decisions.get(row.specifier);
+  const found = evidence(row);
+  if (reason === unusedByApplications) return usedByApplications(found);
+  if (reason === unusedOutside) return describe(found) !== 'nobody';
+  return false;
+});
+for (const row of contradicted)
+  console.error(
+    `${row.specifier}: the reason says nobody uses it, but the census finds ${describe(evidence(row))}`,
+  );
+if (contradicted.length > 0) process.exitCode = 1;
 const all = [...decisions.values()];
 console.log(
   `keep ${all.filter((d) => d.decision === 'keep').length}, rename ${all.filter((d) => d.decision === 'rename').length}, remove ${all.filter((d) => d.decision === 'remove').length}`,

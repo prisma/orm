@@ -107,7 +107,7 @@ const isDoc = (file) => /\.(md|mdx|mdc)$/.test(file);
 function categoryOf(file, specifier) {
   const outside = /^wip\/repos\/([^/]+)\//.exec(file);
   // The documentation site: what it names is user documentation, whatever the file type.
-  if (outside?.[1] === 'web') return 'docs';
+  if (outside?.[1] === 'web') return 'docs-site';
   if (outside) {
     if (isGenerated(file)) return `outside:${outside[1]}:generated`;
     return `outside:${outside[1]}`;
@@ -215,6 +215,7 @@ const groups = (row) => {
     generated: count((c) => c === 'generated' || c.endsWith(':generated')),
     sourceString: count((c) => c === 'source-string'),
     docs: count((c) => c === 'docs'),
+    docsSite: count((c) => c === 'docs-site'),
     tests: count((c) => c === 'tests' || c === 'tooling'),
     extensions: count((c) => c.startsWith('ours:extension') || c.startsWith('ours:integration')),
     facades: count((c) => c.startsWith('ours:facade')),

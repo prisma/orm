@@ -16,6 +16,11 @@ export const gaPackages = [
 ];
 
 const own = 'the facade’s own code';
+/** The reason that claims no application, generated file or current document uses a path; `build-audit.mjs` refuses it on a row with such evidence. */
+export const unusedByApplications =
+  'no application, generated file or current document uses it (release notes and upgrade guides may name it); an extension author imports the platform package';
+/** The reason that claims nothing outside a package uses a path; `build-audit.mjs` refuses it on a row with any evidence. */
+export const unusedOutside = 'nothing outside its own package imports it';
 const stored = 'files that earlier releases wrote into users’ repositories import it';
 
 /** Rules for every facade. Written for `@prisma/orm-postgres`; the same list of forwarded platform paths applies to the others. */
@@ -100,10 +105,11 @@ export const facadeRules = [
     'an application names an enum’s value union as `(typeof accessor.values)[number]` and narrows a value with the accessor’s `has`; the helper types are an extension author’s, in the framework package',
   ],
   [
-    /./,
-    'remove',
-    'no application, generator or document uses it; an extension author imports the platform package',
+    /^relational-core\/ast$/,
+    'keep',
+    'a middleware that rewrites a query builds its AST nodes; the docs site’s middleware pages import them',
   ],
+  [/./, 'remove', unusedByApplications],
 ];
 
 const harness =
@@ -111,6 +117,13 @@ const harness =
 
 /** Rules for one facade, applied before `facadeRules`. */
 export const facadeOverrides = {
+  '@prisma/orm-postgres': [
+    [
+      /^family-contract\/canonicalization-hooks$/,
+      'remove',
+      'Composer imports it; the module is `contract/normal-form` in this release, so that import moves to `@prisma/orm-family-sql/contract/normal-form`',
+    ],
+  ],
   '@prisma/orm-mysql': [
     [/^adapter\/codec-types$/, 'keep', `${stored}: a migration snapshot’s \`contract.d.ts\``],
   ],
