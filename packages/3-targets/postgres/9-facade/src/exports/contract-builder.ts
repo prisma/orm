@@ -63,7 +63,7 @@ export type {
 } from '@internal/target-postgres/operation-types';
 export type { Temporal } from 'temporal-spec';
 export {
-  type PostgresContractCapabilities,
+  type PostgresRequiredCapabilities,
   postgres15,
   postgres16,
   postgres17,

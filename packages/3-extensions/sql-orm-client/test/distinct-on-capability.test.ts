@@ -7,12 +7,12 @@ import { createMockRuntime, emptyTableState, getTestContext, withCapabilities } 
 
 // Mirrors the sql-builder lane's proof shape for the identical gate
 // (`test/e2e/framework/test/sqlite/sql-builder.test.ts:345-352`): a
-// contract without `postgres.distinctOn` makes the call a compile error
+// contract without `db.distinctOn` makes the call a compile error
 // (asserted with `@ts-expect-error`) and, if reached dynamically, a runtime
 // error carrying `ORM.CAPABILITY_MISSING`.
 describe('distinctOn() capability gate', () => {
-  it('is gated out at compile time and throws ORM.CAPABILITY_MISSING at runtime without postgres.distinctOn', () => {
-    const contract = withCapabilities(baseContract, { sql: { defaultInInsert: true } });
+  it('is gated out at compile time and throws ORM.CAPABILITY_MISSING at runtime without db.distinctOn', () => {
+    const contract = withCapabilities(baseContract, { db: { defaultInInsert: true } });
     const context = { ...getTestContext(), contract };
     const runtime = createMockRuntime();
     const collection = new Collection({ runtime, context }, 'Post', {
@@ -20,9 +20,9 @@ describe('distinctOn() capability gate', () => {
     });
 
     const ordered = collection.orderBy((post) => post.title.asc());
-    // @ts-expect-error distinctOn is gated out without postgres.distinctOn
+    // @ts-expect-error distinctOn is gated out without db.distinctOn
     expect(() => ordered.distinctOn('title')).toThrow(
-      '`distinctOn()` is unavailable: your contract declares no dependency on `postgres.distinctOn`',
+      '`distinctOn()` is unavailable: your contract declares no dependency on `db.distinctOn`',
     );
   });
 
@@ -30,7 +30,7 @@ describe('distinctOn() capability gate', () => {
   // contract does declare a truthy `distinctOn`, just under `projection`
   // instead of `postgres`. The gate has to check the `postgres` group
   // specifically, matching the type-level narrowing on
-  // `{ postgres: { distinctOn: true } }`.
+  // `{ db: { distinctOn: true } }`.
   it('rejects a contract that declares distinctOn under a group other than postgres', () => {
     const contract = withCapabilities(baseContract, { projection: { distinctOn: true } });
     const context = { ...getTestContext(), contract };
@@ -45,7 +45,7 @@ describe('distinctOn() capability gate', () => {
     });
 
     expect(() => collection.all()).toThrow(
-      '`distinctOn()` is unavailable: your contract declares no dependency on `postgres.distinctOn`',
+      '`distinctOn()` is unavailable: your contract declares no dependency on `db.distinctOn`',
     );
   });
 
@@ -54,8 +54,8 @@ describe('distinctOn() capability gate', () => {
   // (both exported from `./exports`) never calls `distinctOn()`, so the
   // capability has to be enforced again where the state is actually
   // consumed and lowered to `withDistinctOn`.
-  it('throws when a hand-built state carries distinctOn on a contract without postgres.distinctOn', () => {
-    const contract = withCapabilities(baseContract, { sql: { defaultInInsert: true } });
+  it('throws when a hand-built state carries distinctOn on a contract without db.distinctOn', () => {
+    const contract = withCapabilities(baseContract, { db: { defaultInInsert: true } });
     const context = { ...getTestContext(), contract };
     const runtime = createMockRuntime();
     const collection = new Collection({ runtime, context }, 'Post', {
@@ -68,7 +68,7 @@ describe('distinctOn() capability gate', () => {
     });
 
     expect(() => collection.all()).toThrow(
-      '`distinctOn()` is unavailable: your contract declares no dependency on `postgres.distinctOn`',
+      '`distinctOn()` is unavailable: your contract declares no dependency on `db.distinctOn`',
     );
   });
 
@@ -77,7 +77,7 @@ describe('distinctOn() capability gate', () => {
   // `compileSelectWithIncludes` instead — a different function, with its own
   // path into `state.distinctOn` via the shared `buildSelectAst` helper.
   it('throws when a root state carrying distinctOn also carries an include', async () => {
-    const contract = withCapabilities(baseContract, { sql: { defaultInInsert: true } });
+    const contract = withCapabilities(baseContract, { db: { defaultInInsert: true } });
     const context = { ...getTestContext(), contract };
     const runtime = createMockRuntime();
     const userCollection = new Collection({ runtime, context }, 'User', {
@@ -94,7 +94,7 @@ describe('distinctOn() capability gate', () => {
     // `compileSelectWithIncludes` runs inside an async generator, so the
     // capability error surfaces on iteration, not on `.all()` itself.
     await expect(withPosts.all().toArray()).rejects.toThrow(
-      '`distinctOn()` is unavailable: your contract declares no dependency on `postgres.distinctOn`',
+      '`distinctOn()` is unavailable: your contract declares no dependency on `db.distinctOn`',
     );
   });
 
@@ -104,7 +104,7 @@ describe('distinctOn() capability gate', () => {
   // refinement can return an unrelated, hand-built collection whose own
   // state carries `distinctOn`.
   it('throws when an include() refinement returns an unrelated collection whose state carries distinctOn', async () => {
-    const contract = withCapabilities(baseContract, { sql: { defaultInInsert: true } });
+    const contract = withCapabilities(baseContract, { db: { defaultInInsert: true } });
     const context = { ...getTestContext(), contract };
     const runtime = createMockRuntime();
     const unrelated = new Collection({ runtime, context }, 'Post', {
@@ -122,7 +122,7 @@ describe('distinctOn() capability gate', () => {
     const withPosts = userCollection.include('posts', () => unrelated);
 
     await expect(withPosts.all().toArray()).rejects.toThrow(
-      '`distinctOn()` is unavailable: your contract declares no dependency on `postgres.distinctOn`',
+      '`distinctOn()` is unavailable: your contract declares no dependency on `db.distinctOn`',
     );
   });
 
@@ -132,7 +132,7 @@ describe('distinctOn() capability gate', () => {
   // captures `this.state` into the resulting `IncludeScalar` with no gate
   // in between.
   it('throws when an include-scalar reducer captures a state carrying distinctOn', async () => {
-    const contract = withCapabilities(baseContract, { sql: { defaultInInsert: true } });
+    const contract = withCapabilities(baseContract, { db: { defaultInInsert: true } });
     const context = { ...getTestContext(), contract };
     const runtime = createMockRuntime();
     const scalarSource = new Collection({ runtime, context }, 'Post', {
@@ -151,7 +151,7 @@ describe('distinctOn() capability gate', () => {
     const withPostCount = userCollection.include('posts', () => scalarSource.count());
 
     await expect(withPostCount.all().toArray()).rejects.toThrow(
-      '`distinctOn()` is unavailable: your contract declares no dependency on `postgres.distinctOn`',
+      '`distinctOn()` is unavailable: your contract declares no dependency on `db.distinctOn`',
     );
   });
 });

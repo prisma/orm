@@ -158,9 +158,18 @@ describe.each([
       });
 
       it('reports only the profile hashes it replaced in a file', () => {
-        const snapshot = readJson(releaseCandidate, CONTRACT);
-        const replaced = `${snapshot.profileHash} -> ${computeProfileHash(snapshot)}`;
-        expect(profileLines(run.stdout)).toEqual(keepSnapshot ? [replaced] : []);
+        if (!keepSnapshot) {
+          expect(profileLines(run.stdout)).toEqual([]);
+          return;
+        }
+        const written = readJson(releaseCandidate, CONTRACT).profileHash;
+        const { requiredCapabilities } = readJson(
+          root,
+          `migrations/snapshots/${newHash}/contract.json`,
+        );
+        expect(profileLines(run.stdout)).toEqual([
+          `${written} -> ${computeProfileHash({ requiredCapabilities })}`,
+        ]);
       });
 
       it('changes nothing on a second run, and lists the emitted contract again', () => {

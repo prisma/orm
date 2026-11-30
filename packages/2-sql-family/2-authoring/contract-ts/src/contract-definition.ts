@@ -334,8 +334,8 @@ export interface ContractDefinition {
   readonly target: TargetPackRef<'sql', string>;
   readonly defaultControlPolicy?: ControlPolicy;
   readonly extensions?: Record<string, ExtensionPackRef<'sql', string>>;
-  /** Capabilities the contract records beside its target's and its extensions', joined as `prisma contract emit` joins them. On PostgreSQL they are the author's `requiredCapabilities`; on SQLite, its adapter's set. */
-  readonly capabilities?: CapabilityContributor['capabilities'];
+  /** Capabilities the contract requires beside its target's and its extensions', joined as `prisma contract emit` joins them. On PostgreSQL they are the author's list; on SQLite, its adapter's set. */
+  readonly requiredCapabilities?: CapabilityContributor['capabilities'];
   /**
    * Test-fixture escape hatch: pins the emitted `storage.storageHash`
    * instead of computing it from content. A pinned hash is not

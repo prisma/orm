@@ -26,7 +26,7 @@ type ContractWithEnum = MongoContractWithTypeMaps<
     readonly target: 'mongo';
     readonly targetFamily: 'mongo';
     readonly profileHash: ProfileHashBase<'enum-test'>;
-    readonly capabilities: Record<string, never>;
+    readonly requiredCapabilities: Record<string, never>;
     readonly extensions: Record<string, never>;
     readonly meta: Record<string, never>;
     readonly roots: Record<string, never>;
@@ -180,7 +180,7 @@ type ContractWithVO = MongoContractWithTypeMaps<
     readonly target: 'mongo';
     readonly targetFamily: 'mongo';
     readonly profileHash: ProfileHashBase<'test'>;
-    readonly capabilities: Record<string, never>;
+    readonly requiredCapabilities: Record<string, never>;
     readonly extensions: Record<string, never>;
     readonly meta: Record<string, never>;
     readonly roots: { readonly users: CrossReference & { readonly model: 'User' } };
@@ -334,7 +334,7 @@ test('ExtractMongoFieldOutputTypes extracts fieldOutputTypes from contract', () 
       readonly target: 'mongo';
       readonly targetFamily: 'mongo';
       readonly profileHash: ProfileHashBase<'test'>;
-      readonly capabilities: Record<string, never>;
+      readonly requiredCapabilities: Record<string, never>;
       readonly extensions: Record<string, never>;
       readonly meta: Record<string, never>;
       readonly roots: Record<string, never>;
@@ -361,7 +361,7 @@ test('ExtractMongoFieldInputTypes extracts fieldInputTypes from contract', () =>
       readonly target: 'mongo';
       readonly targetFamily: 'mongo';
       readonly profileHash: ProfileHashBase<'test'>;
-      readonly capabilities: Record<string, never>;
+      readonly requiredCapabilities: Record<string, never>;
       readonly extensions: Record<string, never>;
       readonly meta: Record<string, never>;
       readonly roots: Record<string, never>;
@@ -393,7 +393,7 @@ type MinimalContractWithFieldTypes<TFieldTypes extends Record<string, Record<str
       readonly target: 'mongo';
       readonly targetFamily: 'mongo';
       readonly profileHash: ProfileHashBase<'test'>;
-      readonly capabilities: Record<string, never>;
+      readonly requiredCapabilities: Record<string, never>;
       readonly extensions: Record<string, never>;
       readonly meta: Record<string, never>;
       readonly roots: Record<string, never>;
@@ -508,7 +508,7 @@ type BigContract = MongoContractWithTypeMaps<
     readonly target: 'mongo';
     readonly targetFamily: 'mongo';
     readonly profileHash: ProfileHashBase<'stress'>;
-    readonly capabilities: Record<string, never>;
+    readonly requiredCapabilities: Record<string, never>;
     readonly extensions: Record<string, never>;
     readonly meta: Record<string, never>;
     readonly roots: Record<string, never>;
@@ -676,7 +676,7 @@ type ContractNoMap = MongoContractWithTypeMaps<
     readonly target: 'mongo';
     readonly targetFamily: 'mongo';
     readonly profileHash: ProfileHashBase<'no-map'>;
-    readonly capabilities: Record<string, never>;
+    readonly requiredCapabilities: Record<string, never>;
     readonly extensions: Record<string, never>;
     readonly meta: Record<string, never>;
     readonly roots: Record<string, never>;

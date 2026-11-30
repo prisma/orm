@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "targetFamily": "sql",
   "target": "mysql",
-  "profileHash": "fd54fa57a0b14408a15b6e59a6c645038433035cb26cf7a7b2ae967d9fb4d0fd",
+  "profileHash": "ac878e7102bc582331223f66ff3bee03656c0df5bcc413513682b60aa6121d04",
   "roots": {
     "Post": {
       "model": "Post",
@@ -273,8 +273,8 @@
     },
     "storageHash": "ea6044a890bc269bc48128d193095a1e52303c067584cf75752c12aeacf07415"
   },
-  "capabilities": {
-    "sql": {
+  "requiredCapabilities": {
+    "db": {
       "defaultInInsert": true,
       "enums": true,
       "foreignKeys": true,

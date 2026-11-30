@@ -20,17 +20,33 @@ import sqliteParityEmitted from './fixtures/sqlite/generated/contract.json' with
 
 describe('the capabilities of a defineContract contract are those of the emitted contract', () => {
   it.each([
-    ['postgres parity', postgresParitySource.capabilities, postgresParityEmitted.capabilities],
-    ['sqlite parity', sqliteParitySource.capabilities, sqliteParityEmitted.capabilities],
-    ['postgres scalar', postgresScalarSource.capabilities, postgresScalarEmitted.capabilities],
-    ['sqlite scalar', sqliteScalarSource.capabilities, sqliteScalarEmitted.capabilities],
-    ['relations', relationsSource.capabilities, relationsEmitted.capabilities],
+    [
+      'postgres parity',
+      postgresParitySource.requiredCapabilities,
+      postgresParityEmitted.requiredCapabilities,
+    ],
+    [
+      'sqlite parity',
+      sqliteParitySource.requiredCapabilities,
+      sqliteParityEmitted.requiredCapabilities,
+    ],
+    [
+      'postgres scalar',
+      postgresScalarSource.requiredCapabilities,
+      postgresScalarEmitted.requiredCapabilities,
+    ],
+    [
+      'sqlite scalar',
+      sqliteScalarSource.requiredCapabilities,
+      sqliteScalarEmitted.requiredCapabilities,
+    ],
+    ['relations', relationsSource.requiredCapabilities, relationsEmitted.requiredCapabilities],
   ])('%s', (_name, built, emitted) => {
     expect(built).toEqual(emitted);
   });
 
   it('includes the capabilities its type claims', () => {
-    expect(postgresParitySource.capabilities.postgres.distinctOn).toBe(true);
-    expect(sqliteParitySource.capabilities.sql.returning).toBe(true);
+    expect(postgresParitySource.requiredCapabilities.db.distinctOn).toBe(true);
+    expect(sqliteParitySource.requiredCapabilities.db.returning).toBe(true);
   });
 });

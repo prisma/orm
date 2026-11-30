@@ -49,7 +49,7 @@ const contract = new SqlContractSerializer().deserializeContract({
   targetFamily: 'sql',
   profileHash: 'test-profile',
   roots: {},
-  capabilities: {},
+  requiredCapabilities: {},
   extensions: {},
   meta: {},
   storage: {
@@ -707,7 +707,7 @@ describe('Postgres adapter', () => {
     expect(typeof adapter.profile.readMarker).toBe('function');
   });
 
-  it('readMarker returns no-table when the information_schema probe yields no rows', async () => {
+  it('readMarker returns no-table when neither prisma.signatures nor the release-candidate marker table exists', async () => {
     const calls: Array<{ sql: string; params: readonly unknown[] | undefined }> = [];
     const queryable: SqlQueryable = {
       execute: async () => ({ affectedRows: 0 }),
@@ -720,9 +720,29 @@ describe('Postgres adapter', () => {
     const result = await adapter.profile.readMarker(queryable);
 
     expect(result).toEqual({ kind: 'no-table' });
-    expect(calls).toHaveLength(1);
+    expect(calls).toHaveLength(2);
     expect(calls[0]?.sql).toContain('"information_schema"."tables"');
-    expect(calls[0]?.params).toEqual(['prisma_contract', 'marker']);
+    expect(calls[0]?.params).toEqual(['prisma', 'signatures']);
+    expect(calls[1]?.sql).toContain('"information_schema"."tables"');
+    expect(calls[1]?.params).toEqual(['prisma_contract', 'marker']);
+  });
+
+  it('readMarker returns earlier-release when only the release-candidate marker table exists', async () => {
+    let call = 0;
+    const queryable: SqlQueryable = {
+      execute: async () => ({ affectedRows: 0 }),
+      async *query<Row>() {
+        call += 1;
+        const rows = call === 2 ? [{ '1': 1 }] : [];
+        for (const row of rows) {
+          yield row as Row;
+        }
+      },
+    };
+
+    const result = await adapter.profile.readMarker(queryable);
+
+    expect(result).toEqual({ kind: 'earlier-release' });
   });
 
   it('readMarker returns absent when the table exists but holds no row for this space', async () => {
@@ -861,15 +881,11 @@ describe('Postgres adapter', () => {
     expect(sql).toContain('"user"."id" IN ($1, 2)');
   });
 
-  it('readMarker parses a present marker row into a ContractMarkerRecord', async () => {
+  it('readMarker parses a present signature row into a ContractMarkerRecord', async () => {
     const markerRow = {
       core_hash: 'test-core',
       profile_hash: 'test-profile',
-      contract_json: { storage: {}, target: 'postgres' },
-      canonical_version: 1,
-      updated_at: new Date('2026-04-30T00:00:00Z'),
-      app_tag: 'app',
-      meta: {},
+      signed_at: new Date('2026-04-30T00:00:00Z'),
       invariants: '{"inv-1"}',
     };
     let call = 0;
@@ -888,10 +904,12 @@ describe('Postgres adapter', () => {
 
     expect(result.kind).toBe('present');
     if (result.kind !== 'present') return;
-    expect(result.record.storageHash).toBe('test-core');
-    expect(result.record.profileHash).toBe('test-profile');
-    expect(result.record.appTag).toBe('app');
-    expect(result.record.invariants).toEqual(['inv-1']);
+    expect(result.record).toMatchObject({
+      storageHash: 'test-core',
+      profileHash: 'test-profile',
+      updatedAt: new Date('2026-04-30T00:00:00Z'),
+      invariants: ['inv-1'],
+    });
   });
 
   it('parenthesizes composite expressions before appending IS NULL / IS NOT NULL', () => {

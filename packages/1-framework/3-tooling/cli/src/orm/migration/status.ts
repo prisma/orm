@@ -75,6 +75,7 @@ import type { MigrationListEntry } from '../../utils/formatters/migration-list-t
 import { toneDrawing } from '../../utils/formatters/tone-markup';
 import type { GlyphMode } from '../../utils/glyph-mode';
 import {
+  type CliInvocation,
   cliCommand,
   cliInvocation,
   type PrintedPlan,
@@ -245,6 +246,8 @@ export function buildStatusHeadline(args: {
   readonly refName?: string | undefined;
   readonly markerDiverged: boolean;
   readonly markerHash: string | undefined;
+  /** The command line whose `--config` and `--db` the suggested run repeats. */
+  readonly invocation: CliInvocation | undefined;
 }): string {
   if (args.markerDiverged && args.markerHash !== undefined) {
     return `Database marker ${shortDisplayHash(args.markerHash)} is not in the on-disk migration graph`;
@@ -254,7 +257,7 @@ export function buildStatusHeadline(args: {
   }
   const to =
     args.refName === undefined ? shortDisplayHash(args.targetHash) : shellQuoted(args.refName);
-  return `${args.pendingCount} pending — run \`{bin} db migrate --to ${to}\``;
+  return `${args.pendingCount} pending — run \`${cliCommand(args.invocation, 'db migrate', ['--to', to])}\``;
 }
 
 interface SpaceSection {
@@ -413,6 +416,7 @@ export const migrationStatusCommand = defineOrmCommand({
       return notOk(normalizeError(loaded.failure));
     }
     const { aggregate, contractHash, markerLocation, contractRefusal } = loaded.value;
+    const invocation = cliInvocation(ctx, args.flags.db);
     const refs: Refs = aggregate.app.refs;
     findings.push(
       ...unreadableFileDiagnostics(aggregate, migrationsDir, ctx.cwd).map(unreadableFileFinding),
@@ -423,11 +427,14 @@ export const migrationStatusCommand = defineOrmCommand({
     };
     try {
       await readContractEnvelope(contractConfig);
-      if (contractRefusal !== undefined) findings.push(contractUnreadableFinding(contractRefusal));
+      if (contractRefusal !== undefined) {
+        findings.push(contractUnreadableFinding(contractRefusal, invocation));
+      }
     } catch (error) {
       findings.push(
         contractUnreadableFinding(
           contractRefusal ?? (error instanceof Error ? error.message : 'unknown error'),
+          invocation,
         ),
       );
     }
@@ -448,7 +455,6 @@ export const migrationStatusCommand = defineOrmCommand({
     }
 
     const appGraph = aggregate.app.graph();
-    const invocation = cliInvocation(ctx, undefined);
     const refContext = { graph: appGraph, refs, contractHash };
 
     for (const name of [liveTarget ? undefined : to, liveOrigin ? undefined : from]) {
@@ -589,6 +595,7 @@ export const migrationStatusCommand = defineOrmCommand({
                   origin.kind === 'offline' ? origin.hash : origin.marker?.storageHash,
                 ),
             statusPlanEnd(activeRefName, targetHash),
+            cliCommand(invocation, 'db sign'),
           ),
           ['--name', '<name>'],
         );
@@ -604,7 +611,9 @@ export const migrationStatusCommand = defineOrmCommand({
 
       if (markerDiverged) {
         divergedMarker ??= { space: entry.space, markerHash: readMarker.storageHash };
-        findings.push(markerNotInHistoryFinding(entry.space, appPoliciesInForce()?.change));
+        findings.push(
+          markerNotInHistoryFinding(entry.space, appPoliciesInForce()?.change, invocation),
+        );
       }
       if (
         origin !== undefined &&
@@ -677,7 +686,7 @@ export const migrationStatusCommand = defineOrmCommand({
       const held = new Set(appMarker?.invariants ?? []);
       const missing = requiredInvariants.filter((id) => !held.has(id));
       if (missing.length > 0) {
-        findings.push(missingInvariantsFinding({ missing, refName: activeRefName }));
+        findings.push(missingInvariantsFinding({ missing, refName: activeRefName, invocation }));
         if (activeRefHash !== undefined) {
           const unreachable = refuseMissingInvariantPath({
             graph: appGraph,
@@ -725,6 +734,7 @@ export const migrationStatusCommand = defineOrmCommand({
             refName: activeRefName,
             markerDiverged: divergedMarker !== undefined,
             markerHash: divergedMarker?.markerHash,
+            invocation,
           });
 
     const summary =

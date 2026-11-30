@@ -46,7 +46,7 @@ function createSourceProvider(load: () => Promise<unknown>): {
 
 function createMockContract(): Contract {
   return {
-    capabilities: {},
+    requiredCapabilities: {},
     extensions: {},
   } as unknown as Contract;
 }

@@ -26,6 +26,21 @@ describe('dbInitPlanningFailedError', () => {
     });
   });
 
+  it('names the database in the db update it points at when the run was given --db', () => {
+    const error = dbInitPlanningFailedError([refusedWidening], {
+      ...CONTEXT,
+      invocation: { cwd: '/work', configPath: undefined, dbGiven: true },
+    });
+    expect({ fix: error.fix, command: error.nextActions?.[0] }).toEqual({
+      fix: '`db init` applies only additive changes. Run `{bin} db update --db <url>`, which also applies widening and destructive ones once you answer what each operation that would lose data means, with `--delete` or `--rename`.',
+      command: {
+        kind: 'run-command',
+        label: 'Apply the change with db update',
+        command: '{bin} db update --db <url>',
+      },
+    });
+  });
+
   it('keeps the planning failure as it is when no operation class was refused', () => {
     const error = dbInitPlanningFailedError([typeMismatch], CONTEXT);
     expect({ code: error.code, why: error.why }).toEqual({

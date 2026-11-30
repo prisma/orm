@@ -61,7 +61,7 @@ export function createMongoContract(
       }),
     storage: valueObjects === undefined ? baseStorage : withValueObjects(baseStorage, valueObjects),
     extensions: {},
-    capabilities: {},
+    requiredCapabilities: {},
     meta: {},
     roots: {},
     profileHash: 'test' as const,

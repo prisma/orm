@@ -10,7 +10,7 @@ Today the PostgreSQL package writes the refusal as finished prose, with branches
 
 - A database that does not provide what the contract requires is reported as its own kind of failure, carried to the CLI as data, not prose.
 - The framework renders it, the same way for every database; the CLI prints it and prints no `db update` line or other drift advice for it.
-- A capability that neither the target's table nor the client's adapter and driver declare is reported by the client, not dropped.
+- A capability that no known version provides fails signing, as a finding of its own.
 - The contract keeps storing capability keys only. The message never needs the version its author stated.
 
 ## The data
@@ -29,7 +29,7 @@ Missing capabilities, one sentence per highest first version:
 
 > Your contract requires database capabilities first available in PostgreSQL 17 (sql.mergeReturning), but this database runs PostgreSQL 15.4. Either upgrade the database, or remove the capabilities from your contract: state version 15, and take them out of its capabilities list if it lists them.
 
-**Built differently:** capabilities nothing in the table knows are not a signing finding. Signing cannot tell them from capabilities the application's driver provides, because every PostgreSQL control descriptor declares none and the stack that migrates is not the application's. The client's check, which knows its adapter and driver, reports them at compile time and at start.
+**Built differently at first, and corrected:** this slice left capabilities nothing in the table knows out of signing, because before the `db.` and `conn.` prefixes signing could not tell them from the connection's. Once the prefixes existed, signing refuses every `db.` key no known version provides, with its own finding: "Your contract requires unrecognized database capabilities (db.someNewThing). They are not provided by any known PostgreSQL version. Remove them from your contract's required capabilities."
 
 Older than supported, and version not read: keep today's text, rendered from the data.
 

@@ -318,7 +318,7 @@ describe('emptyContract', () => {
     expect(contract.targetFamily).toBe('sql');
     expect(contract.target).toBe('postgres');
     expect(contract.extensions).toEqual({});
-    expect(contract.capabilities).toEqual({});
+    expect(contract.requiredCapabilities).toEqual({});
     const publicNamespace = contract.storage.namespaces['public'] as unknown as Record<
       string,
       unknown

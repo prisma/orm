@@ -6,8 +6,8 @@ import sql from '@internal/family-sql/control';
 import { createControlStack } from '@internal/framework-components/control';
 import {
   postgres18,
-  postgresContractCapabilities,
   postgresDriver,
+  postgresRequiredCapabilities,
 } from '@internal/postgres/config';
 import { normalizeSqlStorage } from '@internal/sql-contract/normal-form';
 import { sqlEmission } from '@internal/sql-contract-emitter';
@@ -27,7 +27,7 @@ async function load(schema: string) {
   const schemaPath = join(mkdtempSync(join(tmpdir(), 'psl-block-comments-')), 'schema.prisma');
   writeFileSync(schemaPath, schema, 'utf-8');
   return prismaContract(schemaPath, {
-    capabilities: postgresContractCapabilities([...postgres18, ...postgresDriver]),
+    requiredCapabilities: postgresRequiredCapabilities([...postgres18, ...postgresDriver]),
     target: postgresPackRef,
     createNamespace: postgresCreateNamespace,
   }).source.load({
