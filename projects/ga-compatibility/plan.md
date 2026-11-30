@@ -48,7 +48,7 @@ As of 2026-11-30. Same system as the GA plan (`planning/plan.md` on branch `plan
 | # | Progress | Project | GA | Session | Status | Next | Waits for next ORM release |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | 2 | ✅ 4/4 | Stored files and records | Must | none (alexvanhalen-55, archived) | Closed out in prisma/orm#31277; gaps filed as TML-4000 to TML-4012 | Upgrade check from `8.0.0-rc.25` on the next release candidate (rollout item 0.1, khan-87) | Yes: the upgrade check needs the next release candidate |
-| 3 | 🔄 2/3 | Reduce exports | Must | gilderoy-93, handed over | Platform packages' paths (prisma/orm#31276) approved, auto-merge on | Trial of published-name imports on one package (step 6 of `projects/reduce-exported-apis/plan.md`) | No |
+| 3 | 🔄 3/5 | Reduce exports | Must | gilderoy-93, handed over | Platform packages' paths merged (prisma/orm#31276) | Trial of published-name imports on one package (step 6 of `projects/reduce-exported-apis/plan.md`) | No |
 | 4 | ✅ 2/2 | API check in CI | Must | none | Both checks are required on `main` | Follow-ups after GA, below | No |
 | 5 | 🔄 2/5 | Additions that break | Must | beethoven-22 (from niamh-86) | Two drafts that conflict with `main`: prisma/orm#31257 is being brought up to date, and #31259 waits for a design answer from Will on clashing extension names | Both to review; then the sets on types that are not exported (rollout item 23), as its own slice | No |
 | 6 | 🔄 7/8 | Versions, levels, dependencies | Must | keithrichards-58, handed over | Everything before the release merged | create-prisma lists the platform packages (TML-3956) | Yes: create-prisma needs a release that contains prisma/orm#31204 |
