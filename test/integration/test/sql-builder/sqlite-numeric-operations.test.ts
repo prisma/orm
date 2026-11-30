@@ -65,7 +65,7 @@ describe('integration: SQLite numeric operations', { timeout: timeouts.databaseO
     await db.runtime().query(
       db.sql.posts
         .update((f, fns) => ({ views: fns.multiply(f.views, 3) }))
-        .where((f, fns) => fns.gt(fns.add(f.views, 0), 8))
+        .where((f, fns) => fns.gt(fns.add(f.views, 2), 10))
         .build(),
     );
     const rows = await db.runtime().query(db.sql.posts.select('id', 'views').orderBy('id').build());
