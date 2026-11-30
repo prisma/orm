@@ -5,7 +5,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "e653f4d04b40008d",
+    "fingerprint": "65d734c2c07ecaa5",
     "reason": "The PostgreSQL schema tree holds the server's version as the number `serverVersionNumber`, read from `server_version_num`, in place of the text `pgVersion` (prisma/orm#31218)."
   },
   {
@@ -14,7 +14,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "e653f4d04b40008d",
+    "fingerprint": "65d734c2c07ecaa5",
     "reason": "The PostgreSQL schema tree holds the server's version as the number `serverVersionNumber`, read from `server_version_num`, in place of the text `pgVersion` (prisma/orm#31218)."
   },
   {
@@ -59,7 +59,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "e653f4d04b40008d",
+    "fingerprint": "65d734c2c07ecaa5",
     "reason": "The PostgreSQL schema tree holds the server's version as the number `serverVersionNumber`, read from `server_version_num`, in place of the text `pgVersion` (prisma/orm#31218)."
   },
   {
@@ -68,7 +68,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "e653f4d04b40008d",
+    "fingerprint": "65d734c2c07ecaa5",
     "reason": "The PostgreSQL schema tree holds the server's version as the number `serverVersionNumber`, read from `server_version_num`, in place of the text `pgVersion` (prisma/orm#31218)."
   },
   {
@@ -185,8 +185,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "6cde5db42f277e17",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
   },
   {
     "path": "./target",
@@ -194,8 +194,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "6cde5db42f277e17",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
   },
   {
     "path": "./target",
@@ -203,8 +203,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "a1922927e0d475ee",
-    "reason": "The PostgreSQL schema tree holds the server's version as the number `serverVersionNumber`, read from `server_version_num`, in place of the text `pgVersion` (prisma/orm#31218)."
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
   },
   {
     "path": "./target",
@@ -212,8 +212,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "cddafed1d12746b7",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
   },
   {
     "path": "./target",
@@ -221,8 +221,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "83b23cea0d014781",
-    "reason": "The PostgreSQL schema tree holds the server's version as the number `serverVersionNumber`, read from `server_version_num`, in place of the text `pgVersion` (prisma/orm#31218)."
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
   },
   {
     "path": "./target",
@@ -230,8 +230,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "cc07a8c710334267",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
   },
   {
     "path": "./target",
@@ -248,8 +248,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "dac14388c6724dac",
-    "reason": "The PostgreSQL schema tree holds the server's version as the number `serverVersionNumber`, read from `server_version_num`, in place of the text `pgVersion` (prisma/orm#31218)."
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
   },
   {
     "path": "./target",
@@ -257,8 +257,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "441e180f1ed9276c",
-    "reason": "The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
   },
   {
     "path": "./target/control",
@@ -383,7 +383,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "6a09f4583b303996",
+    "fingerprint": "c2e2d5c233992161",
     "reason": "Reading a Prisma 7 schema no longer maps the Postgres extension `pg_search` to the ParadeDB pack, which is no longer published; `pg_search` is read as a plain database extension (prisma/orm#31251)."
   },
   {
@@ -392,7 +392,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "6a09f4583b303996",
+    "fingerprint": "c2e2d5c233992161",
     "reason": "Reading a Prisma 7 schema no longer maps the Postgres extension `pg_search` to the ParadeDB pack, which is no longer published; `pg_search` is read as a plain database extension (prisma/orm#31251)."
   },
   {
@@ -402,7 +402,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "Nothing outside its own package imported this path, so it is no longer published; import its names from `@prisma/orm-target-postgres/adapter`."
+    "reason": "Nothing outside its own package imported this path, so it is no longer published, and neither are its names."
   },
   {
     "path": "./adapter/types",
@@ -411,7 +411,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "Nothing outside its own package imported this path, so it is no longer published; import its names from `@prisma/orm-target-postgres/adapter`."
+    "reason": "Nothing outside its own package imported this path, so it is no longer published. `PostgresCodecRegistry` is published at `@prisma/orm-target-postgres/target/codecs`; `PostgresContract` is published at `@prisma/orm-target-postgres/target/types`; its other names are no longer published."
   },
   {
     "path": "./target/aggregates",
@@ -420,7 +420,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "Nothing outside its own package imported this path, so it is no longer published; import its names from `@prisma/orm-target-postgres/target`."
+    "reason": "Nothing outside its own package imported this path, so it is no longer published, and neither are its names."
   },
   {
     "path": "./target/contract-free",
@@ -429,7 +429,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "Nothing outside its own package imported this path, so it is no longer published; import its names from `@prisma/orm-target-postgres/target`."
+    "reason": "Nothing outside its own package imported this path, so it is no longer published, and neither are its names."
   },
   {
     "path": "./target/data-transform",
@@ -438,7 +438,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "Nothing outside its own package imported this path, so it is no longer published; import its names from `@prisma/orm-target-postgres/target`."
+    "reason": "Nothing outside its own package imported this path, so it is no longer published, and neither are its names."
   },
   {
     "path": "./target/ddl",
@@ -447,7 +447,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "Nothing outside its own package imported this path, so it is no longer published; import its names from `@prisma/orm-target-postgres/target`, and `RlsPolicyOperation` from `@prisma/orm-target-postgres/target/types`."
+    "reason": "Nothing outside its own package imported this path, so it is no longer published. `RlsPolicyOperation` is published at `@prisma/orm-target-postgres/target/rls-canonicalize`; its other names are no longer published."
   },
   {
     "path": "./target/default-normalizer",
@@ -456,7 +456,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "Nothing outside its own package imported this path, so it is no longer published; import its names from `@prisma/orm-target-postgres/target`."
+    "reason": "Nothing outside its own package imported this path, so it is no longer published, and neither are its names."
   },
   {
     "path": "./target/diff-database-schema",
@@ -465,7 +465,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "Nothing outside its own package imported this path, so it is no longer published; import its names from `@prisma/orm-target-postgres/target`."
+    "reason": "Nothing outside its own package imported this path, so it is no longer published, and neither are its names."
   },
   {
     "path": "./target/errors",
@@ -474,7 +474,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "Nothing outside its own package imported this path, so it is no longer published; import its names from `@prisma/orm-target-postgres/target`."
+    "reason": "Nothing outside its own package imported this path, so it is no longer published, and neither are its names."
   },
   {
     "path": "./target/issue-planner",
@@ -483,7 +483,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "Nothing outside its own package imported this path, so it is no longer published; import its names from `@prisma/orm-target-postgres/target`."
+    "reason": "Nothing outside its own package imported this path, so it is no longer published, and neither are its names."
   },
   {
     "path": "./target/marker-lock",
@@ -492,7 +492,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "Nothing outside its own package imported this path, so it is no longer published; import its names from `@prisma/orm-target-postgres/target`."
+    "reason": "Nothing outside its own package imported this path, so it is no longer published, and neither are its names."
   },
   {
     "path": "./target/native-type-normalizer",
@@ -501,7 +501,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "Nothing outside its own package imported this path, so it is no longer published; import its names from `@prisma/orm-target-postgres/target`."
+    "reason": "Nothing outside its own package imported this path, so it is no longer published, and neither are its names."
   },
   {
     "path": "./target/op-factory-call",
@@ -510,7 +510,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "Nothing outside its own package imported this path, so it is no longer published; import its names from `@prisma/orm-target-postgres/target`."
+    "reason": "Nothing outside its own package imported this path, so it is no longer published, and neither are its names."
   },
   {
     "path": "./target/planner",
@@ -519,7 +519,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "Nothing outside its own package imported this path, so it is no longer published; import its names from `@prisma/orm-target-postgres/target`."
+    "reason": "Nothing outside its own package imported this path, so it is no longer published, and neither are its names."
   },
   {
     "path": "./target/planner-ddl-builders",
@@ -528,7 +528,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "Nothing outside its own package imported this path, so it is no longer published; import its names from `@prisma/orm-target-postgres/target`."
+    "reason": "Nothing outside its own package imported this path, so it is no longer published, and neither are its names."
   },
   {
     "path": "./target/planner-identity-values",
@@ -537,7 +537,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "Nothing outside its own package imported this path, so it is no longer published; import its names from `@prisma/orm-target-postgres/target`."
+    "reason": "Nothing outside its own package imported this path, so it is no longer published, and neither are its names."
   },
   {
     "path": "./target/planner-produced-postgres-migration",
@@ -546,7 +546,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "Nothing outside its own package imported this path, so it is no longer published; import its names from `@prisma/orm-target-postgres/target`."
+    "reason": "Nothing outside its own package imported this path, so it is no longer published, and neither are its names."
   },
   {
     "path": "./target/planner-schema-lookup",
@@ -555,7 +555,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "Nothing outside its own package imported this path, so it is no longer published; import its names from `@prisma/orm-target-postgres/target`."
+    "reason": "Nothing outside its own package imported this path, so it is no longer published, and neither are its names."
   },
   {
     "path": "./target/planner-sql-checks",
@@ -564,7 +564,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "Nothing outside its own package imported this path, so it is no longer published; import its names from `@prisma/orm-target-postgres/target`."
+    "reason": "Nothing outside its own package imported this path, so it is no longer published, and neither are its names."
   },
   {
     "path": "./target/render-ops",
@@ -573,7 +573,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "Nothing outside its own package imported this path, so it is no longer published; import its names from `@prisma/orm-target-postgres/target`."
+    "reason": "Nothing outside its own package imported this path, so it is no longer published, and neither are its names."
   },
   {
     "path": "./target/render-typescript",
@@ -582,7 +582,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "Nothing outside its own package imported this path, so it is no longer published; import its names from `@prisma/orm-target-postgres/target`."
+    "reason": "Nothing outside its own package imported this path, so it is no longer published, and neither are its names."
   },
   {
     "path": "./target/schema-ir-annotations",
@@ -591,6 +591,2634 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "Nothing outside its own package imported this path, so it is no longer published; import its names from `@prisma/orm-target-postgres/target`."
+    "reason": "Nothing outside its own package imported this path, so it is no longer published, and neither are its names."
+  },
+  {
+    "path": "./adapter",
+    "export": "BinaryExpr",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./adapter",
+    "export": "ColumnRef",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./adapter",
+    "export": "Direction",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./adapter",
+    "export": "ParamRef",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./adapter",
+    "export": "SelectAst",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./adapter",
+    "export": "StorageColumn",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./adapter",
+    "export": "StorageTable",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./adapter",
+    "export": "Expr",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./adapter",
+    "export": "OrderClause",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./adapter",
+    "export": "PostgresAdapterOptions",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./adapter",
+    "export": "PostgresCodecRegistry",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./adapter",
+    "export": "PostgresContract",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./adapter",
+    "export": "PostgresLoweredStatement",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./adapter",
+    "export": "renderLoweredSql",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "AddCheckConstraintCall",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "AddCheckConstraintCall",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "AddCheckConstraintCall",
+    "test": "constructor",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "AddColumnAction",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "AddColumnAction",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "AddColumnAction",
+    "test": "constructor",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "AddColumnCall",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "AddColumnCall",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "AddColumnCall",
+    "test": "constructor",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "AddColumnWithTemporaryDefaultCall",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "AddColumnWithTemporaryDefaultCall",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "AddColumnWithTemporaryDefaultCall",
+    "test": "constructor",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "AddConstraintAction",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "AddConstraintAction",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "AddConstraintAction",
+    "test": "constructor",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "AddForeignKeyCall",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "AddForeignKeyCall",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "AddForeignKeyCall",
+    "test": "constructor",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "AddNativeEnumValueCall",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "AddNativeEnumValueCall",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "AddNativeEnumValueCall",
+    "test": "constructor",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "AddPrimaryKeyCall",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "AddPrimaryKeyCall",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "AddPrimaryKeyCall",
+    "test": "constructor",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "AddRequiredColumnToEmptyTableCall",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "AddRequiredColumnToEmptyTableCall",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "AddRequiredColumnToEmptyTableCall",
+    "test": "constructor",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "AddUniqueCall",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "AddUniqueCall",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "AddUniqueCall",
+    "test": "constructor",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "AlterColumnTypeAction",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "AlterColumnTypeAction",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "AlterColumnTypeAction",
+    "test": "constructor",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "AlterColumnTypeCall",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "AlterColumnTypeCall",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "AlterColumnTypeCall",
+    "test": "constructor",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "AlterTableActionVisitor",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "AnyAlterTableAction",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "AnyPostgresDdlNode",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "CatalogColumnType",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "ColumnDefaultCheckBuilder",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "ColumnExistsCheckBuilder",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "ColumnTypeCheck",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "ConstraintExistsCheckBuilder",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "CreateExtensionCall",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "CreateExtensionCall",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "CreateExtensionCall",
+    "test": "constructor",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "CreateIndexCall",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "CreateIndexCall",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "CreateIndexCall",
+    "test": "constructor",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "CreateIndexElements",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "CreateNativeEnumTypeCall",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "CreateNativeEnumTypeCall",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "CreateNativeEnumTypeCall",
+    "test": "constructor",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "CreatePostgresRlsPolicyCall",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "CreatePostgresRlsPolicyCall",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "CreatePostgresRlsPolicyCall",
+    "test": "constructor",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "CreateSchemaCall",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "CreateSchemaCall",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "CreateSchemaCall",
+    "test": "constructor",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "CreateTableCall",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "CreateTableCall",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "CreateTableCall",
+    "test": "constructor",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "DataTransformCall",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "DataTransformCall",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "DataTransformCall",
+    "test": "constructor",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "DdlIndexElements",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "DeleteRowsCall",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "DeleteRowsCall",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "DeleteRowsCall",
+    "test": "constructor",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "DisableRowLevelSecurityCall",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "DisableRowLevelSecurityCall",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "DisableRowLevelSecurityCall",
+    "test": "constructor",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "DropCheckConstraintCall",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "DropCheckConstraintCall",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "DropCheckConstraintCall",
+    "test": "constructor",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "DropColumnCall",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "DropColumnCall",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "DropColumnCall",
+    "test": "constructor",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "DropConstraintCall",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "DropConstraintCall",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "DropConstraintCall",
+    "test": "constructor",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "DropDefaultAction",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "DropDefaultAction",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "DropDefaultAction",
+    "test": "constructor",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "DropDefaultCall",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "DropDefaultCall",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "DropDefaultCall",
+    "test": "constructor",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "DropExtensionCall",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "DropExtensionCall",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "DropExtensionCall",
+    "test": "constructor",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "DropIndexCall",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "DropIndexCall",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "DropIndexCall",
+    "test": "constructor",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "DropNativeEnumTypeCall",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "DropNativeEnumTypeCall",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "DropNativeEnumTypeCall",
+    "test": "constructor",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "DropNotNullCall",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "DropNotNullCall",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "DropNotNullCall",
+    "test": "constructor",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "DropPostgresRlsPolicyCall",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "DropPostgresRlsPolicyCall",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "DropPostgresRlsPolicyCall",
+    "test": "constructor",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "DropSchemaCall",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "DropSchemaCall",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "DropSchemaCall",
+    "test": "constructor",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "DropTableCall",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "DropTableCall",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "DropTableCall",
+    "test": "constructor",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "EnableRowLevelSecurityCall",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "EnableRowLevelSecurityCall",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "EnableRowLevelSecurityCall",
+    "test": "constructor",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "ExtensionExistsCheckBuilder",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "FillStoredKeyCall",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "FillStoredKeyCall",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "FillStoredKeyCall",
+    "test": "constructor",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "IndexExistsCheckBuilder",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "IntrospectedTypeText",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "MARKER_LOCK_KEY",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "MARKER_LOCK_SQL",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "MIGRATION_MODULE",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "PostgresAlterIndexRename",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "PostgresAlterIndexRename",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "PostgresAlterIndexRename",
+    "test": "constructor",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "PostgresAlterPolicyRename",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "PostgresAlterPolicyRename",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "PostgresAlterPolicyRename",
+    "test": "constructor",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "PostgresAlterSchemaRename",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "PostgresAlterSchemaRename",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "PostgresAlterSchemaRename",
+    "test": "constructor",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "PostgresAlterTable",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "PostgresAlterTable",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "PostgresAlterTable",
+    "test": "constructor",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "PostgresAlterTableSetSchema",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "PostgresAlterTableSetSchema",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "PostgresAlterTableSetSchema",
+    "test": "constructor",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "PostgresCreateIndex",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "PostgresCreateIndex",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "PostgresCreateIndex",
+    "test": "constructor",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "PostgresCreatePolicy",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "PostgresCreatePolicy",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "PostgresCreatePolicy",
+    "test": "constructor",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "PostgresCreateSchema",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "PostgresCreateSchema",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "PostgresCreateSchema",
+    "test": "constructor",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "PostgresCreateTable",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "PostgresCreateTable",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "PostgresCreateTable",
+    "test": "constructor",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "PostgresCreateType",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "PostgresCreateType",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "PostgresCreateType",
+    "test": "constructor",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "PostgresDdlNode",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "PostgresDdlNode",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "PostgresDdlNode",
+    "test": "constructor",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "PostgresDdlNode",
+    "test": "abstract",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "PostgresDdlVisitor",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "PostgresDisableRowLevelSecurity",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "PostgresDisableRowLevelSecurity",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "PostgresDisableRowLevelSecurity",
+    "test": "constructor",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "PostgresDropIndex",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "PostgresDropIndex",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "PostgresDropIndex",
+    "test": "constructor",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "PostgresDropPolicy",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "PostgresDropPolicy",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "PostgresDropPolicy",
+    "test": "constructor",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "PostgresDropSchema",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "PostgresDropSchema",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "PostgresDropSchema",
+    "test": "constructor",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "PostgresDropType",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "PostgresDropType",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "PostgresDropType",
+    "test": "constructor",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "PostgresReportedDefault",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "PostgresTableSource",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "PostgresTableSource",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "PostgresTableSource",
+    "test": "constructor",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "RawSqlCall",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "RawSqlCall",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "RawSqlCall",
+    "test": "constructor",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "RemoveStoredKeyCall",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "RemoveStoredKeyCall",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "RemoveStoredKeyCall",
+    "test": "constructor",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "RemoveStoredValueCall",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "RemoveStoredValueCall",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "RemoveStoredValueCall",
+    "test": "constructor",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "RenameColumnCall",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "RenameColumnCall",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "RenameColumnCall",
+    "test": "constructor",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "RenameConstraintCall",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "RenameConstraintCall",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "RenameConstraintCall",
+    "test": "constructor",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "RenameIndexCall",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "RenameIndexCall",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "RenameIndexCall",
+    "test": "constructor",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "RenamePostgresRlsPolicyCall",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "RenamePostgresRlsPolicyCall",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "RenamePostgresRlsPolicyCall",
+    "test": "constructor",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "RenameSchemaCall",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "RenameSchemaCall",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "RenameSchemaCall",
+    "test": "constructor",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "RenameStoredKeyCall",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "RenameStoredKeyCall",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "RenameStoredKeyCall",
+    "test": "constructor",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "RenameTableCall",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "RenameTableCall",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "RenameTableCall",
+    "test": "constructor",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "ReplaceStoredValueCall",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "ReplaceStoredValueCall",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "ReplaceStoredValueCall",
+    "test": "constructor",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "RlsEnabledCheckBuilder",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "RlsPolicyExistsCheckBuilder",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "SetDefaultCall",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "SetDefaultCall",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "SetDefaultCall",
+    "test": "constructor",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "SetExtensionSchemaCall",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "SetExtensionSchemaCall",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "SetExtensionSchemaCall",
+    "test": "constructor",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "SetNotNullCall",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "SetNotNullCall",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "SetNotNullCall",
+    "test": "constructor",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "SetTableSchemaCall",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "SetTableSchemaCall",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "SetTableSchemaCall",
+    "test": "constructor",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "TableExistsCheckBuilder",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "TablePrimaryKeyCheckBuilder",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "TypeScriptRenderablePostgresMigration",
+    "test": "constructor",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "addColumnAction",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "addConstraintAction",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "alterColumnTypeAction",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "alterTable",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "alterTypeCheck",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "buildBuiltinIdentityValue",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "buildColumnTypeSql",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "buildControlTableBootstrapQueries",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "buildSchemaLookupMap",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "buildSignMarkerBootstrapQueries",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "columnDefaultAst",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "columnDefaultSequenceAst",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "columnExistsAst",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "columnNullabilityAst",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "columnTypeAst",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "constraintExistsAst",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "createSchema",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "createTable",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "dataTransform",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "dropDefaultAction",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "errorPostgresMigrationStackMissing",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "extensionExistsAst",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "extensionInSchemaAst",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "hasForeignKey",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "hasIndex",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "hasUniqueConstraint",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "indexExistsAst",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "int4",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "int8",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "introspectedTypeText",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "jsonb",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "noNullValuesAst",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "pgTable",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "postgresAggregateDescriptors",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "postgresError",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "postgresResolveDefault",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "qualifyTableName",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "readPostgresDefault",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "renderCallsToTypeScript",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "renderOps",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "resolveDdlSchemaForNamespaceStorage",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "rlsEnabledAst",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "rlsPolicyExistsAst",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "sequenceNameAvailableAst",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "stackDataTypes",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "tableExistsAst",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "tableIsEmptyAst",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "tablePrimaryKeyAst",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "text",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "textArray",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "timestamptz",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "timestamptzJsDate",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "toRegclass",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
   }
 ]

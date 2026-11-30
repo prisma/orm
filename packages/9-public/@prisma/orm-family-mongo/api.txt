@@ -1053,7 +1053,7 @@
 ./contract: type MongoTimeSeriesGranularity = 'hours' | 'minutes' | 'seconds'
 ./contract: type MongoToOneRelationFields = { readonly ownsForeignKey: boolean; readonly fields: readonly { readonly name: string; readonly nullable: boolean; }[]; }
 ./contract: type MongoTypeMaps<TCodecTypes extends Record<string, { output: unknown; }>, TFieldOutputTypes extends Record<string, Record<string, unknown>>, TFieldInputTypes extends Record<string, Record<string, unknown>>> = { readonly codecTypes: TCodecTypes; readonly fieldOutputTypes: TFieldOutputTypes; readonly fieldInputTypes: TFieldInputTypes; }
-./contract: type MongoTypeMapsPhantomKey = '__@internal/mongo-core/typeMaps@__'
+./contract: type MongoTypeMapsPhantomKey = '__prismaMongoTypeMaps__'
 ./contract: type MongoUnboundFieldInputTypes<T> = ExtractMongoFieldInputTypes<T> extends Record<typeof UNBOUND_NAMESPACE_ID, infer Inner> ? Inner : never
 ./contract: type MongoUnboundFieldOutputTypes<T> = ExtractMongoFieldOutputTypes<T> extends Record<typeof UNBOUND_NAMESPACE_ID, infer Inner> ? Inner : never
 ./contract: type MongoValidatorValidationAction = 'error' | 'warn'

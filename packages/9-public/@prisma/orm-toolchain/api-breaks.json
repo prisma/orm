@@ -59,7 +59,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "37b64e8f5c6cbd8d",
+    "fingerprint": "bf4259342e839ca2",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
   },
   {
@@ -68,7 +68,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "76b96c064c4ac143",
+    "fingerprint": "0b5081edfc8ff015",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). `db sign` also takes `force`, which signs even when the database's change policy permits only migrations."
   },
   {
@@ -86,7 +86,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "12357e77e6cec0f5",
+    "fingerprint": "231c49d4cfd3f17c",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). A type it uses also changes in prisma/orm#31200: an unreadable-contract integrity violation (`contractUnreadable`) carries `hash`, the head whose snapshot could not be read, and the options of `db update` gain the optional `onUnreadableOrigin`."
   },
   {
@@ -95,7 +95,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "ee7b83ba645df58e",
+    "fingerprint": "a68a614b64648eb8",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
   },
   {
@@ -131,7 +131,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "3973220b59b39d38",
+    "fingerprint": "807ee24e23f4a7ec",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). It also takes the option `whenFileUnreadable`: by default a ref or migration file it cannot read fails the load, and `'report'` keeps the aggregate without it for a command that lists and reports each such file, as `migration list`, `graph`, `status` and `check` do (prisma/orm#31200)."
   },
   {
@@ -140,7 +140,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "ab4dca31809f48e0",
+    "fingerprint": "f23150a8aaedb854",
     "reason": "`migration check` now reads, through the family's contract reader, each snapshot a later command interprets (each one a ref names, the space's head, and each one no migration of the space starts from), and reports each migration and ref it could not read, so a check space carries the family's reader, the space's head and the unreadable migrations and refs, all required (prisma/orm#31200)."
   },
   {
@@ -158,7 +158,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "0ff90a1f7ae10a65",
+    "fingerprint": "b330b9c1476f7182",
     "reason": "It takes one options object, in which the family's contract reader is required, so a caller cannot get a check that leaves the snapshots unread by leaving out an argument; each check space it returns also carries the space's head and the refs it could not read (prisma/orm#31200)."
   },
   {
@@ -176,7 +176,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "adaa2730561b639e",
+    "fingerprint": "2ad2476117e1c26d",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
   },
   {
@@ -185,7 +185,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "46903c9e6e7f621e",
+    "fingerprint": "c47b439f344676b5",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). `db sign` also takes `force`, which signs even when the database's change policy permits only migrations, and its success result gains `changePolicy`, the change policy the database records."
   },
   {
@@ -194,7 +194,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "17617d60cf5d6786",
+    "fingerprint": "e7c8b6418043b157",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). A type it uses also changes in prisma/orm#31200: an unreadable-contract integrity violation (`contractUnreadable`) carries `hash`, the head whose snapshot could not be read, and the options of `db update` gain the optional `onUnreadableOrigin`."
   },
   {
@@ -203,7 +203,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "316ea03f7209ac56",
+    "fingerprint": "23f258a8213405a6",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
   },
   {
@@ -212,7 +212,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "bf65620f9d2ad7fe",
+    "fingerprint": "ebbe43eabfeac479",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). A type it uses also changes in prisma/orm#31200: an unreadable-contract integrity violation (`contractUnreadable`) carries `hash`, the head whose snapshot could not be read, and the options of `db update` gain the optional `onUnreadableOrigin`. Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332)."
   },
   {
@@ -266,7 +266,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "29b443ff497ea13f",
+    "fingerprint": "35b042415c9d4c5e",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). A type it uses also changes in prisma/orm#31200: an unreadable-contract integrity violation (`contractUnreadable`) carries `hash`, the head whose snapshot could not be read, and the options of `db update` gain the optional `onUnreadableOrigin`."
   },
   {
@@ -293,7 +293,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "134f755e41cb425d",
+    "fingerprint": "503a8f41b381a0a5",
     "reason": "`migration check` now reads, through the family's contract reader, each snapshot a later command interprets (each one a ref names, the space's head, and each one no migration of the space starts from), and reports each migration and ref it could not read, so a check space carries the family's reader, the space's head and the unreadable migrations and refs, all required (prisma/orm#31200)."
   },
   {
@@ -455,7 +455,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "64c12c2607bcf4c6",
+    "fingerprint": "afcba89267951baa",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). A type it uses also changes in prisma/orm#31200: an unreadable-contract integrity violation (`contractUnreadable`) carries `hash`, the head whose snapshot could not be read, and the options of `db update` gain the optional `onUnreadableOrigin`."
   },
   {
@@ -482,7 +482,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "c9f9cd933c9732c1",
+    "fingerprint": "e2ab2dbc70cc5288",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). A type it uses also changes in prisma/orm#31200: an unreadable-contract integrity violation (`contractUnreadable`) carries `hash`, the head whose snapshot could not be read, and the options of `db update` gain the optional `onUnreadableOrigin`."
   },
   {
@@ -518,7 +518,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "a37184fe87edb8cc",
+    "fingerprint": "1ab2e20ea1551cf1",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
   },
   {
@@ -536,8 +536,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "fd32c9330d1535da",
-    "reason": "Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332)."
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
   },
   {
     "path": "./migration-tools",
@@ -545,7 +545,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "bbc42633fc7d7e54",
+    "fingerprint": "988c21e2aebe42a2",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). A type it uses also changes in prisma/orm#31200: an unreadable-contract integrity violation (`contractUnreadable`) carries `hash`, the head whose snapshot could not be read, and the options of `db update` gain the optional `onUnreadableOrigin`."
   },
   {
@@ -554,7 +554,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "93ac2f240d629ab8",
+    "fingerprint": "9f304bd679c057e4",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). A type it uses also changes in prisma/orm#31200: an unreadable-contract integrity violation (`contractUnreadable`) carries `hash`, the head whose snapshot could not be read, and the options of `db update` gain the optional `onUnreadableOrigin`."
   },
   {
@@ -563,7 +563,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "64c12c2607bcf4c6",
+    "fingerprint": "afcba89267951baa",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). A type it uses also changes in prisma/orm#31200: an unreadable-contract integrity violation (`contractUnreadable`) carries `hash`, the head whose snapshot could not be read, and the options of `db update` gain the optional `onUnreadableOrigin`."
   },
   {
@@ -581,7 +581,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "c9f9cd933c9732c1",
+    "fingerprint": "e2ab2dbc70cc5288",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). A type it uses also changes in prisma/orm#31200: an unreadable-contract integrity violation (`contractUnreadable`) carries `hash`, the head whose snapshot could not be read, and the options of `db update` gain the optional `onUnreadableOrigin`."
   },
   {
@@ -608,7 +608,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "bbc42633fc7d7e54",
+    "fingerprint": "988c21e2aebe42a2",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). A type it uses also changes in prisma/orm#31200: an unreadable-contract integrity violation (`contractUnreadable`) carries `hash`, the head whose snapshot could not be read, and the options of `db update` gain the optional `onUnreadableOrigin`."
   },
   {
@@ -617,7 +617,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "93ac2f240d629ab8",
+    "fingerprint": "9f304bd679c057e4",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). A type it uses also changes in prisma/orm#31200: an unreadable-contract integrity violation (`contractUnreadable`) carries `hash`, the head whose snapshot could not be read, and the options of `db update` gain the optional `onUnreadableOrigin`."
   },
   {
@@ -671,7 +671,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "a37184fe87edb8cc",
+    "fingerprint": "1ab2e20ea1551cf1",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
   },
   {
@@ -707,7 +707,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "5a13e387ca27cafc",
+    "fingerprint": "6f6a1c28861c26d5",
     "reason": "The `contractUnreadable` integrity violation now carries `hash`, the head whose contract snapshot could not be read, so a refusal and `migration check` can name that snapshot and the command that writes it again (prisma/orm#31200)."
   },
   {
@@ -725,7 +725,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "4a3a0ba2d4032eff",
+    "fingerprint": "12dabacbc4652175",
     "reason": "The `contractUnreadable` integrity violation now carries `hash`, the head whose contract snapshot could not be read, so a refusal and `migration check` can name that snapshot and the command that writes it again (prisma/orm#31200)."
   },
   {
@@ -734,7 +734,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "d4e3096a547a346e",
+    "fingerprint": "1dd4f4d6f9c50927",
     "reason": "The `contractUnreadable` integrity violation now carries `hash`, the head whose contract snapshot could not be read, so a refusal and `migration check` can name that snapshot and the command that writes it again (prisma/orm#31200)."
   },
   {
@@ -743,7 +743,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "6427aa6f95a225e7",
+    "fingerprint": "d3e77f5d318c1177",
     "reason": "The `contractUnreadable` integrity violation now carries `hash`, the head whose contract snapshot could not be read, so a refusal and `migration check` can name that snapshot and the command that writes it again (prisma/orm#31200)."
   },
   {
@@ -752,7 +752,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "7d5b6f35a0da42a6",
+    "fingerprint": "0eade97830db1406",
     "reason": "The `contractUnreadable` integrity violation now carries `hash`, the head whose contract snapshot could not be read, so a refusal and `migration check` can name that snapshot and the command that writes it again (prisma/orm#31200)."
   },
   {
@@ -761,7 +761,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "595698d79b74fe35",
+    "fingerprint": "c9680ab1865a58fa",
     "reason": "The `contractUnreadable` integrity violation now carries `hash`, the head whose contract snapshot could not be read, so a refusal and `migration check` can name that snapshot and the command that writes it again (prisma/orm#31200)."
   },
   {
@@ -770,7 +770,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "d0dd7fba8407a56b",
+    "fingerprint": "59e3e2658ec98b3e",
     "reason": "The `contractUnreadable` integrity violation now carries `hash`, the head whose contract snapshot could not be read, so a refusal and `migration check` can name that snapshot and the command that writes it again (prisma/orm#31200)."
   },
   {
@@ -779,7 +779,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "7d5b6f35a0da42a6",
+    "fingerprint": "0eade97830db1406",
     "reason": "The `contractUnreadable` integrity violation now carries `hash`, the head whose contract snapshot could not be read, so a refusal and `migration check` can name that snapshot and the command that writes it again (prisma/orm#31200)."
   },
   {
@@ -788,7 +788,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "595698d79b74fe35",
+    "fingerprint": "c9680ab1865a58fa",
     "reason": "The `contractUnreadable` integrity violation now carries `hash`, the head whose contract snapshot could not be read, so a refusal and `migration check` can name that snapshot and the command that writes it again (prisma/orm#31200)."
   },
   {
@@ -797,7 +797,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "d0dd7fba8407a56b",
+    "fingerprint": "59e3e2658ec98b3e",
     "reason": "The `contractUnreadable` integrity violation now carries `hash`, the head whose contract snapshot could not be read, so a refusal and `migration check` can name that snapshot and the command that writes it again (prisma/orm#31200)."
   },
   {
@@ -834,7 +834,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "Nothing outside its own package imported this path, so it is no longer published; import its names from `@prisma/orm-toolchain/migration-tools`."
+    "reason": "Nothing outside its own package imported this path, so it is no longer published, and neither are its names."
   },
   {
     "path": "./migration-tools/contract-snapshot-store",
@@ -843,7 +843,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "Nothing outside its own package imported this path, so it is no longer published; import its names from `@prisma/orm-toolchain/migration-tools`."
+    "reason": "Nothing outside its own package imported this path, so it is no longer published, and neither are its names."
   },
   {
     "path": "./migration-tools/errors",
@@ -852,7 +852,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "Nothing outside its own package imported this path, so it is no longer published; import its names from `@prisma/orm-toolchain/migration-tools`."
+    "reason": "Nothing outside its own package imported this path, so it is no longer published, and neither are its names."
   },
   {
     "path": "./migration-tools/graph",
@@ -861,7 +861,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "Nothing outside its own package imported this path, so it is no longer published; import its names from `@prisma/orm-toolchain/migration-tools`."
+    "reason": "Nothing outside its own package imported this path, so it is no longer published, and neither are its names."
   },
   {
     "path": "./migration-tools/metadata",
@@ -870,7 +870,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "Nothing outside its own package imported this path, so it is no longer published; import its names from `@prisma/orm-toolchain/migration-tools`."
+    "reason": "Nothing outside its own package imported this path, so it is no longer published, and neither are its names."
   },
   {
     "path": "./migration-tools/migration-graph",
@@ -879,7 +879,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "Nothing outside its own package imported this path, so it is no longer published; import its names from `@prisma/orm-toolchain/migration-tools`."
+    "reason": "Nothing outside its own package imported this path, so it is no longer published, and neither are its names."
   },
   {
     "path": "./migration-tools/ref-resolution",
@@ -888,6 +888,537 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "Nothing outside its own package imported this path, so it is no longer published; import its names from `@prisma/orm-toolchain/migration-tools`."
+    "reason": "Nothing outside its own package imported this path, so it is no longer published, and neither are its names."
+  },
+  {
+    "path": "./cli-telemetry/sender",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The `prisma orm` commands find the telemetry sender through the toolchain’s own `#cli-telemetry-sender` import, so it needs no published path. It exported no names."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "MigrationMetadata",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "ContractRef",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "ContractRefProvenance",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "ContractSnapshotInput",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "EMPTY_CONTRACT_HASH",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "EMPTY_CONTRACT_REF",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "LIVE_MARKER_REF",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "MigrationEdge",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "MigrationGraph",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "MigrationRef",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "MigrationRefProvenance",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "MigrationToolsError",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "MigrationToolsError",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "MigrationToolsError",
+    "test": "constructor",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "NoInvariantPathExtensionSpace",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "NoInvariantPathStructuralEdge",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "PathDecision",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "RESERVED_CONTRACT_REFS",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "RefResolutionAmbiguous",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "RefResolutionContext",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "RefResolutionError",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "RefResolutionInvalidFormat",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "RefResolutionNotFound",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "RefResolutionWrongGrammar",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "SnapshotContentVerifier",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "WORKING_CONTRACT_REF",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "assertHashIsGraphNode",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "contractSnapshotDir",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "contractSnapshotFiles",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "detectCycles",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "detectOrphans",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "errorContractDeserializationFailed",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "errorContractSnapshotHashMismatch",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "errorContractSnapshotMissing",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "errorDescriptorHeadHashMismatch",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "errorInvalidJson",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "errorInvalidRefFile",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "errorInvalidRefName",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "errorNoInvariantPath",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "errorUnknownInvariant",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "findEdgeByDirName",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "findPath",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "findPathWithDecision",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "findPathWithInvariants",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "hasContractSnapshot",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "historyEndsFrom",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "isGraphNode",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "isInSpaceHistory",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "isLiveMarkerRef",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "isReservedContractRef",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "parseContractRef",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "parseMigrationRef",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "readContractSnapshotJson",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "readContractSnapshotJsonTolerant",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "reconstructGraph",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "singleLineDeclarations",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "snapshotsImportPathFrom",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "writeContractSnapshot",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
   }
 ]

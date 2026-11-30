@@ -3969,29 +3969,20 @@
 ./contract/is-plain-record: function isPlainRecord(value: unknown): value is Readonly<Record<string, unknown>>
 ./contract/stored-format: const CONTRACT_FORMAT: StoredFormat<typeof CONTRACT_FORMAT_VERSIONS_READ>
 ./contract/stored-format: const CONTRACT_FORMAT_VERSIONS_READ: readonly [0, 1]
-./contract/stored-format: const NEWEST_CONTRACT_FORMAT_VERSION: NewestContractFormatVersion
 ./contract/stored-format: function carriesFormatVersion(value: unknown): boolean
-./contract/stored-format: function convertContractDocument(document: unknown, location?: ContractFileLocation): StoredDocument
 ./contract/stored-format: function formatVersionErrorAt(error: StructuredError, path: string): StructuredError
 ./contract/stored-format: function isContractBuiltInMemory(value: unknown): boolean
 ./contract/stored-format: function readStoredDocument<TVersions extends FormatVersionList>(document: unknown, format: StoredFormat<TVersions>, location?: StoredFileLocation): StoredDocumentInNewestVersion<TVersions>
-./contract/stored-format: interface ContractFileLocation extends StoredFileLocation
-./contract/stored-format: interface ContractFileLocation, readonly optional property snapshot?: boolean | undefined
 ./contract/stored-format: interface StoredDocumentInNewestVersion, readonly required property document: StoredDocument
 ./contract/stored-format: interface StoredDocumentInNewestVersion, readonly required property formatVersion: NewestFormatVersion<TVersions>
 ./contract/stored-format: interface StoredDocumentInNewestVersion<TVersions extends FormatVersionList>
-./contract/stored-format: interface StoredFileLocation
-./contract/stored-format: interface StoredFileLocation, readonly optional property bundledIn?: string | undefined
-./contract/stored-format: interface StoredFileLocation, readonly optional property path?: string | undefined
 ./contract/stored-format: interface StoredFormat, readonly required property conversions: Readonly<Record<Exclude<TVersions[number], TVersions[0]>, StoredConversion>> & Readonly<Partial<Record<TVersions[0], never>>>
 ./contract/stored-format: interface StoredFormat, readonly required property kind: StoredFileKind
 ./contract/stored-format: interface StoredFormat, readonly required property versions: TVersions
 ./contract/stored-format: interface StoredFormat<TVersions extends FormatVersionList>
 ./contract/stored-format: type FormatVersionList = readonly [number, ...number[]]
-./contract/stored-format: type NewestContractFormatVersion = NewestFormatVersion<typeof CONTRACT_FORMAT_VERSIONS_READ>
 ./contract/stored-format: type NewestFormatVersion<TVersions extends FormatVersionList> = TVersions extends readonly [...unknown[], infer TNewest extends number] ? TNewest : never
 ./contract/stored-format: type StoredConversion = (document: StoredDocument) => StoredDocument
-./contract/stored-format: type StoredDocument = Readonly<Record<string, unknown>>
 ./contract/stored-format: type StoredFileKind = 'contract' | 'migration' | 'ref'
 ./contract/types: const ContractExecutionSectionSchema: ObjectType<ContractExecutionSection, {}>
 ./contract/types: const ContractFieldTypeSchema: ObjectType<{ kind: "scalar"; codecId: string; typeParams?: Record<string, unknown>; } | { kind: "union"; members: ({ kind: "scalar"; codecId: string; typeParams?: Record<string, unknown>; } | { kind: "valueObject"; plane: "storage"; namespaceId: string; entityKind: "valueObject"; entityName: string; })[]; } | { kind: "valueObject"; plane: "storage"; namespaceId: string; entityKind: "valueObject"; entityName: string; }, {}>
@@ -4180,8 +4171,6 @@
 ./contract: class ContractValidationError, readonly required property code = "CONTRACT.VALIDATION_FAILED"
 ./contract: class ContractValidationError, readonly required property meta: Readonly<Record<string, unknown>> | undefined
 ./contract: class ContractValidationError, readonly required property phase: ContractValidationPhase
-./contract: const CONTRACT_FORMAT: StoredFormat<typeof CONTRACT_FORMAT_VERSIONS_READ>
-./contract: const CONTRACT_FORMAT_VERSIONS_READ: readonly [0, 1]
 ./contract: const ContractExecutionSectionSchema: ObjectType<ContractExecutionSection, {}>
 ./contract: const ContractFieldTypeSchema: ObjectType<{ kind: "scalar"; codecId: string; typeParams?: Record<string, unknown>; } | { kind: "union"; members: ({ kind: "scalar"; codecId: string; typeParams?: Record<string, unknown>; } | { kind: "valueObject"; plane: "storage"; namespaceId: string; entityKind: "valueObject"; entityName: string; })[]; } | { kind: "valueObject"; plane: "storage"; namespaceId: string; entityKind: "valueObject"; entityName: string; }, {}>
 ./contract: const ContractValueObjectFieldSchema: ObjectType<{ nullable: boolean; type: { kind: "scalar"; codecId: string; typeParams?: Record<string, unknown>; } | { kind: "union"; members: ({ kind: "scalar"; codecId: string; typeParams?: Record<string, unknown>; } | { kind: "valueObject"; plane: "storage"; namespaceId: string; entityKind: "valueObject"; entityName: string; })[]; } | { kind: "valueObject"; plane: "storage"; namespaceId: string; entityKind: "valueObject"; entityName: string; }; many?: false | { elementNullable: boolean; }; dict?: true; valueSet?: { plane: "storage"; namespaceId: string; entityKind: "valueSet"; entityName: string; spaceId?: string; }; }, {}>
@@ -4198,7 +4187,6 @@
 ./contract: function buildNamespacedEnums<TContract extends Contract>(domain: TContract['domain'], codecFor: EnumMemberCodecFor): NamespacedEnums<TContract>
 ./contract: function canonicalizeContract(contract: Contract, options: CanonicalizeContractOptions): string
 ./contract: function canonicalizeContractToObject(contract: Contract, options: CanonicalizeContractOptions): Record<string, unknown>
-./contract: function carriesFormatVersion(value: unknown): boolean
 ./contract: function compareByNameProperty(a: unknown, b: unknown): number
 ./contract: function compareCodeUnits(a: string, b: string): number
 ./contract: function computeExecutionHash(args: { execution: Record<string, unknown>; }): ExecutionHashBase<string>
@@ -4212,16 +4200,13 @@
 ./contract: function domainModelsAtDefaultNamespace(domain: ApplicationDomain): Record<string, ContractModelBase>
 ./contract: function effectiveControlPolicy(nodeControl: ControlPolicy | undefined, defaultControlPolicy: ControlPolicy | undefined): ControlPolicy
 ./contract: function executionHash<const T extends string>(value: T): ExecutionHashBase<T>
-./contract: function formatVersionErrorAt(error: StructuredError, path: string): StructuredError
 ./contract: function governingControlPolicy(subject: undefined | { readonly explicitNodeControlPolicy?: ControlPolicy | undefined; }, defaultControlPolicy: ControlPolicy | undefined): ControlPolicy
 ./contract: function isColumnDefault(value: unknown): value is ColumnDefault
 ./contract: function isColumnDefaultLiteralInputValue(value: unknown): value is ColumnDefaultLiteralInputValue
-./contract: function isContractBuiltInMemory(value: unknown): boolean
 ./contract: function isExecutionMutationDefaultValue(value: unknown): value is ExecutionMutationDefaultValue
 ./contract: function isFormatVersionError(error: unknown): error is StructuredError
 ./contract: function isPlainRecord(value: unknown): value is Readonly<Record<string, unknown>>
 ./contract: function profileHash<const T extends string>(value: T): ProfileHashBase<T>
-./contract: function readStoredDocument<TVersions extends FormatVersionList>(document: unknown, format: StoredFormat<TVersions>, location?: StoredFileLocation): StoredDocumentInNewestVersion<TVersions>
 ./contract: function removedDomainKeyProblems(contract: unknown): readonly string[]
 ./contract: function resolveDomainModel(domain: ApplicationDomain, modelName: string): ResolvedDomainModel | undefined
 ./contract: function soleDomainNamespaceId(domain: { readonly namespaces: Readonly<Record<string, unknown>>; }): string
@@ -4367,16 +4352,9 @@
 ./contract: interface StorageNamespace
 ./contract: interface StorageNamespace, readonly required property entries: Readonly<Record<string, StorageEntitySlot>>
 ./contract: interface StorageNamespace, readonly required property id: string
-./contract: interface StoredDocumentInNewestVersion, readonly required property document: StoredDocument
-./contract: interface StoredDocumentInNewestVersion, readonly required property formatVersion: NewestFormatVersion<TVersions>
-./contract: interface StoredDocumentInNewestVersion<TVersions extends FormatVersionList>
 ./contract: interface StoredFileLocation
 ./contract: interface StoredFileLocation, readonly optional property bundledIn?: string | undefined
 ./contract: interface StoredFileLocation, readonly optional property path?: string | undefined
-./contract: interface StoredFormat, readonly required property conversions: Readonly<Record<Exclude<TVersions[number], TVersions[0]>, StoredConversion>> & Readonly<Partial<Record<TVersions[0], never>>>
-./contract: interface StoredFormat, readonly required property kind: StoredFileKind
-./contract: interface StoredFormat, readonly required property versions: TVersions
-./contract: interface StoredFormat<TVersions extends FormatVersionList>
 ./contract: interface ValueObjectReference extends EntityCoordinate<'storage', 'valueObject'>
 ./contract: interface ValueObjectReference, readonly required property kind: 'valueObject'
 ./contract: interface ValueSetRef extends EntityCoordinate<'domain' | 'storage', 'enum' | 'valueSet'>
@@ -4420,7 +4398,6 @@
 ./contract: type ExecutionSection<THash extends string = string> = { readonly executionHash: ExecutionHashBase<THash>; readonly mutations: { readonly defaults: ReadonlyArray<ExecutionMutationDefault>; }; }
 ./contract: type Expr = { readonly kind: 'eq'; readonly path: ReadonlyArray<string>; readonly value: unknown; } | { readonly kind: 'exists'; readonly path: ReadonlyArray<string>; }
 ./contract: type FieldTypesFromDomain<DomainNamespaces, CodecTypes, ParameterizedOutputs extends ParameterizedOutputTypesFunction, Overrides, Side extends ValueTypeSide, StorageNamespaces> = { readonly [Ns in keyof DomainNamespaces]: NamespaceFieldTypes<Lookup<DomainNamespaces[Ns], 'models'>, Lookup<Overrides, Ns>, ContractParts<StorageNamespaces, Overrides>, CodecTypes, ParameterizedOutputs, Side>; }
-./contract: type FormatVersionList = readonly [number, ...number[]]
 ./contract: type GeneratedValueSpec = { readonly id: string; readonly params?: Record<string, unknown>; }
 ./contract: type JsonPrimitive = boolean | null | number | string
 ./contract: type JsonValue = JsonPrimitive | readonly JsonValue[] | { readonly [key: string]: JsonValue; }
@@ -4429,7 +4406,6 @@
 ./contract: type NamespaceId = string & { readonly __brand: 'NamespaceId'; }
 ./contract: type NamespacedEnums<TContract extends Contract> = { readonly [Ns in keyof TContract['domain']['namespaces']]: NamespaceEnumAccessors<TContract, Ns>; }
 ./contract: type NewestContractFormatVersion = NewestFormatVersion<typeof CONTRACT_FORMAT_VERSIONS_READ>
-./contract: type NewestFormatVersion<TVersions extends FormatVersionList> = TVersions extends readonly [...unknown[], infer TNewest extends number] ? TNewest : never
 ./contract: type NormalizeStorage = (storage: unknown) => unknown
 ./contract: type ParameterizedOutputType<TypeFunctions extends ParameterizedOutputTypesFunction, CodecId, TypeParams extends Record<string, unknown>, Plain> = [RefinedOutputType<TypeFunctions, CodecId, TypeParams>] extends [never] ? Plain : RefinedOutputType<TypeFunctions, CodecId, TypeParams>
 ./contract: type ProfileHashBase<THash extends string> = THash & Brand<'ProfileHash'>
@@ -4439,9 +4415,7 @@
 ./contract: type StorageEntitySlot = Readonly<Record<string, unknown>>
 ./contract: type StorageHashBase<THash extends string> = THash & Brand<'StorageHash'>
 ./contract: type StorageSortPathSegment = '*' | string
-./contract: type StoredConversion = (document: StoredDocument) => StoredDocument
 ./contract: type StoredDocument = Readonly<Record<string, unknown>>
-./contract: type StoredFileKind = 'contract' | 'migration' | 'ref'
 ./contract: type StoredValueType<Item, CodecId, TypeParams, Override, CodecTypes, ParameterizedOutputs extends ParameterizedOutputTypesFunction, Side extends ValueTypeSide> = Item extends { readonly many?: infer Many; readonly dict?: infer Dictionary; } ? ScalarValueType<CodecId, TypeParams, Override, NullableFlag<Item>, Many, Dictionary, CodecTypes, ParameterizedOutputs, Side> : never
 ./contract: type UnionFieldType = { readonly kind: 'union'; readonly members: ReadonlyArray<ScalarFieldType | ValueObjectReference>; }
 ./contract: type ValueObjectTypesFromStorage<StorageNamespaces, CodecTypes, ParameterizedOutputs extends ParameterizedOutputTypesFunction, Overrides, Side extends ValueTypeSide> = { readonly [Ns in keyof StorageNamespaces]: { readonly [V in keyof Lookup<Lookup<StorageNamespaces[Ns], 'entries'>, 'valueObject'>]: ValueObjectType<Ns, V, ContractParts<StorageNamespaces, Overrides>, CodecTypes, ParameterizedOutputs, Side>; }; }
