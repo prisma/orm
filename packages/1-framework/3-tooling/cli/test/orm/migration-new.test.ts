@@ -295,6 +295,30 @@ describe('migration new', () => {
     expect(await scaffoldedDirs(project)).toEqual([]);
   });
 
+  it('repeats --config in the commands it advises for a db ref on an empty graph', async () => {
+    const project = await createOfflineProject({ storageHash: HASH_TO });
+    await seedDbRef({ appMigrationsDir: project.appMigrationsDir, storageHash: HASH_FROM });
+
+    const run = await harness(project).run(
+      ['migration', 'new', '--json', '--config', 'prisma.config.ts'],
+      { cwd: project.dir },
+    );
+
+    const terminal = run.json.at(-1);
+    const envelope =
+      terminal !== undefined && terminal.kind === 'result' ? terminal.envelope : undefined;
+
+    expect(envelope).toMatchObject({
+      nextActions: [
+        {
+          kind: 'user-choice',
+          label:
+            'Run `prisma-test migration plan --config prisma.config.ts` first: on an empty graph it writes the baseline migration for the db ref, and a delta to the emitted contract when the contract changed. Then run `migration new` with `--from` the contract the new migration starts at, which `prisma-test migration list --config prisma.config.ts` shows: without it, `migration new` starts from the db ref, where a contract that did not change leaves nothing to scaffold.',
+        },
+      ],
+    });
+  });
+
   it('refuses a db ref that is not a graph node', async () => {
     const project = await createOfflineProject({ storageHash: HASH_TO });
     await seedMigrationPackage({
