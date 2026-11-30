@@ -22,7 +22,7 @@ PPg accepts only a deterministic migration bundle artifact, optionally signed, a
 - **Shadow apply**
   Apply the migration path in an isolated branch database with pre and post checks, then tear down
 
-Parity with local tools is guaranteed via shared schemas, hashing, capability discovery, and stable error envelopes
+Parity with local tools is guaranteed via shared schemas, hashing, and stable error envelopes
 
 ## Inputs: Bundle format and signature
 
@@ -149,7 +149,7 @@ ACCEPTED → QUEUED → PROVISIONING (shadow only) → EXECUTING → COMPLETED |
 - **Errors**
   Same error envelope and codes per ADR 027
 - **Capabilities**
-  Same adapter capability discovery per ADR 031 and ADR 065
+  The same check of the database's version against the contract's `db.` capabilities as `prisma db sign`, per [ADR 335](ADR%20335%20-%20A%20contract%20lists%20the%20capabilities%20it%20requires.md)
 - **Hashing**
   Same contract hashing and lane-agnostic Plan hashing per ADR 004 and ADR 013
 - **Determinism**
@@ -243,7 +243,7 @@ ACCEPTED → QUEUED → PROVISIONING (shadow only) → EXECUTING → COMPLETED |
 - ADR 022 — Lint rule taxonomy & configuration model
 - ADR 023 — Budget evaluation & EXPLAIN policy
 - ADR 027 — Error envelope & stable codes
-- ADR 031 — Adapter capability discovery
+- ADR 335 — A contract lists the capabilities it requires
 - ADR 013 — Lane-agnostic Plan identity and hashing
 - ADR 039 — Migration graph path resolution & integrity
 - ADR 024 — Telemetry schema & privacy

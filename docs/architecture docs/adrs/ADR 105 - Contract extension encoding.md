@@ -10,7 +10,6 @@ This encoding must be safe to parse without executing code, round-trip from both
 
 - Without a standardized encoding, extension data becomes ad-hoc meta blobs that are hard for tools and agents to analyze
 - Extensions sometimes need to both decorate core nodes (columns, indexes) and introduce new constructs (e.g., operator class), with clear references between them
-- Capability gating must be visible in the contract so downstream components can refuse unsupported features deterministically
 - Canonicalization must keep hashes stable while allowing extension growth and versioning
 
 ## Decision
@@ -19,7 +18,7 @@ Define a canonical extension section in the contract under `extensions.<namespac
 - **Decorations** that attach structured metadata to core nodes via stable references
 - **Constructs** that introduce extension-owned entities referenced from decorations or used by adapters during lowering
 
-All references use a common, structured addressing scheme, not free-form strings. Capability claims are encoded explicitly and are validated during connect-time negotiation per ADR 065. No code is embedded in the contract and all content is JSON-schema validated by the emitter.
+All references use a common, structured addressing scheme, not free-form strings. No code is embedded in the contract and all content is JSON-schema validated by the emitter.
 
 ## Details
 
@@ -31,11 +30,10 @@ All references use a common, structured addressing scheme, not free-form strings
   "coreHash": "…",
   "profileHash": "…",
   "tables": { /* core storage */ },
-  "capabilities": { /* adapter and pack surfaced features */ },
+  "requiredCapabilities": { "db": { /* … */ }, "conn": { /* … */ } },
   "extensions": {
     "<ns>": {
       "version": "x.y.z",
-      "capabilities": { /* pack specific claims */ },
       "decorations": { /* attachments to core nodes */ },
       "constructs": { /* pack owned entities */ }
     }
@@ -46,7 +44,6 @@ All references use a common, structured addressing scheme, not free-form strings
 ### Reserved keys under extensions.<ns>
 
 - **`version`**: semver string pinned by the `extensions { ns = "x.y.z" }` block in PSL or the TS builder
-- **`capabilities`**: feature flags the pack asserts are in use by this contract
 - **`decorations`**: structured attachments to core nodes
 - **`constructs`**: extension entities that can be referenced by decorations or the adapter
 
@@ -124,17 +121,9 @@ Constructs are extension-owned entities referenced by name within the namespace.
 - Constructs are referenced by name within the same namespace, never by global identifiers
 - Adapters and lanes may consult constructs to drive lowering or result decoding per ADR 030
 
-### Capability claims
+### Capabilities
 
-Packs must declare features consumed by the contract explicitly. These are merged into `contract.capabilities.<ns>`:
-
-```json
-"capabilities": {
-  "pgvector": { "ivfflat": true, "hnsw": false }
-}
-```
-
-During connect, adapter negotiation per ADR 065 ensures the target profile satisfies all true claims or connection fails with `CAPABILITY_UNSUPPORTED`.
+A pack declares no capabilities, and nothing under `extensions.<ns>` enters the contract's `requiredCapabilities` ([ADR 335](ADR%20335%20-%20A%20contract%20lists%20the%20capabilities%20it%20requires.md)).
 
 ### Canonicalization rules
 
@@ -156,7 +145,6 @@ New error codes (map to `RuntimeError` per ADR 027 and ADR 068):
 - `EMIT_EXT_DUP_REF` when the same ref appears twice in a decoration array
 - `EMIT_EXT_CONSTRUCT_DUP_NAME` duplicate construct name within a namespace
 - `EMIT_EXT_SCHEMA_VIOLATION` payload fails schema
-- `EMIT_EXT_CAPABILITY_CONFLICT` pack claims contradict adapter profile
 
 ### Backward and forward compatibility
 
@@ -172,7 +160,6 @@ New error codes (map to `RuntimeError` per ADR 027 and ADR 068):
 "extensions": {
   "pgvector": {
     "version": "1.2.0",
-    "capabilities": { "ivfflat": true },
     "decorations": {
       "columns": [
         {
@@ -220,12 +207,10 @@ New error codes (map to `RuntimeError` per ADR 027 and ADR 068):
 ### Positive
 - Clear, analyzable, and deterministic extension encoding that tools and agents can rely on
 - Separation of decorations vs constructs makes ownership and responsibilities explicit
-- Capability claims surface contract requirements early and prevent misconfiguration at connect time
 
 ### Negative
 - Slight verbosity in JSON for complex packs
 - Packs must maintain JSON Schemas and validation logic for their attributes
-- Requires coordination between pack schemas and adapter capability surfaces
 
 ## Open questions
 
@@ -235,10 +220,9 @@ New error codes (map to `RuntimeError` per ADR 027 and ADR 068):
 
 ## Test strategy
 
-- Golden contract snapshots for representative packs covering decorations, constructs, and capabilities
+- Golden contract snapshots for representative packs covering decorations and constructs
 - Negative tests for reference resolution and schema violations
 - Canonicalization tests ensuring stable hash across authoring modes
-- Connect-time negotiation tests that fail when capabilities are missing per ADR 065
 
 ## References
 
@@ -246,6 +230,5 @@ New error codes (map to `RuntimeError` per ADR 027 and ADR 068):
 - ADR 016 — Adapter SPI for lowering relational AST
 - ADR 030 — Result decoding & codecs registry
 - ADR 041 — Custom operation loading via local packages + preflight bundles
-- ADR 065 — Adapter capability schema & negotiation v1
 - ADR 104 — PSL extension namespacing & syntax
 - Doc 11 — Extensions & Packs

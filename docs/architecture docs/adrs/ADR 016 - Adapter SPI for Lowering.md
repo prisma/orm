@@ -7,7 +7,7 @@ The SQL DSL and optional ORM produce a dialect-agnostic relational AST. Relation
 ## Decision
 
 Introduce an Adapter SPI responsible for lowering the relational AST into concrete SQL and params for a target:
-- Capabilities are explicit feature flags negotiated at runtime (e.g., lateral, jsonAgg)
+- Capabilities are explicit flags a contract requires (e.g., `db.lateral`, `db.jsonAgg`); the query builders read the contract's list to decide which methods exist and which strategy to use, and the adapter renders the tree it is given
 - Adapters must provide deterministic output given the same inputs and adapter version
 - Golden SQL tests are mandatory for adapter changes to guarantee stability
 
@@ -29,22 +29,10 @@ Introduce an Adapter SPI responsible for lowering the relational AST into concre
 ## SPI shape
 
 ```typescript
-export type Capability =
-  | 'lateral'
-  | 'jsonAgg'
-  | 'arrayAgg'
-  | 'jsonBuildObject'
-  | 'onConflict'
-  | 'returning'
-  | 'cte'
-  | 'window'
-  | 'ilike'
-  | 'distinctOn'
-
 export interface AdapterProfile {
   target: 'postgres' | 'mysql' | 'sqlite'
   version: string
-  capabilities: Record<Capability, boolean>
+  capabilities: Record<string, unknown> // what the adapter provides; empty on PostgreSQL
   lower(query: QueryAST, ctx: LoweringContext): LoweringResult
   explain?(sql: string, params: unknown[], ctx: ExplainContext): Promise<ExplainResult>
 }
@@ -66,10 +54,10 @@ export interface LoweringResult {
 ```
 
 ## Capability flags
-- Capabilities are boolean feature switches describing what the adapter can guarantee (examples: `lateral`, `jsonAgg`, `arrayAgg`, `jsonBuildObject`, `onConflict`, `returning`, `cte`, `distinctOn`)
-- Optional typing refinements may be advertised, e.g., `jsonAggCoalescesEmpty` when adapters guarantee `COALESCE(json_agg(...), '[]')`
+- Capabilities are yes-or-no facts a contract requires, such as `db.lateral`, `db.jsonAgg`, `db.returning` and `db.distinctOn` ([ADR 335](ADR%20335%20-%20A%20contract%20lists%20the%20capabilities%20it%20requires.md)). The query builders read them from `contract.requiredCapabilities`; the PostgreSQL adapter reads only the lock capabilities, to refuse a lock the contract does not require
+- The client checks the contract's `conn.` capabilities against the adapter's `capabilities` and the driver's
 - Lanes and higher layers must branch on capabilities rather than probing the dialect at runtime
-- Missing capabilities should produce compile-time diagnostics with remediation guidance
+- A feature that needs a capability the contract does not require is refused, as a type error where the types can see it, otherwise with `ORM.CAPABILITY_MISSING`
 
 ## Deterministic lowering requirements
 
@@ -84,15 +72,14 @@ Adapters must:
 ### Relationship traversal lowering
 
 Adapters must lower:
-- `nestArray` to a single-statement correlated subquery that aggregates typed child rows (e.g., `json_agg(json_build_object(...))` in Postgres), optionally coalesced to `[]` when capability allows; M:N is expressed by joining a junction inside the subquery
+- `nestArray` to a single-statement correlated subquery that aggregates typed child rows (e.g., `json_agg(json_build_object(...))` in Postgres); M:N is expressed by joining a junction inside the subquery
 - `joinFlat` to a single `LEFT JOIN` or `INNER JOIN` depending on `required`, projecting aliased child columns deterministically
 
-When capabilities are missing and no safe, single-statement equivalent exists, adapters return a structured error.
+When the contract does not require a capability a traversal needs, the query client loads it another way, such as one query per relation, or refuses the feature with `ORM.CAPABILITY_MISSING`.
 
 ## Stability guarantees
-- Given (adapter.version, capabilities, coreHash, AST), the output (sql, params) is stable
-- Any change to emitted SQL formatting that affects sqlFingerprint is considered a breaking change unless guarded behind an explicit adapter version bump
-- Minor adapter updates may add capabilities or diagnostics but must not change SQL for existing constructs
+- Given (adapter version, the contract's required capabilities, storage hash, AST), the output (sql, params) is stable
+- A change to emitted SQL follows the versioning policy below: one that changes what a query does or returns is breaking, while the SQL text alone may change in any release. For example, quoting a lower-case identifier that was not quoted before, or renaming an internal alias, changes the text and the `sqlFingerprint`, but not the result, so it may ship in a minor release
 
 ## Golden SQL testing obligations
 - Each adapter ships a corpus of golden tests mapping representative ASTs to expected SQL and params
@@ -112,8 +99,8 @@ When capabilities are missing and no safe, single-statement equivalent exists, a
 
 ## Interaction with ORM
 - ORM produces higher-level nodes that the adapter profile lowers into relational nodes or directly into SQL fragments as needed
-- The one call → one statement rule from ADR 015 must be preserved
-- If ORM features require capabilities the adapter lacks, compilation must fail with actionable diagnostics
+- The one Plan → one statement rule from ADR 015 binds the lanes and this lowering; the ORM client of [ADR 164](ADR%20164%20-%20Repository%20Layer.md) may run several statements for one call, choosing by the contract's capabilities
+- If an ORM feature needs a capability the contract does not require, it is refused as a type error or with `ORM.CAPABILITY_MISSING`, or the ORM client picks another strategy, such as loading includes with one query per relation
 
 ## Interaction with runtime and plans
 - Lowering returns (sql, params) and optional refs and projection to fill Plan.meta
@@ -123,7 +110,7 @@ When capabilities are missing and no safe, single-statement equivalent exists, a
 ## Versioning policy
 - An adapter is published inside its target package and has that package's version ([ADR 330](ADR%20330%20-%20A%20maturity%20level%20is%20written%20in%20a%20package's%20version%20and%20an%20API's%20name.md))
 - A change to the SQL an adapter produces that changes what a user's query does or returns is a breaking change. In a GA package it waits for the next major version, or it ships as a new API beside the old behaviour. The text of the SQL itself is a detail that may change in any release
-- A new capability may ship in any release, as long as it does not change what existing queries do or return
+- A new capability ships in a minor release only with a new database version's list; existing lists do not change within a major version ([ADR 335](ADR%20335%20-%20A%20contract%20lists%20the%20capabilities%20it%20requires.md))
 - A bug fix may change SQL. There is no feature flag to put such a fix behind
 
 ## Testing strategy
@@ -135,7 +122,7 @@ When capabilities are missing and no safe, single-statement equivalent exists, a
 ## Tooling and dev ergonomics
 - Provide a CLI to regenerate and compare golden outputs for a set of AST fixtures
 - Offer a diff viewer that highlights semantic vs cosmetic changes to help reviewers
-- Surface adapter capability matrix in docs and runtime diagnostics
+- Surface each database version's capability list in docs and runtime diagnostics
 
 ## Alternatives considered
 
@@ -157,9 +144,7 @@ When capabilities are missing and no safe, single-statement equivalent exists, a
 - Some constructs will remain target-specific and unavailable in a uniform way
 
 ## Open questions
-- Minimum capability set for an adapter to be considered GA
 - Whether to standardize a tiny shared formatting style to reduce golden drift across adapters
-- How to expose adapter capability negotiation to agents in a compact way
 
 ## Decision record
 Adopt an Adapter SPI that owns deterministic lowering from relational AST to SQL and params. Capabilities are explicit, tested, and used for branching by higher layers. Golden SQL tests and versioning policy guard stability for users and agents.

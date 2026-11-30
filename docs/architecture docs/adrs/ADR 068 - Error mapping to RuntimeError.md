@@ -18,8 +18,8 @@ Introduce a deterministic translation layer that maps source-specific failures (
 ### Sources to normalize
 - **DB vendor errors**: SQLSTATE for Postgres, error numbers for MySQL, SQLite result codes, etc
 - **Driver/transport**: connection refused, TLS handshake failures, timeouts, cancellation
-- **Adapter/runtime**: pool exhaustion, transaction misuse, capability negotiation failures
-- **Compile profile**: unsupported feature under active capabilities, lowering constraints
+- **Adapter/runtime**: pool exhaustion, transaction misuse
+- **Compile profile**: a feature that needs a capability the contract does not require, lowering constraints
 - **Lane/build**: malformed Plan, missing annotations, invalid params detected before compile
 
 ### Outputs
@@ -102,7 +102,6 @@ Use codes from ADR 027, examples included here for clarity:
 - TLS failure → `E.RUNTIME.CONNECTION`, `retryable: false`, `details.vendor.tlsReason`
 
 ### Compile profile examples
-- Lowering requires `sql.jsonAgg` but capability absent → `E.PLAN.UNSUPPORTED_FEATURE`, `suggestedAction`: enable jsonAgg or rewrite projection
 - Placeholder style mismatch detected at compile time → `E.PLAN.VALIDATION`
 
 ### Adapter/runtime examples
