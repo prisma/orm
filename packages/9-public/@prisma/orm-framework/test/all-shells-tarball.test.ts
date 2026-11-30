@@ -1,4 +1,5 @@
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -371,6 +372,21 @@ describe('all publish shells packed and installed together', () => {
       }
     }
     expect(offenders).toEqual([]);
+  });
+
+  it('finds the telemetry sender from the installed toolchain through its own import, not a published path', () => {
+    const installedDir = join(scratch, 'node_modules', '@prisma/orm-toolchain');
+    const probe = join(installedDir, 'dist', 'resolve-telemetry-sender.mjs');
+    writeFileSync(probe, "console.log(import.meta.resolve('#cli-telemetry-sender'));\n");
+    const resolved = execFileSync(process.execPath, [probe], { encoding: 'utf8' }).trim();
+
+    expect(existsSync(fileURLToPath(resolved))).toBe(true);
+    expect(Object.keys(installedExports('@prisma/orm-toolchain'))).not.toContain(
+      './cli-telemetry/sender',
+    );
+    expect(readFileSync(join(installedDir, 'dist', 'cli.mjs'), 'utf8')).toMatch(
+      /import\.meta\.resolve\(["']#cli-telemetry-sender["']\)/,
+    );
   });
 
   it('states only its own published exports as the modules extension types come from', () => {

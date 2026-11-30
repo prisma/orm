@@ -69,7 +69,6 @@
     "./cli/init-contribution": "./dist/cli__init-contribution.mjs",
     "./cli/migration-cli": "./dist/cli__migration-cli.mjs",
     "./cli-telemetry": "./dist/cli-telemetry.mjs",
-    "./cli-telemetry/sender": "./dist/cli-telemetry__sender.mjs",
     "./config-loader": "./dist/config-loader.mjs",
     "./emitter": "./dist/emitter.mjs",
     "./emitter/domain-type-generation": "./dist/emitter__domain-type-generation.mjs",
@@ -86,6 +85,9 @@
     "./migration-tools/spaces": "./dist/migration-tools__spaces.mjs",
     "./vite-plugin-contract-emit": "./dist/vite-plugin-contract-emit.mjs",
     "./package.json": "./package.json"
+  },
+  "imports": {
+    "#cli-telemetry-sender": "./dist/cli-telemetry__sender.mjs"
   },
   "repository": {
     "type": "git",
