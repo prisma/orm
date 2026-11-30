@@ -137,6 +137,7 @@ describe('findValueSets', () => {
     const sets = findValueSets(
       api(
         "./a: type Statement = { readonly kind: 'rename'; readonly entity: 'model'; } | { readonly kind: 'rename'; readonly entity: '%future added value'; } | { readonly kind: 'convert'; readonly entity: 'field'; }",
+        "./a: type TwoKinds = { readonly kind: 'a'; readonly entity: 'x'; } | { readonly kind: 'b'; readonly entity: '%future added value'; }",
         "./a: type OpenStatement = { readonly kind: 'rename'; readonly entity: 'model'; } | { readonly kind: 'rename'; readonly entity: '%future added value'; } | { readonly kind: 'convert'; readonly entity: 'field'; } | { readonly kind: '%future added value'; readonly entity: string; }",
       ),
     );
@@ -145,6 +146,7 @@ describe('findValueSets', () => {
       [
         ['OpenStatement', true],
         ['Statement', false],
+        ['TwoKinds', false],
       ],
     );
   });

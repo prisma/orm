@@ -8,8 +8,9 @@
 // by a `kind` (a declaration with a `kind` property, or an object type written inline), where the
 // `kind` is a literal, a union of literals, a finite template, or a template with fixed text such as
 // `x-${string}`, written directly or through a type parameter's constraint; a finite template
-// member counts as one more value, and a member whose `kind` or other property is the sentinel
-// `'%future added value'` makes the set open. Or
+// member counts as one more value. A member whose `kind` is the sentinel `'%future added value'`
+// makes the set open, and so does one whose other property is, when every member has the same
+// `kind`. Or
 // a property of an exported class, interface or object-type alias whose type is written as a union of literals, named
 // `Type.property`. A member may name another such alias of the same package, or be the values or
 // keys of a constant (`(typeof X)[number]`, `(typeof X)[keyof typeof X]`, `keyof typeof X`).
@@ -232,8 +233,8 @@ function shapeOfMembers(members, list, seen) {
       for (const kind of inlineKinds(member)) {
         if (SENTINEL.test(kind)) open = true;
         else {
+          if (!secondProperty || !kinds.has(kind)) values++;
           kinds.add(kind);
-          if (!secondProperty) values++;
         }
       }
     } else if (TUPLE_ITEM.test(member) || OBJECT_VALUE.test(member) || OBJECT_KEY.test(member)) {
