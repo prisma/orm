@@ -8,8 +8,8 @@ import sql from '@internal/family-sql/control';
 import { createControlStack } from '@internal/framework-components/control';
 import {
   postgres18,
-  postgresContractCapabilities,
   postgresDriver,
+  postgresRequiredCapabilities,
 } from '@internal/postgres/config';
 import {
   defineContract,
@@ -190,7 +190,7 @@ function emitPsl(testDir: string, source: string) {
   return createClient().emit({
     contractConfig: {
       source: prismaContract(schemaPath, {
-        capabilities: postgresContractCapabilities([...postgres18, ...postgresDriver]),
+        requiredCapabilities: postgresRequiredCapabilities([...postgres18, ...postgresDriver]),
         target: postgresPackRef,
         createNamespace: postgresCreateNamespace,
       }).source,

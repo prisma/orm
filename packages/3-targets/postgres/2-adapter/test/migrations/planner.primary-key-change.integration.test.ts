@@ -67,7 +67,7 @@ function contractOf(name: string, namespaces: Record<string, Record<string, Stor
     }),
     roots: {},
     domain: applicationDomainOf({ models: {} }),
-    capabilities: {},
+    requiredCapabilities: {},
     extensions: {},
     meta: {},
   };

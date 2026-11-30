@@ -23,7 +23,7 @@ function contractWith(options: Record<string, unknown>): MongoContract {
         },
       },
     },
-    capabilities: {},
+    requiredCapabilities: {},
     extensions: {},
     profileHash: 'profile',
     meta: {},

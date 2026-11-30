@@ -48,7 +48,7 @@ function createPostgresTargetDescriptor(): SqlControlTargetDescriptor<
     databaseCapabilitiesNotProvided({ contract, schema }) {
       PostgresDatabaseSchemaNode.assert(schema);
       return postgresDatabaseCapabilitiesNotProvidedByTable(
-        contract.capabilities,
+        contract.requiredCapabilities,
         schema.serverVersionNumber,
       );
     },

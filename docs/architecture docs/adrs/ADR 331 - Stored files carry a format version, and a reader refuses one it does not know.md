@@ -122,7 +122,7 @@ In a contract or snapshot:
 
 - `meta`, and `_generated`, the notice the emitter adds;
 - each extension's own section under `extensions`;
-- `capabilities`, to which a later release may add a name ([ADR 335](ADR%20335%20-%20A%20contract%20lists%20the%20capabilities%20it%20requires.md));
+- the flags inside `requiredCapabilities`'s `db` and `conn` groups, to which a later release may add a name; a group other than those two is refused ([ADR 335](ADR%20335%20-%20A%20contract%20lists%20the%20capabilities%20it%20requires.md));
 - the parameters of a generator, which produces a default value such as an id;
 - the value of a literal default;
 - an index's `options`, which belong to the index type;
@@ -220,7 +220,7 @@ A pre-release of Prisma 8 wrote these files without `formatVersion`:
 
 Rule 2 refuses a file with no version because the reader must not guess what wrote it. Here there is nothing to guess about the version: every pre-release wrote these files without `formatVersion`, in exactly this way, and no release from `8.0.0` does. A contract with neither field is refused, because no release wrote that.
 
-- **Before `8.0.0`,** a release reads such a file as format version 0 and converts it to version 1 in memory. Nothing is written back; the file becomes version 1 the next time a command writes it. No release writes version 0.
+- **Before `8.0.0`,** a release reads such a file as format version 0 and converts it to version 1 in memory. Nothing is written back; the file becomes version 1 the next time a command writes it. No release writes version 0. This conversion covers the format only. A pre-release's contract or snapshot is refused anyway while it stores `capabilities`, the field later renamed `requiredCapabilities`, and a snapshot while its storage hash follows the earlier hash rules; the `contract-hash-inputs` upgrade script rewrites both once ([ADR 332](ADR%20332%20-%20A%20hash%20covers%20what%20a%20contract%20means%2C%20by%20rules%20that%20do%20not%20change%20within%20a%20major.md), [ADR 335](ADR%20335%20-%20A%20contract%20lists%20the%20capabilities%20it%20requires.md)).
 - **From `8.0.0`,** a file without `formatVersion` is refused, with advice to follow the upgrade instructions. Each release publishes its upgrade instructions in the Prisma 8 skill, and a pre-release user follows those of every release from the one they are on, as for any upgrade. The instructions of the release that introduced `formatVersion` come with a script that rewrites every stored file to version 1; the user runs it with Node from the project root, at any point before upgrading to `8.0.0`. Rewriting adds a field the migration hash leaves out (see below), so no hash changes. Tests fail if a release that is not a pre-release still reads version 0.
 
 Version 0 of a contract, a `migration.json` or a ref means the file as the newest pre-release wrote it. A contract in a shape an earlier pre-release wrote is not converted. The release that changed the shape published an upgrade step whose script rewrites it, in `contract.json` and in every snapshot, and the contract reader's refusal says which step to run for content it no longer accepts.

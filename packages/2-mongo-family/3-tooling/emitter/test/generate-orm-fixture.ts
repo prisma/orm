@@ -46,7 +46,7 @@ function fixtureContract(
       ...json.storage,
       storageHash: coreHash(`${hash}-storage`),
     },
-    capabilities: {},
+    requiredCapabilities: {},
     extensions: {},
     meta: {},
   } as Contract;

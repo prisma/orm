@@ -48,7 +48,7 @@ type ComparedSections =
   | 'targetFamily'
   | 'meta'
   | 'defaultControlPolicy'
-  | 'capabilities'
+  | 'requiredCapabilities'
   | 'execution'
   | 'storage'
   | 'domain'
@@ -136,8 +136,8 @@ describe('every section of a defineContract contract equals the emitted one, or 
     };
     type Differences = {
       [F in keyof Fixtures]: SameType<
-        Enabled<Built<F>['capabilities']>,
-        Enabled<Emitted<F>['capabilities']>,
+        Enabled<Built<F>['requiredCapabilities']>,
+        Enabled<Emitted<F>['requiredCapabilities']>,
         2
       > extends true
         ? never
