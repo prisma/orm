@@ -662,8 +662,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "75eb202496eea361",
-    "reason": "The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It also uses AccessWideningLevel, ChangeStrategy and DataLossLevel, which now carry one too."
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It also uses AccessWideningLevel, ChangeStrategy and DataLossLevel, which now carry one too. It is now renamed `SignatureSwapFailure`, because the contract marker is now called the contract signature, after the command that writes it, `db sign`."
   },
   {
     "path": "./family",
@@ -761,8 +761,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "db4559d701204717",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). `MongoControlAdapter` and the runner's `MarkerOperations` gain the required `databaseConfigLocation` and `readDatabaseConfig`, and the family instance gains `databaseConfigLocation` and `readDatabaseConfig`: the database's policies are read as its config through these members; MongoDB still keeps that config in the application space's marker."
+    "fingerprint": "b4aac7dd0efa03fa",
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). `MongoControlAdapter` and the runner's `SignatureOperations` gain the required `databaseConfigLocation` and `readDatabaseConfig`, and the family instance gains `databaseConfigLocation` and `readDatabaseConfig`: the database's policies are read as its config through these members; MongoDB still keeps that config in the application space's contract signature. It uses `MongoControlAdapter`, `MongoRunnerDependencies` and `SignatureOperations`, which changed because the contract marker is now called the contract signature, after the command that writes it, `db sign`: `ContractMarkerRecord` is `ContractSignatureRecord`, `initMarker` is `initSignature`, `MarkerDestination` is `SignatureDestination`, `markerLocation` is `signatureLocation`, `readAllMarkers` is `readAllSignatures`, `readMarker` is `readSignature`, `updateMarker` is `updateSignature`, `MarkerOperations` is `SignatureOperations` and `markerOps` is `signatureOps`."
   },
   {
     "path": "./family",
@@ -779,8 +779,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "a0e8fa339aac908e",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). `MongoControlAdapter` and the runner's `MarkerOperations` gain the required `databaseConfigLocation` and `readDatabaseConfig`, and the family instance gains `databaseConfigLocation` and `readDatabaseConfig`: the database's policies are read as its config through these members; MongoDB still keeps that config in the application space's marker."
+    "fingerprint": "64ecb933e97fa699",
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). `MongoControlAdapter` and the runner's `SignatureOperations` gain the required `databaseConfigLocation` and `readDatabaseConfig`, and the family instance gains `databaseConfigLocation` and `readDatabaseConfig`: the database's policies are read as its config through these members; MongoDB still keeps that config in the application space's contract signature. The contract marker is now called the contract signature, after the command that writes it, `db sign`: `markerLocation` is `signatureLocation`, `readAllMarkers` is `readAllSignatures` and `readMarker` is `readSignature`. It uses `MongoRunnerDependencies` and `SignatureOperations`, which changed because the contract marker is now called the contract signature, after the command that writes it, `db sign`: `MarkerOperations` is `SignatureOperations`, `markerOps` is `signatureOps`, `ContractMarkerRecord` is `ContractSignatureRecord`, `initMarker` is `initSignature`, `MarkerDestination` is `SignatureDestination` and `updateMarker` is `updateSignature`."
   },
   {
     "path": "./family",
@@ -788,8 +788,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "f88937bc2280e6bd",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). `MongoControlAdapter` and the runner's `MarkerOperations` gain the required `databaseConfigLocation` and `readDatabaseConfig`, and the family instance gains `databaseConfigLocation` and `readDatabaseConfig`: the database's policies are read as its config through these members; MongoDB still keeps that config in the application space's marker."
+    "fingerprint": "32d3795829cec043",
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). `MongoControlAdapter` and the runner's `SignatureOperations` gain the required `databaseConfigLocation` and `readDatabaseConfig`, and the family instance gains `databaseConfigLocation` and `readDatabaseConfig`: the database's policies are read as its config through these members; MongoDB still keeps that config in the application space's contract signature. It uses `MongoRunnerDependencies` and `SignatureOperations`, which changed because the contract marker is now called the contract signature, after the command that writes it, `db sign`: `MarkerOperations` is `SignatureOperations`, `markerOps` is `signatureOps`, `ContractMarkerRecord` is `ContractSignatureRecord`, `initMarker` is `initSignature`, `MarkerDestination` is `SignatureDestination`, `markerLocation` is `signatureLocation`, `readMarker` is `readSignature` and `updateMarker` is `updateSignature`."
   },
   {
     "path": "./family",
@@ -824,8 +824,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "ad06f45d7e9d4960",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). `MongoControlAdapter` and the runner's `MarkerOperations` gain the required `databaseConfigLocation` and `readDatabaseConfig`, and the family instance gains `databaseConfigLocation` and `readDatabaseConfig`: the database's policies are read as its config through these members; MongoDB still keeps that config in the application space's marker."
+    "fingerprint": "b250ad401161f4d9",
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). `MongoControlAdapter` and the runner's `SignatureOperations` gain the required `databaseConfigLocation` and `readDatabaseConfig`, and the family instance gains `databaseConfigLocation` and `readDatabaseConfig`: the database's policies are read as its config through these members; MongoDB still keeps that config in the application space's contract signature. It uses `MongoRunnerDependencies` and `SignatureOperations`, which changed because the contract marker is now called the contract signature, after the command that writes it, `db sign`: `MarkerOperations` is `SignatureOperations`, `markerOps` is `signatureOps`, `ContractMarkerRecord` is `ContractSignatureRecord`, `initMarker` is `initSignature`, `MarkerDestination` is `SignatureDestination`, `markerLocation` is `signatureLocation`, `readMarker` is `readSignature` and `updateMarker` is `updateSignature`."
   },
   {
     "path": "./family",
@@ -842,8 +842,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "1d8141cf8cdd4ea2",
-    "reason": "The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It also uses AccessWideningLevel, ChangeStrategy and DataLossLevel, which now carry one too."
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It also uses AccessWideningLevel, ChangeStrategy and DataLossLevel, which now carry one too. It is now renamed `signatureSwapFailure`, because the contract marker is now called the contract signature, after the command that writes it, `db sign`."
   },
   {
     "path": "./family",
@@ -851,8 +851,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "fb9bf859bd8fd873",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). `MongoControlAdapter` and the runner's `MarkerOperations` gain the required `databaseConfigLocation` and `readDatabaseConfig`, and the family instance gains `databaseConfigLocation` and `readDatabaseConfig`: the database's policies are read as its config through these members; MongoDB still keeps that config in the application space's marker."
+    "fingerprint": "a9dfeb35f4f0c77b",
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). `MongoControlAdapter` and the runner's `SignatureOperations` gain the required `databaseConfigLocation` and `readDatabaseConfig`, and the family instance gains `databaseConfigLocation` and `readDatabaseConfig`: the database's policies are read as its config through these members; MongoDB still keeps that config in the application space's contract signature. It uses `MongoRunnerDependencies` and `SignatureOperations`, which changed because the contract marker is now called the contract signature, after the command that writes it, `db sign`: `MarkerOperations` is `SignatureOperations`, `markerOps` is `signatureOps`, `ContractMarkerRecord` is `ContractSignatureRecord`, `initMarker` is `initSignature`, `MarkerDestination` is `SignatureDestination`, `markerLocation` is `signatureLocation`, `readMarker` is `readSignature` and `updateMarker` is `updateSignature`."
   },
   {
     "path": "./family",
@@ -878,8 +878,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "75eb202496eea361",
-    "reason": "The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It also uses AccessWideningLevel, ChangeStrategy and DataLossLevel, which now carry one too."
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It also uses AccessWideningLevel, ChangeStrategy and DataLossLevel, which now carry one too. It is now renamed `SignatureSwapFailure`, because the contract marker is now called the contract signature, after the command that writes it, `db sign`."
   },
   {
     "path": "./family/control",
@@ -896,8 +896,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "a0e8fa339aac908e",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). `MongoControlAdapter` and the runner's `MarkerOperations` gain the required `databaseConfigLocation` and `readDatabaseConfig`, and the family instance gains `databaseConfigLocation` and `readDatabaseConfig`: the database's policies are read as its config through these members; MongoDB still keeps that config in the application space's marker."
+    "fingerprint": "64ecb933e97fa699",
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). `MongoControlAdapter` and the runner's `SignatureOperations` gain the required `databaseConfigLocation` and `readDatabaseConfig`, and the family instance gains `databaseConfigLocation` and `readDatabaseConfig`: the database's policies are read as its config through these members; MongoDB still keeps that config in the application space's contract signature. The contract marker is now called the contract signature, after the command that writes it, `db sign`: `markerLocation` is `signatureLocation`, `readAllMarkers` is `readAllSignatures` and `readMarker` is `readSignature`. It uses `MongoRunnerDependencies` and `SignatureOperations`, which changed because the contract marker is now called the contract signature, after the command that writes it, `db sign`: `MarkerOperations` is `SignatureOperations`, `markerOps` is `signatureOps`, `ContractMarkerRecord` is `ContractSignatureRecord`, `initMarker` is `initSignature`, `MarkerDestination` is `SignatureDestination` and `updateMarker` is `updateSignature`."
   },
   {
     "path": "./family/control",
@@ -905,8 +905,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "f88937bc2280e6bd",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). `MongoControlAdapter` and the runner's `MarkerOperations` gain the required `databaseConfigLocation` and `readDatabaseConfig`, and the family instance gains `databaseConfigLocation` and `readDatabaseConfig`: the database's policies are read as its config through these members; MongoDB still keeps that config in the application space's marker."
+    "fingerprint": "32d3795829cec043",
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). `MongoControlAdapter` and the runner's `SignatureOperations` gain the required `databaseConfigLocation` and `readDatabaseConfig`, and the family instance gains `databaseConfigLocation` and `readDatabaseConfig`: the database's policies are read as its config through these members; MongoDB still keeps that config in the application space's contract signature. It uses `MongoRunnerDependencies` and `SignatureOperations`, which changed because the contract marker is now called the contract signature, after the command that writes it, `db sign`: `MarkerOperations` is `SignatureOperations`, `markerOps` is `signatureOps`, `ContractMarkerRecord` is `ContractSignatureRecord`, `initMarker` is `initSignature`, `MarkerDestination` is `SignatureDestination`, `markerLocation` is `signatureLocation`, `readMarker` is `readSignature` and `updateMarker` is `updateSignature`."
   },
   {
     "path": "./family/control",
@@ -914,8 +914,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "ad06f45d7e9d4960",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). `MongoControlAdapter` and the runner's `MarkerOperations` gain the required `databaseConfigLocation` and `readDatabaseConfig`, and the family instance gains `databaseConfigLocation` and `readDatabaseConfig`: the database's policies are read as its config through these members; MongoDB still keeps that config in the application space's marker."
+    "fingerprint": "b250ad401161f4d9",
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). `MongoControlAdapter` and the runner's `SignatureOperations` gain the required `databaseConfigLocation` and `readDatabaseConfig`, and the family instance gains `databaseConfigLocation` and `readDatabaseConfig`: the database's policies are read as its config through these members; MongoDB still keeps that config in the application space's contract signature. It uses `MongoRunnerDependencies` and `SignatureOperations`, which changed because the contract marker is now called the contract signature, after the command that writes it, `db sign`: `MarkerOperations` is `SignatureOperations`, `markerOps` is `signatureOps`, `ContractMarkerRecord` is `ContractSignatureRecord`, `initMarker` is `initSignature`, `MarkerDestination` is `SignatureDestination`, `markerLocation` is `signatureLocation`, `readMarker` is `readSignature` and `updateMarker` is `updateSignature`."
   },
   {
     "path": "./family/control",
@@ -932,8 +932,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "1d8141cf8cdd4ea2",
-    "reason": "The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It also uses AccessWideningLevel, ChangeStrategy and DataLossLevel, which now carry one too."
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It also uses AccessWideningLevel, ChangeStrategy and DataLossLevel, which now carry one too. It is now renamed `signatureSwapFailure`, because the contract marker is now called the contract signature, after the command that writes it, `db sign`."
   },
   {
     "path": "./family/control",
@@ -941,8 +941,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "fb9bf859bd8fd873",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). `MongoControlAdapter` and the runner's `MarkerOperations` gain the required `databaseConfigLocation` and `readDatabaseConfig`, and the family instance gains `databaseConfigLocation` and `readDatabaseConfig`: the database's policies are read as its config through these members; MongoDB still keeps that config in the application space's marker."
+    "fingerprint": "a9dfeb35f4f0c77b",
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). `MongoControlAdapter` and the runner's `SignatureOperations` gain the required `databaseConfigLocation` and `readDatabaseConfig`, and the family instance gains `databaseConfigLocation` and `readDatabaseConfig`: the database's policies are read as its config through these members; MongoDB still keeps that config in the application space's contract signature. It uses `MongoRunnerDependencies` and `SignatureOperations`, which changed because the contract marker is now called the contract signature, after the command that writes it, `db sign`: `MarkerOperations` is `SignatureOperations`, `markerOps` is `signatureOps`, `ContractMarkerRecord` is `ContractSignatureRecord`, `initMarker` is `initSignature`, `MarkerDestination` is `SignatureDestination`, `markerLocation` is `signatureLocation`, `readMarker` is `readSignature` and `updateMarker` is `updateSignature`."
   },
   {
     "path": "./family/control-adapter",
@@ -950,8 +950,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "db4559d701204717",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). `MongoControlAdapter` and the runner's `MarkerOperations` gain the required `databaseConfigLocation` and `readDatabaseConfig`, and the family instance gains `databaseConfigLocation` and `readDatabaseConfig`: the database's policies are read as its config through these members; MongoDB still keeps that config in the application space's marker."
+    "fingerprint": "b4aac7dd0efa03fa",
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). `MongoControlAdapter` and the runner's `SignatureOperations` gain the required `databaseConfigLocation` and `readDatabaseConfig`, and the family instance gains `databaseConfigLocation` and `readDatabaseConfig`: the database's policies are read as its config through these members; MongoDB still keeps that config in the application space's contract signature. It uses `MongoControlAdapter`, `MongoRunnerDependencies` and `SignatureOperations`, which changed because the contract marker is now called the contract signature, after the command that writes it, `db sign`: `ContractMarkerRecord` is `ContractSignatureRecord`, `initMarker` is `initSignature`, `MarkerDestination` is `SignatureDestination`, `markerLocation` is `signatureLocation`, `readAllMarkers` is `readAllSignatures`, `readMarker` is `readSignature`, `updateMarker` is `updateSignature`, `MarkerOperations` is `SignatureOperations` and `markerOps` is `signatureOps`."
   },
   {
     "path": "./family/ir",
@@ -1492,5 +1492,59 @@
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "c9b40dcb4b312300",
     "reason": "The phantom key’s string no longer names a workspace package. No stored file holds it: the emitter never writes it into a `contract.d.ts`."
+  },
+  {
+    "path": "./family",
+    "export": "MarkerOperations",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`MarkerOperations` is renamed `SignatureOperations` because the contract marker is now called the contract signature, after the command that writes it, `db sign`."
+  },
+  {
+    "path": "./family",
+    "export": "MongoControlAdapter",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "33c9a7dda47ec319",
+    "reason": "The contract marker is now called the contract signature, after the command that writes it, `db sign`: `ContractMarkerRecord` is `ContractSignatureRecord`, `initMarker` is `initSignature`, `MarkerDestination` is `SignatureDestination`, `markerLocation` is `signatureLocation`, `readAllMarkers` is `readAllSignatures`, `readMarker` is `readSignature` and `updateMarker` is `updateSignature`. It uses `MongoRunnerDependencies` and `SignatureOperations`, which changed because the contract marker is now called the contract signature, after the command that writes it, `db sign`: `MarkerOperations` is `SignatureOperations` and `markerOps` is `signatureOps`."
+  },
+  {
+    "path": "./family",
+    "export": "MongoRunnerDependencies",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "ce2ed87cfcc9b18e",
+    "reason": "The contract marker is now called the contract signature, after the command that writes it, `db sign`: `MarkerOperations` is `SignatureOperations` and `markerOps` is `signatureOps`. It uses `SignatureOperations`, which changed because the contract marker is now called the contract signature, after the command that writes it, `db sign`: `ContractMarkerRecord` is `ContractSignatureRecord`, `initMarker` is `initSignature`, `MarkerDestination` is `SignatureDestination`, `markerLocation` is `signatureLocation`, `readMarker` is `readSignature` and `updateMarker` is `updateSignature`."
+  },
+  {
+    "path": "./family/control-adapter",
+    "export": "MarkerOperations",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`MarkerOperations` is renamed `SignatureOperations` because the contract marker is now called the contract signature, after the command that writes it, `db sign`."
+  },
+  {
+    "path": "./family/control-adapter",
+    "export": "MongoControlAdapter",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "33c9a7dda47ec319",
+    "reason": "The contract marker is now called the contract signature, after the command that writes it, `db sign`: `ContractMarkerRecord` is `ContractSignatureRecord`, `initMarker` is `initSignature`, `MarkerDestination` is `SignatureDestination`, `markerLocation` is `signatureLocation`, `readAllMarkers` is `readAllSignatures`, `readMarker` is `readSignature` and `updateMarker` is `updateSignature`. It uses `MongoRunnerDependencies` and `SignatureOperations`, which changed because the contract marker is now called the contract signature, after the command that writes it, `db sign`: `MarkerOperations` is `SignatureOperations` and `markerOps` is `signatureOps`."
+  },
+  {
+    "path": "./family/control-adapter",
+    "export": "MongoRunnerDependencies",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "ce2ed87cfcc9b18e",
+    "reason": "The contract marker is now called the contract signature, after the command that writes it, `db sign`: `MarkerOperations` is `SignatureOperations` and `markerOps` is `signatureOps`. It uses `SignatureOperations`, which changed because the contract marker is now called the contract signature, after the command that writes it, `db sign`: `ContractMarkerRecord` is `ContractSignatureRecord`, `initMarker` is `initSignature`, `MarkerDestination` is `SignatureDestination`, `markerLocation` is `signatureLocation`, `readMarker` is `readSignature` and `updateMarker` is `updateSignature`."
   }
 ]

@@ -148,6 +148,14 @@ function changeSentences(pkg, path, name, message) {
   const fresh = renamed.filter((item) => !direct.includes(item) && !outcome.includes(item));
   if (fresh.length > 0)
     sentences.push(`It uses ${list(through)}, which changed because ${WHY}: ${list(fresh)}.`);
+  if (
+    lines.some((line) =>
+      line.includes('databaseConfigLocation = "the application space\'s marker in '),
+    )
+  )
+    sentences.push(
+      'Its `databaseConfigLocation`, which messages quote, now reads "the application space\'s contract signature in …" where it read "the application space\'s marker in …".',
+    );
   return sentences.join(' ');
 }
 
@@ -197,6 +205,20 @@ function renameSentence(pkg, record, message) {
 /** Reasons whose earlier wording the rename makes false, rewritten before names are updated. */
 const REWORDED = [
   [
+    'the shared SQL-family type for a marker read',
+    'the shared SQL-family type for a signature read',
+  ],
+  [
+    'The shared SQL-family type for a marker read',
+    'The shared SQL-family type for a signature read',
+  ],
+  ['returns, in place of a marker.', 'returns, in place of a contract signature.'],
+  ["config in place of a marker's", "config in place of a signature's"],
+  ["in the application space's marker", "in the application space's contract signature"],
+  ["the application space's marker,", "the application space's contract signature,"],
+  ['marker reads carry no policies', 'signature reads carry no policies'],
+  ['apart from the markers', 'apart from the signatures'],
+  [
     ", and the class gains the method `readSignatureDiscriminated`, which reads a space's row of `prisma.signatures` (prisma/orm#31234)",
     ' (prisma/orm#31234)',
   ],
@@ -236,9 +258,9 @@ for (const [pkg, records] of recordsByPackage(readFileSync(logFile, 'utf8'))) {
   for (const { record, message } of records) {
     const known = index.get(`${record.path}\0${record.export}\0${record.test}`);
     if (known !== undefined) {
+      const sentence = renameSentence(pkg, known, message);
       for (const [from, to] of REWORDED) known.reason = known.reason.split(from).join(to);
       known.reason = currentNames(known.reason);
-      const sentence = renameSentence(pkg, known, message);
       if (sentence !== undefined && !known.reason.includes(sentence)) {
         known.reason = `${known.reason} ${sentence}`;
         extended.push(`${pkg} ${record.path} ${record.export} ${record.test}`);
@@ -285,6 +307,20 @@ for (const line of facadeProblems()) {
     lostByRecord.get(key).push(lost[3]);
     continue;
   }
+  const unsaid = /^(@prisma\/[\w-]+): (\S+) \*: does not say \S+ renamed a name to (\S+)$/.exec(
+    line,
+  );
+  if (unsaid) {
+    const old = Object.keys(table.identifiers).find(
+      (name) => table.identifiers[name] === unsaid[3],
+    );
+    if (old !== undefined) {
+      const key = `${unsaid[1]}\0${unsaid[2]}`;
+      if (!lostByRecord.has(key)) lostByRecord.set(key, []);
+      lostByRecord.get(key).push(old);
+    }
+    continue;
+  }
   const moved = /^(@prisma\/[\w-]+): (\S+) \*: names (\S+), which is not published$/.exec(line);
   if (moved) movedPaths.set(`${moved[1]}\0${moved[2]}`, moved[3]);
 }
@@ -320,7 +356,7 @@ for (const key of new Set([...lostByRecord.keys(), ...movedPaths.keys()])) {
     .map((name) =>
       Object.hasOwn(removedFactories, name)
         ? `\`${name}\` is removed`
-        : `\`${name}\` is \`${table.identifiers[name]}\``,
+        : `\`${name}\` is \`${table.identifiers[name] ?? OUTCOME_RENAMES[name]}\``,
     );
   if (described.length === 0 && old === undefined) continue;
   if (described.length > 0)
@@ -331,6 +367,22 @@ for (const key of new Set([...lostByRecord.keys(), ...movedPaths.keys()])) {
 console.log(`edited ${facadeEdits.length} facade records`);
 for (const e of facadeEdits) console.log(`  ${e}`);
 
+// Earlier wording the rename made false, in every package's records, the facades' included.
+for (const file of execFileSync(
+  'git',
+  ['ls-files', 'packages/9-public/@prisma/*/api-breaks.json'],
+  {
+    encoding: 'utf8',
+  },
+)
+  .split('\n')
+  .filter(Boolean)) {
+  const records = JSON.parse(readFileSync(file, 'utf8'));
+  for (const record of records)
+    for (const [from, to] of REWORDED) record.reason = record.reason.split(from).join(to);
+  writeFileSync(file, `${JSON.stringify(records, null, 2)}\n`);
+}
+
 // The records of renamed and removed error codes say why with the same words as the break records.
 const codesFile = 'packages/9-public/removed-error-codes.json';
 const codes = JSON.parse(readFileSync(codesFile, 'utf8'));
@@ -338,3 +390,18 @@ for (const record of codes)
   if (record.replacedBy !== null)
     record.reason = `${capitalised(WHY)}, so its code says signature.`;
 writeFileSync(codesFile, `${JSON.stringify(codes, null, 2)}\n`);
+
+// A sentence built from a name the table does not hold says "undefined"; stop rather than write it.
+for (const file of [
+  ...new Set(
+    [...recordsByPackage(readFileSync(logFile, 'utf8')).keys()].map(
+      (pkg) => `packages/9-public/${pkg}/api-breaks.json`,
+    ),
+  ),
+  ...facadeEdits.map((edit) => `packages/9-public/${edit.split(' ')[0]}/api-breaks.json`),
+  codesFile,
+])
+  if (/ is `undefined`|`undefined` is /.test(readFileSync(file, 'utf8'))) {
+    console.error(`${file}: a generated reason names undefined; a name is missing from the tables`);
+    process.exit(1);
+  }
