@@ -2464,6 +2464,12 @@
 ./family/control: interface CodecControlHooks, optional property resolveIdentityValue?: (input: ResolveIdentityValueInput) => null | string | undefined
 ./family/control: interface CodecControlHooks, optional property verifyType?: (options: { readonly typeName: string; readonly typeInstance: StorageTypeInstance; readonly schema: SqlSchemaIRNode; readonly schemaName?: string; }) => readonly SchemaDiffIssue[]
 ./family/control: interface CodecControlHooks<TTargetDetails = unknown>
+./family/control: interface ColumnDependent
+./family/control: interface ColumnDependent, readonly required property object: string
+./family/control: interface ColumnDependent, readonly required property table: ModelTable | undefined
+./family/control: interface ColumnDependents
+./family/control: interface ColumnDependents, readonly required property complete: boolean
+./family/control: interface ColumnDependents, readonly required property objects: readonly ColumnDependent[]
 ./family/control: interface ColumnOnOneSide
 ./family/control: interface ColumnOnOneSide, readonly required property kind: 'columnOnOneSide'
 ./family/control: interface ColumnRename
@@ -2788,6 +2794,7 @@
 ./family/control: interface StatementPlanningCall, readonly optional property companions?: readonly SingleOperationCall[]
 ./family/control: interface StatementPlanningTarget, readonly optional property namespaces?: NamespaceStatementTarget<TCall> | undefined
 ./family/control: interface StatementPlanningTarget, required method apply(call: TCall): void
+./family/control: interface StatementPlanningTarget, required method columnDependents(column: SchemaColumn): ColumnDependents
 ./family/control: interface StatementPlanningTarget, required method dropColumnCalls(column: SchemaColumn): readonly TCall[]
 ./family/control: interface StatementPlanningTarget, required method renameColumnCall(rename: ColumnRename): TCall
 ./family/control: interface StatementPlanningTarget, required method renameTableCall(rename: TableRename): TCall
