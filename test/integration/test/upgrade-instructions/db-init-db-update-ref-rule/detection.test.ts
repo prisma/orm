@@ -36,6 +36,15 @@ describe('the db-init-db-update-ref-rule detection', () => {
     ]).toEqual([true, true, false, false]);
   });
 
+  it('reads the flags of a command inside a JSON string only up to the end of that string', () => {
+    expect([
+      matches('{"local":"prisma db update","remote":"prisma db update --db $URL"}'),
+      matches('"db:up": "prisma db update --config \\"a b\\" --advance-ref db"'),
+      matches('{"remote":"prisma db update --db $URL"}'),
+      matches('"db:up": "prisma db update --config \\"a b\\" --db $URL"'),
+    ]).toEqual([true, true, false, false]);
+  });
+
   it('does not match a command that passes --db or --no-advance-ref, or another db command', () => {
     expect([
       matches('prisma db init --db $URL'),

@@ -190,10 +190,7 @@ function refWriteFailure(error: unknown, failedAt: RefWriteStage): RefWriteFailu
 }
 
 /**
- * Writes a ref after `db init`, `db update` or `db migrate` changed the database: the snapshot
- * first, when this run rendered it, then the pointer. Every failure is returned, not thrown: the database has already
- * moved, so a ref that cannot be written must not fail the run. An internal error is a bug and
- * goes to the outermost boundary.
+ * Writes a ref after `db init`, `db update` or `db migrate` changed the database: the snapshot first, when this run rendered it, then the pointer. Ordinary write failures are returned, not thrown: the database has already moved, so a ref that cannot be written must not fail the run. An invariant error is a bug and still throws, to the outermost boundary.
  */
 export async function writeAdvancedRef(
   args: {

@@ -33,10 +33,10 @@ export const REF_ADVANCEMENT_HELP =
   "After a successful run it advances the db ref to the database's new\n" +
   'contract, so the next migration plan starts there. It does so only when\n' +
   'the connection comes from prisma.config.ts and the CLI does not detect CI:\n' +
-  'never with --db, and never in CI. Unless CI=false, which wins over\n' +
-  'everything else, the CLI detects CI when CI is set or when a variable that\n' +
-  'CI services set is present, such as BUILD_NUMBER or GITHUB_ACTIONS; it then\n' +
-  'says so.\n' +
+  'without --advance-ref, never with --db and never in CI. Unless CI=false,\n' +
+  'which wins over everything else, the CLI detects CI when CI is set or when\n' +
+  'a variable that CI services set is present, such as BUILD_NUMBER or\n' +
+  'GITHUB_ACTIONS; when CI is the only reason no ref moves, it says so.\n' +
   '--advance-ref <name> advances that ref instead, also with --db and in CI;\n' +
   '--no-advance-ref advances none. A ref that cannot be written is a warning:\n' +
   'the database has already changed.';

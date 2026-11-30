@@ -286,6 +286,32 @@ describe.each([
     }
   });
 
+  it('plans a dry run, and warns after an apply, when the snapshot store cannot be read', async () => {
+    const snapshotsDir = join(projectDir, 'migrations', 'snapshots');
+    await mkdir(snapshotsDir, { recursive: true });
+    await chmod(snapshotsDir, 0o000);
+
+    const previewed = await run([...db, '--dry-run']).finally(() => chmod(snapshotsDir, 0o755));
+    await chmod(snapshotsDir, 0o000);
+    const applied = await run(db).finally(() => chmod(snapshotsDir, 0o755));
+
+    expect(previewed.exitCode).toBe(0);
+    expect(previewed.presented?.data).toMatchObject({
+      plannedAdvanceRef: { name: 'db', hash: DEST_HASH },
+    });
+    expect(applied.exitCode).toBe(0);
+    expect(envelopeOf(applied.json)).toMatchObject({
+      ok: true,
+      diagnostics: [
+        {
+          code: 'MIGRATION.REF_NOT_WRITTEN',
+          why: expect.stringContaining(snapshotsDir),
+          meta: { name: 'db', hash: MARKER_HASH, causeCode: 'EACCES' },
+        },
+      ],
+    });
+  });
+
   it('writes no ref when a CI service variable is set without CI', async () => {
     const settled = await run(db, { BUILD_NUMBER: '17' });
 

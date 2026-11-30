@@ -35,9 +35,14 @@ The checkout's `migrations/app/refs/db.json` stays as committed. A job that does
 | `--advance-ref` and `--no-advance-ref` together | Refused before anything runs (`CLI.ADVANCE_REF_ARG_CONFLICT`) |
 | A ref that cannot be written after the database changed | The warning `MIGRATION.REF_NOT_WRITTEN`; the command exits 0 |
 
-A `--dry-run` of `db init` or `db update` reports the ref an apply would write as `plannedAdvanceRef`, by the same rule, and writes nothing. In CI it reports none and gives the same notice, worded for a preview. The rows of ADR 327 about a run that ends at the empty contract apply only to `db migrate`: `db init` ends at the emitted contract, and `db update` at the emitted contract or at a migration's destination.
+A `--dry-run` of `db init` or `db update` reports the ref an apply would write as `plannedAdvanceRef`, by the same rule, and writes nothing. So a dry run with `--advance-ref <name>` plans `<name>`, in CI and with `--db` too. When CI is the only reason no ref would move, it reports none and gives the same notice, worded for a preview. The rows of ADR 327 about a run that ends at the empty contract apply only to `db migrate`: `db init` ends at the emitted contract, and `db update` at the emitted contract or at a migration's destination.
 
-The warning's next action writes the ref later. When a migration on disk ends at the contract the database is at and its snapshot is stored, that is `migration ref set <name> <hash>`, which needs no database. Otherwise it is the same command with `--advance-ref <name>`, which changes nothing in the database and writes the snapshot and the ref. The choice depends on that fact, not on which command ran: `migration ref set` names only a migration's destination, which a `db migrate` target always is and a `db init` or `db update` target often is not.
+The warning's next action is a command that writes the ref later:
+
+- When a migration on disk ends at the contract the database is at and its snapshot is stored, it is `migration ref set <name> <hash>`, which needs no database.
+- Otherwise it is the run's command with `--advance-ref <name>` in place of its ref flags and without its statements (`--rename`, `--delete`, `--allow`). It keeps `--to`, `--permit-policy-change`, `--config` and `--db`. It applies nothing if the contract has not changed since, and writes the snapshot and the ref.
+
+The choice depends on that fact, not on which command ran: `migration ref set` names only a migration's destination, which a `db migrate` target always is and a `db init` or `db update` target often is not.
 
 ## Why
 
@@ -47,7 +52,18 @@ ADR 327 gave `db migrate` this rule for three reasons, and each holds for `db in
 - **The `db` ref records the development database.** A run that CI detection marks as a pipeline is, by the CLI's own judgement, not that database. The CLI engine already uses the same answer to decide whether to prompt, so a `db update` there is already treated as unattended.
 - **A failed ref write must not report a schema change as failed.** See the next section.
 
-`db update` is the everyday development command, so the cost lands where ADR 327's notice was aimed. A development shell, a dev container, a coding agent's shell or another tool that sets `CI` to suppress prompts, or a `.env` file that `prisma.config.ts` loads, makes `db update` keep `db` where it was. The run says so on every apply and dry run, and the notice says what to do: unset the variable or set `CI=false`, or run the command the notice prints to move the ref now, which is the same command with `--advance-ref db` and without its statements, since a `db update` with statements fails when run again as typed. A setup script that runs `db init` from the config outside CI still advances `db`, as before.
+`db update` is the everyday development command, so the cost lands where ADR 327's notice was aimed. These make `db update` keep `db` where it was:
+
+- a development shell or a dev container that sets `CI`;
+- a coding agent's shell, or another tool, that sets `CI` to suppress prompts;
+- a `.env` file that `prisma.config.ts` loads.
+
+The run says so on every apply and dry run where CI is the only reason, and the notice says what to do:
+
+- unset the variable, or set `CI=false`;
+- or run the command the notice prints, to move the ref now. It is the run's command with `--advance-ref db` and without its statements, since a `db update` with statements fails when run again as typed, and it applies nothing if the contract has not changed since.
+
+A setup script that runs `db init` from the config outside CI still advances `db`, as before.
 
 ## What separates these commands from `db sign`
 
@@ -59,7 +75,12 @@ ADR 327 gave `db migrate` this rule for three reasons, and each holds for `db in
 ## Consequences
 
 - A pipeline that runs `db init` or `db update` from `prisma.config.ts` in CI no longer writes `migrations/app/refs/db.json`. One that needs the ref passes `--advance-ref db`.
-- **The CI rule also decides whether `db init` and `db update` store the snapshot of the contract they applied.** They write that snapshot only together with a ref. `db update` reads it on a later run as the contract the database is at, to resolve statements such as `--rename`, to name the subjects of its questions, and to pair stored-name changes: without it, on PostgreSQL and SQLite a model or field whose `@@map` or `@map` changed is planned as a drop and a create, with their data-loss questions, instead of a rename ([ADR 324](ADR%20324%20-%20The%20same%20coordinate%20is%20the%20same%20object.md)). So after a `db update` in CI, a later `db update --rename` against the same database fails with `MIGRATION.STATEMENT_ORIGIN_UNKNOWN`, unless the store already holds that contract. A pipeline that runs statements later passes `--advance-ref <name>` on the earlier run. The CI notice says so when the store lacks the snapshot. `db migrate` is unaffected: `migration plan` stores every migration's destination.
+- **The CI rule also decides whether `db init` and `db update` store the snapshot of the contract they applied.** They write that snapshot only together with a ref. A later `db update` reads it as the contract the database is at, and uses it:
+  - to resolve statements such as `--rename`;
+  - to name the subjects of its questions;
+  - to pair stored-name changes. Without it, on PostgreSQL and SQLite a model or field whose `@@map` or `@map` changed is planned as a drop and a create, with their data-loss questions, instead of a rename ([ADR 324](ADR%20324%20-%20The%20same%20coordinate%20is%20the%20same%20object.md)).
+
+  So after a `db update` in CI, a later `db update --rename` against the same database fails with `MIGRATION.STATEMENT_ORIGIN_UNKNOWN`, unless the store already holds that contract. A pipeline that runs statements later passes `--advance-ref <name>` on the earlier run. The CI notice says so when the store lacks the snapshot. `db migrate` is unaffected: `migration plan` stores every migration's destination.
 - A `db init` or `db update` whose ref cannot be written exits 0. A script that checked the exit code for that reads the warning from the `--json` result's diagnostics.
 - `computeRefAdvancementName` in the control API module no longer states the CLI's rule; the CLI commands decide with `refAdvancementDecision` in the CLI's `orm/db/ref-advancement.ts`. The control API's own `dbInit`, `dbUpdate` and `migrate` still write no ref. Removing `computeRefAdvancementName`, `buildRefAdvancementFields`, `NO_REF_ADVANCEMENT` and `RefAdvancementFields` from `@prisma/orm-toolchain/cli/control-api` is left for an API cleanup.
 

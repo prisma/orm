@@ -109,7 +109,7 @@ export async function prepareRefAdvancement(args: {
 }): Promise<Result<RefAdvancement, CliStructuredError>> {
   if (
     args.targetHash !== undefined &&
-    (await hasContractSnapshot(args.migrationsDir, args.targetHash))
+    (await snapshotKnownStored(args.migrationsDir, args.targetHash))
   ) {
     return ok({ name: args.name, snapshot: { kind: 'stored' } });
   }
@@ -124,6 +124,22 @@ export async function prepareRefAdvancement(args: {
     return preflight;
   }
   return ok({ name: args.name, snapshot: { kind: 'render', contractIR: preflight.value } });
+}
+
+/**
+ * Whether the store is known to hold `hash`. A store that cannot be read counts as no, so the run
+ * renders the snapshot now and, after an apply, reports the write it then cannot make as
+ * `MIGRATION.REF_NOT_WRITTEN`, naming the directory and the error; a dry run plans as before.
+ */
+async function snapshotKnownStored(migrationsDir: string, hash: string): Promise<boolean> {
+  try {
+    return await hasContractSnapshot(migrationsDir, hash);
+  } catch (error) {
+    if (isInvariantError(error)) {
+      throw error;
+    }
+    return false;
+  }
 }
 
 export interface RefAfterChange {
@@ -289,8 +305,9 @@ export async function planOrApplyRefFields(
 
 /**
  * The command that writes the ref later: `migration ref set` when the snapshot is stored and that
- * command accepts the hash, which needs no database; otherwise the same command again with
- * `--advance-ref`, which changes nothing in the database and writes the snapshot and the ref.
+ * command accepts the hash, which needs no database; otherwise the run's command with
+ * `--advance-ref` and without its statements, which applies nothing if the contract has not changed
+ * since, and writes the snapshot and the ref.
  */
 function refNotWrittenDiagnostic(inputs: {
   readonly ref: { readonly name: string; readonly hash: string };
