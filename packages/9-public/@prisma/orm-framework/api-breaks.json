@@ -176,7 +176,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "8927bd3ca3f6d998",
+    "fingerprint": "3f60ff94390e268e",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332). A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`. It uses AccessWideningLevel, ChangeStrategy, ColumnDefault, ContractFieldType, DataLossLevel, DatabaseCapabilitiesNotProvidedFinding, MigrationOperationClass, MigrationSubject, MismatchExplanation, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. A family's control instance has two more required members: `readDatabaseConfig`, which reads the database's config (its policies) as one record for the whole database, whether the target keeps it apart from the markers or in the application space's marker, and `databaseConfigLocation`, which names where the database records it; marker reads carry no policies on PostgreSQL."
   },
   {
@@ -203,7 +203,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "8927bd3ca3f6d998",
+    "fingerprint": "3f60ff94390e268e",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332). A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`. It uses AccessWideningLevel, ChangeStrategy, ColumnDefault, ContractFieldType, DataLossLevel, DatabaseCapabilitiesNotProvidedFinding, MigrationOperationClass, MigrationSubject, MismatchExplanation, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. A family's control instance has two more required members: `readDatabaseConfig`, which reads the database's config (its policies) as one record for the whole database, whether the target keeps it apart from the markers or in the application space's marker, and `databaseConfigLocation`, which names where the database records it; marker reads carry no policies on PostgreSQL."
   },
   {
@@ -212,8 +212,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "6e010d0963e3ffd2",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`. It uses AccessWideningLevel, ChangeStrategy, ColumnDefault, ContractFieldType, DataLossLevel, DatabaseCapabilitiesNotProvidedFinding, MigrationOperationClass, MigrationSubject, MismatchExplanation, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. A family's control instance has two more required members: `readDatabaseConfig`, which reads the database's config (its policies) as one record for the whole database, whether the target keeps it apart from the markers or in the application space's marker, and `databaseConfigLocation`, which names where the database records it; marker reads carry no policies on PostgreSQL."
+    "fingerprint": "64ab83d123ca44ee",
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`. It uses AccessWideningLevel, ChangeStrategy, ColumnDefault, ContractFieldType, DataLossLevel, DatabaseCapabilitiesNotProvidedFinding, MigrationOperationClass, MigrationSubject, MismatchExplanation, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. A family's control instance has two more required members: `readDatabaseConfig`, which reads the database's config (its policies) as one record for the whole database, whether the target keeps it apart from the markers or in the application space's marker, and `databaseConfigLocation`, which names where the database records it; marker reads carry no policies on PostgreSQL. The contract marker is now called the contract signature, matching the table `prisma.signatures` and the command `db sign`: `ContractMarkerRecord` is `ContractSignatureRecord`, `markerLocation` is `signatureLocation`, `readAllMarkers` is `readAllSignatures` and `readMarker` is `readSignature`."
   },
   {
     "path": "./components",
@@ -248,7 +248,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "8927bd3ca3f6d998",
+    "fingerprint": "3f60ff94390e268e",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332). A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`. It uses AccessWideningLevel, ChangeStrategy, ColumnDefault, ContractFieldType, DataLossLevel, DatabaseCapabilitiesNotProvidedFinding, MigrationOperationClass, MigrationSubject, MismatchExplanation, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. A family's control instance has two more required members: `readDatabaseConfig`, which reads the database's config (its policies) as one record for the whole database, whether the target keeps it apart from the markers or in the application space's marker, and `databaseConfigLocation`, which names where the database records it; marker reads carry no policies on PostgreSQL."
   },
   {
@@ -275,7 +275,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "0230079ba6d31035",
+    "fingerprint": "cfce43fbd1749e6f",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332). A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`. It uses AccessWideningLevel, ChangeStrategy, ColumnDefault, ContractFieldType, DataLossLevel, DatabaseCapabilitiesNotProvidedFinding, MigrationOperationClass, MigrationSubject, MismatchExplanation, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. A family's control instance has two more required members: `readDatabaseConfig`, which reads the database's config (its policies) as one record for the whole database, whether the target keeps it apart from the markers or in the application space's marker, and `databaseConfigLocation`, which names where the database records it; marker reads carry no policies on PostgreSQL."
   },
   {
@@ -509,8 +509,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "7158825eeca195a8",
-    "reason": "It uses AccessWideningLevel, ChangeStrategy and DataLossLevel, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "It uses AccessWideningLevel, ChangeStrategy and DataLossLevel, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It is now renamed `SignatureDestination`, because the contract marker is now called the contract signature, matching the table `prisma.signatures` and the command `db sign`."
   },
   {
     "path": "./components",
@@ -518,7 +518,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "819dfcb8f3e3dd1f",
+    "fingerprint": "93e5dd41a4195d48",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). A target's contract serializer also supplies the required `normalizeStorage`, the family's normal form of storage, which the framework applies when it writes and when it hashes (ADR 010, ADR 332). A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`. It uses AccessWideningLevel, ChangeStrategy, ColumnDefault, ContractFieldType, DataLossLevel, DatabaseCapabilitiesNotProvidedFinding, FailedCast.reason, FailedCheck.phase, FailedConversion.reason, MigrationDataLossKind, MigrationOperationClass, MigrationSubject, MismatchExplanation, ResolvedMigrationStatement, ResolvedRenameStatement, RowsWithoutValue.reason, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. A family's control instance has two more required members: `readDatabaseConfig`, which reads the database's config (its policies) as one record for the whole database, whether the target keeps it apart from the markers or in the application space's marker, and `databaseConfigLocation`, which names where the database records it; marker reads carry no policies on PostgreSQL."
   },
   {
@@ -1247,8 +1247,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "78109abcb00f043e",
-    "reason": "It uses AccessWideningLevel, ChangeStrategy and DataLossLevel, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "It uses AccessWideningLevel, ChangeStrategy and DataLossLevel, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It is now renamed `SpaceSignatureConflict`, because the contract marker is now called the contract signature, matching the table `prisma.signatures` and the command `db sign`."
   },
   {
     "path": "./components",
@@ -1256,8 +1256,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "3eec0dbb5b648ef0",
-    "reason": "It uses AccessWideningLevel, ChangeStrategy and DataLossLevel, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "39b8f621d50b0e9d",
+    "reason": "It uses AccessWideningLevel, ChangeStrategy and DataLossLevel, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. The contract marker is now called the contract signature, matching the table `prisma.signatures` and the command `db sign`: `SpaceMarkerConflict` is `SpaceSignatureConflict`."
   },
   {
     "path": "./components",
@@ -1319,7 +1319,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "ae1315e3087fa3c8",
+    "fingerprint": "26c522456a7bc173",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`. It uses AccessWideningLevel, ChangeStrategy, ColumnDefault, ContractFieldType, DataLossLevel, DatabaseCapabilitiesNotProvidedFinding, FailedCast.reason, FailedCheck.phase, FailedConversion.reason, MigrationDataLossKind, MigrationOperationClass, MigrationSubject, MismatchExplanation, ResolvedMigrationStatement, ResolvedRenameStatement, RowsWithoutValue.reason, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. A family's control instance has two more required members: `readDatabaseConfig`, which reads the database's config (its policies) as one record for the whole database, whether the target keeps it apart from the markers or in the application space's marker, and `databaseConfigLocation`, which names where the database records it; marker reads carry no policies on PostgreSQL."
   },
   {
@@ -1490,7 +1490,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "d987747191925691",
+    "fingerprint": "f9987b464e75c645",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332). A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`. It uses AccessWideningLevel, ChangeStrategy, ColumnDefault, ContractFieldType, DataLossLevel, DatabaseCapabilitiesNotProvidedFinding, MigrationOperationClass, MigrationSubject, MismatchExplanation, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. A family's control instance has two more required members: `readDatabaseConfig`, which reads the database's config (its policies) as one record for the whole database, whether the target keeps it apart from the markers or in the application space's marker, and `databaseConfigLocation`, which names where the database records it; marker reads carry no policies on PostgreSQL."
   },
   {
@@ -1508,8 +1508,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "dba692418e850a3f",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). It uses AccessWideningLevel, ChangeStrategy, DataLossLevel, DatabaseCapabilitiesNotProvidedFinding, FailedCast.reason, FailedCheck.phase, FailedConversion.reason, MigrationSubject, MismatchExplanation and RowsWithoutValue.reason, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "a2fac6aee7b81037",
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). It uses AccessWideningLevel, ChangeStrategy, DataLossLevel, DatabaseCapabilitiesNotProvidedFinding, FailedCast.reason, FailedCheck.phase, FailedConversion.reason, MigrationSubject, MismatchExplanation and RowsWithoutValue.reason, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. The contract marker is now called the contract signature, matching the table `prisma.signatures` and the command `db sign`: `MIGRATION.MARKER_CAS_FAILURE` is `MIGRATION.SIGNATURE_CAS_FAILURE`."
   },
   {
     "path": "./components",
@@ -1598,7 +1598,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "e89af47ad26e37e7",
+    "fingerprint": "e0106d4e3b62b739",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332). A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`. It uses AccessWideningLevel, ChangeStrategy, ColumnDefault, ContractFieldType, DataLossLevel, DatabaseCapabilitiesNotProvidedFinding, FailedCast.reason, FailedCheck.phase, FailedConversion.reason, MigrationDataLossKind, MigrationOperationClass, MigrationSubject, MismatchExplanation, ResolvedMigrationStatement, ResolvedRenameStatement, RowsWithoutValue.reason, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. A family's control instance has two more required members: `readDatabaseConfig`, which reads the database's config (its policies) as one record for the whole database, whether the target keeps it apart from the markers or in the application space's marker, and `databaseConfigLocation`, which names where the database records it; marker reads carry no policies on PostgreSQL."
   },
   {
@@ -1607,7 +1607,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "b221e7eb725428f3",
+    "fingerprint": "b13cd8ba90be9f8b",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`. It uses AccessWideningLevel, ChangeStrategy, ColumnDefault, ContractFieldType, DataLossLevel, DatabaseCapabilitiesNotProvidedFinding, MigrationOperationClass, MigrationSubject, MismatchExplanation, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. A family's control instance has two more required members: `readDatabaseConfig`, which reads the database's config (its policies) as one record for the whole database, whether the target keeps it apart from the markers or in the application space's marker, and `databaseConfigLocation`, which names where the database records it; marker reads carry no policies on PostgreSQL."
   },
   {
@@ -1616,7 +1616,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "f567ecb6bce6b392",
+    "fingerprint": "1ba65fb1c1446b7b",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`. It uses AccessWideningLevel, ChangeStrategy, ColumnDefault, ContractFieldType, DataLossLevel, DatabaseCapabilitiesNotProvidedFinding, MigrationOperationClass, MigrationSubject, MismatchExplanation, PslAttributeArgument, PslAttributeTarget, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. A family's control instance has two more required members: `readDatabaseConfig`, which reads the database's config (its policies) as one record for the whole database, whether the target keeps it apart from the markers or in the application space's marker, and `databaseConfigLocation`, which names where the database records it; marker reads carry no policies on PostgreSQL."
   },
   {
@@ -1625,7 +1625,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "384f040f963e70ca",
+    "fingerprint": "571681e53a87ce27",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`. It uses AccessWideningLevel, ChangeStrategy, ColumnDefault, ContractFieldType, DataLossLevel, DatabaseCapabilitiesNotProvidedFinding, MigrationOperationClass, MigrationSubject, MismatchExplanation, PslAttributeArgument, PslAttributeTarget, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. A family's control instance has two more required members: `readDatabaseConfig`, which reads the database's config (its policies) as one record for the whole database, whether the target keeps it apart from the markers or in the application space's marker, and `databaseConfigLocation`, which names where the database records it; marker reads carry no policies on PostgreSQL."
   },
   {
@@ -1634,7 +1634,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "57f5d82792094069",
+    "fingerprint": "85e37ccda50ab020",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`. It uses AccessWideningLevel, ChangeStrategy, ColumnDefault, ContractFieldType, DataLossLevel, DatabaseCapabilitiesNotProvidedFinding, MigrationOperationClass, MigrationSubject, MismatchExplanation, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. A family's control instance has two more required members: `readDatabaseConfig`, which reads the database's config (its policies) as one record for the whole database, whether the target keeps it apart from the markers or in the application space's marker, and `databaseConfigLocation`, which names where the database records it; marker reads carry no policies on PostgreSQL."
   },
   {
@@ -1643,7 +1643,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "0c67c2b38f6f734d",
+    "fingerprint": "f96684f2354263e6",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`. It uses AccessWideningLevel, ChangeStrategy, ColumnDefault, ContractFieldType, DataLossLevel, DatabaseCapabilitiesNotProvidedFinding, MigrationOperationClass, MigrationSubject, MismatchExplanation, SchemaLabelPartRole, SchemaViewNodeKind, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. A family's control instance has two more required members: `readDatabaseConfig`, which reads the database's config (its policies) as one record for the whole database, whether the target keeps it apart from the markers or in the application space's marker, and `databaseConfigLocation`, which names where the database records it; marker reads carry no policies on PostgreSQL."
   },
   {
@@ -2255,7 +2255,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "8927bd3ca3f6d998",
+    "fingerprint": "3f60ff94390e268e",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332). A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`. It uses AccessWideningLevel, ChangeStrategy, ColumnDefault, ContractFieldType, DataLossLevel, DatabaseCapabilitiesNotProvidedFinding, MigrationOperationClass, MigrationSubject, MismatchExplanation, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. A family's control instance has two more required members: `readDatabaseConfig`, which reads the database's config (its policies) as one record for the whole database, whether the target keeps it apart from the markers or in the application space's marker, and `databaseConfigLocation`, which names where the database records it; marker reads carry no policies on PostgreSQL."
   },
   {
@@ -2282,7 +2282,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "8927bd3ca3f6d998",
+    "fingerprint": "3f60ff94390e268e",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332). A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`. It uses AccessWideningLevel, ChangeStrategy, ColumnDefault, ContractFieldType, DataLossLevel, DatabaseCapabilitiesNotProvidedFinding, MigrationOperationClass, MigrationSubject, MismatchExplanation, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. A family's control instance has two more required members: `readDatabaseConfig`, which reads the database's config (its policies) as one record for the whole database, whether the target keeps it apart from the markers or in the application space's marker, and `databaseConfigLocation`, which names where the database records it; marker reads carry no policies on PostgreSQL."
   },
   {
@@ -2291,8 +2291,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "6e010d0963e3ffd2",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`. It uses AccessWideningLevel, ChangeStrategy, ColumnDefault, ContractFieldType, DataLossLevel, DatabaseCapabilitiesNotProvidedFinding, MigrationOperationClass, MigrationSubject, MismatchExplanation, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. A family's control instance has two more required members: `readDatabaseConfig`, which reads the database's config (its policies) as one record for the whole database, whether the target keeps it apart from the markers or in the application space's marker, and `databaseConfigLocation`, which names where the database records it; marker reads carry no policies on PostgreSQL."
+    "fingerprint": "64ab83d123ca44ee",
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`. It uses AccessWideningLevel, ChangeStrategy, ColumnDefault, ContractFieldType, DataLossLevel, DatabaseCapabilitiesNotProvidedFinding, MigrationOperationClass, MigrationSubject, MismatchExplanation, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. A family's control instance has two more required members: `readDatabaseConfig`, which reads the database's config (its policies) as one record for the whole database, whether the target keeps it apart from the markers or in the application space's marker, and `databaseConfigLocation`, which names where the database records it; marker reads carry no policies on PostgreSQL. The contract marker is now called the contract signature, matching the table `prisma.signatures` and the command `db sign`: `ContractMarkerRecord` is `ContractSignatureRecord`, `markerLocation` is `signatureLocation`, `readAllMarkers` is `readAllSignatures` and `readMarker` is `readSignature`."
   },
   {
     "path": "./components/control",
@@ -2327,7 +2327,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "8927bd3ca3f6d998",
+    "fingerprint": "3f60ff94390e268e",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332). A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`. It uses AccessWideningLevel, ChangeStrategy, ColumnDefault, ContractFieldType, DataLossLevel, DatabaseCapabilitiesNotProvidedFinding, MigrationOperationClass, MigrationSubject, MismatchExplanation, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. A family's control instance has two more required members: `readDatabaseConfig`, which reads the database's config (its policies) as one record for the whole database, whether the target keeps it apart from the markers or in the application space's marker, and `databaseConfigLocation`, which names where the database records it; marker reads carry no policies on PostgreSQL."
   },
   {
@@ -2354,7 +2354,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "0230079ba6d31035",
+    "fingerprint": "cfce43fbd1749e6f",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332). A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`. It uses AccessWideningLevel, ChangeStrategy, ColumnDefault, ContractFieldType, DataLossLevel, DatabaseCapabilitiesNotProvidedFinding, MigrationOperationClass, MigrationSubject, MismatchExplanation, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. A family's control instance has two more required members: `readDatabaseConfig`, which reads the database's config (its policies) as one record for the whole database, whether the target keeps it apart from the markers or in the application space's marker, and `databaseConfigLocation`, which names where the database records it; marker reads carry no policies on PostgreSQL."
   },
   {
@@ -2471,8 +2471,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "7158825eeca195a8",
-    "reason": "It uses AccessWideningLevel, ChangeStrategy and DataLossLevel, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "It uses AccessWideningLevel, ChangeStrategy and DataLossLevel, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It is now renamed `SignatureDestination`, because the contract marker is now called the contract signature, matching the table `prisma.signatures` and the command `db sign`."
   },
   {
     "path": "./components/control",
@@ -2480,7 +2480,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "819dfcb8f3e3dd1f",
+    "fingerprint": "93e5dd41a4195d48",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). A target's contract serializer also supplies the required `normalizeStorage`, the family's normal form of storage, which the framework applies when it writes and when it hashes (ADR 010, ADR 332). A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`. It uses AccessWideningLevel, ChangeStrategy, ColumnDefault, ContractFieldType, DataLossLevel, DatabaseCapabilitiesNotProvidedFinding, FailedCast.reason, FailedCheck.phase, FailedConversion.reason, MigrationDataLossKind, MigrationOperationClass, MigrationSubject, MismatchExplanation, ResolvedMigrationStatement, ResolvedRenameStatement, RowsWithoutValue.reason, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. A family's control instance has two more required members: `readDatabaseConfig`, which reads the database's config (its policies) as one record for the whole database, whether the target keeps it apart from the markers or in the application space's marker, and `databaseConfigLocation`, which names where the database records it; marker reads carry no policies on PostgreSQL."
   },
   {
@@ -2912,8 +2912,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "78109abcb00f043e",
-    "reason": "It uses AccessWideningLevel, ChangeStrategy and DataLossLevel, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "It uses AccessWideningLevel, ChangeStrategy and DataLossLevel, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It is now renamed `SpaceSignatureConflict`, because the contract marker is now called the contract signature, matching the table `prisma.signatures` and the command `db sign`."
   },
   {
     "path": "./components/control",
@@ -2921,8 +2921,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "3eec0dbb5b648ef0",
-    "reason": "It uses AccessWideningLevel, ChangeStrategy and DataLossLevel, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "39b8f621d50b0e9d",
+    "reason": "It uses AccessWideningLevel, ChangeStrategy and DataLossLevel, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. The contract marker is now called the contract signature, matching the table `prisma.signatures` and the command `db sign`: `SpaceMarkerConflict` is `SpaceSignatureConflict`."
   },
   {
     "path": "./components/control",
@@ -2930,7 +2930,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "ae1315e3087fa3c8",
+    "fingerprint": "26c522456a7bc173",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`. It uses AccessWideningLevel, ChangeStrategy, ColumnDefault, ContractFieldType, DataLossLevel, DatabaseCapabilitiesNotProvidedFinding, FailedCast.reason, FailedCheck.phase, FailedConversion.reason, MigrationDataLossKind, MigrationOperationClass, MigrationSubject, MismatchExplanation, ResolvedMigrationStatement, ResolvedRenameStatement, RowsWithoutValue.reason, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. A family's control instance has two more required members: `readDatabaseConfig`, which reads the database's config (its policies) as one record for the whole database, whether the target keeps it apart from the markers or in the application space's marker, and `databaseConfigLocation`, which names where the database records it; marker reads carry no policies on PostgreSQL."
   },
   {
@@ -2984,7 +2984,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "d987747191925691",
+    "fingerprint": "f9987b464e75c645",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332). A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`. It uses AccessWideningLevel, ChangeStrategy, ColumnDefault, ContractFieldType, DataLossLevel, DatabaseCapabilitiesNotProvidedFinding, MigrationOperationClass, MigrationSubject, MismatchExplanation, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. A family's control instance has two more required members: `readDatabaseConfig`, which reads the database's config (its policies) as one record for the whole database, whether the target keeps it apart from the markers or in the application space's marker, and `databaseConfigLocation`, which names where the database records it; marker reads carry no policies on PostgreSQL."
   },
   {
@@ -2993,8 +2993,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "dba692418e850a3f",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). It uses AccessWideningLevel, ChangeStrategy, DataLossLevel, DatabaseCapabilitiesNotProvidedFinding, FailedCast.reason, FailedCheck.phase, FailedConversion.reason, MigrationSubject, MismatchExplanation and RowsWithoutValue.reason, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "a2fac6aee7b81037",
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). It uses AccessWideningLevel, ChangeStrategy, DataLossLevel, DatabaseCapabilitiesNotProvidedFinding, FailedCast.reason, FailedCheck.phase, FailedConversion.reason, MigrationSubject, MismatchExplanation and RowsWithoutValue.reason, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. The contract marker is now called the contract signature, matching the table `prisma.signatures` and the command `db sign`: `MIGRATION.MARKER_CAS_FAILURE` is `MIGRATION.SIGNATURE_CAS_FAILURE`."
   },
   {
     "path": "./components/control",
@@ -3056,7 +3056,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "e89af47ad26e37e7",
+    "fingerprint": "e0106d4e3b62b739",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332). A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`. It uses AccessWideningLevel, ChangeStrategy, ColumnDefault, ContractFieldType, DataLossLevel, DatabaseCapabilitiesNotProvidedFinding, FailedCast.reason, FailedCheck.phase, FailedConversion.reason, MigrationDataLossKind, MigrationOperationClass, MigrationSubject, MismatchExplanation, ResolvedMigrationStatement, ResolvedRenameStatement, RowsWithoutValue.reason, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. A family's control instance has two more required members: `readDatabaseConfig`, which reads the database's config (its policies) as one record for the whole database, whether the target keeps it apart from the markers or in the application space's marker, and `databaseConfigLocation`, which names where the database records it; marker reads carry no policies on PostgreSQL."
   },
   {
@@ -3065,7 +3065,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "b221e7eb725428f3",
+    "fingerprint": "b13cd8ba90be9f8b",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`. It uses AccessWideningLevel, ChangeStrategy, ColumnDefault, ContractFieldType, DataLossLevel, DatabaseCapabilitiesNotProvidedFinding, MigrationOperationClass, MigrationSubject, MismatchExplanation, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. A family's control instance has two more required members: `readDatabaseConfig`, which reads the database's config (its policies) as one record for the whole database, whether the target keeps it apart from the markers or in the application space's marker, and `databaseConfigLocation`, which names where the database records it; marker reads carry no policies on PostgreSQL."
   },
   {
@@ -3074,7 +3074,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "f567ecb6bce6b392",
+    "fingerprint": "1ba65fb1c1446b7b",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`. It uses AccessWideningLevel, ChangeStrategy, ColumnDefault, ContractFieldType, DataLossLevel, DatabaseCapabilitiesNotProvidedFinding, MigrationOperationClass, MigrationSubject, MismatchExplanation, PslAttributeArgument, PslAttributeTarget, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. A family's control instance has two more required members: `readDatabaseConfig`, which reads the database's config (its policies) as one record for the whole database, whether the target keeps it apart from the markers or in the application space's marker, and `databaseConfigLocation`, which names where the database records it; marker reads carry no policies on PostgreSQL."
   },
   {
@@ -3083,7 +3083,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "384f040f963e70ca",
+    "fingerprint": "571681e53a87ce27",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`. It uses AccessWideningLevel, ChangeStrategy, ColumnDefault, ContractFieldType, DataLossLevel, DatabaseCapabilitiesNotProvidedFinding, MigrationOperationClass, MigrationSubject, MismatchExplanation, PslAttributeArgument, PslAttributeTarget, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. A family's control instance has two more required members: `readDatabaseConfig`, which reads the database's config (its policies) as one record for the whole database, whether the target keeps it apart from the markers or in the application space's marker, and `databaseConfigLocation`, which names where the database records it; marker reads carry no policies on PostgreSQL."
   },
   {
@@ -3092,7 +3092,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "57f5d82792094069",
+    "fingerprint": "85e37ccda50ab020",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`. It uses AccessWideningLevel, ChangeStrategy, ColumnDefault, ContractFieldType, DataLossLevel, DatabaseCapabilitiesNotProvidedFinding, MigrationOperationClass, MigrationSubject, MismatchExplanation, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. A family's control instance has two more required members: `readDatabaseConfig`, which reads the database's config (its policies) as one record for the whole database, whether the target keeps it apart from the markers or in the application space's marker, and `databaseConfigLocation`, which names where the database records it; marker reads carry no policies on PostgreSQL."
   },
   {
@@ -3101,7 +3101,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "0c67c2b38f6f734d",
+    "fingerprint": "f96684f2354263e6",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`. It uses AccessWideningLevel, ChangeStrategy, ColumnDefault, ContractFieldType, DataLossLevel, DatabaseCapabilitiesNotProvidedFinding, MigrationOperationClass, MigrationSubject, MismatchExplanation, SchemaLabelPartRole, SchemaViewNodeKind, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. A family's control instance has two more required members: `readDatabaseConfig`, which reads the database's config (its policies) as one record for the whole database, whether the target keeps it apart from the markers or in the application space's marker, and `databaseConfigLocation`, which names where the database records it; marker reads carry no policies on PostgreSQL."
   },
   {
@@ -3830,7 +3830,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "d6b1e7a6829c620e",
+    "fingerprint": "7f398fdf11ac0507",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332). A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`. It uses AccessWideningLevel, ChangeStrategy, ColumnDefault, ContractFieldType, ContractSourceDiagnostic.severity, DataLossLevel, DatabaseCapabilitiesNotProvidedFinding, MigrationOperationClass, MigrationSubject, MismatchExplanation, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. A family's control instance has two more required members: `readDatabaseConfig`, which reads the database's config (its policies) as one record for the whole database, whether the target keeps it apart from the markers or in the application space's marker, and `databaseConfigLocation`, which names where the database records it; marker reads carry no policies on PostgreSQL."
   },
   {
@@ -3857,7 +3857,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "2e07108d3c71913c",
+    "fingerprint": "668eef5eb35927b6",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332). A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`. It uses AccessWideningLevel, ChangeStrategy, ColumnDefault, ContractFieldType, ContractSourceDiagnostic.severity, DataLossLevel, DatabaseCapabilitiesNotProvidedFinding, MigrationOperationClass, MigrationSubject, MismatchExplanation, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. A family's control instance has two more required members: `readDatabaseConfig`, which reads the database's config (its policies) as one record for the whole database, whether the target keeps it apart from the markers or in the application space's marker, and `databaseConfigLocation`, which names where the database records it; marker reads carry no policies on PostgreSQL."
   },
   {
@@ -3938,7 +3938,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "d6b1e7a6829c620e",
+    "fingerprint": "7f398fdf11ac0507",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332). A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`. It uses AccessWideningLevel, ChangeStrategy, ColumnDefault, ContractFieldType, ContractSourceDiagnostic.severity, DataLossLevel, DatabaseCapabilitiesNotProvidedFinding, MigrationOperationClass, MigrationSubject, MismatchExplanation, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. A family's control instance has two more required members: `readDatabaseConfig`, which reads the database's config (its policies) as one record for the whole database, whether the target keeps it apart from the markers or in the application space's marker, and `databaseConfigLocation`, which names where the database records it; marker reads carry no policies on PostgreSQL."
   },
   {
@@ -3965,7 +3965,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "2e07108d3c71913c",
+    "fingerprint": "668eef5eb35927b6",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332). A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`. It uses AccessWideningLevel, ChangeStrategy, ColumnDefault, ContractFieldType, ContractSourceDiagnostic.severity, DataLossLevel, DatabaseCapabilitiesNotProvidedFinding, MigrationOperationClass, MigrationSubject, MismatchExplanation, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. A family's control instance has two more required members: `readDatabaseConfig`, which reads the database's config (its policies) as one record for the whole database, whether the target keeps it apart from the markers or in the application space's marker, and `databaseConfigLocation`, which names where the database records it; marker reads carry no policies on PostgreSQL."
   },
   {
@@ -6881,8 +6881,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "0548d3248570d935",
-    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`. It uses ContractFieldType, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "277214f409048e0f",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`. It uses ContractFieldType, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. The contract marker is now called the contract signature, matching the table `prisma.signatures` and the command `db sign`: `MarkerHashes` is `SignatureHashes`."
   },
   {
     "path": "./components/control",
@@ -6890,8 +6890,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "0548d3248570d935",
-    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`. It uses ContractFieldType, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "277214f409048e0f",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`. It uses ContractFieldType, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. The contract marker is now called the contract signature, matching the table `prisma.signatures` and the command `db sign`: `MarkerHashes` is `SignatureHashes`."
   },
   {
     "path": "./components/emission",
@@ -7090,5 +7090,275 @@
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "e3b0c44298fc1c14",
     "reason": "The path is no longer published; `SimplifyDeep` is published at `@prisma/orm-framework/utils/simplify-deep`."
+  },
+  {
+    "path": "./components",
+    "export": "MarkerHashes",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`MarkerHashes` is renamed `SignatureHashes` because the contract marker is now called the contract signature, matching the table `prisma.signatures` and the command `db sign`."
+  },
+  {
+    "path": "./components",
+    "export": "MarkerInsert",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`MarkerInsert` is renamed `SignatureInsert` because the contract marker is now called the contract signature, matching the table `prisma.signatures` and the command `db sign`."
+  },
+  {
+    "path": "./components",
+    "export": "SpaceMarkerHashConflict",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`SpaceMarkerHashConflict` is renamed `SpaceSignatureHashConflict` because the contract marker is now called the contract signature, matching the table `prisma.signatures` and the command `db sign`."
+  },
+  {
+    "path": "./components",
+    "export": "VERIFY_CODE_HASH_MISMATCH",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "319696d730ec7373",
+    "reason": "The contract marker is now called the contract signature, matching the table `prisma.signatures` and the command `db sign`: `CONTRACT.MARKER_MISMATCH` is `CONTRACT.SIGNATURE_MISMATCH`."
+  },
+  {
+    "path": "./components",
+    "export": "VERIFY_CODE_MARKER_MISSING",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`VERIFY_CODE_MARKER_MISSING` is renamed `VERIFY_CODE_SIGNATURE_MISSING` because the contract marker is now called the contract signature, matching the table `prisma.signatures` and the command `db sign`."
+  },
+  {
+    "path": "./components",
+    "export": "sameMarkerHashes",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`sameMarkerHashes` is renamed `sameSignatureHashes` because the contract marker is now called the contract signature, matching the table `prisma.signatures` and the command `db sign`."
+  },
+  {
+    "path": "./components/control",
+    "export": "MarkerHashes",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`MarkerHashes` is renamed `SignatureHashes` because the contract marker is now called the contract signature, matching the table `prisma.signatures` and the command `db sign`."
+  },
+  {
+    "path": "./components/control",
+    "export": "MarkerInsert",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`MarkerInsert` is renamed `SignatureInsert` because the contract marker is now called the contract signature, matching the table `prisma.signatures` and the command `db sign`."
+  },
+  {
+    "path": "./components/control",
+    "export": "SpaceMarkerHashConflict",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`SpaceMarkerHashConflict` is renamed `SpaceSignatureHashConflict` because the contract marker is now called the contract signature, matching the table `prisma.signatures` and the command `db sign`."
+  },
+  {
+    "path": "./components/control",
+    "export": "VERIFY_CODE_HASH_MISMATCH",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "319696d730ec7373",
+    "reason": "The contract marker is now called the contract signature, matching the table `prisma.signatures` and the command `db sign`: `CONTRACT.MARKER_MISMATCH` is `CONTRACT.SIGNATURE_MISMATCH`."
+  },
+  {
+    "path": "./components/control",
+    "export": "VERIFY_CODE_MARKER_MISSING",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`VERIFY_CODE_MARKER_MISSING` is renamed `VERIFY_CODE_SIGNATURE_MISSING` because the contract marker is now called the contract signature, matching the table `prisma.signatures` and the command `db sign`."
+  },
+  {
+    "path": "./components/control",
+    "export": "sameMarkerHashes",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`sameMarkerHashes` is renamed `sameSignatureHashes` because the contract marker is now called the contract signature, matching the table `prisma.signatures` and the command `db sign`."
+  },
+  {
+    "path": "./contract",
+    "export": "ContractMarkerRecord",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`ContractMarkerRecord` is renamed `ContractSignatureRecord` because the contract marker is now called the contract signature, matching the table `prisma.signatures` and the command `db sign`."
+  },
+  {
+    "path": "./contract/types",
+    "export": "ContractMarkerRecord",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`ContractMarkerRecord` is renamed `ContractSignatureRecord` because the contract marker is now called the contract signature, matching the table `prisma.signatures` and the command `db sign`."
+  },
+  {
+    "path": "./errors",
+    "export": "errorFamilyReadMarkerSqlRequired",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`errorFamilyReadMarkerSqlRequired` is removed with its code `CONFIG.FAMILY_READ_MARKER_REQUIRED`, which no command raised; there is no replacement."
+  },
+  {
+    "path": "./errors",
+    "export": "errorMarkerMissing",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`errorMarkerMissing` is renamed `errorSignatureMissing` because the contract marker is now called the contract signature, matching the table `prisma.signatures` and the command `db sign`."
+  },
+  {
+    "path": "./errors",
+    "export": "errorMarkerReadFailed",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`errorMarkerReadFailed` is renamed `errorSignatureReadFailed` because the contract marker is now called the contract signature, matching the table `prisma.signatures` and the command `db sign`."
+  },
+  {
+    "path": "./errors",
+    "export": "errorMarkerRequired",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`errorMarkerRequired` is removed with its code `CONTRACT.MARKER_REQUIRED`, which no command raised; there is no replacement."
+  },
+  {
+    "path": "./errors",
+    "export": "errorMarkerRowCorrupt",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`errorMarkerRowCorrupt` is renamed `errorSignatureRowCorrupt` because the contract marker is now called the contract signature, matching the table `prisma.signatures` and the command `db sign`."
+  },
+  {
+    "path": "./errors",
+    "export": "parseMarkerRowSafely",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`parseMarkerRowSafely` is renamed `parseSignatureRowSafely` because the contract marker is now called the contract signature, matching the table `prisma.signatures` and the command `db sign`."
+  },
+  {
+    "path": "./errors",
+    "export": "rethrowMarkerReadError",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`rethrowMarkerReadError` is renamed `rethrowSignatureReadError` because the contract marker is now called the contract signature, matching the table `prisma.signatures` and the command `db sign`."
+  },
+  {
+    "path": "./errors",
+    "export": "withMarkerReadErrorHandling",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`withMarkerReadErrorHandling` is renamed `withSignatureReadErrorHandling` because the contract marker is now called the contract signature, matching the table `prisma.signatures` and the command `db sign`."
+  },
+  {
+    "path": "./errors/control",
+    "export": "errorFamilyReadMarkerSqlRequired",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`errorFamilyReadMarkerSqlRequired` is removed with its code `CONFIG.FAMILY_READ_MARKER_REQUIRED`, which no command raised; there is no replacement."
+  },
+  {
+    "path": "./errors/execution",
+    "export": "errorMarkerMissing",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`errorMarkerMissing` is renamed `errorSignatureMissing` because the contract marker is now called the contract signature, matching the table `prisma.signatures` and the command `db sign`."
+  },
+  {
+    "path": "./errors/execution",
+    "export": "errorMarkerReadFailed",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`errorMarkerReadFailed` is renamed `errorSignatureReadFailed` because the contract marker is now called the contract signature, matching the table `prisma.signatures` and the command `db sign`."
+  },
+  {
+    "path": "./errors/execution",
+    "export": "errorMarkerRequired",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`errorMarkerRequired` is removed with its code `CONTRACT.MARKER_REQUIRED`, which no command raised; there is no replacement."
+  },
+  {
+    "path": "./errors/execution",
+    "export": "errorMarkerRowCorrupt",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`errorMarkerRowCorrupt` is renamed `errorSignatureRowCorrupt` because the contract marker is now called the contract signature, matching the table `prisma.signatures` and the command `db sign`."
+  },
+  {
+    "path": "./errors/execution",
+    "export": "parseMarkerRowSafely",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`parseMarkerRowSafely` is renamed `parseSignatureRowSafely` because the contract marker is now called the contract signature, matching the table `prisma.signatures` and the command `db sign`."
+  },
+  {
+    "path": "./errors/execution",
+    "export": "rethrowMarkerReadError",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`rethrowMarkerReadError` is renamed `rethrowSignatureReadError` because the contract marker is now called the contract signature, matching the table `prisma.signatures` and the command `db sign`."
+  },
+  {
+    "path": "./errors/execution",
+    "export": "withMarkerReadErrorHandling",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`withMarkerReadErrorHandling` is renamed `withSignatureReadErrorHandling` because the contract marker is now called the contract signature, matching the table `prisma.signatures` and the command `db sign`."
   }
 ]

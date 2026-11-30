@@ -532,7 +532,7 @@
       "package": "@prisma/orm-family-sql",
       "type": "SignatureReadResult",
       "status": "closed",
-      "reason": "Fixed by its meaning: the marker row is present, absent, or its table is missing."
+      "reason": "Fixed by its meaning: the signature row is present, absent, or its table is missing."
     },
     {
       "package": "@prisma/orm-family-sql",
@@ -1066,7 +1066,7 @@
       "package": "@prisma/orm-toolchain",
       "type": "InstalledSpacePosition",
       "status": "closed",
-      "reason": "Complete by its nature: a marker is at the head of the space's migration history, ahead of it, behind it, or not in it, which is unreachable."
+      "reason": "Complete by its nature: a contract signature is at the head of the space's migration history, ahead of it, behind it, or not in it, which is unreachable."
     },
     {
       "package": "@prisma/orm-toolchain",

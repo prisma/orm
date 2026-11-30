@@ -2312,21 +2312,21 @@
 ./family/control-adapter: interface ExecuteRequestLowerer, required method renderColumnDefault(column: DdlColumn, table: string): Promise<string>
 ./family/control-adapter: interface Lowerer
 ./family/control-adapter: interface Lowerer, required method lower(ast: AnyQueryAst | DdlNode, context: LowererContext<unknown>): LoweredStatement
-./family/control-adapter: interface SqlControlAdapter, optional method holdMarkerLock?<T>(driver: SqlControlDriverInstance<TTarget>, work: () => Promise<T>): Promise<T>
+./family/control-adapter: interface SqlControlAdapter, optional method holdSignatureLock?<T>(driver: SqlControlDriverInstance<TTarget>, work: () => Promise<T>): Promise<T>
 ./family/control-adapter: interface SqlControlAdapter, readonly required property databaseConfigLocation: string
-./family/control-adapter: interface SqlControlAdapter, readonly required property markerLocation: string
+./family/control-adapter: interface SqlControlAdapter, readonly required property signatureLocation: string
 ./family/control-adapter: interface SqlControlAdapter, required method bootstrapControlTableQueries(): readonly DdlNode[]
-./family/control-adapter: interface SqlControlAdapter, required method bootstrapSignMarkerQueries(): readonly DdlNode[]
-./family/control-adapter: interface SqlControlAdapter, required method initMarker(driver: SqlControlDriverInstance<TTarget>, space: string, destination: MarkerDestination): Promise<void>
-./family/control-adapter: interface SqlControlAdapter, required method insertMarker(driver: SqlControlDriverInstance<TTarget>, space: string, destination: MarkerInsert): Promise<void>
+./family/control-adapter: interface SqlControlAdapter, required method bootstrapSignQueries(): readonly DdlNode[]
+./family/control-adapter: interface SqlControlAdapter, required method initSignature(driver: SqlControlDriverInstance<TTarget>, space: string, destination: SignatureDestination): Promise<void>
+./family/control-adapter: interface SqlControlAdapter, required method insertSignature(driver: SqlControlDriverInstance<TTarget>, space: string, destination: SignatureInsert): Promise<void>
 ./family/control-adapter: interface SqlControlAdapter, required method introspect(driver: SqlControlDriverInstance<TTarget>, contract?: unknown, schema?: string): Promise<SqlSchemaIRNode>
-./family/control-adapter: interface SqlControlAdapter, required method lockMarker(driver: SqlControlDriverInstance<TTarget>): Promise<void>
-./family/control-adapter: interface SqlControlAdapter, required method readAllMarkers(driver: SqlControlDriverInstance<TTarget>): Promise<ReadonlyMap<string, ContractMarkerRecord>>
+./family/control-adapter: interface SqlControlAdapter, required method lockSignature(driver: SqlControlDriverInstance<TTarget>): Promise<void>
+./family/control-adapter: interface SqlControlAdapter, required method readAllSignatures(driver: SqlControlDriverInstance<TTarget>): Promise<ReadonlyMap<string, ContractSignatureRecord>>
 ./family/control-adapter: interface SqlControlAdapter, required method readDatabaseConfig(driver: SqlControlDriverInstance<TTarget>): Promise<DatabaseConfigRecord>
 ./family/control-adapter: interface SqlControlAdapter, required method readLedger(driver: SqlControlDriverInstance<TTarget>, space?: string): Promise<readonly LedgerEntryRecord[]>
-./family/control-adapter: interface SqlControlAdapter, required method readMarker(driver: SqlControlDriverInstance<TTarget>, space: string): Promise<ContractMarkerRecord | null>
+./family/control-adapter: interface SqlControlAdapter, required method readSignature(driver: SqlControlDriverInstance<TTarget>, space: string): Promise<ContractSignatureRecord | null>
 ./family/control-adapter: interface SqlControlAdapter, required method recordDatabasePolicies(driver: SqlControlDriverInstance<TTarget>, policies: DatabasePolicies): Promise<void>
-./family/control-adapter: interface SqlControlAdapter, required method updateMarker(driver: SqlControlDriverInstance<TTarget>, space: string, expectedFrom: string, destination: MarkerDestination): Promise<boolean>
+./family/control-adapter: interface SqlControlAdapter, required method updateSignature(driver: SqlControlDriverInstance<TTarget>, space: string, expectedFrom: string, destination: SignatureDestination): Promise<boolean>
 ./family/control-adapter: interface SqlControlAdapter, required method withTransaction<T>(driver: SqlControlDriverInstance<TTarget>, fn: () => Promise<T>): Promise<T>
 ./family/control-adapter: interface SqlControlAdapter, required method writeLedgerEntry(driver: SqlControlDriverInstance<TTarget>, space: string, entry: { readonly edgeId: string; readonly from: string; readonly to: string; readonly migrationName: string; readonly migrationHash: string; readonly operations: readonly unknown[]; readonly destinationContractJson?: unknown; }): Promise<void>
 ./family/control-adapter: interface SqlControlAdapter<TTarget extends string = string> extends ControlAdapterInstance<'sql', TTarget>, ExecuteRequestLowerer
@@ -2621,13 +2621,13 @@
 ./family/control: interface SqlControlFamilyInstance, required method classifySubjectGranularity(issue: SchemaDiffIssue): DiffSubjectGranularity | undefined
 ./family/control: interface SqlControlFamilyInstance, required method deserializeContract(contractJson: unknown): Contract
 ./family/control: interface SqlControlFamilyInstance, required method inferPslContract(schemaIR: SqlSchemaIRNode): Promise<PslDocumentAst>
-./family/control: interface SqlControlFamilyInstance, required method initMarker(options: { readonly driver: SqlControlDriverInstance<string>; readonly space: string; readonly destination: MarkerDestination; }): Promise<void>
+./family/control: interface SqlControlFamilyInstance, required method initSignature(options: { readonly driver: SqlControlDriverInstance<string>; readonly space: string; readonly destination: SignatureDestination; }): Promise<void>
 ./family/control: interface SqlControlFamilyInstance, required method introspect(options: { readonly driver: SqlControlDriverInstance<string>; readonly contract?: unknown; }): Promise<SqlSchemaIRNode>
 ./family/control: interface SqlControlFamilyInstance, required method lowerAst(ast: AnyQueryAst | DdlNode, context: LowererContext<unknown>): Promise<SqlExecuteRequest>
 ./family/control: interface SqlControlFamilyInstance, required method recordDatabasePolicies(options: { readonly driver: SqlControlDriverInstance<string>; readonly policies: DatabasePolicies; }): Promise<void>
 ./family/control: interface SqlControlFamilyInstance, required method storageNameOf(operation: MigrationPlanOperation): string
 ./family/control: interface SqlControlFamilyInstance, required method toOperationPreview(operations: readonly MigrationPlanOperation[]): OperationPreview
-./family/control: interface SqlControlFamilyInstance, required method updateMarker(options: { readonly driver: SqlControlDriverInstance<string>; readonly space: string; readonly expectedFrom: string; readonly destination: MarkerDestination; }): Promise<boolean>
+./family/control: interface SqlControlFamilyInstance, required method updateSignature(options: { readonly driver: SqlControlDriverInstance<string>; readonly space: string; readonly expectedFrom: string; readonly destination: SignatureDestination; }): Promise<boolean>
 ./family/control: interface SqlControlFamilyInstance, required method verify(options: { readonly driver: SqlControlDriverInstance<string>; readonly contract: unknown; readonly expectedTargetId: string; readonly contractPath: string; readonly configPath?: string; }): Promise<VerifyDatabaseResult>
 ./family/control: interface SqlControlFamilyInstance, required method verifySchema(options: { readonly contract: unknown; readonly schema: SqlSchemaIRNode; readonly strict: boolean; readonly frameworkComponents: ReadonlyArray<TargetBoundComponentDescriptor<'sql', string>>; }): VerifyDatabaseSchemaResult
 ./family/control: interface SqlControlFamilyInstance, required method writeLedgerEntry(options: { readonly driver: SqlControlDriverInstance<string>; readonly space: string; readonly entry: { readonly edgeId: string; readonly from: string; readonly to: string; readonly migrationName: string; readonly migrationHash: string; readonly operations: readonly unknown[]; readonly destinationContractJson?: unknown; }; }): Promise<void>
@@ -2885,7 +2885,7 @@
 ./family/control: type SameName = (left: string, right: string) => boolean
 ./family/control: type SqlDatabaseCapabilitiesNotProvidedFn = (input: { readonly contract: Contract<SqlStorage>; readonly schema: SqlSchemaIRNode; }) => DatabaseCapabilitiesNotProvided | undefined
 ./family/control: type SqlDefaultFunctionName = 'autoincrement' | 'now'
-./family/control: type SqlMigrationRunnerErrorCode = 'MIGRATION.DATABASE_CAPABILITIES_NOT_PROVIDED' | 'MIGRATION.DESTINATION_CONTRACT_MISMATCH' | 'MIGRATION.EXECUTION_FAILED' | 'MIGRATION.FOREIGN_KEY_VIOLATION' | 'MIGRATION.MARKER_CAS_FAILURE' | 'MIGRATION.MARKER_ORIGIN_MISMATCH' | 'MIGRATION.POLICY_VIOLATION' | 'MIGRATION.POSTCHECK_FAILED' | 'MIGRATION.PRECHECK_FAILED' | 'MIGRATION.PRISMA_TABLES_MISSING' | 'MIGRATION.SCHEMA_VERIFY_FAILED' | (`MIGRATION.${string}` & {})
+./family/control: type SqlMigrationRunnerErrorCode = 'MIGRATION.DATABASE_CAPABILITIES_NOT_PROVIDED' | 'MIGRATION.DESTINATION_CONTRACT_MISMATCH' | 'MIGRATION.EXECUTION_FAILED' | 'MIGRATION.FOREIGN_KEY_VIOLATION' | 'MIGRATION.POLICY_VIOLATION' | 'MIGRATION.POSTCHECK_FAILED' | 'MIGRATION.PRECHECK_FAILED' | 'MIGRATION.PRISMA_TABLES_MISSING' | 'MIGRATION.SCHEMA_VERIFY_FAILED' | 'MIGRATION.SIGNATURE_CAS_FAILURE' | 'MIGRATION.SIGNATURE_ORIGIN_MISMATCH' | (`MIGRATION.${string}` & {})
 ./family/control: type SqlMigrationRunnerResult = Result<SqlMigrationRunnerSuccessValue, SqlMigrationRunnerFailure>
 ./family/control: type SqlOperationsReader<TTargetDetails> = (operations: readonly unknown[], location?: SqlOperationsLocation) => readonly SqlMigrationPlanOperation<TTargetDetails>[]
 ./family/control: type SqlPlannerConflictKind = 'controlPolicySuppressedCall' | 'foreignKeyConflict' | 'indexIncompatible' | 'missingButNonAdditive' | 'nullabilityConflict' | 'rlsPolicyIncompatible' | 'statementRefused' | 'tableNameCaseChanged' | 'typeMismatch' | 'unsupportedOperation' | (string & {})
@@ -3024,8 +3024,8 @@
 ./family/runtime: interface ResolvedStorageTable
 ./family/runtime: interface ResolvedStorageTable, readonly required property namespaceId: string
 ./family/runtime: interface ResolvedStorageTable, readonly required property table: StorageTable
-./family/verify: function parseContractMarkerRow(row: unknown): ContractMarkerRecord
-./family/verify: type ContractMarkerRow = { core_hash: string; profile_hash: string; contract_json: null | unknown; canonical_version: null | number; updated_at: Date | string; app_tag: null | string; meta: null | unknown; invariants: unknown; }
+./family/verify: function parseContractSignatureRow(row: unknown): ContractSignatureRecord
+./family/verify: type ContractSignatureRow = { core_hash: string; profile_hash: string; contract_json: null | unknown; canonical_version: null | number; updated_at: Date | string; app_tag: null | string; meta: null | unknown; invariants: unknown; }
 ./operations: function createSqlOperationRegistry(): SqlOperationRegistry
 ./operations: interface SqlLoweringSpec
 ./operations: interface SqlLoweringSpec, readonly required property targetFamily: 'sql'
@@ -3852,7 +3852,7 @@
 ./relational-core/ast: interface AdapterProfile, readonly required property capabilities: Record<string, unknown>
 ./relational-core/ast: interface AdapterProfile, readonly required property id: string
 ./relational-core/ast: interface AdapterProfile, readonly required property target: TTarget
-./relational-core/ast: interface AdapterProfile, required method readMarker(queryable: SqlQueryable): Promise<MarkerReadResult>
+./relational-core/ast: interface AdapterProfile, required method readSignature(queryable: SqlQueryable): Promise<SignatureReadResult>
 ./relational-core/ast: interface AdapterProfile<TTarget extends AdapterTarget = AdapterTarget>
 ./relational-core/ast: interface AstRewriter extends ExpressionRewriter
 ./relational-core/ast: interface AstRewriter, optional method eqColJoinOn?(on: EqColJoinOn): AnyExpression | EqColJoinOn
@@ -4039,12 +4039,12 @@
 ./relational-core/ast: type LockWaitPolicy = 'nowait' | 'skipLocked'
 ./relational-core/ast: type LoweredParam = { readonly kind: 'bind'; readonly name: string; } | { readonly kind: 'literal'; readonly value: unknown; }
 ./relational-core/ast: type Lowerer<Ast = unknown, TContract = unknown, TBody = LoweredStatement> = (ast: Ast, context: LowererContext<TContract>) => TBody
-./relational-core/ast: type MarkerReadResult = { readonly kind: 'absent'; } | { readonly kind: 'earlier-release'; } | { readonly kind: 'no-table'; } | { readonly kind: 'present'; readonly record: ContractMarkerRecord; }
 ./relational-core/ast: type OrderByNulls = 'first' | 'last'
 ./relational-core/ast: type ProjectionExpr = AnyExpression
 ./relational-core/ast: type RawPart = AnyExpression | DeleteAst | InsertAst | SelectAst | UpdateAst | string
 ./relational-core/ast: type RawQueryResult = { readonly kind: 'affected-count'; } | { readonly kind: 'rows'; readonly columns: Readonly<Record<string, RawQueryColumn>>; }
 ./relational-core/ast: type RawSqlLiteral = Uint8Array | bigint | boolean | number | string
+./relational-core/ast: type SignatureReadResult = { readonly kind: 'absent'; } | { readonly kind: 'earlier-release'; } | { readonly kind: 'no-table'; } | { readonly kind: 'present'; readonly record: ContractSignatureRecord; }
 ./relational-core/ast: type SqlDriverState = 'closed' | 'connected' | 'unbound'
 ./relational-core/ast: type WhereArg = AnyExpression | ToWhereExpr
 ./relational-core/ast: type WindowFn = 'dense_rank' | 'rank' | 'row_number'
@@ -4908,7 +4908,7 @@
 ./relational-core: interface AdapterProfile, readonly required property capabilities: Record<string, unknown>
 ./relational-core: interface AdapterProfile, readonly required property id: string
 ./relational-core: interface AdapterProfile, readonly required property target: TTarget
-./relational-core: interface AdapterProfile, required method readMarker(queryable: SqlQueryable): Promise<MarkerReadResult>
+./relational-core: interface AdapterProfile, required method readSignature(queryable: SqlQueryable): Promise<SignatureReadResult>
 ./relational-core: interface AdapterProfile<TTarget extends AdapterTarget = AdapterTarget>
 ./relational-core: interface AffectedCount extends SqlStatementStats
 ./relational-core: interface AffectedCount, readonly required property [affectedCountResult]: true
@@ -5184,7 +5184,6 @@
 ./relational-core: type LockWaitPolicy = 'nowait' | 'skipLocked'
 ./relational-core: type LoweredParam = { readonly kind: 'bind'; readonly name: string; } | { readonly kind: 'literal'; readonly value: unknown; }
 ./relational-core: type Lowerer<Ast = unknown, TContract = unknown, TBody = LoweredStatement> = (ast: Ast, context: LowererContext<TContract>) => TBody
-./relational-core: type MarkerReadResult = { readonly kind: 'absent'; } | { readonly kind: 'earlier-release'; } | { readonly kind: 'no-table'; } | { readonly kind: 'present'; readonly record: ContractMarkerRecord; }
 ./relational-core: type Meta<T extends { [META]: unknown; }> = T[typeof META]
 ./relational-core: type NoReservedRowColumn = { readonly __proto__?: 'A raw row spec cannot declare a __proto__ column: alias the column in SQL and declare the alias instead'; }
 ./relational-core: type OperationTypeSignature = { readonly args: ReadonlyArray<@prisma/orm-framework.ParamSpec>; readonly returns: @prisma/orm-framework.ParamSpec; readonly lowering: SqlLoweringSpec; readonly capabilities?: ReadonlyArray<string>; }
@@ -5206,6 +5205,7 @@
 ./relational-core: type RowReturningStatement<RowType extends Record<string, ScopeField>> = { readonly [RowReturningStatementMarker]?: RowType; buildAst(): DeleteAst | InsertAst | UpdateAst; }
 ./relational-core: type ScalarListExpression<CodecId extends string, Nullable extends boolean> = Expression<{ codecId: CodecId; nullable: Nullable; many: true; }>
 ./relational-core: type ScopeField = { codecId: string; nullable: boolean; many?: boolean; codec?: CodecRef; input?: unknown; }
+./relational-core: type SignatureReadResult = { readonly kind: 'absent'; } | { readonly kind: 'earlier-release'; } | { readonly kind: 'no-table'; } | { readonly kind: 'present'; readonly record: ContractSignatureRecord; }
 ./relational-core: type SqlDriverState = 'closed' | 'connected' | 'unbound'
 ./relational-core: type SqlOrmPlan<Row = unknown> = SqlExecutionPlan<Row> | SqlQueryPlan<Row>
 ./relational-core: type SqlPlan<Row = unknown> = SqlExecutionPlan<Row>
@@ -5366,8 +5366,6 @@
 ./runtime: interface LoweredPreparedStatement, readonly required property paramMetadata: readonly ParamMetadata[]
 ./runtime: interface LoweredPreparedStatement, readonly required property slots: readonly LoweredParam[]
 ./runtime: interface LoweredPreparedStatement, readonly required property sql: string
-./runtime: interface MarkerReader
-./runtime: interface MarkerReader, required method readMarker(queryable: SqlQueryable): Promise<MarkerReadResult>
 ./runtime: interface PreparedExecution, readonly optional property _params?: Params
 ./runtime: interface PreparedExecution, readonly required property ast: AnyQueryAst
 ./runtime: interface PreparedExecution, readonly required property meta: PlanMeta
@@ -5401,7 +5399,7 @@
 ./runtime: interface RuntimeExecutionOptions, readonly optional property mode?: RuntimeMode
 ./runtime: interface RuntimeExecutionOptions, readonly optional property verifyMarker?: VerifyMarkerOption
 ./runtime: interface RuntimeFamilyAdapter, readonly required property contract: TContract
-./runtime: interface RuntimeFamilyAdapter, readonly required property markerReader: MarkerReader
+./runtime: interface RuntimeFamilyAdapter, readonly required property signatureReader: SignatureReader
 ./runtime: interface RuntimeFamilyAdapter, required method validatePlan(plan: ExecutionPlan, contract: TContract): void
 ./runtime: interface RuntimeFamilyAdapter<TContract = unknown>
 ./runtime: interface RuntimeOptions, readonly optional property closeRefusal?: CloseRefusal | undefined
@@ -5424,6 +5422,8 @@
 ./runtime: interface RuntimeTransaction, required method transaction(): Promise<RuntimeTransaction>
 ./runtime: interface RuntimeTransactionOptions extends SqlTransactionOptions
 ./runtime: interface RuntimeTransactionOptions, readonly optional property timeout?: null | number | undefined
+./runtime: interface SignatureReader
+./runtime: interface SignatureReader, required method readSignature(queryable: SqlQueryable): Promise<SignatureReadResult>
 ./runtime: interface SqlExecutionOptions, readonly optional property extensions?: readonly SqlRuntimeExtensionDescriptor<TTargetId>[]
 ./runtime: interface SqlExecutionOptions<TTargetId extends string> extends RuntimeExecutionOptions
 ./runtime: interface SqlExecutionStack, readonly required property adapter: SqlRuntimeAdapterDescriptor<TTargetId>
@@ -5464,12 +5464,12 @@
 ./runtime: type DelegatingRuntime = Pick<Runtime, 'connection' | 'execute' | 'prepare' | 'query'> & ActivitySourceTarget
 ./runtime: type HashablePlan = BoundPreparedStatement | SqlExecutionPlan | SqlQueryPlan
 ./runtime: type InteractiveTransactionsListed<TContract extends Contract<SqlStorage>> = NoneMissing<InteractiveTransactionsNotListed<TContract['requiredCapabilities']>, '`transaction()` is unavailable: your contract declares no dependency on `', '`'>
-./runtime: type MarkerReadResult = { readonly kind: 'absent'; } | { readonly kind: 'earlier-release'; } | { readonly kind: 'no-table'; } | { readonly kind: 'present'; readonly record: ContractMarkerRecord; }
 ./runtime: type ParamSpec<CT extends CodecTypesBase = CodecTypesBase> = (keyof CT & string) | { readonly codecId: keyof CT & string; readonly typeParams?: JsonValue; readonly nullable?: boolean; }
 ./runtime: type ParamsFromDeclaration<D, CT extends CodecTypesBase> = { readonly [K in keyof D]: CodecValue<DeclaredCodecId<D[K]>, DeclaredNullable<D[K]>, CT>; }
 ./runtime: type PrepareCallback<D, Row> = (params: BindSiteParams<D>) => SqlQueryPlan<Row>
 ./runtime: type PreparedFor<Params, Row> = [Row] extends [never] ? PreparedStatement<Params, Row> : [Row] extends [AffectedCount] ? PreparedExecution<Params> : PreparedStatement<Params, Row>
 ./runtime: type RuntimeParameterizedCodecDescriptor<P = Record<string, unknown>> = CodecDescriptor<P> & { readonly paramsSchema: NonNullable<CodecDescriptor<P>['paramsSchema']>; }
+./runtime: type SignatureReadResult = { readonly kind: 'absent'; } | { readonly kind: 'earlier-release'; } | { readonly kind: 'no-table'; } | { readonly kind: 'present'; readonly record: ContractSignatureRecord; }
 ./runtime: type SqlExecutionStackWithDriver<TTargetId extends string = string> = SqlExecutionStack<TTargetId> & { readonly driver: RuntimeDriverDescriptor<'sql', TTargetId, unknown, SqlRuntimeDriverInstance<TTargetId>>; }
 ./runtime: type SqlRuntimeAdapterInstance<TTargetId extends string = string> = RuntimeAdapterInstance<'sql', TTargetId> & Adapter<AnyQueryAst, Contract<SqlStorage>, LoweredStatement>
 ./runtime: type SqlRuntimeDriverInstance<TTargetId extends string = string> = RuntimeDriverInstance<'sql', TTargetId> & SqlDriver<unknown>
