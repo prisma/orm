@@ -331,7 +331,13 @@ export function subjectText(subject: MigrationSubject, contracts: StatementContr
     }
     case 'storage':
       return subject.name;
+    default:
+      throw laterSubject(subject);
   }
+}
+
+function laterSubject(subject: { readonly kind: '%future added value' }): InternalError {
+  return new InternalError(`The planner gave a subject of the kind "${subject.kind}".`);
 }
 
 /**
@@ -345,6 +351,7 @@ export function consentDescription(
   text: string,
   loss: MigrationDataLossKind | undefined,
 ): string {
+  if (subject.kind === '%future added value') throw laterSubject(subject);
   const kind = ENTITY_WORDS[subject.kind];
   return verb === 'delete' && loss === 'typeChange'
     ? `accept lossy type change of ${kind} "${text}"`
@@ -413,6 +420,8 @@ function lossText(
         ? `would lose the data in "${text}", ${named}`
         : `would lose the data in "${text}", ${named}; --delete loses that data`;
     }
+    default:
+      throw laterSubject(subject);
   }
 }
 
@@ -428,7 +437,13 @@ export const ORIGIN_SNAPSHOT_RECOVERY = [
 ].join('\n');
 
 function sameCoordinate(statement: ResolvedMigrationStatement, subject: MigrationSubject): boolean {
-  if (statement.kind !== 'rename' || statement.entity === 'namespace' || subject.kind === 'storage')
+  if (
+    statement.kind !== 'rename' ||
+    statement.entity === 'namespace' ||
+    statement.entity === '%future added value' ||
+    subject.kind === 'storage' ||
+    subject.kind === '%future added value'
+  )
     return false;
   if (statement.entity === 'valueObjectField' || subject.kind === 'valueObjectField') {
     return (
@@ -572,6 +587,7 @@ function renameForm(
   contracts: StatementContracts & { readonly destination: ContractWithDomain },
 ): string {
   if (subject.kind === 'storage') return `${text}:<new name>`;
+  if (subject.kind === '%future added value') throw laterSubject(subject);
   if (subject.kind === 'model') {
     const renamedTo = resolvedRenames(contracts).flatMap((statement) =>
       statement.kind === 'rename' && statement.entity === 'model' ? [statement.to] : [],
@@ -600,7 +616,7 @@ export function labelsText(labels: readonly string[]): string {
 
 /** Whether a rename statement of the plan already gives the subject a new name. */
 function renamedByPlan(subject: MigrationSubject, contracts: StatementContracts): boolean {
-  if (subject.kind === 'storage') return false;
+  if (subject.kind === 'storage' || subject.kind === '%future added value') return false;
   return resolvedRenames(contracts).some((statement) => sameCoordinate(statement, subject));
 }
 
@@ -609,7 +625,7 @@ function inDestination(
   subject: MigrationSubject,
   contracts: StatementContracts & { readonly destination: ContractWithDomain },
 ): boolean {
-  if (subject.kind === 'storage') return false;
+  if (subject.kind === 'storage' || subject.kind === '%future added value') return false;
   if (subject.kind === 'enumValue') {
     const value = renamedEnumValue(subject, contracts) ?? subject;
     const destinationEnum = domainEnum(contracts.destination, value.namespaceId, value.enum);
@@ -1012,7 +1028,7 @@ export function removedNamespaceOf(
   subject: MigrationSubject,
   namespaces: MigrationPlanNamespaces | undefined,
 ): string | undefined {
-  if (subject.kind === 'storage') return undefined;
+  if (subject.kind === 'storage' || subject.kind === '%future added value') return undefined;
   return namespaces?.removed.includes(subject.namespaceId) === true
     ? subject.namespaceId
     : undefined;

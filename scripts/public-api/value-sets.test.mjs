@@ -117,6 +117,22 @@ describe('findValueSets', () => {
     ]);
   });
 
+  it('reads a union told apart by a second property as open when that property has the sentinel', () => {
+    const sets = findValueSets(
+      api(
+        "./a: type Rename = { readonly kind: 'rename'; readonly entity: 'model'; } | { readonly kind: 'rename'; readonly entity: 'field'; }",
+        "./a: type OpenRename = { readonly kind: 'rename'; readonly entity: 'model'; } | { readonly kind: 'rename'; readonly entity: 'field'; } | { readonly kind: 'rename'; readonly entity: '%future added value'; }",
+      ),
+    );
+    deepStrictEqual(
+      sets.map(({ name, open }) => [name, open]),
+      [
+        ['OpenRename', true],
+        ['Rename', false],
+      ],
+    );
+  });
+
   it('finds a union of object types written inline, and its open form with shared members', () => {
     const sets = findValueSets(
       api(

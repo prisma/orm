@@ -158,7 +158,7 @@ test('activityEnded narrows its result by kind and by returns', () => {
     name: 'narrowing',
     async activityEnded(activity, result) {
       if (activity.kind === 'statement') {
-        expectTypeOf(activity.returns).toEqualTypeOf<'rows' | 'stats'>();
+        expectTypeOf(activity.returns).toEqualTypeOf<'rows' | 'stats' | (string & {})>();
         assertType<PlanMeta>(activity.plan.meta);
       }
       if (result.kind === 'transaction') {
@@ -177,7 +177,7 @@ test('activityEnded narrows its result by kind and by returns', () => {
         expectTypeOf(result.rowCount).toEqualTypeOf<number>();
         // @ts-expect-error - a rows result carries no statistics
         void result.stats;
-      } else {
+      } else if (result.returns === 'stats') {
         expectTypeOf(result.stats).toEqualTypeOf<RuntimeStatementStats | undefined>();
         // @ts-expect-error - a statistics result carries no row count
         void result.rowCount;

@@ -104,6 +104,13 @@ function inlineKinds(member) {
   return undefined;
 }
 
+// Whether an object type written inline has a property, other than `kind`, whose type is the
+// sentinel, as in `{ readonly kind: 'rename'; readonly entity: '%future added value' }`: the open
+// member of a union told apart by that property as well as by `kind`.
+function hasSentinelProperty(member) {
+  return [...inlineProperties(member).values()].some((type) => SENTINEL.test(type));
+}
+
 function addProperty(properties, name, type, path) {
   const members = splitTopLevel(type, '|').filter(
     (member) => member !== 'undefined' && member !== 'null',
@@ -211,6 +218,10 @@ function shapeOfMembers(members, list, seen) {
       open = true;
     } else if (inlineKinds(member) !== undefined) {
       shapes.add('objects');
+      if (hasSentinelProperty(member)) {
+        open = true;
+        continue;
+      }
       for (const kind of inlineKinds(member)) {
         if (SENTINEL.test(kind)) open = true;
         else values++;

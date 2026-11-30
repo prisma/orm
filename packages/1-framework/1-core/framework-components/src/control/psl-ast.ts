@@ -39,7 +39,7 @@ export interface PslDiagnostic {
 
 export interface PslDefaultFunctionValue {
   readonly kind: 'function';
-  readonly name: 'autoincrement' | 'now';
+  readonly name: 'autoincrement' | 'now' | (string & {});
 }
 
 export interface PslDefaultLiteralValue {
@@ -47,9 +47,12 @@ export interface PslDefaultLiteralValue {
   readonly value: string | number | boolean;
 }
 
-export type PslDefaultValue = PslDefaultFunctionValue | PslDefaultLiteralValue;
+export type PslDefaultValue =
+  | PslDefaultFunctionValue
+  | PslDefaultLiteralValue
+  | { readonly kind: '%future added value' };
 
-export type PslAttributeTarget = 'field' | 'model' | 'enum' | 'namedType';
+export type PslAttributeTarget = 'field' | 'model' | 'enum' | 'namedType' | (string & {});
 
 export interface PslAttributePositionalArgument {
   readonly kind: 'positional';
@@ -64,7 +67,10 @@ export interface PslAttributeNamedArgument {
   readonly span: PslSpan;
 }
 
-export type PslAttributeArgument = PslAttributePositionalArgument | PslAttributeNamedArgument;
+export type PslAttributeArgument =
+  | PslAttributePositionalArgument
+  | PslAttributeNamedArgument
+  | { readonly kind: '%future added value'; readonly value: string; readonly span: PslSpan };
 
 export interface PslTypeConstructorCall {
   readonly kind: 'typeConstructor';

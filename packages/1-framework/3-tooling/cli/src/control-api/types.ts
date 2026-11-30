@@ -448,7 +448,7 @@ export interface PerSpaceExecutionEntry {
  * Successful dbInit result.
  */
 export interface DbInitSuccess {
-  readonly mode: 'plan' | 'apply';
+  readonly mode: 'plan' | 'apply' | (string & {});
   readonly plan: {
     readonly operations: ReadonlyArray<{
       readonly id: string;
@@ -508,7 +508,7 @@ export interface AskedAccessChange extends AskedSubject, MigrationAccessChange {
  */
 export interface DbUpdateSuccess
   extends MigrationPlanSubjects<AskedDataLoss, AskedAccessChange, TemporaryValueReport> {
-  readonly mode: 'plan' | 'apply';
+  readonly mode: 'plan' | 'apply' | (string & {});
   /** The namespaces the application space's plan removes and adds, when its planner reports them. */
   readonly namespaces?: MigrationPlanNamespaces;
   readonly plan: {

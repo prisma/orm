@@ -27,7 +27,8 @@ export type WrittenValue =
   | { readonly kind: 'string'; readonly text: string }
   | { readonly kind: 'boolean'; readonly value: boolean }
   | { readonly kind: 'number'; readonly text: string }
-  | { readonly kind: 'list'; readonly elements: readonly WrittenValue[] };
+  | { readonly kind: 'list'; readonly elements: readonly WrittenValue[] }
+  | { readonly kind: '%future added value' };
 
 export type WrittenScalar = Exclude<WrittenValue, { readonly kind: 'list' }>;
 
@@ -78,7 +79,8 @@ export interface RefusalDescription {
 /** A syntax a value is written in, with the phrase a diagnostic names it by. */
 export type WrittenForm =
   | { readonly kind: 'tag'; readonly tag: string; readonly phrase: string }
-  | { readonly kind: 'string' | 'boolean' | 'number'; readonly phrase: string };
+  | { readonly kind: 'string' | 'boolean' | 'number'; readonly phrase: string }
+  | { readonly kind: '%future added value'; readonly phrase: string };
 
 /** What a refusal tells the author to write: the forms the position admits, and an exact rewrite of the written value when there is one. */
 export interface RefusalGuidance {
@@ -250,7 +252,7 @@ export function knownTags(support: DataTypeSupport): readonly string[] {
   );
 }
 
-function textOf(written: WrittenScalar): string {
+function textOf(written: Exclude<WrittenScalar, { readonly kind: '%future added value' }>): string {
   return written.kind === 'boolean' ? String(written.value) : written.text;
 }
 
@@ -285,6 +287,9 @@ export function readWrittenValue(
   support: DataTypeSupport,
   written: WrittenScalar,
 ): Result<DataTypeValue, ReadRefusal> {
+  if (written.kind === '%future added value') {
+    throw new InternalError(`A value is written in the syntax "${written.kind}".`);
+  }
   const found =
     written.kind === 'tag'
       ? entryForTag(support, written.tag)

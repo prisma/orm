@@ -1507,6 +1507,8 @@ function typeText(type: ContractFieldType): string {
       return type.entityName;
     case 'union':
       return type.members.map(typeText).join(' | ');
+    default:
+      return type.kind;
   }
 }
 

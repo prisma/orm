@@ -80,7 +80,7 @@ export interface ContractSourceContext {
  * one. Tooling that reads the inputs itself, such as `contract format` and the
  * language server, checks this instead of guessing from file extensions.
  */
-export type ContractSourceFormat = 'psl' | 'typescript';
+export type ContractSourceFormat = 'psl' | 'typescript' | (string & {});
 
 export interface ContractSourceProviderBase {
   /**

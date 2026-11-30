@@ -1,8 +1,3 @@
-import {
-  ACCESS_WIDENING_LEVELS,
-  CHANGE_STRATEGIES,
-  DATA_LOSS_LEVELS,
-} from '@internal/framework-components/control';
 import { type } from 'arktype';
 
 export const migrationEntrySchema = type({
@@ -133,9 +128,10 @@ export const migrationStatusSpaceSchema = type({
 
 export type MigrationStatusSpace = typeof migrationStatusSpaceSchema.infer;
 
-const changeStrategies = type.enumerated(...CHANGE_STRATEGIES).array();
-const dataLossLevel = type.enumerated(...DATA_LOSS_LEVELS);
-const accessWideningLevel = type.enumerated(...ACCESS_WIDENING_LEVELS);
+/** A policy value as a string: a later release may write one this release does not name. */
+const changeStrategies = type('string[]');
+const dataLossLevel = type('string');
+const accessWideningLevel = type('string');
 
 const policyDifferenceSchema = type({
   setting: '"change"',
