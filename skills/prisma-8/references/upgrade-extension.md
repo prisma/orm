@@ -119,7 +119,7 @@ An application must have one copy of each Prisma package, and peer dependencies 
 
 To list every copy and the package that brought it, run `npm ls @prisma/orm-framework`, `pnpm why @prisma/orm-framework` or `bun why @prisma/orm-framework`. [ADR 329](https://github.com/prisma/orm/blob/main/docs/architecture%20docs/adrs/ADR%20329%20-%20An%20application%20lists%20the%20platform%20packages%20and%20our%20packages%20name%20each%20other%20as%20peers.md) explains the reasons, and the one case peer dependencies do not cover, a monorepo with applications on different Prisma releases.
 
-The one-line check in step 3 of the per-step flow enforces the rule; the `prisma-8-check-pins` guard the monorepo uses for its own extensions is not published. Wire the check into the extension's CI alongside the build/test step so an accidental range pin fails the PR before it lands.
+The one-line check in step 3 of the per-step flow enforces the rule. Wire the check into the extension's CI alongside the build/test step so an accidental range pin fails the PR before it lands.
 
 ## From release 8.0: number your package and declare ranges
 

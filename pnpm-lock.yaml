@@ -1338,12 +1338,6 @@ importers:
         specifier: 'catalog:'
         version: 5.9.3
 
-  packages/0-shared/extension-author-tools:
-    dependencies:
-      typescript:
-        specifier: '>=5.9'
-        version: 5.9.3
-
   packages/0-shared/publish-surface:
     devDependencies:
       '@repo/tsconfig':
