@@ -8,10 +8,12 @@ import { INIT_ADDITIVE_POLICY } from '@internal/family-sql/control';
 import {
   APP_SPACE_ID,
   type MigrationOperationPolicy,
+  planOriginOf,
   type ResolvedMigrationStatement,
 } from '@internal/framework-components/control';
 import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import { SqlStorage, StorageTable } from '@internal/sql-contract/types';
+import { createSqliteMigrationPlanner } from '@internal/target-sqlite/planner';
 import { sqliteCreateNamespace } from '@internal/target-sqlite/types';
 import { applicationDomainOf, timeouts } from '@repo/test-utils';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -200,7 +202,7 @@ describe('SQLite reused column that a view or trigger names', {
       "another table's trigger that names the column",
       false,
       [`create trigger "logs_touch" after insert on logs begin update users set n = 'y'; end`],
-      'trigger "logs_touch" uses it, which this plan does not drop first',
+      'trigger "logs_touch" uses it, and would no longer work after the drop',
     ],
     [
       "the table's own trigger that names the column",
@@ -211,10 +213,18 @@ describe('SQLite reused column that a view or trigger names', {
       'trigger "users_audit" uses it, which this plan does not drop first',
     ],
     [
+      "the table's own trigger that fires on updates of the column",
+      false,
+      [
+        'create trigger "users_touch" after update of n on users begin insert into logs values (new.email); end',
+      ],
+      'trigger "users_touch" fires on updates of it, and would no longer work after the drop',
+    ],
+    [
       'a view of the table that a rebuild breaks',
       true,
       ['create view "user_emails" as select email from users'],
-      'view "user_emails" uses it, which this plan does not drop first',
+      'view "user_emails" names table "users", which SQLite rebuilds to drop the column; this plan does not drop it first',
     ],
     [
       "the table's own trigger, which a rebuild drops",
@@ -251,5 +261,107 @@ describe('SQLite reused column that a view or trigger names', {
       'Drop column "n" from "users"',
       'Add column n on users',
     ]);
+  });
+
+  describe('planned from the contracts, which show no triggers', () => {
+    async function applyPlannedFromContracts(indexed: boolean, created: readonly string[]) {
+      const origin = contractOf('reused-dependents-origin', 'nick', indexed);
+      const destination = contractOf('reused-dependents-destination', 'alias', indexed);
+      await createOrigin(origin);
+      await query(`insert into users (id, n, email) values ('1', 'x', 'a@example.com')`);
+      for (const statement of created) await query(statement);
+      const planned = createSqliteMigrationPlanner(controlAdapter).plan({
+        contract: destination,
+        schema: sqliteTargetDescriptor.migrations.contractToSchema(origin, frameworkComponents),
+        policy: FULL_POLICY,
+        fromContract: origin,
+        origin: planOriginOf(origin),
+        statements: [],
+        frameworkComponents,
+        spaceId: APP_SPACE_ID,
+        snapshotsImportPath: '../../snapshots',
+      });
+      if (planned.kind !== 'success') throw new Error(JSON.stringify(planned.conflicts));
+      return sqliteTargetDescriptor.createRunner(familyInstance).execute({
+        driver: testDb.driver,
+        perSpaceOptions: [
+          {
+            space: APP_SPACE_ID,
+            plan: planned.plan,
+            migrationEdges: synthEdges(planned.plan),
+            driver: testDb.driver,
+            destinationContract: destination,
+            policy: FULL_POLICY,
+            frameworkComponents,
+          },
+        ],
+      });
+    }
+
+    async function database() {
+      return {
+        rows: (await query('select id, n, email from users')).rows,
+        indexes: (
+          await query(
+            `select name from pragma_index_list('users') where origin = 'c' order by name`,
+          )
+        ).rows,
+        triggers: (await query(`select name from sqlite_master where type = 'trigger'`)).rows,
+      };
+    }
+
+    it.each([
+      [
+        "another table's trigger that names the column, which an in-place drop leaves broken",
+        false,
+        `create trigger "logs_touch" after insert on logs begin update users set n = 'y'; end`,
+        'logs_touch',
+        'Cannot drop column "n" from "users": trigger "logs_touch" names it',
+      ],
+      [
+        "the table's own trigger that fires on updates of the column",
+        false,
+        'create trigger "users_touch" after update of n on users begin insert into logs values (new.email); end',
+        'users_touch',
+        'Cannot drop column "n" from "users": trigger "users_touch" names it',
+      ],
+      [
+        "the table's own trigger, which a rebuild drops",
+        true,
+        'create trigger "users_audit" after insert on users begin insert into logs values (new.email); end',
+        'users_audit',
+        'Cannot recreate table "users" without column "n": trigger "users_audit" is on it, and the rebuild would drop it',
+      ],
+    ])(
+      'stops the drop before it runs when the database has %s, and changes nothing',
+      async (_, indexed, created, trigger, summary) => {
+        const result = await applyPlannedFromContracts(indexed, [created]);
+
+        expect(result.ok ? undefined : result.failure).toMatchObject({
+          code: 'MIGRATION.PRECHECK_FAILED',
+          message: summary,
+          why: expect.stringContaining('plan the migration again and answer with --rename'),
+          meta: { triggers: [trigger] },
+        });
+        expect(await database()).toEqual({
+          rows: [{ id: '1', n: 'x', email: 'a@example.com' }],
+          indexes: indexed ? [{ name: 'users_n_idx' }] : [],
+          triggers: [{ name: trigger }],
+        });
+      },
+    );
+
+    it('drops the column in place when the only trigger names other columns', async () => {
+      const result = await applyPlannedFromContracts(false, [
+        'create trigger "users_audit" after insert on users begin insert into logs values (new.email); end',
+      ]);
+
+      if (!result.ok) throw new Error(formatRunnerFailure(result.failure));
+      expect(await database()).toEqual({
+        rows: [{ id: '1', n: null, email: 'a@example.com' }],
+        indexes: [],
+        triggers: [{ name: 'users_audit' }],
+      });
+    });
   });
 });

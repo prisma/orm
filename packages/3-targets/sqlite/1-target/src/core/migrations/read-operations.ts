@@ -1,6 +1,7 @@
 import { createSqlOperationsReader } from '@internal/family-sql/control';
 import { type } from 'arktype';
 import { ConversionCopyJson } from './operations/tables';
+import { TriggersLostJson } from './operations/trigger-checks';
 import type { SqlitePlanTargetDetails } from './planner-target-details';
 
 export const SqliteTargetDetailsJson = type({
@@ -19,5 +20,5 @@ function toCurrentTargetDetails(details: Readonly<Record<string, unknown>>): unk
 export const readSqliteOperations = createSqlOperationsReader<SqlitePlanTargetDetails>({
   targetDetails: SqliteTargetDetailsJson,
   toCurrentTargetDetails,
-  stepMeta: type({ 'conversionCopy?': ConversionCopyJson }),
+  stepMeta: type({ 'conversionCopy?': ConversionCopyJson, 'triggersLost?': TriggersLostJson }),
 });

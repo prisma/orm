@@ -151,22 +151,30 @@ export interface NamespaceRename {
   readonly to: string;
 }
 
-/** An object that uses a column, which dropping the column removes or cannot remove. */
-export interface ColumnDependent {
-  /** The object as the target names it to a user, such as `row-level security policy "posts_read"`. */
-  readonly object: string;
-  /**
-   * The table a contract declares the object on, which the diff creates again when the table is
-   * managed, or `undefined` when the target does not drop the object before the column: a view, a
-   * foreign key into the column, a trigger or another object the target only reports.
-   */
-  readonly table: ModelTable | undefined;
-  /**
-   * Whether the drop removes the object with the column and nothing creates it again, whatever the
-   * table's control policy, such as a trigger a table rebuild drops: the plan then refuses the drop.
-   */
-  readonly lostByDrop?: boolean;
-}
+/**
+ * An object that uses a column, or stands in the way of dropping it, by what the drop does to it:
+ * - `dropped`: the drop removes it with the column; the diff creates it again when `table` is managed.
+ * - `lost`: the drop removes it with the column, and no contract can create it again.
+ * - `blocks`: the drop fails while it exists, and the target does not drop it first.
+ * - `broken`: the drop succeeds and leaves it not working.
+ */
+export type ColumnDependent =
+  | {
+      /** The object as the target names it to a user, such as `row-level security policy "posts_read"`. */
+      readonly object: string;
+      readonly effect: 'dropped' | 'lost';
+      /** The table a contract would declare the object on. */
+      readonly table: ModelTable;
+    }
+  | {
+      readonly object: string;
+      readonly effect: 'blocks' | 'broken';
+      /**
+       * How the object is involved, after its name, when it does not use the column itself, such as
+       * `names table "users", which SQLite rebuilds to drop the column`.
+       */
+      readonly reason?: string;
+    };
 
 /** The objects that use a column, as the working schema shows them. */
 export interface ColumnDependents {
@@ -233,9 +241,9 @@ export interface StatementPlanningTarget<TCall extends StatementPlanningCall> {
    */
   dropColumnCalls(column: SchemaColumn): readonly TCall[];
   /**
-   * The objects that use the column, such as policies of other tables or views: the plan refuses
-   * the drop when one is on a table it does not manage, or on no table, since the diff would not
-   * create it again. See {@link ColumnDependents.complete} for when the list may be partial.
+   * The objects that use the column, or stand in the way of dropping it, such as policies of other
+   * tables or views: the plan refuses the drop unless each is dropped with the column from a table
+   * it manages, so that the diff creates it again. See {@link ColumnDependents.complete} for when the list may be partial.
    */
   columnDependents(column: SchemaColumn): ColumnDependents;
   /** Applies a call to the working schema. */
@@ -679,12 +687,10 @@ class StatementPlanner<TCall extends StatementPlanningCall> {
     const label = `Cannot drop column "${location.table}"."${location.column}"`;
     const routes = `To keep the values of the column under the new field, pass ${rename}. To give the new field values of its own instead, pass that rename, then change the values of the column yourself in each database.`;
     const dependents = this.#target.columnDependents(location);
-    const notDropped = dependents.objects.flatMap(({ object, table }) =>
-      table === undefined ? [object] : [],
-    );
-    const notCreatedAgain = dependents.objects.flatMap(({ object, table, lostByDrop }) => {
-      if (table === undefined) return [];
-      if (lostByDrop === true) {
+    const notCreatedAgain = dependents.objects.flatMap((dependent) => {
+      if (dependent.effect !== 'dropped' && dependent.effect !== 'lost') return [];
+      const { object, table } = dependent;
+      if (dependent.effect === 'lost') {
         return [
           {
             object,
@@ -704,7 +710,30 @@ class StatementPlanner<TCall extends StatementPlanningCall> {
             },
           ];
     });
-    if (notCreatedAgain.length > 0 || notDropped.length > 0) {
+    const notDropped = dependents.objects.flatMap((dependent) =>
+      dependent.effect === 'blocks'
+        ? [
+            {
+              object: dependent.object,
+              uses:
+                dependent.reason === undefined
+                  ? `${dependent.object} uses it, which this plan does not drop first`
+                  : `${dependent.object} ${dependent.reason}; this plan does not drop it first`,
+            },
+          ]
+        : [],
+    );
+    const broken = dependents.objects.flatMap((dependent) =>
+      dependent.effect === 'broken'
+        ? [
+            {
+              object: dependent.object,
+              uses: `${dependent.object} ${dependent.reason ?? 'uses it'}, and would no longer work after the drop`,
+            },
+          ]
+        : [],
+    );
+    if (notCreatedAgain.length > 0 || notDropped.length > 0 || broken.length > 0) {
       const consequences = [
         ...(notCreatedAgain.length > 0
           ? [
@@ -713,20 +742,22 @@ class StatementPlanner<TCall extends StatementPlanningCall> {
           : []),
         ...(notDropped.length > 0
           ? [
-              `This plan does not drop ${joinedList(notDropped)}, so dropping the column would fail.`,
+              `This plan does not drop ${joinedList(notDropped.map(({ object }) => object))}, so dropping the column would fail.`,
+            ]
+          : []),
+        ...(broken.length > 0
+          ? [
+              `Dropping the column would succeed and leave ${joinedList(broken.map(({ object }) => object))} not working.`,
             ]
           : []),
       ];
       const goneFirst = [
         ...notCreatedAgain.flatMap(({ object, lost }) => (lost ? [] : [object])),
-        ...notDropped,
+        ...notDropped.map(({ object }) => object),
       ];
       return renameRefused(
         undefined,
-        `${label}: ${[
-          ...notCreatedAgain.map(({ uses }) => uses),
-          ...notDropped.map((object) => `${object} uses it, which this plan does not drop first`),
-        ].join('; ')}`,
+        `${label}: ${[...notCreatedAgain, ...notDropped, ...broken].map(({ uses }) => uses).join('; ')}`,
         `${change}, so answering with --delete would drop the column${goneFirst.length > 0 ? `, which needs ${joinedList(goneFirst)} gone first` : ''}. ${consequences.join(' ')} ${routes}`,
         location,
       );

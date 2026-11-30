@@ -306,10 +306,15 @@ export abstract class SqliteMigration<
     ).toOp(this.controlAdapterFor('addColumn'));
   }
 
-  protected dropColumn(options: { readonly table: string; readonly column: string }): Promise<Op> {
-    return new DropColumnCall(options.table, options.column).toOp(
-      this.controlAdapterFor('dropColumn'),
-    );
+  protected dropColumn(options: {
+    readonly table: string;
+    readonly column: string;
+    /** Check first that no trigger names the column, which dropping it would break. */
+    readonly checkTriggers?: boolean;
+  }): Promise<Op> {
+    return new DropColumnCall(options.table, options.column, {
+      ...ifDefined('checkTriggers', options.checkTriggers),
+    }).toOp(this.controlAdapterFor('dropColumn'));
   }
 
   /**
@@ -472,6 +477,8 @@ export abstract class SqliteMigration<
     readonly temporaryValues?: Readonly<Record<string, SqlTextInput>>;
     /** The columns whose type changes; the rebuild checks each after its copy, as a conversion when it has a copy expression and as SQLite's cast otherwise. */
     readonly retypedColumns?: readonly string[];
+    /** The column the rebuild drops, to check first that the table has no trigger, which the rebuild would drop. */
+    readonly checkTriggers?: { readonly droppedColumn: string };
   }): Promise<Op> {
     const { copyExpressions, temporaryValues, ...args } = options;
     return new RecreateTableCall({

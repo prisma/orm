@@ -95,6 +95,7 @@ import {
   renameTableSteps,
   renameTableViaName,
 } from './operations/tables';
+import { triggersLostCheck } from './operations/trigger-checks';
 import { buildCreateIndexSql, buildDropIndexSql } from './planner-ddl-builders';
 import type { SqlitePlanTargetDetails } from './planner-target-details';
 import { buildTargetDetails } from './planner-target-details';
@@ -721,6 +722,8 @@ export class RecreateTableCall extends SqliteOpFactoryCallNode {
   readonly temporaryValues: Readonly<Record<string, SqlSlot>>;
   /** The columns whose type changes; the rebuild checks each after its copy, as a conversion when it has a copy expression and as SQLite's cast otherwise. */
   readonly retypedColumns: readonly string[];
+  /** The column the rebuild drops when it first checks that the table has no trigger, which it would drop. */
+  readonly checkTriggers: { readonly droppedColumn: string } | undefined;
 
   constructor(args: {
     tableName: string;
@@ -734,6 +737,7 @@ export class RecreateTableCall extends SqliteOpFactoryCallNode {
     copyExpressions?: Readonly<Record<string, SqlSlot>>;
     temporaryValues?: Readonly<Record<string, SqlSlot>>;
     retypedColumns?: readonly string[];
+    checkTriggers?: { readonly droppedColumn: string };
   }) {
     super();
     refuseUnsafeCopyExpressions(args.tableName, 'copyExpressions', args.copyExpressions ?? {});
@@ -752,6 +756,7 @@ export class RecreateTableCall extends SqliteOpFactoryCallNode {
     this.copyExpressions = Object.freeze({ ...args.copyExpressions });
     this.temporaryValues = Object.freeze({ ...args.temporaryValues });
     this.retypedColumns = Object.freeze([...(args.retypedColumns ?? [])]);
+    this.checkTriggers = args.checkTriggers;
     this.tableName = args.tableName;
     this.contractTable = args.contractTable;
     this.schemaColumnNames = args.schemaColumnNames;
@@ -787,6 +792,7 @@ export class RecreateTableCall extends SqliteOpFactoryCallNode {
         postchecks: this.postchecks,
         operationClass: this.operationClass,
         retypedColumns: this.retypedColumns,
+        ...ifDefined('checkTriggers', this.checkTriggers),
         ...(copies.length === 0 ? {} : { copyExpressions: sqlOfSlots(this.copyExpressions) }),
         ...(Object.keys(this.temporaryValues).length === 0
           ? {}
@@ -838,6 +844,9 @@ export class RecreateTableCall extends SqliteOpFactoryCallNode {
       ...(this.retypedColumns.length === 0
         ? []
         : [['retypedColumns', jsonToTsSource(this.retypedColumns)] as const]),
+      ...(this.checkTriggers === undefined
+        ? []
+        : [['checkTriggers', jsonToTsSource(this.checkTriggers)] as const]),
     ]);
     return { source: `this.recreateTable(${args})`, imports: sql.imports() };
   }
@@ -902,11 +911,18 @@ export class DropColumnCall extends SqliteOpFactoryCallNode {
   readonly tableName: string;
   readonly columnName: string;
   readonly label: string;
+  /** Whether the drop first checks that no trigger names the column, which a plan made from the contracts cannot see. */
+  readonly checkTriggers: boolean;
 
-  constructor(tableName: string, columnName: string) {
+  constructor(
+    tableName: string,
+    columnName: string,
+    options: { readonly checkTriggers?: boolean } = {},
+  ) {
     super();
     this.tableName = tableName;
     this.columnName = columnName;
+    this.checkTriggers = options.checkTriggers ?? false;
     this.label = `Drop column "${columnName}" from "${tableName}"`;
     this.freeze();
   }
@@ -944,6 +960,9 @@ export class DropColumnCall extends SqliteOpFactoryCallNode {
           present.params,
           expectPresent(`column "${this.columnName}" on "${this.tableName}"`),
         ),
+        ...(this.checkTriggers
+          ? [triggersLostCheck({ table: this.tableName, column: this.columnName, rebuilt: false })]
+          : []),
       ],
       execute: [
         step(
@@ -963,7 +982,7 @@ export class DropColumnCall extends SqliteOpFactoryCallNode {
   }
 
   renderTypeScript(): string {
-    return `this.dropColumn({ table: ${jsonToTsSource(this.tableName)}, column: ${jsonToTsSource(this.columnName)} })`;
+    return `this.dropColumn({ table: ${jsonToTsSource(this.tableName)}, column: ${jsonToTsSource(this.columnName)}${this.checkTriggers ? ', checkTriggers: true' : ''} })`;
   }
 
   override importRequirements(): readonly ImportRequirement[] {

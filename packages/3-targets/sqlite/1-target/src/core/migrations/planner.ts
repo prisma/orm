@@ -39,6 +39,7 @@ import { isRenameStatement, issueOutcome } from '@internal/framework-components/
 import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import {
   RelationalSchemaNodeKind,
+  type SqlIndexIR,
   type SqlSchemaIR,
   SqlTableIR,
 } from '@internal/sql-schema-ir/types';
@@ -532,9 +533,11 @@ function retainUnownedExtras(
 /**
  * The call that drops `column` of `table` in the working schema: in place when nothing else of the
  * table names it, otherwise a rebuild of the table without it and without what names it, since
- * SQLite cannot drop such a column in place. The rebuild creates again the indexes it keeps, unique
- * ones as unique. A partial index is left out, since the rebuild cannot recreate its predicate:
- * when the contract declares it, the diff creates it again.
+ * SQLite cannot drop such a column in place. Either first checks the database for a trigger it
+ * would break or lose, which a plan made from the contracts cannot see. The rebuild creates again the indexes it keeps, unique
+ * ones as unique. A partial index or an index on an expression is left out, since the rebuild
+ * cannot recreate its predicate or expression: when the contract declares it, the diff creates it
+ * again.
  */
 function sqliteDropColumnCall(
   schema: SqlSchemaIR,
@@ -543,7 +546,7 @@ function sqliteDropColumnCall(
 ): DropColumnCall | RecreateTableCall {
   const table = schema.tables[tableName];
   if (table === undefined || !columnIsReferenced(table, column)) {
-    return new DropColumnCall(tableName, column);
+    return new DropColumnCall(tableName, column, { checkTriggers: true });
   }
   const rebuilt = tableWithoutColumn(table, column);
   return new RecreateTableCall({
@@ -551,13 +554,20 @@ function sqliteDropColumnCall(
     contractTable: tableSpecFromNode(rebuilt),
     schemaColumnNames: Object.keys(table.columns),
     indexes: rebuilt.indexes
-      .filter((index) => !index.partial)
+      .filter((index) => !index.partial && !hasExpressionColumn(index))
       .map((index) => sqliteIndexSpec(index.name, index.columns ?? [], index.unique)),
     summary: `Recreates table ${tableName} without column ${column}`,
     label: `Recreate table ${tableName} without column ${column}`,
     postchecks: [],
     operationClass: 'destructive',
+    checkTriggers: { droppedColumn: column },
   });
+}
+
+/** Whether introspection read an expression column of `index`, which SQLite reports with no name. */
+function hasExpressionColumn(index: SqlIndexIR): boolean {
+  const columns: readonly (string | null)[] = index.columns ?? [];
+  return columns.includes(null);
 }
 
 /** The tables of `contract` with a foreign key to `table`. */

@@ -19,10 +19,12 @@ changes:
 Only a SQL target written outside Prisma is affected. Make each change below; the PostgreSQL and SQLite targets show each one.
 
 - **`StatementPlanningTarget.dropColumnCalls(column)`** is new and required. Return the calls that drop the column together with the checks, indexes and policies that name it.
-- **`StatementPlanningTarget.columnDependents(column)`** is new and required. Return `{ objects, complete }`, where each object is a `ColumnDependent`, `{ object, table, lostByDrop? }`, and `object` names it to a user, such as `view "user_names"`:
-  - An object the drop removes with the column, such as a policy, has its `table`. The plan refuses before it asks anything when that table is one the contract does not manage, since nothing would create the object again.
-  - An object that would block the drop and that the drop does not remove, such as a foreign key into the column, a view or a trigger, has `table: undefined`. The plan always refuses for it, since the drop would fail.
-  - An object the drop removes and that nothing creates again whatever the table's control policy, such as a trigger that SQLite's table rebuild drops, has its `table` and `lostByDrop: true`. The plan always refuses for it.
+- **`StatementPlanningTarget.columnDependents(column)`** is new and required. Return `{ objects, complete }`, where each object is a `ColumnDependent` that says what the drop does to it in `effect`, and whose `object` names it to a user, such as `view "user_names"`:
+  - `{ object, effect: 'dropped', table }`: the drop removes the object with the column, such as a policy. The plan refuses before it asks anything when `table` is one the contract does not manage, since nothing would create the object again.
+  - `{ object, effect: 'lost', table }`: the drop removes the object and nothing creates it again whatever the table's control policy, such as a trigger that SQLite's table rebuild drops. The plan always refuses for it.
+  - `{ object, effect: 'blocks', reason? }`: the drop fails while the object exists, and it does not remove it, such as a foreign key into the column, a view or a trigger. The plan always refuses for it.
+  - `{ object, effect: 'broken', reason? }`: the drop succeeds and leaves the object not working, such as another table's trigger that SQLite does not check when it drops a column in place. The plan always refuses for it.
+  - `reason` replaces "uses it" in the refusal when the object is involved without using the column, such as `names table "users", which SQLite rebuilds to drop the column`.
   - `complete` is `false` when the working schema may not show every object that uses the column. The plan options' `origin` is `null` exactly when the schema was read from a database, so return `complete: options.origin === null` when your introspection reads these objects.
   - Return `{ objects: [], complete: true }` only when the drop removes no other object, no object would block it, and the working schema shows every object that uses the column.
 - **`StoredRewriteCalls.reusedTableCall(reused)`** is new and required. Return a call that deletes every row of the table.

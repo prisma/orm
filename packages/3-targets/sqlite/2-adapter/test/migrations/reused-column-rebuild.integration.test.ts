@@ -219,6 +219,23 @@ describe('SQLite rebuild of a table without a reused column', {
     await expectOnlyDeclaredIndexAndRows();
   });
 
+  it.each([
+    ['a unique', 'create unique index "users_email_lower_key" on "users" (lower(email))'],
+    ['a plain', 'create index "users_email_lower_key" on "users" (lower(email))'],
+  ])('does not create again %s expression index no contract declares', async (_, created) => {
+    const { reused, operations } = await planWithUndeclaredIndex(created);
+    expect(operations.map((op) => op.label)).toEqual([
+      'Recreate table users without column n',
+      'Add column n on users',
+      'Create index users_n_idx on users',
+    ]);
+    expect(operations[0]?.execute.map(({ sql }) => sql).join('\n')).not.toContain(
+      'users_email_lower_key',
+    );
+    await apply(reused, destination);
+    await expectOnlyDeclaredIndexAndRows();
+  });
+
   it('keeps a declared unique index unique through the rebuild', async () => {
     const declaredOrigin = contractOf('reused-unique-origin', 'nick', [emailUniqueIndex]);
     const declaredDestination = contractOf('reused-unique-destination', 'alias', [

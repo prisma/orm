@@ -761,6 +761,44 @@ describe('RecreateTableCall unique indexes', () => {
   });
 });
 
+describe('trigger checks of a reused-column drop', () => {
+  it('checks in place that no trigger names the column, and writes the flag in migration.ts', async () => {
+    const call = new DropColumnCall('user', 'old', { checkTriggers: true });
+    const op = await call.toOp(stubLowerer('CHECK SQL'));
+    expect(op.precheck[1]).toMatchObject({
+      description: 'ensure no trigger names column "old" of "user"',
+      params: ['user', 'old'],
+      meta: { triggersLost: { table: 'user', column: 'old', rebuilt: false } },
+    });
+    expect(call.renderTypeScript()).toBe(
+      'this.dropColumn({ table: "user", column: "old", checkTriggers: true })',
+    );
+    expect(new DropColumnCall('user', 'old').renderTypeScript()).not.toContain('checkTriggers');
+  });
+
+  it('checks before a rebuild that the table has no trigger, and writes the flag in migration.ts', async () => {
+    const call = new RecreateTableCall({
+      tableName: 'user',
+      contractTable: tableSpec([colSpec({ name: 'id', typeSql: 'INTEGER', nullable: false })], {
+        primaryKey: { columns: ['id'] },
+      }),
+      schemaColumnNames: ['id', 'old'],
+      indexes: [],
+      summary: 'Recreates table user without column old',
+      postchecks: [],
+      operationClass: 'destructive',
+      checkTriggers: { droppedColumn: 'old' },
+    });
+    const op = await call.toOp(stubLowerer('CHECK SQL'));
+    expect(op.precheck.at(-1)).toMatchObject({
+      description: 'ensure table "user" has no trigger, which the rebuild would drop',
+      params: ['user'],
+      meta: { triggersLost: { table: 'user', column: 'old', rebuilt: true } },
+    });
+    expect(call.renderTypeScript()).toContain('checkTriggers: { droppedColumn: "old" }');
+  });
+});
+
 describe('RecreateTableCall copy expressions', () => {
   const spec = {
     columns: [

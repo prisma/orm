@@ -32,6 +32,7 @@ import {
   type SqliteTableSpec,
   step,
 } from './shared';
+import { triggersLostCheck } from './trigger-checks';
 
 type CheckStep = { sql: string; params?: readonly unknown[] };
 
@@ -192,6 +193,11 @@ export interface RecreateTableArgs {
    * for SQLite's type affinity to convert, as a cast.
    */
   readonly retypedColumns?: readonly string[];
+  /**
+   * The column the rebuild drops, when it first checks that the table has no trigger: a rebuild
+   * drops the table's triggers, and a plan made from the contracts cannot see them.
+   */
+  readonly checkTriggers?: { readonly droppedColumn: string };
 }
 
 /** The table a rebuild of `tableName` creates, copies into, and renames to `tableName`. */
@@ -214,6 +220,7 @@ export async function recreateTable(
     copyExpressions = {},
     temporaryValues = {},
     retypedColumns = [],
+    checkTriggers,
   } = args;
   refuseEarlierColumnSpecs('recreateTable', tableName, contractTable.columns);
   const tempName = rebuiltTableName(tableName);
@@ -288,6 +295,15 @@ export async function recreateTable(
         expectAbsent(`temp table "${tempName}"`),
       ),
       sourceColumnsCheck(tableName, schemaColumnNames),
+      ...(checkTriggers === undefined
+        ? []
+        : [
+            triggersLostCheck({
+              table: tableName,
+              column: checkTriggers.droppedColumn,
+              rebuilt: true,
+            }),
+          ]),
     ],
     execute: [
       step(

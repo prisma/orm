@@ -1,5 +1,6 @@
 import { type Contract, governingControlPolicy } from '@internal/contract/types';
 import type {
+  ColumnDependent,
   MigrationOperationPolicy,
   PlannedStatements,
   SqlMigrationPlannerPlanOptions,
@@ -963,12 +964,17 @@ export class PostgresMigrationPlanner implements MigrationPlanner<'sql', 'postgr
             table,
             column,
           });
-          const ofOwnTable = (object: string) => ({ object, table: { namespaceId, table } });
+          const ofOwnTable = (object: string): ColumnDependent => ({
+            object,
+            effect: 'dropped',
+            table: { namespaceId, table },
+          });
           const policy = (
             name: string,
             on: { readonly schemaName: string; readonly table: string },
-          ) => ({
+          ): ColumnDependent => ({
             object: `row-level security policy "${name}"`,
+            effect: 'dropped',
             table: {
               namespaceId: namespaceIdOfDdlSchema(options.contract, on.schemaName),
               table: on.table,
@@ -976,7 +982,7 @@ export class PostgresMigrationPlanner implements MigrationPlanner<'sql', 'postgr
           });
           const unshown = first.unshown.map((dependent) =>
             dependent.policyOn === undefined
-              ? { object: `${dependent.kind} "${dependent.name}"`, table: undefined }
+              ? { object: `${dependent.kind} "${dependent.name}"`, effect: 'blocks' as const }
               : policy(dependent.name, dependent.policyOn),
           );
           return {

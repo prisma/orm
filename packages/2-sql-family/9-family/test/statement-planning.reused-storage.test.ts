@@ -267,6 +267,7 @@ describe('planStatements, a new field stored in a column that objects of the dat
     });
   const auditPolicy = {
     object: 'row-level security policy "audit_read"',
+    effect: 'dropped' as const,
     table: { namespaceId: 'app', table: 'audit' },
   };
   const otherSpace = (declaresAudit: boolean): StatementOwnership => ({
@@ -336,7 +337,7 @@ describe('planStatements, a new field stored in a column that objects of the dat
     [
       'that belongs to no table',
       undefined,
-      [{ object: 'view "app.user_names"', table: undefined }],
+      [{ object: 'view "app.user_names"', effect: 'blocks' as const }],
       true,
       undefined,
       'view "app.user_names" uses it, which this plan does not drop first',
@@ -347,7 +348,10 @@ describe('planStatements, a new field stored in a column that objects of the dat
       undefined,
       [
         auditPolicy,
-        { object: 'table constraint "posts_author_n_fkey on app.posts"', table: undefined },
+        {
+          object: 'table constraint "posts_author_n_fkey on app.posts"',
+          effect: 'blocks' as const,
+        },
       ],
       true,
       undefined,
@@ -372,10 +376,10 @@ describe('planStatements, a new field stored in a column that objects of the dat
   it('refuses the drop when dropping the column loses an object nothing creates again, and plans the rename it offers', () => {
     const trigger = {
       object: 'trigger "users_audit"',
+      effect: 'lost' as const,
       table: { namespaceId: 'app', table: 'users' },
-      lostByDrop: true,
     };
-    const blocking = { object: 'view "user_names"', table: undefined };
+    const blocking = { object: 'view "user_names"', effect: 'blocks' as const };
     expect(
       rejection(planWith(undefined, { objects: [trigger], complete: true }, undefined)),
     ).toMatchObject({
@@ -389,6 +393,39 @@ describe('planStatements, a new field stored in a column that objects of the dat
       summary:
         'Cannot drop column "users"."n": trigger "users_audit" of table "users" would be dropped with it, and nothing creates it again; view "user_names" uses it, which this plan does not drop first',
       why: `Field "User.nick" is removed while a new field is stored in column "n", so answering with --delete would drop the column, which needs view "user_names" gone first. This plan would not create trigger "users_audit" again. This plan does not drop view "user_names", so dropping the column would fail. ${routes}`,
+    });
+    expect(
+      planned(
+        planWith(undefined, { objects: [trigger], complete: true }, undefined, [
+          renameField('User', 'nick', 'alias'),
+        ]),
+      ).calls,
+    ).toEqual([]);
+  });
+
+  it('refuses the drop when an object that does not use the column blocks it, with the reason the target gives', () => {
+    const view = {
+      object: 'view "user_emails"',
+      effect: 'blocks' as const,
+      reason: 'names table "users", which SQLite rebuilds to drop the column',
+    };
+    expect(
+      rejection(planWith(undefined, { objects: [view], complete: true }, undefined)),
+    ).toMatchObject({
+      summary:
+        'Cannot drop column "users"."n": view "user_emails" names table "users", which SQLite rebuilds to drop the column; this plan does not drop it first',
+      why: `Field "User.nick" is removed while a new field is stored in column "n", so answering with --delete would drop the column, which needs view "user_emails" gone first. This plan does not drop view "user_emails", so dropping the column would fail. ${routes}`,
+    });
+  });
+
+  it('refuses the drop when dropping the column leaves an object broken, and plans the rename it offers', () => {
+    const trigger = { object: 'trigger "logs_touch"', effect: 'broken' as const };
+    expect(
+      rejection(planWith(undefined, { objects: [trigger], complete: true }, undefined)),
+    ).toMatchObject({
+      summary:
+        'Cannot drop column "users"."n": trigger "logs_touch" uses it, and would no longer work after the drop',
+      why: `Field "User.nick" is removed while a new field is stored in column "n", so answering with --delete would drop the column. Dropping the column would succeed and leave trigger "logs_touch" not working. ${routes}`,
     });
     expect(
       planned(
