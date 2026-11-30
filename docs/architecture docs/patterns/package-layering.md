@@ -65,6 +65,7 @@ The mapping is machine-readable in [`architecture.config.json`](../../../archite
 
 ## Related ADRs
 
+- [ADR 140 — Package Layering & Target-Family Namespacing](../adrs/ADR%20140%20-%20Package%20Layering%20&%20Target-Family%20Namespacing.md) — the codifying decision for the layering and naming.
 - [Package Layering](../Package-Layering.md) — the layering and naming rules, with the current tree.
 - [ADR 005 — Thin Core Fat Targets](../adrs/ADR%20005%20-%20Thin%20Core%20Fat%20Targets.md) — the framing principle the layering operationalises.
 - [ADR 150 — Family-Agnostic CLI and Pack Entry Points](../adrs/ADR%20150%20-%20Family-Agnostic%20CLI%20and%20Pack%20Entry%20Points.md) — the entry-point conventions that fall out of the layering.

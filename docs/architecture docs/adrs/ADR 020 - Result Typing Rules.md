@@ -8,7 +8,7 @@
 
 ## Decision
 
-- All result types are `AsyncIterable<T>` where `T` is inferred from the query projection
+- All result types are `AsyncIterable<T>` where `T` is inferred from the query projection (per [ADR 124](ADR%20124%20-%20Unified%20Async%20Iterable%20Execution%20Surface.md))
 - Standardize how the SQL DSL and ORM compute element type `T` from projections and joins
 - Define nullability propagation rules for LEFT JOIN, RIGHT JOIN, FULL OUTER JOIN, and common aggregates
 - Leave dialect-specific edge cases to the adapters so the type rules remain stable while allowing adapters to refine details

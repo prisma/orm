@@ -39,6 +39,7 @@ Key tensions:
 - **ADR 010**: Canonicalization rules applied before all hashing.
 - **ADR 192**: `migration.json` + `ops.json`, content-addressed `migrationId`.
 - **ADR 039**: Migration graph path resolution, cycle/orphan detection.
+- **ADR 140**: Package layering — CLI cannot import SQL-domain code directly.
 
 ## Decision
 

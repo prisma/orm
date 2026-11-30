@@ -123,7 +123,7 @@ See [`examples/react-router-demo`](https://github.com/prisma/prisma/tree/main/ex
 ## Reference Files
 
 - The plugin's own README: <https://github.com/prisma/prisma/blob/main/packages/1-framework/3-tooling/vite-plugin-contract-emit/README.md> — support matrix, full API surface, architecture diagram, the *canonical publish path* warning for custom plugin authors.
-- ADR 100 (CI contract emission trust model) — how CI emits the contract deterministically instead of trusting the committed artifacts.
+- ADR 008 (Dev Auto-Emit, CI Explicit Emit) — the rationale for splitting dev-time auto-emit from the explicit CI / build step.
 - ADR 032 (Dev Auto-Emit Integration) — the plugin's integration contract with the CLI control API.
 
 ## Checklist

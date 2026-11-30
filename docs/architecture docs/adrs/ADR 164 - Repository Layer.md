@@ -123,6 +123,7 @@ For includes on a database that cannot run the one-query include:
 - **ADR 011** — Unified Plan Model (Plan structure used by dispatched queries)
 - **ADR 014** — Runtime Hook API (telemetry and lifecycle hooks for individual Plans)
 - **ADR 335** — A contract lists the capabilities it requires (the capabilities strategy selection reads)
+- **ADR 140** — Package Layering & Target-Family Namespacing (layer ordering and dependency rules)
 - **ADR 155** — Driver/Codec boundary and lowering responsibilities (codec and driver boundary for Plan execution)
 - **ADR 158** — Execution mutation defaults (execution-plane semantics consumed by repository operations)
 

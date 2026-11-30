@@ -197,7 +197,7 @@ Notes
 **Execution**
 
 - Runtime streams results through adapters while extension codecs decode branded types deterministically
-- Results are exposed as an `AsyncIterableResult`, which the caller can iterate row by row or await for all rows
+- Results are exposed as an `AsyncIterableResult`, which the caller can iterate row by row or await for all rows (ADR 124)
 - Guardrail plugins observe execution for telemetry, throttling, or policy enforcement
  - Query lanes infer result types from `contract.d.ts` (or builder generics in no‑emit mode) and do not depend on runtime registries for typing; runtime owns encode/decode implementations
 
@@ -259,7 +259,7 @@ Contributors extend behavior by publishing packs or adapters. Core recompilation
 
 ## Package Layout & Families
 
-To make the "thin core, fat targets" principle enforceable in code, the repository is organized by rings (clean architecture) and by target family (e.g., SQL and Mongo). See [Package Layering](architecture%20docs/Package-Layering.md) for details.
+To make the "thin core, fat targets" principle enforceable in code, the repository is organized by rings (clean architecture) and by target family (e.g., SQL and Mongo). See [ADR 140](architecture%20docs/adrs/ADR%20140%20-%20Package%20Layering%20&%20Target-Family%20Namespacing.md) for the rules and [Package Layering](architecture%20docs/Package-Layering.md) for the tree.
 
 Key points:
 - Core owns contracts, plan model, and a target-agnostic runtime kernel.

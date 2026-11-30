@@ -156,7 +156,7 @@ The right next step is a **proof-of-concept**: build a Next.js App Router page w
 
 ## Hard problem 3: Streaming composition
 
-Prisma 8 is designed around streaming. All queries return `AsyncIterable<Row>`. This is a differentiator over Prisma ORM, which always buffers the entire result set. But the streaming story has three layers, and only the first is designed.
+Prisma 8 is designed around streaming (ADR 124). All queries return `AsyncIterable<Row>`. This is a differentiator over Prisma ORM, which always buffers the entire result set. But the streaming story has three layers, and only the first is designed.
 
 ### Layer 1: Database → Runtime (designed)
 

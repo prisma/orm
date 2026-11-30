@@ -57,7 +57,7 @@ const rows = await runtime.execute(plan)
 
 ### Tooling
 
-- Dev-time integration (the Vite plugin) auto-emits `contract.json` + `.d.ts` on PSL/TS contract change per ADR 032
+- Dev-time integration (the Vite plugin) auto-emits `contract.json` + `.d.ts` on PSL/TS contract change per ADR 008 and ADR 032
 - CI treats emission as explicit and reproducible
 - Agents and CLIs consume `contract.json` directly
  - When JSON import isn’t available, a `contract.ts` file may be emitted that `export default` the canonical JSON (identical content to `contract.json`, no code). This preserves determinism and avoids embedding logic in artifacts.
@@ -120,6 +120,7 @@ const rows = await runtime.execute(plan)
 ## References
 
 - ADR 006 — Dual authoring modes
+- ADR 008 — Dev auto-emit, CI explicit emit
 - ADR 010 — Canonicalization rules for contract.json
 - ADR 011 — Unified Plan model across lanes
 - ADR 021 — Contract marker storage & verification modes

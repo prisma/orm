@@ -43,7 +43,7 @@ The following components must accept canonical JSON and must not evaluate TS
 
 - Migration planner and migration graph utilities
 - Migration runner and ledger management
-- Preflight and CI integrations, including shadow DB and EXPLAIN-only modes
+- CI integrations
 - PPg contract-aware services and visualizations
 - Studio and CLI contract diff and inspectors
 - Conformance kit and certification harnesses

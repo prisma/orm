@@ -255,7 +255,7 @@ The classes below describe how operations behave on replay. The runner does not 
 
 ## Implementation notes
 
-- Postgres and SQLite express checks as SQL statements that return one boolean ([Migration System](../subsystems/7.%20Migration%20System.md)); MongoDB uses `{ source, filter, expect }` checks ([ADR 188](ADR%20188%20-%20MongoDB%20migration%20operation%20model.md)). All share the three-phase envelope of [ADR 191](ADR%20191%20-%20Generic%20three-phase%20migration%20operation%20envelope.md).
+- Postgres and SQLite express checks as SQL statements that return one boolean ([ADR 191](ADR%20191%20-%20Generic%20three-phase%20migration%20operation%20envelope.md)); MongoDB uses `{ source, filter, expect }` checks ([ADR 188](ADR%20188%20-%20MongoDB%20migration%20operation%20model.md)). All share the three-phase envelope of [ADR 191](ADR%20191%20-%20Generic%20three-phase%20migration%20operation%20envelope.md).
 - Operations carry no `idempotency` field, and the ledger records migrations, not operation identities or fingerprints.
 - Map runner outcomes to stable errors per [ADR 239](ADR%20239%20-%20Errors%20are%20structural%20envelopes%20with%20dotted%20namespace%20codes.md).
 
