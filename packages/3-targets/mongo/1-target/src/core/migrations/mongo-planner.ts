@@ -31,10 +31,7 @@ import {
   convertTransform,
   type PlannedTransform,
 } from './mongo-data-transforms';
-import {
-  documentsNotRewrittenWarnings,
-  timeSeriesDocumentsNotRewrittenWarnings,
-} from './mongo-documents-not-rewritten';
+import { documentsNotRewrittenWarnings } from './mongo-documents-not-rewritten';
 import { planEnumValueRewrites } from './mongo-enum-value-planning';
 import { planFieldFills } from './mongo-field-fills';
 import { modelsADropLoses } from './mongo-model-coordinates';
@@ -695,7 +692,6 @@ export class MongoMigrationPlanner implements MigrationPlanner<'mongo', 'mongo'>
       ...warnings,
       ...storedKeys.value.warnings,
       ...(match === undefined ? [] : documentsNotRewrittenWarnings(match)),
-      ...(match === undefined ? [] : timeSeriesDocumentsNotRewrittenWarnings(match)),
     ];
     const fieldLoss: readonly MigrationDataLoss[] = [
       ...variantDeletes.map(

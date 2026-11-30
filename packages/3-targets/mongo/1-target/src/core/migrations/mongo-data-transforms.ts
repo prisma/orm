@@ -22,7 +22,7 @@ import {
   documentsNotOfType,
   unrewritableFieldNameReason,
 } from './migration-factories';
-import { collectionControlPolicy, managedTimeSeriesCollection } from './mongo-control-policy';
+import { collectionControlPolicy, isManagedTimeSeriesCollection } from './mongo-control-policy';
 import { type PlannedRewrite, timeSeriesRefusal } from './mongo-rewrite-refusals';
 import {
   embeddedModelReason,
@@ -104,7 +104,7 @@ function timeSeriesConversionRefusal(
   const model = modelAt(contract, statement.field);
   const collection = collectionOfModel(contract.domain, statement.field);
   if (model === undefined || collection === undefined) return undefined;
-  if (!managedTimeSeriesCollection(contract, collection)) return undefined;
+  if (!isManagedTimeSeriesCollection(contract, collection)) return undefined;
   return timeSeriesRefusal({
     kind: 'conversion',
     collection,

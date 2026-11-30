@@ -44,7 +44,7 @@ describe('rewrite refusals of keys inside a field', () => {
         kind: 'fieldFillRefused',
         summary:
           'Cannot fill a key inside field "sensor" in collection "readings": it is a time-series collection',
-        why: 'MongoDB updates the documents of a time-series collection only through its metaField, so a data transform cannot fill the key. Run this command again without this statement: the collection has no validator, so without it the plan rewrites nothing there, and the documents written before keep their values.',
+        why: 'MongoDB updates the documents of a time-series collection only through its metaField, so a data transform cannot fill the key. Run this command again without this statement: the collection has no validator, so without it the plan rewrites nothing there, and the documents written before stay without the key.',
       },
     ]);
   });

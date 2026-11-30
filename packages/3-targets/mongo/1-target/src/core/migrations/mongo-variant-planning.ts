@@ -29,10 +29,11 @@ import { documentCollectionOf, modelCoordinates, sameModel } from './mongo-model
 import { capitalized, documentMovesText, joinedList, modelNamesText } from './mongo-plan-text';
 import { inTwoSteps } from './mongo-rewrite-overlaps';
 import {
+  KEEP_THEIR_VALUES,
   SEPARATE_THE_MODELS,
   sharedCollectionWhy,
-  TIME_SERIES_LEAVE_OUT,
   TIME_SERIES_UPDATES,
+  timeSeriesLeaveOut,
 } from './mongo-rewrite-refusals';
 import {
   destinationKeepsModel,
@@ -288,7 +289,7 @@ function collectionRefusal(
     change,
     label,
     `collection "${change.collection}" is a time-series collection`,
-    `${TIME_SERIES_UPDATES}, so the plan does not rewrite the documents of a variant there. ${TIME_SERIES_LEAVE_OUT}`,
+    `${TIME_SERIES_UPDATES}, so the plan does not rewrite the documents of a variant there. ${timeSeriesLeaveOut(KEEP_THEIR_VALUES)}`,
   );
 }
 

@@ -46,23 +46,34 @@ describe('MongoMigrationRunner, a DDL command MongoDB answers with an error', ()
       }),
     },
     {
-      error: 'a server error carrying a retryable write label',
+      error: 'a listed code carrying a retryable write label',
       thrown: new MongoServerError({
         ok: 0,
-        code: 9001,
-        codeName: 'SocketException',
-        errmsg: 'socket closed',
+        code: 72,
+        codeName: 'InvalidOptions',
+        errmsg: 'retry it',
         errorLabels: ['RetryableWriteError'],
       }),
     },
     {
-      error: 'a server error carrying a transient transaction label',
+      error: 'a listed code carrying a transient transaction label',
       thrown: new MongoServerError({
         ok: 0,
-        code: 251,
-        codeName: 'NoSuchTransaction',
+        code: 72,
+        codeName: 'InvalidOptions',
         errmsg: 'transaction aborted',
         errorLabels: ['TransientTransactionError'],
+      }),
+    },
+    {
+      error:
+        'a listed code with a write concern error, after which the command may have been applied',
+      thrown: new MongoServerError({
+        ok: 0,
+        code: 72,
+        codeName: 'InvalidOptions',
+        errmsg: 'write concern',
+        writeConcernError: { code: 64, codeName: 'WriteConcernFailed', errmsg: 'timed out' },
       }),
     },
     {
