@@ -15,6 +15,7 @@ import {
 } from '@internal/publish-surface/shells';
 import { init as initLexer, parse as parseModule } from 'es-module-lexer/minimal';
 import type { UserConfig } from 'tsdown';
+import ts from 'typescript';
 import { defineConfig } from './base.ts';
 
 /** A shell build configuration or mapping-table inconsistency. */
@@ -130,7 +131,7 @@ export async function defineShellConfig(shellName: ShellName): Promise<UserConfi
       const entryName = shellEntryName(pkg.entry, subpath);
       const specifier = subpath === '.' ? pkg.name : `${pkg.name}/${subpath.slice(2)}`;
       const entryFile = addEntry(entryName, `${entryName}.ts`);
-      writeFileSync(entryFile, entryModuleSource(specifier, join(pkg.absDir, distFile)));
+      writeFileSync(entryFile, entryModuleSource(shellName, specifier, join(pkg.absDir, distFile)));
       if (subpath !== '.' && !isInternalSubpath(subpath))
         aggregated.push({ specifier, distFile: join(pkg.absDir, distFile) });
     }
@@ -199,7 +200,10 @@ export async function defineShellConfig(shellName: ShellName): Promise<UserConfi
       const specifier =
         subpath === '.' ? mapping.package : `${mapping.package}/${subpath.slice(2)}`;
       const entryFile = addEntry(entryName, `${entryName}.ts`);
-      writeFileSync(entryFile, entryModuleSource(specifier, join(source.absDir, distFile)));
+      writeFileSync(
+        entryFile,
+        entryModuleSource(shellName, specifier, join(source.absDir, distFile)),
+      );
     }
   }
 
@@ -294,12 +298,36 @@ function shellExports(exports: Record<string, unknown>): Record<string, unknown>
   return out;
 }
 
-function entryModuleSource(specifier: string, distFile: string): string {
+/**
+ * The dts bundler keeps `export type *` only for a star written in the entry module with the specifier it resolves to, so the entry restates each type-only star of the internal module under its published name.
+ */
+function entryModuleSource(shellName: ShellName, specifier: string, distFile: string): string {
   const lines = [`export * from '${specifier}';`];
   if (moduleExports(specifier, distFile).includes('default')) {
     lines.push(`export { default } from '${specifier}';`);
   }
+  for (const source of typeOnlyStarSources(distFile.replace(/\.mjs$/, '.d.mts'))) {
+    lines.push(`export type * from '${publicSpecifier(source, shellName).id}';`);
+  }
   return `${lines.join('\n')}\n`;
+}
+
+function typeOnlyStarSources(declarationFile: string): string[] {
+  if (!existsSync(declarationFile)) return [];
+  const declarations = ts.createSourceFile(
+    declarationFile,
+    readFileSync(declarationFile, 'utf8'),
+    ts.ScriptTarget.Latest,
+  );
+  return declarations.statements.flatMap((statement) =>
+    ts.isExportDeclaration(statement) &&
+    statement.isTypeOnly &&
+    statement.exportClause === undefined &&
+    statement.moduleSpecifier !== undefined &&
+    ts.isStringLiteral(statement.moduleSpecifier)
+      ? [statement.moduleSpecifier.text]
+      : [],
+  );
 }
 
 /** Export names of a built internal module, with a diagnosable error when the dist is missing. */
@@ -384,29 +412,9 @@ function crossShellRewritePlugin(shellName: ShellName) {
         if (!fileName.endsWith('.d.mts') || output.type !== 'chunk') continue;
         if (typeof output.code !== 'string') continue;
         output.code = rewriteInternalModuleNames(output.code, shellName);
-        const built = bundle[fileName.replace(/\.d\.mts$/, '.mjs')];
-        if (built?.type === 'chunk' && typeof built.code === 'string') {
-          output.code = markTypeOnlyStarExports(output.code, built.code);
-        }
       }
     },
   };
-}
-
-const STAR_EXPORT = /^export (type )?\* from (["'])([^"']+)\2;?$/gm;
-
-/**
- * The dts bundler restores `export type *` only for stars written in the entry module, but a shell entry star-exports an internal module that holds them, so they come out as value stars. A declared star export from a module the built module does not also star-export forwards no values at run time, so it becomes `export type *`.
- */
-export function markTypeOnlyStarExports(declarations: string, built: string): string {
-  const builtStars = new Set(
-    Array.from(built.matchAll(STAR_EXPORT), (match) => (match[1] ? undefined : match[3])),
-  );
-  return declarations.replace(
-    STAR_EXPORT,
-    (line, typeOnly: string | undefined, _quote: string, source: string) =>
-      typeOnly || builtStars.has(source) ? line : line.replace(/^export \*/, 'export type *'),
-  );
 }
 
 /**
