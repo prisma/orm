@@ -9,19 +9,19 @@
     "code": "CONTRACT.MARKER_MISMATCH",
     "lastRelease": "8.0.0-rc.25",
     "replacedBy": "CONTRACT.SIGNATURE_MISMATCH",
-    "reason": "The contract marker is now called the contract signature, matching the table prisma.signatures and the command db sign, so its code says signature."
+    "reason": "The contract marker is now called the contract signature, after the command that writes it, `db sign`, so its code says signature."
   },
   {
     "code": "CONTRACT.MARKER_MISSING",
     "lastRelease": "8.0.0-rc.25",
     "replacedBy": "CONTRACT.SIGNATURE_MISSING",
-    "reason": "The contract marker is now called the contract signature, matching the table prisma.signatures and the command db sign, so its code says signature."
+    "reason": "The contract marker is now called the contract signature, after the command that writes it, `db sign`, so its code says signature."
   },
   {
     "code": "CONTRACT.MARKER_READ_FAILED",
     "lastRelease": "8.0.0-rc.25",
     "replacedBy": "CONTRACT.SIGNATURE_READ_FAILED",
-    "reason": "The contract marker is now called the contract signature, matching the table prisma.signatures and the command db sign, so its code says signature."
+    "reason": "The contract marker is now called the contract signature, after the command that writes it, `db sign`, so its code says signature."
   },
   {
     "code": "CONTRACT.MARKER_REQUIRED",
@@ -33,36 +33,36 @@
     "code": "CONTRACT.MARKER_ROW_CORRUPT",
     "lastRelease": "8.0.0-rc.25",
     "replacedBy": "CONTRACT.SIGNATURE_ROW_CORRUPT",
-    "reason": "The contract marker is now called the contract signature, matching the table prisma.signatures and the command db sign, so its code says signature."
+    "reason": "The contract marker is now called the contract signature, after the command that writes it, `db sign`, so its code says signature."
   },
   {
     "code": "MIGRATION.MARKER_CAS_FAILURE",
     "lastRelease": "8.0.0-rc.25",
     "replacedBy": "MIGRATION.SIGNATURE_CAS_FAILURE",
-    "reason": "The contract marker is now called the contract signature, matching the table prisma.signatures and the command db sign, so its code says signature."
+    "reason": "The contract marker is now called the contract signature, after the command that writes it, `db sign`, so its code says signature."
   },
   {
     "code": "MIGRATION.MARKER_LOCK_TIMEOUT",
     "lastRelease": "8.0.0-rc.25",
     "replacedBy": "MIGRATION.SIGNATURE_LOCK_TIMEOUT",
-    "reason": "The contract marker is now called the contract signature, matching the table prisma.signatures and the command db sign, so its code says signature."
+    "reason": "The contract marker is now called the contract signature, after the command that writes it, `db sign`, so its code says signature."
   },
   {
     "code": "MIGRATION.MARKER_MISMATCH",
     "lastRelease": "8.0.0-rc.25",
     "replacedBy": "MIGRATION.SIGNATURE_MISMATCH",
-    "reason": "The contract marker is now called the contract signature, matching the table prisma.signatures and the command db sign, so its code says signature."
+    "reason": "The contract marker is now called the contract signature, after the command that writes it, `db sign`, so its code says signature."
   },
   {
     "code": "MIGRATION.MARKER_NOT_IN_HISTORY",
     "lastRelease": "8.0.0-rc.25",
     "replacedBy": "MIGRATION.SIGNATURE_NOT_IN_HISTORY",
-    "reason": "The contract marker is now called the contract signature, matching the table prisma.signatures and the command db sign, so its code says signature."
+    "reason": "The contract marker is now called the contract signature, after the command that writes it, `db sign`, so its code says signature."
   },
   {
     "code": "MIGRATION.MARKER_ORIGIN_MISMATCH",
     "lastRelease": "8.0.0-rc.25",
     "replacedBy": "MIGRATION.SIGNATURE_ORIGIN_MISMATCH",
-    "reason": "The contract marker is now called the contract signature, matching the table prisma.signatures and the command db sign, so its code says signature."
+    "reason": "The contract marker is now called the contract signature, after the command that writes it, `db sign`, so its code says signature."
   }
 ]

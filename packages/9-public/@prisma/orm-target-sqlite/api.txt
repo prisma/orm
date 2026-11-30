@@ -784,7 +784,7 @@
 ./adapter/column-types: function rawColumn(definition: SqlExpression): ColumnTypeDescriptor<typeof SQL_RAW_CODEC_ID> & { readonly typeParams: { readonly sql: string; }; }
 ./adapter/control: class SqliteControlAdapter implements SqlControlAdapter<'sqlite'>
 ./adapter/control: class SqliteControlAdapter, constructor(codecRegistry: SqliteCodecRegistry, declaredDataTypes: readonly DataType[])
-./adapter/control: class SqliteControlAdapter, readonly required property databaseConfigLocation = "the application space's marker in _prisma_marker"
+./adapter/control: class SqliteControlAdapter, readonly required property databaseConfigLocation = "the application space's signature in _prisma_marker"
 ./adapter/control: class SqliteControlAdapter, readonly required property familyId: "sql"
 ./adapter/control: class SqliteControlAdapter, readonly required property signatureLocation = "_prisma_marker"
 ./adapter/control: class SqliteControlAdapter, readonly required property targetId: "sqlite"
@@ -823,7 +823,7 @@
 ./adapter/types: type SqliteLoweredStatement = LoweredStatement
 ./adapter: class SqliteControlAdapter implements SqlControlAdapter<'sqlite'>
 ./adapter: class SqliteControlAdapter, constructor(codecRegistry: SqliteCodecRegistry, declaredDataTypes: readonly DataType[])
-./adapter: class SqliteControlAdapter, readonly required property databaseConfigLocation = "the application space's marker in _prisma_marker"
+./adapter: class SqliteControlAdapter, readonly required property databaseConfigLocation = "the application space's signature in _prisma_marker"
 ./adapter: class SqliteControlAdapter, readonly required property familyId: "sql"
 ./adapter: class SqliteControlAdapter, readonly required property signatureLocation = "_prisma_marker"
 ./adapter: class SqliteControlAdapter, readonly required property targetId: "sqlite"

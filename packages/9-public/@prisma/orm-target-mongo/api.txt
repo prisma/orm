@@ -193,7 +193,7 @@
 (not exported) type StoredValue = boolean | number | string
 ./adapter/control: class MongoControlAdapterImpl implements MongoControlAdapter<'mongo'>
 ./adapter/control: class MongoControlAdapterImpl, constructor(codecs?: MongoCodecRegistry)
-./adapter/control: class MongoControlAdapterImpl, readonly required property databaseConfigLocation = "the application space's marker in _prisma_migrations"
+./adapter/control: class MongoControlAdapterImpl, readonly required property databaseConfigLocation = "the application space's signature in _prisma_migrations"
 ./adapter/control: class MongoControlAdapterImpl, readonly required property familyId: "mongo"
 ./adapter/control: class MongoControlAdapterImpl, readonly required property signatureLocation = "_prisma_migrations"
 ./adapter/control: class MongoControlAdapterImpl, readonly required property targetId: "mongo"

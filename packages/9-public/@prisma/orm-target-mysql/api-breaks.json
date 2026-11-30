@@ -1141,5 +1141,86 @@
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "77594cdd46ba987f",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). The shared SQL-family type for a runner's error codes gained `MIGRATION.PRISMA_TABLES_MISSING`, which only PostgreSQL returns today (prisma/orm#31234)."
+  },
+  {
+    "path": "./target/marker-lock",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The path is renamed because the contract marker is now called the contract signature, after the command that writes it, `db sign`; import `@prisma/orm-target-mysql/target/signature-lock`, which publishes the same module, where `acquireMarkerLock` is `acquireSignatureLock`, `MARKER_LOCK_TIMEOUT_SECONDS` is `SIGNATURE_LOCK_TIMEOUT_SECONDS`, `releaseMarkerLock` is `releaseSignatureLock` and `withMarkerLock` is `withSignatureLock`."
+  },
+  {
+    "path": "./target",
+    "export": "MARKER_LOCK_TIMEOUT_SECONDS",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`MARKER_LOCK_TIMEOUT_SECONDS` is renamed `SIGNATURE_LOCK_TIMEOUT_SECONDS` because the contract marker is now called the contract signature, after the command that writes it, `db sign`."
+  },
+  {
+    "path": "./target",
+    "export": "acquireMarkerLock",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`acquireMarkerLock` is renamed `acquireSignatureLock` because the contract marker is now called the contract signature, after the command that writes it, `db sign`."
+  },
+  {
+    "path": "./target",
+    "export": "buildSignMarkerBootstrapQueries",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`buildSignMarkerBootstrapQueries` is renamed `buildSignBootstrapQueries` because the contract marker is now called the contract signature, after the command that writes it, `db sign`."
+  },
+  {
+    "path": "./target",
+    "export": "mysqlError",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "0cab6d62e7c31436",
+    "reason": "The contract marker is now called the contract signature, after the command that writes it, `db sign`: `MIGRATION.MARKER_LOCK_TIMEOUT` is `MIGRATION.SIGNATURE_LOCK_TIMEOUT`."
+  },
+  {
+    "path": "./target",
+    "export": "releaseMarkerLock",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`releaseMarkerLock` is renamed `releaseSignatureLock` because the contract marker is now called the contract signature, after the command that writes it, `db sign`."
+  },
+  {
+    "path": "./target",
+    "export": "withMarkerLock",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`withMarkerLock` is renamed `withSignatureLock` because the contract marker is now called the contract signature, after the command that writes it, `db sign`."
+  },
+  {
+    "path": "./target/contract-free",
+    "export": "buildSignMarkerBootstrapQueries",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`buildSignMarkerBootstrapQueries` is renamed `buildSignBootstrapQueries` because the contract marker is now called the contract signature, after the command that writes it, `db sign`."
+  },
+  {
+    "path": "./target/errors",
+    "export": "mysqlError",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "0cab6d62e7c31436",
+    "reason": "The contract marker is now called the contract signature, after the command that writes it, `db sign`: `MIGRATION.MARKER_LOCK_TIMEOUT` is `MIGRATION.SIGNATURE_LOCK_TIMEOUT`."
   }
 ]

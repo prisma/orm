@@ -702,7 +702,7 @@
 ./cli/control-api: type ControlActionName = 'dbInit' | 'dbSign' | 'dbUpdate' | 'dbVerify' | 'emit' | 'introspect' | 'migrate' | 'schemaVerify' | 'verify' | (string & {})
 ./cli/control-api: type ControlProgressEvent = { readonly action: ControlActionName; readonly kind: '%future added value'; readonly spanId: string; } | { readonly action: ControlActionName; readonly kind: 'spanEnd'; readonly spanId: string; readonly outcome: 'error' | 'ok' | 'skipped'; } | { readonly action: ControlActionName; readonly kind: 'spanStart'; readonly spanId: string; readonly parentSpanId?: string; readonly label: string; }
 ./cli/control-api: type DbInitResult = Result<DbInitSuccess, CliStructuredError>
-./cli/control-api: type DbSignSpaceOutcome = DbSignSpaceFailure | DbSignSpaceMissingInvariants | Exclude<SpaceSignature, SpaceDatabasePoliciesConflict>
+./cli/control-api: type DbSignSpaceOutcome = DbSignSpaceFailure | DbSignSpaceMissingInvariants | Exclude<SpaceSignOutcome, SpaceDatabasePoliciesConflict>
 ./cli/control-api: type DbUpdateResult = Result<DbUpdateSuccess, CliStructuredError>
 ./cli/control-api: type EmitFailureCode = 'CONTRACT_SOURCE_INVALID' | 'CONTRACT_VALIDATION_FAILED' | 'EMIT_FAILED' | (string & {})
 ./cli/control-api: type EmitResult = Result<EmitSuccess, EmitFailure>

@@ -1054,7 +1054,7 @@
 ./components/control: interface ControlFamilyInstance, required method readDatabaseConfig(options: { readonly driver: ControlDriverInstance<TFamilyId, string>; }): Promise<DatabaseConfigRecord>
 ./components/control: interface ControlFamilyInstance, required method readLedger(options: { readonly driver: ControlDriverInstance<TFamilyId, string>; readonly space?: string; }): Promise<readonly LedgerEntryRecord[]>
 ./components/control: interface ControlFamilyInstance, required method readSignature(options: { readonly driver: ControlDriverInstance<TFamilyId, string>; readonly space: string; }): Promise<ContractSignatureRecord | null>
-./components/control: interface ControlFamilyInstance, required method signSpaces(options: { readonly driver: ControlDriverInstance<TFamilyId, string>; readonly spaces: readonly SpaceToSign[]; readonly expectedDatabasePolicies?: DatabasePolicies; }): Promise<readonly SpaceSignature[]>
+./components/control: interface ControlFamilyInstance, required method signSpaces(options: { readonly driver: ControlDriverInstance<TFamilyId, string>; readonly spaces: readonly SpaceToSign[]; readonly expectedDatabasePolicies?: DatabasePolicies; }): Promise<readonly SpaceSignOutcome[]>
 ./components/control: interface ControlFamilyInstance, required method storageNameOf(operation: MigrationPlanOperation): string
 ./components/control: interface ControlFamilyInstance, required method verify(options: { readonly driver: ControlDriverInstance<TFamilyId, string>; readonly contract: unknown; readonly expectedTargetId: string; readonly contractPath: string; readonly configPath?: string; }): Promise<VerifyDatabaseResult>
 ./components/control: interface ControlFamilyInstance, required method verifySchema(options: { readonly contract: unknown; readonly schema: TSchemaIR; readonly strict: boolean; readonly frameworkComponents: ReadonlyArray<TargetBoundComponentDescriptor<TFamilyId, string>>; }): VerifyDatabaseSchemaResult
@@ -1525,7 +1525,7 @@
 ./components/control: type SchemaNodeRef = readonly { readonly nodeKind: string; readonly id: string; }[]
 ./components/control: type SchemaViewNodeKind = 'collection' | 'dependency' | 'entity' | 'field' | 'index' | 'namespace' | 'root' | (string & {})
 ./components/control: type SignatureInsert = Pick<SignatureDestination, 'invariants' | 'profileHash' | 'storageHash'>
-./components/control: type SpaceSignature = SpaceSignatureConflict | SpaceSigned
+./components/control: type SpaceSignOutcome = SpaceSignatureConflict | SpaceSigned
 ./components/control: type SpaceSignatureConflict = SpaceDatabasePoliciesConflict | SpaceSignatureHashConflict
 ./components/control: type SpaceSigned = { readonly status: 'created' | 'unchanged'; readonly space: string; readonly contract: SignatureHashes; } | { readonly status: 'updated'; readonly space: string; readonly contract: SignatureHashes; readonly previous: SignatureHashes; }
 ./components/control: type VerificationStatus = 'fail' | 'pass' | 'warn' | (string & {})
@@ -2663,7 +2663,7 @@
 ./components: interface ControlFamilyInstance, required method readDatabaseConfig(options: { readonly driver: ControlDriverInstance<TFamilyId, string>; }): Promise<DatabaseConfigRecord>
 ./components: interface ControlFamilyInstance, required method readLedger(options: { readonly driver: ControlDriverInstance<TFamilyId, string>; readonly space?: string; }): Promise<readonly LedgerEntryRecord[]>
 ./components: interface ControlFamilyInstance, required method readSignature(options: { readonly driver: ControlDriverInstance<TFamilyId, string>; readonly space: string; }): Promise<ContractSignatureRecord | null>
-./components: interface ControlFamilyInstance, required method signSpaces(options: { readonly driver: ControlDriverInstance<TFamilyId, string>; readonly spaces: readonly SpaceToSign[]; readonly expectedDatabasePolicies?: DatabasePolicies; }): Promise<readonly SpaceSignature[]>
+./components: interface ControlFamilyInstance, required method signSpaces(options: { readonly driver: ControlDriverInstance<TFamilyId, string>; readonly spaces: readonly SpaceToSign[]; readonly expectedDatabasePolicies?: DatabasePolicies; }): Promise<readonly SpaceSignOutcome[]>
 ./components: interface ControlFamilyInstance, required method storageNameOf(operation: MigrationPlanOperation): string
 ./components: interface ControlFamilyInstance, required method verify(options: { readonly driver: ControlDriverInstance<TFamilyId, string>; readonly contract: unknown; readonly expectedTargetId: string; readonly contractPath: string; readonly configPath?: string; }): Promise<VerifyDatabaseResult>
 ./components: interface ControlFamilyInstance, required method verifySchema(options: { readonly contract: unknown; readonly schema: TSchemaIR; readonly strict: boolean; readonly frameworkComponents: ReadonlyArray<TargetBoundComponentDescriptor<TFamilyId, string>>; }): VerifyDatabaseSchemaResult
@@ -3701,7 +3701,7 @@
 ./components: type ShapeSpec<M, Spec> = { readonly [K in keyof Spec]: K extends '+' ? Exclude<PlusNames<M, Spec>, keyof Spec> : K extends '-' ? ScalarNamesOf<M> : K extends RelationNamesOf<M> ? ShapeSpec<RelatedModel<M, K>, Spec[K]> : UnknownSpecKey<M, K>; }
 ./components: type SignatureInsert = Pick<SignatureDestination, 'invariants' | 'profileHash' | 'storageHash'>
 ./components: type SingleNamespaceView<TEntries, TBuiltinKinds extends string> = { readonly [K in TBuiltinKinds]-?: K extends keyof TEntries ? NonNullable<TEntries[K]> : Record<string, never>; } & { readonly entries: { readonly [K in Exclude<keyof TEntries, TBuiltinKinds | number | symbol> as string extends K ? never : K]: TEntries[K]; }; }
-./components: type SpaceSignature = SpaceSignatureConflict | SpaceSigned
+./components: type SpaceSignOutcome = SpaceSignatureConflict | SpaceSigned
 ./components: type SpaceSignatureConflict = SpaceDatabasePoliciesConflict | SpaceSignatureHashConflict
 ./components: type SpaceSigned = { readonly status: 'created' | 'unchanged'; readonly space: string; readonly contract: SignatureHashes; } | { readonly status: 'updated'; readonly space: string; readonly contract: SignatureHashes; readonly previous: SignatureHashes; }
 ./components: type StatementEnded = { readonly kind: 'statement'; readonly outcome: 'failed' | 'stopped' | 'succeeded' | (string & {}); readonly latencyMs: number; readonly source: 'driver' | 'middleware' | (string & {}); } & ({ readonly returns: '%future added value'; } | { readonly returns: 'rows'; readonly rowCount: number; } | { readonly returns: 'stats'; readonly stats?: RuntimeStatementStats; })
