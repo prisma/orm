@@ -63,15 +63,25 @@ import {
 
 // --- Paths ---
 
+function packageBin(packageJsonPath: string): string {
+  const manifest: unknown = JSON.parse(readFileSync(packageJsonPath, 'utf-8'));
+  const bin =
+    typeof manifest === 'object' && manifest !== null && 'bin' in manifest
+      ? manifest.bin
+      : undefined;
+  const prisma =
+    typeof bin === 'object' && bin !== null && 'prisma' in bin ? bin.prisma : undefined;
+  if (typeof prisma !== 'string') {
+    throw new Error(`${packageJsonPath} has no bin.prisma entry`);
+  }
+  return prisma;
+}
+
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 
 const CLI_ROOT = resolve(__dirname, '..');
-const CLI_BIN = resolve(
-  CLI_ROOT,
-  (JSON.parse(readFileSync(join(CLI_ROOT, 'package.json'), 'utf-8')) as { bin: { prisma: string } })
-    .bin.prisma,
-);
+const CLI_BIN = resolve(CLI_ROOT, packageBin(join(CLI_ROOT, 'package.json')));
 const RECORDINGS_DIR = resolve(CLI_ROOT, 'recordings');
 const FIXTURES_DIR = join(RECORDINGS_DIR, 'fixtures');
 const TAPES_DIR = join(RECORDINGS_DIR, 'tapes');
