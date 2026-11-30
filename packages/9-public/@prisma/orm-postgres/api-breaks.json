@@ -190,15 +190,6 @@
   },
   {
     "path": "./contract-builder",
-    "export": "NativeEnumHandle",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "b06c44f7b32d1c04",
-    "reason": "A storage object's control policy (ControlPolicy) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./contract-builder",
     "export": "RlsEnablementHandle",
     "test": "type",
     "kind": "break",
@@ -241,24 +232,6 @@
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "d54f0864630ddf55",
     "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./contract-builder",
-    "export": "nativeEnum",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "590fc3544bbe6a9c",
-    "reason": "A storage object's control policy (ControlPolicy) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./contract-builder",
-    "export": "pg",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "866b0ecdf8352a79",
-    "reason": "A storage object's control policy (ControlPolicy) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./contract-builder",

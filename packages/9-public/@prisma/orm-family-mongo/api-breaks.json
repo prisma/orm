@@ -1,86 +1,5 @@
 [
   {
-    "path": "./codec",
-    "export": "MongoCodec",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "a18a806ac3f2cdb5",
-    "reason": "A codec trait (CodecTrait) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./codec",
-    "export": "MongoCodecContributor",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "38cc0638ce613e10",
-    "reason": "A codec trait (CodecTrait) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./codec",
-    "export": "MongoCodecDescriptorMetadata",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "956de1ca25c881f3",
-    "reason": "A codec trait (CodecTrait) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./codec",
-    "export": "MongoCodecRegistry",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "2a4a3c7b882bac23",
-    "reason": "A codec trait (CodecTrait) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./codec",
-    "export": "MongoCodecTrait",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "8dfbd1be23db96fe",
-    "reason": "A codec trait (CodecTrait) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./codec",
-    "export": "assembleMongoCodecRegistry",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "a1a14de76812b068",
-    "reason": "A codec trait (CodecTrait) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./codec",
-    "export": "mongoCodecDescriptor",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "3ebcbe1d1c129ab6",
-    "reason": "A codec trait (CodecTrait) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./codec",
-    "export": "newMongoCodecRegistry",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "2fe6f6da86c0312c",
-    "reason": "A codec trait (CodecTrait) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./contract",
-    "export": "CollectionControlPolicies",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "9e918444e663c8ef",
-    "reason": "A storage object's control policy (ControlPolicy) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
     "path": "./contract",
     "export": "CollectionValidatorsInput",
     "test": "type",
@@ -97,33 +16,6 @@
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "9d278abbf4089a47",
     "reason": "The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./contract",
-    "export": "MongoCollection",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "a47fb4f6314e408b",
-    "reason": "A storage object's control policy (ControlPolicy) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./contract",
-    "export": "MongoCollection",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "a47fb4f6314e408b",
-    "reason": "A storage object's control policy (ControlPolicy) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./contract",
-    "export": "MongoCollectionInput",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "763625c730b71185",
-    "reason": "A storage object's control policy (ControlPolicy) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./contract",
@@ -163,96 +55,6 @@
   },
   {
     "path": "./contract",
-    "export": "MongoNamespace",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "7619020a85c3bd55",
-    "reason": "A storage object's control policy (ControlPolicy) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./contract",
-    "export": "MongoNamespaceEntries",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "8dff3501a5c18dbc",
-    "reason": "A storage object's control policy (ControlPolicy) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./contract",
-    "export": "MongoStorage",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "9df8723c8381687a",
-    "reason": "A storage object's control policy (ControlPolicy) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./contract",
-    "export": "MongoStorage",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "9df8723c8381687a",
-    "reason": "A storage object's control policy (ControlPolicy) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./contract",
-    "export": "MongoStorageInput",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "2f5e8806517fad6d",
-    "reason": "A storage object's control policy (ControlPolicy) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./contract",
-    "export": "MongoUnboundNamespace",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "a0b9f7d25c09871c",
-    "reason": "A storage object's control policy (ControlPolicy) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./contract",
-    "export": "MongoUnboundNamespace",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "a0b9f7d25c09871c",
-    "reason": "A storage object's control policy (ControlPolicy) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./contract",
-    "export": "MongoValueObject",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "9ca1da2d8bdb9e05",
-    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./contract",
-    "export": "MongoValueObject",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "9ca1da2d8bdb9e05",
-    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./contract",
-    "export": "MongoValueObjectInput",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "54ee0820631adc42",
-    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./contract",
     "export": "SameKindOfDocument",
     "test": "type",
     "kind": "break",
@@ -267,42 +69,6 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "9fc4e380268046bb",
-    "reason": "A storage object's control policy (ControlPolicy) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./contract",
-    "export": "buildMongoNamespace",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "9b966fb882b52e35",
-    "reason": "A storage object's control policy (ControlPolicy) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./contract",
-    "export": "buildMongoStorage",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "8cc02c46092f6aed",
-    "reason": "A storage object's control policy (ControlPolicy) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./contract",
-    "export": "collectionControlPoliciesOf",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "5d4f9853c9077d9f",
-    "reason": "A storage object's control policy (ControlPolicy) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./contract",
-    "export": "collectionControlPolicyOf",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "f8fbbc2a63b7e152",
     "reason": "A storage object's control policy (ControlPolicy) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -394,15 +160,6 @@
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "eb8cdffafc047a7f",
     "reason": "The kind of a PSL syntax node (SyntaxKind) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./contract-psl",
-    "export": "describeUnresolvedMongoType",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "8bbd1a6cf9754684",
-    "reason": "A codec trait (CodecTrait) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./contract-psl",
@@ -514,24 +271,6 @@
   },
   {
     "path": "./contract-ts",
-    "export": "ContractInput",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "1e8eb876d0570bab",
-    "reason": "A storage object's control policy (ControlPolicy) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./contract-ts",
-    "export": "ContractScaffold",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "d49f24f9b09e365e",
-    "reason": "A storage object's control policy (ControlPolicy) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./contract-ts",
     "export": "FieldBuilder",
     "test": "type",
     "kind": "break",
@@ -582,15 +321,6 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "894ec8c537baed88",
-    "reason": "A storage object's control policy (ControlPolicy) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./contract-ts",
-    "export": "MongoContractResult",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "7c3a068b9682c30e",
     "reason": "A storage object's control policy (ControlPolicy) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -655,15 +385,6 @@
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "eb08a0636d18dee1",
     "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./contract-ts",
-    "export": "defineContract",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "ca6d70793ec02c27",
-    "reason": "A storage object's control policy (ControlPolicy) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./contract-ts",
@@ -793,24 +514,6 @@
   },
   {
     "path": "./contract-ts/contract-builder",
-    "export": "ContractInput",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "1e8eb876d0570bab",
-    "reason": "A storage object's control policy (ControlPolicy) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./contract-ts/contract-builder",
-    "export": "ContractScaffold",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "d49f24f9b09e365e",
-    "reason": "A storage object's control policy (ControlPolicy) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./contract-ts/contract-builder",
     "export": "FieldBuilder",
     "test": "type",
     "kind": "break",
@@ -861,15 +564,6 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "894ec8c537baed88",
-    "reason": "A storage object's control policy (ControlPolicy) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./contract-ts/contract-builder",
-    "export": "MongoContractResult",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "7c3a068b9682c30e",
     "reason": "A storage object's control policy (ControlPolicy) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -937,15 +631,6 @@
   },
   {
     "path": "./contract-ts/contract-builder",
-    "export": "defineContract",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "ca6d70793ec02c27",
-    "reason": "A storage object's control policy (ControlPolicy) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./contract-ts/contract-builder",
     "export": "field",
     "test": "value",
     "kind": "break",
@@ -988,24 +673,6 @@
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "e3b0c44298fc1c14",
     "reason": "Renamed to `contract/normal-form`: the module now holds the family's normal form of storage, which also leaves out the family's defaults, not only hash hooks (ADR 010)."
-  },
-  {
-    "path": "./contract/entity-kinds",
-    "export": "collectionEntityKind",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "948139956f38e83b",
-    "reason": "A storage object's control policy (ControlPolicy) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./contract/entity-kinds",
-    "export": "valueObjectEntityKind",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "9d8c663b0db9e46e",
-    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./family",
@@ -1449,24 +1116,6 @@
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
   },
   {
-    "path": "./orm",
-    "export": "MongoCollectionContext",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "fe6c9f64ad50fc6d",
-    "reason": "A codec trait (CodecTrait) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./orm",
-    "export": "MongoOrmOptions",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "e33cfa5190070554",
-    "reason": "A codec trait (CodecTrait) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
     "path": "./query-ast",
     "export": "AnyMongoMigrationOperation",
     "test": "type",
@@ -1477,30 +1126,12 @@
   },
   {
     "path": "./query-ast",
-    "export": "MongoCodecLookup",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "2221668bad347226",
-    "reason": "A codec trait (CodecTrait) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./query-ast",
     "export": "MongoDmlOperation",
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "d9aa5f4e24d5d92d",
     "reason": "A migration operation's class (MigrationOperationClass) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./query-ast",
-    "export": "MongoExecutionContext",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "74133a45464349ee",
-    "reason": "A storage object's control policy (ControlPolicy) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./query-ast",
@@ -1555,42 +1186,6 @@
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "469490dd2fd084be",
     "reason": "A migration operation's class (MigrationOperationClass) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./query-ast/execution",
-    "export": "MongoCodecLookup",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "2221668bad347226",
-    "reason": "A codec trait (CodecTrait) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./query-ast/execution",
-    "export": "MongoExecutionContext",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "74133a45464349ee",
-    "reason": "A storage object's control policy (ControlPolicy) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./runtime",
-    "export": "MongoCodecLookup",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "2221668bad347226",
-    "reason": "A codec trait (CodecTrait) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./runtime",
-    "export": "MongoExecutionContext",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "74133a45464349ee",
-    "reason": "A storage object's control policy (ControlPolicy) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./runtime",
@@ -1645,15 +1240,6 @@
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "f45ad5b230da9390",
     "reason": "A codec trait (CodecTrait) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./runtime",
-    "export": "MongoRuntimeOptions",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "5da4aaf32f4355d6",
-    "reason": "A storage object's control policy (ControlPolicy) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./runtime",

@@ -154,15 +154,6 @@
   },
   {
     "path": "./contract-builder",
-    "export": "defineContract",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "063174081bfd72fd",
-    "reason": "A storage object's control policy (ControlPolicy) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./contract-builder",
     "export": "field",
     "test": "value",
     "kind": "break",

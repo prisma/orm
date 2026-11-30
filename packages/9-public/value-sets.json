@@ -698,6 +698,12 @@
     },
     {
       "package": "@prisma/orm-framework",
+      "type": "CodecTrait",
+      "status": "closed",
+      "reason": "ADR 214 keeps it closed: the framework union \"is closed for the built-in trait set so the trait-gated synthesis can reason exhaustively\", and widening it to admit any string would erode the protection against a built-in eq lowering to the wrong SQL. An extension's traits are namespaced and are not members."
+    },
+    {
+      "package": "@prisma/orm-framework",
       "type": "ContractEmbedRelation.cardinality",
       "status": "closed",
       "reason": "An embedded relation holds one document or many. The set is complete by its nature."
@@ -713,6 +719,12 @@
       "type": "ContributedTypeDescriptor",
       "status": "input",
       "reason": "A pack contributes these descriptors of its PSL types; the binder and the language server read them."
+    },
+    {
+      "package": "@prisma/orm-framework",
+      "type": "ControlPolicy",
+      "status": "closed",
+      "reason": "ADR 224 makes it \"a fixed, framework-defined vocabulary of four values\", because that set \"lets the verifier and planner dispatch exhaustively\" without inspecting which target produced the object."
     },
     {
       "package": "@prisma/orm-framework",

@@ -722,7 +722,7 @@
 ./components/codec: type AnyCodecDescriptor = CodecDescriptor<any>
 ./components/codec: type AnyCodecDescriptorTemplate = CodecDescriptorTemplate<any>
 ./components/codec: type Cast = (value: JsonValue) => JsonValue
-./components/codec: type CodecTrait = (string & {}) | (typeof CODEC_TRAITS)[number]
+./components/codec: type CodecTrait = (typeof CODEC_TRAITS)[number]
 ./components/codec: type ColumnHelperFor<D extends CodecDescriptorTemplate<any>> = (...args: any[]) => ColumnSpec<unknown, ColumnHelperParams<D>>
 ./components/codec: type ColumnHelperForStrict<D extends CodecDescriptorTemplate<any>> = (...args: any[]) => ColumnSpec<ReturnType<ReturnType<D['factory']>>, ColumnHelperParams<D>>
 ./components/codec: type ColumnTypeDescriptor<TCodecId extends string = string> = { readonly codecId: TCodecId; readonly typeParams?: Record<string, unknown> | undefined; readonly valueSet?: ValueSetRef; readonly entityRef?: EntityRef; }
@@ -3605,7 +3605,7 @@
 ./components: type ChangeStrategy = (string & {}) | (typeof CHANGE_STRATEGIES)[number]
 ./components: type ClientActivityKind = `${string}-${string}`
 ./components: type ClientActivityResult<K extends ClientActivityKind> = K extends keyof ClientActivityRegistry ? ClientActivityRegistry[K] extends { readonly result: infer R; } ? R : unknown : unknown
-./components: type CodecTrait = (string & {}) | (typeof CODEC_TRAITS)[number]
+./components: type CodecTrait = (typeof CODEC_TRAITS)[number]
 ./components: type ColumnHelperFor<D extends CodecDescriptorTemplate<any>> = (...args: any[]) => ColumnSpec<unknown, ColumnHelperParams<D>>
 ./components: type ColumnHelperForStrict<D extends CodecDescriptorTemplate<any>> = (...args: any[]) => ColumnSpec<ReturnType<ReturnType<D['factory']>>, ColumnHelperParams<D>>
 ./components: type ColumnTypeDescriptor<TCodecId extends string = string> = { readonly codecId: TCodecId; readonly typeParams?: Record<string, unknown> | undefined; readonly valueSet?: ValueSetRef; readonly entityRef?: EntityRef; }
@@ -4137,7 +4137,7 @@
 ./contract/types: type ContractValueObjectAt<TStorage, TReference extends { readonly namespaceId: string; readonly entityName: string; }> = TStorage extends { readonly namespaces: infer Namespaces; } ? TReference['namespaceId'] extends keyof Namespaces ? Namespaces[TReference['namespaceId']] extends { readonly entries: { readonly valueObject: infer VOs; }; } ? TReference['entityName'] extends keyof VOs ? VOs[TReference['entityName']] : never : never : never : never
 ./contract/types: type ContractValueObjectDefinitions<TContract extends Contract> = NamespaceValueObjectsOf<TContract['storage']['namespaces'][ExactlyOneNamespace<TContract['storage']['namespaces']>]> extends (infer Projected) ? Projected extends Record<string, ContractValueObject> ? Projected : Record<never, never> : Record<never, never>
 ./contract/types: type ContractWithDomain = { readonly domain: ApplicationDomain; readonly storage: Pick<StorageBase, 'namespaces'>; }
-./contract/types: type ControlPolicy = 'external' | 'managed' | 'observed' | 'tolerated' | (string & {})
+./contract/types: type ControlPolicy = 'external' | 'managed' | 'observed' | 'tolerated'
 ./contract/types: type EmbedRelationKeys<TModels extends Record<string, { readonly relations: Record<string, ContractRelation>; }>, ModelName extends string & keyof TModels> = { [K in keyof TModels[ModelName]['relations']]: TModels[ModelName]['relations'][K] extends ContractReferenceRelation ? never : K; }[keyof TModels[ModelName]['relations']]
 ./contract/types: type EnumMemberValueType<CodecTypes, CodecId, Value> = CodecId extends keyof CodecTypes ? CodecTypes[CodecId] extends { readonly keepsWrittenForm: true; readonly output: infer Output; } ? Output : Value : Value
 ./contract/types: type ExecutionHashBase<THash extends string> = THash & Brand<'ExecutionHash'>
@@ -4393,7 +4393,7 @@
 ./contract: type ContractValueObjectAt<TStorage, TReference extends { readonly namespaceId: string; readonly entityName: string; }> = TStorage extends { readonly namespaces: infer Namespaces; } ? TReference['namespaceId'] extends keyof Namespaces ? Namespaces[TReference['namespaceId']] extends { readonly entries: { readonly valueObject: infer VOs; }; } ? TReference['entityName'] extends keyof VOs ? VOs[TReference['entityName']] : never : never : never : never
 ./contract: type ContractValueObjectDefinitions<TContract extends Contract> = NamespaceValueObjectsOf<TContract['storage']['namespaces'][ExactlyOneNamespace<TContract['storage']['namespaces']>]> extends (infer Projected) ? Projected extends Record<string, ContractValueObject> ? Projected : Record<never, never> : Record<never, never>
 ./contract: type ContractWithDomain = { readonly domain: ApplicationDomain; readonly storage: Pick<StorageBase, 'namespaces'>; }
-./contract: type ControlPolicy = 'external' | 'managed' | 'observed' | 'tolerated' | (string & {})
+./contract: type ControlPolicy = 'external' | 'managed' | 'observed' | 'tolerated'
 ./contract: type EmbedRelationKeys<TModels extends Record<string, { readonly relations: Record<string, ContractRelation>; }>, ModelName extends string & keyof TModels> = { [K in keyof TModels[ModelName]['relations']]: TModels[ModelName]['relations'][K] extends ContractReferenceRelation ? never : K; }[keyof TModels[ModelName]['relations']]
 ./contract: type EnumEntriesToAccessors<Enums> = { readonly [K in keyof Enums]: Enums[K] extends EnumEntry ? ContractEnumAccessor<Enums[K]> : never; }
 ./contract: type EnumMemberCodecFor = (codecId: string) => EnumMemberCodec

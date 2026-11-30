@@ -1,23 +1,5 @@
 [
   {
-    "path": "./adapter",
-    "export": "mariadbAdapterDescriptorMeta",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "20bf601e4ad6f667",
-    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./adapter/adapter",
-    "export": "mariadbAdapterDescriptorMeta",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "20bf601e4ad6f667",
-    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
     "path": "./adapter/control",
     "export": "default",
     "test": "value",
