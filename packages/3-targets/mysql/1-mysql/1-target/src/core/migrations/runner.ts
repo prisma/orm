@@ -360,8 +360,8 @@ class MysqlMigrationRunner implements SqlMigrationRunner<MysqlPlanTargetDetails>
       await driver.query('ROLLBACK').catch(() => undefined);
       throw error;
     }
-    await driver.query('COMMIT');
     progress.changedDatabase = true;
+    await driver.query('COMMIT');
   }
 
   async #writeMarkerAndLedger(

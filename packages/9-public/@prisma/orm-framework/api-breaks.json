@@ -6,7 +6,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "8b8c18332bc65d44",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332). A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`. A family's control instance has two more required members: `readDatabaseConfig`, which reads the database's config (its policies) as one record for the whole database, apart from any contract space's marker, and `databaseConfigLocation`, which names where the database records it; marker reads carry no policies on PostgreSQL."
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332). A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`. A family's control instance has two more required members: `readDatabaseConfig`, which reads the database's config (its policies) as one record for the whole database, whether the target keeps it apart from the markers or in the application space's marker, and `databaseConfigLocation`, which names where the database records it; marker reads carry no policies on PostgreSQL."
   },
   {
     "path": "./components",
@@ -15,7 +15,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "8b8c18332bc65d44",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332). A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`. A family's control instance has two more required members: `readDatabaseConfig`, which reads the database's config (its policies) as one record for the whole database, apart from any contract space's marker, and `databaseConfigLocation`, which names where the database records it; marker reads carry no policies on PostgreSQL."
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332). A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`. A family's control instance has two more required members: `readDatabaseConfig`, which reads the database's config (its policies) as one record for the whole database, whether the target keeps it apart from the markers or in the application space's marker, and `databaseConfigLocation`, which names where the database records it; marker reads carry no policies on PostgreSQL."
   },
   {
     "path": "./components",
@@ -24,7 +24,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "2ebb7b2a6469e105",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`. A family's control instance has two more required members: `readDatabaseConfig`, which reads the database's config (its policies) as one record for the whole database, apart from any contract space's marker, and `databaseConfigLocation`, which names where the database records it; marker reads carry no policies on PostgreSQL."
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`. A family's control instance has two more required members: `readDatabaseConfig`, which reads the database's config (its policies) as one record for the whole database, whether the target keeps it apart from the markers or in the application space's marker, and `databaseConfigLocation`, which names where the database records it; marker reads carry no policies on PostgreSQL."
   },
   {
     "path": "./components",
@@ -33,7 +33,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "8b8c18332bc65d44",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332). A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`. A family's control instance has two more required members: `readDatabaseConfig`, which reads the database's config (its policies) as one record for the whole database, apart from any contract space's marker, and `databaseConfigLocation`, which names where the database records it; marker reads carry no policies on PostgreSQL."
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332). A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`. A family's control instance has two more required members: `readDatabaseConfig`, which reads the database's config (its policies) as one record for the whole database, whether the target keeps it apart from the markers or in the application space's marker, and `databaseConfigLocation`, which names where the database records it; marker reads carry no policies on PostgreSQL."
   },
   {
     "path": "./components",
@@ -42,7 +42,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "9d01f5d9cad74af7",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332). A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`. A family's control instance has two more required members: `readDatabaseConfig`, which reads the database's config (its policies) as one record for the whole database, apart from any contract space's marker, and `databaseConfigLocation`, which names where the database records it; marker reads carry no policies on PostgreSQL."
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332). A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`. A family's control instance has two more required members: `readDatabaseConfig`, which reads the database's config (its policies) as one record for the whole database, whether the target keeps it apart from the markers or in the application space's marker, and `databaseConfigLocation`, which names where the database records it; marker reads carry no policies on PostgreSQL."
   },
   {
     "path": "./components",
@@ -51,7 +51,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "cd3a348030e568c2",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). A target's contract serializer also supplies the required `normalizeStorage`, the family's normal form of storage, which the framework applies when it writes and when it hashes (ADR 010, ADR 332). A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`. A family's control instance has two more required members: `readDatabaseConfig`, which reads the database's config (its policies) as one record for the whole database, apart from any contract space's marker, and `databaseConfigLocation`, which names where the database records it; marker reads carry no policies on PostgreSQL."
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). A target's contract serializer also supplies the required `normalizeStorage`, the family's normal form of storage, which the framework applies when it writes and when it hashes (ADR 010, ADR 332). A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`. A family's control instance has two more required members: `readDatabaseConfig`, which reads the database's config (its policies) as one record for the whole database, whether the target keeps it apart from the markers or in the application space's marker, and `databaseConfigLocation`, which names where the database records it; marker reads carry no policies on PostgreSQL."
   },
   {
     "path": "./components",
@@ -159,7 +159,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "36df76a5c929c95c",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`. A family's control instance has two more required members: `readDatabaseConfig`, which reads the database's config (its policies) as one record for the whole database, apart from any contract space's marker, and `databaseConfigLocation`, which names where the database records it; marker reads carry no policies on PostgreSQL."
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`. A family's control instance has two more required members: `readDatabaseConfig`, which reads the database's config (its policies) as one record for the whole database, whether the target keeps it apart from the markers or in the application space's marker, and `databaseConfigLocation`, which names where the database records it; marker reads carry no policies on PostgreSQL."
   },
   {
     "path": "./components",
@@ -177,7 +177,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "f26570c8e15efc5c",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332). A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`. A family's control instance has two more required members: `readDatabaseConfig`, which reads the database's config (its policies) as one record for the whole database, apart from any contract space's marker, and `databaseConfigLocation`, which names where the database records it; marker reads carry no policies on PostgreSQL."
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332). A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`. A family's control instance has two more required members: `readDatabaseConfig`, which reads the database's config (its policies) as one record for the whole database, whether the target keeps it apart from the markers or in the application space's marker, and `databaseConfigLocation`, which names where the database records it; marker reads carry no policies on PostgreSQL."
   },
   {
     "path": "./components",
@@ -204,7 +204,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "e02149dc39e30334",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332). A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`. A family's control instance has two more required members: `readDatabaseConfig`, which reads the database's config (its policies) as one record for the whole database, apart from any contract space's marker, and `databaseConfigLocation`, which names where the database records it; marker reads carry no policies on PostgreSQL."
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332). A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`. A family's control instance has two more required members: `readDatabaseConfig`, which reads the database's config (its policies) as one record for the whole database, whether the target keeps it apart from the markers or in the application space's marker, and `databaseConfigLocation`, which names where the database records it; marker reads carry no policies on PostgreSQL."
   },
   {
     "path": "./components",
@@ -213,7 +213,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "4b0c107733ee87e4",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`. A family's control instance has two more required members: `readDatabaseConfig`, which reads the database's config (its policies) as one record for the whole database, apart from any contract space's marker, and `databaseConfigLocation`, which names where the database records it; marker reads carry no policies on PostgreSQL."
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`. A family's control instance has two more required members: `readDatabaseConfig`, which reads the database's config (its policies) as one record for the whole database, whether the target keeps it apart from the markers or in the application space's marker, and `databaseConfigLocation`, which names where the database records it; marker reads carry no policies on PostgreSQL."
   },
   {
     "path": "./components",
@@ -222,7 +222,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "01d39c631c7cd09f",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`. A family's control instance has two more required members: `readDatabaseConfig`, which reads the database's config (its policies) as one record for the whole database, apart from any contract space's marker, and `databaseConfigLocation`, which names where the database records it; marker reads carry no policies on PostgreSQL."
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`. A family's control instance has two more required members: `readDatabaseConfig`, which reads the database's config (its policies) as one record for the whole database, whether the target keeps it apart from the markers or in the application space's marker, and `databaseConfigLocation`, which names where the database records it; marker reads carry no policies on PostgreSQL."
   },
   {
     "path": "./components",
@@ -231,7 +231,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "ba26689fa27cabd7",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`. A family's control instance has two more required members: `readDatabaseConfig`, which reads the database's config (its policies) as one record for the whole database, apart from any contract space's marker, and `databaseConfigLocation`, which names where the database records it; marker reads carry no policies on PostgreSQL."
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`. A family's control instance has two more required members: `readDatabaseConfig`, which reads the database's config (its policies) as one record for the whole database, whether the target keeps it apart from the markers or in the application space's marker, and `databaseConfigLocation`, which names where the database records it; marker reads carry no policies on PostgreSQL."
   },
   {
     "path": "./components",
@@ -240,7 +240,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "d7231ff90c1c4a57",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`. A family's control instance has two more required members: `readDatabaseConfig`, which reads the database's config (its policies) as one record for the whole database, apart from any contract space's marker, and `databaseConfigLocation`, which names where the database records it; marker reads carry no policies on PostgreSQL."
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`. A family's control instance has two more required members: `readDatabaseConfig`, which reads the database's config (its policies) as one record for the whole database, whether the target keeps it apart from the markers or in the application space's marker, and `databaseConfigLocation`, which names where the database records it; marker reads carry no policies on PostgreSQL."
   },
   {
     "path": "./components",
@@ -249,7 +249,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "ab5552621bfd0bd1",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`. A family's control instance has two more required members: `readDatabaseConfig`, which reads the database's config (its policies) as one record for the whole database, apart from any contract space's marker, and `databaseConfigLocation`, which names where the database records it; marker reads carry no policies on PostgreSQL."
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`. A family's control instance has two more required members: `readDatabaseConfig`, which reads the database's config (its policies) as one record for the whole database, whether the target keeps it apart from the markers or in the application space's marker, and `databaseConfigLocation`, which names where the database records it; marker reads carry no policies on PostgreSQL."
   },
   {
     "path": "./components",
@@ -294,7 +294,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "8b8c18332bc65d44",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332). A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`. A family's control instance has two more required members: `readDatabaseConfig`, which reads the database's config (its policies) as one record for the whole database, apart from any contract space's marker, and `databaseConfigLocation`, which names where the database records it; marker reads carry no policies on PostgreSQL."
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332). A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`. A family's control instance has two more required members: `readDatabaseConfig`, which reads the database's config (its policies) as one record for the whole database, whether the target keeps it apart from the markers or in the application space's marker, and `databaseConfigLocation`, which names where the database records it; marker reads carry no policies on PostgreSQL."
   },
   {
     "path": "./components/control",
@@ -303,7 +303,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "8b8c18332bc65d44",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332). A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`. A family's control instance has two more required members: `readDatabaseConfig`, which reads the database's config (its policies) as one record for the whole database, apart from any contract space's marker, and `databaseConfigLocation`, which names where the database records it; marker reads carry no policies on PostgreSQL."
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332). A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`. A family's control instance has two more required members: `readDatabaseConfig`, which reads the database's config (its policies) as one record for the whole database, whether the target keeps it apart from the markers or in the application space's marker, and `databaseConfigLocation`, which names where the database records it; marker reads carry no policies on PostgreSQL."
   },
   {
     "path": "./components/control",
@@ -312,7 +312,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "2ebb7b2a6469e105",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`. A family's control instance has two more required members: `readDatabaseConfig`, which reads the database's config (its policies) as one record for the whole database, apart from any contract space's marker, and `databaseConfigLocation`, which names where the database records it; marker reads carry no policies on PostgreSQL."
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`. A family's control instance has two more required members: `readDatabaseConfig`, which reads the database's config (its policies) as one record for the whole database, whether the target keeps it apart from the markers or in the application space's marker, and `databaseConfigLocation`, which names where the database records it; marker reads carry no policies on PostgreSQL."
   },
   {
     "path": "./components/control",
@@ -321,7 +321,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "8b8c18332bc65d44",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332). A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`. A family's control instance has two more required members: `readDatabaseConfig`, which reads the database's config (its policies) as one record for the whole database, apart from any contract space's marker, and `databaseConfigLocation`, which names where the database records it; marker reads carry no policies on PostgreSQL."
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332). A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`. A family's control instance has two more required members: `readDatabaseConfig`, which reads the database's config (its policies) as one record for the whole database, whether the target keeps it apart from the markers or in the application space's marker, and `databaseConfigLocation`, which names where the database records it; marker reads carry no policies on PostgreSQL."
   },
   {
     "path": "./components/control",
@@ -330,7 +330,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "9d01f5d9cad74af7",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332). A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`. A family's control instance has two more required members: `readDatabaseConfig`, which reads the database's config (its policies) as one record for the whole database, apart from any contract space's marker, and `databaseConfigLocation`, which names where the database records it; marker reads carry no policies on PostgreSQL."
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332). A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`. A family's control instance has two more required members: `readDatabaseConfig`, which reads the database's config (its policies) as one record for the whole database, whether the target keeps it apart from the markers or in the application space's marker, and `databaseConfigLocation`, which names where the database records it; marker reads carry no policies on PostgreSQL."
   },
   {
     "path": "./components/control",
@@ -339,7 +339,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "cd3a348030e568c2",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). A target's contract serializer also supplies the required `normalizeStorage`, the family's normal form of storage, which the framework applies when it writes and when it hashes (ADR 010, ADR 332). A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`. A family's control instance has two more required members: `readDatabaseConfig`, which reads the database's config (its policies) as one record for the whole database, apart from any contract space's marker, and `databaseConfigLocation`, which names where the database records it; marker reads carry no policies on PostgreSQL."
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). A target's contract serializer also supplies the required `normalizeStorage`, the family's normal form of storage, which the framework applies when it writes and when it hashes (ADR 010, ADR 332). A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`. A family's control instance has two more required members: `readDatabaseConfig`, which reads the database's config (its policies) as one record for the whole database, whether the target keeps it apart from the markers or in the application space's marker, and `databaseConfigLocation`, which names where the database records it; marker reads carry no policies on PostgreSQL."
   },
   {
     "path": "./components/control",
@@ -447,7 +447,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "36df76a5c929c95c",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`. A family's control instance has two more required members: `readDatabaseConfig`, which reads the database's config (its policies) as one record for the whole database, apart from any contract space's marker, and `databaseConfigLocation`, which names where the database records it; marker reads carry no policies on PostgreSQL."
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`. A family's control instance has two more required members: `readDatabaseConfig`, which reads the database's config (its policies) as one record for the whole database, whether the target keeps it apart from the markers or in the application space's marker, and `databaseConfigLocation`, which names where the database records it; marker reads carry no policies on PostgreSQL."
   },
   {
     "path": "./components/control",
@@ -465,7 +465,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "f26570c8e15efc5c",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332). A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`. A family's control instance has two more required members: `readDatabaseConfig`, which reads the database's config (its policies) as one record for the whole database, apart from any contract space's marker, and `databaseConfigLocation`, which names where the database records it; marker reads carry no policies on PostgreSQL."
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332). A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`. A family's control instance has two more required members: `readDatabaseConfig`, which reads the database's config (its policies) as one record for the whole database, whether the target keeps it apart from the markers or in the application space's marker, and `databaseConfigLocation`, which names where the database records it; marker reads carry no policies on PostgreSQL."
   },
   {
     "path": "./components/control",
@@ -492,7 +492,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "e02149dc39e30334",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332). A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`. A family's control instance has two more required members: `readDatabaseConfig`, which reads the database's config (its policies) as one record for the whole database, apart from any contract space's marker, and `databaseConfigLocation`, which names where the database records it; marker reads carry no policies on PostgreSQL."
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332). A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`. A family's control instance has two more required members: `readDatabaseConfig`, which reads the database's config (its policies) as one record for the whole database, whether the target keeps it apart from the markers or in the application space's marker, and `databaseConfigLocation`, which names where the database records it; marker reads carry no policies on PostgreSQL."
   },
   {
     "path": "./components/control",
@@ -501,7 +501,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "4b0c107733ee87e4",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`. A family's control instance has two more required members: `readDatabaseConfig`, which reads the database's config (its policies) as one record for the whole database, apart from any contract space's marker, and `databaseConfigLocation`, which names where the database records it; marker reads carry no policies on PostgreSQL."
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`. A family's control instance has two more required members: `readDatabaseConfig`, which reads the database's config (its policies) as one record for the whole database, whether the target keeps it apart from the markers or in the application space's marker, and `databaseConfigLocation`, which names where the database records it; marker reads carry no policies on PostgreSQL."
   },
   {
     "path": "./components/control",
@@ -510,7 +510,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "01d39c631c7cd09f",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`. A family's control instance has two more required members: `readDatabaseConfig`, which reads the database's config (its policies) as one record for the whole database, apart from any contract space's marker, and `databaseConfigLocation`, which names where the database records it; marker reads carry no policies on PostgreSQL."
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`. A family's control instance has two more required members: `readDatabaseConfig`, which reads the database's config (its policies) as one record for the whole database, whether the target keeps it apart from the markers or in the application space's marker, and `databaseConfigLocation`, which names where the database records it; marker reads carry no policies on PostgreSQL."
   },
   {
     "path": "./components/control",
@@ -519,7 +519,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "ba26689fa27cabd7",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`. A family's control instance has two more required members: `readDatabaseConfig`, which reads the database's config (its policies) as one record for the whole database, apart from any contract space's marker, and `databaseConfigLocation`, which names where the database records it; marker reads carry no policies on PostgreSQL."
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`. A family's control instance has two more required members: `readDatabaseConfig`, which reads the database's config (its policies) as one record for the whole database, whether the target keeps it apart from the markers or in the application space's marker, and `databaseConfigLocation`, which names where the database records it; marker reads carry no policies on PostgreSQL."
   },
   {
     "path": "./components/control",
@@ -528,7 +528,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "d7231ff90c1c4a57",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`. A family's control instance has two more required members: `readDatabaseConfig`, which reads the database's config (its policies) as one record for the whole database, apart from any contract space's marker, and `databaseConfigLocation`, which names where the database records it; marker reads carry no policies on PostgreSQL."
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`. A family's control instance has two more required members: `readDatabaseConfig`, which reads the database's config (its policies) as one record for the whole database, whether the target keeps it apart from the markers or in the application space's marker, and `databaseConfigLocation`, which names where the database records it; marker reads carry no policies on PostgreSQL."
   },
   {
     "path": "./components/control",
@@ -537,7 +537,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "ab5552621bfd0bd1",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`. A family's control instance has two more required members: `readDatabaseConfig`, which reads the database's config (its policies) as one record for the whole database, apart from any contract space's marker, and `databaseConfigLocation`, which names where the database records it; marker reads carry no policies on PostgreSQL."
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`. A family's control instance has two more required members: `readDatabaseConfig`, which reads the database's config (its policies) as one record for the whole database, whether the target keeps it apart from the markers or in the application space's marker, and `databaseConfigLocation`, which names where the database records it; marker reads carry no policies on PostgreSQL."
   },
   {
     "path": "./components/control",
@@ -582,7 +582,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "5503643cfb984935",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332). A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`. A family's control instance has two more required members: `readDatabaseConfig`, which reads the database's config (its policies) as one record for the whole database, apart from any contract space's marker, and `databaseConfigLocation`, which names where the database records it; marker reads carry no policies on PostgreSQL."
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332). A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`. A family's control instance has two more required members: `readDatabaseConfig`, which reads the database's config (its policies) as one record for the whole database, whether the target keeps it apart from the markers or in the application space's marker, and `databaseConfigLocation`, which names where the database records it; marker reads carry no policies on PostgreSQL."
   },
   {
     "path": "./config",
@@ -591,7 +591,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "a3db6ade46bef65d",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332). A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`. A family's control instance has two more required members: `readDatabaseConfig`, which reads the database's config (its policies) as one record for the whole database, apart from any contract space's marker, and `databaseConfigLocation`, which names where the database records it; marker reads carry no policies on PostgreSQL."
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332). A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`. A family's control instance has two more required members: `readDatabaseConfig`, which reads the database's config (its policies) as one record for the whole database, whether the target keeps it apart from the markers or in the application space's marker, and `databaseConfigLocation`, which names where the database records it; marker reads carry no policies on PostgreSQL."
   },
   {
     "path": "./config/config-types",
@@ -600,7 +600,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "5503643cfb984935",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332). A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`. A family's control instance has two more required members: `readDatabaseConfig`, which reads the database's config (its policies) as one record for the whole database, apart from any contract space's marker, and `databaseConfigLocation`, which names where the database records it; marker reads carry no policies on PostgreSQL."
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332). A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`. A family's control instance has two more required members: `readDatabaseConfig`, which reads the database's config (its policies) as one record for the whole database, whether the target keeps it apart from the markers or in the application space's marker, and `databaseConfigLocation`, which names where the database records it; marker reads carry no policies on PostgreSQL."
   },
   {
     "path": "./config/config-types",
@@ -609,7 +609,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "a3db6ade46bef65d",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332). A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`. A family's control instance has two more required members: `readDatabaseConfig`, which reads the database's config (its policies) as one record for the whole database, apart from any contract space's marker, and `databaseConfigLocation`, which names where the database records it; marker reads carry no policies on PostgreSQL."
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332). A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`. A family's control instance has two more required members: `readDatabaseConfig`, which reads the database's config (its policies) as one record for the whole database, whether the target keeps it apart from the markers or in the application space's marker, and `databaseConfigLocation`, which names where the database records it; marker reads carry no policies on PostgreSQL."
   },
   {
     "path": "./contract",

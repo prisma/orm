@@ -276,7 +276,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "db4559d701204717",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). `MongoControlAdapter` and the runner's `MarkerOperations` gain the required `databaseConfigLocation` and `readDatabaseConfig`, and the family instance gains `databaseConfigLocation` and `readDatabaseConfig`: the database's policies are read as its config, apart from any contract space's marker."
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). `MongoControlAdapter` and the runner's `MarkerOperations` gain the required `databaseConfigLocation` and `readDatabaseConfig`, and the family instance gains `databaseConfigLocation` and `readDatabaseConfig`: the database's policies are read as its config through these members; MongoDB still keeps that config in the application space's marker."
   },
   {
     "path": "./family",
@@ -285,7 +285,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "a0e8fa339aac908e",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). `MongoControlAdapter` and the runner's `MarkerOperations` gain the required `databaseConfigLocation` and `readDatabaseConfig`, and the family instance gains `databaseConfigLocation` and `readDatabaseConfig`: the database's policies are read as its config, apart from any contract space's marker."
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). `MongoControlAdapter` and the runner's `MarkerOperations` gain the required `databaseConfigLocation` and `readDatabaseConfig`, and the family instance gains `databaseConfigLocation` and `readDatabaseConfig`: the database's policies are read as its config through these members; MongoDB still keeps that config in the application space's marker."
   },
   {
     "path": "./family",
@@ -294,7 +294,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "f88937bc2280e6bd",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). `MongoControlAdapter` and the runner's `MarkerOperations` gain the required `databaseConfigLocation` and `readDatabaseConfig`, and the family instance gains `databaseConfigLocation` and `readDatabaseConfig`: the database's policies are read as its config, apart from any contract space's marker."
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). `MongoControlAdapter` and the runner's `MarkerOperations` gain the required `databaseConfigLocation` and `readDatabaseConfig`, and the family instance gains `databaseConfigLocation` and `readDatabaseConfig`: the database's policies are read as its config through these members; MongoDB still keeps that config in the application space's marker."
   },
   {
     "path": "./family",
@@ -321,7 +321,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "ad06f45d7e9d4960",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). `MongoControlAdapter` and the runner's `MarkerOperations` gain the required `databaseConfigLocation` and `readDatabaseConfig`, and the family instance gains `databaseConfigLocation` and `readDatabaseConfig`: the database's policies are read as its config, apart from any contract space's marker."
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). `MongoControlAdapter` and the runner's `MarkerOperations` gain the required `databaseConfigLocation` and `readDatabaseConfig`, and the family instance gains `databaseConfigLocation` and `readDatabaseConfig`: the database's policies are read as its config through these members; MongoDB still keeps that config in the application space's marker."
   },
   {
     "path": "./family",
@@ -330,7 +330,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "fb9bf859bd8fd873",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). `MongoControlAdapter` and the runner's `MarkerOperations` gain the required `databaseConfigLocation` and `readDatabaseConfig`, and the family instance gains `databaseConfigLocation` and `readDatabaseConfig`: the database's policies are read as its config, apart from any contract space's marker."
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). `MongoControlAdapter` and the runner's `MarkerOperations` gain the required `databaseConfigLocation` and `readDatabaseConfig`, and the family instance gains `databaseConfigLocation` and `readDatabaseConfig`: the database's policies are read as its config through these members; MongoDB still keeps that config in the application space's marker."
   },
   {
     "path": "./family",
@@ -348,7 +348,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "a0e8fa339aac908e",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). `MongoControlAdapter` and the runner's `MarkerOperations` gain the required `databaseConfigLocation` and `readDatabaseConfig`, and the family instance gains `databaseConfigLocation` and `readDatabaseConfig`: the database's policies are read as its config, apart from any contract space's marker."
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). `MongoControlAdapter` and the runner's `MarkerOperations` gain the required `databaseConfigLocation` and `readDatabaseConfig`, and the family instance gains `databaseConfigLocation` and `readDatabaseConfig`: the database's policies are read as its config through these members; MongoDB still keeps that config in the application space's marker."
   },
   {
     "path": "./family/control",
@@ -357,7 +357,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "f88937bc2280e6bd",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). `MongoControlAdapter` and the runner's `MarkerOperations` gain the required `databaseConfigLocation` and `readDatabaseConfig`, and the family instance gains `databaseConfigLocation` and `readDatabaseConfig`: the database's policies are read as its config, apart from any contract space's marker."
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). `MongoControlAdapter` and the runner's `MarkerOperations` gain the required `databaseConfigLocation` and `readDatabaseConfig`, and the family instance gains `databaseConfigLocation` and `readDatabaseConfig`: the database's policies are read as its config through these members; MongoDB still keeps that config in the application space's marker."
   },
   {
     "path": "./family/control",
@@ -366,7 +366,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "ad06f45d7e9d4960",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). `MongoControlAdapter` and the runner's `MarkerOperations` gain the required `databaseConfigLocation` and `readDatabaseConfig`, and the family instance gains `databaseConfigLocation` and `readDatabaseConfig`: the database's policies are read as its config, apart from any contract space's marker."
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). `MongoControlAdapter` and the runner's `MarkerOperations` gain the required `databaseConfigLocation` and `readDatabaseConfig`, and the family instance gains `databaseConfigLocation` and `readDatabaseConfig`: the database's policies are read as its config through these members; MongoDB still keeps that config in the application space's marker."
   },
   {
     "path": "./family/control",
@@ -375,7 +375,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "fb9bf859bd8fd873",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). `MongoControlAdapter` and the runner's `MarkerOperations` gain the required `databaseConfigLocation` and `readDatabaseConfig`, and the family instance gains `databaseConfigLocation` and `readDatabaseConfig`: the database's policies are read as its config, apart from any contract space's marker."
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). `MongoControlAdapter` and the runner's `MarkerOperations` gain the required `databaseConfigLocation` and `readDatabaseConfig`, and the family instance gains `databaseConfigLocation` and `readDatabaseConfig`: the database's policies are read as its config through these members; MongoDB still keeps that config in the application space's marker."
   },
   {
     "path": "./family/control-adapter",
@@ -384,7 +384,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "db4559d701204717",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). `MongoControlAdapter` and the runner's `MarkerOperations` gain the required `databaseConfigLocation` and `readDatabaseConfig`, and the family instance gains `databaseConfigLocation` and `readDatabaseConfig`: the database's policies are read as its config, apart from any contract space's marker."
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). `MongoControlAdapter` and the runner's `MarkerOperations` gain the required `databaseConfigLocation` and `readDatabaseConfig`, and the family instance gains `databaseConfigLocation` and `readDatabaseConfig`: the database's policies are read as its config through these members; MongoDB still keeps that config in the application space's marker."
   },
   {
     "path": "./family/ir",

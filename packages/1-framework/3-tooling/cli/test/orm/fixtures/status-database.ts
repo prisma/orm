@@ -44,7 +44,7 @@ interface FakeDatabaseScript {
  * command builds the real client over these descriptors.
  */
 export function fakeDatabase(script: FakeDatabaseScript = {}) {
-  const counters = { connections: 0, closes: 0 };
+  const counters = { connections: 0, closes: 0, configReads: 0 };
   const familyInstance = {
     databaseConfigLocation: 'the table prisma.config',
     deserializeContract: (json: unknown) => json,
@@ -55,6 +55,7 @@ export function fakeDatabase(script: FakeDatabaseScript = {}) {
       return script.markers ?? new Map();
     },
     readDatabaseConfig: async () => {
+      counters.configReads += 1;
       if (script.readConfigError !== undefined) {
         throw script.readConfigError;
       }

@@ -52,6 +52,7 @@ import {
   statusForMigrationHash,
 } from '../../control-api/operations/migration-status-overlay';
 import {
+  type DatabasePosition,
   databasePositionOf,
   migrationPlanArguments,
   type PlanEnd,
@@ -107,14 +108,19 @@ function shortDisplayHash(hash: string): string {
 interface DatabaseState {
   readonly markersBySpace: ReadonlyMap<string, ContractMarkerRecord>;
   readonly ledgersBySpace: ReadonlyMap<string, readonly LedgerEntryRecord[]>;
-  /** The database's config, or why a role may not read it, which `migration status` reports and goes on. */
-  readonly config: Result<DatabaseConfigRecord, CliStructuredError>;
+  /**
+   * Reads the database's config, or why a role may not read it, which `migration status` reports and goes on. Status reads it only when a finding or its advice needs the policies, so a role that may not read the config runs plain status without touching it.
+   */
+  readonly readConfig: () => Promise<Result<DatabaseConfigRecord, CliStructuredError>>;
+  /** Closes the connection the config is read on. */
+  readonly close: () => Promise<void>;
 }
 
 const NO_DATABASE_STATE: DatabaseState = {
   markersBySpace: new Map(),
   ledgersBySpace: new Map(),
-  config: ok({ policies: undefined }),
+  readConfig: async () => ok({ policies: undefined }),
+  close: async () => {},
 };
 
 /** The database's config; a role that may not read it is reported, not refused. */
@@ -157,13 +163,22 @@ async function readDatabaseState(inputs: {
   try {
     await client.connect(inputs.connection);
     const markersBySpace = new Map(await client.readAllMarkers());
-    const config = await readDatabaseConfig(client);
     const ledgersBySpace = new Map<string, readonly LedgerEntryRecord[]>();
     for (const spaceId of inputs.spaceIds) {
       ledgersBySpace.set(spaceId, await client.readLedger(spaceId));
     }
-    return ok({ markersBySpace, ledgersBySpace, config });
+    let config: Promise<Result<DatabaseConfigRecord, CliStructuredError>> | undefined;
+    return ok({
+      markersBySpace,
+      ledgersBySpace,
+      readConfig: () => {
+        config ??= readDatabaseConfig(client);
+        return config;
+      },
+      close: () => closeQuietly(client),
+    });
   } catch (error) {
+    await closeQuietly(client);
     return notOk(
       normalizeError(
         errorFromCaught(error, (message) => `Failed to read database state: ${message}`, {
@@ -171,8 +186,6 @@ async function readDatabaseState(inputs: {
         }),
       ),
     );
-  } finally {
-    await closeQuietly(client);
   }
 }
 
@@ -545,269 +558,289 @@ export const migrationStatusCommand = defineOrmCommand({
       }
       database = read.value;
     }
-
-    const appMarker = database.markersBySpace.get(aggregate.app.spaceId);
-    const activeRefHash = liveTarget ? contractHashAtMarker(appMarker) : toRef?.hash;
-    const activeRefName = toRef?.provenance.kind === 'ref' ? toRef.provenance.refName : undefined;
-    const activeRefEntry: RefEntry | undefined =
-      activeRefName === undefined ? undefined : refs[activeRefName];
-    if (activeRefEntry !== undefined && activeRefEntry.invariants.length > 0 && liveOrigin) {
-      const unknown = refuseUnknownInvariants({
-        graph: appGraph,
-        markerInvariants: appMarker?.invariants ?? [],
-        refInvariants: activeRefEntry.invariants,
-        ...ifDefined('refName', activeRefName),
-      });
-      if (unknown) {
-        return notOk(normalizeError(unknown));
-      }
-    }
-
-    const glyphMode: GlyphMode = args.flags.ascii ? 'ascii' : 'unicode';
-    const styler = createToneMigrationListStyler();
-    const showSpaceHeadings = scopedSpaces.length > 1;
-
-    const statusSpaces: MigrationStatusSpace[] = [];
-    const renderInputs: Array<RenderMigrationGraphSpaceTreeInput & { readonly spaceId: string }> =
-      [];
-    const emptySpaces: string[] = [];
-    let divergedMarker: { readonly space: string; readonly markerHash: string } | undefined;
-    let noPath: Parameters<typeof buildNoPathSummary>[0] | undefined;
-    let firstPlan: PrintedPlan | undefined;
-    let headlineTargetHash = activeRefHash ?? contractHash;
-    let totalPending = 0;
-
-    const policiesRead = databasePoliciesRead(database.config, databaseConfigLocation);
-    const signRefused = policiesRead.ok && !policiesRead.value.change.includes('reconcile');
-    let reportedUnreadablePolicies = false;
-    /** The database's policies, or undefined when they cannot be read, which is reported once as a finding. */
-    const appPoliciesInForce = (): DatabasePolicies | undefined => {
-      if (policiesRead.ok) return policiesRead.value;
-      if (!reportedUnreadablePolicies) {
-        reportedUnreadablePolicies = true;
-        findings.push(policiesUnreadableFinding(policiesRead.failure));
-      }
-      return undefined;
-    };
-    for (const entry of scopedSpaces) {
-      const space: AggregateContractSpace | undefined = aggregate.space(entry.space);
-      if (space === undefined) {
-        continue;
-      }
-      const graph = space.graph();
-      const planSpace = { graph, refs: space.refs, emittedHash: contractHash };
-      const spaceContractHash = space.contract().storage.storageHash;
-      const isAppSpace = entry.space === aggregate.app.spaceId;
-      const targetHash = isAppSpace ? (activeRefHash ?? spaceContractHash) : spaceContractHash;
-      if (isAppSpace) {
-        headlineTargetHash = targetHash;
+    try {
+      const appMarker = database.markersBySpace.get(aggregate.app.spaceId);
+      const activeRefHash = liveTarget ? contractHashAtMarker(appMarker) : toRef?.hash;
+      const activeRefName = toRef?.provenance.kind === 'ref' ? toRef.provenance.refName : undefined;
+      const activeRefEntry: RefEntry | undefined =
+        activeRefName === undefined ? undefined : refs[activeRefName];
+      if (activeRefEntry !== undefined && activeRefEntry.invariants.length > 0 && liveOrigin) {
+        const unknown = refuseUnknownInvariants({
+          graph: appGraph,
+          markerInvariants: appMarker?.invariants ?? [],
+          refInvariants: activeRefEntry.invariants,
+          ...ifDefined('refName', activeRefName),
+        });
+        if (unknown) {
+          return notOk(normalizeError(unknown));
+        }
       }
 
-      const origin: StatusOrigin | undefined = liveOrigin
-        ? { kind: 'database', marker: database.markersBySpace.get(entry.space) }
-        : isAppSpace && fromOverrideHash !== undefined
-          ? { kind: 'offline', hash: fromOverrideHash }
-          : undefined;
-      const originHash = originHashOf(origin);
-      const appPlan = () =>
-        printedPlan(
-          invocation,
-          migrationPlanArguments(
-            planSpace,
+      const glyphMode: GlyphMode = args.flags.ascii ? 'ascii' : 'unicode';
+      const styler = createToneMigrationListStyler();
+      const showSpaceHeadings = scopedSpaces.length > 1;
+
+      const statusSpaces: MigrationStatusSpace[] = [];
+      const renderInputs: Array<RenderMigrationGraphSpaceTreeInput & { readonly spaceId: string }> =
+        [];
+      const emptySpaces: string[] = [];
+      let divergedMarker: { readonly space: string; readonly markerHash: string } | undefined;
+      let noPath: Parameters<typeof buildNoPathSummary>[0] | undefined;
+      let firstPlan: PrintedPlan | undefined;
+      let headlineTargetHash = activeRefHash ?? contractHash;
+      let totalPending = 0;
+
+      let reportedUnreadablePolicies = false;
+      /** The database's policies, read when first needed, or undefined when they cannot be read, which is reported once as a finding. */
+      const appPoliciesInForce = async (): Promise<DatabasePolicies | undefined> => {
+        const policiesRead = databasePoliciesRead(
+          await database.readConfig(),
+          databaseConfigLocation,
+        );
+        if (policiesRead.ok) return policiesRead.value;
+        if (!reportedUnreadablePolicies) {
+          reportedUnreadablePolicies = true;
+          findings.push(policiesUnreadableFinding(policiesRead.failure));
+        }
+        return undefined;
+      };
+      for (const entry of scopedSpaces) {
+        const space: AggregateContractSpace | undefined = aggregate.space(entry.space);
+        if (space === undefined) {
+          continue;
+        }
+        const graph = space.graph();
+        const planSpace = { graph, refs: space.refs, emittedHash: contractHash };
+        const spaceContractHash = space.contract().storage.storageHash;
+        const isAppSpace = entry.space === aggregate.app.spaceId;
+        const targetHash = isAppSpace ? (activeRefHash ?? spaceContractHash) : spaceContractHash;
+        if (isAppSpace) {
+          headlineTargetHash = targetHash;
+        }
+
+        const origin: StatusOrigin | undefined = liveOrigin
+          ? { kind: 'database', marker: database.markersBySpace.get(entry.space) }
+          : isAppSpace && fromOverrideHash !== undefined
+            ? { kind: 'offline', hash: fromOverrideHash }
+            : undefined;
+        const originHash = originHashOf(origin);
+        const appPlan = async () => {
+          const position: DatabasePosition =
             origin === undefined
               ? { kind: 'unknown', reason: 'migration status read no database to find where it is' }
               : databasePositionOf(
                   origin.kind === 'offline' ? origin.hash : origin.marker?.storageHash,
-                ),
-            statusPlanEnd(activeRefName, targetHash),
-            signRefused ? undefined : cliCommand(invocation, 'db sign'),
-          ),
-          ['--name', '<name>'],
-        );
-      if (isAppSpace && originHash !== targetHash && graph.nodes.size === 0) {
-        firstPlan = appPlan();
-      }
-      const markerRead = origin?.kind === 'database' || (isAppSpace && liveTarget);
-      const readMarker =
-        origin?.kind === 'database' ? origin.marker : markerRead ? appMarker : undefined;
-      const markerDiverged =
-        readMarker !== undefined &&
-        !isInSpaceHistory(readMarker.storageHash, { graph, headHash: space.headRef?.hash });
-
-      if (markerDiverged) {
-        divergedMarker ??= { space: entry.space, markerHash: readMarker.storageHash };
-        findings.push(
-          markerNotInHistoryFinding(entry.space, appPoliciesInForce()?.change, invocation),
-        );
-      }
-      if (
-        origin !== undefined &&
-        !markerDiverged &&
-        originHash !== targetHash &&
-        noPath === undefined &&
-        !hasMigrationPath(graph, originHash, targetHash)
-      ) {
-        noPath = {
-          origin,
-          targetHash,
-          migrationsLeftOut: unreadableFiles(aggregate).some(
-            (file) => file.kind === 'packageUnloadable' && file.spaceId === entry.space,
-          ),
-          target: isAppSpace
-            ? {
-                kind: 'app',
-                explicitTarget: to !== undefined,
-                refName: activeRefName,
-                plan: appPlan(),
-                listCommand: cliCommand(invocation, 'migration list'),
-              }
-            : { kind: 'extension', spaceId: entry.space },
+                );
+          const policies =
+            position.kind === 'unmarked' && graph.nodes.size === 0
+              ? await appPoliciesInForce()
+              : undefined;
+          const signRefused = policies !== undefined && !policies.change.includes('reconcile');
+          return printedPlan(
+            invocation,
+            migrationPlanArguments(
+              planSpace,
+              position,
+              statusPlanEnd(activeRefName, targetHash),
+              signRefused ? undefined : cliCommand(invocation, 'db sign'),
+            ),
+            ['--name', '<name>'],
+          );
         };
+        if (isAppSpace && originHash !== targetHash && graph.nodes.size === 0) {
+          firstPlan = await appPlan();
+        }
+        const markerRead = origin?.kind === 'database' || (isAppSpace && liveTarget);
+        const readMarker =
+          origin?.kind === 'database' ? origin.marker : markerRead ? appMarker : undefined;
+        const markerDiverged =
+          readMarker !== undefined &&
+          !isInSpaceHistory(readMarker.storageHash, { graph, headHash: space.headRef?.hash });
+
+        if (markerDiverged) {
+          divergedMarker ??= { space: entry.space, markerHash: readMarker.storageHash };
+          findings.push(
+            markerNotInHistoryFinding(
+              entry.space,
+              (await appPoliciesInForce())?.change,
+              invocation,
+            ),
+          );
+        }
+        if (
+          origin !== undefined &&
+          !markerDiverged &&
+          originHash !== targetHash &&
+          noPath === undefined &&
+          !hasMigrationPath(graph, originHash, targetHash)
+        ) {
+          noPath = {
+            origin,
+            targetHash,
+            migrationsLeftOut: unreadableFiles(aggregate).some(
+              (file) => file.kind === 'packageUnloadable' && file.spaceId === entry.space,
+            ),
+            target: isAppSpace
+              ? {
+                  kind: 'app',
+                  explicitTarget: to !== undefined,
+                  refName: activeRefName,
+                  plan: await appPlan(),
+                  listCommand: cliCommand(invocation, 'migration list'),
+                }
+              : { kind: 'extension', spaceId: entry.space },
+          };
+        }
+
+        const ledger = database.ledgersBySpace.get(entry.space) ?? [];
+        const annotations = deriveStatusEdgeAnnotations({
+          graph,
+          targetHash,
+          originHash,
+          appliedMigrationHashes: liveOrigin ? appliedHashesFromLedger(ledger) : new Set<string>(),
+          showAppliedOverlay: liveOrigin,
+        });
+        const migrations = entry.migrations.map((migration: MigrationListEntry) => ({
+          ...migration,
+          status: statusForMigrationHash(migration.hash, annotations),
+        }));
+        totalPending += migrations.filter((migration) => migration.status === 'pending').length;
+
+        statusSpaces.push({
+          space: entry.space,
+          currentContract: currentContractOf(origin),
+          targetContract: targetHash,
+          migrations,
+        });
+
+        if (graph.nodes.size === 0) {
+          emptySpaces.push(entry.space);
+          continue;
+        }
+        renderInputs.push({
+          spaceId: entry.space,
+          graph,
+          migrations: entry.migrations,
+          liveContractHash: contractHash,
+          refsByHash: listRefsByContractHash(space),
+          statusOverlayByHash: annotations,
+          colorize: true,
+          glyphMode,
+          styler,
+          palette: TONE_MIGRATION_GRAPH_PALETTE,
+          isAppSpace,
+          ...(markerRead ? { dbHash: contractHashAtMarker(readMarker) } : {}),
+        });
       }
 
-      const ledger = database.ledgersBySpace.get(entry.space) ?? [];
-      const annotations = deriveStatusEdgeAnnotations({
-        graph,
-        targetHash,
-        originHash,
-        appliedMigrationHashes: liveOrigin ? appliedHashesFromLedger(ledger) : new Set<string>(),
-        showAppliedOverlay: liveOrigin,
-      });
-      const migrations = entry.migrations.map((migration: MigrationListEntry) => ({
-        ...migration,
-        status: statusForMigrationHash(migration.hash, annotations),
-      }));
-      totalPending += migrations.filter((migration) => migration.status === 'pending').length;
-
-      statusSpaces.push({
-        space: entry.space,
-        currentContract: currentContractOf(origin),
-        targetContract: targetHash,
-        migrations,
-      });
-
-      if (graph.nodes.size === 0) {
-        emptySpaces.push(entry.space);
-        continue;
-      }
-      renderInputs.push({
-        spaceId: entry.space,
-        graph,
-        migrations: entry.migrations,
-        liveContractHash: contractHash,
-        refsByHash: listRefsByContractHash(space),
-        statusOverlayByHash: annotations,
-        colorize: true,
-        glyphMode,
-        styler,
-        palette: TONE_MIGRATION_GRAPH_PALETTE,
-        isAppSpace,
-        ...(markerRead ? { dbHash: contractHashAtMarker(readMarker) } : {}),
-      });
-    }
-
-    const requiredInvariants = [...(activeRefEntry?.invariants ?? [])].sort();
-    if (liveOrigin && requiredInvariants.length > 0) {
-      const held = new Set(appMarker?.invariants ?? []);
-      const missing = requiredInvariants.filter((id) => !held.has(id));
-      if (missing.length > 0) {
-        findings.push(missingInvariantsFinding({ missing, refName: activeRefName, invocation }));
-        if (activeRefHash !== undefined) {
-          const unreachable = refuseMissingInvariantPath({
-            graph: appGraph,
-            originHash: contractHashAtMarker(appMarker),
-            targetHash: activeRefHash,
-            missing,
-            ...ifDefined('refName', activeRefName),
-          });
-          if (unreachable) {
-            return notOk(normalizeError(unreachable));
+      const requiredInvariants = [...(activeRefEntry?.invariants ?? [])].sort();
+      if (liveOrigin && requiredInvariants.length > 0) {
+        const held = new Set(appMarker?.invariants ?? []);
+        const missing = requiredInvariants.filter((id) => !held.has(id));
+        if (missing.length > 0) {
+          findings.push(missingInvariantsFinding({ missing, refName: activeRefName, invocation }));
+          if (activeRefHash !== undefined) {
+            const unreachable = refuseMissingInvariantPath({
+              graph: appGraph,
+              originHash: contractHashAtMarker(appMarker),
+              targetHash: activeRefHash,
+              missing,
+              ...ifDefined('refName', activeRefName),
+            });
+            if (unreachable) {
+              return notOk(normalizeError(unreachable));
+            }
           }
         }
       }
-    }
 
-    const declaredPolicies = connects ? activeRefEntry?.policies : undefined;
-    const policiesToCompare = declaredPolicies === undefined ? undefined : appPoliciesInForce();
-    const differences: readonly DatabasePolicyDifference[] | undefined =
-      declaredPolicies === undefined || policiesToCompare === undefined
-        ? undefined
-        : databasePolicyDifferences(declaredPolicies, policiesToCompare);
+      const declaredPolicies = connects ? activeRefEntry?.policies : undefined;
+      const policiesToCompare =
+        declaredPolicies === undefined ? undefined : await appPoliciesInForce();
+      const differences: readonly DatabasePolicyDifference[] | undefined =
+        declaredPolicies === undefined || policiesToCompare === undefined
+          ? undefined
+          : databasePolicyDifferences(declaredPolicies, policiesToCompare);
 
-    const rendered = renderMigrationGraphSpaceTrees(renderInputs);
-    const treesBySpace = new Map(
-      renderInputs.map((input, index) => [input.spaceId, rendered[index] ?? '']),
-    );
-    const sections: readonly SpaceSection[] = scopedSpaces.map((entry) => {
-      const tree = treesBySpace.get(entry.space) ?? '';
-      return {
-        space: entry.space,
-        tree:
-          showSpaceHeadings && tree.length > 0 ? indentMigrationGraphTreeBlock(tree, '  ') : tree,
-        showHeading: showSpaceHeadings,
+      const rendered = renderMigrationGraphSpaceTrees(renderInputs);
+      const treesBySpace = new Map(
+        renderInputs.map((input, index) => [input.spaceId, rendered[index] ?? '']),
+      );
+      const sections: readonly SpaceSection[] = scopedSpaces.map((entry) => {
+        const tree = treesBySpace.get(entry.space) ?? '';
+        return {
+          space: entry.space,
+          tree:
+            showSpaceHeadings && tree.length > 0 ? indentMigrationGraphTreeBlock(tree, '  ') : tree,
+          showHeading: showSpaceHeadings,
+        };
+      });
+
+      const everySpaceEmpty = scopedSpaces.every((entry) => entry.migrations.length === 0);
+      const pathSummary = everySpaceEmpty
+        ? firstPlanText(firstPlan)
+        : noPath !== undefined
+          ? buildNoPathSummary(noPath)
+          : buildStatusHeadline({
+              pendingCount: totalPending,
+              targetHash: headlineTargetHash,
+              refName: activeRefName,
+              markerDiverged: divergedMarker !== undefined,
+              markerHash: divergedMarker?.markerHash,
+              invocation,
+            });
+
+      const summary =
+        differences !== undefined && differences.length > 0 && activeRefName !== undefined
+          ? `${pathSummary}; policies differ from ${activeRefName}`
+          : pathSummary;
+
+      const diagnostics: readonly Diagnostic[] = findings.map((finding) => finding.diagnostic);
+      const documentDiagnostics: StatusDiagnosticJson[] = findings.map(
+        (finding) => finding.document,
+      );
+      const document: MigrationStatusResult = {
+        ok: true,
+        spaces: statusSpaces,
+        summary,
+        diagnostics: documentDiagnostics,
+        ...ifDefined('policyDifferences', differences?.map(policyDifferenceJson)),
       };
-    });
+      const alarming =
+        divergedMarker !== undefined ||
+        totalPending > 0 ||
+        noPath !== undefined ||
+        (differences !== undefined && differences.length > 0);
 
-    const everySpaceEmpty = scopedSpaces.every((entry) => entry.migrations.length === 0);
-    const pathSummary = everySpaceEmpty
-      ? firstPlanText(firstPlan)
-      : noPath !== undefined
-        ? buildNoPathSummary(noPath)
-        : buildStatusHeadline({
-            pendingCount: totalPending,
-            targetHash: headlineTargetHash,
-            refName: activeRefName,
-            markerDiverged: divergedMarker !== undefined,
-            markerHash: divergedMarker?.markerHash,
-            invocation,
-          });
-
-    const summary =
-      differences !== undefined && differences.length > 0 && activeRefName !== undefined
-        ? `${pathSummary}; policies differ from ${activeRefName}`
-        : pathSummary;
-
-    const diagnostics: readonly Diagnostic[] = findings.map((finding) => finding.diagnostic);
-    const documentDiagnostics: StatusDiagnosticJson[] = findings.map((finding) => finding.document);
-    const document: MigrationStatusResult = {
-      ok: true,
-      spaces: statusSpaces,
-      summary,
-      diagnostics: documentDiagnostics,
-      ...ifDefined('policyDifferences', differences?.map(policyDifferenceJson)),
-    };
-    const alarming =
-      divergedMarker !== undefined ||
-      totalPending > 0 ||
-      noPath !== undefined ||
-      (differences !== undefined && differences.length > 0);
-
-    return ok(
-      ctx.present(
-        { data: document, diagnostics },
-        statusPresentations({
-          document,
-          sections,
-          headline: { kind: 'summary', status: alarming ? 'warn' : 'ok', text: summary },
-          migrationsDir: displayPath(migrationsDir, ctx.cwd),
-          database:
-            connects && typeof dbConnection === 'string'
-              ? maskConnectionUrl(dbConnection)
+      return ok(
+        ctx.present(
+          { data: document, diagnostics },
+          statusPresentations({
+            document,
+            sections,
+            headline: { kind: 'summary', status: alarming ? 'warn' : 'ok', text: summary },
+            migrationsDir: displayPath(migrationsDir, ctx.cwd),
+            database:
+              connects && typeof dbConnection === 'string'
+                ? maskConnectionUrl(dbConnection)
+                : undefined,
+            ref: activeRefName,
+            differences: differences ?? [],
+            from: args.flags.from,
+            space: args.flags.space,
+            legend: args.flags.legend
+              ? renderMigrationGraphLegend({
+                  colorize: true,
+                  glyphMode,
+                  styler,
+                  palette: TONE_MIGRATION_GRAPH_PALETTE,
+                })
               : undefined,
-          ref: activeRefName,
-          differences: differences ?? [],
-          from: args.flags.from,
-          space: args.flags.space,
-          legend: args.flags.legend
-            ? renderMigrationGraphLegend({
-                colorize: true,
-                glyphMode,
-                styler,
-                palette: TONE_MIGRATION_GRAPH_PALETTE,
-              })
-            : undefined,
-        }),
-      ),
-    );
+          }),
+        ),
+      );
+    } finally {
+      await database.close();
+    }
   },
 });

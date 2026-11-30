@@ -37,6 +37,7 @@ async function statusAgainst(args: {
   readonly policies: unknown;
   readonly json: boolean;
   readonly readConfigError?: Error;
+  readonly to?: boolean;
 }) {
   const project = await projectWithOneMigration();
   await writeRef(join(project.appMigrationsDir, 'refs'), 'production', {
@@ -49,10 +50,16 @@ async function statusAgainst(args: {
     ledger: [{ migrationHash: project.migrationHash }],
     ...(args.readConfigError === undefined ? {} : { readConfigError: args.readConfigError }),
   });
-  return harness(driverConfig(project, db)).run(
-    ['migration', 'status', '--to', 'production', ...(args.json ? ['--json'] : [])],
+  const run = await harness(driverConfig(project, db)).run(
+    [
+      'migration',
+      'status',
+      ...(args.to === false ? [] : ['--to', 'production']),
+      ...(args.json ? ['--json'] : []),
+    ],
     { cwd: project.dir, isTty: { stdout: true } },
   );
+  return Object.assign(run, { configReads: db.counters.configReads });
 }
 
 describe('migration status --to <ref>, the ref declares policies', () => {
@@ -106,7 +113,10 @@ describe('migration status --to <ref>, the ref declares policies', () => {
       }),
     });
 
-    expect(run.exitCode).toBe(0);
+    expect({ exitCode: run.exitCode, configReads: run.configReads }).toEqual({
+      exitCode: 0,
+      configReads: 1,
+    });
     expect(run.presented?.diagnostics).toMatchObject([
       {
         code: 'CONTRACT.DATABASE_POLICIES_READ_FAILED',
@@ -116,6 +126,24 @@ describe('migration status --to <ref>, the ref declares policies', () => {
     ]);
     expect(run.presented?.data).toMatchObject({ summary: 'Up to date' });
     expect(run.presented?.data).not.toHaveProperty('policyDifferences');
+  });
+
+  it('does not read the database config when nothing needs the policies, so a role that may not read it runs plain status', async () => {
+    const run = await statusAgainst({
+      policies: undefined,
+      json: true,
+      to: false,
+      readConfigError: errorDatabasePoliciesReadFailed({
+        why: 'The role that runs this command may not read the table prisma.config.',
+        databaseConfigLocation: 'the table prisma.config',
+      }),
+    });
+
+    expect({
+      exitCode: run.exitCode,
+      configReads: run.configReads,
+      diagnostics: run.presented?.diagnostics,
+    }).toEqual({ exitCode: 0, configReads: 0, diagnostics: [] });
   });
 
   it('reports no differences when the database records what the ref declares', async () => {

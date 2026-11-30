@@ -337,4 +337,64 @@ describe('the MySQL migration runner, when something throws', () => {
       failure: { failingSpace: 'ext', databaseUnchanged: false },
     });
   });
+
+  it('does not say the database is unchanged when the commit of a policies-only run fails, since the server may have committed it', async () => {
+    const recorded = recorder({
+      throwOn: (event) =>
+        event === 'COMMIT' ? new Error('connection lost during COMMIT') : undefined,
+    });
+    const family = {
+      ...recorded.family,
+      async readMarker({ space }: { space: string }) {
+        recorded.events.push('readMarker');
+        return space === 'app'
+          ? {
+              storageHash: HASH,
+              profileHash: HASH,
+              contractJson: null,
+              canonicalVersion: null,
+              updatedAt: new Date(0),
+              appTag: null,
+              meta: {},
+              invariants: [],
+            }
+          : null;
+      },
+      async recordDatabasePolicies() {
+        recorded.events.push('recordDatabasePolicies');
+      },
+    } as unknown as SqlControlFamilyInstance;
+    const options = (space: string, plan: ReturnType<typeof planFor>) => ({
+      space,
+      plan,
+      driver: recorded.driver,
+      destinationContract: { storage: { storageHash: HASH } } as never,
+      policy: { allowedOperationClasses: ['additive' as const] },
+      frameworkComponents: [],
+      migrationEdges: [],
+    });
+    const selfEdge = createMigrationPlan<MysqlPlanTargetDetails>({
+      targetId: 'mysql',
+      spaceId: 'app',
+      origin: { storageHash: HASH },
+      destination: { storageHash: HASH },
+      operations: [],
+      providedInvariants: [],
+    });
+
+    const result = await createMysqlMigrationRunner(family).execute({
+      driver: recorded.driver,
+      perSpaceOptions: [
+        { ...options('app', selfEdge), databasePolicies: DEFAULT_DATABASE_POLICIES },
+      ],
+    });
+
+    expect({
+      recorded: recorded.events.includes('recordDatabasePolicies'),
+      failure: result.ok ? undefined : result.failure.meta,
+    }).toMatchObject({
+      recorded: true,
+      failure: { failingSpace: 'app', databaseUnchanged: false },
+    });
+  });
 });
