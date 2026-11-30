@@ -1335,8 +1335,8 @@ async function executeMigrationPlanCommandInner(
  * reaches every database at it. A migration that starts and ends at one storage is one `db migrate`
  * refuses, and a database already at that storage would run none. So the user changes the data by
  * hand in each database first, and one `db update` run then records the answer in the snapshot
- * every database at the storage plans from, changing nothing more. A field's `--delete` drops its
- * column and adds it again, which would lose the values set by hand, so a field records them with
+ * every database at the storage plans from, changing nothing more. A field's `--delete` removes its
+ * stored values and adds it again, which would lose the values set by hand, so a field records them with
  * the rename the question offers.
  */
 function sameStorageDelete(invocation: CliInvocation): DeleteUnavailable {
@@ -1351,10 +1351,10 @@ function sameStorageDelete(invocation: CliInvocation): DeleteUnavailable {
       case 'field':
       case 'valueObjectField':
         return rename === undefined
-          ? `${unavailable} To let it go, first set the values of ${described} to NULL by hand in each database at this storage. Then run ${dbUpdate('delete', text)} against one of them: it drops the column and adds it again empty, and it ${records}.`
-          : `${unavailable} To give the new field values of its own instead, first change the values of ${described} to what the new field should hold, by hand in each database at this storage. Then run ${dbUpdate('rename', rename)} against one of them: it changes nothing there, and it ${records}. db update --delete would drop the column and add it again, losing the values you set.`;
+          ? `${unavailable} To let it go, first clear the values of ${described} by hand in each database at this storage. Then run ${dbUpdate('delete', text)} against one of them: it removes the stored values there and adds the field again empty, and it ${records}.`
+          : `${unavailable} To give the new field values of its own instead, first change the values of ${described} to what the new field should hold, by hand in each database at this storage. Then run ${dbUpdate('rename', rename)} against one of them: it changes nothing there, and it ${records}. db update --delete would remove the stored values and add the field again empty, losing the values you set.`;
       case 'enumValue':
-        return `${unavailable} To let it go, first change each value of ${described} to the value of another member, or to NULL where the column allows it, by hand in each database at this storage. Then run ${dbUpdate('delete', text)} against one of them: with no row holding the value it changes nothing there, and it ${records}.`;
+        return `${unavailable} To let it go, first change each value of ${described} to the value of another member, or to no value where the field is optional, by hand in each database at this storage. Then run ${dbUpdate('delete', text)} against one of them: with no row holding the value it changes nothing there, and it ${records}.`;
       case 'model':
         return `${unavailable} To let it go, first delete the rows of ${described} by hand in each database at this storage. Then run ${dbUpdate('delete', text)} against one of them: with the rows gone it deletes nothing, and it ${records}.`;
       case 'storage':

@@ -218,7 +218,7 @@ withTempDir(({ createTempDir }) => {
         );
         await emit(journey, statusContract('VOIDED'), 'P3.02');
         expectRoute(await plannedQuestion(journey, 'P3.03'), 'P3.03', [
-          'To let it go, first change each value of enum value "Status.CANCELLED" to the value of another member, or to NULL where the column allows it, by hand in each database at this storage. Then run `',
+          'To let it go, first change each value of enum value "Status.CANCELLED" to the value of another member, or to no value where the field is optional, by hand in each database at this storage. Then run `',
           'db update --delete Status.CANCELLED` against one of them: with no row holding the value it changes nothing there, and it records the answer for every database at this storage, so db update asks none of them again.',
         ]);
 
