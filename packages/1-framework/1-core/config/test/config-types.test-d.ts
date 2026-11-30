@@ -14,6 +14,7 @@ import type {
   ContractSourceDiagnostic,
   ContractSourceFormat,
   ContractSourceProvider,
+  ContractSourceProviderBase,
   PslContractSourceProvider,
   TypeScriptContractSourceProvider,
 } from '../src/contract-source-types';
@@ -126,7 +127,9 @@ test('accepts contract source providers with declared inputs', () => {
   };
 
   const result = defineConfig(config);
-  expectTypeOf(result.contract!.source.format).toEqualTypeOf<'psl' | 'typescript'>();
+  expectTypeOf(result.contract!.source.format).toEqualTypeOf<
+    'psl' | 'typescript' | '%future added value'
+  >();
   expectTypeOf(result.contract!.source.inputs).toEqualTypeOf<readonly string[] | undefined>();
   expectTypeOf(result.contract!.source.load).toEqualTypeOf<ContractSourceProvider['load']>();
 });
@@ -151,9 +154,11 @@ test('source diagnostics require a filename but not a span', () => {
   void missingFilename;
 });
 
-test('a contract source is PSL or TypeScript, and nothing else', () => {
+test('a contract source is PSL or TypeScript, or a format a later release may add', () => {
   expectTypeOf<ContractSourceProvider>().toEqualTypeOf<
-    PslContractSourceProvider | TypeScriptContractSourceProvider
+    | PslContractSourceProvider
+    | TypeScriptContractSourceProvider
+    | (ContractSourceProviderBase & { readonly format: '%future added value' })
   >();
   expectTypeOf<PslContractSourceProvider['format']>().toEqualTypeOf<'psl'>();
   expectTypeOf<TypeScriptContractSourceProvider['format']>().toEqualTypeOf<'typescript'>();

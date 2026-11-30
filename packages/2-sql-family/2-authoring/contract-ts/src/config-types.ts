@@ -60,11 +60,21 @@ function otherTargetGuidance(
   actual: string,
   expected: ConfigTarget,
 ): { readonly why: string; readonly fix: string } {
-  if (format === 'psl') {
-    return {
-      why: `The contract config read the schema for target "${actual}".`,
-      fix: `Pass the schema's path as \`contract\`, so the config reads it for target "${expected.target.targetId}".`,
-    };
+  switch (format) {
+    case 'psl':
+      return {
+        why: `The contract config read the schema for target "${actual}".`,
+        fix: `Pass the schema's path as \`contract\`, so the config reads it for target "${expected.target.targetId}".`,
+      };
+    case 'typescript':
+      break;
+    default: {
+      const later: '%future added value' = format;
+      return {
+        why: `The contract source, of format "${later}", was built for target "${actual}".`,
+        fix: `Build the contract for target "${expected.target.targetId}".`,
+      };
+    }
   }
   if (inputs?.[0] === undefined) {
     return {

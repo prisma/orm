@@ -3781,7 +3781,7 @@
 ./config/config-types: interface TypeScriptContractSourceProvider extends ContractSourceProviderBase
 ./config/config-types: interface TypeScriptContractSourceProvider, readonly required property format: 'typescript'
 ./config/config-types: type ContractSourceFormat = 'psl' | 'typescript' | (string & {})
-./config/config-types: type ContractSourceProvider = PslContractSourceProvider | TypeScriptContractSourceProvider
+./config/config-types: type ContractSourceProvider = (ContractSourceProviderBase & { readonly format: '%future added value'; }) | PslContractSourceProvider | TypeScriptContractSourceProvider
 ./config/config-types: type PslGrammar = 'prisma-7' | 'prisma-8'
 ./config: const DEFAULT_CONTRACT_SOURCE_DIR = "src/prisma"
 ./config: function defaultContractOutputPath(contractPath: string): string
@@ -3847,7 +3847,7 @@
 ./config: interface TypeScriptContractSourceProvider extends ContractSourceProviderBase
 ./config: interface TypeScriptContractSourceProvider, readonly required property format: 'typescript'
 ./config: type ContractSourceFormat = 'psl' | 'typescript' | (string & {})
-./config: type ContractSourceProvider = PslContractSourceProvider | TypeScriptContractSourceProvider
+./config: type ContractSourceProvider = (ContractSourceProviderBase & { readonly format: '%future added value'; }) | PslContractSourceProvider | TypeScriptContractSourceProvider
 ./config: type PslGrammar = 'prisma-7' | 'prisma-8'
 ./contract-authoring: const ENUM_TYPE_HANDLE_BRAND = "__prismaEnumTypeHandle__"
 ./contract-authoring: function answerMissingPropertyReads<T extends object>(object: T, names: ReadonlySet<string>, read: (name: string) => unknown): T

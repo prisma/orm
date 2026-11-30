@@ -68,6 +68,22 @@ describe('refuseOtherTargetOnLoad', () => {
     });
   });
 
+  it('refuses a contract of a source format a later release adds, built for another target, without assuming its format', async () => {
+    const contract = contractFor('mysql');
+    expect(
+      await refusalOf({
+        source: { format: '%future added value', load: async () => ok(contract) },
+      }),
+    ).toEqual({
+      code: 'CONTRACT.TARGET_MISMATCH',
+      message:
+        'The contract in the config was built for target "mysql", but the config is for target "postgres".',
+      why: 'The contract source, of format "%future added value", was built for target "mysql".',
+      fix: 'Build the contract for target "postgres".',
+      meta: { expected: 'postgres', actual: 'mysql' },
+    });
+  });
+
   it('loads a contract built for the target unchanged, and keeps the rest of the config', async () => {
     const contract = contractFor('postgres');
     const config = refuseOtherTargetOnLoad(pslConfigOf(contract), forPostgres);

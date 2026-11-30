@@ -113,4 +113,7 @@ export interface TypeScriptContractSourceProvider extends ContractSourceProvider
   readonly format: 'typescript';
 }
 
-export type ContractSourceProvider = PslContractSourceProvider | TypeScriptContractSourceProvider;
+export type ContractSourceProvider =
+  | PslContractSourceProvider
+  | TypeScriptContractSourceProvider
+  | (ContractSourceProviderBase & { readonly format: '%future added value' });
