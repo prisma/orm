@@ -878,8 +878,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "1f60ecb3b2268d63",
-    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It uses ColumnDefault, Activity, ActivityContext.mode, ActivityContext.scope, ActivityEndedResult, ActivityFinalizedResult.outcome, ClientActivityEnded.outcome, ClientActivityEnded.source, ContractFieldType, StatementActivity.returns, StatementEnded, SyntaxKind, TokenKind and TransactionEnded.outcome, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "99e55518200f758a",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It uses ColumnDefault, Activity, ActivityContext.mode, ActivityContext.scope, ActivityEndedResult, ActivityFinalizedResult.outcome, ClientActivityEnded.outcome, ClientActivityEnded.source, ContractFieldType, StatementActivity.returns, StatementEnded, SyntaxKind, TokenKind and TransactionEnded.outcome, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. The optional `prepare` field added since breaks nothing itself."
   },
   {
     "path": "./runtime",
@@ -887,8 +887,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "bc87346af1d47e52",
-    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It uses ColumnDefault, Activity, ActivityContext.mode, ActivityContext.scope, ActivityEndedResult, ActivityFinalizedResult.outcome, ClientActivityEnded.outcome, ClientActivityEnded.source, ContractFieldType, StatementActivity.returns, StatementEnded, SyntaxKind, TokenKind and TransactionEnded.outcome, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "1d9bc0e22259d900",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It uses ColumnDefault, Activity, ActivityContext.mode, ActivityContext.scope, ActivityEndedResult, ActivityFinalizedResult.outcome, ClientActivityEnded.outcome, ClientActivityEnded.source, ContractFieldType, StatementActivity.returns, StatementEnded, SyntaxKind, TokenKind and TransactionEnded.outcome, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. The optional `prepare` field added since breaks nothing itself."
   },
   {
     "path": "./runtime",
@@ -932,8 +932,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "1f50fff46ef19125",
-    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It uses ColumnDefault, Activity, ActivityContext.mode, ActivityContext.scope, ActivityEndedResult, ActivityFinalizedResult.outcome, ClientActivityEnded.outcome, ClientActivityEnded.source, ContractFieldType, StatementActivity.returns, StatementEnded, SyntaxKind, TokenKind and TransactionEnded.outcome, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "79f750c5a9fb485d",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It uses ColumnDefault, Activity, ActivityContext.mode, ActivityContext.scope, ActivityEndedResult, ActivityFinalizedResult.outcome, ClientActivityEnded.outcome, ClientActivityEnded.source, ContractFieldType, StatementActivity.returns, StatementEnded, SyntaxKind, TokenKind and TransactionEnded.outcome, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. The optional `prepare` field added since breaks nothing itself."
   },
   {
     "path": "./serverless",
@@ -941,8 +941,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "03889cc3d883b5ee",
-    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It uses ColumnDefault, Activity, ActivityContext.mode, ActivityContext.scope, ActivityEndedResult, ActivityFinalizedResult.outcome, ClientActivityEnded.outcome, ClientActivityEnded.source, ContractFieldType, StatementActivity.returns, StatementEnded, SyntaxKind, TokenKind and TransactionEnded.outcome, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "8ed17d088d7b36d7",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It uses ColumnDefault, Activity, ActivityContext.mode, ActivityContext.scope, ActivityEndedResult, ActivityFinalizedResult.outcome, ClientActivityEnded.outcome, ClientActivityEnded.source, ContractFieldType, StatementActivity.returns, StatementEnded, SyntaxKind, TokenKind and TransactionEnded.outcome, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. The optional `prepare` field added since breaks nothing itself."
   },
   {
     "path": "./static",
@@ -1436,8 +1436,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "8ecb5af38b29e2a2",
-    "reason": "A column name that several joined tables share must now name its table (prisma/orm#31150). `transaction()` is a type error for a contract that does not require `conn.interactiveTransactions` (prisma/orm#31218). A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection."
+    "fingerprint": "3decb769bf8d6600",
+    "reason": "A column name that several joined tables share must now name its table (prisma/orm#31150). `transaction()` is a type error for a contract that does not require `conn.interactiveTransactions` (prisma/orm#31218). A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. The optional `prepare` field added since breaks nothing itself."
   },
   {
     "path": "./serverless",
@@ -1463,8 +1463,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "55a42653fb3cb005",
-    "reason": "A column name that several joined tables share must now name its table (prisma/orm#31150). A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection."
+    "fingerprint": "86af63e7290733eb",
+    "reason": "A column name that several joined tables share must now name its table (prisma/orm#31150). A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. The optional `prepare` field added since breaks nothing itself."
   },
   {
     "path": "./static",

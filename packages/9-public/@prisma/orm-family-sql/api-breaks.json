@@ -1562,8 +1562,8 @@
     "test": "constructor",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "1e15dfb2780c2c49",
-    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It uses Activity, ActivityContext.mode, ActivityContext.scope, ActivityEndedResult, ActivityFinalizedResult.outcome, ClientActivityEnded.outcome, ClientActivityEnded.source, ColumnDefault, ContractFieldType, DecodeContext.aliasSource, StatementActivity.returns, StatementEnded and TransactionEnded.outcome, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "3ca46d11f134804c",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It uses Activity, ActivityContext.mode, ActivityContext.scope, ActivityEndedResult, ActivityFinalizedResult.outcome, ClientActivityEnded.outcome, ClientActivityEnded.source, ColumnDefault, ContractFieldType, DecodeContext.aliasSource, StatementActivity.returns, StatementEnded and TransactionEnded.outcome, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. The optional `prepare` field added since breaks nothing itself."
   },
   {
     "path": "./runtime",
@@ -1571,8 +1571,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "1e15dfb2780c2c49",
-    "reason": "The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. The protected members only the Supabase extension uses, `beginTransactionOn`, `connectionActivitySource`, `connectionRoute` and `startActivityOnRoute`, are renamed with the `ea_` prefix, because that seam is Early Access. It also uses Activity, ActivityContext.mode, ActivityContext.scope, ActivityEndedResult, ActivityFinalizedResult.outcome, ClientActivityEnded.outcome, ClientActivityEnded.source, ColumnDefault, ContractFieldType, StatementActivity.returns, StatementEnded and TransactionEnded.outcome, which now carry one too. It also uses DecodeContext.aliasSource, which now carries a catch-all member."
+    "fingerprint": "3ca46d11f134804c",
+    "reason": "The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. The protected members only the Supabase extension uses, `beginTransactionOn`, `connectionActivitySource`, `connectionRoute` and `startActivityOnRoute`, are renamed with the `ea_` prefix, because that seam is Early Access. It also uses Activity, ActivityContext.mode, ActivityContext.scope, ActivityEndedResult, ActivityFinalizedResult.outcome, ClientActivityEnded.outcome, ClientActivityEnded.source, ColumnDefault, ContractFieldType, StatementActivity.returns, StatementEnded and TransactionEnded.outcome, which now carry one too. It also uses DecodeContext.aliasSource, which now carries a catch-all member. The optional `prepare` field added since breaks nothing itself."
   },
   {
     "path": "./runtime",
@@ -1580,8 +1580,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "1e15dfb2780c2c49",
-    "reason": "The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. The protected members only the Supabase extension uses, `beginTransactionOn`, `connectionActivitySource`, `connectionRoute` and `startActivityOnRoute`, are renamed with the `ea_` prefix, because that seam is Early Access. It also uses DecodeContext.aliasSource, which now carries a catch-all member."
+    "fingerprint": "3ca46d11f134804c",
+    "reason": "The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. The protected members only the Supabase extension uses, `beginTransactionOn`, `connectionActivitySource`, `connectionRoute` and `startActivityOnRoute`, are renamed with the `ea_` prefix, because that seam is Early Access. It also uses DecodeContext.aliasSource, which now carries a catch-all member. The optional `prepare` field added since breaks nothing itself."
   },
   {
     "path": "./runtime",
@@ -2552,8 +2552,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "9dd5d45c95802155",
-    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. A marker read can now report that Prisma's own tables are in a release candidate's schema (prisma/orm#31234)."
+    "fingerprint": "fe94cb28f1f4d1ee",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. A marker read can now report that Prisma's own tables are in a release candidate's schema (prisma/orm#31234). The optional `prepare` field added since breaks nothing itself."
   },
   {
     "path": "./runtime",
