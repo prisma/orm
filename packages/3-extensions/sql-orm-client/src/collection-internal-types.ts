@@ -1,9 +1,5 @@
 import type { Contract } from '@internal/contract/types';
-import type {
-  ExtractAggregateTypes,
-  ExtractCodecTypes,
-  SqlStorage,
-} from '@internal/sql-contract/types';
+import type { ExtractAggregateTypes, SqlStorage } from '@internal/sql-contract/types';
 import type { Collection } from './collection';
 import type { CollectionRowOf, HasRow, RowType } from './collection-types';
 import type {
@@ -162,7 +158,7 @@ export type WhereInput<
   | ((
       model: VariantAwareModelAccessor<TContract, ModelName, VariantValue, NsId>,
       tools: ModelCallbackTools<TContract, ModelName, NsId>,
-    ) => WhereCallbackResult<ExtractCodecTypes<TContract>>)
+    ) => WhereCallbackResult)
   | ShorthandWhereFilter<TContract, NsId, ModelName>;
 
 export interface IncludeRefinementEvaluation {

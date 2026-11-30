@@ -129,10 +129,7 @@ export interface DeclaredFieldsFragmentCollection<
 > {
   readonly [FragmentFactsType]: Facts;
   where(
-    fn: (
-      row: Row,
-      tools: DeclaredFieldsFragmentCallbackTools<TContract>,
-    ) => WhereCallbackResult<ExtractCodecTypes<TContract>>,
+    fn: (row: Row, tools: DeclaredFieldsFragmentCallbackTools<TContract>) => WhereCallbackResult,
   ): DeclaredFieldsFragmentCollection<
     Row,
     { readonly hasWhere: true; readonly hasOrderBy: Facts['hasOrderBy'] },

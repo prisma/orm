@@ -9,11 +9,11 @@ changes:
         - '(?<!\b(?:import|export)\s+(?:type\s+)?\{[^}]*)\bBooleanCodecType\b(?!\s*<)'
   - id: function-condition-takes-codec-types
     summary: |
-      `FunctionCondition` and `WhereCallbackResult` from the ORM client take the contract's codec types; a use without type arguments no longer compiles.
+      `FunctionCondition` from the ORM client takes the contract's codec types; a use without type arguments no longer compiles.
     detection:
       glob: "**/*.{ts,tsx,mts,cts}"
       matches:
-        - '(?<!\b(?:import|export)\s+(?:type\s+)?\{[^}]*)\b(?:FunctionCondition|WhereCallbackResult)\b(?!\s*<)'
+        - '(?<!\b(?:import|export)\s+(?:type\s+)?\{[^}]*)\bFunctionCondition\b(?!\s*<)'
   - id: condition-codec-on-mysql-and-sqlite
     summary: |
       On MySQL, MariaDB and SQLite a condition from `fns` is an expression of the target's boolean codec, `mysql/boolean@1` or `sqlite/boolean@1`, not `pg/bool@1`.
@@ -40,7 +40,7 @@ expectTypeOf(condition).toExtend<Expression<BooleanCodecType<CodecTypes>>>();
 
 ## `function-condition-takes-codec-types`
 
-`FunctionCondition` and `WhereCallbackResult`, exported by `@prisma/orm-family-sql/orm-client`, take the contract's codec types the same way: `FunctionCondition<CodecTypes>` and `WhereCallbackResult<CodecTypes>`. `FunctionCondition` also takes a nullability as a second argument.
+`FunctionCondition`, exported by `@prisma/orm-family-sql/orm-client`, takes the contract's codec types the same way: `FunctionCondition<CodecTypes>`. It also takes a nullability as a second argument.
 
 ## `condition-codec-on-mysql-and-sqlite`
 

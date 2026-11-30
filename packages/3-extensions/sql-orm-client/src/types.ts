@@ -766,10 +766,7 @@ export type Condition =
   | Expression<{ codecId: string; nullable: boolean; many?: never }>;
 
 /** What a `where` callback may return: a filter, or a condition from `fns`. */
-export type WhereCallbackResult<CT extends Record<string, { readonly input: unknown }>> =
-  | WhereArg
-  | FunctionCondition<CT>
-  | Condition;
+export type WhereCallbackResult = WhereArg | Condition;
 
 type IsBooleanCodec<
   CodecId,
@@ -2121,7 +2118,7 @@ export type RelationMutationFilter<
   | ((
       model: VariantAwareModelAccessor<TContract, ModelName, VariantValue, NsId>,
       tools: ModelCallbackTools<TContract, ModelName, NsId>,
-    ) => WhereCallbackResult<ExtractCodecTypes<TContract>>)
+    ) => WhereCallbackResult)
   | ShorthandWhereFilter<TContract, NsId & DomainNamespaceId<TContract>, ModelName>;
 
 export type RelationMutationUpdateAllData<
