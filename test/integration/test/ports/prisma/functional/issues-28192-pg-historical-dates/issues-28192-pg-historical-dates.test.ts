@@ -24,7 +24,7 @@ import contractJson from './_fixture/generated/contract.json' with { type: 'json
 // Vitest compares these correctly — but the text also puts the actual value in the failure diff.)
 
 // These cases have 2-digit calendar years (00–99 AD) in the date column.
-// The it.fails signatures were recorded against the retired Date-typed date codec, which misparsed
+// The it.fails cases were recorded against the retired Date-typed date codec, which misparsed
 // PGlite's century-omitting wire format (year 31 read as 1931).
 const twoDigitYearData = [
   { label: '31 AD timestamp', timestampString: '0031-01-01T00:00:00.000Z' },

@@ -107,7 +107,7 @@ export function assertHashIsGraphNode(hash: string, graph: MigrationGraph): asse
 
 **Plan-time enforcement** lives in `resolveFromForPlan` (`cli/src/utils/plan-resolution.ts`). After resolving `from` to a hash and materialising its contract (from a paired snapshot or a bundle `end-contract`), a non-empty graph triggers `assertFromIsGraphNode`. Failure maps to `MIGRATION.HASH_NOT_IN_GRAPH` with reachable ref names — the "forgot-the-flag" diagnostic when the `db` ref points past the graph tip.
 
-**Apply-time enforcement** is complementary: `migrate` reads the live contract signature before DDL and refuses with `MIGRATION.SIGNATURE_MISMATCH` when the signature hash is not a graph node — catching drift the planner cannot see offline.
+**Apply-time enforcement** is complementary: `migrate` reads the live contract signature before DDL and refuses with `MIGRATION.SIGNATURE_MISMATCH` when the signed contract hash is not a graph node — catching drift the planner cannot see offline.
 
 **The one well-defined exception — auto-baseline emission:** when the migration graph is **empty** and `from` resolves to a **non-null** hash with an available paired snapshot (typical: default `db` ref after `db update`), `migration plan` emits **two** bundles instead of refusing:
 

@@ -862,7 +862,7 @@ export function createSqlFamilyInstance<TTargetId extends string>(
         return createVerifyResult({
           ok: false,
           code: VERIFY_CODE_SIGNATURE_MISSING,
-          summary: 'Signature missing',
+          summary: 'Contract signature missing',
           contractStorageHash,
           expectedTargetId,
           contractPath,

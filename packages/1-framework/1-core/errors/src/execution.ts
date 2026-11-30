@@ -75,7 +75,7 @@ export function errorSignatureRowCorrupt(options: {
 }): CliStructuredError {
   return new CliStructuredError(
     'CONTRACT.SIGNATURE_ROW_CORRUPT',
-    'Signature row is corrupt or incompatible',
+    'Contract signature row is corrupt or incompatible',
     {
       why: options.why,
       fix: `The ${options.signatureLocation} row for space "${options.space}" contains invalid data. Where the database's change policy permits reconcile, delete the row, then run \`{bin} db sign --db <url>\` to write a fresh signature; where it does not, report the row to whoever owns the database.`,

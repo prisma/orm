@@ -297,7 +297,7 @@ describe('when the signature read cannot reach the database', () => {
             scope: 'signature-verification',
             expected,
             actual: { storageHash: 'stale', profileHash: 'test-profile' },
-            message: 'Contract signature hash does not match runtime contract',
+            message: "The database is signed with a different contract than the runtime's",
           },
         ],
       ]);

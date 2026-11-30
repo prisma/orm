@@ -398,7 +398,7 @@ class MysqlMigrationRunner implements SqlMigrationRunner<MysqlPlanTargetDetails>
           const found = await this.family.readSignature({ driver, space: plan.spaceId });
           return runnerFailure(
             'MIGRATION.SIGNATURE_CAS_FAILURE',
-            'Signature was modified by another process during migration execution.',
+            'The contract signature was modified by another process during migration execution.',
             {
               meta: {
                 reason: 'storageHash',

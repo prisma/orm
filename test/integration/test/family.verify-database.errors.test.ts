@@ -184,7 +184,7 @@ describe('family instance verify - errors', () => {
           expect(result).toMatchObject({
             ok: false,
             code: 'CONTRACT.SIGNATURE_MISSING',
-            summary: 'Signature missing',
+            summary: 'Contract signature missing',
             contract: expectedContract,
           });
           expect(result.signature).toBeUndefined();

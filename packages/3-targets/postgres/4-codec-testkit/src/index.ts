@@ -152,7 +152,7 @@ export interface PostgresCodecConformanceCase {
   readonly nullValue?: true;
   /**
    * How this case currently fails, when it does. The suite asserts that a marked
-   * case still fails *and still fails this way*, so neither the signature nor its
+   * case still fails *and still fails this way*, so neither the mark nor its
    * recorded kind can rot as projections change.
    */
   readonly notYetCanonical?: ExpectedProjectionFailure;

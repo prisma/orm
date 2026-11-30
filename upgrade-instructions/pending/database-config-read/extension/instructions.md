@@ -48,7 +48,7 @@ These changes reach code that implements a family, a target's control adapter or
   } from '@prisma/orm-framework/components/control';
 
   // In the adapter class, where `SIGNATURE_TABLE` is the name of the target's own signature table:
-  readonly databaseConfigLocation = `the application space's signature in ${SIGNATURE_TABLE}`;
+  readonly databaseConfigLocation = `the application space's contract signature in ${SIGNATURE_TABLE}`;
 
   async readDatabaseConfig(driver): Promise<DatabaseConfigRecord> {
     const signature = await this.readSignature(driver, APP_SPACE_ID);

@@ -257,7 +257,7 @@ describe('MongoMigrationRunner schema verification', () => {
     const calls = { initSignature: 0, updateSignature: 0, writeLedgerEntry: 0 };
     const ops: SignatureOperations = {
       signatureLocation: '_prisma_migrations',
-      databaseConfigLocation: "the application space's signature in _prisma_migrations",
+      databaseConfigLocation: "the application space's contract signature in _prisma_migrations",
       readSignature: async () => null,
       readDatabaseConfig: async () => ({ policies: undefined }),
       initSignature: async () => {
@@ -416,7 +416,7 @@ function makeLedgerHarness(): {
   const ledgerEntries: LedgerEntryPayload[] = [];
   const signatureOps: SignatureOperations = {
     signatureLocation: '_prisma_migrations',
-    databaseConfigLocation: "the application space's signature in _prisma_migrations",
+    databaseConfigLocation: "the application space's contract signature in _prisma_migrations",
     readSignature: async () => null,
     readDatabaseConfig: async () => ({ policies: undefined }),
     initSignature: async () => {},

@@ -200,7 +200,7 @@ withTempDir(({ createTempDir }) => {
         expect.objectContaining({
           code: 'MIGRATION.SIGNATURE_CAS_FAILURE',
           severity: 'error',
-          summary: 'Signature of space "app" changed while db sign ran',
+          summary: 'Contract signature of space "app" changed while db sign ran',
           meta: {
             reason: 'storageHash',
             space: 'app',

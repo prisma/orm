@@ -1668,7 +1668,7 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
         scope: 'signature-verification',
         expected,
         actual: { storageHash: signature.storageHash, profileHash: signature.profileHash ?? null },
-        message: 'Contract signature hash does not match runtime contract',
+        message: "The database is signed with a different contract than the runtime's",
       });
     }
   }

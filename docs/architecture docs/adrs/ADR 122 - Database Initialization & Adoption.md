@@ -119,7 +119,7 @@ Prisma Next supports three adoption paths:
 
 **Process:**
 1. After baseline validation and preflight
-2. Write to `prisma_contract.marker` table:
+2. Write the contract signature (on PostgreSQL, a row of `prisma.signatures`):
    - `core_hash` ← H0's coreHash
    - `profile_hash` ← H0's profileHash
    - `version` ← 1
@@ -335,19 +335,19 @@ Configuration per service (ADR 021):
 
 ```typescript
 const db_a = connect({
-  markerLocator: { schema: 'service_a' },  // contract signature in service_a.prisma_contract.marker
+  signatureLocator: { schema: 'service_a' },  // contract signatures in service_a's signature table
   connectionString: process.env.DATABASE_URL_A
 });
 
 const db_b = connect({
-  markerLocator: { schema: 'service_b' },  // signature in service_b.prisma_contract.marker
+  signatureLocator: { schema: 'service_b' },  // signatures in service_b's signature table
   connectionString: process.env.DATABASE_URL_B
 });
 ```
 
 **Semantics:**
 - Each service maintains independent contract, migrations, migration graph
-- Signature location: service_a.prisma_contract.marker
+- Signature location: service_a's signature table
 - Ledger location: service_a.prisma_contract.ledger
 - Each service treats its schema as complete database
 

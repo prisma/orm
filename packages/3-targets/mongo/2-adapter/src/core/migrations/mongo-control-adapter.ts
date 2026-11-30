@@ -146,7 +146,7 @@ export class MongoControlAdapterImpl implements MongoControlAdapter<'mongo'> {
   readonly targetId = 'mongo' as const;
   readonly signatureLocation = MONGO_SIGNATURE_COLLECTION;
   readonly databaseConfigLocation =
-    `the application space's signature in ${MONGO_SIGNATURE_COLLECTION}`;
+    `the application space's contract signature in ${MONGO_SIGNATURE_COLLECTION}`;
   readonly #adapter: MongoAdapter;
   readonly #signatureLedgerCollection = collection<SignatureLedgerDocShape>(
     SIGNATURE_LEDGER_COLLECTION,

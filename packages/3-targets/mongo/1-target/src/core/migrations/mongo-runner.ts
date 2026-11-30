@@ -376,7 +376,7 @@ function storageHashMovedFailure(
 ): MongoMigrationRunnerFailure & { readonly code: 'MIGRATION.SIGNATURE_CAS_FAILURE' } {
   return migrationRunnerFailure(
     'MIGRATION.SIGNATURE_CAS_FAILURE',
-    'Signature was modified by another process during migration execution.',
+    'The contract signature was modified by another process during migration execution.',
     {
       meta: {
         reason: 'storageHash',
@@ -396,7 +396,7 @@ function signatureChangedFailure(
 ): MongoMigrationRunnerFailure & { readonly code: 'MIGRATION.SIGNATURE_CAS_FAILURE' } {
   return migrationRunnerFailure(
     'MIGRATION.SIGNATURE_CAS_FAILURE',
-    'Signature was modified by another process during migration execution.',
+    'The contract signature was modified by another process during migration execution.',
     {
       why: 'Another process changed the contract signature and changed it back while this run was writing it. Run the command again.',
       meta: {

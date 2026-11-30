@@ -18,7 +18,7 @@ This ADR defines a comprehensive taxonomy of drift scenarios and recovery operat
 
 ## Drift Taxonomy
 
-### Contract signature-Level Drifts
+### Drift in the contract signature
 
 These affect the contract signature — the source of truth for database state.
 
@@ -47,7 +47,7 @@ These affect the contract signature — the source of truth for database state.
 - **Recovery:** Invalidate cache, re-read signature from primary
 
 **signature/hash-mismatch**
-- **Description:** Signature hash doesn't match applied migration edge hash
+- **Description:** Signed contract hash doesn't match applied migration edge hash
 - **Detection:** During migrate; signature says H0 but trying to apply H0 → H1 edge
 - **Cause:** Edge was applied but signature wasn't updated; edge wasn't applied but signature was
 - **Recoverability:** Depends on which is true
@@ -92,7 +92,7 @@ These affect the migration graph and reachability.
 
 **dag/orphan-database**
 - **Description:** Database has structure but no path to it in migration graph
-- **Detection:** Introspection; contract signature hash doesn't match any graph node
+- **Detection:** Introspection; contract hash in the contract signature doesn't match any graph node
 - **Cause:** Database created outside Prisma Next; adopted without baseline; migration graph lost/deleted
 - **Recoverability:** Recoverable (initialization or edge creation)
 - **Implications:** Cannot plan migrations; application stuck
@@ -102,7 +102,7 @@ These affect the migration graph and reachability.
 
 **dag/no-path**
 - **Description:** No migration path exists from current state to target
-- **Detection:** Pathfinding fails; no edges connect current signature hash to target
+- **Detection:** Pathfinding fails; no edges connect current signed contract hash to target
 - **Cause:** Target contract doesn't exist in migration graph; parallel edge prevents reachability
 - **Recoverability:** Not recoverable without new migration
 - **Implications:** Cannot migrate to target; must write new migration or add edge
@@ -158,7 +158,7 @@ These occur when atomic operations fail mid-way.
 
 **transaction/signature-update-failed**
 - **Description:** Schema applied successfully but contract signature update failed
-- **Detection:** Query fails; signature hash doesn't match schema
+- **Detection:** Query fails; signed contract hash doesn't match schema
 - **Cause:** Signature write permission lost; signature table corrupted; transaction rollback
 - **Recoverability:** Recoverable (update signature)
 - **Implications:** Next query sees old signature; assumes schema hasn't changed
@@ -210,7 +210,7 @@ These affect schema versioning and compatibility.
 
 1. Read contract signature from database
 2. Validate signature structure and hash formats
-3. Compare signature hash to current contract hash
+3. Compare signed contract hash to current contract hash
 4. If mismatch and verification mode is:
    - `always`: Log warning, proceed with re-verification
    - `onFirstUse`: Re-verify once, cache result
@@ -227,7 +227,7 @@ These affect schema versioning and compatibility.
 1. Verify contract signature is readable and valid
 2. Verify edge file exists and is readable
 3. Verify preconditions for each operation
-4. Verify signature hash matches edge's `from` hash
+4. Verify signed contract hash matches edge's `from` hash
 5. If any check fails: reject migration
 
 ### After Migration Apply

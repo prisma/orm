@@ -360,7 +360,7 @@ export function createMongoFamilyInstance(controlStack: ControlStack): MongoCont
           ...baseOpts,
           ok: false,
           code: VERIFY_CODE_SIGNATURE_MISSING,
-          summary: 'Signature missing',
+          summary: 'Contract signature missing',
           totalTime: Date.now() - startTime,
         });
       }

@@ -86,7 +86,7 @@ class SignatureStore {
 
   readonly ops: SignatureOperations = {
     signatureLocation: '_prisma_migrations',
-    databaseConfigLocation: "the application space's signature in _prisma_migrations",
+    databaseConfigLocation: "the application space's contract signature in _prisma_migrations",
     readSignature: async () => this.signature,
     readDatabaseConfig: async () => ({
       policies: this.signature?.meta[DATABASE_POLICIES_META_KEY],
@@ -164,7 +164,7 @@ function runSpaces(
   const family = {
     createRunnerDependencies: () => dependencies,
     signatureLocation: '_prisma_migrations',
-    databaseConfigLocation: "the application space's signature in _prisma_migrations",
+    databaseConfigLocation: "the application space's contract signature in _prisma_migrations",
   } as unknown as MongoControlFamilyInstance;
   return mongoTargetDescriptor.migrations.createRunner(family).execute({
     driver: {} as never,
@@ -458,7 +458,9 @@ describe('MongoMigrationRunner database policies', () => {
       ),
     ).rejects.toMatchObject({
       code: 'CONTRACT.DATABASE_POLICIES_CORRUPT',
-      meta: { databaseConfigLocation: "the application space's signature in _prisma_migrations" },
+      meta: {
+        databaseConfigLocation: "the application space's contract signature in _prisma_migrations",
+      },
     });
   });
 

@@ -73,7 +73,8 @@ function unsupportedDdl(ast: DdlNode): Error {
 export class MysqlControlAdapter<TargetId extends string> implements SqlControlAdapter<TargetId> {
   readonly familyId = 'sql' as const;
   readonly signatureLocation = MARKER_TABLE_NAME;
-  readonly databaseConfigLocation = `the application space's signature in ${MARKER_TABLE_NAME}`;
+  readonly databaseConfigLocation =
+    `the application space's contract signature in ${MARKER_TABLE_NAME}`;
 
   /** `declaredDataTypes` are the stack's data types, which introspection resolves each column's reported type over. */
   constructor(

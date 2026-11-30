@@ -127,7 +127,7 @@ describe('migrate --show', () => {
     });
   });
 
-  describe('the @contract signature', () => {
+  describe('the @contract label', () => {
     it('marks the working contract, not the --to target', async () => {
       const cwd = await buildProject();
 
@@ -161,7 +161,7 @@ describe('migrate --show', () => {
     });
   });
 
-  describe('the @db signature', () => {
+  describe('the @db ref', () => {
     it('resolves --to @db to the live signature', async () => {
       const cwd = await buildProject();
       mocks.readAllSignatures.mockResolvedValue(

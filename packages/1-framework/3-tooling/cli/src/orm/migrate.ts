@@ -443,7 +443,7 @@ export function createMigrateCommand(
         }),
         advanceRef: flag.string({
           brief:
-            'Advance the named ref, instead of db, to the post-apply contract signature after success',
+            'Advance the named ref, instead of db, to the contract the run applied, after success',
           placeholder: 'name',
         }),
         noAdvanceRef: flag.boolean({

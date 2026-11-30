@@ -310,7 +310,7 @@ describe('integration: full-text search', { timeout: timeouts.databaseOperation 
     expect(rows.map((row) => row.id)[0]).toBe(102);
   });
 
-  it('fullTextHeadline takes the signatures it is given', async () => {
+  it('fullTextHeadline takes the selectors it is given', async () => {
     const row = await runtime()
       .query(
         db()

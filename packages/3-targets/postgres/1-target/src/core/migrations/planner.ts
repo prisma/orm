@@ -660,7 +660,7 @@ export class PostgresMigrationPlanner implements MigrationPlanner<'sql', 'postgr
    * forbids the drop, which is `widening`. It
    * does not re-diff — it consumes exactly the policy-node subset of the
    * shared diff's issues. Enablement is NOT decided here: `ENABLE`/`DISABLE
-   * ROW LEVEL SECURITY` derive from the table's signature-driven `rlsEnabled`
+   * ROW LEVEL SECURITY` derive from the table's `rlsEnabled`, which the contract's `rls` entry drives,
    * attribute diff on the relational side.
    *
    * Rename post-pass (the index pass's structure): hash pairing pairs a

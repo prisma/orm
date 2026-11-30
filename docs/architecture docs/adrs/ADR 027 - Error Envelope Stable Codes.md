@@ -139,7 +139,7 @@ The migration authoring subsystem uses a separate error construction (`CliStruct
 
 #### CONTRACT
 - **CONTRACT.SIGNATURE_MISSING**: DB not stamped with contract signature
-- **CONTRACT.SIGNATURE_MISMATCH**: database's contract signature hash differs from app
+- **CONTRACT.SIGNATURE_MISMATCH**: contract hash the database is signed with differs from app
 - **CONTRACT.NEGOTIATION_FAILED**: profile capability negotiation failed
 
 #### CONFIG

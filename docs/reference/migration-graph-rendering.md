@@ -102,7 +102,7 @@ Node rows show the contract hash in the label column. Overlays (same decoration 
 as `migration list`):
 
 - **`(refs)`** — ref names from `refsByHash`, sorted lexicographically.
-- **`db`** — when the node hash matches the database's contract signature hash.
+- **`db`** — when the node hash matches the contract hash the database is signed with.
 - **`contract`** — when the node hash matches the workspace contract hash (and is not
   the empty baseline).
 

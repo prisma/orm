@@ -65,7 +65,7 @@ const family = {
   familyId: 'mongo',
   readAllSignatures: async () => new Map([['app', signature]]),
   readDatabaseConfig: async () => ({ policies: undefined }),
-  databaseConfigLocation: "the application space's signature in _prisma_migrations",
+  databaseConfigLocation: "the application space's contract signature in _prisma_migrations",
   introspect: async () =>
     new MongoSchemaIR([new MongoSchemaCollection({ name: 'Profile' })], { fromDatabase: false }),
   deserializeContract: (json: unknown) => json as Contract,

@@ -268,7 +268,7 @@ withTempDir(({ createTempDir }) => {
           expect(run.presented?.data).toMatchObject({
             ok: false,
             mode: 'full',
-            summary: 'Signature missing',
+            summary: 'Contract signature missing',
           });
           expect(run.presented?.diagnostics).toEqual(
             expect.arrayContaining([

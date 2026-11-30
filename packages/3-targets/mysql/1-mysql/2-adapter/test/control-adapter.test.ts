@@ -107,7 +107,7 @@ describe('MysqlControlAdapter', () => {
 
   it("names the application space's signature as where the policies are recorded", () => {
     expect(createAdapter().databaseConfigLocation).toBe(
-      "the application space's signature in _prisma_marker",
+      "the application space's contract signature in _prisma_marker",
     );
   });
 

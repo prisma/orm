@@ -301,7 +301,7 @@ See ADR 102 for policy decisions on:
 - Tools can identify orphaned contract blobs and provide cleanup recommendations
 
 ## Drift detection
-- If the database's contract signature hash is unknown or differs from any migration node, runner reports drift and refuses to choose a path
+- If the contract hash the database is signed with is unknown or differs from any migration node, runner reports drift and refuses to choose a path
 - Tools provide reconciliation guidance, including planning a corrective migration or instructing a reset path where policy allows
 
 ## Observability

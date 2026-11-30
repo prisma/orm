@@ -383,7 +383,7 @@ describe('collectAnchors', () => {
     );
   });
 
-  it('counts nested quote signatures written with spaces between them', () => {
+  it('counts nested quote prefixes written with spaces between them', () => {
     deepStrictEqual(
       [
         '>   > ```\n>   > [example](missing.md)\n>   > ```\n[a](a.md)',

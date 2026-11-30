@@ -44,7 +44,7 @@ describe('db sign when a signature changes while it runs', () => {
     expect(envelopeOf(run)).toMatchObject({ ok: true, exitCode: 4 });
     expect(run.presented?.data).toEqual({
       ok: false,
-      summary: 'Signature of space "app" changed while db sign ran; signed "pgvector"',
+      summary: 'Contract signature of space "app" changed while db sign ran; signed "pgvector"',
       spaces: [conflictSpace('app', HASH_A), signedSpace('pgvector', HASH_EXT)],
       advancedRefs: [{ space: 'pgvector', name: 'db', hash: HASH_EXT }],
     });
@@ -64,7 +64,7 @@ describe('db sign when a signature changes while it runs', () => {
     expect(run.exitCode).toBe(4);
     expect(run.presented?.data).toMatchObject({
       summary:
-        'Database schema does not satisfy contract for space "app"; signature of space "pgvector" changed while db sign ran; signed nothing',
+        'Database schema does not satisfy contract for space "app"; contract signature of space "pgvector" changed while db sign ran; signed nothing',
       advancedRefs: [],
     });
   });
@@ -79,7 +79,7 @@ describe('db sign when a signature changes while it runs', () => {
       {
         code: 'MIGRATION.SIGNATURE_CAS_FAILURE',
         severity: 'error',
-        summary: 'Signature of space "app" changed while db sign ran',
+        summary: 'Contract signature of space "app" changed while db sign ran',
         why: `Another process, such as migrate, changed the contract signature from ${HASH_PREVIOUS} to ${HASH_MOVED} after db sign read it, so db sign did not sign the space.`,
         nextActions: [
           {

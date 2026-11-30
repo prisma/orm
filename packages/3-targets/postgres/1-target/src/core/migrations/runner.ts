@@ -1035,7 +1035,7 @@ class PostgresMigrationRunner implements SqlMigrationRunner<PostgresPlanTargetDe
       const found = await this.family.readSignature({ driver, space });
       return runnerFailure(
         'MIGRATION.SIGNATURE_CAS_FAILURE',
-        'Signature was modified by another process during migration execution.',
+        'The contract signature was modified by another process during migration execution.',
         {
           meta: {
             reason: 'storageHash',

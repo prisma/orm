@@ -282,7 +282,9 @@ describe('SqliteMigrationRunner database policies', { timeout: timeouts.database
       }),
     ).rejects.toMatchObject({
       code: 'CONTRACT.DATABASE_POLICIES_CORRUPT',
-      meta: { databaseConfigLocation: "the application space's signature in _prisma_marker" },
+      meta: {
+        databaseConfigLocation: "the application space's contract signature in _prisma_marker",
+      },
     });
     expect(await recordedPolicies()).toBe('strict');
   });

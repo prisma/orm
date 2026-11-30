@@ -58,7 +58,7 @@ Here's the race scenario:
 3. Runner A applies its migration, then calls `findOneAndUpdate({ storageHash: "v1" }, { $set: { storageHash: "v2" } })` — **succeeds** (hash was still "v1")
 4. Runner B applies its migration, then calls `findOneAndUpdate({ storageHash: "v1" }, { $set: { storageHash: "v3" } })` — **fails** (hash is now "v2", filter doesn't match, returns `null`)
 
-Runner B gets a clean `MIGRATION.SIGNATURE_ORIGIN_MISMATCH` error. No data corruption, no undefined state, no retry ambiguity.
+Runner B gets a clean `MIGRATION.SIGNATURE_CAS_FAILURE` error. No data corruption, no undefined state, no retry ambiguity.
 
 ### The ledger
 
@@ -100,7 +100,7 @@ This adds significant complexity: lock expiry, stale lock cleanup, retry loops w
 
 ### Separate contract signature and ledger collections
 
-We could split `_prisma_migrations` into `_prisma_marker` and `_prisma_ledger`. This doubles the setup (two collections to create, two to query, two to reason about) with no meaningful benefit. The signature is one document; the ledger is a modest number of append-only documents. They coexist without interference.
+We could split `_prisma_migrations` into `_prisma_marker` and `_prisma_ledger`. This doubles the setup (two collections to create, two to query, two to reason about) with no meaningful benefit. There is one signature document per contract space; the ledger is a modest number of append-only documents. They coexist without interference.
 
 ### Retry on CAS failure
 

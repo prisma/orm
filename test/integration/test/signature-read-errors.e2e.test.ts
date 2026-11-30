@@ -44,7 +44,7 @@ withTempDir(({ createTempDir }) => {
           ok: false,
           error: {
             code: 'CONTRACT.SIGNATURE_ROW_CORRUPT',
-            summary: 'Signature row is corrupt or incompatible',
+            summary: 'Contract signature row is corrupt or incompatible',
             why: expect.stringContaining('Invalid contract signature row'),
           },
         });

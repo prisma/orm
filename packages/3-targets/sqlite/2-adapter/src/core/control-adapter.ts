@@ -158,7 +158,8 @@ export class SqliteControlAdapter implements SqlControlAdapter<'sqlite'> {
   readonly familyId = 'sql' as const;
   readonly targetId = 'sqlite' as const;
   readonly signatureLocation = SQLITE_MARKER_TABLE;
-  readonly databaseConfigLocation = `the application space's signature in ${SQLITE_MARKER_TABLE}`;
+  readonly databaseConfigLocation =
+    `the application space's contract signature in ${SQLITE_MARKER_TABLE}`;
 
   private readonly codecRegistry: SqliteCodecRegistry;
   private readonly declaredDataTypes: readonly DataType[];

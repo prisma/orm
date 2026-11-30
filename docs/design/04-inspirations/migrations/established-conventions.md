@@ -95,7 +95,7 @@ The split matters when **rollback removes rows**: in Liquibase, a successful `ro
 
 ### Fit to our model
 
-We already split: **contract signature** (per-space, framework-issued *guarantee record* of current state) + **ledger** (optional audit log, user-owned, never read for routing decisions). ADR 208 names the split principle: *"the signature is the truth-of-record; the ledger is an audit artifact"*. This is **directly homologous to the Sqitch / Liquibase Secure split**.
+We already split: **contract signature** (per-space, framework-issued *guarantee record* of current state) + **ledger** (optional audit log, user-owned, never read for routing decisions). ADR 212 names the split principle: *"the signature is the truth-of-record; the ledger is an audit artifact"*. This is **directly homologous to the Sqitch / Liquibase Secure split**.
 
 Our signature also carries information no other system tracks: `invariants[]` (per ADR 208) and per-space ownership (per ADR 212). That's a genuine extension of the signature concept, not a rename.
 
@@ -330,7 +330,7 @@ ADR 122's three adoption paths (greenfield, brownfield-conservative, brownfield-
 - Atlas: schema drift between `--url` and `--dir` after the fact; `atlas migrate apply` blocks on unclean DB.
 - Prisma current: shadow-replay-vs-dev-DB drift in `migrate dev`; checksum drift for tampered files; the docs distinguish "drift" (live ≠ history) from "tampered migration" (file ≠ original checksum).
 
-ADR 123 (our own) is far more granular than any surveyed system: contract signature-level, schema-level, graph-level, capability, transactional, cache/freshness, canonicalization. **Most users will arrive with the simpler Prisma / Atlas mental model: drift = live DB diverges from history.**
+ADR 123 (our own) is far more granular than any surveyed system: drift in the contract signature, schema-level, graph-level, capability, transactional, cache/freshness, canonicalization. **Most users will arrive with the simpler Prisma / Atlas mental model: drift = live DB diverges from history.**
 
 ### Design pressure
 

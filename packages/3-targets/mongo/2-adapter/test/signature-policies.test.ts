@@ -46,7 +46,7 @@ beforeEach(async () => {
 describe("the database's config", { timeout: timeouts.databaseOperation }, () => {
   it("names the application space's signature as where the policies are recorded", () => {
     expect(controlAdapter.databaseConfigLocation).toBe(
-      "the application space's signature in _prisma_migrations",
+      "the application space's contract signature in _prisma_migrations",
     );
   });
 

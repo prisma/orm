@@ -275,7 +275,7 @@ function signSummary(spaces: readonly DbSignSpaceOutcome[]): string {
     ...(conflicts.length === 0
       ? []
       : [
-          `${conflicts.length === 1 ? 'signature of space' : 'signatures of spaces'} ${quotedList(conflicts)} changed while db sign ran`,
+          `${conflicts.length === 1 ? 'contract signature of space' : 'contract signatures of spaces'} ${quotedList(conflicts)} changed while db sign ran`,
         ]),
   ].join('; ');
   const signedText = signed.length === 0 ? 'signed nothing' : `signed ${quotedList(signed)}`;
@@ -311,7 +311,7 @@ function signatureConflictDiagnostic(
   return {
     code: 'MIGRATION.SIGNATURE_CAS_FAILURE',
     severity: 'error',
-    summary: `Signature of space "${outcome.space}" changed while db sign ran`,
+    summary: `Contract signature of space "${outcome.space}" changed while db sign ran`,
     why: changedBack
       ? 'Another process changed the contract signature and changed it back while db sign was writing it, so db sign did not sign the space.'
       : `Another process, such as migrate, changed the contract signature from ${expected?.storageHash ?? 'no signature'} to ${found?.storageHash ?? 'no signature'} after db sign read it, so db sign did not sign the space.`,

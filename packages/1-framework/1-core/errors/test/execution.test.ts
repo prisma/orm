@@ -173,7 +173,7 @@ describe('Runtime Errors', () => {
       signatureLocation: 'prisma.signatures',
     });
     expect(error.toEnvelope().code).toBe('CONTRACT.SIGNATURE_ROW_CORRUPT');
-    expect(error.message).toBe('Signature row is corrupt or incompatible');
+    expect(error.message).toBe('Contract signature row is corrupt or incompatible');
     expect(error.fix).toBe(
       'The prisma.signatures row for space "app" contains invalid data. Where the database\'s change policy permits reconcile, delete the row, then run `{bin} db sign --db <url>` to write a fresh signature; where it does not, report the row to whoever owns the database.',
     );

@@ -373,7 +373,7 @@ export const config: RecordingsConfig = {
           ordinal: '01',
           slug: 'db-verify-fail',
           command: 'prisma db verify',
-          description: 'Verify fails — signature hash does not match new contract',
+          description: 'Verify fails — signed contract hash does not match new contract',
           dbState: 'initialized with base, contract swapped to v2',
           before: [
             { type: 'swap-contract', contract: 'contract-additive.ts' },

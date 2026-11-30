@@ -21,7 +21,7 @@ The runtime's first use of the database checks the signature, finds a mismatch, 
   scope: 'signature-verification',
   expected: { storageHash: '…', profileHash: '…' },
   actual: { storageHash: '…', profileHash: '…' },
-  message: 'Contract signature hash does not match runtime contract',
+  message: 'The database is signed with a different contract than the runtime\'s',
 }
 ```
 
