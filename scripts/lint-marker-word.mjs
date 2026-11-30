@@ -33,34 +33,451 @@ const pathIn = (patterns) => (relPath) => patterns.some((pattern) => pattern.tes
  */
 const TEMPORARY_VERIFY_MARKER = /verifyMarker|VerifyMarker|verify-marker/;
 
-const STORED_TOKENS = [
-  /_prisma_marker/,
-  /prisma_marker_/,
-  /contract\.marker/,
-  /marker_(view|report)/,
-  /count_markers|latest_marker|refuse_extension_marker/,
-  /^(MARKER_TABLE_NAME|SQLITE_MARKER_TABLE|RELEASE_CANDIDATE_MARKER_TABLE|markerTable|markerColumns)$/,
-  /^releaseCandidateMarker/,
-  /RowSecurityHidesNoMarkerRow|moveMarkerRowSecurityCheck/,
-  /^(createMarker|insertMarker)$/,
-  /move-marker|check-columns\.marker|check-release-candidate-columns\.marker/,
-];
+/** Tokens that name what databases store or earlier releases read. */
+const STORED_TOKENS =
+  /_prisma_marker|prisma_marker_|contract\.marker|^(?:public\.)?(?:marker_view|marker_report)\b|count_markers|latest_marker|refuse_extension_marker|move-marker|^(?:MARKER_TABLE_NAME|SQLITE_MARKER_TABLE|RELEASE_CANDIDATE_MARKER_TABLE|markerTable|markerColumns|releaseCandidateMarker\w*|moveMarkerRowSecurityCheck|\w*RowSecurityHidesNoMarkerRow)$/;
 
-const OTHER_MEANING_TOKENS = [
-  /VERSION_MARKER_MISSING|ConfigVersionMarkerMissing|^engineMarker$|^PRISMA_8_MARKER$/,
-  /^(OptionalMarker|stripDocCommentMarker|withoutMarker|markerAttribute|markerSpec|rlsMarker|contractWithRlsMarker)$/,
-  /^(SubqueryMarker|RowReturningStatementMarker|SQL_EXPRESSION_MARKER|__preparedSlotMarker)$/,
-  /^(collectionMethodsTestMarker|TodoMarker|checkMarker|auditMarker|instanceMarker|CircleMarker|cafeMarkers|TEXT_MARKER)$/,
-  /stale-default-marker|ReviewFrameworkMarkers/,
-];
+/** The release candidates' table written with quoted or schema-qualified names: `"prisma_contract"."marker"`, `prisma.marker`. */
+const STORED_BEFORE = /(?:"prisma(?:_contract)?"\.\s*"|\bprisma(?:_contract)?\.)$/;
 
-/** Lines whose "marker" is another meaning: what the surrounding words say it is. */
-const OTHER_MEANING_LINE =
-  /version marker|config-format|\$prismaConfig|use prisma-8|phantom|\bbrand|enablement|\brls\b|\bRLS\b|row-level|ts_headline|StartSel|StopSel|headline|autoincrement|sequence-backed|glyph|include:alias|meta marker|comment marker|test\.fails|placeholder|structural marker|isInvariantError|async marker|`kind`|[Pp]lan markers?|QueryPlan|ExecutionPlan|optional markers|agent markers?|environment-variable|CI=true|`deprecated` marker|shared marker|undecided|type-only|Symbol|sentinel|mutator|capability markers|marker types|[Mm]arker gating|ModelArrayField|registry|::group::|explicit marker|codec|lane|kind marker|_elem_not_|primary-key and uniqueness|mode marker|constraint marker|marker field|version-marker|envelope|definePrismaConfig|unmarked|byte order|slot markers|result marker|marker attribute|type marker|Phase 4|marker\.test\.ts|New release entries|type-level/;
+/**
+ * Files that build, read or move the release candidates' table `marker` or the SQLite and MySQL
+ * table `_prisma_marker`, where `marker` is that table's name.
+ */
+const STORED_FILES = new Set([
+  'docs/architecture docs/adrs/ADR 338 - Names Prisma puts in a database or a query begin with prisma.md',
+  "docs/architecture docs/adrs/ADR 339 - Each target has a contract space for Prisma's own tables.md",
+  'docs/reference/error-reference.md',
+  'packages/3-targets/postgres/1-target/src/core/prisma-tables.ts',
+  'packages/3-targets/postgres/1-target/test/contract-free/ddl.test.ts',
+  'packages/3-targets/postgres/2-adapter/test/adapter.test.ts',
+  'packages/3-targets/postgres/2-adapter/test/ddl-create-table-lowering.test.ts',
+]);
+
+/** Files about the release candidates' table, where every occurrence names that table or its rows. */
+const STORED_TABLE_FILES = new Set([
+  'packages/3-targets/postgres/1-target/test/contract-free/columns.test.ts',
+  'packages/3-targets/postgres/1-target/test/prisma-tables-first-migration.test.ts',
+  'packages/3-targets/postgres/2-adapter/test/migrations/prisma-tables-space.integration.test.ts',
+  'packages/3-targets/sqlite/1-target/test/contract-free/columns.test.ts',
+  'upgrade-instructions/pending/prisma-signatures-and-config/app/instructions.md',
+]);
+
+/** Phrases that are another meaning wherever they appear. */
+const OTHER_MEANING_PHRASE =
+  /\bversion marker\b|\$prismaConfig` marker|\/\/ use prisma-8` marker|\bphantom markers?\b|\bmarker types?\b|\benablement marker\b|\bts_headline\b|\bStartSel\b|\bStopSel\b|\bPrisma(?:'s)? marker for a sequence-backed\b/;
+
+/** Another meaning of the word, tied to the files it is in: each file with the tokens or phrases allowed there. */
+const OTHER_MEANING_FILES = new Map([
+  [
+    '.agents/rules/config-validation-and-normalization.mdc',
+    /^(?:CONFIG\.VERSION_MARKER_MISSING|marker)$/,
+  ],
+  ['.github/workflows/scripts/api-changes.mjs', /^(?:MARKER|marker)$/],
+  ['.github/workflows/scripts/api-changes.test.mjs', /^(?:MARKER)$/],
+  ['docs/Public API Compatibility.md', /^(?:marker)$/],
+  ['docs/Telemetry.md', /^(?:marker|markers)$/],
+  ['docs/architecture docs/adrs/ADR 013 - Lane Agnostic Plan Identity.md', /^(?:markers)$/],
+  ['docs/architecture docs/adrs/ADR 025 - Plan Caching Memoization.md', /^(?:markers)$/],
+  ['docs/architecture docs/adrs/ADR 030 - Result decoding & codecs registry.md', /^(?:marker)$/],
+  [
+    'docs/architecture docs/adrs/ADR 129 - Template-Tagged Literals for Extensions.md',
+    /^(?:marker|markers)$/,
+  ],
+  ['docs/architecture docs/adrs/ADR 162 - Kysely lane emits PN SQL AST.md', /^(?:marker|markers)$/],
+  [
+    'docs/architecture docs/adrs/ADR 200 - Placeholder utility for scaffolded migration slots.md',
+    /^(?:TodoMarker|marker)$/,
+  ],
+  [
+    'docs/architecture docs/adrs/ADR 201 - State-machine pattern for typed DSL builders.md',
+    /^(?:Marker-table|marker|markers|phantom-markers)$/,
+  ],
+  ['docs/architecture docs/adrs/ADR 204 - Single-Path Async Codec Runtime.md', /^(?:marker)$/],
+  ['docs/architecture docs/adrs/ADR 204 - Single-tier runtime.md', /^(?:markers)$/],
+  [
+    'docs/architecture docs/adrs/ADR 229 - Migration graph renderer uses a line-plane-occlusion model.md',
+    /^(?:marker|markers)$/,
+  ],
+  ['docs/architecture docs/adrs/ADR 236 - Target-contributed model attributes.md', /^(?:marker)$/],
+  [
+    'docs/architecture docs/adrs/ADR 239 - Errors are structural envelopes with dotted namespace codes.md',
+    /^(?:marker)$/,
+  ],
+  [
+    'docs/architecture docs/adrs/ADR 243 - Name-identified indexes and exact-name adoption.md',
+    /^(?:marker)$/,
+  ],
+  [
+    'docs/architecture docs/adrs/ADR 244 - Check constraints are opaque wire-named expressions.md',
+    /^(?:marker)$/,
+  ],
+  [
+    'docs/architecture docs/adrs/ADR 247 - Whole-query raw SQL is the fragment mechanism at statement position.md',
+    /^(?:marker)$/,
+  ],
+  ['docs/architecture docs/adrs/ADR 249 - Central attribute-spec registry.md', /^(?:markers)$/],
+  [
+    'docs/architecture docs/adrs/ADR 250 - Models and views are emitted from the contract.md',
+    /^(?:marker)$/,
+  ],
+  [
+    'docs/architecture docs/adrs/ADR 258 - List cardinality has independent container and element nullability.md',
+    /^(?:marker)$/,
+  ],
+  [
+    'docs/architecture docs/adrs/ADR 268 - Raw SQL is a value of the data type sql-expression.md',
+    /^(?:marker)$/,
+  ],
+  ['docs/architecture docs/adrs/ADR 269 - PSL mixins.md', /^(?:marker)$/],
+  [
+    'docs/architecture docs/adrs/ADR 308 - Community packages are named prisma-orm-name.md',
+    /^(?:marker)$/,
+  ],
+  [
+    'docs/architecture docs/adrs/ADR 322 - Each target declares the scalar convenience types over its own explicit types.md',
+    /^(?:marker)$/,
+  ],
+  [
+    'docs/architecture docs/adrs/ADR 336 - CI finds breaking and accidental API changes against the last release.md',
+    /^(?:marker)$/,
+  ],
+  ['docs/architecture docs/patterns/declaration-merging-registries.md', /^(?:marker)$/],
+  ['docs/architecture docs/subsystems/3. Query Lanes.md', /^(?:marker)$/],
+  [
+    'docs/architecture docs/subsystems/4. Runtime & Middleware Framework.md',
+    /^(?:Markers|marker|markers)$/,
+  ],
+  ['docs/reference/framework-gaps.md', /^(?:marker)$/],
+  ['docs/reference/typescript-patterns.md', /^(?:marker)$/],
+  ['examples/prisma-8-postgis-demo/app/components/map.tsx', /^(?:CircleMarker|cafeMarkers)$/],
+  ['examples/prisma-8-postgis-demo/app/globals.css', /^(?:-webkit-details-marker)$/],
+  ['examples/retail-store/test/migration-chain.test.ts', /^(?:marker)$/],
+  ['packages/1-framework/0-foundation/contract/README.md', /^(?:markers)$/],
+  ['packages/1-framework/1-core/config/src/config-types.ts', /^(?:marker)$/],
+  [
+    'packages/1-framework/1-core/errors/src/control.ts',
+    /^(?:CONFIG\.VERSION_MARKER_MISSING|errorConfigVersionMarkerMissing)$/,
+  ],
+  [
+    'packages/1-framework/1-core/errors/src/exports/control.ts',
+    /^(?:errorConfigVersionMarkerMissing)$/,
+  ],
+  [
+    'packages/1-framework/1-core/errors/test/control.test.ts',
+    /^(?:CONFIG\.VERSION_MARKER_MISSING|errorConfigVersionMarkerMissing)$/,
+  ],
+  ['packages/1-framework/1-core/framework-components/README.md', /^(?:marker)$/],
+  ['packages/1-framework/1-core/framework-components/src/execution/query-plan.ts', /^(?:marker)$/],
+  [
+    'packages/1-framework/1-core/framework-components/src/execution/runtime-middleware.ts',
+    /^(?:Marker)$/,
+  ],
+  [
+    'packages/1-framework/1-core/framework-components/test/control-stack.model-attributes.test.ts',
+    /^(?:auditMarker)$/,
+  ],
+  ['packages/1-framework/2-authoring/contract/test/enum-type.test.ts', /^(?:Marker|marker)$/],
+  [
+    'packages/1-framework/2-authoring/psl-parser/src/attribute-spec/types.ts',
+    /^(?:OptionalMarker)$/,
+  ],
+  [
+    'packages/1-framework/2-authoring/psl-parser/src/syntax/ast-helpers.ts',
+    /^(?:marker|stripDocCommentMarker|withoutMarker)$/,
+  ],
+  [
+    'packages/1-framework/2-authoring/psl-parser/test/attribute-spec-assembly.test.ts',
+    /^(?:auditMarker)$/,
+  ],
+  [
+    'packages/1-framework/2-authoring/psl-parser/test/attribute-spec-combinators.test-d.ts',
+    /^(?:markers)$/,
+  ],
+  [
+    'packages/1-framework/2-authoring/psl-parser/test/attribute-spec-documentation.test.ts',
+    /^(?:marker)$/,
+  ],
+  [
+    'packages/1-framework/2-authoring/psl-printer/src/ast-to-print-document.ts',
+    /^(?:PRISMA_8_MARKER)$/,
+  ],
+  ['packages/1-framework/2-authoring/psl-printer/test/print-psl-from-ast.test.ts', /^(?:marker)$/],
+  ['packages/1-framework/3-tooling/cli-telemetry/src/enrich.ts', /^(?:marker)$/],
+  ['packages/1-framework/3-tooling/cli-telemetry/src/payload.ts', /^(?:marker)$/],
+  ['packages/1-framework/3-tooling/cli-telemetry/test/enrich.test.ts', /^(?:marker)$/],
+  ['packages/1-framework/3-tooling/cli-telemetry/test/integration.test.ts', /^(?:marker|markers)$/],
+  ['packages/1-framework/3-tooling/cli/src/commands/init/prisma7-detect.ts', /^(?:marker)$/],
+  ['packages/1-framework/3-tooling/cli/test/orm/init-prisma7-detect.test.ts', /^(?:marker)$/],
+  [
+    'packages/1-framework/3-tooling/cli/test/orm/load-config.test.ts',
+    /^(?:CONFIG\.VERSION_MARKER_MISSING)$/,
+  ],
+  [
+    'packages/1-framework/3-tooling/config-loader/README.md',
+    /^(?:CONFIG\.VERSION_MARKER_MISSING)$/,
+  ],
+  [
+    'packages/1-framework/3-tooling/config-loader/src/load.ts',
+    /^(?:engineMarker|errorConfigVersionMarkerMissing|marker|markers|version-marker)$/,
+  ],
+  [
+    'packages/1-framework/3-tooling/config-loader/test/evaluate-config-module.test.ts',
+    /^(?:marker)$/,
+  ],
+  [
+    'packages/1-framework/3-tooling/config-loader/test/load.test.ts',
+    /^(?:CONFIG\.VERSION_MARKER_MISSING|marker)$/,
+  ],
+  [
+    'packages/1-framework/3-tooling/config-loader/test/section-requirements.test.ts',
+    /^(?:marker)$/,
+  ],
+  ['packages/1-framework/3-tooling/language-server/README.md', /^(?:markers)$/],
+  ['packages/1-framework/3-tooling/language-server/src/semantic-tokens.ts', /^(?:marker)$/],
+  [
+    'packages/1-framework/3-tooling/language-server/test/attribute-spec-consumability.test.ts',
+    /^(?:marker|markerSpec|rlsMarker)$/,
+  ],
+  [
+    'packages/1-framework/3-tooling/language-server/test/completion-provider.attributes.test.ts',
+    /^(?:marker)$/,
+  ],
+  [
+    'packages/1-framework/3-tooling/language-server/test/completion-provider.field-types.test.ts',
+    /^(?:Marker)$/,
+  ],
+  [
+    'packages/1-framework/3-tooling/language-server/test/completion-provider.mixin-bodies.test.ts',
+    /^(?:marker)$/,
+  ],
+  [
+    'packages/1-framework/3-tooling/language-server/test/config-resolution.test.ts',
+    /^(?:CONFIG\.VERSION_MARKER_MISSING)$/,
+  ],
+  [
+    'packages/1-framework/3-tooling/language-server/test/helpers/completion-provider.ts',
+    /^(?:marker|markerAttribute)$/,
+  ],
+  [
+    'packages/1-framework/3-tooling/language-server/test/server.test.ts',
+    /^(?:marker|markerAttribute)$/,
+  ],
+  ['packages/1-framework/3-tooling/language-server/test/signature-help.test.ts', /^(?:markers)$/],
+  ['packages/2-mongo-family/4-query/query-ast/src/query-plan.ts', /^(?:marker)$/],
+  ['packages/2-mongo-family/5-query-builders/query-builder/README.md', /^(?:Marker|marker)$/],
+  [
+    'packages/2-mongo-family/5-query-builders/query-builder/src/builder.ts',
+    /^(?:marker|marker-gated|marker-transition|markers)$/,
+  ],
+  ['packages/2-mongo-family/5-query-builders/query-builder/src/exports/index.ts', /^(?:markers)$/],
+  ['packages/2-mongo-family/5-query-builders/query-builder/src/field-accessor.ts', /^(?:marker)$/],
+  ['packages/2-mongo-family/5-query-builders/query-builder/src/lookup-builder.ts', /^(?:Marker)$/],
+  ['packages/2-mongo-family/5-query-builders/query-builder/src/markers.ts', /^(?:marker|markers)$/],
+  [
+    'packages/2-mongo-family/5-query-builders/query-builder/src/resolve-path.ts',
+    /^(?:Marker|marker)$/,
+  ],
+  ['packages/2-mongo-family/5-query-builders/query-builder/src/types.ts', /^(?:marker)$/],
+  [
+    'packages/2-mongo-family/5-query-builders/query-builder/test/field-accessor.test-d.ts',
+    /^(?:marker)$/,
+  ],
+  [
+    'packages/2-mongo-family/5-query-builders/query-builder/test/find-and-modify.test.ts',
+    /^(?:marker-gated|markers)$/,
+  ],
+  [
+    'packages/2-mongo-family/5-query-builders/query-builder/test/pipeline-updates.test.ts',
+    /^(?:marker)$/,
+  ],
+  [
+    'packages/2-mongo-family/5-query-builders/query-builder/test/resolve-path.test-d.ts',
+    /^(?:marker)$/,
+  ],
+  [
+    'packages/2-mongo-family/5-query-builders/query-builder/test/state-machine-surface.test-d.ts',
+    /^(?:marker|marker-gated|markers)$/,
+  ],
+  [
+    'packages/2-mongo-family/5-query-builders/query-builder/test/state-machine.test-d.ts',
+    /^(?:marker|marker-gated|marker-table|markers)$/,
+  ],
+  ['packages/2-sql-family/1-core/contract/src/sql-expression.ts', /^(?:SQL_EXPRESSION_MARKER)$/],
+  ['packages/2-sql-family/1-core/contract/test/sql-expression.test-d.ts', /^(?:marker)$/],
+  ['packages/2-sql-family/1-core/contract/test/sql-expression.test.ts', /^(?:marker)$/],
+  ['packages/2-sql-family/1-core/schema-ir/test/naming.test.ts', /^(?:marker)$/],
+  [
+    'packages/2-sql-family/1-core/schema-ir/test/sql-schema-ir-node.test.ts',
+    /^(?:marker|target\.marker)$/,
+  ],
+  [
+    'packages/2-sql-family/2-authoring/contract-ts/test/contract-dsl.default-sql-expression.test.ts',
+    /^(?:marker)$/,
+  ],
+  [
+    'packages/2-sql-family/2-authoring/contract-ts/test/entities-namespace.exemplar.test.ts',
+    /^(?:Marker)$/,
+  ],
+  [
+    'packages/2-sql-family/4-lanes/relational-core/src/exports/functions.ts',
+    /^(?:SubqueryMarker)$/,
+  ],
+  [
+    'packages/2-sql-family/4-lanes/relational-core/src/expression.ts',
+    /^(?:RowReturningStatementMarker)$/,
+  ],
+  ['packages/2-sql-family/4-lanes/relational-core/src/functions.ts', /^(?:SubqueryMarker)$/],
+  ['packages/2-sql-family/4-lanes/relational-core/src/plan.ts', /^(?:marker)$/],
+  ['packages/2-sql-family/4-lanes/relational-core/src/sql-execution-plan.ts', /^(?:marker)$/],
+  ['packages/2-sql-family/4-lanes/relational-core/test/ast/raw-query.test.ts', /^(?:marker)$/],
+  [
+    'packages/2-sql-family/4-lanes/relational-core/test/expression/raw-statement.test.ts',
+    /^(?:marker)$/,
+  ],
+  ['packages/2-sql-family/4-lanes/sql-builder/src/runtime/query-impl.ts', /^(?:SubqueryMarker)$/],
+  [
+    'packages/2-sql-family/4-lanes/sql-builder/src/types/mutation-query.ts',
+    /^(?:RowReturningStatementMarker)$/,
+  ],
+  ['packages/2-sql-family/5-runtime/test/prepared.test.ts', /^(?:__preparedSlotMarker|markers)$/],
+  ['packages/2-sql-family/5-runtime/test/seeded-secret-codec.ts', /^(?:marker)$/],
+  [
+    'packages/2-sql-family/9-family/test/psl-contract-infer/relation-inference.test.ts',
+    /^(?:marker)$/,
+  ],
+  ['packages/3-extensions/postgis/test/ewkb.test.ts', /^(?:marker)$/],
+  [
+    'packages/3-extensions/sql-orm-client/test/collection-methods-fixture.ts',
+    /^(?:MARKER|collectionMethodsTestMarker)$/,
+  ],
+  ['packages/3-extensions/sql-orm-client/test/collection-methods.types.test-d.ts', /^(?:marker)$/],
+  [
+    'packages/3-extensions/sql-orm-client/test/fixtures/collection-methods/generated/contract.d.ts',
+    /^(?:collectionMethodsTestMarker)$/,
+  ],
+  [
+    'packages/3-extensions/sql-orm-client/test/fixtures/collection-methods/generated/contract.json',
+    /^(?:collectionMethodsTestMarker)$/,
+  ],
+  ['packages/3-extensions/sql-orm-client/test/orm.test.ts', /^(?:instanceMarker)$/],
+  ['packages/3-targets/mysql/1-mysql/1-target/src/core/sql-lexer.ts', /^(?:marker)$/],
+  ['packages/3-targets/postgres/1-target/src/contract-free/checks.ts', /^(?:marker)$/],
+  ['packages/3-targets/postgres/1-target/src/core/authoring.ts', /^(?:marker)$/],
+  [
+    'packages/3-targets/postgres/1-target/src/core/full-text-options.ts',
+    /^(?:MARKER|checkMarker|markers)$/,
+  ],
+  [
+    'packages/3-targets/postgres/1-target/src/core/migrations/contract-to-postgres-database-schema-node.ts',
+    /^(?:Marker-driven)$/,
+  ],
+  [
+    'packages/3-targets/postgres/1-target/src/core/postgres-rls-enablement.ts',
+    /^(?:Markers|marker)$/,
+  ],
+  ['packages/3-targets/postgres/1-target/src/core/psl-infer/infer-model-blocks.ts', /^(?:marker)$/],
+  [
+    'packages/3-targets/postgres/1-target/src/core/schema-ir/postgres-table-schema-node.ts',
+    /^(?:marker)$/,
+  ],
+  [
+    'packages/3-targets/postgres/1-target/test/migrations/contract-to-postgres-database-schema-node.test.ts',
+    /^(?:marker)$/,
+  ],
+  [
+    'packages/3-targets/postgres/1-target/test/migrations/rls-enablement-planner.test.ts',
+    /^(?:Marker-driven|marker|marker-driven|marker-removal)$/,
+  ],
+  [
+    'packages/3-targets/postgres/1-target/test/migrations/rls-verdict-matrix.test.ts',
+    /^(?:marker)$/,
+  ],
+  [
+    'packages/3-targets/postgres/1-target/test/psl-infer/infer-psl-contract-described-contracts.test.ts',
+    /^(?:contractWithRlsMarker|marker)$/,
+  ],
+  ['packages/3-targets/postgres/1-target/test/psl-policy-predicates.test.ts', /^(?:marker)$/],
+  ['packages/3-targets/postgres/1-target/test/psl-rls-authoring.test.ts', /^(?:marker)$/],
+  ['packages/3-targets/postgres/1-target/test/query-operations.test.ts', /^(?:marker)$/],
+  ['packages/3-targets/postgres/9-facade/README.md', /^(?:CONFIG\.VERSION_MARKER_MISSING)$/],
+  ['packages/3-targets/postgres/9-facade/src/contract/rls.ts', /^(?:markers)$/],
+  [
+    'packages/3-targets/postgres/9-facade/test/contract-builder/rls-entities.test.ts',
+    /^(?:marker)$/,
+  ],
+  [
+    'packages/9-public/@prisma/orm-family-sql/api.txt',
+    /^(?:RowReturningStatementMarker|SQL_EXPRESSION_MARKER|SubqueryMarker)$/,
+  ],
+  [
+    'packages/9-public/@prisma/orm-framework/api.txt',
+    /^(?:OptionalMarker|errorConfigVersionMarkerMissing)$/,
+  ],
+  ['packages/9-public/value-sets.json', /^(?:marker)$/],
+  ['scripts/check-commit-signoff.mjs', /^(?:marker)$/],
+  ['scripts/check-publish-deps.mjs', /^(?:marker)$/],
+  ['scripts/codemods/platform-internal-names.test.mjs', /^(?:marker)$/],
+  ['scripts/migrate-migrations-layout.mjs', /^(?:marker)$/],
+  ['scripts/public-api/api-compat.mjs', /^(?:marker)$/],
+  ['scripts/public-api/api-examples.mjs', /^(?:TSC_MARKER|withTscMarker)$/],
+  ['scripts/public-api/api-examples.test.mjs', /^(?:marker)$/],
+  ['scripts/public-api/api-lines.mjs', /^(?:TYPE_ONLY_MARKER)$/],
+  ['scripts/public-api/compat-declarations.mjs', /^(?:marker|markers)$/],
+  ['scripts/public-api/compat.mjs', /^(?:marker)$/],
+  [
+    'scripts/public-api/compat.test.mjs',
+    /^(?:fixture-marker-dep|marker|marker-dep|marker-forward|shape-marker)$/,
+  ],
+  ['scripts/public-api/fixtures/compat/marker-dep/package.json', /^(?:fixture-marker-dep)$/],
+  ['scripts/public-api/fixtures/compat/marker-forward/lib/index.d.mts', /^(?:fixture-marker-dep)$/],
+  ['scripts/public-api/flatten.mjs', /^(?:marker)$/],
+  ['scripts/public-api/internal-names.mjs', /^(?:marker)$/],
+  ['scripts/public-api/signature-levels.mjs', /^(?:marker)$/],
+  ['scripts/publish-packages.mjs', /^(?:markers)$/],
+  ['scripts/regen-example-migrations.mjs', /^(?:marker)$/],
+  ['scripts/run-logged.test.mjs', /^(?:marker)$/],
+  ['skills-contrib/draft-release-notes/SKILL.md', /^(?:marker)$/],
+  [
+    'skills-contrib/review-fetch-phase/scripts/review-artifacts.mjs',
+    /^(?:stripReviewFrameworkMarkers)$/,
+  ],
+  ['skills/prisma-8/references/contract.md', /^(?:CONFIG\.VERSION_MARKER_MISSING)$/],
+  ['skills/prisma-8/references/debug.md', /^(?:CONFIG\.VERSION_MARKER_MISSING)$/],
+  ['skills/prisma-8/references/feedback.md', /^(?:markers)$/],
+  [
+    'test/integration/test/cli-journeys/stale-contract-default-existing-tables.e2e.test.ts',
+    /^(?:TEXT_MARKER|marker|scenario\.marker|stale-default-marker)$/,
+  ],
+  ['test/integration/test/cli.config-section-requirements.test.ts', /^(?:marker)$/],
+  ['test/integration/test/cli.emit-command.test.ts', /^(?:CONFIG\.VERSION_MARKER_MISSING)$/],
+  [
+    'test/integration/test/fixtures/cli/cli-integration-test-app/fixtures/emit-command/prisma.config.missing-output.ts',
+    /^(?:CONFIG\.VERSION_MARKER_MISSING)$/,
+  ],
+  ['test/integration/test/ports/engines/failing.md', /^(?:marker)$/],
+  ['test/integration/test/ports/prisma/failing.md', /^(?:marker)$/],
+  [
+    'test/integration/test/sql-orm-client/fixtures/collection-methods/contract.prisma',
+    /^(?:collectionMethodsTestMarker)$/,
+  ],
+  [
+    'test/integration/test/sql-orm-client/fixtures/collection-methods/generated/contract.d.ts',
+    /^(?:collectionMethodsTestMarker)$/,
+  ],
+  [
+    'test/integration/test/sql-orm-client/fixtures/collection-methods/generated/contract.json',
+    /^(?:collectionMethodsTestMarker)$/,
+  ],
+  ['test/integration/test/utils/node-without-temporal.ts', /^(?:marker)$/],
+]);
+
+/** Names of another meaning that nothing else is called. */
+const OTHER_MEANING_TOKENS = /^(?:CONFIG\.VERSION_MARKER_MISSING|errorConfigVersionMarkerMissing)$/;
 
 const ALLOWED = [
   {
-    why: 'a record of what earlier releases shipped or of past work: release notes, the changelog, upgrade instructions and their scripts and fixtures (each names the old names it rewrites), the shipped upgrade guides, project records, the CLI recordings until the record-cli workflow regenerates them, and the API records that name each renamed export and error code by its old name',
+    why: 'a record of what earlier releases shipped or of past work: release notes, the changelog, released upgrade instructions, the shipped upgrade guides, project records, the tests and fixtures of upgrade scripts, the CLI recordings until the record-cli workflow regenerates them, and the API records that name each renamed export and error code by its old name',
     matches: pathIn([
       /^(CHANGELOG\.md|docs\/releases\/|upgrade-instructions\/releases\/|skills\/prisma-8\/upgrading\/|projects\/|drive\/)/,
       /^test\/integration\/test\/upgrade-instructions\//,
@@ -69,50 +486,20 @@ const ALLOWED = [
     ]),
   },
   {
-    why: "a name stored in databases or read by earlier releases: the SQLite and MySQL table `_prisma_marker`, the lock names, the release candidates' PostgreSQL table `prisma_contract.marker`, the Prisma space's first migration and its op ids, and the code and tests that create, read or move that table",
-    matches: (relPath, line, token) =>
-      STORED_TOKENS.some((pattern) => pattern.test(token)) ||
-      /prisma_contract|"prisma"\."marker"|prisma\.marker|`marker`|'marker'|release candidate/.test(
-        line,
-      ) ||
-      pathIn([
-        /^packages\/3-targets\/postgres\/1-target\/migrations\//,
-        /prisma-tables-first-migration\.test\.ts$/,
-        /^upgrade-instructions\/pending\/prisma-signatures-and-config\//,
-        /prisma-tables-space\.integration\.test\.ts$/,
-        /release-candidate-prisma-tables\.ts$/,
-        /contract-free\/(columns|ddl)\.test\.ts$/,
-        /ddl-create-table-lowering\.test\.ts$/,
-      ])(relPath),
+    why: "a name stored in databases or read by earlier releases: the SQLite and MySQL table `_prisma_marker`, the lock names, the release candidates' PostgreSQL table `prisma_contract.marker` and its op ids in the Prisma space's first migration, and, in the files that create, read or move those tables, the table's name `marker`",
+    matches: (relPath, line, token, before) =>
+      STORED_TOKENS.test(token) ||
+      STORED_BEFORE.test(before) ||
+      relPath.startsWith('packages/3-targets/postgres/1-target/migrations/') ||
+      STORED_TABLE_FILES.has(relPath) ||
+      (STORED_FILES.has(relPath) && /^markers?$/.test(token) && /[`'"]$/.test(before)),
   },
   {
-    why: 'another meaning of the word: the config and PSL version markers, PSL syntax, type brands, query-builder phantom types, the migration graph glyphs, `ts_headline` options, test fixtures named so, and the compatibility checker of this repository',
+    why: 'another meaning of the word: the config and PSL version markers, PSL syntax, type brands, query-builder phantom types, the migration graph glyphs, `ts_headline` selectors, test fixtures named so, and the compatibility checker of this repository; each allowed only in the files listed for it, or as one of a few whole phrases',
     matches: (relPath, line, token) =>
-      OTHER_MEANING_TOKENS.some((pattern) => pattern.test(token)) ||
-      OTHER_MEANING_LINE.test(line) ||
-      pathIn([
-        /^scripts\/public-api\//,
-        /^packages\/1-framework\/2-authoring\/psl-(parser|printer)\//,
-        /^packages\/1-framework\/3-tooling\/language-server\//,
-        /^packages\/2-mongo-family\/5-query-builders\//,
-        /^packages\/3-extensions\/sql-orm-client\/test\/(fixtures\/|collection-methods)/,
-        /^test\/integration\/test\/sql-orm-client\/fixtures\//,
-        /^examples\/prisma-8-postgis-demo\//,
-        /rls|psl-policy-predicates|full-text-options|sql-expression|entities-namespace\.exemplar|relation-inference|enum-type\.test|sql-schema-ir-node\.test|node-without-temporal|stale-contract-default-existing-tables/,
-        /ADR (013|025|030|129|162|200|201|204|206|229|234|236|243|244|247|249|250|258|268|269|308|322|336) /,
-        /^docs\/(Telemetry|Public API Compatibility)\.md$/,
-        /declaration-merging-registries|Mongo Pipeline Builder|framework-gaps|typescript-patterns/,
-        /^\.agents\/rules\/config-validation-and-normalization\.mdc$/,
-        /^skills\/prisma-8\/references\/feedback\.md$/,
-        /^test\/integration\/test\/ports\//,
-        /^\.github\/workflows\/scripts\/api-changes(\.test)?\.mjs$/,
-        /execution\/(query-plan|runtime-middleware)\.ts$|query-ast\/src\/query-plan\.ts$|relational-core\/src\/(plan|sql-execution-plan)\.ts$/,
-        /^packages\/1-framework\/3-tooling\/(cli-telemetry|config-loader)\//,
-        /prisma7-detect\.ts$|config-types\.ts$|config-section-requirements\.test\.ts$|load-config\.test\.ts$|init-prisma7-detect\.test\.ts$/,
-        /prepared\.test\.ts$|seeded-secret-codec\.ts$|sql-lexer\.ts$|contract-free\/checks\.ts$|core\/authoring\.ts$|infer-model-blocks\.ts$|query-operations\.test\.ts$|ewkb\.test\.ts$|naming\.test\.ts$|raw-(query|statement)\.test\.ts$/,
-        /^scripts\/(check-publish-deps|publish-packages|regen-example-migrations|check-commit-signoff|migrate-migrations-layout|run-logged\.test|codemods\/platform-internal-names\.test)\.mjs$/,
-        /^skills-contrib\//,
-      ])(relPath),
+      OTHER_MEANING_PHRASE.test(line) ||
+      OTHER_MEANING_TOKENS.test(token) ||
+      (OTHER_MEANING_FILES.get(relPath)?.test(token) ?? false),
   },
   {
     why: 'the `verifyMarker` client option and the names built on it, whose public name is not settled yet; temporary, removed by the step that renames the option',
@@ -161,8 +548,8 @@ export function trackedFiles(scanDir) {
 }
 
 /** The allowance covering the occurrence `token` on `line` of `relPath`, or undefined. */
-export function allowanceFor(relPath, line, token) {
-  return ALLOWED.find((allowance) => allowance.matches(relPath, line, token));
+export function allowanceFor(relPath, line, token, before = '') {
+  return ALLOWED.find((allowance) => allowance.matches(relPath, line, token, before));
 }
 
 /** Every disallowed occurrence in one file's text. */
@@ -171,7 +558,7 @@ export function violationsIn(relPath, content) {
   if (!/marker/i.test(content)) return violations;
   content.split('\n').forEach((line, index) => {
     for (const { at, token } of occurrences(line)) {
-      if (allowanceFor(relPath, line, token) !== undefined) continue;
+      if (allowanceFor(relPath, line, token, line.slice(0, at)) !== undefined) continue;
       violations.push({ file: relPath, line: index + 1, column: at + 1, text: line.trim() });
       return;
     }

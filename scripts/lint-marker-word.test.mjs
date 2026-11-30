@@ -58,4 +58,30 @@ describe('the check that keeps the old word out', () => {
     const line = `Renamed from \`MIGRATION.${WORD.toUpperCase()}_CAS_FAILURE\`.\n`;
     assert.equal(violationsIn('docs/reference/other.md', line).length, 1);
   });
+
+  it('fails on the word beside words another meaning uses elsewhere', () => {
+    const source = [
+      `// The control plane could not read the ${WORD}`,
+      `...ifDefined('${WORD}', inputs.verified.${WORD}),`,
+      `throw new Error('Contract ${WORD} not found (codec check)');`,
+    ].join('\n');
+    assert.deepEqual(
+      violationsIn('packages/1-framework/3-tooling/cli/src/orm/db/verify.ts', source).map(
+        (v) => v.line,
+      ),
+      [1, 2, 3],
+    );
+  });
+
+  it('allows a name of another meaning only in the file it belongs to', () => {
+    const line = `function check${Word}(method: string, value: string) {}\n`;
+    assert.deepEqual(
+      violationsIn('packages/3-targets/postgres/1-target/src/core/full-text-options.ts', line),
+      [],
+    );
+    assert.equal(
+      violationsIn('packages/3-targets/postgres/1-target/src/core/other.ts', line).length,
+      1,
+    );
+  });
 });
