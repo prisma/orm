@@ -88,7 +88,7 @@ The four values sit on a spectrum of framework ownership:
 export type ControlPolicy = 'managed' | 'tolerated' | 'external' | 'observed';
 ```
 
-The vocabulary is **framework-locked**. A target may extend the set of IR node *kinds* that carry a policy — Postgres enums carry one, and roles or RLS policies would when they become persisted kinds — but no target may introduce a fifth *value*. The four values let the verifier and planner dispatch exhaustively without ever inspecting which target produced the object. A new value is a deliberate framework-level change, made only when a concrete need for a fifth posture appears; it is not an extension point targets reach for.
+The vocabulary is **framework-locked**. A target may extend the set of IR node *kinds* that carry a policy — Postgres enums carry one, and roles or RLS policies would when they become persisted kinds — but no target may introduce a fifth *value*. The four values let the verifier and planner dispatch exhaustively without ever inspecting which target produced the object. A new value is a deliberate framework-level change, made only when a concrete need for a fifth posture appears; it is not an extension point targets reach for. Code outside our packages, such as a target's verifier or an application reading a contract, may also handle each value, so the type of the vocabulary is closed and a fifth value waits for a major version.
 
 ## Resolving an object's effective policy
 
