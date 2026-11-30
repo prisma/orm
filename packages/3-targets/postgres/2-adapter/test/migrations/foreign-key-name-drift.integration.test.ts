@@ -90,9 +90,10 @@ async function planAndApply(
   driver: PostgresControlDriver,
   schema: SqlSchemaIRNode,
   policy: MigrationOperationPolicy,
+  targetContract: Contract<SqlStorage> = contract,
 ): Promise<{ readonly sql: readonly string[] }> {
   const planned = postgresTargetDescriptor.createPlanner(controlAdapter).plan({
-    contract,
+    contract: targetContract,
     schema,
     policy,
     fromContract: null,
@@ -112,7 +113,7 @@ async function planAndApply(
         plan: planned.plan,
         migrationEdges: synthEdges(planned.plan),
         driver,
-        destinationContract: contract,
+        destinationContract: targetContract,
         policy,
         frameworkComponents,
       },
@@ -124,9 +125,18 @@ async function planAndApply(
   };
 }
 
-async function verify(driver: PostgresControlDriver, strict: boolean) {
-  const schema = await familyInstance.introspect({ driver, contract });
-  return familyInstance.verifySchema({ contract, schema, strict, frameworkComponents });
+async function verify(
+  driver: PostgresControlDriver,
+  strict: boolean,
+  targetContract: Contract<SqlStorage> = contract,
+) {
+  const schema = await familyInstance.introspect({ driver, contract: targetContract });
+  return familyInstance.verifySchema({
+    contract: targetContract,
+    schema,
+    strict,
+    frameworkComponents,
+  });
 }
 
 async function constraintNamesOfKind(
@@ -340,6 +350,107 @@ describe('foreign key and unique constraint name drift', { concurrent: false }, 
       const result = await verify(driver!, true);
       expect(result.ok).toBe(true);
       expect(result.schema.issues).toEqual([]);
+    });
+  });
+
+  describe('explicit foreign-key and unique names over 63 bytes', () => {
+    const longFkName = 'post_explicit_foreign_key_name_exceeding_sixty_three_bytes_1234567890';
+    const longUniqueName = 'post_explicit_unique_constraint_name_exceeding_sixty_three_bytes_12345';
+    const overlongContract: Contract<SqlStorage> = {
+      target: 'postgres',
+      targetFamily: 'sql',
+      profileHash: profileHash('fk-and-unique-overlong-names'),
+      storage: new SqlStorage({
+        storageHash: coreHash('fk-and-unique-overlong-names'),
+        namespaces: {
+          public: postgresCreateNamespace({
+            id: asNamespaceId('public'),
+            entries: {
+              table: {
+                author: {
+                  columns: {
+                    id: { dataType: 'pg/text', codecId: 'pg/text@1', nullable: false },
+                  },
+                  primaryKey: { columns: ['id'] },
+                  uniques: [],
+                  indexes: [],
+                  foreignKeys: [],
+                },
+                post: {
+                  columns: {
+                    id: { dataType: 'pg/text', codecId: 'pg/text@1', nullable: false },
+                    authorId: { dataType: 'pg/text', codecId: 'pg/text@1', nullable: true },
+                    slug: { dataType: 'pg/text', codecId: 'pg/text@1', nullable: false },
+                  },
+                  primaryKey: { columns: ['id'] },
+                  uniques: [{ columns: ['slug'], name: longUniqueName }],
+                  indexes: [],
+                  foreignKeys: [
+                    {
+                      source: {
+                        namespaceId: asNamespaceId('public'),
+                        tableName: 'post',
+                        columns: ['authorId'],
+                      },
+                      target: {
+                        namespaceId: asNamespaceId('public'),
+                        tableName: 'author',
+                        columns: ['id'],
+                      },
+                      name: longFkName,
+                    },
+                  ],
+                },
+              },
+            },
+          }),
+        },
+      }),
+      roots: {},
+      domain: applicationDomainOf({ models: {} }),
+      capabilities: {},
+      extensions: {},
+      meta: {},
+    };
+
+    it('verifies cleanly and plans no follow-up rename after apply', {
+      timeout: testTimeout,
+    }, async () => {
+      await resetDatabase(driver!);
+      const empty = postgresTargetDescriptor.migrations.contractToSchema(
+        null,
+        frameworkComponents,
+      ) as SqlSchemaIRNode;
+      await planAndApply(driver!, empty, INIT_ADDITIVE_POLICY, overlongContract);
+
+      expect(await constraintNamesOfKind(driver!, 'f')).toEqual([longFkName.slice(0, 63)]);
+      expect(await constraintNamesOfKind(driver!, 'u')).toEqual([longUniqueName.slice(0, 63)]);
+
+      for (const strict of [true, false]) {
+        const verified = await verify(driver!, strict, overlongContract);
+        expect(verified.ok).toBe(true);
+        expect(verified.schema.issues).toEqual([]);
+      }
+
+      const liveSchema = await familyInstance.introspect({
+        driver: driver!,
+        contract: overlongContract,
+      });
+      const followup = postgresTargetDescriptor.createPlanner(controlAdapter).plan({
+        contract: overlongContract,
+        schema: liveSchema,
+        policy: everyClass,
+        fromContract: null,
+        origin: null,
+        statements: [],
+        frameworkComponents,
+        spaceId: APP_SPACE_ID,
+        snapshotsImportPath: '../../snapshots',
+      });
+      expect(followup.kind).toBe('success');
+      if (followup.kind === 'success') {
+        expect(followup.plan.operations).toEqual([]);
+      }
     });
   });
 });
