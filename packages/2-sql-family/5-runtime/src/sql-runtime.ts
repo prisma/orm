@@ -125,6 +125,7 @@ import {
 } from './runtime-transaction';
 import type { ExecutionContext } from './sql-context';
 import { SqlFamilyAdapter } from './sql-family-adapter';
+import { warnOfCapabilitiesNotProvided } from './stack-capabilities';
 import { validateTransactionTimeout } from './transaction-deadline';
 import {
   createTransactionStart,
@@ -390,6 +391,11 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
     };
 
     super({ middleware: middleware ?? [], ctx: sqlCtx });
+    warnOfCapabilitiesNotProvided(
+      context.contract,
+      { adapter: adapter.profile, driver },
+      { log: sqlCtx.log, ...ifDefined('verifyMarker', verifyMarker) },
+    );
     this.#holdFinishedChildren = this.middleware.some((mw) => mw.activityFinalized !== undefined);
 
     this.contract = context.contract;

@@ -1105,5 +1105,68 @@
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "4daaae8ac6c48ef0",
     "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./adapter/runtime",
+    "export": "default",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "5c252a998da5a735",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it, in place of `capabilities`."
+  },
+  {
+    "path": "./target",
+    "export": "MongoMigrationPlanner",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "3c7adfefb4d2ccec",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it, in place of `capabilities`."
+  },
+  {
+    "path": "./target",
+    "export": "MongoMigrationPlanner",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "3c7adfefb4d2ccec",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it, in place of `capabilities`."
+  },
+  {
+    "path": "./target",
+    "export": "MongoTargetContract",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "a1f56017c2bde9c9",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it, in place of `capabilities`."
+  },
+  {
+    "path": "./target/control",
+    "export": "MongoMigrationPlanner",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "3c7adfefb4d2ccec",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it, in place of `capabilities`."
+  },
+  {
+    "path": "./target/control",
+    "export": "MongoMigrationPlanner",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "3c7adfefb4d2ccec",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it, in place of `capabilities`."
+  },
+  {
+    "path": "./target/control",
+    "export": "MongoTargetContract",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "a1f56017c2bde9c9",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it, in place of `capabilities`."
   }
 ]

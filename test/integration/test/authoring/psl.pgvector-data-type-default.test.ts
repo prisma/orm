@@ -9,8 +9,8 @@ import { materialiseMigrationPackage } from '@internal/migration-tools/io';
 import { emitContractSpaceArtifacts } from '@internal/migration-tools/spaces';
 import {
   postgres18,
-  postgresContractCapabilities,
   postgresDriver,
+  postgresRequiredCapabilities,
 } from '@internal/postgres/config';
 import { normalizeSqlStorage } from '@internal/sql-contract/normal-form';
 import { sqlEmission } from '@internal/sql-contract-emitter';
@@ -97,7 +97,7 @@ model Document {
         process.chdir(testDir);
 
         const pslResult = await prismaContract('./schema.prisma', {
-          capabilities: postgresContractCapabilities([...postgres18, ...postgresDriver]),
+          requiredCapabilities: postgresRequiredCapabilities([...postgres18, ...postgresDriver]),
           target: postgresPackRef,
           createNamespace: postgresCreateNamespace,
         }).source.load({

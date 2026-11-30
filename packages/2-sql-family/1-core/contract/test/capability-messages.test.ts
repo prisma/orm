@@ -6,11 +6,11 @@ import {
 
 describe('capabilityKeysText', () => {
   it.each([
-    [['sql.returning'], '`sql.returning`'],
-    [['sql.returning', 'sql.lateral'], '`sql.returning` and `sql.lateral`'],
+    [['db.returning'], '`db.returning`'],
+    [['db.returning', 'db.lateral'], '`db.returning` and `db.lateral`'],
     [
-      ['sql.returning', 'sql.lateral', 'postgres.distinctOn'],
-      '`sql.returning`, `sql.lateral` and `postgres.distinctOn`',
+      ['db.returning', 'db.lateral', 'db.distinctOn'],
+      '`db.returning`, `db.lateral` and `db.distinctOn`',
     ],
   ])('lists %j as %s', (keys, text) => {
     expect(capabilityKeysText(keys)).toBe(text);
@@ -19,22 +19,22 @@ describe('capabilityKeysText', () => {
 
 describe('capabilityUnavailableMessage', () => {
   it('names the feature and the key, and says how to enable it', () => {
-    expect(capabilityUnavailableMessage('`upsert()`', ['sql.insertOnConflictTarget'])).toBe(
-      "`upsert()` is unavailable: your contract declares no dependency on `sql.insertOnConflictTarget`. To enable it, add `sql.insertOnConflictTarget` to your contract's required capabilities.",
+    expect(capabilityUnavailableMessage('`upsert()`', ['db.insertOnConflictTarget'])).toBe(
+      "`upsert()` is unavailable: your contract declares no dependency on `db.insertOnConflictTarget`. To enable it, add `db.insertOnConflictTarget` to your contract's required capabilities.",
     );
   });
 
   it('puts the reason between the two sentences', () => {
     expect(
-      capabilityUnavailableMessage('`create()`', ['sql.returning'], 'It reads back by key.'),
+      capabilityUnavailableMessage('`create()`', ['db.returning'], 'It reads back by key.'),
     ).toBe(
-      "`create()` is unavailable: your contract declares no dependency on `sql.returning`. It reads back by key. To enable it, add `sql.returning` to your contract's required capabilities.",
+      "`create()` is unavailable: your contract declares no dependency on `db.returning`. It reads back by key. To enable it, add `db.returning` to your contract's required capabilities.",
     );
   });
 
   it('lists several keys', () => {
-    expect(capabilityUnavailableMessage('`find()`', ['sql.jsonAgg', 'sql.lateral'])).toBe(
-      "`find()` is unavailable: your contract declares no dependency on `sql.jsonAgg` and `sql.lateral`. To enable it, add `sql.jsonAgg` and `sql.lateral` to your contract's required capabilities.",
+    expect(capabilityUnavailableMessage('`find()`', ['db.jsonAgg', 'db.lateral'])).toBe(
+      "`find()` is unavailable: your contract declares no dependency on `db.jsonAgg` and `db.lateral`. To enable it, add `db.jsonAgg` and `db.lateral` to your contract's required capabilities.",
     );
   });
 });

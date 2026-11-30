@@ -1280,6 +1280,7 @@ describe('db update', () => {
           cwd: projectDir,
           configPath: undefined,
           dbGiven: false,
+          configLacksConnection: false,
           rerunArgs: [],
           statementArgs: [],
         },

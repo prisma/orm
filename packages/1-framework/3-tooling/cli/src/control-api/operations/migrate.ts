@@ -56,7 +56,7 @@ import { errorMarkerMismatch, readLedgerQuietly } from '../../utils/marker-misma
 import { migrateRunnerFailureError } from '../../utils/migrate-failure';
 import type { DataProtectionRefusedOperation } from '../../utils/policy-errors';
 import { declaredSettingsText, errorPermitPolicyChangeNeedsRef } from '../../utils/policy-errors';
-import type { CliInvocation } from '../../utils/printed-command';
+import { type CliInvocation, cliCommand } from '../../utils/printed-command';
 import type { FailedMigrationOnDisk } from '../../utils/runner-failure-advice';
 import { subjectText } from '../statements/plan-questions';
 import type {
@@ -1062,6 +1062,7 @@ export function neverPlannedSpaceFailure(
         run.appSpace,
         databasePositionOf(space.liveMarker?.storageHash),
         planEndOf(run.target),
+        cliCommand(run.invocation, 'db sign'),
       ),
       run.invocation,
     );
@@ -1103,6 +1104,7 @@ export function unreachableSpaceFailure(
         run.appSpace,
         space.position ?? databasePositionOf(space.fromHash),
         planEndOf(run.target),
+        cliCommand(run.invocation, 'db sign'),
       ),
       run.invocation,
     );

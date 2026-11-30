@@ -69,6 +69,7 @@ import { snapshotRewriteAt } from '../../utils/next-actions';
 import { errorPermitPolicyChangeNeedsRef } from '../../utils/policy-errors';
 import {
   type CliInvocation,
+  cliCommand,
   cliInvocation,
   dbUpdateRerun,
   rerunFlags,
@@ -364,6 +365,7 @@ export function createDbUpdateCommand(createClient: CreateControlClient) {
             createClient,
           },
           destination,
+          cliInvocation(ctx, args.flags.db),
         );
         return notOk(
           normalizeError(
@@ -606,6 +608,7 @@ export function createDbUpdateCommand(createClient: CreateControlClient) {
 async function migrationPlanIfReachable(
   inputs: Parameters<typeof prepareMigrationRun>[0],
   destination: ResolveContractRefToSnapshotSuccess | undefined,
+  invocation: CliInvocation,
 ): Promise<MigrationPlanArguments> {
   const end: PlanEnd =
     destination === undefined
@@ -649,10 +652,11 @@ async function migrationPlanIfReachable(
       : read.kind === 'failed'
         ? { kind: 'unknown', reason: `The CLI could not read the database: ${read.cause}` }
         : databasePositionOf(read.marker?.storageHash);
+  const sign = cliCommand(invocation, 'db sign');
   if (typeof space !== 'string') {
     return read?.kind === 'read'
-      ? migrationPlanForDatabase(space, read.marker, end)
-      : migrationPlanArguments(space, position, end);
+      ? migrationPlanForDatabase(space, read.marker, end, sign)
+      : migrationPlanArguments(space, position, end, sign);
   }
   return {
     from: migrationPlanChoice(undefined, space),

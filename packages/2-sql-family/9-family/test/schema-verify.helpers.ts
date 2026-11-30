@@ -56,7 +56,7 @@ export function createTestContract(
       ...ifDefined('types', storageTypes),
     }),
     domain: applicationDomainOf({ models: {} }),
-    capabilities: {},
+    requiredCapabilities: {},
     meta: {},
     extensions,
   };

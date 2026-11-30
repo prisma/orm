@@ -4,8 +4,8 @@ import postgresDriverDescriptor from '@internal/driver-postgres/control';
 import sql from '@internal/family-sql/control';
 import {
   postgres18,
-  postgresContractCapabilities,
   postgresDriver,
+  postgresRequiredCapabilities,
 } from '@internal/postgres/config';
 import { prismaContract } from '@internal/sql-contract-psl/provider';
 import postgres from '@internal/target-postgres/control';
@@ -23,7 +23,7 @@ export default definePrismaConfig({
     extensions,
     contract: {
       ...prismaContract('./schema.prisma', {
-        capabilities: postgresContractCapabilities([...postgres18, ...postgresDriver]),
+        requiredCapabilities: postgresRequiredCapabilities([...postgres18, ...postgresDriver]),
         output: 'output/contract.json',
         target: postgres,
         createNamespace: postgresCreateNamespace,

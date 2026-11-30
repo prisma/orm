@@ -162,6 +162,7 @@ describe('buildStatusHeadline', () => {
         targetHash: 'abc',
         markerDiverged: false,
         markerHash: 'abc',
+        invocation: undefined,
       }),
     ).toBe('Up to date');
   });
@@ -173,6 +174,7 @@ describe('buildStatusHeadline', () => {
         targetHash: 'deadbeef',
         markerDiverged: false,
         markerHash: 'marker',
+        invocation: undefined,
       }),
     ).toBe('2 pending — run `{bin} db migrate --to deadbeef`');
   });
@@ -185,6 +187,7 @@ describe('buildStatusHeadline', () => {
         refName: 'production',
         markerDiverged: false,
         markerHash: 'marker',
+        invocation: undefined,
       }),
     ).toBe('2 pending — run `{bin} db migrate --to production`');
   });
@@ -196,6 +199,7 @@ describe('buildStatusHeadline', () => {
         targetHash: 'b'.repeat(64),
         markerDiverged: true,
         markerHash: 'a'.repeat(64),
+        invocation: undefined,
       }),
     ).toBe('Database marker aaaaaaaaaaaa is not in the on-disk migration graph');
   });

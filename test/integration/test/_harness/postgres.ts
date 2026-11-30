@@ -83,7 +83,10 @@ export interface WithPostgresPortOptions {
 function enableReturning<T extends Contract<SqlStorage>>(contract: T): T {
   return {
     ...contract,
-    capabilities: { ...contract.capabilities, returning: { enabled: true } },
+    requiredCapabilities: {
+      ...contract.requiredCapabilities,
+      db: { ...contract.requiredCapabilities['db'], returning: true },
+    },
   } as T;
 }
 

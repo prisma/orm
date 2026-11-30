@@ -1,7 +1,9 @@
 import { existsSync } from 'node:fs';
 import { readdir, readFile } from 'node:fs/promises';
+import type { PrismaConfig } from '@internal/config/config-types';
 import { join } from 'pathe';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { executeMigrationNewCommand } from '../../src/control-api/operations/migration-new';
 import { harness } from './fixtures/migration-plan-project';
 import {
   createOfflineProject,
@@ -9,6 +11,7 @@ import {
   type OfflineProject,
   offlineConfig,
   removeOfflineProjects,
+  renderContractDtsMock,
   resetRenderContractDtsMock,
   seedDbRef,
   seedMigrationPackage,
@@ -195,6 +198,61 @@ describe('migration new', () => {
     expect(await scaffoldedDirs(project)).toEqual(['20260101T0000_initial']);
   });
 
+  it.each([
+    { config: 'has no value', overrides: {}, update: '{bin} db update --db <url>' },
+    {
+      config: 'has a value',
+      overrides: { db: { connection: 'postgres://localhost/app' } },
+      update: '{bin} db update',
+    },
+  ])(
+    'advises $update to advance the db ref when db.connection in the config $config',
+    async ({ overrides, update }) => {
+      const project = await createOfflineProject({ storageHash: HASH_TO });
+      await seedMigrationPackage({
+        appMigrationsDir: project.appMigrationsDir,
+        dirName: '20260101T0000_initial',
+        from: null,
+        to: HASH_FROM,
+      });
+
+      const result = await executeMigrationNewCommand({
+        config: {
+          ...offlineConfig({ project }),
+          baseDir: project.dir,
+          ...overrides,
+        } as unknown as PrismaConfig,
+        cwd: project.dir,
+        client: { renderContractDts: renderContractDtsMock },
+      });
+
+      expect(result.ok ? undefined : result.failure.fix).toContain(`advance it via \`${update}\`.`);
+    },
+  );
+
+  it('repeats --config in the contract emit it advises when the contract has not been emitted', async () => {
+    const project = await createOfflineProject({ storageHash: HASH_TO });
+
+    const result = await executeMigrationNewCommand({
+      config: {
+        ...offlineConfig({ project }),
+        baseDir: project.dir,
+        contract: {
+          source: { format: 'typescript', inputs: [], load: async () => ({}) },
+          output: join(project.dir, 'output', 'missing.json'),
+          typesModule: '@acme/orm-db/contract-types',
+        },
+      } as unknown as PrismaConfig,
+      cwd: project.dir,
+      configPath: 'app/prisma.config.ts',
+      client: { renderContractDts: renderContractDtsMock },
+    });
+
+    expect(result.ok ? undefined : result.failure.fix).toBe(
+      'Run `{bin} contract emit --config app/prisma.config.ts` first to generate the contract',
+    );
+  });
+
   it('scaffolds from the db ref on a forked graph', async () => {
     const project = await forkedProject();
     await seedDbRef({ appMigrationsDir: project.appMigrationsDir, storageHash: HASH_FROM });
@@ -235,6 +293,30 @@ describe('migration new', () => {
       ],
     });
     expect(await scaffoldedDirs(project)).toEqual([]);
+  });
+
+  it('repeats --config in the commands it advises for a db ref on an empty graph', async () => {
+    const project = await createOfflineProject({ storageHash: HASH_TO });
+    await seedDbRef({ appMigrationsDir: project.appMigrationsDir, storageHash: HASH_FROM });
+
+    const run = await harness(project).run(
+      ['migration', 'new', '--json', '--config', 'prisma.config.ts'],
+      { cwd: project.dir },
+    );
+
+    const terminal = run.json.at(-1);
+    const envelope =
+      terminal !== undefined && terminal.kind === 'result' ? terminal.envelope : undefined;
+
+    expect(envelope).toMatchObject({
+      nextActions: [
+        {
+          kind: 'user-choice',
+          label:
+            'Run `prisma-test migration plan --config prisma.config.ts` first: on an empty graph it writes the baseline migration for the db ref, and a delta to the emitted contract when the contract changed. Then run `migration new` with `--from` the contract the new migration starts at, which `prisma-test migration list --config prisma.config.ts` shows: without it, `migration new` starts from the db ref, where a contract that did not change leaves nothing to scaffold.',
+        },
+      ],
+    });
   });
 
   it('refuses a db ref that is not a graph node', async () => {

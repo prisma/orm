@@ -79,9 +79,9 @@ const testContract: MongoContract = withItsStorageHash({
     },
     storageHash: coreHash(''),
   },
-  capabilities: {},
+  requiredCapabilities: {},
   extensions: {},
-  profileHash: profileHash(computeProfileHash({ capabilities: {} })),
+  profileHash: profileHash(computeProfileHash({ requiredCapabilities: {} })),
   meta: {},
 });
 
@@ -206,11 +206,11 @@ describe('mongo db sign command (e2e)', { timeout: timeouts.spinUpMongoMemorySer
       const firstSign = await runOnEngine(testSetup, ['db', 'sign', '--json']);
       expect(firstSign.exitCode).toBe(0);
 
-      const capabilities = { mongo: { transactions: true } };
+      const requiredCapabilities = { db: { transactions: true } };
       const updatedContract: MongoContract = {
         ...testContract,
-        capabilities,
-        profileHash: profileHash(computeProfileHash({ capabilities })),
+        requiredCapabilities,
+        profileHash: profileHash(computeProfileHash({ requiredCapabilities })),
       };
       expect(updatedContract.profileHash).not.toBe(testContract.profileHash);
       writeContractJson(testSetup.testDir, updatedContract);

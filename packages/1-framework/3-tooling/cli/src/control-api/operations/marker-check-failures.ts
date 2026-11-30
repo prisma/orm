@@ -1,6 +1,7 @@
 import type { MarkerCheckResult } from '@internal/migration-tools/aggregate';
 import { InternalError } from '@internal/utils/internal-error';
 import { CliStructuredError } from '../../utils/cli-errors';
+import { type CliInvocation, cliCommand } from '../../utils/printed-command';
 
 /** The error `db verify` reports for the marker checks that failed, or `null` when none did. */
 export function mapMarkerCheckFailures(
@@ -10,6 +11,7 @@ export function mapMarkerCheckFailures(
     readonly orphanMarkers: readonly { readonly spaceId: string; readonly row: unknown }[];
   },
   migrationsDir: string,
+  invocation: CliInvocation | undefined,
 ): CliStructuredError | null {
   const violations: Array<{
     kind: string;
@@ -24,7 +26,7 @@ export function mapMarkerCheckFailures(
         spaceId,
         remediation:
           spaceId === appSpaceId
-            ? 'Run `{bin} db update` to advance the marker, or roll the database back to the recorded hash.'
+            ? `Run \`${cliCommand(invocation, 'db update')}\` to advance the marker, or roll the database back to the recorded hash.`
             : `Apply on-disk migrations under \`${migrationsDir}/${spaceId}/\` to advance the marker, or remove the conflicting marker row.`,
       });
       continue;

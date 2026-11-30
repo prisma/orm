@@ -150,8 +150,8 @@ export const DATABASE_NOT_PROVIDED: SchemaDiffIssue = blindCast<
   SchemaDiffIssue,
   'The renderer reads the path, which side is present and the explanation'
 >({
-  path: ['capabilities'],
-  expected: { id: 'capabilities', nodeKind: 'database-capabilities' },
+  path: ['requiredCapabilities'],
+  expected: { id: 'requiredCapabilities', nodeKind: 'database-capabilities' },
   explanation: {
     text: OLDER_THAN_SUPPORTED,
     cause: 'database-capabilities-not-provided',

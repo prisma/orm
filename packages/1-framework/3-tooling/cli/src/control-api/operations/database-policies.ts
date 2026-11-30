@@ -29,7 +29,7 @@ import {
   FORBIDDEN_LEVEL,
   PERMITTED_LEVEL,
 } from '../../utils/policy-settings';
-import type { CliInvocation } from '../../utils/printed-command';
+import { type CliInvocation, cliCommand } from '../../utils/printed-command';
 import {
   type MigrationPlanArguments,
   migrationPlanForDatabase,
@@ -129,6 +129,7 @@ export function checkRunPolicies(args: {
             ref === undefined
               ? { kind: 'contract', hash: args.targetHash }
               : { kind: 'ref', name: ref.name },
+            cliCommand(args.invocation, 'db sign'),
           ),
         ref:
           ref === undefined

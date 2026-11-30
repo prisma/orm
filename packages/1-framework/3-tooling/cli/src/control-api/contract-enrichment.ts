@@ -71,7 +71,7 @@ function contractTypesEntry(key: string, value: unknown): [string, unknown] | un
 function extractExtensionPackMeta(
   component: TargetBoundComponentDescriptor<string, string>,
 ): Record<string, unknown> {
-  const { kind, id, version, capabilities, types } = component;
+  const { kind, id, version, types } = component;
   const base: Record<string, unknown> = {
     kind,
     id,
@@ -79,9 +79,6 @@ function extractExtensionPackMeta(
     targetId: component.targetId,
     version,
   };
-  if (capabilities && Object.keys(capabilities).length > 0) {
-    base['capabilities'] = capabilities;
-  }
   const carried = Object.entries(types ?? {}).flatMap(([key, value]) => {
     const entry = contractTypesEntry(key, value);
     return entry === undefined ? [] : [entry];
@@ -93,14 +90,19 @@ function extractExtensionPackMeta(
 }
 
 /**
- * Enriches a raw contract with framework-derived metadata: the enabled capabilities of all component descriptors, the profile hash of those capabilities, and extension pack metadata from extension descriptors. Produces deterministically sorted output.
+ * Enriches a raw contract with framework-derived metadata: the enabled capabilities of the component descriptors other than extensions (callers pass the target and the adapter; an extension declares none), the profile hash of those capabilities, and extension pack metadata from extension descriptors. Produces deterministically sorted output.
  */
 export function enrichContract(
   ir: Contract,
   components: ReadonlyArray<TargetBoundComponentDescriptor<string, string>>,
 ): Contract {
-  const capabilities = sortDeepTyped(
-    enabledCapabilities(mergeCapabilityMatrices(ir.capabilities, components)),
+  const requiredCapabilities = sortDeepTyped(
+    enabledCapabilities(
+      mergeCapabilityMatrices(
+        ir.requiredCapabilities,
+        components.filter((component) => component.kind !== 'extension'),
+      ),
+    ),
   );
 
   const extensionsMeta: Record<string, unknown> = {};
@@ -117,9 +119,9 @@ export function enrichContract(
 
   return {
     ...ir,
-    capabilities,
+    requiredCapabilities,
     profileHash: computeProfileHash({
-      capabilities,
+      requiredCapabilities,
     }),
     extensions: sortDeepTyped(extensions),
   };

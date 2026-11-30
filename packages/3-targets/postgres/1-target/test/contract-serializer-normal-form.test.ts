@@ -113,7 +113,7 @@ describe('PostgresContractSerializer normal form of storage', () => {
       domain: { namespaces: {} },
       storage: { ...storage, storageHash: hash },
       extensions: {},
-      capabilities: {},
+      requiredCapabilities: {},
       meta: {},
     });
     const written = blindCast<{ storageHash: string } & Record<string, unknown>, 'storage'>(

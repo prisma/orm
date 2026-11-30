@@ -32,6 +32,7 @@ import {
   errorStatementOriginUnknown,
   errorStatementUnresolved,
 } from '../../utils/cli-errors';
+import type { CliInvocation } from '../../utils/printed-command';
 import { parseConsentStatement } from './parse-consent';
 import { type ParsedFieldStatement, parseFieldStatement } from './parse-field-statement';
 import {
@@ -67,6 +68,8 @@ export interface ResolveStatementsInput {
   readonly statements: readonly StatementText[];
   readonly origin: StatementOrigin;
   readonly destination: ContractWithDomain;
+  /** The command line whose `--config` and `--db` the advice of a missing origin repeats. */
+  readonly invocation?: CliInvocation;
 }
 
 type Side = 'old' | 'new';
@@ -1886,7 +1889,7 @@ export function resolveStatements(
       continue;
     }
     if (input.origin.kind === 'missing') {
-      return notOk(errorStatementOriginUnknown(input.origin));
+      return notOk(errorStatementOriginUnknown(input.origin, input.invocation));
     }
     if (entry.verb === 'rename') {
       const statement = parseRenameStatement({ ...entry, verb: entry.verb });

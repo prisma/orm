@@ -8,6 +8,7 @@ describe('mapMarkerCheckFailures for a marker check result a later release adds'
         'app',
         { perSpace: new Map([['app', { kind: '%future added value' }]]), orphanMarkers: [] },
         'migrations',
+        undefined,
       ),
     ).toThrow('The marker check gave a result of kind "%future added value".');
   });

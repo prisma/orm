@@ -78,8 +78,8 @@ export function withCapabilities<
 >(
   contract: TContract,
   capabilities: TCaps,
-): Omit<TContract, 'capabilities'> & { readonly capabilities: TCaps } {
-  return { ...contract, capabilities };
+): Omit<TContract, 'requiredCapabilities'> & { readonly requiredCapabilities: TCaps } {
+  return { ...contract, requiredCapabilities: capabilities };
 }
 
 export function withPatchedDomainModels<T extends FrameworkContract<SqlStorage>>(
@@ -137,9 +137,9 @@ export function withIncludeStrategy<TContract extends FrameworkContract<SqlStora
   const {
     outerReferencesInDerivedTables: _outer,
     jsonAggWithoutTruncation: _whole,
-    ...sql
-  } = contract.capabilities['sql'] ?? {};
-  return { ...contract, capabilities: { ...contract.capabilities, sql } };
+    ...db
+  } = contract.requiredCapabilities['db'] ?? {};
+  return { ...contract, requiredCapabilities: { ...contract.requiredCapabilities, db } };
 }
 
 const testContexts: Record<IncludeStrategy, ExecutionContext<TestContract>> = {

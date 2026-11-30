@@ -27,7 +27,7 @@ const TOP_LEVEL_ORDER = [
   'domain',
   'storage',
   'execution',
-  'capabilities',
+  'requiredCapabilities',
   'extensions',
   'defaultControlPolicy',
   'meta',
@@ -121,7 +121,7 @@ export function canonicalizeContractToObject(
     storage: serialized['storage'],
     ...ifDefined('execution', serialized['execution']),
     extensions: serialized['extensions'],
-    capabilities: serialized['capabilities'],
+    requiredCapabilities: serialized['requiredCapabilities'],
     ...ifDefined('defaultControlPolicy', serialized['defaultControlPolicy']),
     meta: serialized['meta'],
   };
@@ -129,7 +129,7 @@ export function canonicalizeContractToObject(
 }
 
 /**
- * Applies the canonicalization rules to top-level contract sections, keyed by their contract names (`storage`, `capabilities`, `execution`, ...): the family's `normalizeStorage` applied to `storage`, then every key sorted. No value is left out.
+ * Applies the canonicalization rules to top-level contract sections, keyed by their contract names (`storage`, `requiredCapabilities`, `execution`, ...): the family's `normalizeStorage` applied to `storage`, then every key sorted. No value is left out.
  */
 export function canonicalizeSections(
   sections: Record<string, unknown>,
