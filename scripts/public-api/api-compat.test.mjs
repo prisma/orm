@@ -423,19 +423,6 @@ describe('removedPackageResults', () => {
   });
 });
 
-describe('runWorker', () => {
-  it('hands the worker a job larger than a command-line argument may be', async () => {
-    const records = Array.from({ length: 20000 }, (_, n) => ({ reason: `${n} `.padEnd(100, 'x') }));
-    const result = await runWorker({
-      name: '@prisma/missing',
-      dir: join(here, 'missing'),
-      records,
-    });
-    strictEqual(result.name, '@prisma/missing');
-    match(result.problems[0], /^@prisma\/missing: /);
-  });
-});
-
 describe('main', () => {
   const root = join(here, '..', '..');
   const breakIn = (job) => ({

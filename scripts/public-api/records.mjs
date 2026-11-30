@@ -136,7 +136,7 @@ export function validateRecords(recordFile, value, label) {
 function refuseTwins(records, label) {
   const first = new Map();
   records.forEach((record, index) => {
-    const key = [record.path, record.export, record.test, record.fingerprint].join('\0');
+    const key = [record.path, record.export, record.test, record.lastRelease].join('\0');
     const earlier = first.get(key);
     if (earlier !== undefined) {
       throw new RecordsError(

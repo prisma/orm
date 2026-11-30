@@ -91,6 +91,22 @@ describe('a break recorded twice', () => {
         ),
     );
   });
+
+  it('is rejected when the second record has an outdated fingerprint', () => {
+    throws(
+      () =>
+        validateRecords(
+          'breaks',
+          [breakRecord, { ...breakRecord, fingerprint: 'fedcba9876543210' }],
+          'f',
+        ),
+      /record 2 records the same break as record 1/,
+    );
+  });
+
+  it('is accepted for an earlier release, which a later record of the same export does not repeat', () => {
+    validateRecords('breaks', [breakRecord, { ...breakRecord, lastRelease: '8.0.0-rc.1' }], 'f');
+  });
 });
 
 describe('byLastRelease', () => {
