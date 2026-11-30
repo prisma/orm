@@ -1,6 +1,6 @@
 # Releasing
 
-This page is for maintainers. It says who can publish Prisma ORM, how a release is published, and how to cut one. What users are promised is on [Versions and support](./versioning.md); the reasons behind the version numbers are in [ADR 330](../architecture%20docs/adrs/ADR%20330%20-%20A%20maturity%20level%20is%20written%20in%20a%20package's%20version%20and%20an%20API's%20name.md).
+This page is for maintainers. It says who can publish Prisma ORM, how a release is published, and how to cut one. What users are promised is in the [published versioning and support policy](https://www.prisma.io/docs/versioning-and-support), which [Versions and support](./versioning.md) summarises; the reasons behind the version numbers are in [ADR 330](../architecture%20docs/adrs/ADR%20330%20-%20A%20maturity%20level%20is%20written%20in%20a%20package's%20version%20and%20an%20API's%20name.md).
 
 ## Who can publish
 
@@ -44,17 +44,18 @@ The command reads the workspace and writes nothing. Its option `--ever-ga <name,
 Two things about the plan are worth knowing:
 
 - **Until release 8.0 it gives every package the same `8.0.0-rc.N`,** and each package lists the others at that exact version.
-- **The plan refuses what the [policy](./versioning.md#maturity-levels) forbids:** a root version of `8.0.0`, a GA package that depends on one of ours below GA, a level that goes down within a minor, and a GA package that goes below GA within a major. From release 8.0 on, it finds a level that goes down and a GA package that goes below GA by comparing each package's level in `levels.ts` with its current version in its `package.json`. For example, with the root version at `8.1.0`, moving a package whose `package.json` says `8.1.0-rc.0` to `ea` is refused.
+- **The plan refuses what [ADR 330](../architecture%20docs/adrs/ADR%20330%20-%20A%20maturity%20level%20is%20written%20in%20a%20package's%20version%20and%20an%20API's%20name.md) forbids:** a root version of `8.0.0`, a GA package that depends on one of ours below GA, a level that goes down within a minor, and a GA package that goes below GA within a major. From release 8.0 on, it finds a level that goes down and a GA package that goes below GA by comparing each package's level in `levels.ts` with its current version in its `package.json`. For example, with the root version at `8.1.0`, moving a package whose `package.json` says `8.1.0-rc.0` to `ea` is refused.
 
 ## Changing a package's level
 
-A level change edits these files in one pull request:
+A level change edits these files in one pull request, and the published policy in a pull request to prisma/web:
 
 | File | What to change |
 | --- | --- |
 | [`levels.ts`](../../packages/0-shared/publish-surface/src/levels.ts) | The package's entry. |
 | The package's README | The level and the install commands. `pnpm lint:docs` checks them against `levels.ts`. |
 | [`versioning.md`](./versioning.md#which-packages-are-at-which-level) | The table "Which packages are at which level". |
+| The published policy, [`apps/docs/content/docs/(index)/versioning-and-support.mdx`](https://github.com/prisma/web/blob/main/apps/docs/content/docs/%28index%29/versioning-and-support.mdx) in prisma/web | In a pull request to prisma/web, everything on the page that names the package's level: its level table, the sentence above the table that names the release it describes, and any example or sentence that uses the package. Merge it when the release is published. |
 | The root [`README.md`](../../README.md) | "Supported databases" or "For extension authors". |
 | `packages/0-shared/publish-surface/test/levels.test.ts` | The level it pins for the package. |
 | `packages/0-shared/publish-surface/test/release-plan-packages.test.ts` | The expected versions and ranges `AT_8_0_1` and `AT_8_1_0`, which it computes from the real levels. |
@@ -80,7 +81,7 @@ node scripts/set-version.ts "$(node -p 'require("./package.json").version')"
 pnpm install --lockfile-only
 ```
 
-Without this, CI fails: `pnpm test:scripts` compares the committed `package.json` of every published package, its version and its ranges on our packages, with what the release plan gives for the root version. Until step 10 of [release 8.0](#procedure-release-80) removes the expected plan tables, also write `8.0.1.txt` and `8.1.0.txt` again, as above.
+Without this, CI fails: `pnpm test:scripts` compares the committed `package.json` of every published package, its version and its ranges on our packages, with what the release plan gives for the root version. Until step 9 of [release 8.0](#procedure-release-80) removes the expected plan tables, also write `8.0.1.txt` and `8.1.0.txt` again, as above.
 
 The direction of the change decides when it can be made:
 
@@ -143,7 +144,7 @@ Before it publishes, the workflow runs these checks:
 
 | Tag | What is published under it |
 | --- | --- |
-| `latest` | Until release 8.0, the newest `8.0.0-rc.N` of every package. From release 8.0, what the release plan gives; see [the user page](./versioning.md#installing-a-version-that-is-not-the-newest-stable-one). |
+| `latest` | Until release 8.0, the newest `8.0.0-rc.N` of every package. From release 8.0, what the release plan gives; see [Versions and support](./versioning.md#installing-a-version-that-is-not-the-newest-stable-one). |
 | `ea`, `preview`, `rc` | From release 8.0, a version below GA of a package that has already had a GA version. |
 | `dev` | The development build of every push to `main`. |
 | `beta` | Nothing by default. A maintainer can publish a build under it by hand; see [Publishing again](#publishing-again-or-under-beta). |
@@ -157,7 +158,7 @@ The `prisma` command-line tool is not published from this repository. It comes f
 This is the procedure until release 8.0. Each release candidate is one pull request.
 
 1. **Run the [`publish-npm-version`](../../skills-contrib/publish-npm-version/SKILL.md) skill.** It makes a fresh worktree from `origin/main`, runs `pnpm bump-version`, which raises `8.0.0-rc.N` to the next number, and opens a pull request in your name. The pull request has to be yours, and not a workflow's, because CI does not run on a pull request that a workflow opens.
-2. **Let the skill assemble the upgrade guides and draft the release notes.** It gathers the pending upgrade fragments into the application and extension guides and archives the fragments. It then runs the [`draft-release-notes`](../../skills-contrib/draft-release-notes/SKILL.md) skill, which writes `docs/releases/v<version>.md` and the matching `CHANGELOG.md` entry. Add this line to the notes yourself, because the ParadeDB extension is published from its own repository and the drafting skill does not know about it: "If you use `@prisma/orm-extension-paradedb`, stay on `8.0.0-rc.25`. The extension is now published from its own repository, and its first release, `8.0.1-ea.0`, comes after Prisma 8.0; the `prisma-8` skill's upgrade flow then takes you from `rc.25` to 8.0 in one move, once your other extensions and `prisma` have releases for 8.0 too."
+2. **Let the skill assemble the upgrade guides and draft the release notes.** It gathers the pending upgrade fragments into the application and extension guides and archives the fragments. It then runs the [`draft-release-notes`](../../skills-contrib/draft-release-notes/SKILL.md) skill, which writes `docs/releases/v<version>.md` and the matching `CHANGELOG.md` entry.
 3. **Review the guides and the notes, and merge.** If new upgrade fragments arrive before the merge, refresh the guides first. The merge publishes the release under `latest`, creates the GitHub Release, marked as a pre-release, and publishes the matching development build.
 
 A version number is used once. If a publish fails part-way and leaves a number on npm, skip that number.
@@ -178,7 +179,7 @@ Anything on `main` can be released at any time. A fix therefore ships in the nex
 Release 8.0 is cut once. It differs from every other release in three ways:
 
 - **It is published as `8.0.1`, and no package is ever `8.0.0`.** The packages that are not finished get a version such as `8.0.1-ea.0`. With `8.0.0-ea.0` they would sort below the `8.0.0-rc.N` versions already on npm, and package managers would keep installing an old release candidate. All packages of a release share its first two numbers and its starting patch, so the finished ones are `8.0.1` too. [ADR 330](../architecture%20docs/adrs/ADR%20330%20-%20A%20maturity%20level%20is%20written%20in%20a%20package's%20version%20and%20an%20API's%20name.md#release-80-starts-at-patch-1) has the details.
-- **The packages stop sharing one version.** Each gets the version of its maturity level: `8.0.1` for a package that is Generally Available (GA), and `8.0.1-ea.0` for one at Early Access. [The user page](./versioning.md#maturity-levels) says what the levels mean.
+- **The packages stop sharing one version.** Each gets the version of its maturity level: `8.0.1` for a package that is Generally Available (GA), and `8.0.1-ea.0` for one at Early Access. [The published policy](https://www.prisma.io/docs/versioning-and-support#maturity-levels) says what the levels mean.
 - **An update does not get a user there.** Until release 8.0, users are told to list every Prisma package at one exact version, such as `8.0.0-rc.25`. An exact entry in `package.json` never moves. A user whose entries have a caret, which is what npm writes, is worse off: an update moves the GA packages to `8.0.1` and leaves an Early Access package on its release candidate, because `^8.0.0-rc.25` does not accept `8.0.1-ea.0`. So every user edits their entries by hand, once, and the release notes tell them what to write.
 
 Do the steps in this order.
@@ -187,26 +188,25 @@ Do the steps in this order.
 
 1. **Check what will be published.** Run `node scripts/print-release-plan.ts 8.0.1`. It prints a table with one row per package: its level, its version, its npm tag, and the ranges it writes on our other packages. That table is what the release publishes. No package has had a GA version yet, so the command needs no `--ever-ga` option.
 2. **Be sure of every level, because GA cannot be taken back.** A package published as GA stays GA for all of Prisma 8: the release plan refuses to lower it. The levels in `levels.ts` are the ones decided so far. If the maintainers decide that one is wrong, change it in a pull request of its own, as [Changing a package's level](#changing-a-packages-level) describes, and merge that first. Then run step 1 again.
-3. **`@prisma/orm-extension-paradedb` is not in the table of step 1,** because it is no longer published from this repository. Its own repository publishes it after this release; step 9 says what that takes.
+3. **`@prisma/orm-extension-paradedb` is not in the table of step 1,** because it is no longer published from this repository.
 
 **The release pull request**
 
 4. **Run the [`publish-npm-version`](../../skills-contrib/publish-npm-version/SKILL.md) skill.** Its steps 1 and 3 say what is different for release 8.0: the target version is `8.0.1`, set by hand, and `node scripts/set-version.ts 8.0.1` replaces `pnpm bump-version`, which from `8.0.0-rc.N` can only raise the release-candidate number. The rest of the skill is unchanged. It assembles both upgrade guides for the step from the last release candidate to release 8.0, drafts `docs/releases/v8.0.1.md`, and opens the pull request in your name.
-5. **Put the new `package.json` entries in the release notes, for every user.** An application lists the package for its database, its extensions, and the platform packages its database package is built from: `@prisma/orm-framework`, `@prisma/orm-toolchain`, a family package and a target package. [The user page](./versioning.md#what-an-application-writes) shows the full set. The notes say what each entry becomes, using each package's real level from the table of step 1; the levels in the examples below are today's:
+5. **Put the new `package.json` entries in the release notes, for every user.** An application lists the package for its database, its extensions, and the platform packages its database package is built from: `@prisma/orm-framework`, `@prisma/orm-toolchain`, a family package and a target package. [Versions and support](./versioning.md#what-an-application-writes) shows the full set. The notes say what each entry becomes, using each package's real level from the table of step 1; the levels in the examples below are today's:
    - with a GA database, a caret on every GA package: `"@prisma/orm-postgres": "^8.0.1"`;
-   - with a database at Early Access, a tilde on every entry: `"@prisma/orm-mysql": "~8.0.1-ea.0"` for the Early Access packages and `"@prisma/orm-framework": "~8.0.1"` for the GA ones, as [the user page](./versioning.md#a-new-minor-below-ga) explains;
+   - with a database at Early Access, a tilde on every entry: `"@prisma/orm-mysql": "~8.0.1-ea.0"` for the Early Access packages and `"@prisma/orm-framework": "~8.0.1"` for the GA ones, as [Versions and support](./versioning.md#a-new-minor-below-ga) explains;
    - an Early Access extension in an application with a GA database gets a tilde, `"@prisma/orm-extension-supabase": "~8.0.1-ea.0"`, and the other entries get carets, such as `^8.0.1`;
 
-   - and this line, for users of the ParadeDB extension: "If you use `@prisma/orm-extension-paradedb`, stay on `8.0.0-rc.25` until its own repository publishes `8.0.1-ea.0`, which accepts this release; the `prisma-8` skill's upgrade flow then takes you there in one move, once your other extensions and `prisma` have releases for 8.0 too."
-
    Name the packages that are at Early Access. The notes are where every user learns this. The message of step 8 reaches fewer: npm and pnpm print it, and in our trials Yarn and Bun printed nothing.
-6. **Rewrite the pages that say Prisma 8 is a release candidate.** Search the repository for `release candidate`, `8.0.0-rc`, `8.0.0 final`, `until release 8.0` and `from release 8.0`, ignoring case, and correct every page a user or a contributor reads. Leave these as they are: the old release notes under `docs/releases/`, `CHANGELOG.md`, the upgrade guides under `skills/prisma-8/upgrading/`, the decision records, and this page, which step 10 deals with. The pages below are the main ones; the search finds more, among them the references of the `prisma-8` skill, which ship inside the packages.
+6. **Rewrite the pages that say Prisma 8 is a release candidate.** Search the repository for `release candidate`, `8.0.0-rc`, `8.0.0 final`, `until release 8.0` and `from release 8.0`, ignoring case, and correct every page a user or a contributor reads. Leave these as they are: the old release notes under `docs/releases/`, `CHANGELOG.md`, the upgrade guides under `skills/prisma-8/upgrading/`, the decision records, and this page, which step 9 deals with. The pages below are the main ones; the search finds more, among them the references of the `prisma-8` skill, which ship inside the packages.
 
    | File | What to change |
    | --- | --- |
    | [`README.md`](../../README.md) | Remove the "Prisma 8 is a release candidate" note. Under "Supported databases" and "For extension authors", say what each level is now, not what it will be "from release 8.0". |
    | [`docs/oss/versioning.md`](./versioning.md) | Remove the section "Until release 8.0" and the link to it under "Supported versions". Rewrite every "until release 8.0" and "from release 8.0" as what is true now. Keep the headings that other pages link to. |
-   | [`SECURITY.md`](../../SECURITY.md) | Rewrite "Supported versions": remove the release-candidate paragraphs and state what [the user page](./versioning.md#supported-versions) states. |
+   | The published policy, [`apps/docs/content/docs/(index)/versioning-and-support.mdx`](https://github.com/prisma/web/blob/main/apps/docs/content/docs/%28index%29/versioning-and-support.mdx) in prisma/web | In a pull request to prisma/web, remove or rewrite everything on the page that says Prisma ORM 8 is a release candidate or that 8.0 is not out, among them the "Not in effect yet" note, the support table and the last paragraph on `8.0.0-rc.N` versions; check the level table against `levels.ts`. Merge it when release 8.0 is published, so the policy never says 8.0 is unreleased after it is out. |
+   | [`SECURITY.md`](../../SECURITY.md) | Rewrite "Supported versions": remove the release-candidate paragraphs and state what [Versions and support](./versioning.md#supported-versions) states. |
    | [`CONTRIBUTING.md`](../../CONTRIBUTING.md) | Rewrite "Status — please read first" and the later mention of the release-candidate line. |
    | [`docs/oss/governance.md`](./governance.md) | Remove or rewrite "Release-candidate status". |
    | [`.github/ISSUE_TEMPLATE/bug_report.yml`](../../.github/ISSUE_TEMPLATE/bug_report.yml) | It asks for "the latest release candidate", mentions "`8.0.0` final", and its example version is `8.0.0-rc.1`. |
@@ -231,23 +231,10 @@ Do the steps in this order.
 
    The range matches every `8.0.0-rc.N`, the old-style development builds numbered after a release candidate, such as `8.0.0-rc.25-dev.3`, and no other version. The development builds `8.0.1-dev.N` made before the release stay as they are: they sort below `8.0.1-ea.0`, so no range a user writes for the release accepts them.
 
-9. **Hand the ParadeDB extension to its own repository.** Whoever cuts release 8.0 owns this step, and it may take days after the publish; it is done when its last command has run. The package's build and tests run the `prisma` command-line tool's copy of the ORM toolchain, and its peers are `^8.0.1`, so:
-   - wait for a release of `prisma` whose `@prisma/orm-toolchain` and `@prisma/orm-framework` are `8.0.1` (`pnpm view prisma@<version> dependencies`);
-   - in [`prisma/orm-extension-paradedb`](https://github.com/prisma/orm-extension-paradedb), merge the release-day change and publish `8.0.1-ea.0`, as that repository's `CONTRIBUTING.md` describes under "The first release";
-   - then mark the package's old release candidates as deprecated, and remove its `dev` tag, which points at an old development build:
-
-   ```bash
-   npm deprecate "@prisma/orm-extension-paradedb@>=8.0.0-rc.0 <8.0.0" "This release candidate is no longer maintained. The ParadeDB extension is now published from https://github.com/prisma/orm-extension-paradedb, whose release notes say what to write in package.json."
-   npm dist-tag rm @prisma/orm-extension-paradedb dev
-   ```
-
-   This repository's release notes for 8.0 carry one line about ParadeDB; its own repository's release says what its users write.
-
-10. **In the next pull request, remove this procedure,** and "Procedure: cut the next release candidate" from this page, and the "until release 8.0" half of each of this page's other sections. In the same pull request:
-    - Remove the expected plan tables in `scripts/fixtures/release-plan/` and the tests in `scripts/release-plan-workspace.test.ts` that compare them. `8.0.1.txt` and `8.1.0.txt` are plans for fixed root versions, and the plan refuses a root version older than the packages' current versions, so `8.0.1.txt` would fail the release pull request for 8.1. `root.txt` is compared only on the release candidates. After release 8.0 the plan for the root version is checked against the committed `package.json` files instead. In [The release plan](#the-release-plan), replace the sentence that says what `scripts/fixtures/release-plan/` holds with one that says this.
-    - Remove or rewrite the tests in `scripts/release-plan-workspace.test.ts` that plan or stamp the fixed root version `8.0.1`, for the same reason: the development-build loop, "plans 8.0.1 and 8.1.0 from trees stamped…" and "writes and tags what the printed plans…". Keep `release-plan-packages.test.ts`: it plans from fixed current versions, so it does not break.
-    - Remove the two sentences about release 8.0 from steps 1 and 3 of the `publish-npm-version` skill, because one of them links to this procedure.
-    - If step 9 has not run yet, keep it: move it to a section of its own after this page's procedures, titled "Hand the ParadeDB extension to its own repository", and remove that section once its last command has run.
+9. **In the next pull request, remove this procedure** and "Procedure: cut the next release candidate" from this page, and the "until release 8.0" half of each of this page's other sections. In the same pull request:
+   - Remove the expected plan tables in `scripts/fixtures/release-plan/` and the tests in `scripts/release-plan-workspace.test.ts` that compare them. `8.0.1.txt` and `8.1.0.txt` are plans for fixed root versions, and the plan refuses a root version older than the packages' current versions, so `8.0.1.txt` would fail the release pull request for 8.1. `root.txt` is compared only on the release candidates. After release 8.0 the plan for the root version is checked against the committed `package.json` files instead. In [The release plan](#the-release-plan), replace the sentence that says what `scripts/fixtures/release-plan/` holds with one that says this.
+   - Remove or rewrite the tests in `scripts/release-plan-workspace.test.ts` that plan or stamp the fixed root version `8.0.1`, for the same reason: the development-build loop, "plans 8.0.1 and 8.1.0 from trees stamped…" and "writes and tags what the printed plans…". Keep `release-plan-packages.test.ts`: it plans from fixed current versions, so it does not break.
+   - Remove the two sentences about release 8.0 from steps 1 and 3 of the `publish-npm-version` skill, because one of them links to this procedure.
 
 ## Publishing again, or under `beta`
 

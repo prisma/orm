@@ -156,7 +156,7 @@ From release 8.0, Prisma's packages share a release number, which is the major a
 | A GA package, and you use only its GA functions | A caret on the first release your package works with | `^8.1.0` |
 | A GA package, and you use a function below GA, such as `preview_search` | A tilde: that function may change in the next release | `~8.1.0` |
 | A package below GA, released with the ORM | A tilde on its first version in that release | `~8.1.0-preview.0` |
-| A package with versions of its own | The range for its level, on the newest release of it that accepts the step, found as the bump step says | `~8.0.1-ea.0` |
+| A package with versions of its own | The range for its level, on the newest release of it that accepts the step, found as the bump step says | `^1.4.0` |
 
 With a caret, your package keeps working when an application moves to a later release: a package at `8.1.2` that lists `^8.1.0` works in an application on `8.4`. An application on a release below `8.1` gets a mismatch reported at install. With a tilde, you publish a new version of your package for each Prisma release.
 

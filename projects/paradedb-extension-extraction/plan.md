@@ -99,10 +99,10 @@ These are listed once here and asked for at the slice that needs them.
 - Corrects `removed-packages.json`'s reason: the code is now maintained in `prisma/orm-extension-paradedb`.
 - Updates in place the decision records and docs that still described ParadeDB as part of this repository (ADRs 210, 212, 239, 270, the Ecosystem subsystem doc, the migration domain doc, the error reference, the contract-space layout rule). ADRs 312 and 321 name ParadeDB as a pack that exists, which is true, and stay.
 - The layout rule's migrations-only case no longer recommends `emptyContract` for a pack that installs a Postgres extension: ADR 312 says such a pack declares the extension in its own contract.
-- Adds a no-op extension upgrade declaration, which the upgrade-coverage check requires for a change under `packages/3-extensions/`. This repository's release notes carry one line for ParadeDB users (see `docs/oss/releasing.md`); the new repository's first release says what they install.
+- Adds a no-op extension upgrade declaration, which the upgrade-coverage check requires for a change under `packages/3-extensions/`. The new repository's first release says what ParadeDB users install.
 - Checked before deleting: after the replay base `5a526ee8a9`, `main` changed the three folders only by #31251's deletions and a README edit.
 
-**The new repository's first release:** `8.0.1-ea.0`. This repository's 8.0 release notes carry one line telling ParadeDB users to wait for it, and the `prisma-8` skill finds that version and writes it for them. It sorts above every `8.0.0-rc.N` already on the registry, so update tools offer it.
+**The new repository's first release:** `8.0.1-ea.0`. The `prisma-8` skill finds that version on npm, like any extension published from another repository, and writes it. It sorts above every `8.0.0-rc.N` already on the registry, so update tools offer it.
 
 ## Close-out
 
