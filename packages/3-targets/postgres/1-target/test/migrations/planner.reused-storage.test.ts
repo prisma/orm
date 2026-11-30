@@ -449,6 +449,48 @@ describe('Postgres planner, a new model stored in the table of a model the chang
     ]);
   });
 
+  it('names a kept table that a cascade reaches through a table the change drops, which the delete runs before', async () => {
+    const orders = {
+      Order: {
+        table: 'orders',
+        fields: { accountId: 'account_id' },
+        references: { account_id: { table: 'accounts', onDelete: 'cascade' as const } },
+      },
+    };
+    const invoices = {
+      Invoice: {
+        table: 'invoices',
+        fields: { orderId: 'order_id' },
+        references: { order_id: { table: 'orders', onDelete: 'cascade' as const } },
+      },
+    };
+    const note = (references: ModelSpec['references']) => ({
+      Note: {
+        table: 'notes',
+        fields: { invoiceId: 'invoice_id' },
+        ...(references === undefined ? {} : { references }),
+      },
+    });
+    const result = plan(
+      contractOf('from', {
+        ...account,
+        ...orders,
+        ...invoices,
+        ...note({ invoice_id: { table: 'invoices', onDelete: 'cascade' } }),
+      }),
+      contractOf('to', { ...person, ...orders, ...note(undefined) }),
+    );
+    expect(await labelsOf(result)).toEqual([
+      'Delete every row of "accounts"',
+      'Drop constraint "notes_invoice_id_fkey" on "notes"',
+      'Drop table "invoices"',
+    ]);
+    expect(result.dataLoss.map(({ keepDataAdvice }) => keepDataAdvice)).toEqual([
+      'Deleting these rows also deletes the rows of "orders" and "notes" that reference them, as the foreign keys\' ON DELETE says. To keep those rows, first change their references so that they no longer point at these rows.',
+      undefined,
+    ]);
+  });
+
   it('refuses to plan the drop of a foreign key of a table the change drops when the policy does not allow it', () => {
     const order = {
       Order: {

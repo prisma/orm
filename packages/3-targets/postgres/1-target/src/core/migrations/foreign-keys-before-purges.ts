@@ -39,7 +39,8 @@ interface TableCoordinate {
  * (`DeleteRowsCall`) in `structural`, no key moves; `referencesAtDeletes` lists the keys in place
  * when it runs, its table's own among them, other than those of a table the plan empties or drops,
  * whose rows go anyway. Each list goes on through the keys into every table a cascading key in
- * it reaches, since the cascade deletes rows there too. Schema names go through `ddlSchemaOf`, as calls name the unbound namespace
+ * it reaches, since the cascade deletes rows there too. A purge runs before the plan drops any
+ * table, so its walk also goes through a table the plan drops, without naming it. Schema names go through `ddlSchemaOf`, as calls name the unbound namespace
  * by its id.
  */
 export function foreignKeysBeforePurges(input: {
@@ -110,9 +111,8 @@ export function foreignKeysBeforePurges(input: {
     call !== undefined && ordered.indexOf(call) < ordered.indexOf(deletion);
   const inPlaceAt = (key: Key, deletion: PostgresOpFactoryCall) =>
     !droppedFirst.has(key) && !(runsBefore(key.drop, deletion) && !runsBefore(key.add, deletion));
-  const rowsGoAnyway = (key: Key) =>
-    key.tableDrop !== undefined ||
-    purges.some((purge) => isTable(purge, key.schemaName, key.table));
+  const purged = (key: Key) => purges.some((purge) => isTable(purge, key.schemaName, key.table));
+  const rowsGoAnyway = (key: Key) => key.tableDrop !== undefined || purged(key);
   const referencesAtDeletes = new Map<PostgresOpFactoryCall, readonly ReferenceAtDelete[]>();
   for (const deletion of [...purges, ...ordered.filter((call) => call instanceof DeleteRowsCall)]) {
     if (!(deletion instanceof DeleteEveryRowCall || deletion instanceof DeleteRowsCall)) continue;
@@ -128,10 +128,12 @@ export function foreignKeysBeforePurges(input: {
           (key) =>
             !key.selfReference &&
             key.references(table) &&
-            !rowsGoAnyway(key) &&
+            !(deletion instanceof DeleteEveryRowCall ? purged(key) : rowsGoAnyway(key)) &&
             inPlaceAt(key, deletion),
         ),
-      ).map(({ table, onDelete }) => ({ table, onDelete })),
+      )
+        .filter((key) => direct.includes(key) || !rowsGoAnyway(key))
+        .map(({ table, onDelete }) => ({ table, onDelete })),
     );
   }
   return {
