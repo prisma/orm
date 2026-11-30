@@ -119,12 +119,14 @@ function hasSentinelProperty(member) {
   return [...inlineProperties(member).values()].some((type) => SENTINEL.test(type));
 }
 
+// Several members of one `kind` may carry the property, as a second property tells them apart, so
+// the values of each are merged under the one name.
 function addProperty(properties, name, type, path) {
   const members = splitTopLevel(type, '|').filter(
     (member) => member !== 'undefined' && member !== 'null',
   );
-  if (members.length < 2 || !members.some((member) => LITERAL.test(member))) return;
-  const entry = properties.get(name) ?? { members, paths: [] };
+  const entry = properties.get(name) ?? { members: [], paths: [] };
+  for (const member of members) if (!entry.members.includes(member)) entry.members.push(member);
   if (!entry.paths.includes(path)) entry.paths.push(path);
   properties.set(name, entry);
 }
@@ -138,6 +140,23 @@ function inlineProperties(body) {
     for (const property of splitTopLevel(part.slice(1, -1), ';')) {
       const written = /^(?:readonly )?([A-Za-z_$][\w$]*)\??: (.*)$/.exec(property);
       if (written && written[1] !== 'kind') found.set(written[1], written[2]);
+    }
+  }
+  return found;
+}
+
+// The properties of the members of a union, by `Type.kind.property`, each with the type it has in
+// every member of that kind. A property that is a single literal in each of several members of one
+// kind tells those members apart, as a migration statement's `entity` does; the union's own entry
+// covers it.
+function memberProperties(name, members) {
+  const found = new Map();
+  for (const member of members) {
+    const kinds = inlineKinds(member);
+    if (kinds?.length !== 1 || SENTINEL.test(kinds[0])) continue;
+    for (const [property, type] of inlineProperties(member)) {
+      const key = `${name}.${kinds[0].slice(1, -1)}.${property}`;
+      found.set(key, [...(found.get(key) ?? []), type]);
     }
   }
   return found;
@@ -185,12 +204,9 @@ function readList(text) {
         addProperty(properties, `${name}.${property}`, values, path);
       }
     } else {
-      for (const member of members) {
-        const kinds = inlineKinds(member);
-        if (kinds?.length !== 1 || SENTINEL.test(kinds[0])) continue;
-        for (const [property, values] of inlineProperties(member)) {
-          addProperty(properties, `${name}.${kinds[0].slice(1, -1)}.${property}`, values, path);
-        }
+      for (const [key, types] of memberProperties(name, members)) {
+        const discriminates = types.length > 1 && types.every((type) => LITERAL.test(type));
+        if (!discriminates) for (const type of types) addProperty(properties, key, type, path);
       }
     }
   }
@@ -306,6 +322,7 @@ export function findValueSets(text) {
     sets.push({ name, shape, open, paths: [...paths].sort(compareCodeUnits) });
   }
   for (const [name, { members, paths }] of list.properties) {
+    if (members.length < 2 || !members.some((member) => LITERAL.test(member))) continue;
     const { shape, open } = shapeOfMembers(members, list, new Set());
     if (shape !== 'literals') continue;
     sets.push({ name, shape, open, paths: [...paths].sort(compareCodeUnits) });

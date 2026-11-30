@@ -342,6 +342,23 @@ describe('findValueSets', () => {
     );
   });
 
+  it('reads the values of every member of one kind under one entry for a property, unless the property tells them apart', () => {
+    const sets = findValueSets(
+      api(
+        "./a: type Form = { readonly kind: 'tag'; readonly tag: string; } | { readonly kind: 'plain'; readonly syntax: 'string' | 'boolean'; } | { readonly kind: 'plain'; readonly syntax: 'number' | 'bigint'; }",
+        "./a: type Mixed = { readonly kind: 'plain'; readonly syntax: 'a' | 'b'; } | { readonly kind: 'plain'; readonly syntax: 'c' | (string & {}); }",
+        "./a: type Split = { readonly kind: 'plain'; readonly syntax: 'string'; } | { readonly kind: 'plain'; readonly syntax: 'number'; }",
+      ),
+    );
+    deepStrictEqual(
+      sets.filter(({ name }) => name.includes('.')).map(({ name, open }) => [name, open]),
+      [
+        ['Form.plain.syntax', false],
+        ['Mixed.plain.syntax', true],
+      ],
+    );
+  });
+
   it('drops null and undefined from a property union', () => {
     const [set] = findValueSets(
       api("./a: interface Row, readonly required property status: 'applied' | 'pending' | null"),
