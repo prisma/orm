@@ -203,12 +203,13 @@ Limits of the object sentinel:
 - It cannot carry the methods of a union of classes, which is one reason the syntax-tree unions are closed.
 - Where our own code switches over an open set of objects, its default branch assigns the kind to the sentinel's type (`const later: '%future added value' = refusal.kind`), so a kind we add without a case still fails to compile. For an open set of strings or numbers no such check is possible.
 
-`pnpm api:sets` reads the `api.txt` lists and fails on a set that has no catch-all member and is not in `packages/9-public/value-sets.json`. Each entry names its package and its type, or `Type.property` for a property, with a reason and one of three statuses: `closed`, `input` or `type-parameter`. The check also fails on:
+`pnpm api:sets` reads the `api.txt` lists and fails on a set that has no catch-all member and is not in `packages/9-public/value-sets.json`. It reads exported types and also types that are not exported (the lines that start `(not exported)`): such a type reaches users when an exported type refers to it, as a target's operation details or the PSL parser's argument types do. It also reads a union of literals on a property of one member of a union told apart by `kind`, such as the `reason` of `InstalledSpacePosition`'s `unreachable` member. Each entry names its package and its type, `Type.property` for a property, or `Type.kind.property` for a property of the members of one `kind` (the values of all of them together, open when one of them is the placeholder `'%future added value'`; a property that tells several members of one `kind` apart, such as a migration statement's `entity`, is such a set, so it needs the placeholder or an entry), with a reason and one of three statuses: `closed`, `input` or `type-parameter`. The check also fails on:
 
-- an entry that names no exported set;
+- an entry that names no such set;
 - an entry that names an open set;
 - two entries for one set;
-- an entry with a key other than `package`, `type`, `status` and `reason`.
+- an entry with a key other than `package`, `type`, `status` and `reason`;
+- a set without a catch-all member on a type with a numbered name, such as `ForeignKeyOptions_2`. The bundler numbers a type that is not exported when another declaration in the package has the same name, and may number it differently in the next build, so no entry can name it. Give the type a name of its own, or type the property with a declared set, as the contract builder's foreign key options use `ReferentialAction`.
 
 ## A published name says "internal"
 

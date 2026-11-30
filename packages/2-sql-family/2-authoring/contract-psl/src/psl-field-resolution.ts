@@ -161,6 +161,12 @@ export function describeUnsupportedSqlAttribute(sources: PslSources): DescribeUn
     if (owner.kind === 'compositeType') return undefined;
     if (owner.kind === 'mixin' && owner.keyword === 'type') return undefined;
     if (level === 'model') {
+      if (owner.kind !== 'model' && owner.kind !== 'mixin') {
+        const later: '%future added value' = owner.kind;
+        throw new InvariantError(
+          `The binder reported an unsupported attribute on a declaration of kind "${later}".`,
+        );
+      }
       const source = diagnosticSource(sources, owner.node.syntax);
       return {
         code: 'PSL_UNSUPPORTED_MODEL_ATTRIBUTE',
