@@ -247,7 +247,7 @@
 ./components/authoring: function describeExpected(forms: readonly WrittenForm[]): string
 ./components/authoring: function describeRefusal(refusal: CastRefusal | ReadRefusal, support: DataTypeSupport, guidance: RefusalGuidance): RefusalDescription
 ./components/authoring: function describeRefusedValueType(refused: { readonly receivingType: DataTypeId; readonly valueType: DataTypeId; }, support: DataTypeSupport, guidance: RefusalGuidance): string
-./components/authoring: function describeTaggedLiteralFailure(reason: 'nul' | 'too-large'): string
+./components/authoring: function describeTaggedLiteralFailure(reason: 'nul' | 'too-large' | (string & {})): string
 ./components/authoring: function duplicateStoredMembers(members: readonly StoredEnumMember[], equalityKey?: (json: JsonValue) => string): readonly DuplicateStoredValue[]
 ./components/authoring: function encodeEnumMembers(decodedEnum: DecodedEnum, codecLookup: CodecLookupWithDescriptors): Result<readonly EncodedEnumMember[], readonly EnumMemberProblem[]>
 ./components/authoring: function entryForPlain(support: DataTypeSupport, syntax: 'boolean' | 'number' | 'string'): FoundEntry | undefined
@@ -536,7 +536,7 @@
 ./components/authoring: type DiscriminatorVariantRefusal<Key> = Extract<DiscriminatorRefusal<Key>, { readonly kind: 'not-a-member'; }> | { readonly kind: 'unreadable'; readonly key: Key; readonly refusal: RefusalDescription; }
 ./components/authoring: type EnumMemberProblem = ({ readonly kind: 'duplicate-member-value'; } & DuplicateStoredValue) | CodecRefusedMember | MemberNotStoredAsWritten | { readonly kind: '%future added value'; } | { readonly kind: 'codec-missing'; } | { readonly kind: 'codec-not-for-enums'; readonly refusal: string; }
 ./components/authoring: type ReadRefusal = { readonly kind: '%future added value'; } | { readonly kind: 'unknown-tag'; readonly tag: string; readonly known: readonly string[]; } | { readonly kind: 'unreadable'; readonly message: string; } | { readonly kind: 'unwritable'; readonly syntax: 'boolean' | 'number' | 'string' | (string & {}); }
-./components/authoring: type TaggedLiteralCanonicalization = { readonly ok: false; readonly reason: 'nul' | 'too-large'; readonly offset: number; } | { readonly ok: true; readonly text: string; }
+./components/authoring: type TaggedLiteralCanonicalization = { readonly ok: false; readonly reason: '%future added value'; readonly offset: number; } | { readonly ok: false; readonly reason: 'nul' | 'too-large'; readonly offset: number; } | { readonly ok: true; readonly text: string; }
 ./components/authoring: type WrittenForm = { readonly kind: '%future added value'; readonly phrase: string; } | { readonly kind: 'boolean' | 'number' | 'string'; readonly phrase: string; } | { readonly kind: 'tag'; readonly tag: string; readonly phrase: string; }
 ./components/authoring: type WrittenScalar = Exclude<WrittenValue, { readonly kind: 'list'; }>
 ./components/authoring: type WrittenValue = { readonly kind: '%future added value'; } | { readonly kind: 'boolean'; readonly value: boolean; } | { readonly kind: 'list'; readonly elements: readonly WrittenValue[]; } | { readonly kind: 'number'; readonly text: string; } | { readonly kind: 'string'; readonly text: string; } | { readonly kind: 'tag'; readonly tag: string; readonly text: string; }
@@ -889,7 +889,7 @@
 ./components/components: type ExtensionPackRef<TFamilyId extends string = string, TTargetId extends string = string> = PackRefBase<'extension', TFamilyId> & { readonly targetId: TTargetId; readonly capabilities?: never; }
 ./components/components: type ExtensionPackValues<Extensions> = Extensions extends Record<string, infer Pack> ? Pack : never
 ./components/components: type FamilyPackRef<TFamilyId extends string = string> = PackRefBase<'family', TFamilyId>
-./components/components: type GeneratorFunctionResolution = { readonly ok: false; readonly reason: 'not-bound' | 'unknown-function'; readonly boundCodecIds: readonly string[]; } | { readonly ok: false; readonly reason: 'refused'; readonly message: string; } | { readonly ok: true; readonly generator: ExecutionMutationDefaultValue; }
+./components/components: type GeneratorFunctionResolution = { readonly ok: false; readonly reason: '%future added value'; } | { readonly ok: false; readonly reason: 'not-bound' | 'unknown-function'; readonly boundCodecIds: readonly string[]; } | { readonly ok: false; readonly reason: 'refused'; readonly message: string; } | { readonly ok: true; readonly generator: ExecutionMutationDefaultValue; }
 ./components/components: type GeneratorHelper<Signature> = (...args: SignatureObject<Signature> extends { readonly positional: infer Params; } ? PositionalArguments<Params> : []) => GeneratorFunctionCall
 ./components/components: type GeneratorHelpersOf<Component> = { readonly [Contribution in Declared<ContributionsOf<Component>> as Contribution['name']]: GeneratorHelper<Contribution['signature']>; }
 ./components/components: type GeneratorPhase = 'onCreate' | 'onUpdate'
@@ -941,7 +941,7 @@
 ./components/control: function databasePolicyDifferences(declared: DeclaredDatabasePolicies, inForce: DatabasePolicies): readonly DatabasePolicyDifference[]
 ./components/control: function databasePolicyValueText(value: DatabasePolicyDifference['declared']): string
 ./components/control: function describeMigrationStatement(statement: ResolvedMigrationStatement, fromContract: ContractWithDomain, contract: ContractWithDomain): string
-./components/control: function describeTaggedLiteralFailure(reason: 'nul' | 'too-large'): string
+./components/control: function describeTaggedLiteralFailure(reason: 'nul' | 'too-large' | (string & {})): string
 ./components/control: function diffSchemas(expected: DiffableNode, actual: DiffableNode): readonly SchemaDiffIssue[]
 ./components/control: function dispositionForCategory(controlPolicy: ControlPolicy, category: VerifierIssueCategory): VerifierOutcome
 ./components/control: function enforceHelperCodecInvariants(input: HelperCodecInvariantInput): void
@@ -1503,11 +1503,11 @@
 ./components/control: type DataLossLevel = (string & {}) | (typeof DATA_LOSS_LEVELS)[number]
 ./components/control: type DatabaseCapabilitiesNotProvidedFinding = { readonly kind: '%future added value'; } | { readonly kind: 'missing-capabilities'; readonly databaseVersion: DatabaseVersion; readonly capabilities: readonly CapabilityFirstAvailable[]; } | { readonly kind: 'older-than-supported'; readonly databaseVersion: DatabaseVersion; readonly oldestSupported: DatabaseVersion; } | { readonly kind: 'unrecognized-capabilities'; readonly capabilities: readonly string[]; } | { readonly kind: 'version-not-read'; readonly versionQuery: string; }
 ./components/control: type DatabasePoliciesComparison = { readonly kind: 'held'; } | { readonly kind: 'moved'; readonly found: DatabasePolicies; } | { readonly kind: 'unreadable'; readonly why: string; }
-./components/control: type DatabasePolicyDifference = { readonly setting: 'change'; readonly declared: readonly ChangeStrategy[]; readonly inForce: readonly ChangeStrategy[]; } | { readonly setting: 'dataProtection.accessWidening'; readonly declared: AccessWideningLevel; readonly inForce: AccessWideningLevel; } | { readonly setting: 'dataProtection.dataLoss'; readonly declared: DataLossLevel; readonly inForce: DataLossLevel; }
+./components/control: type DatabasePolicyDifference = { readonly setting: '%future added value'; readonly declared: readonly string[] | string; readonly inForce: readonly string[] | string; } | { readonly setting: 'change'; readonly declared: readonly ChangeStrategy[]; readonly inForce: readonly ChangeStrategy[]; } | { readonly setting: 'dataProtection.accessWidening'; readonly declared: AccessWideningLevel; readonly inForce: AccessWideningLevel; } | { readonly setting: 'dataProtection.dataLoss'; readonly declared: DataLossLevel; readonly inForce: DataLossLevel; }
 ./components/control: type DatabaseVersion = number | string
 ./components/control: type DiffSubjectGranularity = 'auxiliary' | 'entity' | 'field' | 'namespace' | 'structural'
 ./components/control: type ExpectationFailureReason = 'not-equal' | 'not-expected' | 'not-found'
-./components/control: type FailedTypeChange = FailedCast | FailedConversion
+./components/control: type FailedTypeChange = (FailedTypeChangeOf & { readonly by: '%future added value'; readonly reason: string & {}; }) | FailedCast | FailedConversion
 ./components/control: type LoweredDefaultResult = { readonly ok: false; readonly diagnostic: SourceDiagnostic; } | { readonly ok: true; readonly value: LoweredDefaultValue; }
 ./components/control: type LoweredDefaultValue = { readonly kind: 'storage'; readonly defaultValue: ColumnDefault; }
 ./components/control: type MarkerInsert = Pick<MarkerDestination, 'invariants' | 'profileHash' | 'storageHash'>
@@ -1525,8 +1525,8 @@
 ./components/control: type SchemaLabelPartRole = 'detail' | 'keyword' | 'name' | 'title' | (string & {})
 ./components/control: type SchemaNodeRef = readonly { readonly nodeKind: string; readonly id: string; }[]
 ./components/control: type SchemaViewNodeKind = 'collection' | 'dependency' | 'entity' | 'field' | 'index' | 'namespace' | 'root' | (string & {})
-./components/control: type SpaceMarkerConflict = SpaceDatabasePoliciesConflict | SpaceMarkerHashConflict
-./components/control: type SpaceSignature = SpaceMarkerConflict | SpaceSigned
+./components/control: type SpaceMarkerConflict = SpaceDatabasePoliciesConflict | SpaceMarkerHashConflict | { readonly status: 'conflict'; readonly reason: '%future added value'; readonly space: string; }
+./components/control: type SpaceSignature = SpaceMarkerConflict | SpaceSigned | { readonly status: '%future added value'; readonly space: string; }
 ./components/control: type SpaceSigned = { readonly status: 'created' | 'unchanged'; readonly space: string; readonly contract: MarkerHashes; } | { readonly status: 'updated'; readonly space: string; readonly contract: MarkerHashes; readonly previous: MarkerHashes; }
 ./components/control: type VerificationStatus = 'fail' | 'pass' | 'warn' | (string & {})
 ./components/control: type VerifierIssueCategory = 'declaredIncompatible' | 'declaredMissing' | 'extraAuxiliary' | 'extraNestedElement' | 'extraTopLevelObject' | 'valueDrift'
@@ -2158,7 +2158,7 @@
 ./components: function describeMigrationStatement(statement: ResolvedMigrationStatement, fromContract: ContractWithDomain, contract: ContractWithDomain): string
 ./components: function describeRefusal(refusal: CastRefusal | ReadRefusal, support: DataTypeSupport, guidance: RefusalGuidance): RefusalDescription
 ./components: function describeRefusedValueType(refused: { readonly receivingType: DataTypeId; readonly valueType: DataTypeId; }, support: DataTypeSupport, guidance: RefusalGuidance): string
-./components: function describeTaggedLiteralFailure(reason: 'nul' | 'too-large'): string
+./components: function describeTaggedLiteralFailure(reason: 'nul' | 'too-large' | (string & {})): string
 ./components: function diffSchemas(expected: DiffableNode, actual: DiffableNode): readonly SchemaDiffIssue[]
 ./components: function dispositionForCategory(controlPolicy: ControlPolicy, category: VerifierIssueCategory): VerifierOutcome
 ./components: function domainElementCoordinates(domain: Pick<ApplicationDomain, 'namespaces'>): Generator<EntityCoordinate>
@@ -3641,7 +3641,7 @@
 ./components: type DataTypeWrittenForm = { readonly kind: 'plain'; readonly syntax: 'boolean' | 'string'; readonly parse: (text: string) => JsonValue; } | { readonly kind: 'plain'; readonly syntax: 'number'; readonly types: readonly DataTypeId[]; readonly classify: (text: string) => undefined | { readonly type: DataTypeId; readonly value: JsonValue; }; } | { readonly kind: 'tag'; readonly tag: string; readonly parse: (text: string) => JsonValue; }
 ./components: type DatabaseCapabilitiesNotProvidedFinding = { readonly kind: '%future added value'; } | { readonly kind: 'missing-capabilities'; readonly databaseVersion: DatabaseVersion; readonly capabilities: readonly CapabilityFirstAvailable[]; } | { readonly kind: 'older-than-supported'; readonly databaseVersion: DatabaseVersion; readonly oldestSupported: DatabaseVersion; } | { readonly kind: 'unrecognized-capabilities'; readonly capabilities: readonly string[]; } | { readonly kind: 'version-not-read'; readonly versionQuery: string; }
 ./components: type DatabasePoliciesComparison = { readonly kind: 'held'; } | { readonly kind: 'moved'; readonly found: DatabasePolicies; } | { readonly kind: 'unreadable'; readonly why: string; }
-./components: type DatabasePolicyDifference = { readonly setting: 'change'; readonly declared: readonly ChangeStrategy[]; readonly inForce: readonly ChangeStrategy[]; } | { readonly setting: 'dataProtection.accessWidening'; readonly declared: AccessWideningLevel; readonly inForce: AccessWideningLevel; } | { readonly setting: 'dataProtection.dataLoss'; readonly declared: DataLossLevel; readonly inForce: DataLossLevel; }
+./components: type DatabasePolicyDifference = { readonly setting: '%future added value'; readonly declared: readonly string[] | string; readonly inForce: readonly string[] | string; } | { readonly setting: 'change'; readonly declared: readonly ChangeStrategy[]; readonly inForce: readonly ChangeStrategy[]; } | { readonly setting: 'dataProtection.accessWidening'; readonly declared: AccessWideningLevel; readonly inForce: AccessWideningLevel; } | { readonly setting: 'dataProtection.dataLoss'; readonly declared: DataLossLevel; readonly inForce: DataLossLevel; }
 ./components: type DatabaseVersion = number | string
 ./components: type DateTimeShape = 'date' | 'dateTime' | 'instant' | 'time' | 'timeWithOffset'
 ./components: type DefaultNamespaceEntries<TStorage extends { readonly namespaces: object; }> = TStorage['namespaces'] extends Record<typeof UNBOUND_NAMESPACE_ID, { readonly entries: infer E; }> ? E : never
@@ -3654,9 +3654,9 @@
 ./components: type ExpectationFailureReason = 'not-equal' | 'not-expected' | 'not-found'
 ./components: type ExtensionPackRef<TFamilyId extends string = string, TTargetId extends string = string> = PackRefBase<'extension', TFamilyId> & { readonly targetId: TTargetId; readonly capabilities?: never; }
 ./components: type ExtensionPackValues<Extensions> = Extensions extends Record<string, infer Pack> ? Pack : never
-./components: type FailedTypeChange = FailedCast | FailedConversion
+./components: type FailedTypeChange = (FailedTypeChangeOf & { readonly by: '%future added value'; readonly reason: string & {}; }) | FailedCast | FailedConversion
 ./components: type FamilyPackRef<TFamilyId extends string = string> = PackRefBase<'family', TFamilyId>
-./components: type GeneratorFunctionResolution = { readonly ok: false; readonly reason: 'not-bound' | 'unknown-function'; readonly boundCodecIds: readonly string[]; } | { readonly ok: false; readonly reason: 'refused'; readonly message: string; } | { readonly ok: true; readonly generator: ExecutionMutationDefaultValue; }
+./components: type GeneratorFunctionResolution = { readonly ok: false; readonly reason: '%future added value'; } | { readonly ok: false; readonly reason: 'not-bound' | 'unknown-function'; readonly boundCodecIds: readonly string[]; } | { readonly ok: false; readonly reason: 'refused'; readonly message: string; } | { readonly ok: true; readonly generator: ExecutionMutationDefaultValue; }
 ./components: type GeneratorHelper<Signature> = (...args: SignatureObject<Signature> extends { readonly positional: infer Params; } ? PositionalArguments<Params> : []) => GeneratorFunctionCall
 ./components: type GeneratorHelpersOf<Component> = { readonly [Contribution in Declared<ContributionsOf<Component>> as Contribution['name']]: GeneratorHelper<Contribution['signature']>; }
 ./components: type GeneratorPhase = 'onCreate' | 'onUpdate'
@@ -3701,11 +3701,11 @@
 ./components: type Shape<M, Spec extends ShapeSpec<M, Spec> = Record<never, never>> = ShapeOf<M, Spec>
 ./components: type ShapeSpec<M, Spec> = { readonly [K in keyof Spec]: K extends '+' ? Exclude<PlusNames<M, Spec>, keyof Spec> : K extends '-' ? ScalarNamesOf<M> : K extends RelationNamesOf<M> ? ShapeSpec<RelatedModel<M, K>, Spec[K]> : UnknownSpecKey<M, K>; }
 ./components: type SingleNamespaceView<TEntries, TBuiltinKinds extends string> = { readonly [K in TBuiltinKinds]-?: K extends keyof TEntries ? NonNullable<TEntries[K]> : Record<string, never>; } & { readonly entries: { readonly [K in Exclude<keyof TEntries, TBuiltinKinds | number | symbol> as string extends K ? never : K]: TEntries[K]; }; }
-./components: type SpaceMarkerConflict = SpaceDatabasePoliciesConflict | SpaceMarkerHashConflict
-./components: type SpaceSignature = SpaceMarkerConflict | SpaceSigned
+./components: type SpaceMarkerConflict = SpaceDatabasePoliciesConflict | SpaceMarkerHashConflict | { readonly status: 'conflict'; readonly reason: '%future added value'; readonly space: string; }
+./components: type SpaceSignature = SpaceMarkerConflict | SpaceSigned | { readonly status: '%future added value'; readonly space: string; }
 ./components: type SpaceSigned = { readonly status: 'created' | 'unchanged'; readonly space: string; readonly contract: MarkerHashes; } | { readonly status: 'updated'; readonly space: string; readonly contract: MarkerHashes; readonly previous: MarkerHashes; }
 ./components: type StatementEnded = { readonly kind: 'statement'; readonly outcome: 'failed' | 'stopped' | 'succeeded' | (string & {}); readonly latencyMs: number; readonly source: 'driver' | 'middleware' | (string & {}); } & ({ readonly returns: '%future added value'; } | { readonly returns: 'rows'; readonly rowCount: number; } | { readonly returns: 'stats'; readonly stats?: RuntimeStatementStats; })
-./components: type TaggedLiteralCanonicalization = { readonly ok: false; readonly reason: 'nul' | 'too-large'; readonly offset: number; } | { readonly ok: true; readonly text: string; }
+./components: type TaggedLiteralCanonicalization = { readonly ok: false; readonly reason: '%future added value'; readonly offset: number; } | { readonly ok: false; readonly reason: 'nul' | 'too-large'; readonly offset: number; } | { readonly ok: true; readonly text: string; }
 ./components: type TargetBoundComponentDescriptor<TFamilyId extends string, TTargetId extends string> = AdapterDescriptor<TFamilyId, TTargetId> | DriverDescriptor<TFamilyId, TTargetId> | ExtensionDescriptor<TFamilyId, TTargetId> | TargetDescriptor<TFamilyId, TTargetId>
 ./components: type TargetPackRef<TFamilyId extends string = string, TTargetId extends string = string> = PackRefBase<'target', TFamilyId> & { readonly targetId: TTargetId; readonly defaultNamespaceId: string; readonly supportsNamespaces?: boolean; readonly displayName?: string; }
 ./components: type TransactionSettlement = { readonly by: 'commit'; readonly outcome: 'failed' | 'succeeded'; } | { readonly by: 'release'; readonly outcome: 'failed' | 'succeeded'; } | { readonly by: 'rollback'; readonly outcome: 'failed' | 'succeeded'; readonly commitAttempted: boolean; }
@@ -5604,7 +5604,7 @@
 ./psl-parser: type Resolution = ScopeResolution | { readonly kind: 'attribute'; readonly symbol: AttributeSymbol; } | { readonly kind: 'constant'; readonly symbol: ConstantSymbol; } | { readonly kind: 'crossSpace'; } | { readonly kind: 'field'; readonly symbol: FieldSymbol; } | { readonly kind: 'function'; readonly symbol: FunctionSymbol; } | { readonly kind: 'parameter'; readonly symbol: ParameterSymbol; } | { readonly kind: 'unresolved'; readonly name: string; }
 ./psl-parser: type ScopeResolution = { readonly kind: '%future added value'; } | { readonly kind: 'block'; readonly symbol: BlockSymbol; readonly namespace: NamespaceSymbol; } | { readonly kind: 'compositeType'; readonly symbol: CompositeTypeSymbol; readonly namespace: NamespaceSymbol; } | { readonly kind: 'contributedNamespace'; readonly symbol: ContributedNamespaceSymbol; } | { readonly kind: 'contributedType'; readonly symbol: ContributedTypeSymbol; } | { readonly kind: 'mixin'; readonly symbol: MixinSymbol; readonly namespace?: NamespaceSymbol; } | { readonly kind: 'model'; readonly symbol: ModelSymbol; readonly namespace: NamespaceSymbol; } | { readonly kind: 'namedType'; readonly symbol: NamedTypeSymbol; readonly namespace?: NamespaceSymbol; } | { readonly kind: 'namespace'; readonly symbol: NamespaceSymbol; }
 ./psl-parser: type TypeAliasBase = { readonly kind: '%future added value'; } | { readonly kind: 'block'; readonly symbol: BlockSymbol; } | { readonly kind: 'typeChoice'; readonly symbol: ContributedTypeChoiceSymbol; readonly call: ResolvedTypeConstructorCall | undefined; } | { readonly kind: 'typeConstructor'; readonly descriptor: AuthoringTypeConstructorDescriptor; readonly call: ResolvedTypeConstructorCall | undefined; }
-./psl-parser: type WrittenScalarResult = { readonly ok: false; readonly reason: 'not-a-literal'; readonly found: 'a function call' | 'a list' | 'an expression' | 'an identifier' | 'an object'; } | { readonly ok: false; readonly reason: 'nul' | 'too-large'; } | { readonly ok: true; readonly written: WrittenScalar; }
+./psl-parser: type WrittenScalarResult = { readonly ok: false; readonly reason: '%future added value'; } | { readonly ok: false; readonly reason: 'not-a-literal'; readonly found: 'a function call' | 'a list' | 'an expression' | 'an identifier' | 'an object' | (string & {}); } | { readonly ok: false; readonly reason: 'nul' | 'too-large'; } | { readonly ok: true; readonly written: WrittenScalar; }
 ./psl-printer: function printPsl(ast: PslDocumentAst, options?: PrintPslOptions): string
 ./target-package-config/type-declarations: function restateTypeDeclarations<Descriptor extends Pick<ComponentMetadata, 'types'>>(descriptor: Descriptor, module: string): Descriptor
 ./ts-render: abstract class TsExpression
