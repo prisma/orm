@@ -14,7 +14,7 @@ A SHA-256 hash of the meaningful storage components (storage layout and related 
 A SHA-256 hash of execution defaults (for example, execution-time defaults or policies encoded under the `execution` section). Used to detect drift in execution semantics without altering the storage hash.
 
 ### ProfileHash
-A SHA-256 hash of the contract's `requiredCapabilities` section, the capabilities the contract requires ([ADR 332](../architecture%20docs/adrs/ADR%20332%20-%20A%20hash%20covers%20what%20a%20contract%20means%2C%20by%20rules%20that%20do%20not%20change%20within%20a%20major.md)). It does not change the logical meaning of the data contract. `db sign` and the migration runner write it to the marker, and at runtime equality with the marker is enforced. Nothing is negotiated with the adapter: the contract's capabilities are fixed when it is emitted.
+A SHA-256 hash of the contract's `requiredCapabilities` section, the capabilities the contract requires ([ADR 332](../architecture%20docs/adrs/ADR%20332%20-%20A%20hash%20covers%20what%20a%20contract%20means%2C%20by%20rules%20that%20do%20not%20change%20within%20a%20major.md)). It does not change the logical meaning of the data contract. `db sign` and the migration runner write it to the marker, and at runtime a mismatch with the marker logs a warning (`CONTRACT.MARKER_MISMATCH`); `prisma db verify` fails on it. Nothing is negotiated with the adapter: the contract's capabilities are fixed when it is emitted.
 
 ### Capability Key
 A canonical identifier for a feature that a database version or a connection provides and a contract requires (e.g., `db.lateral`, `db.returning`, `conn.interactiveTransactions`). The prefix names the provider: `db.` the database, `conn.` the connection. A published key does not change its meaning. Extension packs declare no capability keys. Used for feature gating. See the [capabilities reference](./capabilities.md).
@@ -63,7 +63,7 @@ On PostgreSQL, the target's table says which capabilities each database version 
 The deterministic process of assembling active codecs with strict precedence: app-provided → pack codecs → adapter built-ins → driver fallbacks. Resolution is cached per contract type and adapter profile.
 
 ### Extension Guardrails
-Policy enforcement for extension usage including capability gating, budget constraints, and security sandboxing. Guardrails prevent unsafe operations and ensure deterministic behavior across environments.
+Policy enforcement for extension usage including budget constraints, and security sandboxing. Guardrails prevent unsafe operations and ensure deterministic behavior across environments.
 
 ### Bundle Validation
 Security checks for preflight bundles including integrity verification, policy compliance (no network, no WASM), and capability requirements. Bundles must pass validation before execution in hosted environments.
@@ -85,16 +85,16 @@ Deterministic normalization of extension data for stable hashing and cross-platf
 ## Migration and Deployment
 
 ### Extension-Aware Migrations
-Migration operations that understand extension capabilities and gate execution on pack availability. Includes pre/post checks for extension-specific constraints and rollback strategies.
+Migration operations that understand extension-specific DDL and gate execution on pack availability. Includes pre/post checks for extension-specific constraints and rollback strategies.
 
 ### Bundle Signing
 Cryptographic signatures for preflight bundles ensuring integrity and authenticity. Required for production preflight and enables secure execution in hosted environments.
 
 ### Capability Gating
-Policy enforcement that prevents migration operations requiring unavailable capabilities. Operations fail early with clear error messages and remediation hints.
+A feature that needs a capability the contract does not require is unavailable: a type error where the types can see it, otherwise `ORM.CAPABILITY_MISSING`. A database whose version lacks a `db.` capability the contract requires is refused by signing and migrations (`CONTRACT.DATABASE_CAPABILITIES_NOT_PROVIDED`, `MIGRATION.DATABASE_CAPABILITIES_NOT_PROVIDED`). See [ADR 335](../architecture%20docs/adrs/ADR%20335%20-%20A%20contract%20lists%20the%20capabilities%20it%20requires.md).
 
 ### Profile Parity
-Verification that local and hosted environments have compatible capability profiles. Ensures preflight results are representative of production behavior.
+Local and hosted preflight check the same contract's `db.` capabilities against their database's version, so preflight results are representative of production behavior.
 
 ## Security and Compliance
 

@@ -14,7 +14,7 @@ The PostgreSQL adapter implements the adapter SPI for PostgreSQL databases. It p
 
 ## Purpose
 
-Provide PostgreSQL-specific adapter implementation, codecs, and capabilities. Enable PostgreSQL dialect support in Prisma 8 through the adapter SPI.
+Provide the PostgreSQL-specific adapter implementation and codecs. Enable PostgreSQL dialect support in Prisma 8 through the adapter SPI.
 
 ## Responsibilities
 

@@ -24,7 +24,7 @@ On PostgreSQL, each capability is declared by the component that knows the fact:
 | Target | What the database provides, by version | `db.lateral` on PostgreSQL 15 to 18 |
 | Driver | What the connection provides | `conn.interactiveTransactions` |
 
-No PostgreSQL capability is declared by the adapter, and extension packs declare none. On MySQL, MariaDB and SQLite, the adapter declares a fixed list that emit writes into every contract, the target and the driver declare none, and no client check runs yet. MongoDB's components declare none (see [MySQL, MariaDB, SQLite and MongoDB](#mysql-mariadb-sqlite-and-mongodb)).
+No PostgreSQL capability is declared by the adapter, and extension packs declare none. On MySQL, MariaDB and SQLite, the adapter declares a fixed list that emit writes into every contract, the target and the driver declare none, and the client's runtime still checks the contract's `conn.` keys against the adapter and driver, which cannot fail because the contract's list is the adapter's own, and there is no compile-time check yet. MongoDB's components declare none (see [MySQL, MariaDB, SQLite and MongoDB](#mysql-mariadb-sqlite-and-mongodb)).
 
 A key's prefix says who must provide it: `db.` the database, `conn.` the connection. Signing checks the `db.` keys and the client checks the `conn.` keys. Every SQL target uses the same two prefixes. A key with any other prefix is refused where the list is written, and a stored contract with another namespace is refused when it is read.
 

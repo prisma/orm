@@ -54,7 +54,7 @@ Prisma 8 is organized around two planes that share the contract, including the c
 Both planes operate on the same shared artifacts (produced and consumed via a small Common "shared" plane):
 
 - **Data Contract:** Generated from PSL + TypeScript builders + extension manifests and distributed as JSON alongside TypeScript definitions, including `storageHash` and optional `executionHash` for execution defaults
-- **Capability profile:** The contract lists the capabilities it requires in `requiredCapabilities`, and its `profileHash` covers that list alone ([ADR 332](architecture%20docs/adrs/ADR%20332%20-%20A%20hash%20covers%20what%20a%20contract%20means%2C%20by%20rules%20that%20do%20not%20change%20within%20a%20major.md)). `prisma db sign` and the migration runner check that the database's version provides the contract's `db.` capabilities and write the same `profileHash` to the marker ([ADR 335](architecture%20docs/adrs/ADR%20335%20-%20A%20contract%20lists%20the%20capabilities%20it%20requires.md), ADR 021)
+- **Capability profile:** The contract lists the capabilities it requires in `requiredCapabilities`, and its `profileHash` covers that list alone ([ADR 332](architecture%20docs/adrs/ADR%20332%20-%20A%20hash%20covers%20what%20a%20contract%20means%2C%20by%20rules%20that%20do%20not%20change%20within%20a%20major.md)). On PostgreSQL, `prisma db sign` and the migration runner check that the database's version provides the contract's `db.` capabilities and write the same `profileHash` to the marker ([ADR 335](architecture%20docs/adrs/ADR%20335%20-%20A%20contract%20lists%20the%20capabilities%20it%20requires.md), ADR 021)
 - **Plan Factories:** Compile declarative inputs into deterministic plans with hash-stamped metadata (DSL, ORM, Raw SQL, TypedSQL)
 - **Guardrail Plugins:** Applied during plan creation and runtime execution
 - **Marker and ledger:** Database marker storing `storageHash` and `profileHash` plus an append-only ledger of applied edges for verification and audit (ADR 021, ADR 001)
@@ -135,7 +135,7 @@ Quick links to detailed subsystem specifications:
 **Verification**
 
 - `migration check` verifies artifact and graph integrity offline; diffing runs against on-disk contract snapshots, never a shadow database
-- Pre- and post-checks, the check of the database's version against the contract's `db.` capabilities, and policy checks run at apply time
+- Pre- and post-checks, the check of the database's version against the contract's `db.` capabilities (on PostgreSQL), and policy checks run at apply time
 
 **Execution**
 
