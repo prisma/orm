@@ -13,7 +13,6 @@ import {
   type MigrationPlanNamespaces,
   type MigrationPlannerConflict,
   type MigrationPlanOperation,
-  type MigrationSubject,
   type MigrationTemporaryValue,
   migrationSubjectKey,
   type OperationPreview,
@@ -39,6 +38,7 @@ import { InvariantError } from '@internal/utils/invariant-error';
 import { notOk, ok, type Result } from '@internal/utils/result';
 import { type } from 'arktype';
 import { join, relative } from 'pathe';
+import { andList } from '../../utils/and-list';
 import {
   type CliErrorConflict,
   CliStructuredError,
@@ -84,7 +84,7 @@ import {
   reportConsentStatement,
 } from '../statements/report-applied-statements';
 import { resolveStatements } from '../statements/resolve-statements';
-import { isPlannedStatement, type StatementText } from '../statements/statement-text';
+import { ENTITY_WORDS, isPlannedStatement, type StatementText } from '../statements/statement-text';
 import { reportTemporaryValues, type TemporaryValueReport } from '../statements/temporary-values';
 import type { ControlClient } from '../types';
 import { errorFromCaught, readFailureReportedAsItself } from './caught-errors';
@@ -387,6 +387,8 @@ async function answerPlannedDataLoss(input: {
   readonly destination: ContractWithDomain;
   readonly answer: AnswerPlanQuestions;
   readonly invocation: CliInvocation;
+  /** Set when a delete answer cannot be planned: why, and the route instead. */
+  readonly deleteUnavailable: string | undefined;
   readonly planDelta: (
     statements: readonly StatementText[],
   ) => Promise<Result<PlannerSuccess, CliStructuredError>>;
@@ -410,6 +412,7 @@ async function answerPlannedDataLoss(input: {
     plan: legs(input.delta),
     askAccess: false,
     canConvert: true,
+    ...ifDefined('deleteUnavailable', input.deleteUnavailable),
     statements: input.statements,
     preAnswers: input.consents,
     consentAll: { delete: false, allow: false },
@@ -932,6 +935,7 @@ async function executeMigrationPlanCommandInner(
         destination: toContract,
         answer: options.answerQuestions,
         invocation: invocationOf(options),
+        deleteUnavailable: fromHash === toStorageHash ? SAME_STORAGE_DELETE : undefined,
         planDelta: async (planned) => {
           const resolved = resolveStatements({
             statements: planned,
@@ -1192,9 +1196,6 @@ async function executeMigrationPlanCommandInner(
       );
     const plannedDelta = await planDelta(statementTexts, statements);
     if (!plannedDelta.ok) {
-      // A change of the domain alone that the planner refuses, such as two models that swap tables
-      // of the same shape, may be two mappings put right: with no statement it is no change.
-      if (sameStorage && statements.length === 0) return ok(noChangesDetected());
       return plannedDelta;
     }
     const answered = await answerDataLoss(undefined, plannedDelta.value, planDelta);
@@ -1328,13 +1329,8 @@ async function snapshotHolds(
   return stored === written;
 }
 
-const SUBJECT_NOUNS: Readonly<Record<MigrationSubject['kind'], string>> = {
-  model: 'model',
-  field: 'field',
-  enumValue: 'enum value',
-  valueObjectField: 'value object field',
-  storage: 'storage',
-};
+const SAME_STORAGE_DELETE =
+  'The origin and destination contracts have the same storage, so --delete is not offered: db migrate refuses a migration that starts and ends at the same storage. To let the data go, make the change in two migrations: first remove it from the contract, and plan and apply that; then make the rest of the change, and plan again.';
 
 /**
  * The refusal of a plan whose operations change data between two contracts of the same storage:
@@ -1350,7 +1346,7 @@ function sameStorageRefusal(
     ...new Set(
       leg.dataLoss.map(
         ({ subject }) =>
-          `${SUBJECT_NOUNS[subject.kind]} "${subjectText(subject, { origin, destination, statements: [] })}"`,
+          `${ENTITY_WORDS[subject.kind]} "${subjectText(subject, { origin, destination, statements: [] })}"`,
       ),
     ),
   ];
@@ -1358,7 +1354,7 @@ function sameStorageRefusal(
   const first =
     removed.length === 0
       ? 'make the part of the change that alters the storage'
-      : `remove ${joinedText(removed)} from the contract`;
+      : `remove ${andList(removed)} from the contract`;
   return errorMigrationPlanningFailed({
     conflicts: [
       {
@@ -1368,12 +1364,6 @@ function sameStorageRefusal(
       },
     ],
   });
-}
-
-function joinedText(items: readonly string[]): string {
-  return items.length <= 1
-    ? items.join('')
-    : `${items.slice(0, -1).join(', ')} and ${items.at(-1)}`;
 }
 
 /**

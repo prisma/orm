@@ -1362,15 +1362,16 @@ describe('db update', () => {
       expect(existsSync(join(projectDir, 'migrations'))).toBe(false);
     });
 
-    it('does not render when --db leaves the ref alone', async () => {
+    it('replaces the snapshot when --db leaves the ref alone, since the next run against that database plans from it', async () => {
       const run = await harness().run(
         [...['db', 'update', '--json'], '--db', 'postgres://user:secret@localhost:5432/other'],
         { cwd: projectDir },
       );
 
       expect(run.exitCode).toBe(0);
-      expect(mocks.renderContractDts).not.toHaveBeenCalled();
       expect(run.presented?.data).toMatchObject({ advancedRef: null });
+      const storeDir = contractSnapshotDir(join(projectDir, 'migrations'), MARKER_HASH);
+      expect(await readFile(join(storeDir, 'contract.d.ts'), 'utf-8')).toBe(SNAPSHOT_CONTRACT_DTS);
     });
   });
 });

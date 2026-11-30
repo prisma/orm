@@ -28,6 +28,16 @@ async function refusedFlags(journey: StoredNameJourney, label: string) {
 }
 
 /**
+ * The flags a question about contracts of the same storage offers: `migration plan` cannot write a
+ * migration that starts and ends at the same storage, so it does not offer `--delete`.
+ */
+function sameStorageFlags(journey: StoredNameJourney, flags: readonly string[]) {
+  return journey.command === 'migration plan'
+    ? flags.filter((flag) => !flag.includes('--delete'))
+    : flags;
+}
+
+/**
  * Runs the journey's command for contracts of the same storage: `db update` applies, and
  * `migration plan` writes no migration. Returns the operations `db update` planned.
  */
@@ -45,23 +55,20 @@ async function applySameStorage(
   return [];
 }
 
-/** `migration plan` refuses `--delete` between contracts of the same storage, with two migrations as the route. */
+/** `migration plan` does not take `--delete` between contracts of the same storage: it asks again, with two migrations as the route. */
 async function expectSameStorageRefusal(
   journey: StoredNameJourney,
   args: readonly string[],
-  removed: string,
   label: string,
 ): Promise<void> {
   const error = await refusal(journey, args, label);
-  expect([error.code, error.nextActions], label).toEqual([
-    'MIGRATION.PLANNING_FAILED',
-    [
-      {
-        kind: 'user-choice',
-        label: `A migration leads from one storage to another, and db migrate refuses one that starts and ends at the same storage. Make the change in two migrations: first remove ${removed} from the contract, and plan and apply that; then make the rest of the change, and plan again.`,
-      },
-    ],
-  ]);
+  expect(
+    [error.code, flagsOf(error).some((flag) => flag?.includes('--delete'))],
+    `${label}: ${JSON.stringify(error)}`,
+  ).toEqual(['CLI.CONSENT_REQUIRED', false]);
+  expect(error.why, label).toContain(
+    'so --delete is not offered: db migrate refuses a migration that starts and ends at the same storage. To let the data go, make the change in two migrations',
+  );
 }
 
 const models = (name: string, extra = '') => `// use prisma-8
@@ -95,7 +102,9 @@ export async function reusedTableJourney(
 ): Promise<void> {
   await start(journey, ACCOUNT, ACCOUNT_SEED, 'M1.01');
   await emit(journey, PERSON, 'M1.02');
-  expect(await refusedFlags(journey, 'M1.03'), 'M1.03: asked about Account').toEqual(MODEL_FLAGS);
+  expect(await refusedFlags(journey, 'M1.03'), 'M1.03: asked about Account').toEqual(
+    sameStorageFlags(journey, MODEL_FLAGS),
+  );
 
   if (answer === 'rename') {
     expect(await applySameStorage(journey, ['--rename', 'Account:Person'], 'M1.04')).toEqual([]);
@@ -108,7 +117,7 @@ export async function reusedTableJourney(
     return;
   }
   if (journey.command === 'migration plan') {
-    await expectSameStorageRefusal(journey, ['--delete', 'Account'], 'model "Account"', 'M1.04');
+    await expectSameStorageRefusal(journey, ['--delete', 'Account'], 'M1.04');
     return;
   }
   expect(await planAndApply(journey, ['--delete', 'Account'], 'M1.04')).toEqual([
@@ -212,10 +221,12 @@ export async function reusedColumnJourney(
     'F1.01',
   );
   await emit(journey, fieldContract('alias'), 'F1.02');
-  expect(await refusedFlags(journey, 'F1.03'), 'F1.03: asked about User.nick').toEqual([
-    'Run the command again with --rename User.nick:User.alias',
-    'Run the command again with --delete User.nick',
-  ]);
+  expect(await refusedFlags(journey, 'F1.03'), 'F1.03: asked about User.nick').toEqual(
+    sameStorageFlags(journey, [
+      'Run the command again with --rename User.nick:User.alias',
+      'Run the command again with --delete User.nick',
+    ]),
+  );
   const values = () => rows(journey, 'SELECT id, n FROM "users" ORDER BY id');
 
   if (answer === 'rename') {
@@ -230,12 +241,7 @@ export async function reusedColumnJourney(
     return;
   }
   if (journey.command === 'migration plan') {
-    await expectSameStorageRefusal(
-      journey,
-      ['--delete', 'User.nick'],
-      'field "User.nick"',
-      'F1.04',
-    );
+    await expectSameStorageRefusal(journey, ['--delete', 'User.nick'], 'F1.04');
     return;
   }
   expect(await planAndApply(journey, ['--delete', 'User.nick'], 'F1.04')).toEqual(deleteOperations);
@@ -274,10 +280,12 @@ export async function reusedStoredValueJourney(
     'E1.01',
   );
   await emit(journey, contract('  OPEN = "open"\n  VOIDED = "cancelled"\n'), 'E1.02');
-  expect(await refusedFlags(journey, 'E1.03'), 'E1.03: asked about Status.CANCELLED').toEqual([
-    'Run the command again with --rename Status.CANCELLED:Status.VOIDED',
-    'Run the command again with --delete Status.CANCELLED',
-  ]);
+  expect(await refusedFlags(journey, 'E1.03'), 'E1.03: asked about Status.CANCELLED').toEqual(
+    sameStorageFlags(journey, [
+      'Run the command again with --rename Status.CANCELLED:Status.VOIDED',
+      'Run the command again with --delete Status.CANCELLED',
+    ]),
+  );
   const statuses = () => rows(journey, 'SELECT id, status FROM "task" ORDER BY id');
 
   if (answer === 'rename') {
@@ -292,12 +300,7 @@ export async function reusedStoredValueJourney(
     return;
   }
   if (journey.command === 'migration plan') {
-    await expectSameStorageRefusal(
-      journey,
-      ['--delete', 'Status.CANCELLED'],
-      'enum value "Status.CANCELLED"',
-      'E1.04',
-    );
+    await expectSameStorageRefusal(journey, ['--delete', 'Status.CANCELLED'], 'E1.04');
     return;
   }
   expect(await planAndApply(journey, ['--delete', 'Status.CANCELLED'], 'E1.04')).toEqual([
@@ -404,9 +407,7 @@ model Account {
 }
 `;
 
-/**
- * Two models of the same shape swap tables, which leaves the storage unchanged. `db update` refuses the swap; `migration plan` reports no change, since the change may be two mappings put right.
- */
+/** Two models of the same shape swap tables, which leaves the storage unchanged: both commands refuse the swap, as for any swap. */
 export async function identicalSwapJourney(journey: StoredNameJourney): Promise<void> {
   await start(
     journey,
@@ -415,13 +416,29 @@ export async function identicalSwapJourney(journey: StoredNameJourney): Promise<
     'S1.01',
   );
   await emit(journey, swapContract('accounts', 'users'), 'S1.02');
-  if (journey.command === 'migration plan') {
-    expect(await applySameStorage(journey, [], 'S1.03'), 'S1.03: no change').toEqual([]);
-    return;
-  }
   const error = await refusal(journey, [], 'S1.03');
   expect([error.code, error.why], 'S1.03: the swap is refused').toEqual([
     'MIGRATION.PLANNING_FAILED',
     'Cannot rename table "accounts" to "users": table "users" is renamed in the same plan',
   ]);
+}
+
+/**
+ * The same change through `db update --db <url>`, which advances no ref: the run still replaces the
+ * snapshot of the contract the database is at, so a second run asks nothing.
+ */
+export async function reusedTableWithDbFlagJourney(
+  journey: StoredNameJourney,
+  url: string,
+): Promise<void> {
+  await start(journey, ACCOUNT, ACCOUNT_SEED, 'M4.01');
+  await emit(journey, PERSON, 'M4.02');
+  expect(await planAndApply(journey, ['--db', url, '--rename', 'Account:Person'], 'M4.03')).toEqual(
+    [],
+  );
+  expect(
+    await planAndApply(journey, ['--db', url], 'M4.04'),
+    'M4.04: a second run asks nothing',
+  ).toEqual([]);
+  expect(await accounts(journey), 'M4.05: the rows read as Person').toEqual(ACCOUNT_ROWS);
 }

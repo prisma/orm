@@ -64,12 +64,11 @@ A namespace has no stored name apart from its id, so it has no change of stored 
 
 ## A new object in the storage of a removed one
 
-An origin object that nothing pairs is removed, even when a new object of the destination keeps its table, column or stored value. Without a question its data would read as the new object's, so the plan asks about it, as about any removal:
+On PostgreSQL and SQLite, an origin model, field or enum member that nothing pairs is removed, even when a new object of the destination keeps its table, column or stored value. MongoDB follows in a later change; until then it pairs a removed root model or variant with a new one stored the same way.
 
-- `--rename Account:Person` pairs the two, and the data is kept.
-- `--delete Account` lets the data go, and the new object starts empty.
+Without a question, the removed object's data would read as the new object's. Nothing in the two contracts says that the user meant one to become the other, so the plan asks about it, as about any removal. `--rename` pairs the two and keeps the data. `--delete` lets the data go, and the new object starts empty.
 
-On SQL, deleting a model deletes every row of its table before the rest of the plan. Deleting a field drops its column, and the new field gets a column of its own. Deleting an enum member removes its stored value. The question offers the one new model, field or member as the rename target.
+A deleted model's table is kept and emptied, not dropped and created again, so that the foreign keys of other tables that reference it still hold, and act on the deleted rows as their `ON DELETE` says. A deleted field's column is dropped and the new field gets a column of its own, so that the new field is planned as any new field is: its default, its temporary value or its backfill fills the existing rows.
 
 ## Storage is renamed only when all of it moves
 
@@ -175,7 +174,8 @@ MongoDB takes the same rule: a collection rename for a model, a `$rename` of the
 - A project with an origin snapshot that still has the table names an earlier release gave models with no `@@map` (the first letter lowered) gets its tables renamed to the model names, with no question. To keep the old names, add `@@map` before planning.
 - Swaps, chains and takeovers that used to plan with no question are refused.
 - No target produces a `KeepDataEdit` for an enum member that keeps its name, and the CLI no longer gives its own route for one. `KeepDataEdit.swapsValues` stays in the framework, unset.
-- When the origin and destination storage hashes are equal, `migration plan` still plans from the origin snapshot. A plan with no operation writes no migration and replaces that snapshot with the destination contract, so the next plan starts from it. `db update` replaces it too when it advances its ref. A plan that would change data is refused with a route in two migrations, since `db migrate` refuses a migration that starts and ends at the same storage. A change the planner refuses when no statement is given, such as two models that swap tables of identical shape, is still reported as no change: it may be two mappings put right. `db update` refuses it.
+- A rename answered once must not be asked again, so the origin snapshot follows the contract last applied at a storage ([ADR 240](ADR%20240%20-%20Contract%20snapshots%20live%20in%20a%20content-addressed%20store.md)).
+- When the storage does not change, `migration plan` still compares the two contracts: it asks what the plan would lose, and refuses what the plan refuses, such as a swap of identically shaped tables. A delete would be a migration from a storage to itself, which `db migrate` refuses, so it is not offered there.
 - A change that removes a model, field or enum member and adds another stored the same way asks about the removed one on SQL, where it used to keep the data with no question.
 - On MongoDB, `--rename` of a model whose collection another model shares is refused, where it used to move the other models' documents with it. Enum stored values that swap or chain, which used to be asked about with advice to use two migrations, are refused with a two-plan route.
 

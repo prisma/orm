@@ -8,7 +8,7 @@ changes:
       `--rename Role.A:Role.V` is no longer refused when a new member stores the old value of `Role.A`. A member that keeps its name may take the stored value of a member the change removes; the removed member is asked about.
   - id: migration-plan-same-storage
     summary: |
-      `migration plan` now plans from the snapshot of the contract it starts from even when the storage does not change. It asks about what such a change would lose, writes no migration for an answer that plans nothing, and refuses one that would change data, with a route in two migrations.
+      `migration plan` now plans from the snapshot of the contract it starts from even when the storage does not change. It asks about what such a change would lose, offering `--rename` and not `--delete`, and writes no migration for a rename. A swap of two tables or columns of the same shape, which it used to report as no change, is now refused, as by `db update`. `db update --db <url>` now writes the snapshot of the contract it applies, though it advances no ref.
 ---
 
 # A new model, field or enum member in the storage of a removed one is asked about
@@ -45,4 +45,6 @@ Before, `Status { ARCHIVED = "archived", DONE = "done" }` changed to `Status { A
 
 ## `migration-plan-same-storage`
 
-When the change keeps the storage, such as the `Account` to `Person` change above, `migration plan` used to report no change. Now it asks. With `--rename Account:Person` it writes no migration, since the data already reads as `Person`. With `--delete Account` it is refused with `MIGRATION.PLANNING_FAILED`, since `db migrate` refuses a migration that starts and ends at the same storage: remove `Account` in one migration, then add `Person` in the next.
+When the change keeps the storage, such as the `Account` to `Person` change above, `migration plan` used to report no change. Now it asks. With `--rename Account:Person` it writes no migration, since the data already reads as `Person`. It does not offer `--delete Account`, since `db migrate` refuses a migration that starts and ends at the same storage. To start `Person` empty, remove `Account` in one migration, then add `Person` in the next.
+
+A swap of two tables or columns of the same shape (`User` moves to `accounts` and `Account` to `users`) used to be reported as no change by `migration plan`, and the rows then read as the other model's. It is now refused, as `db update` refuses it; its message gives a route through names nothing uses.

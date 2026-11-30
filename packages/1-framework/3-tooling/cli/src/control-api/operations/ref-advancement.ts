@@ -103,6 +103,29 @@ export async function executeRefAdvancement(
 }
 
 /**
+ * Writes the snapshot of the contract a database was just brought to, replacing the one under the
+ * same storage hash: the next run against that database plans from it, whether or not a ref moved.
+ */
+export async function replaceAppliedSnapshot(args: {
+  readonly migrationsDir: string;
+  readonly hash: string;
+  readonly contractIR: ContractIR;
+}): Promise<Result<void, CliStructuredError>> {
+  try {
+    await writeContractSnapshot(
+      args.migrationsDir,
+      args.hash,
+      { contractJson: args.contractIR.contract, contractDts: args.contractIR.contractDts },
+      { whenPresent: 'replace' },
+    );
+    return ok(undefined);
+  } catch (error) {
+    if (MigrationToolsError.is(error)) return notOk(error);
+    throw error;
+  }
+}
+
+/**
  * The ref-advancement tail of db init / db update, run after the database
  * work with the `ContractIR` that `preflightRefAdvancement` produced before
  * it. Plan mode reports the ref that an apply would advance without writing.

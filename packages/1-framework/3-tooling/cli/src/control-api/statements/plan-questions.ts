@@ -1,4 +1,9 @@
-import { asNamespaceId, type ContractWithDomain, valueObjectAt } from '@internal/contract/types';
+import {
+  asNamespaceId,
+  type ContractModelBase,
+  type ContractWithDomain,
+  valueObjectAt,
+} from '@internal/contract/types';
 import type { CliStructuredError } from '@internal/errors/control';
 import {
   type EnumValueCoordinate,
@@ -16,6 +21,7 @@ import {
   type ValueObjectFieldCoordinate,
   valueObjectFieldStatementText,
 } from '@internal/framework-components/control';
+import { canonicalizeJson } from '@internal/framework-components/utils';
 import { ifDefined } from '@internal/utils/defined';
 import { InvariantError } from '@internal/utils/invariant-error';
 import { notOk, ok, type Result } from '@internal/utils/result';
@@ -544,21 +550,35 @@ function onlyNewModelField(
   return added.length === 1 ? added[0] : undefined;
 }
 
-/** The root models of the destination that the origin does not have and no rename of the plan names. */
-function newRootModels(
-  origin: ContractWithDomain,
-  destination: ContractWithDomain,
+/** Where a model is stored, apart from its fields: the same for two models whose data the same storage holds. */
+function storedWhere(model: ContractModelBase | undefined): string | undefined {
+  if (model === undefined) return undefined;
+  const { fields: _fields, ...where } = model.storage;
+  return canonicalizeJson(where);
+}
+
+/**
+ * The root models of the destination that the origin does not have, that no rename of the plan
+ * names, and that are stored where `subject` was: the models whose new data is the removed model's.
+ */
+function newRootModelsStoredAs(
+  subject: ModelCoordinate,
+  contracts: StatementContracts & { readonly destination: ContractWithDomain },
   renamedTo: readonly ModelCoordinate[],
 ): readonly ModelCoordinate[] {
-  return Object.entries(destination.domain.namespaces).flatMap(([namespaceId, namespace]) =>
-    Object.entries(namespace.models).flatMap(([model, definition]) => {
-      const coordinate = { namespaceId: asNamespaceId(namespaceId), model };
-      return definition.base === undefined &&
-        domainModel(origin, namespaceId, model) === undefined &&
-        !renamedTo.some((renamed) => sameModel(renamed, coordinate))
-        ? [coordinate]
-        : [];
-    }),
+  const where = storedWhere(domainModel(contracts.origin, subject.namespaceId, subject.model));
+  return Object.entries(contracts.destination.domain.namespaces).flatMap(
+    ([namespaceId, namespace]) =>
+      Object.entries(namespace.models).flatMap(([model, definition]) => {
+        const coordinate = { namespaceId: asNamespaceId(namespaceId), model };
+        return definition.base === undefined &&
+          domainModel(contracts.origin, namespaceId, model) === undefined &&
+          !renamedTo.some((renamed) => sameModel(renamed, coordinate)) &&
+          where !== undefined &&
+          storedWhere(definition) === where
+          ? [coordinate]
+          : [];
+      }),
   );
 }
 
@@ -574,7 +594,7 @@ function renameForm(
     );
     const added =
       domainModel(contracts.origin, subject.namespaceId, subject.model)?.base === undefined
-        ? newRootModels(contracts.origin, contracts.destination, renamedTo)
+        ? newRootModelsStoredAs(subject, contracts, renamedTo)
         : newVariantsOfBase(contracts.origin, contracts.destination, subject, renamedTo);
     const [only] = added;
     return `${text}:${only !== undefined && added.length === 1 ? modelStatementText(contracts.destination, only) : '<new name>'}`;
@@ -644,6 +664,8 @@ type DataLossContracts = StatementContracts & {
   readonly originKnown: boolean;
   /** Whether the command writes a migration whose conversion the user fills in. */
   readonly canConvert: boolean;
+  /** Set when the command cannot carry out a delete answer: why, and the route it gives instead. */
+  readonly deleteUnavailable?: string;
   /** For a command that writes no migration, the `migration plan` that would write a value it cannot. */
   readonly migrationPlan?: QuestionMigrationPlan;
   /** The command's words for the edits that keep a subject's data; none when it gives none. */
@@ -951,11 +973,15 @@ export function dataLossQuestion(
     loss.subject.kind !== 'storage' &&
     !inDestination(loss.subject, contracts) &&
     !renamedByPlan(loss.subject, contracts);
+  const deletable = contracts.deleteUnavailable === undefined;
   return {
-    question,
+    question: deletable ? question : `${question} ${contracts.deleteUnavailable}`,
     ...ifDefined('keepDataWays', keepData?.ways),
     subject,
-    verbs: renamable ? ['rename', 'delete'] : ['delete'],
+    verbs: [
+      ...(renamable ? (['rename'] as const) : []),
+      ...(deletable ? (['delete'] as const) : []),
+    ],
     forms: renamable ? { rename: renameForm(loss.subject, subject, contracts) } : {},
     validate: (verb, text) => {
       if (verb !== 'rename') return deleteNames(text);
@@ -1163,6 +1189,8 @@ export async function askPlanQuestions<TPlan extends PlannedQuestions, TFailure>
   readonly askAccess: boolean;
   /** Whether a type change may be answered with `convert`: the command writes a migration to fill in. */
   readonly canConvert: boolean;
+  /** Set when a delete answer cannot be carried out: why, and the route instead. */
+  readonly deleteUnavailable?: string;
   /** The rename, convert and backfill statements the plan carries out, in the order given. */
   readonly statements: readonly StatementText[];
   readonly preAnswers: readonly StatementText[];
@@ -1199,6 +1227,7 @@ export async function askPlanQuestions<TPlan extends PlannedQuestions, TFailure>
       originKnown: input.originKnown,
       destination: input.destination,
       canConvert: input.canConvert,
+      ...ifDefined('deleteUnavailable', input.deleteUnavailable),
       statements,
       ...ifDefined('keepDataEditAdvice', input.keepDataEditAdvice),
       ...ifDefined(

@@ -14,6 +14,7 @@ import {
   reusedReferencedTableJourney,
   reusedStoredValueJourney,
   reusedTableJourney,
+  reusedTableWithDbFlagJourney,
   reusedTableWithNewColumnJourney,
   roleJourney,
 } from '../utils/reused-storage-journeys';
@@ -59,7 +60,7 @@ const OTHER_CASES: readonly Case[] = [
     follow: (journey: StoredNameJourney) => roleJourney(journey, renamedTo, TEXT_TYPE),
   })),
   {
-    name: 'refuses a swap of identical storage on db update, and reports no change on migration plan',
+    name: 'refuses a swap of identical storage',
     follow: identicalSwapJourney,
   },
 ];
@@ -87,6 +88,21 @@ withTempDir(({ createTempDir }) => {
       async () => {
         await reusedReferencedTableJourney(
           postgresJourney(db.connectionString, createTempDir, 'db update'),
+        );
+      },
+      timeouts.spinUpPpgDev,
+    );
+  });
+
+  describe('Reused storage (Postgres) with db update --db and no ref', () => {
+    const db = useDevDatabase();
+
+    it(
+      'asks nothing on a second run after --rename, though no ref advances',
+      async () => {
+        await reusedTableWithDbFlagJourney(
+          postgresJourney(db.connectionString, createTempDir, 'db update'),
+          db.connectionString,
         );
       },
       timeouts.spinUpPpgDev,

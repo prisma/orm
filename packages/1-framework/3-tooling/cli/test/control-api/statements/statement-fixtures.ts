@@ -12,6 +12,8 @@ import { expect } from 'vitest';
 
 interface ModelSpec {
   readonly fields?: readonly string[];
+  /** Where the model is stored, as its family writes it; nothing by default. */
+  readonly storage?: Readonly<Record<string, unknown>>;
   readonly relations?: readonly string[];
   readonly base?: string;
   /** The model whose data embeds this one's. */
@@ -80,7 +82,7 @@ function modelOf(namespaceId: string, spec: ModelSpec): ContractModelBase {
   return {
     fields: fieldsOf(namespaceId, spec.fields ?? [], spec.fieldTypes),
     relations: Object.fromEntries((spec.relations ?? []).map((name) => [name, relation])),
-    storage: {},
+    storage: spec.storage ?? {},
     ...(spec.base !== undefined ? { base: crossRef(spec.base, namespaceId) } : {}),
     ...(spec.owner !== undefined ? { owner: spec.owner } : {}),
     ...(spec.discriminator !== undefined ? { discriminator: { field: spec.discriminator } } : {}),

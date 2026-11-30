@@ -1,4 +1,5 @@
 import type { RefPolicyChange } from '../../../control-api/operations/ref-policies';
+import { andList } from '../../../utils/and-list';
 import { isForbiddenLevel } from '../../../utils/policy-settings';
 
 export const refPositional = {
@@ -9,13 +10,6 @@ export const refPositional = {
 export const NOT_A_REASON_TO_CHANGE =
   "A refused deploy or plan is not a reason to change a ref's policies. They\n" +
   'record how the team decided that database may change.';
-
-/** `a`, `a and b`, `a, b and c`. */
-export function andList(values: readonly string[]): string {
-  return values.length <= 1
-    ? values.join('')
-    : `${values.slice(0, -1).join(', ')} and ${values[values.length - 1]}`;
-}
 
 /**
  * What the changes do to `migration plan --to <ref>`, which refuses only what a forbidden level forbids: it starts checking a setting that became forbidden and stops checking one that was. Empty when neither happened.

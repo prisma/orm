@@ -74,7 +74,7 @@ withTempDir(({ createTempDir }) => {
     'Reused storage (SQLite) with %s, a swap of identical storage',
     (command) => {
       it(
-        'is refused by db update and reported as no change by migration plan',
+        'is refused',
         async () => {
           await identicalSwapJourney(sqliteJourney(createTempDir, command));
         },

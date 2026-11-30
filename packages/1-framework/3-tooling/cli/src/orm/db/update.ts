@@ -37,10 +37,10 @@ import {
 } from '../../control-api/operations/plan-arguments';
 import {
   buildRefAdvancementFields,
-  type ContractIR,
   computeRefAdvancementName,
   NO_REF_ADVANCEMENT,
   preflightRefAdvancement,
+  replaceAppliedSnapshot,
 } from '../../control-api/operations/ref-advancement';
 import { retryCommandFor } from '../../control-api/operations/ref-resolution';
 import { matchConsents } from '../../control-api/statements/plan-questions';
@@ -442,23 +442,21 @@ export function createDbUpdateCommand(createClient: CreateControlClient) {
         ...ifDefined('advanceRef', args.flags.advanceRef),
         ...ifDefined('db', args.flags.db),
       });
-      let advancement: { readonly name: string; readonly contractIR: ContractIR } | null = null;
-      if (refName !== null) {
-        const preflight = await preflightRefAdvancement({
-          name: refName,
-          contractJson,
-          contractJsonPath: snapshotContractPath,
-          config: ctx.config,
-          client,
-          ...(destination?.source === 'snapshot'
-            ? { snapshot: { rewrittenBy: destinationRewrite } }
-            : {}),
-        });
-        if (!preflight.ok) {
-          return notOk(normalizeError(preflight.failure));
-        }
-        advancement = { name: refName, contractIR: preflight.value };
+      const preflight = await preflightRefAdvancement({
+        name: refName ?? 'db',
+        contractJson,
+        contractJsonPath: snapshotContractPath,
+        config: ctx.config,
+        client,
+        ...(destination?.source === 'snapshot'
+          ? { snapshot: { rewrittenBy: destinationRewrite } }
+          : {}),
+      });
+      if (!preflight.ok) {
+        return notOk(normalizeError(preflight.failure));
       }
+      const snapshotIR = preflight.value;
+      const advancement = refName === null ? null : { name: refName, contractIR: snapshotIR };
 
       const mode = args.flags.dryRun ? 'plan' : 'apply';
       let document: MigrationCommandResult;
@@ -519,6 +517,18 @@ export function createDbUpdateCommand(createClient: CreateControlClient) {
               });
         if (!advanced.ok) {
           return notOk(normalizeError(advanced.failure));
+        }
+        if (
+          advancement === null &&
+          result.value.mode === 'apply' &&
+          advancementHash === storageHashOf(contractJson)
+        ) {
+          const replaced = await replaceAppliedSnapshot({
+            migrationsDir,
+            hash: advancementHash,
+            contractIR: snapshotIR,
+          });
+          if (!replaced.ok) return notOk(normalizeError(replaced.failure));
         }
 
         migrationPlan = result.value.migrationPlan;

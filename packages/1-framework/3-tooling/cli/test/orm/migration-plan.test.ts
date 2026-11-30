@@ -504,7 +504,7 @@ describe('migration plan', () => {
       dataLoss: [{ operationIndex: 0, subject: LEGACY_LOSS.subject }],
     };
 
-    it('asks about what a plan between contracts of the same storage would lose', async () => {
+    it('asks about what a plan between contracts of the same storage would lose, offering only the rename it can plan', async () => {
       const project = await takeoverProject();
 
       const run = await harness(project, { script: takeoverScript }).run(
@@ -516,10 +516,13 @@ describe('migration plan', () => {
         readonly error: { readonly code: string; readonly nextActions: readonly unknown[] };
       };
       expect([run.exitCode, envelope.error.code]).toEqual([2, 'CLI.CONSENT_REQUIRED']);
-      expect(JSON.stringify(envelope.error.nextActions)).toContain('--rename Legacy:Archive');
+      const actions = JSON.stringify(envelope.error.nextActions);
+      expect(actions).toContain('--rename Legacy:Archive');
+      expect(actions).not.toContain('--delete');
+      expect(JSON.stringify(envelope)).toContain('so --delete is not offered');
     });
 
-    it('refuses a plan between contracts of the same storage that would change data, with two migrations as the route', async () => {
+    it('refuses --delete between contracts of the same storage, giving the route in two migrations', async () => {
       const project = await takeoverProject();
 
       const run = await harness(project, { script: takeoverScript }).run(
@@ -530,15 +533,14 @@ describe('migration plan', () => {
       const envelope = envelopeOf(run) as {
         readonly error: { readonly code: string; readonly why: string };
       };
-      expect([run.exitCode, envelope.error.code, envelope.error.why]).toEqual([
-        2,
-        'MIGRATION.PLANNING_FAILED',
-        'Cannot write a migration for delete every row of "legacy": the origin and destination contracts have the same storage',
-      ]);
+      expect([run.exitCode, envelope.error.code]).toEqual([2, 'CLI.CONSENT_REQUIRED']);
+      expect(envelope.error.why).toContain(
+        'To let the data go, make the change in two migrations: first remove it from the contract',
+      );
       expect(await plannedDirs(project)).toEqual(['20260101T0000_initial']);
     });
 
-    it('reports no change when the planner refuses a change of the same storage that no statement asks for', async () => {
+    it('shows the refusal when the planner refuses a change of the same storage that no statement asks for', async () => {
       const project = await takeoverProject();
 
       const run = await harness(project, {
@@ -553,8 +555,8 @@ describe('migration plan', () => {
         },
       }).run(['migration', 'plan', '--json'], { cwd: project.dir });
 
-      expect(run.exitCode).toBe(0);
-      expect(run.presented?.data).toMatchObject({ noOp: true, from: HASH_TO, to: HASH_TO });
+      const envelope = envelopeOf(run) as { readonly error: { readonly code: string } };
+      expect([run.exitCode, envelope.error.code]).toEqual([2, 'MIGRATION.PLANNING_FAILED']);
     });
 
     it('replaces the snapshot of the storage with the contract when a plan between contracts of the same storage needs no operation', async () => {

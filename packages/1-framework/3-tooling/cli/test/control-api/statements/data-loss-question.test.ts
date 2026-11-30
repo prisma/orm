@@ -148,7 +148,10 @@ describe('dataLossQuestion verbs', () => {
 
 describe('dataLossQuestion for a removed model', () => {
   const app = asNamespaceId('app');
-  const withAccount = contractOf({ app: { models: { Account: { fields: ['name'] } } } });
+  const accounts = { table: 'accounts' };
+  const withAccount = contractOf({
+    app: { models: { Account: { fields: ['name'], storage: accounts } } },
+  });
 
   function formsFor(
     destination: typeof origin,
@@ -173,17 +176,19 @@ describe('dataLossQuestion for a removed model', () => {
     ).forms;
   }
 
-  it('offers the rename to the one new model', () => {
-    expect(formsFor(contractOf({ app: { models: { Person: { fields: ['name'] } } } }))).toEqual({
-      rename: 'Account:Person',
-    });
+  it('offers the rename to the one new model stored where the removed model was', () => {
+    expect(
+      formsFor(
+        contractOf({ app: { models: { Person: { fields: ['name'], storage: accounts } } } }),
+      ),
+    ).toEqual({ rename: 'Account:Person' });
   });
 
-  it('offers a rename to a new name when the destination has several new models', () => {
+  it('offers a rename to a new name when the one new model is stored elsewhere', () => {
     expect(
       formsFor(
         contractOf({
-          app: { models: { Person: { fields: ['name'] }, Team: { fields: ['name'] } } },
+          app: { models: { Archive: { fields: ['name'], storage: { table: 'archive' } } } },
         }),
       ),
     ).toEqual({ rename: 'Account:<new name>' });
@@ -193,11 +198,21 @@ describe('dataLossQuestion for a removed model', () => {
     expect(
       formsFor(
         contractOf({
-          app: { models: { Person: { fields: ['name'] }, Member: { fields: ['name'] } } },
+          app: {
+            models: {
+              Person: { fields: ['name'], storage: accounts },
+              Member: { fields: ['name'], storage: accounts },
+            },
+          },
         }),
         [{ verb: 'rename', text: 'Old:Member' }],
         contractOf({
-          app: { models: { Account: { fields: ['name'] }, Old: { fields: ['name'] } } },
+          app: {
+            models: {
+              Account: { fields: ['name'], storage: accounts },
+              Old: { fields: ['name'], storage: { table: 'old' } },
+            },
+          },
         }),
       ),
     ).toEqual({ rename: 'Account:Person' });
