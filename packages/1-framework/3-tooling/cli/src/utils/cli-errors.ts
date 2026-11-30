@@ -526,7 +526,7 @@ export function errorRefSetBundleNotFound(hash: string): ActionableCliError {
 /**
  * The choices a refusal of `migration plan`'s origin gives, for `reason`: a plan from a contract
  * `migration plan` can start from, and the `db` ref pointed at the contract the database is at,
- * which `migration ref set` takes for any contract a migration records: the one there is, or one
+ * which `migration ref set` takes for any contract a migration ends at: the one there is, or one
  * `migration list` shows.
  */
 function originChoices(space: PlanSpace, reason: string, invocation: CliInvocation | undefined) {
@@ -539,7 +539,7 @@ function originChoices(space: PlanSpace, reason: string, invocation: CliInvocati
       ? `one of \`${onlyRecorded}\``
       : `a contract \`${cliCommand(invocation, 'migration list')}\` shows${
           recorded.length > 1
-            ? ` (\`${cliCommand(invocation, 'migration status')}\` marks the one the database's marker names)`
+            ? ` (\`${cliCommand(invocation, 'migration status')}\` shows where the database is)`
             : ''
         }`
   }`;

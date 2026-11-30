@@ -197,6 +197,7 @@ export async function executeMigrateShowPlan(
     accessChangesOf,
   });
   let outcomes: ReadonlyMap<string, SpacePathOutcome> | undefined;
+  let offlineFromHash: string | undefined;
 
   if (options.from !== undefined && !liveOrigin) {
     const fromResult = resolveContractRef(options.from, refContext);
@@ -207,6 +208,7 @@ export async function executeMigrateShowPlan(
     // space only. Extension spaces stay out of markerBySpace, so they plan from the
     // empty contract to their own head.
     const fromHash = fromResult.value.hash;
+    offlineFromHash = fromHash;
     const offlineMarker: LiveMarker | null =
       fromHash === EMPTY_CONTRACT_HASH ? null : { storageHash: fromHash, invariants: [] };
     markerBySpace.set(aggregate.app.spaceId, offlineMarker);
@@ -336,7 +338,8 @@ export async function executeMigrateShowPlan(
             position: databasePositionOf(
               outcome.kind === 'marker-outside-graph'
                 ? outcome.markerHash
-                : outcome.liveMarker?.storageHash,
+                : (outcome.liveMarker?.storageHash ??
+                    (outcome.spaceId === aggregate.app.spaceId ? offlineFromHash : undefined)),
             ),
           },
           {

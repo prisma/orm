@@ -346,7 +346,7 @@ describe('migration status', () => {
     );
 
     const adoptFirst =
-      'The database has no marker, so `db migrate` applies every migration on disk from the first, which fits only an empty database. A database that is not empty needs adopting first: record the contract it is at with `{bin} db sign <contract> --db <url>`, naming the migration whose result it matches (`{bin} migration list` shows them), and `db migrate` then applies only the migrations after it';
+      'The database has no marker, so `db migrate` applies the migrations on disk from the first one, which fits only an empty database. A database that is not empty needs adopting first: record the contract it is at with `{bin} db sign <contract> --db <url>`, naming the migration whose result it matches (`{bin} migration list` shows them), and `db migrate` then applies only the migrations after it';
     expect(run.exitCode).toBe(0);
     expect(run.presented?.data).toMatchObject({
       summary: `1 pending — run \`{bin} db migrate --to ${HASH_HEAD.slice(0, 12)} --db <url>\``,

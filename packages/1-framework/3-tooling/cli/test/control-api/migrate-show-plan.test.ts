@@ -223,6 +223,24 @@ describe('executeMigrateShowPlan', () => {
     ]);
   });
 
+  it('says nothing of adopting a database when --from names the empty contract and no database is read', async () => {
+    const emitted = 'c'.repeat(64);
+    await writeFile(join(tempDir, 'contract.json'), JSON.stringify(contractJsonForHash(emitted)));
+
+    const result = await executeMigrateShowPlan({
+      config,
+      cwd: tempDir,
+      invocation: { cwd: tempDir, configPath: undefined, dbGiven: false },
+      from: EMPTY_CONTRACT_HASH,
+    });
+
+    expect(planThenApplyCommands(result)).toEqual([
+      `{bin} migration plan --from ${HASH_B}`,
+      '{bin} db migrate',
+    ]);
+    expect(result.ok ? undefined : result.failure.fix).not.toContain('no marker');
+  });
+
   it('advises no --to when the target is given as @contract', async () => {
     const emitted = 'c'.repeat(64);
     await writeFile(join(tempDir, 'contract.json'), JSON.stringify(contractJsonForHash(emitted)));
