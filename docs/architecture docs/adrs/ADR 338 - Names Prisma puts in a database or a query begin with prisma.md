@@ -41,7 +41,7 @@ The second is a property of the migrations, not of the name. A user's own schema
 
 So a collision costs the user one rename of their object, never data.
 
-Prisma needs nothing from the user for any role or search path. Its own SQL names the schema of each of its tables, so a connection whose role is named `prisma` works like any other, although PostgreSQL's default search path, `"$user", public`, puts the schema `prisma` first for that role once it exists.
+Prisma's own tables need nothing from the user for any role or search path. Prisma's SQL names their schema, so they work the same for a connection whose role is named `prisma`, although PostgreSQL's default search path, `"$user", public`, puts the schema `prisma` first for that role once it exists.
 
 The rule has to be settled before `8.0.0`. A name in a user's database cannot change within a major version without a migration of that database, and the compatibility policy allows Prisma's own tables only additions within a major.
 

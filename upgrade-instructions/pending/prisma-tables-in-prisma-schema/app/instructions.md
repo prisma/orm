@@ -196,6 +196,8 @@ The application's role reads `prisma.signatures` when the client is first used, 
 
 A role that runs Prisma's commands reads more. `prisma db verify`, `prisma migration status` and every command that changes the database read the policies from `prisma.config`, so that role needs `SELECT` on `prisma.signatures` and on `prisma.config`. Without `SELECT` on `prisma.config`, the command stops with `CONTRACT.MARKER_READ_FAILED` and names `prisma.config`; it never reads the default policies in their place. It stops the same way when row-level security applies to the role on `prisma.config`, because a row that row-level security hides cannot be told apart from no row.
 
+A role that owns these tables needs no grant. The role that ran the first command of this release against the database owns `prisma.signatures` and `prisma.config`, so an application that connects as that role, as a default Supabase project does with `postgres`, needs nothing. Only an application that connects as another role needs the grant.
+
 For example, for the application's role, `app`:
 
 ```sql
@@ -219,7 +221,7 @@ await client.query('DROP SCHEMA IF EXISTS prisma_contract CASCADE');
 
 A test that creates Prisma's tables by hand must create them in `prisma`.
 
-Prisma Studio reads the `ledger` and `contract` tables for its Migrations view. No published version of Prisma Studio reads them from `prisma`: versions before 0.36.0 read them from `prisma_contract`, and 0.36.0 reads them from `_prisma`, a schema no release of Prisma uses. So once the database has been brought up to date, Studio's Migrations view is empty. The first Studio release that reads them from `prisma` is the one published after prisma/studio#1615 merges; use it once it is out. Until then, tell the user the empty Migrations view is expected, and that the records are still in `prisma.ledger` and `prisma.contract`.
+Prisma Studio reads the `ledger` and `contract` tables for its Migrations view. Studio 0.37.0 is the first version that reads them from `prisma`: versions before 0.36.0 read them from `prisma_contract`, and 0.36.0 reads them from `_prisma`, a schema no release of Prisma uses. So once the database has been brought up to date, the Migrations view of an earlier Studio is empty. Where the project depends on `@prisma/studio-core`, upgrade it to 0.37.0 or later. If the user runs Studio some other way, tell them an empty Migrations view means their Studio is older than 0.37.0, and that the records are still in `prisma.ledger` and `prisma.contract`.
 
 ## `rename-a-namespace-named-prisma`
 

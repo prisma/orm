@@ -1626,14 +1626,16 @@
     {
       "package": "@prisma/orm-toolchain",
       "type": "InstalledContractSpaceApplied.outcome",
-      "status": "closed",
-      "reason": "What applying an installed contract space did, one value for each position in which it can be applied (InstalledSpacePosition), so it changes only when that set does."
+      "status": "pending",
+      "recommended": "closed",
+      "reason": "In the framework domain (packages/1-framework); pending until we agree whether this work may change that domain."
     },
     {
       "package": "@prisma/orm-toolchain",
       "type": "InstalledSpacePosition",
-      "status": "closed",
-      "reason": "Where a database's recorded contract stands against a space's migrations: at the head, behind it, ahead of it, or on no path to it. These cover every relation the two can have, and the code that applies a space switches over them exhaustively, so the set changes only in a major version."
+      "status": "pending",
+      "recommended": "closed",
+      "reason": "In the framework domain (packages/1-framework); pending until we agree whether this work may change that domain."
     },
     {
       "package": "@prisma/orm-toolchain",
