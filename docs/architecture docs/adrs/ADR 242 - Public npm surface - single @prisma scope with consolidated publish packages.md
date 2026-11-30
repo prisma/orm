@@ -78,6 +78,23 @@ Each facade's full list is the `exports` field of its `package.json`. Where the 
 
 The facade republishes single entrypoints, never a whole platform package, because every path it publishes is promised until the next major version. The list is what applications, generated files and the user documentation import, and no more. The general helpers (`@prisma/orm-framework/utils`), the drivers, and the parts of a control stack (the target's, adapter's and driver's `control`) stay out: an application does not need Prisma for a cast, a facade wires its own driver, and the facade's `control` gives the assembled control client. Extension packs, and tests that drive the migration planner or runner by hand, build against the platform packages.
 
+The facade also has to name the types that an application's declarations mention. An application that exports its contract and builds with `declaration: true` asks TypeScript to write the contract's inferred type into a `.d.ts` file, and that type refers to types declared in the platform packages and in `temporal-spec`. TypeScript can write such a reference only if it can name a module the application may import. Under pnpm's isolated layout it does not use the application's own links to the platform packages, even though the application lists them: it knows only the `node_modules/.pnpm/…` path it followed from inside the facade, refuses to write that path, and stops with TS2742 ("cannot be named without a reference to … This is likely not portable"). That is what the test below shows with TypeScript 5.9; `temporal-spec`, which the application does not list at all, fails the same way. It succeeds when a module the contract file imports re-exports the type. So each facade's `contract-builder` entrypoint re-exports, as types, every type that the result of its `defineContract` refers to, and the emitted file names each of them through that entrypoint, for example:
+
+```ts
+// src/contract.ts
+import { defineContract } from '@prisma/orm-postgres/contract-builder';
+export const contract = defineContract(/* the contract definition */);
+```
+
+```ts
+// part of src/contract.d.ts, as TypeScript emits it
+readonly storageHash: import("@prisma/orm-postgres/contract-builder").StorageHashBase<string>;
+```
+
+A SQL contract's type includes the target's codec map and operation map: for each column type the target supports, the TypeScript types a query reads and writes for it, and the argument types of the operations on it, such as full-text search options. The SQL family builds both maps from the definition, merging in the extensions' entries, so they have no name TypeScript could use, and the contract's type writes them out in full. A SQL facade therefore re-exports every type in its target's maps, such as `PgInterval` and `FullTextRankOptions`, even for a contract that uses neither, and a new codec type or operation argument type in a target is a new re-export. A Mongo contract's type includes the family and target packs themselves, so each pack's package exports an interface for its pack (`MongoFamilyPack`, `MongoTargetPack`), the facade re-exports those, and the declaration names the packs instead of writing out their structure.
+
+[`declaration-emit.test.ts`](../../../packages/9-public/@prisma/orm-framework/test/declaration-emit.test.ts) checks this. Like the other tests in that package, it packs the published packages and installs them with pnpm, here into an application that lists what this section says. It emits declarations for a contract of each facade, for contracts that use the Postgres extensions, and for rows read through an emitted contract, and fails when a type one of those names cannot be named.
+
 ## Who each package is for
 
 The package boundary states the audience, so "is this public API?" needs no documentation lookup:
@@ -231,3 +248,7 @@ Simpler by one package, and "the framework domain as a whole" is a clean concept
 ### Relaxed platform naming (`orm-sql` instead of `orm-family-sql`)
 
 `orm-sql` reads better, and no SQL facade exists to collide with. Rejected to keep the name grammar uniform (`orm-family-<x>`, `orm-target-<x>`): platform names are consumed by tooling and generated code, where regularity matters and ergonomics do not, and the mongo side needs the full grammar anyway (`orm-mongo` the facade vs `orm-family-mongo` vs `orm-target-mongo`).
+
+### Re-exporting whole type modules from `contract-builder`
+
+`export type * from '<module>'` for each module a contract's type draws on would cover a new codec or operation type without a new line. Rejected because it republishes whole platform modules rather than the types a contract names. The Postgres `contract-builder` would grow from about 90 exports to about 460, most of them internal functions and constants that would then fill the import completions of the entrypoint users write contracts with. The modules also clash: the SQL family's core and authoring layers each declare a different `SqlNamespaceFactory`, so the facade would have to pick one or invent a name for a platform type. And it does not remove the upkeep, since a type in a new module still needs a new line. The named list costs one line per new type, and the declaration-emit test fails when one is missing, because every SQL contract writes out the target's full codec and operation maps.

@@ -14,11 +14,9 @@
 (not exported) type MongoCodecTypes = ExtractCodecTypesFromPack<typeof mongoTargetPack>
 (not exported) type MongoContractInput<Extensions extends ExtensionsConstraint> = Omit<ContractInput<MongoFamilyPack, MongoTargetPack, Record<never, never>, Record<never, never>, Extensions>, 'family' | 'target'> & { readonly family?: never; readonly target?: never; }
 (not exported) type MongoExtensionPacks = Record<string, ExtensionPackRef<'mongo', string>>
-(not exported) type MongoFamilyPack = typeof mongoFamilyPack
 (not exported) type MongoHelpers = ContractAuthoringHelpers<typeof mongoFamilyPack, typeof mongoTargetPack>
 (not exported) type MongoHelpers_2<Extensions extends ExtensionsConstraint> = Parameters<ContractFactory<Record<never, never>, Record<never, never>, undefined, MongoFamilyPack, MongoTargetPack, Extensions>>[0]
 (not exported) type MongoScaffoldInput<Extensions extends ExtensionsConstraint> = Omit<ContractScaffold<MongoFamilyPack, MongoTargetPack, Extensions>, 'family' | 'target'> & { readonly family?: never; readonly target?: never; }
-(not exported) type MongoTargetPack = typeof mongoTargetPack
 (not exported) type UnboundEnums<TContract extends MongoContractWithTypeMaps<MongoContract, AnyMongoTypeMaps>> = MongoStaticContext<TContract>['enums']
 (not exported) type UnboundEnums_2<TContract extends MongoContractWithTypeMaps<MongoContract, AnyMongoTypeMaps>> = NamespacedEnums<TContract>[typeof UNBOUND_NAMESPACE_ID]
 ./bson: export Binary from mongodb
@@ -54,6 +52,8 @@
 ./contract-builder: export type FieldReference from @prisma/orm-family-mongo/contract-ts/contract-builder
 ./contract-builder: export type ModelBuilder from @prisma/orm-family-mongo/contract-ts/contract-builder
 ./contract-builder: export type MongoContractResult from @prisma/orm-family-mongo/contract-ts/contract-builder
+./contract-builder: export type MongoFamilyPack from @prisma/orm-family-mongo/family/pack
+./contract-builder: export type MongoTargetPack from @prisma/orm-target-mongo/target/pack
 ./contract-builder: export type RelationBuilder from @prisma/orm-family-mongo/contract-ts/contract-builder
 ./contract-builder: export type ValueObjectBuilder from @prisma/orm-family-mongo/contract-ts/contract-builder
 ./contract-builder: export valueObject from @prisma/orm-family-mongo/contract-ts/contract-builder
