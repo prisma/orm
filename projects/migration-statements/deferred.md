@@ -799,3 +799,16 @@ A reused column's drop is now covered: introspection reads the views and trigger
 Every other SQLite table rebuild on `main` still has the problem: a view or another table's trigger that names the table makes the rebuild's `ALTER TABLE … RENAME TO` fail at apply (rolled back, no data lost), and a trigger on the table is dropped by the rebuild's `DROP TABLE` and not created again. A rebuild should create the table's own triggers again, and refuse or recreate the views and triggers that name the table.
 
 **Why deferred:** it affects every SQLite rebuild on `main`, not only this branch's, so it needs its own change across the rebuild.
+
+## SQLite: dropping a removed field's column fails when a partial or expression index names it
+
+**Found:** round 21 of the storage takeovers slice, PR 1, with a probe against a real SQLite database, 2026-12-01; the same on `main`.
+
+When a field is removed and its column is dropped (no new field reuses it), the issue planner in `packages/3-targets/sqlite/1-target/src/core/migrations/issue-planner.ts` emits `DropColumnCall` for the column and `DropIndexCall` for each index the contract does not declare, and orders every drop of a column before every drop of an index. SQLite introspection reads an index's columns from `PRAGMA index_info`, which gives `null` for an expression and nothing for a partial index's `WHERE`, so `recreateTableStrategy` does not see that such an index names the column and the column is dropped in place. The probe (`wip/storage-takeover/r21-main-drop-probe.test.ts.txt`), with `users (id, n, email)` and the field on `n` removed:
+
+- `create index "users_n_lower" on "users" (lower(n))` plans `Drop column "n" from "users"`, then `Drop index users_n_lower on users`, and the apply fails with `MIGRATION.EXECUTION_FAILED`: "error in index users_n_lower after drop column: no such column: n. The failed apply changed nothing."
+- `create index "users_email_n" on "users" (email) where n is not null` fails the same way.
+
+Nothing is lost, but the plan cannot be applied, and the user's only route is to drop the index by hand. The reused-column drop on this branch avoids it by dropping each partial or expression index of the table before the column (`sqliteDropColumnCalls` in `planner.ts`). The fix here is the same: in the issue planner, put the drop of each partial or expression index of a table before a drop of one of its columns.
+
+**Why deferred:** it is the contract-driven drop on `main`, not this slice's reused-column path, and it changes the issue planner's emission order for every SQLite plan.

@@ -531,13 +531,14 @@ function retainUnownedExtras(
 }
 
 /**
- * The calls that drop `column` of `table` in the working schema: in place when nothing else of the
- * table names it, otherwise a rebuild of the table without it and without what names it, since
- * SQLite cannot drop such a column in place. Either first checks the database for a trigger it
- * would break or lose, which a plan made from the contracts cannot see. The rebuild creates again
- * the indexes it keeps, unique ones as unique. It cannot create again a partial index or an index
- * on an expression, which no SQLite contract declares, so each is dropped in its own call first and
- * the plan lists it.
+ * The calls that drop `column` of `table` in the working schema: in place when no constraint or
+ * index whose columns introspection reads names it, otherwise a rebuild of the table without it and
+ * without what names it, since SQLite cannot drop such a column in place. Introspection cannot read
+ * the predicate of a partial index or the expression of an expression index, which no SQLite
+ * contract declares, so either way each such index is dropped in its own call first and the plan
+ * lists it. Either then checks the database for a trigger it would break or lose, which a plan made
+ * from the contracts cannot see. The rebuild creates again the indexes it keeps, unique ones as
+ * unique.
  */
 function sqliteDropColumnCalls(
   schema: SqlSchemaIR,
@@ -545,15 +546,22 @@ function sqliteDropColumnCalls(
   column: string,
 ): readonly (DropIndexCall | DropColumnCall | RecreateTableCall)[] {
   const table = schema.tables[tableName];
-  if (table === undefined || !columnIsReferenced(table, column)) {
+  if (table === undefined) {
     return [new DropColumnCall(tableName, column, { checkTriggers: true })];
   }
   const rebuilt = tableWithoutColumn(table, column);
   const recreatable = (index: SqlIndexIR) => !index.partial && !hasExpressionColumn(index);
+  const unreadableIndexDrops = rebuilt.indexes
+    .filter((index) => !recreatable(index))
+    .map((index) => new DropIndexCall(tableName, index.name));
+  if (!columnIsReferenced(table, column)) {
+    return [
+      ...unreadableIndexDrops,
+      new DropColumnCall(tableName, column, { checkTriggers: true }),
+    ];
+  }
   return [
-    ...rebuilt.indexes
-      .filter((index) => !recreatable(index))
-      .map((index) => new DropIndexCall(tableName, index.name)),
+    ...unreadableIndexDrops,
     new RecreateTableCall({
       tableName,
       contractTable: tableSpecFromNode(rebuilt),
