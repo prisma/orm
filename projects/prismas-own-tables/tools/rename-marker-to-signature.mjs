@@ -121,6 +121,11 @@ function denial(path) {
   return undefined;
 }
 
+function stop(message) {
+  console.error(message);
+  process.exit(1);
+}
+
 const count = (text, needle) => text.split(needle).length - 1;
 
 function moveFiles() {
@@ -128,7 +133,7 @@ function moveFiles() {
   for (const [from, to] of Object.entries(table.fileRenames)) {
     if (!existsSync(from)) continue;
     const reason = denial(from);
-    if (reason !== undefined) throw new Error(`refusing to move ${from}: ${reason}`);
+    if (reason !== undefined) stop(`refusing to move ${from}: ${reason}`);
     if (!dryRun) execFileSync('git', ['mv', from, to]);
     moved.push(`${from} -> ${to}`);
   }
@@ -161,9 +166,7 @@ function main() {
 
     for (const needle of protectedStrings)
       if (count(source, needle) !== count(result, needle))
-        throw new Error(
-          `${file}: the rename changed the protected string ${needle}; nothing written`,
-        );
+        stop(`${file}: the rename changed the protected string ${needle}; nothing written`);
     const tokens = new Set(source.match(/[\w$]+/g));
     for (const name of tokens)
       if (newNames.has(name) && !oldNames.has(name)) {
