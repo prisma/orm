@@ -389,5 +389,81 @@ export function describeOrmWrites(server: LiveServer): void {
         expect(await db.orm.User.all()).toEqual([]);
       });
     });
+
+    it('updateAll and updateAndCount set a plain value, a column and raw SQL from a callback in one UPDATE', async () => {
+      await withSeededDatabase(server, notes, async (url) => {
+        const statements: string[] = [];
+        await using db = server.client({
+          url,
+          verifyMarker: false,
+          middleware: [recorder(statements)],
+        });
+        const updated = await db.orm.Note.where({ authorId: 1 })
+          .select('id', 'body', 'summary', 'authorId')
+          .orderBy((note) => note.id.asc())
+          .updateAll((note, { fns }) => ({
+            summary: note.body,
+            body: 'Edited',
+            authorId: fns.raw`${note.authorId} + 10`.returns('mysql/int@1'),
+          }));
+        const updatedStatements = statements.splice(0);
+        const count = await db.orm.Note.where({ authorId: 2 }).updateAndCount((note, { fns }) => ({
+          summary: note.body,
+          body: 'Edited',
+          authorId: fns.raw`${note.authorId} + 10`.returns('mysql/int@1'),
+        }));
+        const countStatements = statements.splice(0);
+        expect({
+          updated,
+          updatedStatements,
+          count,
+          countStatements,
+          stored: await db.orm.Note.orderBy((note) => note.id.asc()).all(),
+        }).toEqual({
+          updated: [
+            { id: 1, body: 'Edited', summary: 'a', authorId: 11 },
+            { id: 2, body: 'Edited', summary: 'b', authorId: 11 },
+          ],
+          updatedStatements: [
+            'SELECT `Note`.`id` AS `id` FROM `Note` WHERE `Note`.`authorId` = ?1',
+            'UPDATE `Note` SET `summary` = `Note`.`body`, `body` = ?1, `authorId` = `Note`.`authorId` + 10 WHERE (`Note`.`authorId` = ?2 AND `Note`.`id` IN (?3, ?4))',
+            'SELECT `Note`.`id` AS `id`, `Note`.`body` AS `body`, `Note`.`summary` AS `summary`, `Note`.`authorId` AS `authorId` FROM `Note` WHERE `Note`.`id` IN (?1, ?2)',
+          ],
+          count: 1,
+          countStatements: [
+            'UPDATE `Note` SET `summary` = `Note`.`body`, `body` = ?1, `authorId` = `Note`.`authorId` + 10 WHERE `Note`.`authorId` = ?2',
+          ],
+          stored: [
+            { id: 1, body: 'Edited', summary: 'a', authorId: 11 },
+            { id: 2, body: 'Edited', summary: 'b', authorId: 11 },
+            { id: 3, body: 'Edited', summary: 'c', authorId: 12 },
+          ],
+        });
+      });
+    });
+
+    it('evaluates a callback update left to right, so a column assigned from one assigned before it reads the new value', async () => {
+      await withSeededDatabase(
+        server,
+        [notesTable, "INSERT INTO `Note` VALUES (1, 'a', NULL, 9)"],
+        async (url) => {
+          await using db = server.client({ url, verifyMarker: false });
+          expect({
+            count: await db.orm.Note.where({ id: 1 }).updateAndCount((note) => ({
+              id: note.authorId,
+              authorId: note.id,
+            })),
+            stored: await db.orm.Note.all(),
+          }).toEqual({ count: 1, stored: [{ id: 9, body: 'a', summary: null, authorId: 9 }] });
+        },
+      );
+    });
   });
 }
+
+const notesTable =
+  'CREATE TABLE `Note` (`id` int NOT NULL, `body` varchar(191) NOT NULL, `summary` varchar(191) NULL, `authorId` int NOT NULL, PRIMARY KEY (`id`))';
+const notes = [
+  notesTable,
+  "INSERT INTO `Note` VALUES (1, 'a', NULL, 1), (2, 'b', 's', 1), (3, 'c', NULL, 2)",
+];
