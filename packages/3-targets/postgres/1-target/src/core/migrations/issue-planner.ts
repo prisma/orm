@@ -58,7 +58,7 @@ import {
 import { DEFAULT_NAMESPACE_ID } from '../namespace-ids';
 import type { PostgresDatabaseSchemaNode } from '../schema-ir/postgres-database-schema-node';
 import {
-  knownExtensionLocation,
+  declaredExtensionLocation,
   offSearchPathText,
   PostgresExtensionSchemaNode,
   searchPathFix,
@@ -633,7 +633,7 @@ function mapExtensionNodeIssue(
   const actual = asNode(issue.actual);
   if (expected !== undefined) {
     PostgresExtensionSchemaNode.assert(expected);
-    const expectedLocation = knownExtensionLocation(expected.location);
+    const expectedLocation = declaredExtensionLocation(expected.location);
     if (actual === undefined) {
       return ok([
         new CreateExtensionCall(
@@ -643,7 +643,7 @@ function mapExtensionNodeIssue(
       ]);
     }
     PostgresExtensionSchemaNode.assert(actual);
-    const actualLocation = knownExtensionLocation(actual.location);
+    const actualLocation = declaredExtensionLocation(actual.location);
     if (expectedLocation.kind === 'searchPath') {
       invariant(
         actualLocation.kind === 'installed',
@@ -659,7 +659,7 @@ function mapExtensionNodeIssue(
   }
   invariant(actual !== undefined, 'an extension issue carries a node on one side');
   PostgresExtensionSchemaNode.assert(actual);
-  const actualLocation = knownExtensionLocation(actual.location);
+  const actualLocation = declaredExtensionLocation(actual.location);
   return ok([
     new DropExtensionCall(
       actualLocation.kind === 'searchPath' ? undefined : actualLocation.schemaName,

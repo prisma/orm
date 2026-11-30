@@ -5,6 +5,7 @@ import { assertNode, SqlSchemaIRNode } from '@internal/sql-schema-ir/types';
 import { invariant } from '@internal/utils/assertions';
 import { blindCast } from '@internal/utils/casts';
 import { InvariantError } from '@internal/utils/invariant-error';
+import { postgresError } from '../errors';
 import { PostgresSchemaNodeKind } from './schema-node-kinds';
 
 /**
@@ -21,15 +22,15 @@ export type PostgresExtensionLocation =
     }
   | { readonly kind: '%future added value' };
 
-type KnownExtensionLocation = Exclude<
+type DeclaredExtensionLocation = Exclude<
   PostgresExtensionLocation,
   { readonly kind: '%future added value' }
 >;
 
-/** `location`, which this release's own code built, as one of the locations this release knows. */
-export function knownExtensionLocation(
+/** The location of a node the constructor accepted, which is always one this release knows. */
+export function declaredExtensionLocation(
   location: PostgresExtensionLocation,
-): KnownExtensionLocation {
+): DeclaredExtensionLocation {
   if (location.kind === '%future added value') {
     const later: '%future added value' = location.kind;
     throw new InvariantError(`An extension node has a location of kind "${later}".`);
@@ -57,7 +58,14 @@ export class PostgresExtensionSchemaNode extends SqlSchemaIRNode implements Diff
   constructor(input: PostgresExtensionSchemaNodeInput) {
     super();
     this.name = input.name;
-    const location = knownExtensionLocation(input.location);
+    if (input.location.kind === '%future added value') {
+      throw postgresError(
+        'MIGRATION.EXTENSION_LOCATION_UNKNOWN',
+        `Extension "${input.name}" has a location of kind "${input.location.kind}", which this version does not read.`,
+        { meta: { extensionName: input.name, kind: input.location.kind } },
+      );
+    }
+    const location = input.location;
     this.location =
       location.kind === 'installed'
         ? Object.freeze({ ...location, searchPath: Object.freeze([...location.searchPath]) })
@@ -81,8 +89,8 @@ export class PostgresExtensionSchemaNode extends SqlSchemaIRNode implements Diff
     >(other);
     PostgresExtensionSchemaNode.assert(node);
     if (this.name !== node.name) return false;
-    const expected = knownExtensionLocation(this.location);
-    const actual = knownExtensionLocation(node.location);
+    const expected = declaredExtensionLocation(this.location);
+    const actual = declaredExtensionLocation(node.location);
     if (expected.kind === 'searchPath') {
       return actual.kind !== 'installed' || isOnSearchPath(actual);
     }
@@ -96,8 +104,8 @@ export class PostgresExtensionSchemaNode extends SqlSchemaIRNode implements Diff
       actual,
     );
     if (!PostgresExtensionSchemaNode.is(node)) return undefined;
-    const expected = knownExtensionLocation(this.location);
-    const found = knownExtensionLocation(node.location);
+    const expected = declaredExtensionLocation(this.location);
+    const found = declaredExtensionLocation(node.location);
     if (expected.kind === 'searchPath') {
       invariant(
         found.kind === 'installed',

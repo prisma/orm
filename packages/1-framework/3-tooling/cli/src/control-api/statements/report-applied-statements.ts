@@ -8,6 +8,7 @@ import {
   migrationSubjectJson,
   type ResolvedMigrationStatement,
 } from '@internal/framework-components/control';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { type ConsentedSubject, consentDescription } from './plan-questions';
 
 /** A delete or allow statement in JSON output: the subject whose data or access it consents to. */
@@ -22,7 +23,7 @@ export interface ConsentStatementJson {
  */
 export type AppliedStatementReport =
   | {
-      readonly verb: ResolvedMigrationStatement['kind'];
+      readonly verb: Exclude<ResolvedMigrationStatement['kind'], '%future added value'>;
       readonly statement: MigrationStatementJson;
       readonly operationIndexes: readonly number[];
       /** The statement in domain names, for example `rename model "Profile" to "User"` or `convert field "User.age"`. */
@@ -41,6 +42,14 @@ export type AppliedStatementReport =
       readonly description: string;
     };
 
+function reportedVerb(statement: ResolvedMigrationStatement) {
+  if (statement.kind === '%future added value') {
+    const later: '%future added value' = statement.kind;
+    throw new InvariantError(`A plan applied a statement of kind "${later}".`);
+  }
+  return statement.kind;
+}
+
 /**
  * `operationOffset` is the number of operations the result lists before the plan that applied the
  * statements, so that each position indexes the result's `operations`.
@@ -52,7 +61,7 @@ export function reportAppliedStatements(
   operationOffset: number,
 ): readonly AppliedStatementReport[] {
   return applied.map((entry) => ({
-    verb: entry.statement.kind,
+    verb: reportedVerb(entry.statement),
     statement: migrationStatementJson(entry.statement),
     operationIndexes: entry.operationIndexes.map((index) => operationOffset + index),
     description: describeMigrationStatement(entry.statement, fromContract ?? contract, contract),

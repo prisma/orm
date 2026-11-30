@@ -1,4 +1,3 @@
-import { combineBranchEntries } from './combine-branches';
 /**
  * Collection row dispatch.
  *
@@ -54,6 +53,7 @@ import {
   variantColumnLabelPrefix,
 } from './collection-tables';
 import { resolveColumn } from './column-codec';
+import { combineBranchEntries } from './combine-branches';
 import { type CallHashInput, planHashInput } from './orm-call';
 import { compileSelect, compileSelectWithIncludes } from './query-plan';
 import { queryPlanRows } from './query-plan-rows';

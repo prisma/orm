@@ -648,7 +648,55 @@ function resolveRelationNode(
     return lowerHasOwnershipRelation(relationName, relation, currentSpec, allSpecs);
   }
 
-  return lowerManyToManyRelation(relationName, relation, currentSpec, allSpecs);
+  if (relation.kind === 'manyToMany') {
+    return lowerManyToManyRelation(relationName, relation, currentSpec, allSpecs);
+  }
+
+  const later: '%future added value' = relation.kind;
+  throw new InvariantError(
+    `Relation "${currentSpec.modelName}.${relationName}" is of kind "${later}".`,
+  );
+}
+
+const RELATION_KINDS: ReadonlySet<string> = new Set([
+  'belongsTo',
+  'hasMany',
+  'hasOne',
+  'manyToMany',
+]);
+const RELATION_MODEL_FORMS: ReadonlySet<string> = new Set([
+  'relationModelName',
+  'lazyRelationModelName',
+]);
+
+/**
+ * Refuses a relation whose state this version cannot read: a relation the DSL builds always passes,
+ * so only a state written by hand reaches the refusal.
+ */
+function assertRelationsReadable(collection: RuntimeCollection): void {
+  for (const spec of collection.modelSpecs.values()) {
+    for (const [relationName, relationBuilder] of Object.entries(spec.relations)) {
+      const relation = relationBuilder.build();
+      const models = [
+        relation.toModel,
+        ...(relation.kind === 'manyToMany' ? [relation.through] : []),
+      ];
+      const unread = !RELATION_KINDS.has(relation.kind)
+        ? `is of kind "${relation.kind}"`
+        : models
+            .filter((model) => !RELATION_MODEL_FORMS.has(model.kind))
+            .map((model) => `names its model in a form of kind "${model.kind}"`)[0];
+      if (unread !== undefined) {
+        throw contractError(
+          'CONTRACT.ARGUMENT_INVALID',
+          `Relation "${spec.modelName}.${relationName}" ${unread}, which this version does not read. Build it with rel.belongsTo(), rel.hasMany(), rel.hasOne() or rel.manyToMany().`,
+          {
+            meta: { modelName: spec.modelName, relationName, reason: 'relation-state-unreadable' },
+          },
+        );
+      }
+    }
+  }
 }
 
 function lowerLocalForeignKeyNode(
@@ -1200,6 +1248,7 @@ function lowerModels(
   columnLength: ColumnLength,
   extensions?: Record<string, ExtensionPackRef<'sql', string>>,
 ): readonly ModelNode[] {
+  assertRelationsReadable(collection);
   emitTypedCrossModelFallbackWarnings(collection);
 
   return Array.from(collection.modelSpecs.values()).map((spec) =>

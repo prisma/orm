@@ -134,7 +134,7 @@ export type FieldOwner =
   | MixinSymbol
   | { readonly kind: '%future added value'; readonly name: string; readonly span: PslSpan };
 
-type FieldOwnerSymbol = Exclude<FieldOwner, { readonly kind: '%future added value' }>;
+type DeclaredFieldOwner = Exclude<FieldOwner, { readonly kind: '%future added value' }>;
 
 export type Resolution =
   | ScopeResolution
@@ -295,7 +295,7 @@ function walkFieldOwners(
   symbolTable: SymbolTable,
   stack: ScopeStack,
   binder: Binder,
-  visit: (owner: FieldOwnerSymbol, namespace: NamespaceSymbol) => void,
+  visit: (owner: DeclaredFieldOwner, namespace: NamespaceSymbol) => void,
 ): void {
   const visitAll = (records: NamespaceSymbol, namespace: NamespaceSymbol): void => {
     for (const entity of Object.values(records.models)) visit(entity, namespace);
@@ -316,7 +316,7 @@ function isWrittenIn(member: SyntaxNode, holder: { readonly node: AstNode }): bo
   return member.parent === holder.node.syntax;
 }
 
-function ownFields(owner: FieldOwnerSymbol): readonly FieldSymbol[] {
+function ownFields(owner: DeclaredFieldOwner): readonly FieldSymbol[] {
   return Object.values(owner.fields).filter((field) => isWrittenIn(field.node.syntax, owner));
 }
 
@@ -912,13 +912,13 @@ function recordValues(expression: ExpressionAst): Iterable<ExpressionAst> | unde
 }
 
 interface BindContext extends ReferenceContext {
-  readonly owner: FieldOwnerSymbol;
+  readonly owner: DeclaredFieldOwner;
   readonly field: FieldSymbol | undefined;
   readonly describeUnsupportedAttribute: DescribeUnsupportedAttribute | undefined;
 }
 
 function bindAttributes<Factory>(
-  holder: FieldOwnerSymbol | FieldSymbol,
+  holder: DeclaredFieldOwner | FieldSymbol,
   attributes: readonly ResolvedAttribute[],
   specs: Readonly<Record<string, Factory>>,
   instantiate: (factory: Factory) => BoundSpec | undefined,

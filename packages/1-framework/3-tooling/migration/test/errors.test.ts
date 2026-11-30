@@ -429,12 +429,12 @@ describe('errorInstalledSpaceUnreachable', () => {
   const recorded =
     'The database records contract space "pgvector" at sha256:a, which the installed Prisma packages never reach: their newest is sha256:b.';
 
-  it('says why for each reason, and words a reason it does not know with what the row records', () => {
+  it('says why for each reason', () => {
     const advice = (reason: string) => {
       const error = errorInstalledSpaceUnreachable({ ...args, reason });
       return { why: error.why, fix: error.fix, reason: error.meta?.['reason'] };
     };
-    expect([advice('laterMajor'), advice('unknownContract'), advice('movedAway')]).toEqual([
+    expect([advice('laterMajor'), advice('unknownContract')]).toEqual([
       {
         why: `${recorded} The row also records an invariant that no migration of the installed packages provides, which only a release of a later major version of Prisma writes. That release changed these records in a way this release cannot read.`,
         fix: 'Use the release of the later major version that changed this database, or a newer one, for every command against it.',
@@ -445,11 +445,12 @@ describe('errorInstalledSpaceUnreachable', () => {
         fix: 'Use the Prisma release that last changed this database, or a newer one, and run the command again.',
         reason: 'unknownContract',
       },
-      {
-        why: recorded,
-        fix: 'Use the Prisma release that last changed this database, or a newer one, and run the command again.',
-        reason: 'movedAway',
-      },
     ]);
+  });
+
+  it('treats a reason its own release cannot produce as a bug', () => {
+    expect(() => errorInstalledSpaceUnreachable({ ...args, reason: 'movedAway' })).toThrow(
+      'An installed space is unreachable for the reason "movedAway".',
+    );
   });
 });

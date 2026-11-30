@@ -28,6 +28,7 @@ import type {
 import { checkSqlDefaultText, reservedSqlDefaultText } from '@internal/sql-contract/validators';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
+import { InvariantError } from '@internal/utils/invariant-error';
 import type { NamedConstraintSpec } from './authoring-type-utils';
 import type { AuthoredColumnDefault, CapabilityContributor } from './contract-definition';
 import { contractError } from './contract-errors';
@@ -797,15 +798,12 @@ const namedTypeField: NamedTypeFieldHelper = (handle) =>
     handle,
   );
 
-type RelationModelRefSource = 'string' | 'token' | 'lazyToken';
-type TargetFieldRefSource = 'string' | 'token';
+type RelationModelRefSource = 'string' | 'token' | 'lazyToken' | (string & {});
+type TargetFieldRefSource = 'string' | 'token' | (string & {});
 
 type EagerRelationModelName<
   ModelName extends string = string,
-  Source extends Exclude<RelationModelRefSource, 'lazyToken'> = Exclude<
-    RelationModelRefSource,
-    'lazyToken'
-  >,
+  Source extends 'string' | 'token' = 'string' | 'token',
 > = {
   readonly kind: 'relationModelName';
   readonly source: Source;
@@ -820,7 +818,8 @@ type LazyRelationModelName<ModelName extends string = string> = {
 
 type RelationModelSource<ModelName extends string = string> =
   | EagerRelationModelName<ModelName>
-  | LazyRelationModelName<ModelName>;
+  | LazyRelationModelName<ModelName>
+  | { readonly kind: '%future added value'; readonly source: RelationModelRefSource };
 
 type BelongsToRelation<
   ToModel extends string = string,
@@ -899,10 +898,10 @@ export type RelationState =
     >
   | HasManyRelation
   | HasOneRelation
-  | ManyToManyRelation;
+  | ManyToManyRelation
+  | { readonly kind: '%future added value'; readonly toModel: RelationModelSource };
 
-type AnyRelationState = RelationState;
-export type AnyRelationBuilder = RelationBuilder<AnyRelationState>;
+export type AnyRelationBuilder = RelationBuilder<RelationState>;
 
 type ApplyBelongsToRelationSqlSpec<
   State extends RelationState,
@@ -918,7 +917,7 @@ type ApplyBelongsToRelationSqlSpec<
     ? BelongsToRelation<ToModel, FromField, ToField, SqlSpec, TargetSpaceId>
     : never;
 
-export class RelationBuilder<State extends RelationState = AnyRelationState> {
+export class RelationBuilder<State extends RelationState = RelationState> {
   declare readonly __state: State;
 
   constructor(private readonly state: State) {}
@@ -1258,6 +1257,14 @@ function normalizeTargetFieldRefInput(input: TargetFieldRef | readonly TargetFie
   readonly tableName: string | undefined;
 } {
   const refs = Array.isArray(input) ? input : [input];
+  const unread = refs.find((ref) => ref.source !== 'string' && ref.source !== 'token');
+  if (unread !== undefined) {
+    throw contractError(
+      'CONTRACT.FOREIGN_KEY_INVALID',
+      `The target ref to "${unread.modelName}.${unread.fieldName}" has the source "${unread.source}", which this version does not read. Make target refs with constraints.ref().`,
+      { meta: { reason: 'target-ref-source-unknown', source: unread.source } },
+    );
+  }
   const [first] = refs;
   if (!first) {
     throw contractError('CONTRACT.FOREIGN_KEY_INVALID', 'Expected at least one target ref', {
@@ -2139,17 +2146,6 @@ type RelationModelFieldNames<Target> =
       ? RelationModelFieldNames<Token>
       : never;
 
-function isLazyRelationModelName(value: unknown): value is LazyRelationModelName<string> {
-  return (
-    typeof value === 'object' &&
-    value !== null &&
-    'kind' in value &&
-    (value as { kind?: unknown }).kind === 'lazyRelationModelName' &&
-    'resolve' in value &&
-    typeof (value as { resolve?: unknown }).resolve === 'function'
-  );
-}
-
 function resolveNamedModelTokenName(token: {
   readonly stageOne: {
     readonly modelName?: string | undefined;
@@ -2638,10 +2634,16 @@ export function normalizeRelationFieldNames(value: string | readonly string[]): 
 }
 
 export function resolveRelationModelName(value: RelationModelSource<string>): string {
-  if (isLazyRelationModelName(value)) {
-    return value.resolve();
+  switch (value.kind) {
+    case 'lazyRelationModelName':
+      return value.resolve();
+    case 'relationModelName':
+      return value.modelName;
+    default: {
+      const later: '%future added value' = value.kind;
+      throw new InvariantError(`A relation names its model in a form of kind "${later}".`);
+    }
   }
-  return value.modelName;
 }
 
 export function applyNaming(name: string, strategy: NamingStrategy | undefined): string {

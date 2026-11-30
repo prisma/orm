@@ -8,6 +8,7 @@ import {
   type DeclaredDatabasePoliciesIssue,
 } from '@internal/framework-components/control';
 import { ifDefined } from '@internal/utils/defined';
+import { InvariantError } from '@internal/utils/invariant-error';
 import type { NextAction } from '@internal/utils/structured-error';
 import { isStructuredError } from '@internal/utils/structured-error';
 import { APP_UPGRADE_GUIDES_URL, UPGRADE_GUIDES_URL } from '@internal/utils/upgrade-guides';
@@ -259,10 +260,7 @@ function unreachableAdvice(
         fix: 'Use the Prisma release that last changed this database, or a newer one, and run the command again.',
       };
     default:
-      return {
-        why: recorded,
-        fix: 'Use the Prisma release that last changed this database, or a newer one, and run the command again.',
-      };
+      throw new InvariantError(`An installed space is unreachable for the reason "${reason}".`);
   }
 }
 
