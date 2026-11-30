@@ -235,7 +235,8 @@ function aliasType(
     return type === undefined ? undefined : { type, valueSet: undefined };
   }
   if (base.kind !== 'block') {
-    throw new InternalError(`Type alias "${symbol.name}" has a base of kind "${base.kind}".`);
+    const later: '%future added value' = base.kind;
+    throw new InternalError(`Type alias "${symbol.name}" has a base of kind "${later}".`);
   }
   const block = base.symbol;
   if (block.keyword !== 'enum') {

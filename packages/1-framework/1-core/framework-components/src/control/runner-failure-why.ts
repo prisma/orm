@@ -33,14 +33,9 @@ export function failedPrecheckWhy(check: FailedCheck): string {
   const checked = `Before operation ${check.operationId} runs, it checks: ${check.description}.`;
   const { expectation } = check;
   if (expectation === undefined) return `${checked} That check failed on this database.`;
-  switch (expectation.expects) {
-    case 'absent':
-      return `${checked} That check failed: the database already has ${expectation.object}.`;
-    case 'present':
-      return `${checked} That check failed: the database has no ${expectation.object}.`;
-    default:
-      return `${checked} That check failed on this database.`;
-  }
+  return expectation.expects === 'absent'
+    ? `${checked} That check failed: the database already has ${expectation.object}.`
+    : `${checked} That check failed: the database has no ${expectation.object}.`;
 }
 
 /** What a failed check after an operation means: the operation, the check description as written, and what the check's expectation says of the database when it has one. */
@@ -48,12 +43,7 @@ export function failedPostcheckWhy(check: FailedCheck): string {
   const checked = `After operation ${check.operationId} ran, it checks: ${check.description}.`;
   const { expectation } = check;
   if (expectation === undefined) return `${checked} That check failed on this database.`;
-  switch (expectation.expects) {
-    case 'absent':
-      return `${checked} That check failed: the database still has ${expectation.object}.`;
-    case 'present':
-      return `${checked} That check failed: the database has no ${expectation.object}.`;
-    default:
-      return `${checked} That check failed on this database.`;
-  }
+  return expectation.expects === 'absent'
+    ? `${checked} That check failed: the database still has ${expectation.object}.`
+    : `${checked} That check failed: the database has no ${expectation.object}.`;
 }

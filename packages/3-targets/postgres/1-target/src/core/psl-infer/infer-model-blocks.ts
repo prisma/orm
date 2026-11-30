@@ -376,7 +376,8 @@ function inferDefaultAttribute(
     return mappedAttribute(read, defaultMapping, noteTextThatDoesNotReadBack);
   }
   if (read.kind !== 'literal') {
-    throw new InternalError(`A column default has the kind "${read.kind}".`);
+    const later: '%future added value' = read.kind;
+    throw new InternalError(`A column default has the kind "${later}".`);
   }
   if (column.many === true && !Array.isArray(read.value)) return undefined;
   return literalOrRawAttribute(

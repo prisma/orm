@@ -1112,16 +1112,21 @@ function operationsOutsideStatementPlanner(
   statement: ResolvedMigrationStatement,
 ): StatementOperations {
   if (statement.kind === 'rename') return plannedAt([]);
+  if (statement.kind === '%future added value') {
+    throw new InternalError(`A migration statement has the kind "${statement.kind}".`);
+  }
   switch (statement.entity) {
     case 'field':
       return plannedAt([]);
     case 'valueObjectField':
     case 'model':
       return PLANNED_WITH_DIFF;
-    default:
+    default: {
+      const later: '%future added value' = statement.entity;
       throw new InternalError(
-        `A migration statement has the kind "${statement.kind}" and the entity "${statement.entity}".`,
+        `A migration statement has the kind "${statement.kind}" and the entity "${later}".`,
       );
+    }
   }
 }
 

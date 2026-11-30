@@ -418,10 +418,11 @@ export function migrationStatementJson(
   }
 }
 
-function futureStatement(statement: {
-  readonly kind: string;
-  readonly entity: string;
-}): InternalError {
+function futureStatement(
+  statement:
+    | { readonly kind: '%future added value'; readonly entity: string }
+    | { readonly kind: string; readonly entity: '%future added value' },
+): InternalError {
   return new InternalError(
     `A migration statement has the kind "${statement.kind}" and the entity "${statement.entity}".`,
   );

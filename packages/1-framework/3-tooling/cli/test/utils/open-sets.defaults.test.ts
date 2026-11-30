@@ -12,9 +12,10 @@ describe('defaults over sets a later release may add to', () => {
     );
   });
 
-  it('gives a reference of a grammar a later release adds a fix that names the grammar', () => {
-    const error = mapRefResolutionError({ kind: 'not-found', input: 'main', grammar: 'snapshot' });
-    expect(error.fix).toBe('Provide a valid snapshot reference.');
+  it('treats a reference grammar its own release cannot produce as a bug', () => {
+    expect(() =>
+      mapRefResolutionError({ kind: 'not-found', input: 'main', grammar: 'snapshot' }),
+    ).toThrow('A ref resolution failed for the grammar "snapshot".');
   });
 
   it('treats an integrity violation its own release cannot produce as a bug', () => {

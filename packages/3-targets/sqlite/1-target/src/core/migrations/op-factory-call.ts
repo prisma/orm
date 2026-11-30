@@ -1831,7 +1831,8 @@ function renderTableSpec(table: SqliteTableSpec, sql: SqlTextSources): string {
 function renderSpecDefault(columnDefault: ColumnDefault, sql: SqlTextSources): string {
   if (columnDefault.kind === 'literal') return jsonToTsSource(columnDefault);
   if (columnDefault.kind !== 'function') {
-    throw new InternalError(`A column default has the kind "${columnDefault.kind}".`);
+    const later: '%future added value' = columnDefault.kind;
+    throw new InternalError(`A column default has the kind "${later}".`);
   }
   const sources: RenderedSources<typeof columnDefault> = {
     kind: jsonToTsSource(columnDefault.kind),

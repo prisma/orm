@@ -125,6 +125,12 @@ async function applyFromCurrentRow<TFamilyId extends string, TTargetId extends s
       `No path through the installed contract space "${spaceId}" provides the invariants ${outcome.missing.join(', ')}.`,
     );
   }
+  if (outcome.kind !== 'ok') {
+    const later: '%future added value' = outcome.kind;
+    throw new InternalError(
+      `Resolving the installed contract space "${spaceId}" gave the outcome "${later}".`,
+    );
+  }
 
   const { plan, destinationContract, migrationEdges } = outcome.result;
   const runner = inputs.migrations.createRunner(familyInstance);

@@ -159,7 +159,8 @@ export function encodeColumnDefault(
     return { kind: 'function', expression: defaultInput.expression };
   }
   if (defaultInput.kind !== 'literal') {
-    throw new InternalError(`A column default has the kind "${defaultInput.kind}".`);
+    const later: '%future added value' = defaultInput.kind;
+    throw new InternalError(`A column default has the kind "${later}".`);
   }
   if ('inStoredForm' in defaultInput && defaultInput.inStoredForm === true) {
     return {

@@ -135,7 +135,8 @@ export class SqlColumnDefaultIR extends SqlSchemaIRNode implements DiffableNode 
     }
     if (actual.kind !== 'literal') return false;
     if (expected.kind !== 'literal') {
-      throw new InternalError(`A column default has the kind "${expected.kind}".`);
+      const later: '%future added value' = expected.kind;
+      throw new InternalError(`A column default has the kind "${later}".`);
     }
     if (this.value !== undefined && node.value !== undefined) {
       return sqlDefaultValuesEqual(this.value, node.value);
@@ -187,7 +188,8 @@ function describeDefault(node: SqlColumnDefaultIR): string {
   if (resolved === undefined) return node.raw ?? 'no default';
   if (resolved.kind === 'function') return resolved.expression;
   if (resolved.kind !== 'literal') {
-    throw new InternalError(`A column default has the kind "${resolved.kind}".`);
+    const later: '%future added value' = resolved.kind;
+    throw new InternalError(`A column default has the kind "${later}".`);
   }
   const shown = JSON.stringify(
     node.value === undefined ? resolved.value : jsonOfDefaultValue(node.value),

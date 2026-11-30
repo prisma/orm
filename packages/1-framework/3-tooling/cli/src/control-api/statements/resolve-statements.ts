@@ -26,6 +26,7 @@ import {
 } from '@internal/framework-components/control';
 import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import { ifDefined } from '@internal/utils/defined';
+import { InternalError } from '@internal/utils/internal-error';
 import { notOk, ok, type Result } from '@internal/utils/result';
 import {
   errorStatementInvalid,
@@ -1510,8 +1511,10 @@ function typeText(type: ContractFieldType): string {
       return type.entityName;
     case 'union':
       return type.members.map(typeText).join(' | ');
-    default:
-      return type.kind;
+    default: {
+      const later: '%future added value' = type.kind;
+      throw new InternalError(`A contract field has a type of the kind "${later}".`);
+    }
   }
 }
 

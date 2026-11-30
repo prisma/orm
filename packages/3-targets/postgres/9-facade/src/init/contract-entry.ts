@@ -12,7 +12,8 @@ export function contractEntry(input: ContractEntryInput): ContractEntryNode {
     return new Prisma7SchemaContractEntry(input.path);
   }
   if (input.kind !== 'starter') {
-    throw new InternalError(`init asked for a contract entry of the kind "${input.kind}".`);
+    const later: '%future added value' = input.kind;
+    throw new InternalError(`init asked for a contract entry of the kind "${later}".`);
   }
   return input.mode === 'typescript'
     ? new TypeScriptContractEntry(input.path)

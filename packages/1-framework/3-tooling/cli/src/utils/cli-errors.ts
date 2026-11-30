@@ -1285,7 +1285,7 @@ function refNotFoundFix(grammar: RefResolutionNotFound['grammar']): string {
     case 'migration':
       return 'Provide a valid migration directory name or migration hash.';
     default:
-      return `Provide a valid ${grammar} reference.`;
+      throw new InternalError(`A ref resolution failed for the grammar "${grammar}".`);
   }
 }
 

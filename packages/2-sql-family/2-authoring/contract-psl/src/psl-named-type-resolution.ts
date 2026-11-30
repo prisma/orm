@@ -123,7 +123,8 @@ function aliasDescriptor(
     });
   }
   if (base.kind !== 'block') {
-    throw new InternalError(`Type alias "${symbol.name}" has a base of kind "${base.kind}".`);
+    const later: '%future added value' = base.kind;
+    throw new InternalError(`Type alias "${symbol.name}" has a base of kind "${later}".`);
   }
   const descriptor = input.enumTypeDescriptors.get(base.symbol);
   if (descriptor === undefined) {
