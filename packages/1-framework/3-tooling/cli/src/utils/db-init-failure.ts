@@ -26,8 +26,9 @@ import {
 import { runnerFailureError } from './runner-failure-error';
 import { schemaCheckIssues } from './schema-check-issues';
 
-const DB_INIT_ADDITIVE_ONLY_FIX =
-  '`db init` applies only additive changes. Run `{bin} db update`, which also applies widening and destructive ones once you answer what each operation that would lose data means, with `--delete` or `--rename`.';
+function dbInitAdditiveOnlyFix(dbUpdate: string): string {
+  return `\`db init\` applies only additive changes. Run \`${dbUpdate}\`, which also applies widening and destructive ones once you answer what each operation that would lose data means, with \`--delete\` or \`--rename\`.`;
+}
 
 const DB_INIT_NEEDS_MIGRATION =
   '`db init` applies only additive changes, and `db update` does not apply data operations.';
@@ -67,13 +68,14 @@ function adviceForRefusedClasses(
       ),
     };
   }
+  const dbUpdate = cliCommand(context.invocation, 'db update');
   return {
-    fix: DB_INIT_ADDITIVE_ONLY_FIX,
+    fix: dbInitAdditiveOnlyFix(dbUpdate),
     nextAction: runCommandAction(
       refused.has('destructive')
         ? 'Apply the change with db update, which asks what each operation that would lose data means'
         : 'Apply the change with db update',
-      '{bin} db update',
+      dbUpdate,
     ),
   };
 }

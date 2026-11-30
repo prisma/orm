@@ -504,6 +504,7 @@ class ControlClientImpl implements ControlClient {
       skipSchema: options.skipSchema,
       skipMarker: options.skipMarker,
       ...ifDefined('prismaSpace', this.options.target.contractSpace),
+      ...ifDefined('invocation', options.invocation),
       ...ifDefined('verifySnapshotContent', this.snapshotVerifier),
       ...ifDefined('onProgress', onProgress),
     });

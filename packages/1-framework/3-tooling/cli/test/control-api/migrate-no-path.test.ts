@@ -405,6 +405,9 @@ describe('executeMigrate with no path to the target', () => {
             'Plan the missing edge with `{bin} migration plan --from @empty`. The database has no marker',
           ),
         }),
+        expect.objectContaining({
+          label: expect.stringContaining('record it with `{bin} db sign --db <url>`, then plan'),
+        }),
       ]),
       meta: { kind: 'neverPlanned', spaceId: 'app', targetHash: ELSEWHERE },
     });
