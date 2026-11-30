@@ -173,15 +173,13 @@ describe('query serialization', () => {
   function trackingQueryMock() {
     let inFlight = 0
     let maxInFlight = 0
-    const started: string[] = []
-    const mock = vi.fn(async ({ text }: { text: string }) => {
-      started.push(text)
+    const mock = vi.fn(async () => {
       maxInFlight = Math.max(maxInFlight, ++inFlight)
       await timers.setImmediate()
       inFlight--
       return emptyResult
     })
-    return { mock, started, maxInFlight: () => maxInFlight }
+    return { mock, maxInFlight: () => maxInFlight }
   }
 
   async function connectedAdapter() {
@@ -227,20 +225,35 @@ describe('query serialization', () => {
 
   it('keeps serializing after a failed query', async () => {
     const adapter = await connectedAdapter()
-    const mock = vi
-      .fn()
-      .mockResolvedValueOnce(emptyResult) // BEGIN
-      .mockRejectedValueOnce(new Error('boom'))
-      .mockResolvedValue(emptyResult)
+    const events: string[] = []
+    const mock = vi.fn(async ({ text }: { text: string }) => {
+      events.push(`start ${text}`)
+      await timers.setImmediate()
+      events.push(`end ${text}`)
+      if (text === 'SELECT 1') {
+        throw new Error('boom')
+      }
+      return emptyResult
+    })
     const mockConnection = { on: vi.fn(), removeListener: vi.fn(), query: mock, release: vi.fn() }
     adapter['client'].connect = vi.fn().mockResolvedValue(mockConnection)
 
     const tx = await adapter.startTransaction()
     const failing = tx.queryRaw(query('SELECT 1'))
-    const following = tx.queryRaw(query('SELECT 2'))
+    const following = Promise.all([tx.queryRaw(query('SELECT 2')), tx.queryRaw(query('SELECT 3'))])
 
     await expect(failing).rejects.toThrow()
     await expect(following).resolves.toBeDefined()
+    expect(events).toEqual([
+      'start BEGIN',
+      'end BEGIN',
+      'start SELECT 1',
+      'end SELECT 1',
+      'start SELECT 2',
+      'end SELECT 2',
+      'start SELECT 3',
+      'end SELECT 3',
+    ])
     await adapter.dispose()
   })
 })
@@ -355,9 +368,35 @@ describe('PgTransaction', () => {
     const tx = await adapter.startTransaction()
 
     void tx.executeRaw({ sql: 'SELECT pending', args: [], argTypes: [] })
+    await timers.setImmediate()
     await tx.rollback()
 
     expect(releases).toEqual([expect.any(Error)])
     expect(pool.totalCount).toBe(0)
+  })
+
+  it('should not dispatch a statement still waiting for the connection when the transaction closes', async () => {
+    let finishPending!: () => void
+    const { adapter } = await setup((text) =>
+      text === 'SELECT pending'
+        ? new Promise((resolve) => {
+            finishPending = () => resolve({ rowCount: 0, rows: [], fields: [] })
+          })
+        : undefined,
+    )
+    const tx = await adapter.startTransaction()
+
+    const pending = tx.executeRaw({ sql: 'SELECT pending', args: [], argTypes: [] })
+    const waiting = tx.executeRaw({ sql: 'SELECT waiting', args: [], argTypes: [] })
+    await timers.setImmediate()
+    await tx.rollback()
+    finishPending()
+
+    await expect(pending).resolves.toBe(0)
+    await expect(waiting).rejects.toMatchObject({
+      name: 'DriverAdapterError',
+      cause: { kind: 'TransactionAlreadyClosed' },
+    })
+    expect(statements).toEqual(['BEGIN', 'SELECT pending'])
   })
 })

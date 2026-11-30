@@ -125,20 +125,20 @@ class PgQueryable<ClientT extends StdClient | TransactionClient> implements SqlQ
    */
   protected async performIO(query: SqlQuery): Promise<pg.QueryArrayResult<any>> {
     if (!this.serializeQueries) {
-      return this.#performIO(query)
+      return this.sendQuery(query)
     }
     const previous = this.#queryLock
     let release!: () => void
     this.#queryLock = new Promise((resolve) => (release = resolve))
     await previous
     try {
-      return await this.#performIO(query)
+      return await this.sendQuery(query)
     } finally {
       release()
     }
   }
 
-  async #performIO(query: SqlQuery): Promise<pg.QueryArrayResult<any>> {
+  protected async sendQuery(query: SqlQuery): Promise<pg.QueryArrayResult<any>> {
     const { sql, args } = query
     const values = args.map((arg, i) => mapArg(arg, query.argTypes[i]))
 
@@ -185,18 +185,27 @@ class PgTransaction extends PgQueryable<TransactionClient> implements Transactio
   }
 
   protected override async performIO(query: SqlQuery): Promise<pg.QueryArrayResult<any>> {
-    if (this.closed) {
-      throw new DriverAdapterError({
-        kind: 'TransactionAlreadyClosed',
-        cause: 'The transaction has already been committed or rolled back',
-      })
-    }
+    this.assertOpen()
 
     this.runningStatements++
     try {
       return await super.performIO(query)
     } finally {
       this.runningStatements--
+    }
+  }
+
+  protected override async sendQuery(query: SqlQuery): Promise<pg.QueryArrayResult<any>> {
+    this.assertOpen()
+    return super.sendQuery(query)
+  }
+
+  private assertOpen(): void {
+    if (this.closed) {
+      throw new DriverAdapterError({
+        kind: 'TransactionAlreadyClosed',
+        cause: 'The transaction has already been committed or rolled back',
+      })
     }
   }
 
