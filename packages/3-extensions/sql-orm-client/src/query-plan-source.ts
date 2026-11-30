@@ -20,7 +20,7 @@ import {
 } from '@internal/sql-relational-core/ast';
 import { codecRefForStorageColumn } from '@internal/sql-relational-core/codec-descriptor-registry';
 import { assertDefined } from '@internal/utils/assertions';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import {
   getColumnsReadOnTable,
   type PolymorphismInfo,
@@ -108,7 +108,7 @@ function buildCursorWhere(
   const entries: CursorOrderEntry[] = [];
   for (const order of orderBy) {
     if (order.expr.kind !== 'column-ref') {
-      throw new InternalError('assertCursorCompatibleOrder admits only column orders');
+      throw new InvariantError('assertCursorCompatibleOrder admits only column orders');
     }
     const column = order.expr.column;
     const value = Object.hasOwn(cursor, column) ? cursor[column] : undefined;

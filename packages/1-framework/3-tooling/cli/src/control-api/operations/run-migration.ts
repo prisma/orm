@@ -28,7 +28,7 @@ import type {
   PerSpacePlan,
 } from '@internal/migration-tools/aggregate';
 import { ifDefined } from '@internal/utils/defined';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { notOk, ok, type Result } from '@internal/utils/result';
 import { schemaCheckIssues } from '../../utils/schema-check-issues';
 import { subjectText } from '../statements/plan-questions';
@@ -388,7 +388,7 @@ export function collectOrdered(
   return applyOrder.map((spaceId) => {
     const entry = perSpace.get(spaceId);
     if (!entry) {
-      throw new InternalError(`planner output missing per-space plan for "${spaceId}"`);
+      throw new InvariantError(`planner output missing per-space plan for "${spaceId}"`);
     }
     return { spaceId, entry };
   });

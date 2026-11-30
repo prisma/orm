@@ -1,5 +1,5 @@
 import { type ImportRequirement, TsExpression } from '@internal/ts-render';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { defaultRequiredCapabilityLists } from './default-required-capability-lists';
 
 /** The exports of the module the lists are imported from, as `init` and the CLI hand them over. */
@@ -12,7 +12,7 @@ export function exportOf(
   module: string,
 ): unknown {
   if (!Object.hasOwn(exports, name)) {
-    throw new InternalError(
+    throw new InvariantError(
       `${module} exports no ${name}, which the config's contract entry imports.`,
     );
   }
@@ -40,7 +40,7 @@ export class RequiredCapabilitiesList extends TsExpression {
     return this.#lists.flatMap((list) => {
       const keys = exportOf(exports, list, this.module);
       if (!Array.isArray(keys)) {
-        throw new InternalError(`${this.module} exports a ${list} that is not a list.`);
+        throw new InvariantError(`${this.module} exports a ${list} that is not a list.`);
       }
       return keys;
     });

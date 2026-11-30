@@ -4,7 +4,7 @@ import type {
   MigrationPlanOperation,
 } from '@internal/framework-components/control';
 import { ifDefined } from '@internal/utils/defined';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import {
   isStructuredError,
   type StructuredError,
@@ -133,7 +133,7 @@ export function resolveRecordedPath(input: ResolveRecordedPathInputs): ResolveRe
   for (const edge of outcome.decision.selectedPath) {
     const pkg = packagesByMigrationHash.get(edge.migrationHash);
     if (!pkg) {
-      throw new InternalError(
+      throw new InvariantError(
         `Migration package missing for edge ${edge.migrationHash} in space "${space.spaceId}". The hydrated migration graph and packagesByMigrationHash map are out of sync — this should be unreachable; report.`,
       );
     }

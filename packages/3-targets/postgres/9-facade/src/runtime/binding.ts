@@ -6,7 +6,7 @@ import {
 import postgresTarget from '@internal/target-postgres/runtime';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import type { Client, Pool } from 'pg';
 import { parse } from 'pg-connection-string';
 import { postgresError } from '../errors';
@@ -391,7 +391,7 @@ function resolveInput(
 
   const pgBinding = options.pg;
   if (pgBinding === undefined) {
-    throw new InternalError('Invariant violation: expected pg binding after validation');
+    throw new InvariantError('Invariant violation: expected pg binding after validation');
   }
 
   if (isPgPool(pgBinding)) {

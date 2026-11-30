@@ -1,5 +1,5 @@
 import type { ForeignKeyAuthoringInput } from '@internal/sql-contract/foreign-key-materialization';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import type { TableProperties } from './contract-definition';
 import { contractError } from './contract-errors';
 import type { ColumnSite } from './declaration-sites';
@@ -313,7 +313,7 @@ function refusalError(
   }
   if (first.kind !== 'unique' && first.kind !== 'index') {
     const later: '%future added value' = first.kind;
-    throw new InternalError(
+    throw new InvariantError(
       `The table merge words every shared-table refusal of its own release, not "${later}".`,
     );
   }

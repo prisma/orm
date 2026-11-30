@@ -164,7 +164,7 @@ describe('readEnumBlockMembers', () => {
   it('throws for a member with a value the block holds no written value for, because the block reader records every value', () => {
     expect(() => read({ Low: 'low' })).toThrow(
       expect.objectContaining({
-        name: 'InternalError',
+        name: 'InvariantError',
         message:
           'enum "Key" member "Low" has a value, but the block holds no written value for it.',
       }),

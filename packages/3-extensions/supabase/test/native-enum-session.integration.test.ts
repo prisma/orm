@@ -26,7 +26,7 @@
 
 import { createDevDatabase, timeouts, withClient } from '@repo/test-utils';
 import { describe, expect, expectTypeOf, it } from 'vitest';
-import type { SupabaseInternalDb } from '../src/exports/runtime';
+import type { SupabaseSchemasDb } from '../src/exports/runtime';
 import { createDb } from './fixtures/example-app/db';
 import { findSessionsByAal, readSessionAal } from './fixtures/example-app/session-queries';
 import { setUpSupabaseMockSchema } from './fixtures/supabase-reference/set-up-mock-schema';
@@ -72,7 +72,7 @@ describe('native Postgres enum (auth.aal_level) on auth.sessions', () => {
 
         const db = await createDb(connectionString);
         try {
-          const internal: SupabaseInternalDb = db.asServiceRole().supabase;
+          const internal: SupabaseSchemasDb = db.asServiceRole().supabase;
 
           const row = await readSessionAal(internal, sessionId);
           expect(row).toEqual({ id: sessionId, aal: 'aal2' });
@@ -111,7 +111,7 @@ describe('native Postgres enum (auth.aal_level) on auth.sessions', () => {
 
         const db = await createDb(connectionString);
         try {
-          const internal: SupabaseInternalDb = db.asServiceRole().supabase;
+          const internal: SupabaseSchemasDb = db.asServiceRole().supabase;
           const AalLevel = internal.nativeEnums.auth['AalLevel'];
 
           expect(AalLevel?.values).toEqual(['aal1', 'aal2', 'aal3']);
@@ -156,7 +156,7 @@ describe('native Postgres enum (auth.aal_level) on auth.sessions', () => {
 
         const db = await createDb(connectionString);
         try {
-          const internal: SupabaseInternalDb = db.asServiceRole().supabase;
+          const internal: SupabaseSchemasDb = db.asServiceRole().supabase;
 
           // Before the schema-qualification fix, this failed with:
           //   SqlQueryError: type "aal_level" does not exist

@@ -46,7 +46,7 @@ import { SqlConnectionError, SqlQueryError } from '@internal/sql-errors';
 import type { SqlExecuteRequest } from '@internal/sql-relational-core/ast';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import type { Result } from '@internal/utils/result';
 import { notOk, ok, okVoid } from '@internal/utils/result';
 import { postgresDatabaseCapabilitiesNotProvided } from '../database-capabilities-not-provided';
@@ -439,7 +439,7 @@ class PostgresMigrationRunner implements SqlMigrationRunner<PostgresPlanTargetDe
     const bootstrapQueries = this.family.bootstrapControlTableQueries();
     const [schemaQuery, ...tableQueries] = bootstrapQueries;
     if (schemaQuery === undefined) {
-      throw new InternalError('Postgres control-table bootstrap must include CREATE SCHEMA');
+      throw new InvariantError('Postgres control-table bootstrap must include CREATE SCHEMA');
     }
     await this.executeStatement(driver, await this.family.lowerAst(schemaQuery, lowererContext));
     for (const query of tableQueries) {
@@ -532,7 +532,7 @@ class PostgresMigrationRunner implements SqlMigrationRunner<PostgresPlanTargetDe
     const schemaOf = (marked: SqlMigrationPlanOperation<PostgresPlanTargetDetails>) => {
       const schema = marked.target.details?.schema;
       if (schema === undefined) {
-        throw new InternalError('A stored value removal names the schema of its table');
+        throw new InvariantError('A stored value removal names the schema of its table');
       }
       return schema;
     };
@@ -950,7 +950,7 @@ class PostgresMigrationRunner implements SqlMigrationRunner<PostgresPlanTargetDe
     const edges = options.migrationEdges;
     const totalEdgeOps = edges.reduce((sum, edge) => sum + edge.operationCount, 0);
     if (totalEdgeOps !== planOpsLength) {
-      throw new InternalError(
+      throw new InvariantError(
         `Ledger write: plan.operations length (${planOpsLength}) does not match sum of migrationEdges operationCount (${totalEdgeOps})`,
       );
     }

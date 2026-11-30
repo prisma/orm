@@ -9,7 +9,7 @@ import {
   encodeParamsWithMetadata,
 } from '@internal/sql-runtime';
 import { sqliteCodecRegistry } from '@internal/target-sqlite/codecs';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 
 export const CONTROL_CODECS = createAstCodecRegistry(sqliteCodecRegistry);
 
@@ -20,7 +20,7 @@ export async function encodeControlQueryParams(
 ): Promise<readonly unknown[]> {
   const values = lowered.params.map((slot) => {
     if (slot.kind === 'literal') return slot.value;
-    throw new InternalError(
+    throw new InvariantError(
       `control query lowered to a bind slot '${slot.name}', which is unsupported`,
     );
   });

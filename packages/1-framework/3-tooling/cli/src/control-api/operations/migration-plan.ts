@@ -31,7 +31,7 @@ import { writeMigrationTs } from '@internal/migration-tools/migration-ts';
 import type { NamedRef } from '@internal/migration-tools/refs';
 import { castAs } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { notOk, ok, type Result } from '@internal/utils/result';
 import { type } from 'arktype';
 import { join, relative } from 'pathe';
@@ -278,7 +278,7 @@ async function runPlannerLeg(
     accessChanges: plannerResult.accessChanges.map(({ operationIndex, subject, widens }) => {
       const label = listed[operationIndex]?.label;
       if (label === undefined) {
-        throw new InternalError(
+        throw new InvariantError(
           `Unreachable: the planner lists an access change at operation ${operationIndex}, which it did not plan`,
         );
       }

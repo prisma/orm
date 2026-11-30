@@ -58,9 +58,9 @@ export {
   preparedStatementQuery as ea_preparedStatementQuery,
 } from '../prepared/prepared-query';
 export {
+  type LoweredPreparedStatement,
   PreparedExecutionImpl,
   PreparedStatementImpl,
-  type PreparedStatementInternals,
 } from '../prepared/prepared-statement';
 export type {
   BindSiteParams,

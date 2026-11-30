@@ -1,9 +1,9 @@
 import { isFormatVersionError } from '@internal/contract/format-version';
-import { formatVersionErrorAt } from '@internal/contract/internal/format-version';
+import { formatVersionErrorAt } from '@internal/contract/stored-format';
 import type { Contract, StorageNamespace } from '@internal/contract/types';
 import type { SchemaEntityCoordinate } from '@internal/framework-components/control';
 import { coordinateKey, elementCoordinates } from '@internal/framework-components/ir';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { join } from 'pathe';
 import type { SnapshotContentVerifier } from '../contract-snapshot-store';
 import { contractSnapshotDir, readContractSnapshotJson } from '../contract-snapshot-store';
@@ -175,7 +175,7 @@ async function resolveGraphNodeContractAt(args: {
  */
 export function requireHeadRef(space: AggregateContractSpace): ContractSpaceHeadRecord {
   if (space.headRef === null) {
-    throw new InternalError(
+    throw new InvariantError(
       `Contract space "${space.spaceId}" has no head ref; the integrity gate must refuse a missing head ref before planning or verifying.`,
     );
   }

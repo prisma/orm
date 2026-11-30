@@ -1,6 +1,6 @@
 import type { ContractSourceDiagnostic } from '@internal/config/config-types';
 import { computeStorageHash } from '@internal/contract/hashing';
-import { isContractBuiltInMemory } from '@internal/contract/internal/format-version';
+import { isContractBuiltInMemory } from '@internal/contract/stored-format';
 import type { Contract, ContractMarkerRecord, LedgerEntryRecord } from '@internal/contract/types';
 import { emit as emitContractArtifacts } from '@internal/emitter';
 import { CliStructuredError } from '@internal/errors/control';
@@ -30,7 +30,7 @@ import type { PslDocumentAst } from '@internal/framework-components/psl-ast';
 import type { SnapshotContentVerifier } from '@internal/migration-tools/contract-snapshot-store';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { notOk, ok } from '@internal/utils/result';
 import { structuredError } from '@internal/utils/structured-error';
 import { errorContractTypesModuleMissing } from '../utils/cli-errors';
@@ -654,7 +654,7 @@ class ControlClientImpl implements ControlClient {
     this.init();
 
     if (!this.familyInstance) {
-      throw new InternalError('Family instance was not initialized. This is a bug.');
+      throw new InvariantError('Family instance was not initialized. This is a bug.');
     }
 
     onProgress?.({
@@ -762,7 +762,7 @@ class ControlClientImpl implements ControlClient {
     }
     this.init();
     if (!this.familyInstance) {
-      throw new InternalError('Family instance was not initialized. This is a bug.');
+      throw new InvariantError('Family instance was not initialized. This is a bug.');
     }
 
     let contract: Contract;
@@ -826,7 +826,7 @@ class ControlClientImpl implements ControlClient {
   ): ReturnType<typeof emitContractArtifacts> {
     const familyInstance = this.familyInstance;
     if (!familyInstance) {
-      throw new InternalError('Family instance was not initialized. This is a bug.');
+      throw new InvariantError('Family instance was not initialized. This is a bug.');
     }
     const { contractSerializer } = this.options.target;
     return emitContractArtifacts(contract, this.stack!, this.options.family.emission, {

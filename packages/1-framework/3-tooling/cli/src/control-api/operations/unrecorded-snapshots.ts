@@ -4,7 +4,7 @@ import {
   type SnapshotContentVerifier,
 } from '@internal/migration-tools/contract-snapshot-store';
 import { MigrationToolsError } from '@internal/migration-tools/errors';
-import { isInternalError } from '@internal/utils/internal-error';
+import { isInvariantError } from '@internal/utils/invariant-error';
 import { join } from 'pathe';
 import type { UnrecordedSnapshot } from '../types';
 import { reasonOf } from './caught-errors';
@@ -55,7 +55,7 @@ async function snapshotProblem(
     await readContractSnapshotJson(migrationsDir, hash, verifySnapshotContent);
     return undefined;
   } catch (error) {
-    if (isInternalError(error)) return undefined;
+    if (isInvariantError(error)) return undefined;
     if (MigrationToolsError.is(error) && error.code === 'MIGRATION.CONTRACT_SNAPSHOT_MISSING') {
       return undefined;
     }

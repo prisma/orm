@@ -33,7 +33,7 @@ import {
 import type { AuthoredStorageTypeInstance } from '@internal/sql-contract/types';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { isStructuredError } from '@internal/utils/structured-error';
 import type {
   AttachedEntities,
@@ -820,7 +820,7 @@ function resolveDeferredColumns(
     const name = columnNames[position];
     const codecId = readNamedEntry(fieldCodecIds, fieldName);
     if (name === undefined || codecId === undefined) {
-      throw new InternalError(
+      throw new InvariantError(
         `Deferred index expression on "${spec.modelName}" resolved no column for field "${fieldName}"`,
       );
     }
@@ -969,7 +969,9 @@ function resolveModelNode(
     const descriptor = resolveFieldDescriptor(spec.modelName, fieldName, fieldState);
     const columnName = readNamedEntry(spec.fieldToColumn, fieldName);
     if (!columnName) {
-      throw new InternalError(`Column name resolution failed for "${spec.modelName}.${fieldName}"`);
+      throw new InvariantError(
+        `Column name resolution failed for "${spec.modelName}.${fieldName}"`,
+      );
     }
     writeNamedEntry(fieldCodecIds, fieldName, descriptor.codecId, {
       kind: 'field',

@@ -67,7 +67,7 @@ import {
 import postgresTarget, { PostgresContractSerializer } from '@internal/target-postgres/runtime';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { structuredError } from '@internal/utils/structured-error';
 import { createRemoteJWKSet, decodeProtectedHeader, type JWTVerifyResult, jwtVerify } from 'jose';
 import type { Pool } from 'pg';
@@ -120,7 +120,7 @@ export type SupabaseTransactionContext<
  * app root and this secondary root are served by separate runtimes that do not
  * share one pinned connection, so a transaction spanning both is out of scope for v1.
  */
-export interface SupabaseInternalDb extends ToSqlMember {
+export interface SupabaseSchemasDb extends ToSqlMember {
   readonly sql: Db<SupabaseExtensionContract>;
   readonly orm: OrmClient<SupabaseExtensionContract>;
   readonly nativeEnums: NamespacedNativeEnums<SupabaseExtensionContract>;
@@ -143,7 +143,7 @@ export type ServiceRoleDb<
   TContract extends Contract<SqlStorage>,
   TCollections extends CollectionClasses = NoCollectionClasses,
 > = RoleBoundDb<TContract, TCollections> & {
-  readonly supabase: SupabaseInternalDb;
+  readonly supabase: SupabaseSchemasDb;
 };
 
 export interface SupabaseDb<
@@ -313,7 +313,7 @@ function resolveSupabaseBinding(options: SupabaseBindingOptions): SupabaseBindin
   }
   const binding = ea_resolveOptionalPostgresBinding(options, supabaseBindingRules);
   if (binding?.kind === 'pgClient') {
-    throw new InternalError('a pg.Client is refused before the database input is resolved');
+    throw new InvariantError('a pg.Client is refused before the database input is resolved');
   }
   return binding;
 }
@@ -543,7 +543,7 @@ export default async function supabase<
 
   const serviceRole = roleScope(extRuntime, serviceRoleBinding);
 
-  const supabaseInternal: SupabaseInternalDb = {
+  const supabaseInternal: SupabaseSchemasDb = {
     sql: extStatic.sql,
     toSql: extStatic.toSql,
     orm: orm({ runtime: serviceRole, context: extContext }),

@@ -15,7 +15,7 @@ import { computeMigrationHash } from '@internal/migration-tools/hash';
 import { writeMigrationPackage } from '@internal/migration-tools/io';
 import type { MigrationMetadata } from '@internal/migration-tools/metadata';
 import { writeRef } from '@internal/migration-tools/refs';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { notOk, ok } from '@internal/utils/result';
 import type { EngineEvent, StreamEvent } from '@prisma/cli-engine';
 import { join } from 'pathe';
@@ -565,7 +565,7 @@ describe('migrate', () => {
     it('lets an internal error during the ref write reach the top level', async () => {
       const cwd = await buildProject();
       await storeSnapshot(cwd, C2);
-      const failingWriter = () => Promise.reject(new InternalError('broken invariant'));
+      const failingWriter = () => Promise.reject(new InvariantError('broken invariant'));
 
       const run = await createOrmTestCli({
         commands: {

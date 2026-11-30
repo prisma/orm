@@ -34,7 +34,7 @@ A codec converts between three forms of a value ([ADR 254](../architecture%20doc
 
 The wire value is what the driver exchanges with the database. `fromWire` and `toWire` take the per-call context of [ADR 207](../architecture%20docs/adrs/ADR%20207%20-%20Codec%20call%20context%20per-query%20AbortSignal%20and%20column%20metadata.md) and are asynchronous, as [ADR 204](../architecture%20docs/adrs/ADR%20204%20-%20Single-Path%20Async%20Codec%20Runtime.md) describes.
 
-The value belongs to the data type, not to the codec. The data type reads every stored value with its `read` function, under the column's parameters, before a codec sees it, so `fromDataTypeValue` receives a value the type holds and only converts it. `toDataTypeValue` finishes with `this.dataTypeValueOf(json)`, which constructs the value through the type's `valueFrom(json, params)`. `valueFrom` reads the JSON with the type's `read` and writes it in the spelling the parameters give, so a codec, including one from outside the repository, cannot hand over a value its type does not hold or store a value differently from the other codecs of its type. `CodecImpl` also refuses, with an `InternalError`, a value of another data type handed to `fromDataTypeValue`.
+The value belongs to the data type, not to the codec. The data type reads every stored value with its `read` function, under the column's parameters, before a codec sees it, so `fromDataTypeValue` receives a value the type holds and only converts it. `toDataTypeValue` finishes with `this.dataTypeValueOf(json)`, which constructs the value through the type's `valueFrom(json, params)`. `valueFrom` reads the JSON with the type's `read` and writes it in the spelling the parameters give, so a codec, including one from outside the repository, cannot hand over a value its type does not hold or store a value differently from the other codecs of its type. `CodecImpl` also refuses, with an `InvariantError`, a value of another data type handed to `fromDataTypeValue`.
 
 A codec checks only what its application value or its target's storage cannot hold. `pg/int8number@1` refuses digit text past 2^53 in `fromDataTypeValue`, the `Temporal` and `Date` codecs refuse `infinity`, which only the text codecs hold, and on SQLite `sqlite/real@1` and `sql/float@1` refuse `NaN`, which SQLite cannot store. A limit of the type itself, such as a `numeric(10,2)` scale or a `vector(3)` length, is the data type's, in its `read`.
 
@@ -552,7 +552,7 @@ export const postgisGeometry = sqlDataType('postgis/geometry', {
 });
 ```
 
-`sqlDataType` refuses a declaration that breaks these rules, with an `InternalError` naming the id. Among texts with the same placeholders, at most one is `written` and at most one is `catalog`.
+`sqlDataType` refuses a declaration that breaks these rules, with an `InvariantError` naming the id. Among texts with the same placeholders, at most one is `written` and at most one is `catalog`.
 
 #### Parameters
 
@@ -743,7 +743,7 @@ The control stack assembles every pack's data types, codec descriptors and autho
 
 The reverse of the fourth is not required: a type may be reachable only through casts. These checks span packs, which is why they run at assembly — `pgvector/vector` taking `pg/numeric` values is valid only when the Postgres target that owns `pg/numeric` is in the stack. Within a pack, refer to a type by its constant rather than by string, so a misspelt id fails to compile.
 
-Type constructors are checked at assembly too. Each failure is an `InternalError` naming the contributor and the id:
+Type constructors are checked at assembly too. Each failure is an `InvariantError` naming the contributor and the id:
 
 5. **A type constructor names a codec no component registers.**
 6. **A type constructor maps an argument onto a parameter** that neither the codec's data type's `params` nor the codec's own parameters declare.
@@ -751,8 +751,8 @@ Type constructors are checked at assembly too. Each failure is an `InternalError
 
 The SQL family checks its stack's data types and codecs when it creates its control instance, not during assembly. So CLI commands report these failures and the language server does not. Each failure names the contributor:
 
-8. **Two SQL data types claim the same reported type**: a claiming text of one matches a claiming text of the other, or both claim the same kind. An `InternalError`.
-9. **A codec in a SQL stack represents a data type that is not a SQL data type** (declared with plain `dataType` rather than `sqlDataType`). An `InternalError` that names the codec, its data type and the data type's contributor.
+8. **Two SQL data types claim the same reported type**: a claiming text of one matches a claiming text of the other, or both claim the same kind. An `InvariantError`.
+9. **A codec in a SQL stack represents a data type that is not a SQL data type** (declared with plain `dataType` rather than `sqlDataType`). An `InvariantError` that names the codec, its data type and the data type's contributor.
 10. **A data type casts from `sql/expression`.** `CONTRACT.DATA_TYPE_CASTS_FROM_SQL_EXPRESSION`.
 
 ### A codec whose data type depends on the target

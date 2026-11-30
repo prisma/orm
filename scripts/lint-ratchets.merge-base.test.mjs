@@ -24,7 +24,7 @@ const MERGE_BASE_RATCHETS = [
   {
     plugin: 'no-bare-throw',
     offendingFile: FILE_WITH_THROW,
-    advice: /structuredError|InternalError/,
+    advice: /structuredError|InvariantError/,
   },
 ];
 

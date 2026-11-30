@@ -1,4 +1,4 @@
-import type { StoredDocument } from '@internal/contract/internal/format-version';
+import type { StoredDocument } from '@internal/contract/stored-format';
 import { ifDefined } from '@internal/utils/defined';
 import { notOk, ok, type Result } from '@internal/utils/result';
 import { type } from 'arktype';

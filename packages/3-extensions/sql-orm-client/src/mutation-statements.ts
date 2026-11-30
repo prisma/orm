@@ -18,7 +18,7 @@ import {
 } from '@internal/sql-relational-core/ast';
 import { codecRefForStorageColumn } from '@internal/sql-relational-core/codec-descriptor-registry';
 import { ifDefined } from '@internal/utils/defined';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { getColumnsReadOnTable, resolvePrimaryKeyColumns } from './collection-contract';
 import type { CollectionTables } from './collection-tables';
 import { ormError } from './orm-errors';
@@ -101,7 +101,7 @@ function normalizeInsertRows(
   readonly rows: ReadonlyArray<Record<string, ParamRef | DefaultValueExpr>>;
 } {
   if (rows.length === 0) {
-    throw new InternalError('normalizeInsertRows requires at least one row');
+    throw new InvariantError('normalizeInsertRows requires at least one row');
   }
 
   const orderedColumns: string[] = [];

@@ -11,7 +11,7 @@ import type {
 } from '@internal/sql-relational-core/collection-methods';
 import type { ExecutionContext } from '@internal/sql-relational-core/query-lane-context';
 import { blindCast } from '@internal/utils/casts';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import type { Filtered, Ordered } from './collection-types';
 import { ormError } from './orm-errors';
 import { resolveTableForContract } from './storage-resolution';
@@ -125,7 +125,7 @@ function modelViews(context: ExecutionContext): Array<[string, CollectionMethodM
           ? resolveTableForContract(contract, namespaceId, tableName)
           : undefined;
       if (resolved === undefined) {
-        throw new InternalError(
+        throw new InvariantError(
           `Model "${name}" in namespace "${namespaceId}" has no storage table the contract declares.`,
         );
       }

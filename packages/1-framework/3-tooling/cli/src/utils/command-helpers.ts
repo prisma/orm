@@ -3,7 +3,7 @@ import {
   CONTRACT_FORMAT,
   type NewestContractFormatVersion,
   readStoredDocument,
-} from '@internal/contract/internal/format-version';
+} from '@internal/contract/stored-format';
 import type { ControlTargetDescriptor } from '@internal/framework-components/control';
 import { hasMigrations } from '@internal/framework-components/control';
 import type { NoInvariantPathStructuralEdge } from '@internal/migration-tools/errors';

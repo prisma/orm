@@ -129,7 +129,7 @@ import {
 import { assertDefined, invariant } from '@internal/utils/assertions';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { notOk, ok, type Result } from '@internal/utils/result';
 import { isStructuredError } from '@internal/utils/structured-error';
 import { compareStrings } from './compare-strings';
@@ -1126,7 +1126,7 @@ function buildModelNodeFromPsl(input: BuildModelNodeInput): BuildModelNodeResult
       slot[lowered.key] = lowered.entity;
       continue;
     }
-    throw new InternalError(
+    throw new InvariantError(
       `Model attribute "@@${modelAttribute.name}" is registered but has no interpreter branch`,
     );
   }
@@ -1830,7 +1830,7 @@ function acceptedDiscriminator(
 /** A `@@base` value as it is written; the grammar reads only a quoted string there. */
 function writtenBaseValue(base: PendingBaseDeclaration): WrittenValue {
   if (base.written.written === undefined) {
-    throw new InternalError('A @@base value is a quoted string, never a tagged literal.');
+    throw new InvariantError('A @@base value is a quoted string, never a tagged literal.');
   }
   return base.written.written;
 }
@@ -2368,7 +2368,7 @@ function stiRefusalDiagnostic(
   }
   if (refusal.kind !== 'unique' && refusal.kind !== 'index') {
     const later: '%future added value' = refusal.kind;
-    throw new InternalError(
+    throw new InvariantError(
       `The PSL interpreter words every shared-table refusal of its own release, not "${later}".`,
     );
   }
@@ -2405,12 +2405,12 @@ export function interpretPslDocumentToSqlContract(
   input: InterpretPslDocumentToSqlContractInput,
 ): Result<Contract, ContractSourceDiagnostics> {
   if (!input.target) {
-    throw new InternalError(
+    throw new InvariantError(
       'PSL interpretation requires an explicit target context from composition.',
     );
   }
   if (!input.scalarColumnDescriptors) {
-    throw new InternalError('PSL interpretation requires composed scalar type descriptors.');
+    throw new InvariantError('PSL interpretation requires composed scalar type descriptors.');
   }
   const [anchorDocument] = input.documents;
   assertDefined(anchorDocument, 'interpretPslDocumentToSqlContract requires at least one document');

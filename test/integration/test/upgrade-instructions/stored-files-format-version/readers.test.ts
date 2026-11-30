@@ -1,5 +1,5 @@
 import { readdirSync, readFileSync } from 'node:fs';
-import { convertContractDocument } from '@internal/contract/internal/format-version';
+import { convertContractDocument } from '@internal/contract/stored-format';
 import {
   contractSnapshotFiles,
   readContractSnapshotJson,

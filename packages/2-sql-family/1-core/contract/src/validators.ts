@@ -1,8 +1,5 @@
 import { ContractValidationError } from '@internal/contract/contract-validation-error';
-import {
-  carriesFormatVersion,
-  convertContractDocument,
-} from '@internal/contract/internal/format-version';
+import { carriesFormatVersion, convertContractDocument } from '@internal/contract/stored-format';
 import {
   type Contract,
   ContractExecutionSectionSchema,

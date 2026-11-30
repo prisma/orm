@@ -1,11 +1,11 @@
 import { randomBytes } from 'node:crypto';
 import { mkdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import type { NormalizeStorage } from '@internal/contract/hashing';
-import { convertContractDocument } from '@internal/contract/internal/format-version';
+import { convertContractDocument } from '@internal/contract/stored-format';
 import { CONTRACT_SNAPSHOTS_DIRNAME, storageHashHex } from '@internal/framework-components/control';
 import { canonicalizeJson } from '@internal/framework-components/utils';
 import { blindCast } from '@internal/utils/casts';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { join, relative } from 'pathe';
 import {
   errorContractSnapshotContentMismatch,
@@ -89,7 +89,7 @@ export interface ContractSnapshotInput {
 
 /**
  * `text` on one line ending in a newline: leading `//` comment lines become one block comment, and every other line
- * break with the indentation that follows it becomes one space. Throws `InternalError` for text it cannot join
+ * break with the indentation that follows it becomes one space. Throws `InvariantError` for text it cannot join
  * without changing its meaning.
  */
 export function singleLineDeclarations(text: string): string {
@@ -101,19 +101,19 @@ export function singleLineDeclarations(text: string): string {
 
   const directive = headerLines.find((line) => line.startsWith('///'));
   if (directive !== undefined) {
-    throw new InternalError(
+    throw new InvariantError(
       `Cannot join declarations onto one line: the triple-slash directive "${directive}" would become a comment`,
     );
   }
   const closingHeaderLine = headerLines.find((line) => line.includes('*/'));
   if (closingHeaderLine !== undefined) {
-    throw new InternalError(
+    throw new InvariantError(
       `Cannot join declarations onto one line: the header line "${closingHeaderLine}" contains "*/"`,
     );
   }
   const lineComment = lineWithLineComment(codeLines);
   if (lineComment !== undefined) {
-    throw new InternalError(
+    throw new InvariantError(
       `Cannot join declarations onto one line: the line comment in "${lineComment}" after the header would hide the code after it`,
     );
   }

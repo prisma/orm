@@ -8,7 +8,7 @@ import type {
   TargetMigrationsCapability,
 } from '@internal/framework-components/control';
 import { migrationRunnerFailure, schemaCheckWhy } from '@internal/framework-components/control';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { notOk, ok } from '@internal/utils/result';
 import { describe, expect, it, vi } from 'vitest';
 import { executeDbUpdate } from '../../src/control-api/operations/db-update';
@@ -857,7 +857,7 @@ describe('executeDbUpdate', () => {
         }),
       ).catch((caught: unknown) => caught);
 
-      expect(error).toBeInstanceOf(InternalError);
+      expect(error).toBeInstanceOf(InvariantError);
       expect(error).toMatchObject({
         message:
           'answerQuestions gave 1 answer for 2 questions; answer each question in order, or throw to refuse.',
@@ -878,7 +878,7 @@ describe('executeDbUpdate', () => {
         }),
       ).catch((caught: unknown) => caught);
 
-      expect(error).toBeInstanceOf(InternalError);
+      expect(error).toBeInstanceOf(InvariantError);
       expect(error).toMatchObject({
         message:
           'answerQuestions answered "Disable row-level security on user would widen who can read and write its data." with delete, which it does not accept; it accepts allow.',

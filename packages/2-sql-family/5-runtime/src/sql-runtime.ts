@@ -46,7 +46,7 @@ import type { CodecTypesBase } from '@internal/sql-relational-core/expression';
 import {
   createSqlParamRefMutator,
   type SqlParamRefMutator,
-  type SqlParamRefMutatorInternal,
+  type SqlRuntimeParamRefMutator,
 } from '@internal/sql-relational-core/middleware';
 import type { SqlExecutionPlan, SqlQueryPlan } from '@internal/sql-relational-core/plan';
 import type { CodecDescriptorRegistry } from '@internal/sql-relational-core/query-lane-context';
@@ -99,9 +99,9 @@ import {
   runPreparedQuery,
 } from './prepared/prepared-query';
 import {
+  type LoweredPreparedStatement,
   PreparedExecutionImpl,
   PreparedStatementImpl,
-  type PreparedStatementInternals,
 } from './prepared/prepared-statement';
 import type {
   Declaration,
@@ -274,9 +274,9 @@ function isBoundPreparedStatement(subject: HashablePlan): subject is BoundPrepar
   return 'statement' in subject;
 }
 
-function isPreparedStatementInternals(
+function isLoweredPreparedStatement(
   statement: BoundPreparedStatement['statement'],
-): statement is BoundPreparedStatement['statement'] & PreparedStatementInternals {
+): statement is BoundPreparedStatement['statement'] & LoweredPreparedStatement {
   return statement instanceof PreparedStatementImpl || statement instanceof PreparedExecutionImpl;
 }
 
@@ -596,7 +596,7 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
     if (isBoundPreparedStatement(plan)) {
       const { statement, params } = plan;
       invariant(
-        isPreparedStatementInternals(statement),
+        isLoweredPreparedStatement(statement),
         'The prepared statement was not prepared by a SQL runtime',
       );
       return computeSqlContentHash({
@@ -1022,7 +1022,7 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
     checkAborted(codecCtx, 'stream');
 
     if (isExecutionPlan(plan)) {
-      const mutator: SqlParamRefMutatorInternal = createSqlParamRefMutator(plan);
+      const mutator: SqlRuntimeParamRefMutator = createSqlParamRefMutator(plan);
       await run.beforeEncode(plan, mutator);
       return Object.freeze({
         ...plan,
@@ -1036,7 +1036,7 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
 
     const compiled = await this.compilePlan(plan, run.ctx);
     const draft = this.lowerToDraft(compiled);
-    const mutator: SqlParamRefMutatorInternal = createSqlParamRefMutator(draft);
+    const mutator: SqlRuntimeParamRefMutator = createSqlParamRefMutator(draft);
     await run.beforeEncode(draft, mutator);
     const draftWithMutations: SqlExecutionPlan = Object.freeze({
       ...draft,
@@ -1199,7 +1199,7 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
     const decodeContext = buildDecodeContext(finalPlan.ast, this.contractCodecs);
     const paramMetadata = deriveParamMetadata(finalPlan.ast);
 
-    const internals: PreparedStatementInternals = Object.freeze({
+    const internals: LoweredPreparedStatement = Object.freeze({
       sql: lowered.sql,
       ast: finalPlan.ast,
       meta: finalPlan.meta,
@@ -1287,7 +1287,7 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
       meta: ps.meta,
     };
 
-    const mutator: SqlParamRefMutatorInternal = createSqlParamRefMutator(preEncodeExec);
+    const mutator: SqlRuntimeParamRefMutator = createSqlParamRefMutator(preEncodeExec);
     await run.beforeEncode(preEncodeExec, mutator);
 
     const encodedParams = await encodeParamsWithMetadata(
@@ -1376,7 +1376,7 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
       meta: ps.meta,
     };
 
-    const mutator: SqlParamRefMutatorInternal = createSqlParamRefMutator(preEncodeExec);
+    const mutator: SqlRuntimeParamRefMutator = createSqlParamRefMutator(preEncodeExec);
     await run.beforeEncode(preEncodeExec, mutator);
 
     const exec: SqlExecutionPlan = {

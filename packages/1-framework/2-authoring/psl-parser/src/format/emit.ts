@@ -1,4 +1,4 @@
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { ModelAttributeAst } from '../syntax/ast/attributes';
 import {
   CompositeTypeDeclarationAst,
@@ -474,7 +474,7 @@ function walkRegion(
       if (!sawOpenBrace) continue;
       const member = classify(element);
       if (member === undefined) {
-        throw new InternalError(
+        throw new InvariantError(
           `Formatter has no rule for a ${element.kind} node at offset ${element.offset}; formatting would drop its text`,
         );
       }

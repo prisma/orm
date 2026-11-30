@@ -121,7 +121,7 @@ describe('singleLineDeclarations', () => {
 
   it('refuses a header line that closes a block comment', () => {
     expect(() => singleLineDeclarations('// a */ b\nexport type A = 1;\n')).toThrow(
-      expect.objectContaining({ name: 'InternalError', message: expect.stringContaining('*/') }),
+      expect.objectContaining({ name: 'InvariantError', message: expect.stringContaining('*/') }),
     );
   });
 
@@ -129,7 +129,7 @@ describe('singleLineDeclarations', () => {
     expect(() =>
       singleLineDeclarations('/// <reference types="node" />\nexport type A = 1;\n'),
     ).toThrow(
-      expect.objectContaining({ name: 'InternalError', message: expect.stringContaining('///') }),
+      expect.objectContaining({ name: 'InvariantError', message: expect.stringContaining('///') }),
     );
   });
 
@@ -138,7 +138,7 @@ describe('singleLineDeclarations', () => {
       singleLineDeclarations('// header\nexport type A = 1;\n// note\nexport type B = 2;\n'),
     ).toThrow(
       expect.objectContaining({
-        name: 'InternalError',
+        name: 'InvariantError',
         message: expect.stringContaining('// note'),
       }),
     );
@@ -149,7 +149,7 @@ describe('singleLineDeclarations', () => {
       singleLineDeclarations('export type A = 1; // note\nexport type B = 2;\n'),
     ).toThrow(
       expect.objectContaining({
-        name: 'InternalError',
+        name: 'InvariantError',
         message: expect.stringContaining('// note'),
       }),
     );
@@ -172,7 +172,7 @@ describe('singleLineDeclarations', () => {
       singleLineDeclarations("/* it's */ export type A = 1; // note 'x'\nexport type B = 2;\n"),
     ).toThrow(
       expect.objectContaining({
-        name: 'InternalError',
+        name: 'InvariantError',
         message: expect.stringContaining('// note'),
       }),
     );
@@ -181,7 +181,7 @@ describe('singleLineDeclarations', () => {
   it('refuses a triple-slash directive after the header', () => {
     expect(() =>
       singleLineDeclarations('export type A = 1;\n/// <reference types="node" />\n'),
-    ).toThrow(expect.objectContaining({ name: 'InternalError' }));
+    ).toThrow(expect.objectContaining({ name: 'InvariantError' }));
   });
 
   it('joins an existing block comment', () => {

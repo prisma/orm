@@ -3,7 +3,7 @@ import {
   NEWEST_CONTRACT_FORMAT_VERSION,
   type NewestContractFormatVersion,
   readStoredDocument,
-} from '@internal/contract/internal/format-version';
+} from '@internal/contract/stored-format';
 import type { ContractModel } from '@internal/contract/types';
 import {
   removedDomainKeyProblems,

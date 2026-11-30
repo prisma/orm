@@ -4,7 +4,7 @@ import type { SqlStorage } from '@internal/sql-contract/types';
 import type { SqlStatementStats } from '@internal/sql-relational-core/ast';
 import type { RuntimeScope } from '@internal/sql-relational-core/types';
 import { blindCast } from '@internal/utils/casts';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { getColumnsReadOnTable } from '../collection-contract';
 import {
   consumeCollectionRows,
@@ -199,7 +199,7 @@ function rowsReadAt(graph: Graph, id: NodeId): NodeId {
   }
   const [edge, ...others] = [graph.inputsOf(id)[slot] ?? []].flat();
   if (edge === undefined || others.length > 0) {
-    throw new InternalError(
+    throw new InvariantError(
       `node ${id} passes on the rows of slot "${slot}", which holds no single edge`,
     );
   }

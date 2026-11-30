@@ -5,7 +5,7 @@ import {
 import { errorInvalidRefName, MigrationToolsError } from '@internal/migration-tools/errors';
 import { advanceRef, validateRefName } from '@internal/migration-tools/refs';
 import { ifDefined } from '@internal/utils/defined';
-import { isInternalError } from '@internal/utils/internal-error';
+import { isInvariantError } from '@internal/utils/invariant-error';
 import { notOk, ok, type Result } from '@internal/utils/result';
 import type { CliStructuredError } from '../../utils/cli-errors';
 import { contractTypesModuleOf } from '../../utils/command-helpers';
@@ -222,7 +222,7 @@ export async function writeAdvancedRef(
     await writePointer(args.refsDir, args.name, args.hash);
     return ok(undefined);
   } catch (error) {
-    if (isInternalError(error)) {
+    if (isInvariantError(error)) {
       throw error;
     }
     return notOk(refWriteFailure(error, stage));

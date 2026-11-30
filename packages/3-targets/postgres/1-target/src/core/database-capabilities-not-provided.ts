@@ -2,7 +2,7 @@ import type {
   DatabaseCapabilitiesNotProvided,
   DatabaseCapabilitiesNotProvidedFinding,
 } from '@internal/framework-components/control';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { ownEntry } from './own-entry';
 import { type CapabilitiesByVersion, postgresCapabilitiesByVersion } from './server-version';
 
@@ -78,7 +78,7 @@ function versionFinding(
   if (rowVersion === undefined) {
     const oldestSupported = versionsOf(table)[0];
     if (oldestSupported === undefined) {
-      throw new InternalError('The table of PostgreSQL versions has no rows.');
+      throw new InvariantError('The table of PostgreSQL versions has no rows.');
     }
     return { kind: 'older-than-supported', databaseVersion, oldestSupported };
   }

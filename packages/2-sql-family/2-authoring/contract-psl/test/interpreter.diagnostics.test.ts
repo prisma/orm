@@ -1,5 +1,5 @@
 import { structBlock } from '@internal/psl-parser';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { describe, expect, it } from 'vitest';
 import { createTestSqlNamespace } from '../../../1-core/contract/test/test-support';
 import {
@@ -148,7 +148,7 @@ ${['First', 'Second', 'Third']
         ...document,
         scalarColumnDescriptors: postgresScalarTypeDescriptors,
       } as unknown as InterpretPslDocumentToSqlContractInput),
-    ).toThrow(InternalError);
+    ).toThrow(InvariantError);
   });
 
   it('guards against named type declarations missing both base type and constructor', () => {

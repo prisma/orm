@@ -4,7 +4,7 @@ import {
   TsExpression,
   tsObjectSource,
 } from '@internal/ts-render';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import {
   type CapabilityListModuleExports,
   exportOf,
@@ -87,7 +87,7 @@ export class Prisma7SchemaContractEntry extends TsExpression {
   contractValue(exports: CapabilityListModuleExports): unknown {
     const prisma7Schema = exportOf(exports, 'prisma7Schema', configModule);
     if (typeof prisma7Schema !== 'function') {
-      throw new InternalError(`${configModule} exports a prisma7Schema that is not a function.`);
+      throw new InvariantError(`${configModule} exports a prisma7Schema that is not a function.`);
     }
     return prisma7Schema(this.path, { requiredCapabilities: this.#required.valueIn(exports) });
   }

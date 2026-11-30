@@ -26,7 +26,7 @@ import {
 } from '@internal/framework-components/control';
 import type { SqlControlDriverInstance } from '@internal/sql-contract/types';
 import { ifDefined } from '@internal/utils/defined';
-import { InternalError, isInternalError } from '@internal/utils/internal-error';
+import { InvariantError, isInvariantError } from '@internal/utils/invariant-error';
 import { notOk, ok, okVoid, type Result } from '@internal/utils/result';
 import { isStructuredError, type StructuredError } from '@internal/utils/structured-error';
 import { mysqlError } from '../errors';
@@ -140,7 +140,7 @@ class MysqlMigrationRunner implements SqlMigrationRunner<MysqlPlanTargetDetails>
       try {
         result = await this.#applySpace({ ...spaceOptions, driver, space }, progress);
       } catch (error) {
-        if (isInternalError(error)) throw error;
+        if (isInvariantError(error)) throw error;
         const databaseUnchanged = !changedBefore && !progress.changedDatabase;
         if (isStructuredError(error)) throw withSpaceFacts(error, space, databaseUnchanged);
         result = notOk(failureFromThrown(error));
@@ -407,7 +407,7 @@ class MysqlMigrationRunner implements SqlMigrationRunner<MysqlPlanTargetDetails>
     const { plan, migrationEdges } = options;
     const edgeOperations = migrationEdges.reduce((sum, edge) => sum + edge.operationCount, 0);
     if (edgeOperations !== plan.operations.length) {
-      throw new InternalError(
+      throw new InvariantError(
         `Ledger write: plan.operations length (${plan.operations.length}) does not match sum of migrationEdges operationCount (${edgeOperations})`,
       );
     }

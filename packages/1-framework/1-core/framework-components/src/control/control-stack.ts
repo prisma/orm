@@ -1,6 +1,6 @@
 import type { Contract, JsonValue } from '@internal/contract/types';
 import { blindCast } from '@internal/utils/casts';
-import { InternalError, isInternalError } from '@internal/utils/internal-error';
+import { InvariantError, isInvariantError } from '@internal/utils/invariant-error';
 import type { AggregateDescriptor } from '../shared/aggregate-descriptor';
 import { aggregateDescriptorKey, isAggregateDescriptor } from '../shared/aggregate-descriptor';
 import {
@@ -143,7 +143,7 @@ export function assertUniqueCodecOwner(options: {
 }): void {
   const existingOwner = options.owners.get(options.codecId);
   if (existingOwner !== undefined) {
-    throw new InternalError(
+    throw new InvariantError(
       `Duplicate ${options.entityLabel} for codecId "${options.codecId}". ` +
         `Descriptor "${options.descriptorId}" conflicts with "${existingOwner}". ` +
         `Each codecId can only have one ${options.entityOwnershipLabel}.`,
@@ -242,7 +242,7 @@ export function assembleAuthoringContributions(
       const key = `${label}:${path}`;
       const existingOwner = pathOwners.get(key);
       if (existingOwner !== undefined) {
-        throw new InternalError(
+        throw new InvariantError(
           `Duplicate authoring ${label} helper "${path}". ` +
             `Descriptor "${descriptorId}" conflicts with "${existingOwner}".`,
         );
@@ -261,7 +261,7 @@ export function assembleAuthoringContributions(
     const declaredValueObjectStorageType = descriptor.authoring?.valueObjectStorageType;
     if (declaredValueObjectStorageType !== undefined) {
       if (valueObjectStorageDeclaration !== undefined) {
-        throw new InternalError(
+        throw new InvariantError(
           'Duplicate authoring valueObjectStorageType declaration. ' +
             `Descriptor "${descriptorId}" conflicts with "${valueObjectStorageDeclaration.ownerId}". ` +
             'Exactly one composed component may declare the value-object storage type.',
@@ -357,7 +357,7 @@ export function assembleAuthoringContributions(
     valueObjectStorageDeclaration !== undefined &&
     !collectScalarTypeConstructors(typeNamespace).has(valueObjectStorageDeclaration.name)
   ) {
-    throw new InternalError(
+    throw new InvariantError(
       `Invalid authoring valueObjectStorageType "${valueObjectStorageDeclaration.name}" declared by descriptor "${valueObjectStorageDeclaration.ownerId}". ` +
         'The name must be a top-level bare-eligible type constructor in the assembled authoring namespace.',
     );
@@ -406,7 +406,7 @@ export function enforceHelperCodecInvariants(input: HelperCodecInvariantInput): 
     const codecId = descriptor.output.codecId;
     const codec = input.codecDescriptorFor(codecId);
     if (codec === undefined) {
-      throw new InternalError(
+      throw new InvariantError(
         `Type constructor "${path}" contributed by "${contributedBy}" names codec "${codecId}", which no component registers.`,
       );
     }
@@ -418,7 +418,7 @@ export function enforceHelperCodecInvariants(input: HelperCodecInvariantInput): 
       ]);
       for (const key of argumentMappedKeys(descriptor)) {
         if (!declared.has(key)) {
-          throw new InternalError(
+          throw new InvariantError(
             `Type constructor "${path}" contributed by "${contributedBy}" maps an argument onto the parameter "${key}", which neither data type "${codec.dataType}" nor codec "${codecId}" declares.`,
           );
         }
@@ -428,7 +428,7 @@ export function enforceHelperCodecInvariants(input: HelperCodecInvariantInput): 
     if (descriptor.inferred !== true) continue;
     const existing = inferredBy.get(codec.dataType);
     if (existing !== undefined) {
-      throw new InternalError(
+      throw new InvariantError(
         `Type constructors "${existing.path}" contributed by "${existing.contributedBy}" and "${path}" contributed by "${contributedBy}" are both marked inferred for data type "${codec.dataType}"; a data type has at most one.`,
       );
     }
@@ -453,7 +453,7 @@ export function assembleControlMutationDefaults(
     for (const [functionName, handler] of contributions.defaultFunctionRegistry) {
       const existingOwner = functionOwners.get(functionName);
       if (existingOwner !== undefined) {
-        throw new InternalError(
+        throw new InvariantError(
           `Duplicate mutation default function "${functionName}". ` +
             `Descriptor "${descriptorId}" conflicts with "${existingOwner}".`,
         );
@@ -579,7 +579,7 @@ export function extractCodecLookup(
             byId.set(codecDescriptor.codecId, representative);
           } catch (error) {
             // Factory requires concrete params; skip representative materialization. Per-column instances are built at runtime; id-keyed lookup miss is the correct outcome here.
-            if (isInternalError(error)) throw error;
+            if (isInvariantError(error)) throw error;
           }
         } else {
           const representative = codecDescriptor.factory(undefined as never)({
@@ -665,7 +665,7 @@ export function buildExtensionLoadOrder(
   for (const ext of extensions) {
     for (const depId of readDeclaredDependencyIds(ext)) {
       if (!idSet.has(depId)) {
-        throw new InternalError(
+        throw new InvariantError(
           `Extension "${ext.id}" declares a dependency on "${depId}", but "${depId}" is not in the provided extension set. Add the missing space to extensions.`,
         );
       }
@@ -700,7 +700,7 @@ export function buildExtensionLoadOrder(
       .map((e) => e.id)
       .filter((id) => !result.includes(id))
       .sort();
-    throw new InternalError(
+    throw new InvariantError(
       `Extension dependency cycle detected. Cycle members: ${cycleMembers.map((id) => `"${id}"`).join(', ')}.`,
     );
   }

@@ -76,7 +76,7 @@ import {
 } from '@internal/ts-render';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
-import { assertNever } from '@internal/utils/internal-error';
+import { assertNever } from '@internal/utils/invariant-error';
 import {
   columnDefaultSequenceAst,
   columnExistsAst,

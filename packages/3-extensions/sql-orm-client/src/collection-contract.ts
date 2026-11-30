@@ -11,7 +11,7 @@ import { type CapabilityRequirement, missingCapability } from '@internal/sql-rel
 import { isExpression } from '@internal/sql-relational-core/expression';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { isStructuredError, type StructuredError } from '@internal/utils/structured-error';
 import { cachedFor } from './contract-cache';
 import { ormError } from './orm-errors';
@@ -58,7 +58,7 @@ export const POLYMORPHIC_DISCRIMINATOR_ALIAS = '__prisma_polymorphic_discriminat
 function modelsOf(contract: Contract<SqlStorage>, namespaceId: string): ModelsMap {
   const namespace = contract.domain.namespaces[namespaceId];
   if (namespace === undefined) {
-    throw new InternalError(`domain namespace "${namespaceId}" is not present on the contract`);
+    throw new InvariantError(`domain namespace "${namespaceId}" is not present on the contract`);
   }
   return blindCast<ModelsMap, 'domain namespace models are model entries for this SQL contract'>(
     namespace.models,
@@ -123,7 +123,7 @@ export function resolvePolymorphismInfo(
     const variantModelName = variantRef.model;
     const variantModel = modelOf(contract, variantRef.namespace, variantModelName);
     if (!variantModel) {
-      throw new InternalError(
+      throw new InvariantError(
         `Model "${modelName}" declares variant "${variantModelName}", but that model is missing from the contract`,
       );
     }
@@ -415,7 +415,7 @@ export function columnOfContractField(
   const fieldColumns = getModelFieldColumns(contract, namespaceId, modelName);
   const column = Object.hasOwn(fieldColumns, fieldName) ? fieldColumns[fieldName] : undefined;
   if (column === undefined) {
-    throw new InternalError(`Model "${modelName}" has no field "${fieldName}" the contract names`);
+    throw new InvariantError(`Model "${modelName}" has no field "${fieldName}" the contract names`);
   }
   return column;
 }
@@ -430,7 +430,7 @@ export function fieldOfColumn(
 ): string {
   const field = Object.hasOwn(columnFields, column) ? columnFields[column] : undefined;
   if (field === undefined) {
-    throw new InternalError(`Column "${column}" of model "${modelName}" is mapped by no field`);
+    throw new InvariantError(`Column "${column}" of model "${modelName}" is mapped by no field`);
   }
   return field;
 }
@@ -641,7 +641,7 @@ export function resolveIncludeRelation(
   }
   const { localFields, targetFields } = relation.on;
   if (localFields.length === 0 || localFields.length !== targetFields.length) {
-    throw new InternalError(
+    throw new InvariantError(
       `Relation '${relationName}' on model '${declaringModelName}' has incomplete join metadata: ${localFields.length} local field(s), ${targetFields.length} target field(s)`,
     );
   }
@@ -831,7 +831,7 @@ export function resolveModelTableName(
 ): string {
   const table = domainModelTableInNamespace(contract, namespaceId, modelName);
   if (table === undefined) {
-    throw new InternalError(
+    throw new InvariantError(
       `Model "${modelName}" has invalid or missing storage.table in namespace "${namespaceId}"`,
     );
   }
@@ -846,7 +846,7 @@ export function resolvePrimaryKeyColumns(
   const columns =
     resolveTableForContract(contract, namespaceId, tableName)?.table.primaryKey?.columns ?? [];
   if (columns.length === 0) {
-    throw new InternalError(
+    throw new InvariantError(
       `Table "${tableName}" in namespace "${namespaceId}" has no primary key to join its multi-table variants on`,
     );
   }

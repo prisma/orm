@@ -68,7 +68,7 @@ import {
 } from '@internal/psl-parser/syntax';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { notOk, ok, type Result } from '@internal/utils/result';
 import { basename } from 'pathe';
 import { prisma6Diagnostic } from './diagnostics';
@@ -483,7 +483,7 @@ function storedNameOf(
 
 function relationNodeOf(fieldName: string, relation: ContractReferenceRelation): RelationNode {
   if (relation.cardinality === 'N:M') {
-    throw new InternalError(
+    throw new InvariantError(
       'A Prisma 6 MongoDB relation is one-to-one, one-to-many or many-to-one.',
     );
   }
@@ -1200,7 +1200,7 @@ function dateTimeNowGenerator(
     { codecId, typeParams: undefined, length: undefined },
   );
   if (!now.ok) {
-    throw new InternalError(
+    throw new InvariantError(
       `The stack binds no "now" generator function to codec "${codecId}", which the DateTime scalar maps to.`,
     );
   }
@@ -1656,6 +1656,6 @@ function textIndexLimitDiagnostic(
 
 function mergedSources(documents: readonly Prisma6Document[]): PslSources {
   const [first, ...rest] = documents.map((document) => document.sources);
-  if (first === undefined) throw new InternalError('A Prisma 6 schema has at least one document');
+  if (first === undefined) throw new InvariantError('A Prisma 6 schema has at least one document');
   return first.merge(...rest);
 }

@@ -9,8 +9,8 @@ export type {
   RoleBoundDb,
   ServiceRoleDb,
   SupabaseDb,
-  SupabaseInternalDb,
   SupabaseOptions,
+  SupabaseSchemasDb,
   SupabaseTargetId,
   SupabaseTransactionContext,
 } from '../runtime/supabase';
