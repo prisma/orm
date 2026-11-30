@@ -139,9 +139,8 @@ describe('questions about storage when the origin contract is unknown', () => {
         .map((line) => line.slice(0, 2)),
     ).toEqual(['If', '1.', '2.', '3.']);
     expect(originSnapshotRecovery(undefined)).toContain('--dry-run');
-    expect(originSnapshotRecovery(undefined)).toContain(
-      '`prisma db update --advance-ref db --dry-run`',
-    );
+    expect(originSnapshotRecovery(undefined)).toContain('`prisma db update --dry-run`');
+    expect(originSnapshotRecovery(undefined)).not.toContain('--advance-ref');
     expect(originSnapshotRecovery(undefined)).toContain(
       '2. Replace any `<url>` with the URL of the database, run',
     );
@@ -155,7 +154,7 @@ describe('questions about storage when the origin contract is unknown', () => {
         dbGiven: false,
         configLacksConnection: true,
       }),
-    ).toContain('`prisma db update --advance-ref db --dry-run --db <url>`');
+    ).toContain('`prisma db update --dry-run --db <url>`');
   });
 });
 

@@ -164,6 +164,7 @@ describe('recordStorageContract when the stored contract exists but cannot be re
       sections: offlinePlannerSections(true),
       reason: 'format version',
       advice: 'No release of Prisma wrote this file. Restore it from version control.',
+      remedied: true,
     },
     {
       failure: 'it is not a contract',
@@ -186,6 +187,7 @@ describe('recordStorageContract when the stored contract exists but cannot be re
       reason: 'its content recomputes to',
       advice:
         'If the project was upgraded from an earlier release of Prisma 8, follow the app upgrade instructions',
+      remedied: true,
     },
     {
       failure: 'its folder has no contract.json',
@@ -199,7 +201,7 @@ describe('recordStorageContract when the stored contract exists but cannot be re
     },
   ])(
     'keeps it and warns, naming the file and the fix for its cause first: $failure',
-    async ({ seed, sections, reason, advice }) => {
+    async ({ seed, sections, reason, advice, remedied }) => {
       await seed();
       const before = await filesIn(directory());
 
@@ -210,8 +212,14 @@ describe('recordStorageContract when the stored contract exists but cannot be re
       expect(warning).toContain(reason);
       expect(warning).toContain(relative(process.cwd(), join(directory(), 'contract.json')));
       expect(warning).toContain(advice);
-      expect(warning.indexOf(advice)).toBeLessThan(warning.indexOf('delete the folder'));
-      expect(warning).toContain(`delete the folder ${relative(process.cwd(), directory())}`);
+      const folder = relative(process.cwd(), directory());
+      const cost = remedied
+        ? `However the folder ${folder} is deleted, db update then plans with no earlier contract`
+        : `If no good copy exists, delete the folder ${folder}: db update then plans with no earlier contract`;
+      expect(warning).toContain(cost);
+      expect(warning.indexOf(advice)).toBeLessThan(warning.indexOf(cost));
+      expect(warning.split('db update then plans with no earlier contract')).toHaveLength(2);
+      expect(warning).not.toMatch(/If you delete the folder .* instead/);
       expect(warning).toContain('migration plan --from');
       expect(warning).not.toContain('writes it again from its own contract');
       expect(warning).not.toMatch(/\w\.\.(\s|$)/);

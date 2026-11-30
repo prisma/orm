@@ -17,6 +17,9 @@ import {
   update,
 } from './db-update-statement-fixtures';
 
+const DELETING_COSTS =
+  /^Deleting the folder \S+, however it is done, means that db update then plans with no earlier contract at this storage/;
+
 function escaped(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
@@ -100,6 +103,7 @@ describe('executeDbUpdate with statements', () => {
         ),
       reason: 'format version',
       advice: 'No release of Prisma wrote this file. Restore it from version control.',
+      remedied: true,
     },
     {
       failure: 'its folder has no contract.json',
@@ -113,7 +117,7 @@ describe('executeDbUpdate with statements', () => {
     },
   ])(
     'refuses to plan, with or without statements, when the snapshot the marker names exists but cannot be read: $failure',
-    async ({ seed, unreadableOrigin, reason, advice }) => {
+    async ({ seed, unreadableOrigin, reason, advice, remedied }) => {
       for (const renames of [['Profile:User'], []]) {
         const { migrations, calls } = recordingMigrations();
         const migrationsDir = await seed();
@@ -127,7 +131,22 @@ describe('executeDbUpdate with statements', () => {
         expect(result.ok ? undefined : result.failure).toMatchObject({
           code: 'MIGRATION.CONTRACT_SNAPSHOT_UNREADABLE',
           why: expect.stringContaining(reason),
-          fix: expect.stringMatching(new RegExp(`^${escaped(advice)}.* delete the folder `)),
+          fix: expect.stringMatching(
+            new RegExp(
+              `^${escaped(advice)}.* ${remedied ? 'However the folder \\S+ is deleted,' : 'delete the folder \\S+:'} db update then plans `,
+            ),
+          ),
+          nextActions: remedied
+            ? [
+                expect.objectContaining({ label: 'Restore the snapshot from version control' }),
+                expect.objectContaining({ label: expect.stringMatching(DELETING_COSTS) }),
+              ]
+            : [
+                expect.objectContaining({ label: expect.stringMatching(/^Restore /) }),
+                expect.objectContaining({
+                  label: expect.stringMatching(/^If no good copy exists, delete the folder /),
+                }),
+              ],
           meta: {
             path: relative(
               process.cwd(),
@@ -156,7 +175,7 @@ describe('executeDbUpdate with statements', () => {
       code: 'MIGRATION.CONTRACT_SNAPSHOT_UNREADABLE',
       why: expect.stringContaining('its content recomputes to'),
       fix: expect.stringMatching(
-        /^If the project was upgraded from an earlier release of Prisma 8, follow the app upgrade instructions .* delete the folder /,
+        /^If the project was upgraded from an earlier release of Prisma 8, follow the app upgrade instructions .* However the folder \S+ is deleted, db update then plans /,
       ),
     });
     expect(failure?.nextActions?.[0]).toMatchObject({
@@ -164,7 +183,9 @@ describe('executeDbUpdate with statements', () => {
       label:
         'If the project was upgraded from an earlier release of Prisma 8, follow the app upgrade instructions, which rewrite every contract hash',
     });
-    expect(failure?.nextActions?.at(-1)?.label).toContain('delete the folder');
+    expect(failure?.nextActions?.at(-1)?.label).toMatch(DELETING_COSTS);
+    expect(failure?.fix).not.toMatch(/If you delete the folder .* instead/);
+    expect(failure?.fix?.split('db update then plans with no earlier contract')).toHaveLength(2);
     expect(calls).toEqual([]);
   });
 
@@ -207,7 +228,7 @@ describe('executeDbUpdate with statements', () => {
     ).rejects.toMatchObject({
       code: 'MIGRATION.STATEMENT_ORIGIN_UNKNOWN',
       meta: { hash: ORIGIN_HASH, snapshotDirectory: join(migrationsDir, 'snapshots', ORIGIN_HASH) },
-      fix: expect.stringContaining('--advance-ref db'),
+      fix: expect.stringContaining('run `{bin} db update --dry-run`'),
     });
     expect(calls).toEqual([]);
   });
@@ -226,10 +247,8 @@ describe('executeDbUpdate with statements', () => {
       code: 'MIGRATION.STATEMENT_ORIGIN_UNKNOWN',
       nextActions: [
         expect.objectContaining({ kind: 'user-choice' }),
-        expect.objectContaining({
-          command: '{bin} db update --advance-ref db --dry-run --db <url>',
-        }),
-        expect.objectContaining({ command: '{bin} db update --advance-ref db --db <url>' }),
+        expect.objectContaining({ command: '{bin} db update --dry-run --db <url>' }),
+        expect.objectContaining({ command: '{bin} db update --db <url>' }),
         expect.objectContaining({ kind: 'user-choice' }),
       ],
     });

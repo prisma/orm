@@ -319,10 +319,9 @@ withTempDir(({ createTempDir }) => {
         await emitContract(ctx, 'contract-rename-statements-from', 'S3.01');
         const create = await runDbUpdate(ctx, ['--db', db.connectionString, '--json']);
         expect(create.exitCode, `S3.02: db update --db creates Profile: ${create.stderr}`).toBe(0);
-        expect(
-          existsSync(join(ctx.testDir, 'migrations', 'snapshots')),
-          'S3.02: db update --db without --advance-ref stored no snapshot',
-        ).toBe(false);
+        const snapshots = join(ctx.testDir, 'migrations', 'snapshots');
+        expect(existsSync(snapshots), 'S3.02: db update --db stores its snapshot').toBe(true);
+        rmSync(snapshots, { recursive: true });
         await emitContract(ctx, 'contract-rename-statements-to', 'S3.03');
 
         const noOrigin = await runDbUpdate(ctx, [
@@ -340,10 +339,28 @@ withTempDir(({ createTempDir }) => {
         expect(originError?.why, 'S3.04: names the snapshot directory').toContain(
           join('migrations', 'snapshots'),
         );
+        const advice = JSON.stringify(originError?.nextActions);
+        expect(advice, 'S3.04: stores the snapshot with db update').toContain(
+          'db update --dry-run',
+        );
+        expect(advice, 'S3.04: with no ref').not.toContain('--advance-ref');
+
+        await emitContract(ctx, 'contract-rename-statements-from', 'S3.04a');
+        const check = await runDbUpdate(ctx, ['--db', db.connectionString, '--dry-run', '--json']);
+        expect(check.exitCode, `S3.04b: db update --dry-run: ${check.stderr}`).toBe(0);
         expect(
-          originError?.nextActions?.map((action) => action.label).join('\n'),
-          'S3.04: advises --advance-ref on the earlier run',
-        ).toContain('--advance-ref db');
+          parseJsonOutput<{ plan: { operations: readonly PlannedOperation[] } }>(check).plan
+            .operations,
+          'S3.04b: the database is at the earlier contract',
+        ).toEqual([]);
+        const store = await runDbUpdate(ctx, ['--db', db.connectionString, '--json']);
+        expect(store.exitCode, `S3.04c: db update stores the snapshot: ${store.stderr}`).toBe(0);
+        await emitContract(ctx, 'contract-rename-statements-to', 'S3.04d');
+        const renamed = await runDbUpdate(ctx, ['--db', db.connectionString, ...RENAMES, '--json']);
+        expect(
+          renamed.exitCode,
+          `S3.04e: the rename runs once the snapshot is stored: ${renamed.stderr}`,
+        ).toBe(0);
 
         rmSync(join(ctx.testDir, 'migrations'), { recursive: true, force: true });
         await emitContract(ctx, 'contract-rename-statements-from', 'S3.05');

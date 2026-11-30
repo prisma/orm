@@ -1378,6 +1378,10 @@ function sameStorageDelete(invocation: CliInvocation): DeleteUnavailable {
         throw new InvariantError(
           `Unreachable: data no model stores is never renamed, so its question has no answer to route: ${described}`,
         );
+      default: {
+        const later: '%future added value' = kind;
+        throw new InvariantError(`The planner gave a subject of the kind "${later}".`);
+      }
     }
   };
 }
@@ -1399,6 +1403,9 @@ function sameStorageRefusal(
   const names = [
     ...new Map(
       leg.dataLoss.map(({ subject }) => {
+        if (subject.kind === '%future added value') {
+          throw new InvariantError(`The planner gave a subject of the kind "${subject.kind}".`);
+        }
         const text = subjectText(subject, { origin, destination, statements });
         return [text, { kind: subject.kind, text }] as const;
       }),

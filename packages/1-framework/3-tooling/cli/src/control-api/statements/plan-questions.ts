@@ -1158,6 +1158,7 @@ export function dataLossQuestion(
       },
     };
   }
+  if (loss.subject.kind === '%future added value') throw laterSubject(loss.subject);
   const renamable =
     missingModel === undefined &&
     loss.subject.kind !== 'storage' &&

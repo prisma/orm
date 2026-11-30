@@ -998,11 +998,11 @@ const WITHOUT_STATEMENTS_DROPS =
  */
 export function storeOriginSnapshotSteps(invocation: CliInvocation | undefined): readonly string[] {
   const emit = cliCommand(invocation, 'contract emit');
-  const dryRun = cliCommand(invocation, 'db update', ['--advance-ref', 'db', '--dry-run']);
+  const dryRun = cliCommand(invocation, 'db update', ['--dry-run']);
   return [
     `1. Put the contract source back to the version the database is at, and run \`${emit}\`.`,
-    `2. Replace any \`<url>\` with the URL of the database, run \`${dryRun}\` (\`db\` is the ref for your development database; if \`--db\` names any other database, such as staging or production, give another ref name here and in step 3), and check that it plans no operations. Then run it again without \`--dry-run\`: the database matches that contract, so this changes nothing in it, and it stores the contract snapshot. If the dry run plans operations, the database has drifted from that contract; settle that before you go on.`,
-    `3. Put the new contract source back, run \`${emit}\`, and run this command again with \`--advance-ref db\`, or with the ref name you gave in step 2.`,
+    `2. Replace any \`<url>\` with the URL of the database, run \`${dryRun}\`, and check that it plans no operations. Then run it again without \`--dry-run\`: the database matches that contract, so this changes nothing in it, and it stores the contract snapshot. If the dry run plans operations, the database has drifted from that contract; settle that before you go on.`,
+    `3. Put the new contract source back, run \`${emit}\`, and run this command again.`,
   ];
 }
 
@@ -1020,13 +1020,13 @@ const DELETE_FOLDER_COST =
 
 /**
  * How an unreadable contract snapshot is put right, said by every command that finds one: the fix
- * of the error that made it unreadable when there is one, else restoring it. Deleting the folder
- * is a real route, but the snapshot is the only record of what the earlier contract stored there,
- * so its cost is said with it.
+ * of the error that made it unreadable when there is one, else restoring it. The snapshot is the
+ * only record of what the earlier contract stored there, so the cost of deleting its folder is said
+ * of any delete, including one the cause's fix offers.
  */
 export function unreadableSnapshotAdvice(snapshot: UnreadableSnapshot): string {
   if (snapshot.remedy !== undefined) {
-    return `${snapshot.remedy.fix} If you delete the folder ${snapshot.directory} instead, ${DELETE_FOLDER_COST}.`;
+    return `${snapshot.remedy.fix} However the folder ${snapshot.directory} is deleted, ${DELETE_FOLDER_COST}.`;
   }
   return `Restore it from version control, then run the command again. If no good copy exists, delete the folder ${snapshot.directory}: ${DELETE_FOLDER_COST}.`;
 }
@@ -1037,21 +1037,26 @@ export function unreadableSnapshotAdvice(snapshot: UnreadableSnapshot): string {
  * field or enum value takes the storage of an earlier one, so it would not ask.
  */
 export function errorContractSnapshotUnreadable(snapshot: UnreadableSnapshot): ActionableCliError {
-  const deleteFolder = chooseAction(
-    `Or delete the folder ${snapshot.directory}, knowing that db update then cannot tell when new data takes the storage of earlier data`,
-  );
   return new ActionableCliError(
     'MIGRATION.CONTRACT_SNAPSHOT_UNREADABLE',
     'Cannot plan: the contract snapshot of the contract the database is at cannot be read',
     {
       why: `The contract snapshot ${snapshot.path} holds the contract the database is at, and it cannot be read: ${snapshot.reason}. Without it db update cannot tell when this contract stores a model, field or enum value where the earlier contract stored another, so it would not ask before that data reads as the new one.`,
       fix: unreadableSnapshotAdvice(snapshot),
-      nextActions: [
-        ...(snapshot.remedy?.nextActions ?? [
-          chooseAction(`Restore ${snapshot.path} from version control`),
-        ]),
-        deleteFolder,
-      ],
+      nextActions:
+        snapshot.remedy === undefined
+          ? [
+              chooseAction(`Restore ${snapshot.path} from version control`),
+              chooseAction(
+                `If no good copy exists, delete the folder ${snapshot.directory}, knowing that ${DELETE_FOLDER_COST}`,
+              ),
+            ]
+          : [
+              ...snapshot.remedy.nextActions,
+              chooseAction(
+                `Deleting the folder ${snapshot.directory}, however it is done, means that ${DELETE_FOLDER_COST}`,
+              ),
+            ],
       meta: { path: snapshot.path, reason: snapshot.reason },
     },
   );
@@ -1089,25 +1094,23 @@ export function errorStatementOriginUnknown(
     'MIGRATION.STATEMENT_ORIGIN_UNKNOWN',
     'Cannot resolve statements: the origin contract is unknown',
     {
-      why: `No contract snapshot for hash "${origin.hash}" was found in ${origin.snapshotDirectory}. Statements name things in the contract the database is at, so the command needs that contract. \`db update\` stores the snapshot of the contract it applies only when it advances a ref: the \`db\` ref by default, or with \`--db <url>\` only the ref named by \`--advance-ref <name>\`. Most likely the run that brought the database to this contract advanced no ref.`,
+      why: `No contract snapshot for hash "${origin.hash}" was found in ${origin.snapshotDirectory}. Statements name things in the contract the database is at, so the command needs that contract. Most likely an earlier release of Prisma, which stored the snapshot only when it advanced a ref, brought the database to this contract, or the snapshot folder was deleted or never committed.`,
       fix: [
         'Store the snapshot of the contract the database is at, then run the rename:',
         ...storeOriginSnapshotSteps(invocation),
-        'Adding --advance-ref to this command alone does not help: it would store the new contract, not the one the database is at. `migration plan --from` does not apply to `db update`.',
+        '`migration plan --from` does not apply to `db update`.',
       ].join('\n'),
       nextActions: [
         chooseAction('Put the contract source back to the version the database is at, and emit it'),
         runCommandAction(
-          'Check that it plans no operations. db is the ref for your development database: for any other database, give another ref name in this and the next steps',
-          cliCommand(invocation, 'db update', ['--advance-ref', 'db', '--dry-run']),
+          'Check that it plans no operations',
+          cliCommand(invocation, 'db update', ['--dry-run']),
         ),
         runCommandAction(
           'Then store its snapshot, which changes nothing in the database',
-          cliCommand(invocation, 'db update', ['--advance-ref', 'db']),
+          cliCommand(invocation, 'db update'),
         ),
-        chooseAction(
-          'Put the new contract source back, emit it, and run this command again with --advance-ref db, or the ref name you used above',
-        ),
+        chooseAction('Put the new contract source back, emit it, and run this command again'),
       ],
       meta,
     },

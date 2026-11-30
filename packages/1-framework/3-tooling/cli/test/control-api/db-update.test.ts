@@ -733,7 +733,7 @@ describe('executeDbUpdate', () => {
         }),
       );
 
-      expect(asked[0]).toContain('`prisma db update --advance-ref db --dry-run --db <url>`');
+      expect(asked[0]).toContain('`prisma db update --dry-run --db <url>`');
     });
 
     it('asks about each loss and each access change in one batch before applying', async () => {

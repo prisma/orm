@@ -11,6 +11,7 @@ import { reconstructGraph } from '@internal/migration-tools/migration-graph';
 import { readRefs } from '@internal/migration-tools/refs';
 import { spaceMigrationDirectory, spaceRefsDirectory } from '@internal/migration-tools/spaces';
 import { ifDefined } from '@internal/utils/defined';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { isStructuredError } from '@internal/utils/structured-error';
 import type { Block, Presentations } from '@prisma/cli-engine';
 import { flag, noDataLines } from '@prisma/cli-engine';
@@ -108,13 +109,17 @@ function unchangedStorageDeleteWarning(
 ): string {
   const edits = applied.flatMap(({ verb, statement, description }) => {
     if (verb !== 'delete' || !('subject' in statement)) return [];
+    const { kind } = statement.subject;
+    if (kind === '%future added value') {
+      throw new InvariantError(`db update applied a statement of the subject kind "${kind}".`);
+    }
     const named = description.startsWith('delete ')
       ? description.slice('delete '.length)
-      : ENTITY_WORDS[statement.subject.kind];
+      : ENTITY_WORDS[kind];
     const stored = deletedEnumValues.find(
       ({ subject }) => canonicalizeJson(subject) === canonicalizeJson(statement.subject),
     );
-    return [byHandEdit(statement.subject.kind, named, stored)];
+    return [byHandEdit(kind, named, stored)];
   });
   return `The storage did not change, so this answer is recorded for every database at this storage, and db update does not ask another of them again. In each other database that still holds the earlier data, do by hand what this run did: ${edits.join('; ')}. A database you already changed needs nothing more.`;
 }

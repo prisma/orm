@@ -235,7 +235,7 @@ describe('deleteRows', () => {
         loss: 'drop',
         label: 'Delete the rows of "User" that hold value "x" in column "email"',
         keepDataAdvice:
-          'Rows of "Post" reference these rows, so delete or change those rows first. A delete with foreign keys on acts on them as each foreign key\'s ON DELETE says; SQLite migrations run with foreign keys off, so a migration that deletes these rows leaves them in place and fails at PRAGMA foreign_key_check.',
+          'Rows of "Post" may reference these rows: delete or change those rows first. A delete with foreign keys on acts on them as each foreign key\'s ON DELETE says; SQLite migrations run with foreign keys off, so a migration that deletes these rows leaves any rows that reference them in place, then fails at PRAGMA foreign_key_check.',
       },
     ]);
   });
