@@ -33,7 +33,7 @@ Because every target consumes the same framework affordances, a developer fluent
 User-facing APIs speak in application-domain terms — models, fields, relations, identity — not in storage terms. Database-specific details (table names, column types, index configurations, FK constraint names) are available but secondary: they appear in explicit overlay stages or target-specific packs rather than being interleaved with domain intent. This keeps contracts readable as domain documentation and portable across targets (ADR 178, ADR 172)
 
 ### Explicit over implicit
-No hidden multi round-trips, fallbacks, or adapter heuristics in a lane: each Plan is one statement. The ORM client may run several statements for one call, such as one query per relation when the contract lacks the capabilities for a one-query include (ADR 164). Strategies are chosen explicitly via hints, annotations, and capability checks; raw SQL carries annotations so guardrails still apply. Outside the ORM client's own reads, multi-step behavior is expressed as explicit pipelines or transactions (ADR 003, ADR 012, ADR 018)
+No hidden multi round-trips, fallbacks, or adapter heuristics in a lane: each Plan is one statement. The ORM client may run several statements for one call, such as one query per relation when the contract lacks the capabilities for a one-query include (ADR 164). Strategies are chosen explicitly via hints, annotations, and capability checks; raw SQL carries annotations so guardrails still apply. Outside the ORM client's own reads, multi-step behavior is expressed as explicit pipelines or transactions (ADR 003, ADR 012, ADR 018, ADR 022)
 
 ### Compose, don’t configure
 Behavior comes from adapters, extension packs, and runtime plugins, not global flags or magic modes. The ORM is optional and builds the same relational AST the query builder does, orchestrating several statements where one call needs them (ADR 015; ADR 164 for how it runs a call); packs contribute codecs, functions, and ops without changing core implementation (ADR 014, ADR 112)
@@ -42,7 +42,7 @@ Behavior comes from adapters, extension packs, and runtime plugins, not global f
 All packages are modular and composable with strict tree‑shakability: only imported components end up in the bundle. Exports are curated and side‑effect free with named, per‑module entry points. We ship ESM‑compatible packages and TypeScript source to maximize modern bundler support and DX.
 
 ### Feedback before execution
-Fast, targeted feedback at authoring, planning, and execution time. AST-first lints (SQL domain) and budgets inspect `plan.ast` when present; offline artifact checks in CI and marker checks catch risks early and explain what to fix. The SQL runtime's marker check only warns; `prisma db verify` in the deploy is what stops on a mismatch (ADR 021, ADR 333, ADR 162)
+Fast, targeted feedback at authoring, planning, and execution time. AST-first lints (SQL domain) and budgets inspect `plan.ast` when present; offline artifact checks in CI and marker checks catch risks early and explain what to fix. The SQL runtime's marker check only warns; `prisma db verify` in the deploy is what stops on a mismatch (ADR 022, ADR 021, ADR 333, ADR 115, ADR 162)
 
 ## Architecture at a Glance
 
@@ -197,7 +197,7 @@ Notes
 **Execution**
 
 - Runtime streams results through adapters while extension codecs decode branded types deterministically
-- Results are exposed as an `AsyncIterableResult`, which the caller can iterate row by row or await for all rows (ADR 124)
+- Results are exposed as an `AsyncIterableResult`, which the caller can iterate row by row or await for all rows (ADR 124, ADR 125)
 - Guardrail plugins observe execution for telemetry, throttling, or policy enforcement
  - Query lanes infer result types from `contract.d.ts` (or builder generics in no‑emit mode) and do not depend on runtime registries for typing; runtime owns encode/decode implementations
 
@@ -208,7 +208,7 @@ Notes
 
 ### Raw lane parity
 
-- Raw SQL authoring uses `root.raw\`...\`` or `root.raw(text, options)` to build the same immutable Plans as the DSL. Plans are normalized to a stable fingerprint ([`fingerprint.ts`](../packages/2-sql-family/5-runtime/src/fingerprint.ts)) so telemetry, caching, and guardrails apply uniformly across lanes.
+- Raw SQL authoring uses `root.raw\`...\`` or `root.raw(text, options)` to build the same immutable Plans as the DSL. Plans are normalized to a stable fingerprint (ADR 024) so telemetry, caching, and guardrails apply uniformly across lanes.
 
 ### Diagram — Query execution
 

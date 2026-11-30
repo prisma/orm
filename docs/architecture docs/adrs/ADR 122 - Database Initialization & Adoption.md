@@ -302,7 +302,7 @@ Week 3: Create migration H2 → H3 (add likes)
 - Each stage is a stable, testable milestone
 - Bootstrap speed is a constraint
 
-For most teams, regular migrations suffice and intermediate baselines could be added later by squashing, which is not built.
+For most teams, regular migrations suffice and intermediate baselines could be added later by squashing (ADR 102), which is not built.
 
 ### Option C: Bulk Update (Not Recommended)
 
@@ -405,7 +405,7 @@ const db_b = connect({
 - Can re-run initialization
 
 **If baseline migration fails:**
-- Postgres and SQLite: the migration transaction rolls back, and the database reverts to its previous state
+- Postgres and SQLite: the migration transaction rolls back (atomic per ADR 037), and the database reverts to its previous state
 - MongoDB: no transaction covers DDL, so earlier operations stay applied; the next run passes over them
 - Marker not written (only written after successful apply)
 
@@ -448,5 +448,6 @@ const db_b = connect({
 
 - **ADR 001** — Migrations as Edges (foundation for initialization model)
 - **ADR 021** — Contract Marker Storage (marker initialization, multi-service locator)
+- **ADR 029** — Shadow DB Preflight Semantics (preflight validation of baselines)
 - **ADR 038** — Operation Idempotency (idempotent edge case 1 adoption)
 - **ADR 123** — Drift Detection, Recovery & Reconciliation (initialization errors, marker inconsistencies)

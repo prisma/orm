@@ -551,7 +551,7 @@ Operations fall into three categories:
 
 ### Atomic Operations
 
-- Marker updates are atomic
+- Marker updates are atomic (ADR 037)
 - If marker update fails: schema not considered applied
 - Can safely re-run without side effects
 
@@ -559,6 +559,8 @@ Operations fall into three categories:
 
 - **ADR 001** — Migrations as Edges (foundation for graph-level drifts)
 - **ADR 021** — Contract Marker Storage (marker drifts, verification modes)
+- **ADR 029** — Shadow DB Preflight Semantics (preflight for corrective migrations)
+- **ADR 037** — Transactional DDL Fallback (atomic marker updates, transaction drifts)
 - **ADR 038** — Operation Idempotency (classification for recovery)
 - **ADR 043** — Advisory Lock Domain & Key Strategy (concurrent apply prevention)
 - **ADR 122** — Database Initialization & Adoption (initialization error recovery)

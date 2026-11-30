@@ -119,7 +119,7 @@ None. `contract.json`, `contract.d.ts`, snapshots and migration manifests are un
 
 ## ADR pointer
 
-One ADR at close-out: destructive changes need stated intent, covering the refusal default and what counts as destructive, the statement vocabulary and its grammar, resolution against the two contracts, the per-operation consent model, the scaffold rule, and the origin-contract requirement. ADR 001 and the two subsystem docs that describe `@hint(was:)` are amended to describe statements instead.
+One ADR at close-out: destructive changes need stated intent, covering the refusal default and what counts as destructive, the statement vocabulary and its grammar, resolution against the two contracts, the per-operation consent model, the scaffold rule, and the origin-contract requirement. ADR 001, ADR 028 and the two subsystem docs that describe `@hint(was:)` are amended to describe statements instead.
 
 ## Project DoD
 

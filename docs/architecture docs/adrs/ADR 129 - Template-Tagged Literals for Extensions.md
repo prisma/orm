@@ -172,6 +172,7 @@ The planners render the authored expression, never a normalised form of it. Plan
 
 ## References
 
+- ADR 104 — PSL extension namespacing and syntax
 - ADR 112 — Target extension packs
 - ADR 158 — Execution mutation defaults (the default-function registry the tag registry sits beside)
 - ADR 234 and ADR 244 — Content-addressed names for indexes, policies, and check constraints (the comparison model raw defaults do not use)

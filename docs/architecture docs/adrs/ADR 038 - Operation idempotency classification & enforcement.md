@@ -48,7 +48,7 @@ The Postgres, SQLite and MongoDB runners all do the same thing for each operatio
 
 After the last operation, the runner introspects the database and compares it with the end contract, the same comparison `db verify` runs. A difference halts with `MIGRATION.SCHEMA_VERIFY_FAILED`, and the marker does not move. Postgres and SQLite do this for the app space on every run. MongoDB does it on every run except one where no operation ran and the marker is already at the destination.
 
-Postgres and SQLite run the whole migration in one transaction, so a halt rolls back every operation. MongoDB has no transaction for DDL. A failed run leaves earlier operations applied, and the next run relies on step 1 to pass over them.
+Postgres and SQLite run the whole migration in one transaction, so a halt rolls back every operation (see [ADR 037](ADR%20037%20-%20Transactional%20DDL%20Fallback.md)). MongoDB has no transaction for DDL. A failed run leaves earlier operations applied, and the next run relies on step 1 to pass over them.
 
 The runner options `prechecks`, `postchecks` and `idempotencyChecks` can each turn a step off. Step 1 runs only when both postchecks and idempotency checks are on.
 
@@ -255,9 +255,9 @@ The classes below describe how operations behave on replay. The runner does not 
 
 ## Implementation notes
 
-- Postgres and SQLite express checks as SQL statements that return one boolean ([ADR 191](ADR%20191%20-%20Generic%20three-phase%20migration%20operation%20envelope.md)); MongoDB uses `{ source, filter, expect }` checks ([ADR 188](ADR%20188%20-%20MongoDB%20migration%20operation%20model.md)). All share the three-phase envelope of [ADR 191](ADR%20191%20-%20Generic%20three-phase%20migration%20operation%20envelope.md).
+- Postgres and SQLite express checks as SQL statements that return one boolean ([ADR 028](ADR%20028%20-%20Migration%20Structure%20&%20Operations.md)); MongoDB uses `{ source, filter, expect }` checks ([ADR 188](ADR%20188%20-%20MongoDB%20migration%20operation%20model.md)). All share the three-phase envelope of [ADR 191](ADR%20191%20-%20Generic%20three-phase%20migration%20operation%20envelope.md).
 - Operations carry no `idempotency` field, and the ledger records migrations, not operation identities or fingerprints.
-- Map runner outcomes to stable errors per [ADR 239](ADR%20239%20-%20Errors%20are%20structural%20envelopes%20with%20dotted%20namespace%20codes.md).
+- Map runner outcomes to stable errors per [ADR 027](ADR%20027%20-%20Error%20Envelope%20Stable%20Codes.md).
 
 ## Testing
 
@@ -267,7 +267,9 @@ The classes below describe how operations behave on replay. The runner does not 
 
 ## References
 
-- [ADR 239 — Errors are structural envelopes with dotted namespace codes](ADR%20239%20-%20Errors%20are%20structural%20envelopes%20with%20dotted%20namespace%20codes.md)
+- [ADR 027 — Error envelope & stable codes](ADR%20027%20-%20Error%20Envelope%20Stable%20Codes.md)
+- [ADR 028 — Migration structure & operations](ADR%20028%20-%20Migration%20Structure%20&%20Operations.md)
+- [ADR 037 — Transactional DDL fallback & compensation](ADR%20037%20-%20Transactional%20DDL%20Fallback.md)
 - [ADR 039 — Migration graph path resolution & integrity](ADR%20039%20-%20Migration%20graph%20path%20resolution%20&%20integrity.md)
 - [ADR 188 — MongoDB migration operation model](ADR%20188%20-%20MongoDB%20migration%20operation%20model.md)
 - [ADR 191 — Generic three-phase migration operation envelope](ADR%20191%20-%20Generic%20three-phase%20migration%20operation%20envelope.md)

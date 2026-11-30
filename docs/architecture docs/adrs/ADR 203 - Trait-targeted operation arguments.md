@@ -71,7 +71,7 @@ A field's codec ID is known statically from the contract. For each registered op
 
 If the self argument carries a `codecId`, the match is simple literal equality — unchanged from before.
 
-If the self argument carries `traits`, the type system looks up the field's codec in the contract's codec-types map (see [ADR 202](ADR%20202%20-%20Codec%20trait%20system.md) — each codec declares its trait set at the type level), and checks that every required trait appears in the field's trait set. When both checks fail, the operation simply does not appear on the field's accessor; there is no runtime fallback. This matching logic lives in `OpMatchesField` and is used by `FieldOperations` to derive the operation surface of each scalar field.
+If the self argument carries `traits`, the type system looks up the field's codec in the contract's codec-types map (introduced by [ADR 030](ADR%20030%20-%20Result%20decoding%20%26%20codecs%20registry.md) — each codec declares its trait set at the type level), and checks that every required trait appears in the field's trait set. When both checks fail, the operation simply does not appear on the field's accessor; there is no runtime fallback. This matching logic lives in `OpMatchesField` and is used by `FieldOperations` to derive the operation surface of each scalar field.
 
 The SQL builder's function-style surface (`fns.ilike(f.name, ...)`) needs the inverse direction: given a trait-targeted argument, what column expressions are acceptable? The builder resolves a trait argument to the union of codec IDs in the codec-types map whose trait set contains the required trait, and accepts any `Expression` whose codec ID is in that union. Column expressions therefore typecheck by codec-ID membership, not by structural trait comparison, which keeps expression types simple and unifies trait-targeted and codec-targeted arguments under one `Expression<FieldSpec>` shape.
 
@@ -83,14 +83,15 @@ Once this expansion is done, field access performs a single lookup keyed on the 
 
 ## Predicate detection
 
-Codec-ID exactness on the return side enables a useful derivation. Each codec declares a trait set (per [ADR 202](ADR%20202%20-%20Codec%20trait%20system.md)); an operation whose return codec carries the `'boolean'` trait is a predicate. Its natural use is inside a `WHERE` clause, not as a chainable value.
+Codec-ID exactness on the return side enables a useful derivation. Each codec declares a trait set (per [ADR 030](ADR%20030%20-%20Result%20decoding%20%26%20codecs%20registry.md)); an operation whose return codec carries the `'boolean'` trait is a predicate. Its natural use is inside a `WHERE` clause, not as a chainable value.
 
 The ORM client surfaces this distinction by returning an `AnyExpression` (composable with `and`/`or`/`not`) for predicate operations, and the usual `ComparisonMethods<...>` wrapper for non-predicate operations. Predicate detection is independent of argument trait-targeting — it applies to any operation whose return codec is boolean-traited — but the two features land together because no prior core operation needed this distinction.
 
 ## Interaction with other subsystems
 
-- **Codec registry** ([ADR 202](ADR%20202%20-%20Codec%20trait%20system.md)). Traits are codec metadata, owned by the codec registry. Operation matching reads traits from there; no new source of truth is introduced.
-- **Adapter SPI** ([Adapters & Targets](../subsystems/5.%20Adapters%20%26%20Targets.md)). Target, adapter and extension runtime descriptors expose `queryOperations()`; for adapters it sits alongside the existing lowering surface. Contract emission picks up `types.queryOperationTypes` from descriptor meta, and trait-targeted operations flow through the same pipeline as codec-ID operations.
+- **Codec registry** ([ADR 030](ADR%20030%20-%20Result%20decoding%20%26%20codecs%20registry.md)). Traits are codec metadata, owned by the codec registry. Operation matching reads traits from there; no new source of truth is introduced.
+- **Adapter SPI** ([ADR 016](ADR%20016%20-%20Adapter%20SPI%20for%20Lowering.md)). Target, adapter and extension runtime descriptors expose `queryOperations()`; for adapters it sits alongside the existing lowering surface. Contract emission picks up `types.queryOperationTypes` from descriptor meta, and trait-targeted operations flow through the same pipeline as codec-ID operations.
+- **Contract extension encoding** ([ADR 105](ADR%20105%20-%20Contract%20extension%20encoding.md)) and [ADR 106](ADR%20106%20-%20Canonicalization%20for%20extensions.md). Trait-targeted argument specs serialize with `traits` as a string at the type level and as a string array at runtime. Canonicalization treats the `traits` field as opaque to the extension owner.
 - **Extension compatibility** ([ADR 017](ADR%20017%20-%20Extension%20Compatibility%20Policy.md)). Trait-targeting is additive. Existing codec-ID-targeted operations continue to work without changes.
 
 ## Non-goals

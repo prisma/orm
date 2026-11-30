@@ -225,7 +225,7 @@ This avoids pushing codec-specific logic into adapters at lowering time and prev
 
 This is a behavioral contract, not just a TS type alias. We enforce it via:
 
-- **Conformance tests**: per driver/target, prove that:
+- **Conformance tests** (ADR 026): per driver/target, prove that:
   - returned row values normalize to `string | Uint8Array | null` for representative types
   - every parameter value its target's codecs produce reaches the database with the right type and value
 - **Optional dev-mode validation:** fail fast if a driver returns a row value outside the canonical set (e.g. a `Date`).
@@ -437,5 +437,8 @@ Many MySQL libraries return DECIMAL columns as strings (to avoid precision loss)
 
 ## Related ADRs
 
+- ADR 016 — Adapter SPI for Lowering
+- ADR 030 — Result decoding & codecs registry
+- ADR 026 — Conformance Kit Certification
 - ADR 011 — Unified Plan Model
 

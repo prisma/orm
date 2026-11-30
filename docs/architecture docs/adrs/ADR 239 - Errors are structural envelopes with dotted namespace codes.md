@@ -2,6 +2,7 @@
 
 Status: **Accepted**. Amended 2026-08-11: completed-with-findings settlement (`Diagnostic` values in completed envelopes with documented exit codes) and typed `nextActions` remediation.
 
+Supersedes: [ADR 027 — Error Envelope & Stable Codes](ADR%20027%20-%20Error%20Envelope%20Stable%20Codes.md), [ADR 068 — Error mapping to RuntimeError](ADR%20068%20-%20Error%20mapping%20to%20RuntimeError.md).
 
 Related: [Error Handling: Failures, Operational Errors, and Bugs](../../Error%20Handling.md).
 

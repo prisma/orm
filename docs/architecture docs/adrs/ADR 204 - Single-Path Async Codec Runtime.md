@@ -243,8 +243,8 @@ Concretely, in this ADR’s original encode-focused slice:
 
 ## References
 
-- [ADR 212 — AST-bound codec resolution](./ADR%20212%20-%20AST-bound%20codec%20resolution.md). How a codec is found for each value.
-- [ADR 239 — Errors are structural envelopes with dotted namespace codes](./ADR%20239%20-%20Errors%20are%20structural%20envelopes%20with%20dotted%20namespace%20codes.md). Defines the envelope for the codes (`RUNTIME.ENCODE_FAILED`, `RUNTIME.DECODE_FAILED`) and envelope shape used here.
+- [ADR 030 — Result decoding & codecs registry](./ADR%20030%20-%20Result%20decoding%20%26%20codecs%20registry.md). The async-runtime-related sections of ADR 030 (decode boundary, codec async semantics, runtime invocation pattern) are superseded by this ADR; ADR 030 carries a "Superseded by" pointer for those sections. The codec **registry** model (precedence rules, registry metadata, error mapping codes) in ADR 030 is unchanged and remains in force.
+- [ADR 027 — Error Envelope Stable Codes](./ADR%20027%20-%20Error%20Envelope%20Stable%20Codes.md). Defines the stable codes (`RUNTIME.ENCODE_FAILED`, `RUNTIME.DECODE_FAILED`) and envelope shape used here.
 - [ADR 184 — Codec-owned value serialization](./ADR%20184%20-%20Codec-owned%20value%20serialization.md). Defines the build-time `encodeJson` / `decodeJson` seam (kept synchronous here).
 - [ADR 131 — Codec typing separation](./ADR%20131%20-%20Codec%20typing%20separation.md). Defines the codec generic shape (`Id`, `TTraits`, `TWire`, `TInput`); the generics are unchanged here, and the query-time method return shape is updated to `Promise<...>`.
 - [V8 fast-async revamp (2018)](https://v8.dev/blog/fast-async). Grounding for the resolved-await microtask-tick claim.

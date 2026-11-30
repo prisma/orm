@@ -34,18 +34,25 @@ ADR 207 calls an optional method on a family instance a capability (`SchemaViewC
 
 The compile-time check reads a driver's descriptor and the runtime check reads its instance (`SqlDriver.capabilities`, optional). A third-party driver whose descriptor declares a connection capability but whose instance does not gets a type check that passes and a warning at run time that is wrong. It is never silent, and Prisma's own drivers declare both from one constant. Making the field required would change every driver class and about 50 test files for that case, so it is left optional, and the SQL runtime README says the two must match. On MySQL, MariaDB and SQLite the adapter declares the connection's capabilities, so their drivers declare none; that moves when each target is rebuilt the PostgreSQL way.
 
+## ADR 105 and ADR 106 describe an extension encoding the code does not have
+
+Slice 8 removed their capability passages, and the rest of both records still does not describe the code. ADR 105 encodes a pack's contribution under `extensions.<ns>` as `version`, `decorations` and `constructs`, with `EMIT_EXT_*` error codes; ADR 106 gives the canonical order and sort rules for those keys and says the canonical form feeds the storage hash. In the code, an extension's entry in a contract is `kind`, `id`, `familyId`, `targetId`, `version` and `types` (`extractExtensionPackMeta` in `packages/1-framework/3-tooling/cli/src/control-api/contract-enrichment.ts`), no `decorations`, `constructs` or `EMIT_EXT_` code exists in `packages/`, and neither hash covers `extensions` ([ADR 332](../../docs/architecture%20docs/adrs/ADR%20332%20-%20A%20hash%20covers%20what%20a%20contract%20means%2C%20by%20rules%20that%20do%20not%20change%20within%20a%20major.md)). Done is each record rewritten to the encoding the code has, or deleted with any surviving fact folded into a current record.
+
 ## Docs describe an `includeMany` API that does not exist
 
-`docs/architecture docs/subsystems/3. Query Lanes.md` (the section "Nested Array Includes (includeMany)"), ADR 020 (the `includeMany` projection rule and the example "SQL DSL includeMany") and ADR 003 describe a SQL DSL method `includeMany`. No `includeMany` exists in `packages/` or `examples/`. Slice 8 removed the capability claims about it; the rest of the passages still describe it. Related relations are loaded by the ORM client's `include()` ([ADR 164](../../docs/architecture%20docs/adrs/ADR%20164%20-%20Repository%20Layer.md)), and the SQL builder's lateral subqueries are `lateralJoin()` and `outerLateralJoin()`. Done is each passage rewritten to the API the code has, or removed.
+`docs/architecture docs/subsystems/3. Query Lanes.md` (the section "Nested Array Includes (includeMany)"), ADR 020 (the `includeMany` projection rule and the example "SQL DSL includeMany"), ADR 030 and ADR 003 describe a SQL DSL method `includeMany`. No `includeMany` exists in `packages/` or `examples/`. Slice 8 removed the capability claims about it; the rest of the passages still describe it. Related relations are loaded by the ORM client's `include()` ([ADR 164](../../docs/architecture%20docs/adrs/ADR%20164%20-%20Repository%20Layer.md)), and the SQL builder's lateral subqueries are `lateralJoin()` and `outerLateralJoin()`. Done is each passage rewritten to the API the code has, or removed.
+
+## ADR 027 and ADR 068 are wholly superseded by ADR 239
+
+ADR 027's header says ADR 239 supersedes it: codes are dotted `NAMESPACE.SUBCODE` names, there is no `ErrorCategory` union, and ADR 239 holds the namespace list and the crosswalk. Slice 8 only removed the capability codes that do not exist from ADR 027; its category union, namespace list and code lists still describe the retired scheme, and the current codes are in `docs/reference/error-reference.md`. ADR 068's header says the same of it: ADR 239 drops its `E.NAMESPACE.SUBCODE` spelling, and the vendor-to-code mapping moves onto ADR 239's scheme. Slice 8 only removed its capability negotiation wording and its capability example. Done is both records deleted, after checking that ADR 239 or the error reference holds everything in them that is still true, with their links moved to ADR 239.
 
 ## The contract's `Source` type carries a flat capability map
 
 `Source` in `packages/1-framework/0-foundation/contract/src/types.ts` has `capabilities?: Record<string, boolean>`, and the contract document schema (`packages/1-framework/0-foundation/contract/schemas/data-contract-document-v1.json`, the source's `capabilities`, "Feature flags relevant to this source") describes it. It is a third capability shape: flat flags on a view or source, with no `db.` or `conn.` provider, which ADR 335 does not have. `Source` is exported (`src/exports/types.ts`), and nothing in `packages/` reads `source.capabilities`. Done is the field removed from the type and the schema; that is a change to the framework domain, so it goes to the operator first.
 
-
 ## Docs whose subject is real but whose text mostly is not
 
-An audit of the docs this project touched deleted the records that describe nothing the code has. These ten describe something real, and nothing else records it, so each needs rewriting to the code rather than deleting:
+An audit of the docs this project touched found records that describe something real but whose text mostly is not true of the code. These ten describe something nothing else records, so each needs rewriting to the code:
 
 - ADR 001 (Migrations as Edges): the decision and the self-edge rules ADR 208 (Invariant-aware migration routing) relies on are true; the edge artifact shape, `tasks[]`, the shadow-database preflight and the scope sections are not.
 - ADR 005 (Thin Core Fat Targets): the principle is true; the package list, `storage.extensions.<target>` and the removed hooks are not.
@@ -60,9 +67,9 @@ An audit of the docs this project touched deleted the records that describe noth
 
 Done is each rewritten to the code, keeping what is true.
 
-The reviews of the deletions found six more of the same kind. Each is to be rewritten to the code, or deleted where nothing in it is true:
+Later reviews found six more of the same kind. Each is to be rewritten to the code, or removed where nothing in it is true:
 
-- ADR 220 (Plan execution identity for middleware correlation): its subject, `planExecutionId`, has no hits in `packages/**/src`, and ADR 271 replaced it; it may be a cull rather than a rewrite.
+- ADR 220 (Plan execution identity for middleware correlation): its subject, `planExecutionId`, has no hits in `packages/**/src`, and ADR 271 replaced it.
 - ADR 101 (Advisors Framework): no advisors framework exists in the code.
 - ADR 043 (Advisory lock domain & key strategy): its diagnostics list fields such as `dbUuid` and `tenantId` that appear nowhere in the code; the only lock error built is MySQL's `MIGRATION.MARKER_LOCK_TIMEOUT`.
 - `docs/reference/framework-integration-analysis.md`: it names an adapter `openCursor()` and capability flags `canServerCursor` and `canExplain`, none of which exist.

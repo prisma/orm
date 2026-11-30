@@ -91,7 +91,7 @@ migrations/
     ops.json          # MigrationPlanOperation[]
 ```
 
-See the [Migration System](../../../../docs/architecture%20docs/subsystems/7.%20Migration%20System.md) subsystem doc and [ADR 001](../../../../docs/architecture%20docs/adrs/ADR%20001%20-%20Migrations%20as%20Edges.md) for design rationale.
+See [ADR 028](../../../../docs/architecture%20docs/adrs/ADR%20028%20-%20Migration%20Structure%20%26%20Operations.md) and [ADR 001](../../../../docs/architecture%20docs/adrs/ADR%20001%20-%20Migrations%20as%20Edges.md) for design rationale.
 
 ## Commands
 

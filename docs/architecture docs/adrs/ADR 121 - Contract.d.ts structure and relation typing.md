@@ -596,3 +596,4 @@ a full related row stays at the ORM-include layer.
 - ADR 006 — Dual authoring modes
 - ADR 007 — Types only emission
 - ADR 020 — Result typing and projection inference rules
+- ADR 114 — Extension codecs & branded types

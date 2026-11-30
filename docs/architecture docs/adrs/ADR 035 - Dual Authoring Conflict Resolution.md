@@ -125,4 +125,5 @@ Default is `authoring: 'psl'` for existing repos and `'ts'` for new TS-first tem
 - ADR 010 — Canonicalization rules for contract.json
 - ADR 096 — TS-authored contract parity & purity rules
 - ADR 097 — Tooling runs on canonical JSON only
+- ADR 098 — Runtime accepts contract object or JSON
 - ADR 100 — CI contract emission trust model

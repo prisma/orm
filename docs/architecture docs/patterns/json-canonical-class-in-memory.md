@@ -58,7 +58,7 @@ The classes have plain readonly fields only — no methods on properties, no JS 
 - [ADR 192 — ops.json is the migration contract](../adrs/ADR%20192%20-%20ops.json%20is%20the%20migration%20contract.md) — the codifying decision: JSON is what gets attested and replayed; classes are the authoring sugar that emits it.
 - [ADR 196 — In-process emit for class-flow targets](../adrs/ADR%20196%20-%20In-process%20emit%20for%20class-flow%20targets.md) — companion decision for the emit half of the round-trip.
 - [ADR 097 — Tooling runs on canonical JSON only](../adrs/ADR%20097%20-%20Tooling%20runs%20on%20canonical%20JSON%20only.md) — extends the principle from migrations to the contract.
-- [ADR 274 — A client takes a typed contract value, so every other option is inferred](../adrs/ADR%20274%20-%20A%20client%20takes%20a%20typed%20contract%20value%2C%20so%20every%20other%20option%20is%20inferred.md) — the runtime side of the same boundary.
+- [ADR 098 — Runtime accepts contract object or JSON](../adrs/ADR%20098%20-%20Runtime%20accepts%20contract%20object%20or%20JSON.md) — the runtime side of the same boundary.
 
 ## Related patterns
 

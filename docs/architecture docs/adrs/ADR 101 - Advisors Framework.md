@@ -22,7 +22,7 @@ We added a "squash advisor" concept to nudge teams toward keeping a small active
 
 ## Non-goals
 
-- Per-Plan linting or policy enforcement (the lints and budgets middleware)
+- Per-Plan linting or policy enforcement (covered by ADR 022)
 - Heavy analyzers requiring full SQL parsing or deep DB introspection
 - Replacing human review with automated graph surgery
 
@@ -143,6 +143,9 @@ type Advisor = (ctx: AdvisorContext) => Promise<Advisory[]>
 
 ## References
 
+- ADR 022 — Lint rule taxonomy & configuration model
 - ADR 047 — Diagnostics artifacts & formats
+- ADR 051 — PPg preflight-as-a-service contract
+- ADR 028 — Migration structure & operations
 - ADR 039 — Migration graph path resolution & integrity
 

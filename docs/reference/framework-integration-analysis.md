@@ -156,11 +156,11 @@ The right next step is a **proof-of-concept**: build a Next.js App Router page w
 
 ## Hard problem 3: Streaming composition
 
-Prisma 8 is designed around streaming (ADR 124). All queries return `AsyncIterable<Row>`. This is a differentiator over Prisma ORM, which always buffers the entire result set. But the streaming story has three layers, and only the first is designed.
+Prisma 8 is designed around streaming (ADR 124, ADR 125). All queries return `AsyncIterable<Row>`. This is a differentiator over Prisma ORM, which always buffers the entire result set. But the streaming story has three layers, and only the first is designed.
 
 ### Layer 1: Database → Runtime (designed)
 
-The runtime returns `AsyncIterableResult<Row>`, wrapping an `AsyncGenerator`. How rows arrive depends on the driver. On PostgreSQL with cursors enabled (the default), rows come from a server-side cursor in batches, so a slow consumer slows the reads. With cursors disabled, or when the driver falls back to a buffered read, it reads every row before yielding. SQLite yields rows from a local statement iterator.
+The runtime returns `AsyncIterableResult<Row>`, wrapping an `AsyncGenerator`. How rows arrive depends on the driver (ADR 125). On PostgreSQL with cursors enabled (the default), rows come from a server-side cursor in batches, so a slow consumer slows the reads. With cursors disabled, or when the driver falls back to a buffered read, it reads every row before yielding. SQLite yields rows from a local statement iterator.
 
 Well-specified and partially implemented. The adapter SPI defines `openCursor()`, `execute()`, and `explain()`. Capability flags (`canServerCursor`, `canExplain`) let the runtime degrade gracefully.
 
@@ -192,7 +192,7 @@ The bridges are straightforward, but Prisma 8 should provide a `toReadableStream
 
 **What must be built for Layer 2**:
 
-1. **`AbortSignal` integration**: When a client disconnects mid-stream, the signal must propagate to close the cursor and release the connection. Without this, abandoned streams leak connections.
+1. **`AbortSignal` integration**: ADR 125 specifies it but `AsyncIterableResult` doesn't implement it. When a client disconnects mid-stream, the signal must propagate to close the cursor and release the connection. Without this, abandoned streams leak connections.
 
 2. **`ReadableStream` bridge**: `toReadableStream()` helper with serialization options, working across runtimes.
 

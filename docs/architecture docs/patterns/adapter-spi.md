@@ -60,6 +60,7 @@ Framework code that needs target-specific behaviour calls a method on the `Adapt
 ## Related ADRs
 
 - [ADR 005 — Thin Core Fat Targets](../adrs/ADR%20005%20-%20Thin%20Core%20Fat%20Targets.md) — the framing principle; targets carry the weight, the framework stays neutral.
+- [ADR 016 — Adapter SPI for Lowering](../adrs/ADR%20016%20-%20Adapter%20SPI%20for%20Lowering.md) — the codifying decision for the lowering half of the adapter contract.
 - [ADR 198 — Runner decoupled from driver via visitor SPIs](../adrs/ADR%20198%20-%20Runner%20decoupled%20from%20driver%20via%20visitor%20SPIs.md) — the runtime-layer variant of the same shape.
 
 ## Related patterns

@@ -4,13 +4,13 @@ Status: **Superseded by [ADR 271](ADR%20271%20-%20The%20runtime%20middleware%20o
 
 ## Context
 
-Today's `PlanMeta` carries the contract binding (`storageHash`, `profileHash`), the lane label, and informational metadata. The shared per-operation surface — `RuntimeMiddlewareContext` — carries cancellation (`signal`), the queryable scope (`'runtime' | 'connection' | 'transaction'`), the contract reference, the log sink, and the `contentHash` callable. What neither carries is anything that identifies *this particular execution attempt* of a plan.
+Today's `PlanMeta` carries the contract binding (`storageHash`, `profileHash`), the lane label, and informational metadata like [`groupingKey`](ADR%20160%20-%20Plan%20grouping%20keys%20for%20multi-statement%20orchestration.md). The shared per-operation surface — `RuntimeMiddlewareContext` — carries cancellation (`signal`), the queryable scope (`'runtime' | 'connection' | 'transaction'`), the contract reference, the log sink, and the `contentHash` callable. What neither carries is anything that identifies *this particular execution attempt* of a plan.
 
 Middleware authors keep running into the same gap. A middleware that observes a start hook and wants to correlate the corresponding completion hook — for tracing, timing, audit, or replay — has nothing stable to key on. The hooks fire on the same plan reference, but there is no per-operation identity to thread through external systems (spans, log records, downstream collectors).
 
 [ADR 013 — Lane-agnostic Plan identity and hashing](ADR%20013%20-%20Lane%20Agnostic%20Plan%20Identity.md) defines a content-based `planId` and `sqlFingerprint`. Those identify a *query shape* — two operations of the same plan share them by design. That is the right answer for telemetry de-duplication and cross-lane identity; it is the wrong answer for "which runtime operation am I in?".
 
-An earlier design, never built, proposed `meta.groupingKey` for orchestrator-assigned multi-plan grouping. It is orthogonal: `groupingKey` answers "which higher-level operation does this statement belong to?", and is assigned by the orchestrator that owns the multi-plan flow. We need a sibling concept for the individual runtime-operation lifecycle, owned by the runtime.
+[ADR 160 — Plan grouping keys for multi-statement orchestration](ADR%20160%20-%20Plan%20grouping%20keys%20for%20multi-statement%20orchestration.md) introduced `meta.groupingKey` for orchestrator-assigned multi-plan grouping. It is orthogonal: `groupingKey` answers "which higher-level operation does this statement belong to?", and is assigned by the orchestrator that owns the multi-plan flow. We need a sibling concept for the individual runtime-operation lifecycle, owned by the runtime.
 
 ## Decision
 
@@ -86,7 +86,7 @@ ADR 013's `planId` is a content hash. It is stable across operations of the same
 
 ### Why a new field, not `groupingKey`
 
-That `groupingKey` is orchestrator-assigned and groups *multiple* plans that serve one higher-level operation. It is unrelated to "which runtime operation am I in?" — two plans inside one ORM operation share a `groupingKey` but receive distinct `planExecutionId`s when queried or executed (one per operation). They answer different questions and live in different places (one on `PlanMeta`, one on the context).
+ADR 160's `groupingKey` is orchestrator-assigned and groups *multiple* plans that serve one higher-level operation. It is unrelated to "which runtime operation am I in?" — two plans inside one ORM operation share a `groupingKey` but receive distinct `planExecutionId`s when queried or executed (one per operation). They answer different questions and live in different places (one on `PlanMeta`, one on the context).
 
 ### Why `crypto.randomUUID()`
 
@@ -132,10 +132,11 @@ const operationCtx: RuntimeMiddlewareContext = {
 - **`executionMeta` container on `RuntimeMiddlewareContext`.** Considered and held off — a single operation-identity field today does not pay for the container; reintroduce it if the per-operation identity surface grows.
 - **Reuse ADR 013's `planId`.** Rejected — different concept. Content-based identity is per-query-shape; operation identity is per runtime operation.
 - **Per-hook ID parameter.** Add `planExecutionId` as an extra argument to every middleware hook signature. Rejected — changes the hook API surface for a value the existing context already serves naturally.
-- **`AsyncLocalStorage` for execution context.** Rejected — implicit propagation conflicts with the codebase's "explicit over implicit" stance.
+- **`AsyncLocalStorage` for execution context.** Rejected — implicit propagation conflicts with the codebase's "explicit over implicit" stance (cf. ADR 160's reasoning for `groupingKey`).
 
 ## References
 
 - [ADR 013 — Lane-agnostic Plan identity and hashing](ADR%20013%20-%20Lane%20Agnostic%20Plan%20Identity.md)
 - [ADR 014 — Runtime Hook API](ADR%20014%20-%20Runtime%20Hook%20API.md)
+- [ADR 160 — Plan grouping keys for multi-statement orchestration](ADR%20160%20-%20Plan%20grouping%20keys%20for%20multi-statement%20orchestration.md)
 - [ADR 215 — Runtime middleware lifecycle: `beforeExecute` fires before `encodeParams`](ADR%20215%20-%20Runtime%20middleware%20lifecycle%20beforeExecute%20before%20encodeParams.md)

@@ -22,7 +22,7 @@ Prisma Next models migrations as directed edges between contract hashes (ADR 001
 - **Sequential apply**: Applying a specific, reviewed set of migrations in order, with resume-after-failure semantics.
 - **Collaboration**: Detecting when two developers plan migrations from the same starting point and requiring explicit resolution.
 
-ADR 039 defined migration graph path resolution. This ADR records the decisions made while implementing the on-disk persistence system.
+ADR 028 defined the on-disk format (migration packages, attestation, graph structure). ADR 039 defined migration graph path resolution. This ADR records the decisions made while implementing the on-disk persistence system, where the implementation diverged from or refined those earlier ADRs.
 
 ## Problem
 
@@ -37,7 +37,7 @@ Key tensions:
 
 - **ADR 001**: Migrations are directed edges from `fromHash` to `toHash`, applicable only when the DB marker equals `fromHash`.
 - **ADR 010**: Canonicalization rules applied before all hashing.
-- **ADR 192**: `migration.json` + `ops.json`, content-addressed `migrationId`.
+- **ADR 028**: On-disk format with `migration.json` + `ops.json`, content-addressed `migrationId`.
 - **ADR 039**: Migration graph path resolution, cycle/orphan detection.
 - **ADR 140**: Package layering — CLI cannot import SQL-domain code directly.
 
@@ -146,6 +146,7 @@ Rejected because: sequence numbers require coordination (who assigns the next nu
 
 - [ADR 001 — Migrations as Edges](ADR%20001%20-%20Migrations%20as%20Edges.md)
 - [ADR 010 — Canonicalization Rules](ADR%20010%20-%20Canonicalization%20Rules.md)
+- [ADR 028 — Migration Structure & Operations](ADR%20028%20-%20Migration%20Structure%20&%20Operations.md)
 - [ADR 039 — Migration graph path resolution & integrity](ADR%20039%20-%20Migration%20graph%20path%20resolution%20&%20integrity.md)
 - [ADR 188 — MongoDB migration operation model](ADR%20188%20-%20MongoDB%20migration%20operation%20model.md)
 - [ADR 122 — Database Initialization & Adoption](ADR%20122%20-%20Database%20Initialization%20&%20Adoption.md)

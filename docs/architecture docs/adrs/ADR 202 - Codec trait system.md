@@ -308,6 +308,9 @@ Model traits as TypeScript interfaces that codecs extend (e.g., `interface Order
 
 ## References
 
+- ADR 030 — Result decoding & codecs registry
+- ADR 114 — Extension codecs & branded types
 - ADR 335 — A contract lists the capabilities it requires
+- ADR 113 — Extension function & operator registry
 - [ADR 180 — Dot-path field accessor](ADR%20180%20-%20Dot-path%20field%20accessor.md) — trait-gating applies to expressions returned by the dot-path accessor
 - PR #247 — feat: Introduce codec trait system
