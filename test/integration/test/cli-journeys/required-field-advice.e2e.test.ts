@@ -187,13 +187,13 @@ withTempDir(({ createTempDir }) => {
         await emit(ctx, contractWith('  nick  String\n'));
         const refused = await runDbUpdate(ctx, ['--backfill', 'User.nick', '--json']);
         expect(engineError(refused)?.code).toBe('MIGRATION.STATEMENT_NEEDS_MIGRATION_FILE');
-        const marker = await sql(
+        const signature = await sql(
           db.connectionString,
           "SELECT core_hash FROM prisma.signatures WHERE space = 'app'",
         );
-        const markerHash = String(marker.rows[0]?.['core_hash']).replace(/^sha256:/, '');
+        const signatureHash = String(signature.rows[0]?.['core_hash']).replace(/^sha256:/, '');
         expect(JSON.stringify(engineError(refused)?.nextActions)).toContain(
-          `migration plan --from ${markerHash} --backfill User.nick`,
+          `migration plan --from ${signatureHash} --backfill User.nick`,
         );
 
         const failed = await runDbUpdate(ctx, ['--json']);

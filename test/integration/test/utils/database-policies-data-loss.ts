@@ -9,7 +9,7 @@ import type { DataLossLevel } from '@internal/framework-components/control';
 import { expect, it } from 'vitest';
 import type { WithPolicyProject } from './database-policies-enforcement';
 import {
-  appMarker,
+  appSignature,
   errorOf,
   ledgerLength,
   type PolicyProject,
@@ -39,7 +39,7 @@ function recordedWith(dataLoss: DataLossLevel) {
   };
 }
 
-/** Records `dataLoss` in the marker of a database at `hash`, through a ref and `--permit-policy-change`. */
+/** Records `dataLoss` in the signature of a database at `hash`, through a ref and `--permit-policy-change`. */
 async function recordDataLoss(
   project: PolicyProject,
   hash: string,
@@ -74,7 +74,7 @@ async function emitRenamed(project: PolicyProject): Promise<void> {
 /** What the database holds, which a refused run must leave as it was. */
 async function stateOf(project: PolicyProject) {
   return {
-    storageHash: (await appMarker(project))?.storageHash,
+    storageHash: (await appSignature(project))?.storageHash,
     policies: await recordedPolicies(project),
     ledger: await ledgerLength(project),
     schema: await schemaOf(project),
@@ -245,7 +245,7 @@ export function definePolicyDataLossJourneys(
 
         expect(applied.exitCode, `db migrate: ${applied.stdout}\n${applied.stderr}`).toBe(0);
         expect({
-          storageHash: (await appMarker(project))?.storageHash,
+          storageHash: (await appSignature(project))?.storageHash,
           policies: await recordedPolicies(project),
         }).toEqual({ storageHash: renamed, policies: recordedWith('data-loss-with-consent') });
       });

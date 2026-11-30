@@ -15,7 +15,7 @@ import { type CliInvocation, cliCommand, dbMigrateRerun } from './printed-comman
 /** An extension space a command could not bring to its head, and the command that tried. */
 export interface UnplannableExtensionSpace {
   readonly spaceId: string;
-  /** The contract the space's marker names, or the empty contract's hash when it has none. */
+  /** The contract the space's signature names, or the empty contract's hash when it has none. */
   readonly fromHash: string;
   readonly targetHash: string;
   readonly command: 'db init' | 'db update' | 'db migrate';
@@ -24,8 +24,8 @@ export interface UnplannableExtensionSpace {
 
 function startText(fromHash: string): string {
   return fromHash === EMPTY_CONTRACT_HASH
-    ? 'the empty contract (the space has no marker)'
-    : `the contract its marker names ("${fromHash}")`;
+    ? 'the empty contract (the space has no contract signature)'
+    : `the contract its contract signature names ("${fromHash}")`;
 }
 
 const INSTALL_MATCHING =

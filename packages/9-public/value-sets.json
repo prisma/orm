@@ -602,9 +602,9 @@
     },
     {
       "package": "@prisma/orm-family-sql",
-      "type": "MarkerReadResult",
+      "type": "ContractSignatureReadResult",
       "status": "closed",
-      "reason": "Fixed by its meaning: the marker row is present, absent, or its table is missing."
+      "reason": "Fixed by its meaning: the signature row is present, absent, or its table is missing."
     },
     {
       "package": "@prisma/orm-family-sql",
@@ -752,7 +752,7 @@
     },
     {
       "package": "@prisma/orm-family-sql",
-      "type": "VerifyMarkerOption",
+      "type": "VerifyContractSignatureOption",
       "status": "input",
       "reason": "An option users pass in; adding a value never breaks them, and a catch-all member would remove the spelling check."
     },
@@ -1060,7 +1060,7 @@
       "package": "@prisma/orm-framework",
       "type": "SpaceSigned.status",
       "status": "closed",
-      "reason": "Complete by its nature: a marker write that succeeded found no marker, the same hashes, or other hashes."
+      "reason": "Complete by its nature: a signature write that succeeded found no signature, the same hashes, or other hashes."
     },
     {
       "package": "@prisma/orm-framework",
@@ -1318,7 +1318,7 @@
       "package": "@prisma/orm-toolchain",
       "type": "DatabasePosition",
       "status": "closed",
-      "reason": "Complete by its nature: the marker could not be read, was read and is absent, or was read and names a contract."
+      "reason": "Complete by its nature: the contract signature could not be read, was read and is absent, or was read and names a contract."
     },
     {
       "package": "@prisma/orm-toolchain",
@@ -1366,7 +1366,7 @@
       "package": "@prisma/orm-toolchain",
       "type": "InstalledSpacePosition",
       "status": "closed",
-      "reason": "Complete by its nature: a marker is at the head of the space's migration history, ahead of it, behind it, or not in it, which is unreachable."
+      "reason": "Complete by its nature: a contract signature is at the head of the space's migration history, ahead of it, behind it, or not in it, which is unreachable."
     },
     {
       "package": "@prisma/orm-toolchain",

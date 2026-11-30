@@ -21,9 +21,9 @@ import {
   type AggregateMigrationEdgeRef,
   allStorageElementsExternal,
   buildFabricatedMigrationEdge,
-  type ContractMarkerRecordLike,
+  type ContractSignatureRecordLike,
   type ContractSpaceAggregate,
-  contractHashAtMarker,
+  contractHashAtSignature,
   type PerSpacePlan,
   type ResolveRecordedPathOutcome,
   requireHeadRef,
@@ -52,12 +52,12 @@ import {
   errorExtensionNeverPlanned,
   errorExtensionPathUnreachable,
 } from '../../utils/extension-path-failure';
-import { errorMarkerMismatch, readLedgerQuietly } from '../../utils/marker-mismatch';
 import { migrateRunnerFailureError } from '../../utils/migrate-failure';
 import type { DataProtectionRefusedOperation } from '../../utils/policy-errors';
 import { declaredSettingsText, errorPermitPolicyChangeNeedsRef } from '../../utils/policy-errors';
 import { type CliInvocation, cliCommand } from '../../utils/printed-command';
 import type { FailedMigrationOnDisk } from '../../utils/runner-failure-advice';
+import { errorSignatureOutsideGraph, readLedgerQuietly } from '../../utils/signature-not-in-graph';
 import { subjectText } from '../statements/plan-questions';
 import type {
   MigratePathDecision,
@@ -144,18 +144,18 @@ export interface ExecuteMigrateOptions<TFamilyId extends string, TTargetId exten
  *
  * 1. Load aggregate from disk (loader hydrates extension graphs;
  *    caller provides app-space packages).
- * 2. Read live marker rows per space (`familyInstance.readAllMarkers`).
+ * 2. Read live signature rows per space (`familyInstance.readAllSignatures`).
  * 3. Per space: `resolveRecordedPath` plots the path from the live
- *    marker to `space.headRef.hash` (or `refHash` for the app
+ *    signature to `space.headRef.hash` (or `refHash` for the app
  *    space when provided). An empty-graph space whose elements are ALL
- *    externally managed resolves declaratively (marker to head, zero
+ *    externally managed resolves declaratively (signature to head, zero
  *    ops), mirroring the db-init aggregate planner: such a space ships
  *    no DDL and has nothing to author. Every other empty-graph space
  *    fails loudly — "never planned" is a user-error condition for
  *    replay.
  * 4. Hand off to {@link runMigration} (the runner-driving tail
  *    shared with `db init` / `db update`). The runner advances each
- *    space's marker as the last step of applying it.
+ *    space's signature as the last step of applying it.
  *
  * Encodes the replay-only contract: the app contract space must have an
  * authored migration graph on disk before this operation can advance it.
@@ -199,7 +199,7 @@ export async function executeMigrate<TFamilyId extends string, TTargetId extends
   }
   const aggregate = loaded.value;
 
-  const markerRows = await familyInstance.readAllMarkers({ driver });
+  const signatureRows = await familyInstance.readAllSignatures({ driver });
   const appTargetHash =
     target === undefined
       ? requireHeadRef(aggregate.app).hash
@@ -217,7 +217,7 @@ export async function executeMigrate<TFamilyId extends string, TTargetId extends
   // before anything runs.
   const planned = await planEverySpace({
     aggregate,
-    markers: markerRows,
+    signatures: signatureRows,
     appTarget: {
       hash: appTargetHash,
       invariants: ref?.invariants,
@@ -233,12 +233,12 @@ export async function executeMigrate<TFamilyId extends string, TTargetId extends
   if (!planned.ok) {
     return notOk(planned.failure);
   }
-  // A marker outside the graph is reported before the policies: its advice already gives the
+  // A signature outside the graph is reported before the policies: its advice already gives the
   // recovery the change policy permits.
   const checkedPolicies = checkRunPolicies({
     command: 'db migrate',
     app: appSpaceOf(aggregate),
-    markers: markerRows,
+    signatures: signatureRows,
     inForce,
     ref,
     permitPolicyChange: options.permitPolicyChange ?? false,
@@ -262,8 +262,8 @@ export async function executeMigrate<TFamilyId extends string, TTargetId extends
   const policiesToWrite = checkedPolicies.value.toWrite;
   const allSpaces: ReadonlyArray<AggregateContractSpace> = [aggregate.app, ...aggregate.extensions];
   const perSpacePlans = new Map<string, PerSpacePlan>();
-  // An empty-graph space already at its target, or a space with no marker
-  // whose plan moves nothing. The runner would write a marker for each, so
+  // An empty-graph space already at its target, or a space with no signature
+  // whose plan moves nothing. The runner would write a signature for each, so
   // they stay out of its schedule; the success envelope still lists them.
   const plansKeptFromRunner = new Map<string, PerSpacePlan>();
   for (const space of allSpaces) {
@@ -293,9 +293,9 @@ export async function executeMigrate<TFamilyId extends string, TTargetId extends
         unreachableSpaceFailure(
           {
             spaceId: outcome.spaceId,
-            fromHash: contractHashAtMarker(outcome.liveMarker),
+            fromHash: contractHashAtSignature(outcome.liveSignature),
             targetHash: outcome.targetHash,
-            position: databasePositionOf(outcome.liveMarker?.storageHash),
+            position: databasePositionOf(outcome.liveSignature?.storageHash),
           },
           {
             appSpaceId: aggregate.app.spaceId,
@@ -312,7 +312,7 @@ export async function executeMigrate<TFamilyId extends string, TTargetId extends
       // (the error rendering pipeline maps it to meta.code +
       // meta.required + meta.missing + meta.structuralPath that the
       // cli-journeys invariant suite asserts on).
-      // Greenfield runs (no marker yet) use the canonical empty-hash
+      // Greenfield runs (no signature yet) use the canonical empty-hash
       // sentinel so the structural path stays attached to the
       // `MIGRATION.NO_INVARIANT_PATH` error envelope. Using an empty
       // string here would leave the structural lookup with a hash that
@@ -340,7 +340,7 @@ export async function executeMigrate<TFamilyId extends string, TTargetId extends
 
   // Short-circuit when no space has work. `perSpace[]` still lists every
   // loaded space, including those kept from the runner. A zero-op plan
-  // counts as work when it advances a marker (declared-state resolution for
+  // counts as work when it advances a signature (declared-state resolution for
   // an all-external extension space).
   const hasPendingWork = applyOrder.some((spaceId) => {
     const entry = perSpacePlans.get(spaceId);
@@ -367,7 +367,7 @@ export async function executeMigrate<TFamilyId extends string, TTargetId extends
         return { spaceId, entry };
       });
     const perSpace = buildPerSpaceBreakdown(ordered, aggregate.app.spaceId, {
-      includeMarkers: true,
+      includeSignatures: true,
     });
     const totalSpaces = ordered.length;
     return ok(
@@ -450,7 +450,7 @@ export async function executeMigrate<TFamilyId extends string, TTargetId extends
       return { spaceId, entry };
     });
   const perSpaceAll = buildPerSpaceBreakdown(orderedAll, aggregate.app.spaceId, {
-    includeMarkers: true,
+    includeSignatures: true,
   });
   const totalMigrationsApplied = applied.value.orderedResolutions.reduce(
     (sum, r) => sum + r.entry.migrationEdges.length,
@@ -549,7 +549,7 @@ const MIGRATE_POLICY = {
 
 /**
  * Nothing is pending, but the run has policies to record: the runner applies the application
- * space's plan, which runs no migration, so that its marker update records them.
+ * space's plan, which runs no migration, so that its signature update records them.
  */
 async function runPolicyOnly<TFamilyId extends string, TTargetId extends string>(
   args: ExecuteMigrateOptions<TFamilyId, TTargetId> & {
@@ -604,7 +604,7 @@ async function runPolicyOnly<TFamilyId extends string, TTargetId extends string>
     ...buildSuccess({
       aggregate,
       orderedResolutions: orderedAll,
-      perSpace: buildPerSpaceBreakdown(orderedAll, appSpaceId, { includeMarkers: true }),
+      perSpace: buildPerSpaceBreakdown(orderedAll, appSpaceId, { includeSignatures: true }),
       totalOpsExecuted: 0,
       summary: `Policies updated: ${declaredSettingsText(policiesToWrite.differences)}`,
     }),
@@ -628,14 +628,14 @@ export type SpacePathOutcome =
   | {
       readonly kind: 'never-planned';
       readonly spaceId: string;
-      readonly liveMarker: ContractMarkerRecordLike | null;
+      readonly liveSignature: ContractSignatureRecordLike | null;
       readonly targetHash: string;
     }
-  | MarkerOutsideGraphOutcome
+  | ContractSignatureOutsideGraphOutcome
   | {
       readonly kind: 'unreachable';
       readonly spaceId: string;
-      readonly liveMarker: ContractMarkerRecordLike | null;
+      readonly liveSignature: ContractSignatureRecordLike | null;
       readonly targetHash: string;
     }
   | {
@@ -655,7 +655,7 @@ export type SpacePathOutcome =
  *
  * Encapsulates the invariant-correct input assembly that both
  * `executeMigrate` and `executeMigrateShowCommand` must use:
- * - `currentMarker` carries the full live marker including `invariants`
+ * - `currentSignature` carries the full live signature including `invariants`
  *   (not a stripped `{ storageHash, invariants: [] }` shell).
  * - `targetInvariants` uses the caller-supplied `refInvariants` when a
  *   `--to` ref was resolved (not always the file head ref's invariants).
@@ -670,7 +670,7 @@ export function planSpacePath({
   aggregate,
   targetHash,
   refInvariants,
-  liveMarker,
+  liveSignature,
   refName,
   storageNameOf,
   accessChangesOf,
@@ -679,7 +679,7 @@ export function planSpacePath({
   readonly aggregate: Pick<ContractSpaceAggregate, 'targetId' | 'app'>;
   readonly targetHash: string;
   readonly refInvariants: readonly string[] | undefined;
-  readonly liveMarker: ContractMarkerRecordLike | null;
+  readonly liveSignature: ContractSignatureRecordLike | null;
   readonly refName?: string;
   readonly storageNameOf: (operation: MigrationPlanOperation) => string;
   readonly accessChangesOf: (
@@ -692,20 +692,20 @@ export function planSpacePath({
   const extensionShipsNoMigrations = !isAppSpace && graph.nodes.size === 0;
 
   if (
-    liveMarker !== null &&
+    liveSignature !== null &&
     !extensionShipsNoMigrations &&
-    !isGraphNode(liveMarker.storageHash, graph)
+    !isGraphNode(liveSignature.storageHash, graph)
   ) {
     return {
-      kind: 'marker-outside-graph',
+      kind: 'signature-outside-graph',
       spaceId: space.spaceId,
-      markerHash: liveMarker.storageHash,
+      signatureHash: liveSignature.storageHash,
       targetHash,
     };
   }
 
   if (graph.nodes.size === 0) {
-    const liveHash = liveMarker?.storageHash;
+    const liveHash = liveSignature?.storageHash;
     if (targetHash === liveHash || (liveHash === undefined && targetHash === EMPTY_CONTRACT_HASH)) {
       return {
         kind: 'at-head',
@@ -713,12 +713,12 @@ export function planSpacePath({
           aggregateTargetId: aggregate.targetId,
           space,
           targetHash,
-          liveMarker,
+          liveSignature,
         }),
       };
     }
     // Empty-graph extension space not yet at head: the space ships no
-    // migration packages at all. Advancing the marker without migrations
+    // migration packages at all. Advancing the signature without migrations
     // (the db-init aggregate planner's declared-state strategy, mirrored
     // here) is valid exclusively when every element the space declares is
     // externally managed — nothing Prisma ORM owns exists in such a space
@@ -747,11 +747,11 @@ export function planSpacePath({
           aggregateTargetId: aggregate.targetId,
           space,
           targetHash,
-          liveMarker,
+          liveSignature,
         }),
       };
     }
-    return { kind: 'never-planned', spaceId: space.spaceId, liveMarker, targetHash };
+    return { kind: 'never-planned', spaceId: space.spaceId, liveSignature, targetHash };
   }
 
   const targetInvariants =
@@ -764,7 +764,7 @@ export function planSpacePath({
   const walked = resolveRecordedPath({
     aggregateTargetId: aggregate.targetId,
     space: targetSpace,
-    currentMarker: liveMarker,
+    currentSignature: liveSignature,
     ...(isAppSpace && refName !== undefined ? { refName } : {}),
     storageNameOf,
     accessChangesOf,
@@ -773,7 +773,7 @@ export function planSpacePath({
   return spacePathOfRecordedPath(walked, {
     spaceId: space.spaceId,
     isAppSpace,
-    liveMarker,
+    liveSignature,
     targetHash,
     targetInvariants,
     targetSpace,
@@ -787,17 +787,17 @@ export function spacePathOfRecordedPath(
   space: {
     readonly spaceId: string;
     readonly isAppSpace: boolean;
-    readonly liveMarker: ContractMarkerRecordLike | null;
+    readonly liveSignature: ContractSignatureRecordLike | null;
     readonly targetHash: string;
     readonly targetInvariants: readonly string[];
     readonly targetSpace: AggregateContractSpace;
     readonly refName: string | undefined;
   },
 ): SpacePathOutcome {
-  const { spaceId, isAppSpace, liveMarker, targetHash, targetInvariants, targetSpace, refName } =
+  const { spaceId, isAppSpace, liveSignature, targetHash, targetInvariants, targetSpace, refName } =
     space;
   if (walked.kind === 'unreachable') {
-    return { kind: 'unreachable', spaceId, liveMarker, targetHash };
+    return { kind: 'unreachable', spaceId, liveSignature, targetHash };
   }
   if (walked.kind === 'unsatisfiable') {
     return {
@@ -808,7 +808,7 @@ export function spacePathOfRecordedPath(
       missing: walked.missing,
       targetInvariants,
       targetSpace,
-      liveHash: liveMarker?.storageHash ?? EMPTY_CONTRACT_HASH,
+      liveHash: liveSignature?.storageHash ?? EMPTY_CONTRACT_HASH,
       refName,
     };
   }
@@ -820,23 +820,23 @@ export function spacePathOfRecordedPath(
 }
 
 /**
- * A space whose marker names a contract that is not a node of its migration graph, even when that
+ * A space whose signature names a contract that is not a node of its migration graph, even when that
  * contract is the target: no migration records how the database got there. An extension space
- * that ships no migrations is never one: its marker advances to the extension's head without DDL.
+ * that ships no migrations is never one: its signature advances to the extension's head without DDL.
  */
-export interface MarkerOutsideGraphOutcome {
-  readonly kind: 'marker-outside-graph';
+export interface ContractSignatureOutsideGraphOutcome {
+  readonly kind: 'signature-outside-graph';
   readonly spaceId: string;
-  readonly markerHash: string;
+  readonly signatureHash: string;
   readonly targetHash: string;
 }
 
-/** Every outcome a run can continue past; a marker outside its graph refuses the run. */
-export type PlannedSpaceOutcome = Exclude<SpacePathOutcome, MarkerOutsideGraphOutcome>;
+/** Every outcome a run can continue past; a signature outside its graph refuses the run. */
+export type PlannedSpaceOutcome = Exclude<SpacePathOutcome, ContractSignatureOutsideGraphOutcome>;
 
 interface PlanSpacesInputs {
   readonly aggregate: Pick<ContractSpaceAggregate, 'targetId' | 'app' | 'extensions'>;
-  readonly markers: ReadonlyMap<string, ContractMarkerRecordLike | null>;
+  readonly signatures: ReadonlyMap<string, ContractSignatureRecordLike | null>;
   readonly appTarget: {
     readonly hash: string;
     readonly invariants: readonly string[] | undefined;
@@ -859,7 +859,7 @@ export function planSpaces(args: PlanSpacesInputs): ReadonlyMap<string, SpacePat
         aggregate,
         targetHash: isAppSpace ? appTarget.hash : requireHeadRef(space).hash,
         refInvariants: isAppSpace ? appTarget.invariants : undefined,
-        liveMarker: args.markers.get(space.spaceId) ?? null,
+        liveSignature: args.signatures.get(space.spaceId) ?? null,
         ...(isAppSpace ? ifDefined('refName', appTarget.refName) : {}),
         storageNameOf: args.storageNameOf,
         accessChangesOf: args.accessChangesOf,
@@ -870,8 +870,8 @@ export function planSpaces(args: PlanSpacesInputs): ReadonlyMap<string, SpacePat
 }
 
 /**
- * Plans every contract space from the database's markers and refuses with
- * `MIGRATION.MARKER_MISMATCH` for the first space, the application space first, whose marker is
+ * Plans every contract space from the database's signatures and refuses with
+ * `MIGRATION.SIGNATURE_NOT_IN_GRAPH` for the first space, the application space first, whose signature is
  * outside its graph, before any other failure a space reports. `db migrate`, `db migrate --show`
  * and the control API's `migrate` all decide it here, so they refuse the same database with the
  * same envelope.
@@ -893,18 +893,18 @@ export async function planEverySpace(
     if (outcome === undefined) {
       throw new InvariantError(`Unreachable: no planned outcome for space "${space.spaceId}"`);
     }
-    if (outcome.kind !== 'marker-outside-graph') {
+    if (outcome.kind !== 'signature-outside-graph') {
       continuing.set(space.spaceId, outcome);
       continue;
     }
     return notOk(
-      errorMarkerMismatch({
+      errorSignatureOutsideGraph({
         spaceId: space.spaceId,
         owner:
           space.spaceId === aggregate.app.spaceId
             ? { kind: 'application', emittedContractHash: requireHeadRef(space).hash }
             : { kind: 'extension' },
-        markerHash: outcome.markerHash,
+        signatureHash: outcome.signatureHash,
         targetHash: outcome.targetHash,
         graph: space.graph(),
         migrationsDir: args.migrationsDir,
@@ -920,8 +920,8 @@ export async function planEverySpace(
 
 /**
  * Build a zero-op {@link PerSpacePlan} for an empty-graph space —
- * either one whose live marker already matches the target (at-head), or
- * an all-external extension space whose marker must advance to the head
+ * either one whose live signature already matches the target (at-head), or
+ * an all-external extension space whose signature must advance to the head
  * ref with no DDL (declared-state). Lets the apply pipeline thread the
  * space through `perSpacePlans` -> `applyOrder` -> the success
  * envelope's `perSpace[]` block so the result reflects every loaded
@@ -931,14 +931,14 @@ function buildAtHeadResolution(args: {
   readonly aggregateTargetId: string;
   readonly space: AggregateContractSpace;
   readonly targetHash: string;
-  readonly liveMarker: ContractMarkerRecordLike | null;
+  readonly liveSignature: ContractSignatureRecordLike | null;
 }): PerSpacePlan {
-  const { aggregateTargetId, space, targetHash, liveMarker } = args;
+  const { aggregateTargetId, space, targetHash, liveSignature } = args;
   return {
     plan: {
       targetId: aggregateTargetId,
       spaceId: space.spaceId,
-      origin: liveMarker === null ? null : { storageHash: liveMarker.storageHash },
+      origin: liveSignature === null ? null : { storageHash: liveSignature.storageHash },
       destination: { storageHash: targetHash },
       operations: [],
       providedInvariants: [],
@@ -952,7 +952,7 @@ function buildAtHeadResolution(args: {
     temporaryValues: [],
     migrationEdges: [
       buildFabricatedMigrationEdge({
-        currentMarkerStorageHash: liveMarker?.storageHash,
+        currentSignatureStorageHash: liveSignature?.storageHash,
         destinationStorageHash: targetHash,
         operationCount: 0,
       }),
@@ -960,19 +960,19 @@ function buildAtHeadResolution(args: {
   };
 }
 
-/** Handing this plan to the runner would write a marker the database never had. */
+/** Handing this plan to the runner would write a signature the database never had. */
 function leavesUnmarkedSpaceUntouched(entry: PerSpacePlan): boolean {
   return !entry.plan.origin && !planRequiresExecution(entry);
 }
 
 /**
  * A plan needs the runner when it executes operations or advances the
- * space's marker (a declared-state resolution has zero operations but a
- * destination hash the live marker doesn't carry yet).
+ * space's signature (a declared-state resolution has zero operations but a
+ * destination hash the live signature doesn't carry yet).
  */
 function planRequiresExecution(entry: PerSpacePlan): boolean {
   if (entry.plan.operations.length > 0) return true;
-  return contractHashAtMarker(entry.plan.origin) !== entry.plan.destination.storageHash;
+  return contractHashAtSignature(entry.plan.origin) !== entry.plan.destination.storageHash;
 }
 
 interface BuildSuccessArgs {
@@ -987,13 +987,13 @@ interface BuildSuccessArgs {
 }
 
 function buildSuccess(args: BuildSuccessArgs): MigrateSuccess {
-  // The marker hash surfaced at the top level is the **app space's**
-  // post-migrate marker (the top-level `markerHash` field).
-  // Per-space markers live on `perSpace[].marker.storageHash`.
+  // The signature hash surfaced at the top level is the **app space's**
+  // post-migrate signature (the top-level `signatureHash` field).
+  // Per-space signatures live on `perSpace[].signature.storageHash`.
   const appResolution = args.orderedResolutions.find(
     (r) => r.spaceId === args.aggregate.app.spaceId,
   );
-  const appMarkerHash =
+  const appSignatureHash =
     appResolution?.entry.plan.destination.storageHash ?? requireHeadRef(args.aggregate.app).hash;
 
   // Per-migration entries (one per authored edge) preserve the
@@ -1036,7 +1036,7 @@ function buildSuccess(args: BuildSuccessArgs): MigrateSuccess {
 
   return {
     migrationsApplied: applied.length,
-    markerHash: appMarkerHash,
+    signatureHash: appSignatureHash,
     applied,
     summary: args.summary,
     perSpace: args.perSpace,
@@ -1062,7 +1062,7 @@ function signCommand(
 export function neverPlannedSpaceFailure(
   space: {
     readonly spaceId: string;
-    readonly liveMarker: ContractMarkerRecordLike | null;
+    readonly liveSignature: ContractSignatureRecordLike | null;
     readonly targetHash: string;
     readonly position?: DatabasePosition;
   },
@@ -1083,7 +1083,7 @@ export function neverPlannedSpaceFailure(
       run.migrationsDir,
       migrationPlanArguments(
         run.appSpace,
-        space.position ?? databasePositionOf(space.liveMarker?.storageHash),
+        space.position ?? databasePositionOf(space.liveSignature?.storageHash),
         planEndOf(run.target),
         signCommand(run.invocation, run.change),
       ),
@@ -1099,10 +1099,10 @@ export function neverPlannedSpaceFailure(
 }
 
 /**
- * `MIGRATION.PATH_UNREACHABLE` for a space with no path from its marker to its target. The
+ * `MIGRATION.PATH_UNREACHABLE` for a space with no path from its signature to its target. The
  * application space is advised to plan the missing migration; an extension space's migrations come
  * with the extension, so its advice is to install a version that has them. `fromHash` is the
- * contract the path would start from: the one the marker names, or an offline `--from`.
+ * contract the path would start from: the one the signature names, or an offline `--from`.
  */
 export function unreachableSpaceFailure(
   space: {
@@ -1155,7 +1155,7 @@ export function planEndOf(target: MigrateTarget | undefined): PlanEnd {
  * Build the `neverPlanned` failure raised when a contract space that
  * declares managed storage elements has no on-disk migration graph but
  * migrate was asked to reach a target hash. All-external spaces never reach
- * this: they resolve declaratively (marker advances to the head ref with
+ * this: they resolve declaratively (signature advances to the head ref with
  * zero operations). The `why` states only the condition; the recovery
  * sequence is `planThenApply`'s.
  *
@@ -1181,7 +1181,7 @@ export function buildNeverPlannedFailure(
 
 /**
  * Build the `pathUnreachable` failure raised when an emitted contract has no
- * on-disk migration edge from the current marker to the target. The `why`
+ * on-disk migration edge from the current signature to the target. The `why`
  * states only the condition (no edge between the two named states, and migrate
  * replays edges rather than inventing them); the recovery sequence — plan the
  * edge, then re-apply — is `planThenApply`'s, so the

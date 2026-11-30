@@ -97,7 +97,7 @@ export function describeOrmScalarTypes(server: LiveServer): void {
   }, () => {
     it('writes and reads each type at its boundaries, a decimal as the server prints it and a double -0 as 0', async () => {
       await withSeededDatabase(server, measuresDatabase, async (url) => {
-        await using db = server.client({ url, verifyMarker: false });
+        await using db = server.client({ url, verifyContractSignature: false });
         await db.orm.Measure.createAll([measure, lowest]);
         await db.orm.Measure.create({ ...lowest, id: 3, amount: '1.5', price: '-0.0', ratio: 0.1 });
         await db.orm.Measure.create({ ...lowest, id: 4, ratio: -0 });
@@ -122,7 +122,7 @@ export function describeOrmScalarTypes(server: LiveServer): void {
 
     it('refuses to write a value its column would not read back unchanged', async () => {
       await withSeededDatabase(server, measuresDatabase, async (url) => {
-        await using db = server.client({ url, verifyMarker: false });
+        await using db = server.client({ url, verifyContractSignature: false });
         const write = (changes: Partial<typeof measure>) =>
           db.orm.Measure.create({ ...measure, ...changes });
         await expect(write({ count: 2 ** 53 })).rejects.toMatchObject({
@@ -155,7 +155,7 @@ export function describeOrmScalarTypes(server: LiveServer): void {
           `INSERT INTO \`Measure\` VALUES (1, 9007199254740993, 0, 0, 0, '', 1)`,
         ],
         async (url) => {
-          await using db = server.client({ url, verifyMarker: false });
+          await using db = server.client({ url, verifyContractSignature: false });
           await expect(db.orm.Measure.select('id', 'count').all()).rejects.toMatchObject({
             code: 'RUNTIME.DECODE_FAILED',
             message: expect.stringContaining(
@@ -168,7 +168,7 @@ export function describeOrmScalarTypes(server: LiveServer): void {
 
     it('filters a decimal by equality, by a list and by order exactly, where both servers would compare the text of a parameter as a double', async () => {
       await withSeededDatabase(server, nearTenthDatabase, async (url) => {
-        await using db = server.client({ url, verifyMarker: false });
+        await using db = server.client({ url, verifyContractSignature: false });
         const ids = async (rows: PromiseLike<readonly { readonly id: number }[]>) =>
           (await rows).map((row) => row.id);
         expect({
@@ -196,7 +196,7 @@ export function describeOrmScalarTypes(server: LiveServer): void {
 
     it('writes, reads and finds every value of a decimal column with more than 35 digits before the point', async () => {
       await withSeededDatabase(server, ledgerDatabase, async (url) => {
-        await using db = server.client({ url, verifyMarker: false });
+        await using db = server.client({ url, verifyContractSignature: false });
         await db.orm.Ledger.createAll([
           { id: 1, wide: WIDEST, cents: '1.01' },
           { id: 2, wide: `-${WIDEST}`, cents: '1.00' },
@@ -228,7 +228,7 @@ export function describeOrmScalarTypes(server: LiveServer): void {
 
     it('compares a filter value with more digits after the point than its column holds without rounding it to the column', async () => {
       await withSeededDatabase(server, ledgerDatabase, async (url) => {
-        await using db = server.client({ url, verifyMarker: false });
+        await using db = server.client({ url, verifyContractSignature: false });
         await db.orm.Ledger.create({ id: 1, wide: '1', cents: '1.01' });
         const ids = async (rows: PromiseLike<readonly { readonly id: number }[]>) =>
           (await rows).map((row) => row.id);
@@ -260,7 +260,7 @@ export function describeOrmScalarTypes(server: LiveServer): void {
           `INSERT INTO \`Measure\` VALUES (3, 9007199254740993, 0, 0, 0, '', 1)`,
         ],
         async (url) => {
-          await using db = server.client({ url, verifyMarker: false });
+          await using db = server.client({ url, verifyContractSignature: false });
           await db.orm.Measure.createAll([measure, { ...measure, id: 2 }]);
           const refusal = { code: 'RUNTIME.DECODE_FAILED', fix: SAFE_INTEGER_RESULT_FIX };
           await expect(
@@ -287,7 +287,7 @@ export function describeOrmScalarTypes(server: LiveServer): void {
 
     it('sums a decimal column with more than 35 digits before the point exactly, at the width of the column', async () => {
       await withSeededDatabase(server, ledgerDatabase, async (url) => {
-        await using db = server.client({ url, verifyMarker: false });
+        await using db = server.client({ url, verifyContractSignature: false });
         await db.orm.Ledger.createAll([
           { id: 1, wide: WIDEST, cents: '0.01' },
           { id: 2, wide: '-1', cents: '0.02' },
@@ -307,7 +307,7 @@ export function describeOrmScalarTypes(server: LiveServer): void {
           `INSERT INTO \`Measure\` VALUES (1, 0, 0, ${DECIMAL_MAX}, 0, '', 1), (2, 0, 0, ${DECIMAL_MAX}, 0, '', 1), (3, 0, 0, -${DECIMAL_MAX}, 0, '', 2), (4, 0, 0, -${DECIMAL_MAX}, 0, '', 2)`,
         ],
         async (url) => {
-          await using db = server.client({ url, verifyMarker: false });
+          await using db = server.client({ url, verifyContractSignature: false });
           const exact = `1${'9'.repeat(35)}.${'9'.repeat(29)}8`;
           const ungrouped = await db.orm.Measure.where((m) => m.shelfId.eq(1)).aggregate((a) => ({
             total: a.sum('amount'),
@@ -351,7 +351,7 @@ export function describeOrmScalarTypes(server: LiveServer): void {
           `INSERT INTO \`Measure\` VALUES (1, 0, 0, ${DECIMAL_MAX}, 0, '', 1), (2, 0, 0, ${DECIMAL_MAX}, 0, '', 1), (3, 0, 0, -${DECIMAL_MAX}, 0, '', 2), (4, 0, 0, -${DECIMAL_MAX}, 0, '', 2)`,
         ],
         async (url) => {
-          await using db = server.client({ url, verifyMarker: false });
+          await using db = server.client({ url, verifyContractSignature: false });
           const exact = `1${'9'.repeat(35)}.${'9'.repeat(29)}8`;
           const grouped = await db.orm.Measure.groupBy('shelfId').aggregate((a) => ({
             total: a.sum('amount'),
@@ -366,7 +366,7 @@ export function describeOrmScalarTypes(server: LiveServer): void {
 
     it('compares a prepared decimal parameter with a decimal(65,0) column at full width only when it is declared with the precision and scale', async () => {
       await withSeededDatabase(server, ledgerDatabase, async (url) => {
-        await using db = server.client({ url, verifyMarker: false });
+        await using db = server.client({ url, verifyContractSignature: false });
         const forty = '9'.repeat(40);
         await db.orm.Ledger.create({ id: 1, wide: forty, cents: '0.00' });
         const runtime = await db.runtime();
@@ -395,7 +395,7 @@ export function describeOrmScalarTypes(server: LiveServer): void {
 
     it('compares a raw decimal parameter with a decimal(65,0) column at full width only when it is sent as text and cast in the SQL', async () => {
       await withSeededDatabase(server, ledgerDatabase, async (url) => {
-        await using db = server.client({ url, verifyMarker: false });
+        await using db = server.client({ url, verifyContractSignature: false });
         const forty = '9'.repeat(40);
         await db.orm.Ledger.create({ id: 1, wide: forty, cents: '0.00' });
         await expect(
@@ -423,7 +423,7 @@ export function describeOrmScalarTypes(server: LiveServer): void {
 
     it('reads each type through an include as it reads it from a row', async () => {
       await withSeededDatabase(server, measuresDatabase, async (url) => {
-        await using db = server.client({ url, verifyMarker: false });
+        await using db = server.client({ url, verifyContractSignature: false });
         await db.orm.Measure.createAll([measure, lowest]);
         const shelf = await db.orm.Shelf.include('measures', (m) =>
           m.orderBy((row) => row.id.asc()),
@@ -434,7 +434,7 @@ export function describeOrmScalarTypes(server: LiveServer): void {
 
     it('sums a decimal exactly and a double as a double, and takes the extremes of each', async () => {
       await withSeededDatabase(server, nearTenthDatabase, async (url) => {
-        await using db = server.client({ url, verifyMarker: false });
+        await using db = server.client({ url, verifyContractSignature: false });
         const totals = await db.orm.Measure.aggregate((a) => ({
           amount: a.sum('amount'),
           ratio: a.sum('ratio'),
@@ -454,7 +454,7 @@ export function describeOrmScalarTypes(server: LiveServer): void {
 
     it('reads a decimal zero as the server prints it in its column', async () => {
       await withSeededDatabase(server, measuresDatabase, async (url) => {
-        await using db = server.client({ url, verifyMarker: false });
+        await using db = server.client({ url, verifyContractSignature: false });
         await db.orm.Measure.create({ ...measure, amount: '-0' });
         expect(await db.orm.Measure.select('amount').all()).toEqual([{ amount: PADDED_ZERO }]);
       });
@@ -466,7 +466,7 @@ export function describeOrmScalarTypes(server: LiveServer): void {
   }, () => {
     it('writes and reads each type at its edges', async () => {
       await withSeededDatabase(server, itemsDatabase, async (url) => {
-        await using db = server.client({ url, verifyMarker: false });
+        await using db = server.client({ url, verifyContractSignature: false });
         await db.orm.Item.createAll([...items]);
         const rows = await db.orm.Item.orderBy((item) => item.id.asc()).all();
         expectTypeOf(rows[0]?.on).toEqualTypeOf<boolean | undefined>();
@@ -486,7 +486,7 @@ export function describeOrmScalarTypes(server: LiveServer): void {
           `INSERT INTO \`Item\` VALUES (1, 1, '', 'null', 'null', 1), (2, 0, '', '{}', NULL, 1)`,
         ],
         async (url) => {
-          await using db = server.client({ url, verifyMarker: false });
+          await using db = server.client({ url, verifyContractSignature: false });
           expect({
             rows: await db.orm.Item.orderBy((item) => item.id.asc())
               .select('id', 'doc', 'extra')
@@ -505,7 +505,7 @@ export function describeOrmScalarTypes(server: LiveServer): void {
 
     it('refuses to write a value its column does not hold', async () => {
       await withSeededDatabase(server, itemsDatabase, async (url) => {
-        await using db = server.client({ url, verifyMarker: false });
+        await using db = server.client({ url, verifyContractSignature: false });
         const [item] = items;
         const write = (changes: Record<string, unknown>) =>
           db.orm.Item.create({ ...item, ...changes } as never);
@@ -532,7 +532,7 @@ export function describeOrmScalarTypes(server: LiveServer): void {
         server,
         [...itemsDatabase, "INSERT INTO `Item` VALUES (1, 2, '', '{}', NULL, 1)"],
         async (url) => {
-          await using db = server.client({ url, verifyMarker: false });
+          await using db = server.client({ url, verifyContractSignature: false });
           const refusal = {
             code: 'RUNTIME.DECODE_FAILED',
             message: expect.stringContaining(
@@ -547,7 +547,7 @@ export function describeOrmScalarTypes(server: LiveServer): void {
 
     it('filters a boolean and bytes by equality, and orders bytes bytewise', async () => {
       await withSeededDatabase(server, itemsDatabase, async (url) => {
-        await using db = server.client({ url, verifyMarker: false });
+        await using db = server.client({ url, verifyContractSignature: false });
         await db.orm.Item.createAll([...items]);
         const ids = async (rows: PromiseLike<readonly { readonly id: number }[]>) =>
           (await rows).map((row) => row.id);
@@ -580,7 +580,7 @@ export function describeOrmScalarTypes(server: LiveServer): void {
 
     it('reads each type through an include as it reads it from a row', async () => {
       await withSeededDatabase(server, itemsDatabase, async (url) => {
-        await using db = server.client({ url, verifyMarker: false });
+        await using db = server.client({ url, verifyContractSignature: false });
         await db.orm.Item.createAll([...items]);
         const drawer = await db.orm.Drawer.include('items', (item) =>
           item.orderBy((row) => row.id.asc()),

@@ -4,7 +4,7 @@ import type { Contract } from '@internal/contract/types';
 import {
   APP_SPACE_ID,
   createControlStack,
-  sameMarkerHashes,
+  sameContractSignatureHashes,
   type VerifyDatabaseSchemaResult,
 } from '@internal/framework-components/control';
 import { MigrationToolsError } from '@internal/migration-tools/errors';
@@ -160,7 +160,7 @@ function spaceNode(outcome: KnownDbSignSpaceOutcome): TreeNode {
         label: [
           { text: `${outcome.space}: signed ` },
           { text: outcome.contract.storageHash, tone: 'identifier' },
-          { text: ' (no marker before)', tone: 'muted' },
+          { text: ' (no contract signature before)', tone: 'muted' },
         ],
         status: 'ok',
       };
@@ -188,7 +188,7 @@ function spaceNode(outcome: KnownDbSignSpaceOutcome): TreeNode {
       };
     case 'missing-invariants':
       return {
-        label: `${outcome.space}: not signed, its marker does not record invariants its head ref requires${outcome.schema === undefined ? '' : `, and ${verificationFailure(outcome.schema)}`}`,
+        label: `${outcome.space}: not signed, its contract signature does not record invariants its head ref requires${outcome.schema === undefined ? '' : `, and ${verificationFailure(outcome.schema)}`}`,
         status: 'error',
         children: [
           ...outcome.missingInvariants.map(
@@ -201,15 +201,15 @@ function spaceNode(outcome: KnownDbSignSpaceOutcome): TreeNode {
       };
     case 'conflict':
       return {
-        label: `${outcome.space}: not signed, its marker changed after the schema was verified`,
+        label: `${outcome.space}: not signed, its contract signature changed after the schema was verified`,
         status: 'error',
         children: [
           {
-            label: `marker when verified: ${outcome.expected?.storageHash ?? 'none'}`,
+            label: `signature when verified: ${outcome.expected?.storageHash ?? 'none'}`,
             status: 'error',
           },
           {
-            label: `marker now: ${outcome.found?.storageHash ?? 'none'}`,
+            label: `signature now: ${outcome.found?.storageHash ?? 'none'}`,
             status: 'error',
           },
         ],
@@ -267,7 +267,7 @@ function signSummary(spaces: readonly KnownDbSignSpaceOutcome[]): string {
     ...(refused.length === 0
       ? []
       : [
-          `${refused.length === 1 ? 'space' : 'spaces'} ${quotedList(refused)} ${refused.length === 1 ? 'requires invariants its marker does' : 'require invariants their markers do'} not record`,
+          `${refused.length === 1 ? 'space' : 'spaces'} ${quotedList(refused)} ${refused.length === 1 ? 'requires invariants its contract signature does' : 'require invariants their contract signatures do'} not record`,
         ]),
     ...(lacking.length === 0
       ? []
@@ -282,7 +282,7 @@ function signSummary(spaces: readonly KnownDbSignSpaceOutcome[]): string {
     ...(conflicts.length === 0
       ? []
       : [
-          `${conflicts.length === 1 ? 'marker of space' : 'markers of spaces'} ${quotedList(conflicts)} changed while db sign ran`,
+          `${conflicts.length === 1 ? 'contract signature of space' : 'contract signatures of spaces'} ${quotedList(conflicts)} changed while db sign ran`,
         ]),
   ].join('; ');
   const signedText = signed.length === 0 ? 'signed nothing' : `signed ${quotedList(signed)}`;
@@ -309,19 +309,19 @@ function rerunCommand(invocation: CliInvocation): string {
   return cliCommand(invocation, 'db sign', invocation.rerunArgs ?? []);
 }
 
-function markerConflictDiagnostic(
+function signatureConflictDiagnostic(
   outcome: Extract<KnownDbSignSpaceOutcome, { readonly status: 'conflict' }>,
   rerun: string,
 ): Diagnostic {
   const { expected, found } = outcome;
-  const changedBack = expected !== null && sameMarkerHashes(found, expected);
+  const changedBack = expected !== null && sameContractSignatureHashes(found, expected);
   return {
-    code: 'MIGRATION.MARKER_CAS_FAILURE',
+    code: 'MIGRATION.CONCURRENT_CHANGE',
     severity: 'error',
-    summary: `Marker of space "${outcome.space}" changed while db sign ran`,
+    summary: `Contract signature of space "${outcome.space}" changed while db sign ran`,
     why: changedBack
-      ? 'Another process changed the marker and changed it back while db sign was writing it, so db sign did not sign the space.'
-      : `Another process, such as migrate, changed the marker from ${expected?.storageHash ?? 'no marker'} to ${found?.storageHash ?? 'no marker'} after db sign read it, so db sign did not sign the space.`,
+      ? 'Another process changed the contract signature and changed it back while db sign was writing it, so db sign did not sign the space.'
+      : `Another process, such as migrate, changed the contract signature from ${expected?.storageHash ?? 'no signature'} to ${found?.storageHash ?? 'no signature'} after db sign read it, so db sign did not sign the space.`,
     nextActions: [
       {
         kind: 'run-command',
@@ -330,7 +330,7 @@ function markerConflictDiagnostic(
       },
     ],
     meta: {
-      reason: changedBack ? 'markerChanged' : 'storageHash',
+      reason: changedBack ? 'signatureChanged' : 'storageHash',
       space: outcome.space,
       expectedStorageHash: expected?.storageHash ?? null,
       foundStorageHash: found?.storageHash ?? null,
@@ -346,8 +346,8 @@ function missingInvariantsDiagnostic(
   const missing = outcome.missingInvariants.map((id) => `"${id}"`).join(', ');
   const required =
     outcome.missingInvariants.length === 1
-      ? `the invariant ${missing}, which the database marker does not record`
-      : `the invariants ${missing}, which the database marker does not record`;
+      ? `the invariant ${missing}, which the database's contract signature does not record`
+      : `the invariants ${missing}, which the database's contract signature does not record`;
   const others = inputs.refusingSpaces.filter((space) => space !== outcome.space);
   const refusal = refusedForDatabaseCapabilities(outcome)
     ? databaseRefusedWhy('this space')
@@ -357,7 +357,7 @@ function missingInvariantsDiagnostic(
   return {
     code: 'MIGRATION.SIGN_INVARIANTS_MISSING',
     severity: 'error',
-    summary: `Space "${outcome.space}" requires invariants its marker does not record`,
+    summary: `Space "${outcome.space}" requires invariants its contract signature does not record`,
     why: `The head ref of space "${outcome.space}" requires ${required}. An invariant records that a migration ran, and \`db sign\` never runs migrations, so it did not sign this space.${refusal === undefined ? '' : ` ${refusal}`}`,
     nextActions:
       refusal === undefined
@@ -481,7 +481,7 @@ async function advanceExtensionRef(args: {
 }
 
 /**
- * Writes one signed space's ref, and the app space's contract snapshot, after the markers are written. Any failure is returned as its message, so one ref that cannot be written does not stop the others.
+ * Writes one signed space's ref, and the app space's contract snapshot, after the signatures are written. Any failure is returned as its message, so one ref that cannot be written does not stop the others.
  */
 async function advanceSignedSpaceRef(args: {
   readonly migrationsDir: string;
@@ -535,18 +535,18 @@ export function createDbSignCommand(
       description:
         'Verifies that your database schema satisfies the emitted contract and the\n' +
         'contract of every extension that ships one, and writes or updates the\n' +
-        'signature of each that does. A signature records that this database\n' +
-        'instance is aligned with a specific contract version.\n' +
+        'contract signature of each that does. A contract signature records that\n' +
+        'this database instance is aligned with a specific contract version.\n' +
         'Idempotent. After signing, the db ref of each signed space is advanced to\n' +
         'its contract; pass --no-advance-ref to sign without touching any ref,\n' +
         'which is what a CI or deployment pipeline usually wants.\n' +
-        'Exit codes: 0 = signed, 2 = the command could not run (unresolvable\n' +
+        'Exit codes: 0 = signed. 2 = the command could not run (unresolvable\n' +
         'contract reference, no emitted contract, unreachable database), or it\n' +
-        'signed the database but could not write every ref,\n' +
-        '4 = schema verification failed for a space,\n' +
-        'or its marker changed while db sign ran; its signature was not written.\n' +
-        'Also 4 when a space requires invariants its marker does not record;\n' +
-        'its signature is not written, and db migrate provides them.\n' +
+        'signed the database but could not write every ref.\n' +
+        '4 = schema verification failed for a space, or its contract signature\n' +
+        'changed while db sign ran; that space was not signed. Also 4 when a space\n' +
+        'requires invariants its contract signature does not record; it is not\n' +
+        'signed, and db migrate provides them.\n' +
         '--force signs a database whose change policy permits only migrations.\n' +
         'It overrides only that refusal: the schema is still verified against\n' +
         "every contract, and the database's recorded policies stay as they are.",
@@ -584,7 +584,7 @@ export function createDbSignCommand(
     },
     needs: { config: ormConfigSection },
     exitCodes: {
-      4: 'schema verification failed for a space, its marker changed while db sign ran, or it requires invariants its marker does not record; its signature was not written',
+      4: 'schema verification failed for a space, its signature changed while db sign ran, or it requires invariants its contract signature does not record; its signature was not written',
     },
     handler: async (args, ctx) => {
       const positionalContract = args.positionals.contract;
@@ -787,7 +787,7 @@ export function createDbSignCommand(
             case 'failed':
               return [verdictDiagnostic(outcome.space, outcome.schema)];
             case 'conflict':
-              return [markerConflictDiagnostic(outcome, rerun)];
+              return [signatureConflictDiagnostic(outcome, rerun)];
             case 'missing-invariants':
               return [
                 missingInvariantsDiagnostic(outcome, { migrate, refusingSpaces: refusing }),

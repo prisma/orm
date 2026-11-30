@@ -930,7 +930,7 @@
 (not exported) type IdentifierArgType<Name extends string = string, Ctx extends AttributeCtx = AttributeCtx> = FixedIdentifierArgType<Name, Ctx> | UnrestrictedIdentifierArgType<Ctx>
 (not exported) type MysqlContract = Contract<SqlStorage>
 (not exported) type MysqlObjectType = 'column' | 'foreignKey' | 'index' | 'table' | 'unique' | (string & {})
-(not exported) type MysqlTargetErrorCode = 'CONTRACT.ARGUMENT_INVALID' | 'CONTRACT.CONSTRAINT_INVALID' | 'CONTRACT.IDENTIFIER_INVALID' | 'CONTRACT.NAMESPACE_INVALID' | 'CONTRACT.TARGET_MISMATCH' | 'CONTRACT.TYPE_PARAMS_INVALID' | 'MIGRATION.CONTRACT_SPACE_VIOLATION' | 'MIGRATION.MARKER_LOCK_TIMEOUT' | 'MIGRATION.MYSQL_CONTROL_STACK_MISSING' | 'RUNTIME.AST_INVALID' | 'RUNTIME.AST_UNSUPPORTED' | 'RUNTIME.CHARACTER_SET_UNSUPPORTED' | 'RUNTIME.DECODE_FAILED' | 'RUNTIME.ENCODE_FAILED' | 'RUNTIME.SQL_MODE_UNSUPPORTED' | 'RUNTIME.TEMPORAL_UNAVAILABLE'
+(not exported) type MysqlTargetErrorCode = 'CONTRACT.ARGUMENT_INVALID' | 'CONTRACT.CONSTRAINT_INVALID' | 'CONTRACT.IDENTIFIER_INVALID' | 'CONTRACT.NAMESPACE_INVALID' | 'CONTRACT.TARGET_MISMATCH' | 'CONTRACT.TYPE_PARAMS_INVALID' | 'MIGRATION.CONTRACT_SPACE_VIOLATION' | 'MIGRATION.MYSQL_CONTROL_STACK_MISSING' | 'MIGRATION.SIGNATURE_LOCK_TIMEOUT' | 'RUNTIME.AST_INVALID' | 'RUNTIME.AST_UNSUPPORTED' | 'RUNTIME.CHARACTER_SET_UNSUPPORTED' | 'RUNTIME.DECODE_FAILED' | 'RUNTIME.ENCODE_FAILED' | 'RUNTIME.SQL_MODE_UNSUPPORTED' | 'RUNTIME.TEMPORAL_UNAVAILABLE'
 (not exported) type NamespaceMemberAst = CompositeTypeDeclarationAst | GenericBlockDeclarationAst | MixinDeclarationAst | ModelDeclarationAst
 (not exported) type NamespaceOfDeclaration<D extends EntityDeclaration> = D extends NamedTypeSymbol ? undefined : NamespaceSymbol
 (not exported) type Op = SqlMigrationPlanOperation<MysqlPlanTargetDetails>
@@ -1150,7 +1150,7 @@
 ./target/codecs: function mysqlNowExpression(current: CurrentValue, precision: number | undefined): string
 ./target/codecs: type MysqlCodecRegistry = CodecRegistry & MysqlCodecDescriptorRegistry
 ./target/contract-free: function buildControlTableBootstrapQueries(): readonly MysqlDdlNode[]
-./target/contract-free: function buildSignMarkerBootstrapQueries(): readonly MysqlDdlNode[]
+./target/contract-free: function buildSignBootstrapQueries(): readonly MysqlDdlNode[]
 ./target/contract-free: function createTable(options: { readonly table: string; readonly ifNotExists?: boolean; readonly columns: readonly DdlColumn[]; readonly constraints?: readonly DdlTableConstraint[]; }): MysqlCreateTable
 ./target/control-tables: const CONTROL_TABLE_NAMES: ReadonlySet<string>
 ./target/control-tables: const LEDGER_TABLE_NAME = "_prisma_ledger"
@@ -1226,10 +1226,6 @@
 ./target/descriptor-meta-runtime: const mysqlTargetDescriptorMetaRuntime: typeof mysqlTargetDescriptorMetaRuntimeBase & { readonly __codecTypes?: CodecTypes; }
 ./target/errors: function mysqlError(code: MysqlTargetErrorCode, message: string, options?: StructuredErrorOptions): StructuredError
 ./target/errors: function mysqlQueryNotYetSupported(what: string): StructuredError
-./target/marker-lock: const MARKER_LOCK_TIMEOUT_SECONDS = 60
-./target/marker-lock: function acquireMarkerLock(driver: SqlControlDriverInstance<string>, timeoutSeconds?: number): Promise<void>
-./target/marker-lock: function releaseMarkerLock(driver: SqlControlDriverInstance<string>): Promise<void>
-./target/marker-lock: function withMarkerLock<T>(driver: SqlControlDriverInstance<string>, work: () => Promise<T>, succeeded?: (result: T) => boolean): Promise<T>
 ./target/migration: abstract class Migration<Start extends Contract<SqlStorage> = Contract<SqlStorage>, End extends Contract<SqlStorage> = Contract<SqlStorage>> extends MysqlMigrationBase<'mysql', Start, End>
 ./target/migration: abstract class MysqlMigrationBase<TargetId extends string, Start extends Contract<SqlStorage> = Contract<SqlStorage>, End extends Contract<SqlStorage> = Contract<SqlStorage>> extends @prisma/orm-family-sql.Migration<MysqlPlanTargetDetails, TargetId, Start, End>
 ./target/migration: class AddColumnCall extends MysqlOpFactoryCallNode
@@ -1397,6 +1393,10 @@
 ./target/runtime: type MysqlIsolationLevel = (typeof mysqlIsolationLevels)[keyof typeof mysqlIsolationLevels]
 ./target/runtime: type MysqlRuntimeTargetDescriptor<TargetId extends string = 'mysql'> = SqlRuntimeTargetDescriptor<TargetId, MysqlRuntimeTargetInstance<TargetId>> & { readonly displayName: string; }
 ./target/runtime: type MysqlRuntimeTargetMeta<TargetId extends string> = Omit<MysqlRuntimeTargetDescriptor<TargetId>, 'codecs' | 'create'>
+./target/signature-lock: const SIGNATURE_LOCK_TIMEOUT_SECONDS = 60
+./target/signature-lock: function acquireSignatureLock(driver: SqlControlDriverInstance<string>, timeoutSeconds?: number): Promise<void>
+./target/signature-lock: function releaseSignatureLock(driver: SqlControlDriverInstance<string>): Promise<void>
+./target/signature-lock: function withSignatureLock<T>(driver: SqlControlDriverInstance<string>, work: () => Promise<T>, succeeded?: (result: T) => boolean): Promise<T>
 ./target/sql-utils: function escapeLiteral(value: string): string
 ./target/sql-utils: function quoteIdentifier(identifier: string): string
 ./target/sql-utils: function quoteLiteral(value: string): string
@@ -1578,7 +1578,6 @@
 ./target: class TypeScriptRenderableMysqlMigration<TargetId extends string = 'mysql'> extends MysqlMigrationBase<TargetId> implements MigrationPlanWithAuthoringSurface
 ./target: const CONTROL_TABLE_NAMES: ReadonlySet<string>
 ./target: const LEDGER_TABLE_NAME = "_prisma_ledger"
-./target: const MARKER_LOCK_TIMEOUT_SECONDS = 60
 ./target: const MARKER_TABLE_NAME = "_prisma_marker"
 ./target: const MYSQL_BIGINT_CODEC_ID: "mysql/bigint@1"
 ./target: const MYSQL_BIGINT_NUMBER_CODEC_ID: "mysql/bigintnumber@1"
@@ -1607,6 +1606,7 @@
 ./target: const MYSQL_TIME_STRING_CODEC_ID: "mysql/time-string@1"
 ./target: const MYSQL_TIME_TEMPORAL_CODEC_ID: "mysql/time-temporal@1"
 ./target: const MYSQL_WIDEST_DECIMAL: { readonly precision: 65; readonly scale: 30; }
+./target: const SIGNATURE_LOCK_TIMEOUT_SECONDS = 60
 ./target: const mysqlAggregateDescriptors: readonly [{ readonly operation: "count"; readonly input: { readonly kind: "any"; }; readonly output: { readonly kind: "codec"; readonly codecId: "mysql/bigintnumber@1"; }; readonly nullable: false; readonly emptyResultWire: "0"; }, { readonly operation: "countBigInt"; readonly input: { readonly kind: "any"; }; readonly output: { readonly kind: "codec"; readonly codecId: "mysql/bigint@1"; }; readonly nullable: false; readonly emptyResultWire: "0"; readonly lower: SqlAggregateLowering; }, ...({ readonly lower: SqlAggregateLowering; readonly operation: "avg"; readonly input: { readonly kind: "codec"; readonly codecId: "mysql/bigint@1" | "mysql/bigintnumber@1" | "mysql/int@1"; }; readonly output: { readonly kind: "codec"; readonly codecId: "mysql/double@1"; }; readonly nullable: true; } | { readonly lower: SqlAggregateLowering; readonly operation: "sumBigInt"; readonly input: { readonly kind: "codec"; readonly codecId: "mysql/bigint@1" | "mysql/bigintnumber@1" | "mysql/int@1"; }; readonly output: { readonly kind: "codec"; readonly codecId: "mysql/bigint@1"; }; readonly nullable: true; } | { readonly operation: "avg"; readonly input: { readonly kind: "codec"; readonly codecId: "mysql/double@1"; }; readonly output: { readonly kind: "codec"; readonly codecId: "mysql/double@1"; }; readonly nullable: true; } | { readonly operation: "max"; readonly input: { readonly kind: "codec"; readonly codecId: "mysql/date-string@1" | "mysql/date-temporal@1" | "mysql/datetime-string@1" | "mysql/datetime-temporal@1" | "mysql/datetime@1" | "mysql/time-string@1" | "mysql/time-temporal@1" | "mysql/timestamp-date@1" | "mysql/timestamp-string@1" | "mysql/timestamp-temporal@1"; }; readonly output: { readonly kind: "self"; }; readonly nullable: true; } | { readonly operation: "max"; readonly input: { readonly kind: "trait"; readonly trait: "numeric"; }; readonly output: { readonly kind: "self"; }; readonly nullable: true; } | { readonly operation: "max"; readonly input: { readonly kind: "trait"; readonly trait: "textual"; }; readonly output: { readonly kind: "self"; }; readonly nullable: true; } | { readonly operation: "min"; readonly input: { readonly kind: "codec"; readonly codecId: "mysql/date-string@1" | "mysql/date-temporal@1" | "mysql/datetime-string@1" | "mysql/datetime-temporal@1" | "mysql/datetime@1" | "mysql/time-string@1" | "mysql/time-temporal@1" | "mysql/timestamp-date@1" | "mysql/timestamp-string@1" | "mysql/timestamp-temporal@1"; }; readonly output: { readonly kind: "self"; }; readonly nullable: true; } | { readonly operation: "min"; readonly input: { readonly kind: "trait"; readonly trait: "numeric"; }; readonly output: { readonly kind: "self"; }; readonly nullable: true; } | { readonly operation: "min"; readonly input: { readonly kind: "trait"; readonly trait: "textual"; }; readonly output: { readonly kind: "self"; }; readonly nullable: true; } | { readonly operation: "sum"; readonly input: { readonly kind: "codec"; readonly codecId: "mysql/bigint@1" | "mysql/bigintnumber@1" | "mysql/int@1"; }; readonly output: { readonly kind: "codec"; readonly codecId: "mysql/bigintnumber@1"; }; readonly nullable: true; } | { readonly operation: "sum"; readonly input: { readonly kind: "codec"; readonly codecId: "mysql/decimal@1"; }; readonly output: { readonly kind: "codec"; readonly codecId: "mysql/decimal@1"; readonly typeParams: (input: CodecRef | undefined) => JsonValue | undefined; }; readonly nullable: true; } | { readonly operation: "sum"; readonly input: { readonly kind: "codec"; readonly codecId: "mysql/double@1"; }; readonly output: { readonly kind: "codec"; readonly codecId: "mysql/double@1"; }; readonly nullable: true; })[]]
 ./target: const mysqlBigint: SqlDataType<Readonly<Record<string, unknown>>>
 ./target: const mysqlBoolean: SqlDataType<Readonly<Record<string, unknown>>>
@@ -1650,11 +1650,11 @@
 ./target: export primaryKey from @prisma/orm-family-sql/relational-core/contract-free
 ./target: export sql from @prisma/orm-family-sql/contract/sql-expression
 ./target: export unique from @prisma/orm-family-sql/relational-core/contract-free
-./target: function acquireMarkerLock(driver: SqlControlDriverInstance<string>, timeoutSeconds?: number): Promise<void>
+./target: function acquireSignatureLock(driver: SqlControlDriverInstance<string>, timeoutSeconds?: number): Promise<void>
 ./target: function assembleMysqlCodecRegistry(target: CodecContributor, extensions: ReadonlyArray<CodecContributor>): MysqlCodecRegistry
 ./target: function buildControlTableBootstrapQueries(): readonly MysqlDdlNode[]
 ./target: function buildMysqlCodecDescriptorRegistry(descriptors: ReadonlyArray<unknown>): MysqlCodecDescriptorRegistry
-./target: function buildSignMarkerBootstrapQueries(): readonly MysqlDdlNode[]
+./target: function buildSignBootstrapQueries(): readonly MysqlDdlNode[]
 ./target: function createMysqlBuiltinCodecLookup(): MysqlCodecRegistry
 ./target: function createMysqlControlTargetDescriptor<TargetId extends string = 'mysql'>(options: MysqlControlTargetOptions<TargetId>): SqlControlTargetDescriptor<TargetId, MysqlPlanTargetDetails>
 ./target: function createMysqlMigrationPlanner<TargetId extends string>(lowerer: ExecuteRequestLowerer, target: MysqlMigrationTarget<TargetId>): MysqlMigrationPlanner<TargetId>
@@ -1691,11 +1691,11 @@
 ./target: function quoteLiteral(value: string): string
 ./target: function rawSql(op: Op): Op
 ./target: function readMysqlDefault(columnDefault: null | string, extra: string, columnType: string): MysqlReportedDefault | undefined
-./target: function releaseMarkerLock(driver: SqlControlDriverInstance<string>): Promise<void>
+./target: function releaseSignatureLock(driver: SqlControlDriverInstance<string>): Promise<void>
 ./target: function renderMysqlEnumType(values: readonly string[] | undefined): string
 ./target: function tokenizeMysqlSql(sql: string): MysqlSqlToken[]
 ./target: function validateMysqlIsolationLevel(value: unknown): MysqlIsolationLevel
-./target: function withMarkerLock<T>(driver: SqlControlDriverInstance<string>, work: () => Promise<T>, succeeded?: (result: T) => boolean): Promise<T>
+./target: function withSignatureLock<T>(driver: SqlControlDriverInstance<string>, work: () => Promise<T>, succeeded?: (result: T) => boolean): Promise<T>
 ./target: interface AnyMysqlCodecDescriptor extends AnyCodecDescriptor
 ./target: interface AnyMysqlCodecDescriptor, readonly required property descriptorKind: typeof MYSQL_CODEC_DESCRIPTOR_KIND
 ./target: interface AnyMysqlCodecDescriptor, required method projectJson(expression: ProjectionExpr, ref: CodecRef): ProjectionExpr

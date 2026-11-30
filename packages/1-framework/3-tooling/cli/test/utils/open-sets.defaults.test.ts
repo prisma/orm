@@ -78,7 +78,7 @@ describe('defaults over sets a later release may add to', () => {
     ],
     [
       { status: 'conflict', reason: '%future added value', space: 'app' } as const,
-      'db sign returned a marker conflict for the reason "%future added value".',
+      'db sign returned a signature conflict for the reason "%future added value".',
     ],
   ])('treats a db sign outcome its own release cannot return as a bug', (outcome, message) => {
     expect(() => knownDbSignSpaceOutcome(outcome)).toThrow(message);

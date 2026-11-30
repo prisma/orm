@@ -152,7 +152,7 @@ const retailStoreContract = new MongoContractSerializer().deserializeContract(
 function edges(migration: MigrationPlan): readonly AggregateMigrationEdgeRef[] {
   return [
     buildFabricatedMigrationEdge({
-      currentMarkerStorageHash: migration.origin?.storageHash,
+      currentSignatureStorageHash: migration.origin?.storageHash,
       destinationStorageHash: migration.destination.storageHash,
       operationCount: migration.operations.length,
     }),

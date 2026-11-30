@@ -163,7 +163,7 @@ export function toPlanContractInfo(c: Contract<SqlStorage>) {
 export function synthEdges(plan: MigrationPlan): readonly AggregateMigrationEdgeRef[] {
   return [
     buildFabricatedMigrationEdge({
-      currentMarkerStorageHash: plan.origin?.storageHash,
+      currentSignatureStorageHash: plan.origin?.storageHash,
       destinationStorageHash: plan.destination.storageHash,
       operationCount: plan.operations.length,
     }),

@@ -52,7 +52,7 @@ function setup(failure?: Error, middleware: readonly SqlMiddleware[] = []) {
     context: getTestContext(),
     adapter,
     driver,
-    verifyMarker: false,
+    verifyContractSignature: false,
     middleware,
   });
   return { runtime, connection, transaction };

@@ -30,7 +30,7 @@ Builds MySQL's control adapter ([`@internal/adapter-mysql`](../../1-mysql/2-adap
 - **Contract contributions** (`src/core/contract-contributions.ts`, `./adapter`): MySQL's aggregate overloads with MariaDB's capabilities, which MariaDB's `defineContract` adds to a contract written in TypeScript, as `prisma contract emit` adds them through the adapter's descriptor.
 - **Codec types**: `contract.d.ts` imports `CodecTypes` from `@internal/adapter-mariadb/codec-types`, which is MySQL's.
 
-The marker upsert binds its values twice instead of naming a row alias, which MariaDB does not accept, so it is MySQL's statement unchanged.
+The contract signature upsert binds its values twice instead of naming a row alias, which MariaDB does not accept, so it is MySQL's statement unchanged.
 
 ## Testing
 

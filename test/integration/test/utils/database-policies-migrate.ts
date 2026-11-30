@@ -11,8 +11,8 @@ import stripAnsi from 'strip-ansi';
 import { expect, it } from 'vitest';
 import type { WithPolicyProject } from './database-policies-enforcement';
 import {
-  appMarker,
   appRefsDir,
+  appSignature,
   errorOf,
   insertDuplicateUsers,
   ledgerLength,
@@ -45,7 +45,7 @@ export const DATA_LOSS_PERMITTED_RECORDED = {
   },
 };
 
-/** A database migrated to the base contract, whose marker records `dataLoss: data-loss-permitted`. */
+/** A database migrated to the base contract, whose signature records `dataLoss: data-loss-permitted`. */
 export async function recordedDataLossPermitted(project: PolicyProject): Promise<string> {
   const base = await planTo(project, 'base', 'initial');
   const migrated = await runMigrate(project.ctx);
@@ -71,7 +71,7 @@ async function pendingRefWithPolicies(project: PolicyProject) {
 
 interface MigrateJson {
   readonly migrationsApplied: number;
-  readonly markerHash: string;
+  readonly signatureHash: string;
   readonly summary: string;
   readonly databasePoliciesUpdated?: readonly unknown[];
 }
@@ -104,7 +104,7 @@ export function definePolicyMigrateJourneys(withProject: WithPolicyProject, time
           meta: { spaceId: 'app', refName: 'production', differences: [CHANGE_DIFFERENCE] },
         });
         expect({
-          storageHash: (await appMarker(project))?.storageHash,
+          storageHash: (await appSignature(project))?.storageHash,
           policies: await recordedPolicies(project),
           ledger: await ledgerLength(project),
         }).toEqual({ storageHash: base, policies: undefined, ledger: ledgerBefore });
@@ -177,7 +177,7 @@ export function definePolicyMigrateJourneys(withProject: WithPolicyProject, time
         });
         expect(await ledgerLength(project)).toBe(ledgerBefore);
         expect({
-          storageHash: (await appMarker(project))?.storageHash,
+          storageHash: (await appSignature(project))?.storageHash,
           policies: await recordedPolicies(project),
         }).toEqual({ storageHash: base, policies: DATA_LOSS_PERMITTED_RECORDED });
       });
@@ -202,14 +202,14 @@ export function definePolicyMigrateJourneys(withProject: WithPolicyProject, time
         const document = parseJsonOutput<MigrateJson>(applied);
         expect(document).toMatchObject({
           migrationsApplied: 1,
-          markerHash: next,
+          signatureHash: next,
           databasePoliciesUpdated: [CHANGE_DIFFERENCE],
         });
         expect(document.summary).toMatch(
           /^Applied 1 migration\(s\) \(\d+ operation\(s\)\) across 1 contract space\(s\); policies updated: change: migrate$/,
         );
         expect({
-          storageHash: (await appMarker(project))?.storageHash,
+          storageHash: (await appSignature(project))?.storageHash,
           policies: await recordedPolicies(project),
         }).toEqual({ storageHash: next, policies: MIGRATE_ONLY_RECORDED });
       });
@@ -269,15 +269,15 @@ export function definePolicyMigrateJourneys(withProject: WithPolicyProject, time
         const document = parseJsonOutput<MigrateJson>(applied);
         expect({
           migrationsApplied: document.migrationsApplied,
-          markerHash: document.markerHash,
+          signatureHash: document.signatureHash,
           databasePoliciesUpdated: document.databasePoliciesUpdated,
         }).toStrictEqual({
           migrationsApplied: 1,
-          markerHash: next,
+          signatureHash: next,
           databasePoliciesUpdated: undefined,
         });
         expect({
-          storageHash: (await appMarker(project))?.storageHash,
+          storageHash: (await appSignature(project))?.storageHash,
           policies: await recordedPolicies(project),
         }).toStrictEqual({ storageHash: next, policies: undefined });
       });

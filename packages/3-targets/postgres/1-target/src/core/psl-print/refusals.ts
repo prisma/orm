@@ -227,7 +227,7 @@ function derivedValueSetRefs(enumName: string | undefined) {
 
 /**
  * Refuses a field whose column the PSL source would not derive from it: PSL writes the field once,
- * and the PSL source derives the column's nullability, list marker, codec and type parameters from
+ * and the PSL source derives the column's nullability, list modifier, codec and type parameters from
  * what is written.
  */
 export function refuseFieldColumnMismatch(input: {

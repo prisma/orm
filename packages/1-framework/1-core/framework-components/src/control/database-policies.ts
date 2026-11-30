@@ -56,7 +56,7 @@ export const DATA_PROTECTION_KEYS = [
   'accessWidening',
 ] as const satisfies readonly (keyof DatabasePolicies['dataProtection'])[];
 
-/** The key of the application space's marker's `meta` that holds the database's policies, on a target that records them there. */
+/** The key of the application space's signature's `meta` that holds the database's policies, on a target that records them there. */
 export const DATABASE_POLICIES_META_KEY = 'policies';
 
 export const DEFAULT_DATABASE_POLICIES: DatabasePolicies = {
@@ -268,15 +268,15 @@ export function movedDatabasePoliciesWhy(
 }
 
 /**
- * `MIGRATION.MARKER_CAS_FAILURE` for a run whose checked policies moved before it changed anything:
- * the meta carries the policies checked and found, not the marker's hashes.
+ * `MIGRATION.CONCURRENT_CHANGE` for a run whose checked policies moved before it changed anything:
+ * the meta carries the policies checked and found, not the signature's hashes.
  */
 export function databasePoliciesMovedFailure(
   checked: DatabasePolicies,
   found: DatabasePolicies,
-): MigrationRunnerFailure & { readonly code: 'MIGRATION.MARKER_CAS_FAILURE' } {
+): MigrationRunnerFailure & { readonly code: 'MIGRATION.CONCURRENT_CHANGE' } {
   return migrationRunnerFailure(
-    'MIGRATION.MARKER_CAS_FAILURE',
+    'MIGRATION.CONCURRENT_CHANGE',
     "The database's policies changed during the run",
     {
       why: `${movedDatabasePoliciesWhy('this run', checked, found)} Run the command again to check them anew.`,

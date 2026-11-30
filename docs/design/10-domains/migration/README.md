@@ -65,7 +65,7 @@ The earlier "offline vs live" axis is replaced by a finer-grained safety axis: *
 
 ### `migrate` is forward-only
 
-`migrate --to <contract>` walks the migration graph from the marker's current contract to the target contract. It never reverses, never rewinds, never resets. Backward motion is **not a migration** — there is no such thing.
+`migrate --to <contract>` walks the migration graph from the contract signature's current contract to the target contract. It never reverses, never rewinds, never resets. Backward motion is **not a migration** — there is no such thing.
 
 Dev iteration on a tweaked migration uses `db update --to <hash>`, which is off-graph reconciliation (see below), not a graph walk.
 
@@ -77,7 +77,7 @@ We explicitly **reject the dev/deploy verb split** that other systems (notably P
 
 ### Off-graph reconciliation is not migration
 
-`db update` reconciles a live database to a target contract **without walking the migration graph**. It does not produce a migration and does not consult the marker's prior contract. On the project's default dev URL it implicitly advances the `db` ref — recording the contract hash the dev database has been brought to, which offline `migration plan` uses as its default origin (`--advance-ref <name>` overrides; `--db <non-default-url>` opts out; see [ADR 218](../../../architecture%20docs/adrs/ADR%20218%20-%20Refs%20with%20paired%20contract%20snapshots%20and%20universal%20graph-node%20invariant.md)). It is for databases whose migration history does not need to be kept: local, development, staging and preview databases, shared or not. A database that changes only through migrations, such as production, is moved with `migrate`. Neither kind is ever reset to fix a migration problem.
+`db update` reconciles a live database to a target contract **without walking the migration graph**. It does not produce a migration and does not consult the contract signature's prior contract. On the project's default dev URL it implicitly advances the `db` ref — recording the contract hash the dev database has been brought to, which offline `migration plan` uses as its default origin (`--advance-ref <name>` overrides; `--db <non-default-url>` opts out; see [ADR 218](../../../architecture%20docs/adrs/ADR%20218%20-%20Refs%20with%20paired%20contract%20snapshots%20and%20universal%20graph-node%20invariant.md)). It is for databases whose migration history does not need to be kept: local, development, staging and preview databases, shared or not. A database that changes only through migrations, such as production, is moved with `migrate`. Neither kind is ever reset to fix a migration problem.
 
 - `db update` → reconcile to current contract (the 90% case).
 - `db update --to <contract>` → reconcile to any contract we can name (see *Contract references* below).
@@ -153,7 +153,7 @@ Consequences:
 Two distinct entry points for bringing a database under contract control:
 
 - **`db init`** — bootstrap. The DB is empty (greenfield) or being adopted by *executing* an initial migration (brownfield-incremental). Lays down structure. Live, may mutate.
-- **`db sign`** — declare that an existing live database satisfies a contract. Verifies live schema satisfies the contract, then writes the contract hash into the marker and advances the `db` ref to it (`--advance-ref <name>` overrides; `--db` does not suppress it; `--no-advance-ref` skips it). **Refuses if it doesn't satisfy.** No structural changes. The adoption path when the DB already happens to match.
+- **`db sign`** — declare that an existing live database satisfies a contract. Verifies live schema satisfies the contract, then writes the contract hash into the contract signature and advances the `db` ref to it (`--advance-ref <name>` overrides; `--db` does not suppress it; `--no-advance-ref` skips it). **Refuses if it doesn't satisfy.** No structural changes. The adoption path when the DB already happens to match.
 
 `db sign` is a sibling of `db verify` (both verify the live DB against a contract), not a sibling of `migrate` (no structural mutation).
 
@@ -187,11 +187,11 @@ Grouped by sub-area so the relationships are visible. Some terms appear in more 
 ### Database state
 
 - **Database** — the live target instance, identified externally by a connection URL.
-- **Marker** — the database's self-record of which contract(s) it currently claims to satisfy. One row per **contract space**. Stores `storageHash`, `profileHash`, `invariants[]`, optional contract JSON. The framework's *guarantee record* about the database.
-- **Ledger** — append-only audit log of executed migrations (per-DB). User-owned; framework reads only the marker, never the ledger, for routing decisions.
+- **Contract signature** — the database's self-record of which contract(s) it currently claims to satisfy. One row per **contract space**. Stores `storageHash`, `profileHash`, `invariants[]`, optional contract JSON. The framework's *guarantee record* about the database.
+- **Ledger** — append-only audit log of executed migrations (per-DB). User-owned; framework reads only the signature, never the ledger, for routing decisions.
 - **Schema** — the structural definition of a live database, as observed by introspection. **Always refers to the live database**, never to a contract or an authored artifact. The contract *declares* what the schema must look like; the schema *is* what the database actually has.
 - **Postgres schema** — the Postgres-specific namespace concept (tables grouped under a name like `public`). Always qualified as "Postgres schema" to disambiguate from the general "schema" sense above.
-- **Drift** — divergence between contract and database. Taxonomy includes marker-level (missing / corrupt / stale / hash-mismatch), schema-level (manual DDL / partial execution / concurrent execution), graph-level (orphan database / no path / path breakage / cycle), capability (missing / downgrade / profile mismatch), transactional, cache / replica freshness, canonicalization.
+- **Drift** — divergence between contract and database. Taxonomy includes drift in the contract signature (missing / corrupt / stale / hash-mismatch), schema-level (manual DDL / partial execution / concurrent execution), graph-level (orphan database / no path / path breakage / cycle), capability (missing / downgrade / profile mismatch), transactional, cache / replica freshness, canonicalization.
 
 ### Operations and migrations
 
@@ -214,7 +214,7 @@ Grouped by sub-area so the relationships are visible. Some terms appear in more 
 ### Graph and routing
 
 - **Migration graph** — the directed graph (possibly cyclic) of **contracts** connected by **migrations** (the edges). Reconstructed from the on-disk migration packages.
-- **Database state** (or just **state**) — the literal condition of a database at a point in time: its schema, data, marker, ledger — everything. **Not a graph node.** A database has a state; the migration graph has contracts. The marker records *which contract* a database's state currently claims to satisfy. (CS sense of "state": the condition of a system at a point.)
+- **Database state** (or just **state**) — the literal condition of a database at a point in time: its schema, data, contract signature, ledger — everything. **Not a graph node.** A database has a state; the migration graph has contracts. The signature records *which contract* a database's state currently claims to satisfy. (CS sense of "state": the condition of a system at a point.)
 - **`∅`** — the **empty database state**: introspection returns no objects. Conventional starting point for baseline migrations (where the manifest's `from` is `null`, per [ADR 199](../../../architecture%20docs/adrs/ADR%20199%20-%20Storage-only%20migration%20identity.md)). One specific state; not a "permissive contract".
 - **Null contract** — a hypothetical contract with no requirements; satisfied by any database state in non-strict mode. **Distinct from `∅`** (which is one specific database state). Mostly theoretical; named here to keep it from being conflated with `∅`.
 - **Path** — an ordered sequence of migrations connecting two contracts.
@@ -223,7 +223,7 @@ Grouped by sub-area so the relationships are visible. Some terms appear in more 
 - **Invariant id** (`invariantId`) — opt-in routing key on a data transform. When set, the transform is *routing-visible*: refs may require that id.
 - **Provided invariants** (`providedInvariants`) — the set of `invariantId`s a migration declares. Part of the migration's identity.
 - **Required invariants** — the set of invariant ids a ref declares it requires.
-- **Effective required** — `ref.invariants − marker.invariants`. The invariants still pending against the database for that ref.
+- **Effective required** — `ref.invariants − signature.invariants`. The invariants still pending against the database for that ref.
 - **Find-path outcome** — discriminated result of routing: `ok` (path covers required) / `unreachable` (no structural path) / `unsatisfiable` (structurally reachable, but no path covers required invariants).
 
 ### Contract spaces
@@ -240,20 +240,20 @@ Grouped by sub-area so the relationships are visible. Some terms appear in more 
 - **Authoring** — the act and surfaces (PSL, TypeScript) used to define a contract or a migration.
 - **Emitter** — produces emitted artifacts (`contract.json` + `contract.d.ts`) from a contract source.
 - **Planner** — diffs two contracts and produces an `OpFactoryCall[]` IR, which renders to operations and to `migration.ts`.
-- **Runner** — executes a migration's operations against a live database, with three-phase loop, lock, marker advance, ledger write.
+- **Runner** — executes a migration's operations against a live database, with three-phase loop, lock, contract signature advance, ledger write.
 - **Verifier** — compares contract (or aggregated spaces) against the live database; reports structured drift kinds.
 - **Adapter** — target-family-specific lowering of operations into a wire form.
 - **Driver** — target-specific transport (the connection-bound thing that actually talks to the database).
 - **PPg** / **Prisma Postgres** — contract-aware Postgres service that hosts a contract ledger.
 - **Advisory lock** — per-DB lock that prevents concurrent applies (Postgres).
-- **CAS** — compare-and-swap, used as concurrency control for Mongo marker writes.
+- **CAS** — compare-and-swap, used as concurrency control for Mongo signature writes.
 
 ### Adoption / lifecycle
 
 - **Adoption** — bringing an existing database under contract control. Three paths: **greenfield**, **brownfield-conservative**, **brownfield-incremental**.
 - **Introspection** — read-only schema discovery of a live database.
 - **Initialization** — `db init`. Bootstraps an empty database (greenfield) or applies initial migrations to an existing one. Lays down structure.
-- **Signing** — `db sign`. Verifies a live DB satisfies a contract, then writes the contract hash into the marker and advances the `db` ref to it (`--advance-ref <name>` overrides; `--db` does not suppress it; `--no-advance-ref` skips it). The adoption path for an already-matching database. No structural changes.
+- **Signing** — `db sign`. Verifies a live DB satisfies a contract, then writes the contract hash into the contract signature and advances the `db` ref to it (`--advance-ref <name>` overrides; `--db` does not suppress it; `--no-advance-ref` skips it). The adoption path for an already-matching database. No structural changes.
 - **Reconciliation** — `db update`. Live-introspect, diff against a target contract, execute the difference. Off-graph; for databases whose migration history does not need to be kept.
 - **Squash** — collapsing a range of migrations into a single equivalent migration.
 - **Promotion** — moving a ref forward (typically: advancing `production` to match a freshly-merged change).
@@ -275,31 +275,31 @@ Grouped by intent.
 
 ### Mutating a live database
 
-- **`migrate --to <contract>`** — *the* migration verb. Walks the graph from the marker's current contract to the target. Forward-only. Same verb everywhere (dev, staging, production); only the DB URL changes.
+- **`migrate --to <contract>`** — *the* migration verb. Walks the graph from the contract signature's current contract to the target. Forward-only. Same verb everywhere (dev, staging, production); only the DB URL changes.
 - **`db init`** — bootstrap an empty database, or adopt an existing one by executing initial migrations from `∅`. Lays down structure. Live, may mutate.
 - **`db update`** — off-graph reconciliation. `db update` reconciles to the current contract; `db update --to <hash>` reconciles to any contract we can name on disk. For databases whose migration history does not need to be kept. Does not produce a migration and does not consult the graph; on the default dev URL it implicitly advances the `db` ref (`--advance-ref <name>` overrides, `--db <non-default-url>` opts out — see [ADR 218](../../../architecture%20docs/adrs/ADR%20218%20-%20Refs%20with%20paired%20contract%20snapshots%20and%20universal%20graph-node%20invariant.md)).
-- **`db sign [<contract>]`** *(explicit form: `db sign --contract <contract>`)* — verify the live DB satisfies a contract, then write the contract hash into the marker and advance the `db` ref to the signed hash (`--advance-ref <name>` overrides; unlike `db init` / `db update`, `--db` does not suppress it; `--no-advance-ref` skips it). **Refuses if it doesn't satisfy.** No structural mutation. The adoption path for an already-matching DB. Without an argument, defaults to the current `contract.json`. The argument names *the thing being signed* — distinct from `--to` (movement) used by `migrate` and `db update`.
+- **`db sign [<contract>]`** *(explicit form: `db sign --contract <contract>`)* — verify the live DB satisfies a contract, then write the contract hash into the signature and advance the `db` ref to the signed hash (`--advance-ref <name>` overrides; unlike `db init` / `db update`, `--db` does not suppress it; `--no-advance-ref` skips it). **Refuses if it doesn't satisfy.** No structural mutation. The adoption path for an already-matching DB. Without an argument, defaults to the current `contract.json`. The argument names *the thing being signed* — distinct from `--to` (movement) used by `migrate` and `db update`.
 
 ### Verification
 
 Two verbs along two axes — *what's being verified* (live DB / migration artifact) and *whether the verb touches the database*. Each verb has a distinct name because each answers a structurally different question; reusing `verify` for both would force users to read the qualifier every time.
 
-- **`db verify`** — *"does the live DB currently satisfy its contract?"* Compares marker + live schema against the contract; reports drift kinds. Live, read-only.
+- **`db verify`** — *"does the live DB currently satisfy its contract?"* Compares contract signature + live schema against the contract; reports drift kinds. Live, read-only.
 - **`migration check [<m>]`** — *"are these migration artifacts internally consistent?"* With a migration argument: recomputes that migration's hashes, validates its `ops.json`/manifest match, confirms its on-disk shape is complete. With no argument: a holistic check over the whole graph — every migration self-consistent; every edge's recorded `from` and `to` hashes line up with neighbouring contracts; no orphan nodes; no dangling refs. Offline, read-only. A hash-level artifact check: whether applying a migration physically produces the recorded schema is enforced at apply time, not here.
 
 There is deliberately no core sandbox-execution verb. An earlier draft proposed `migration preflight <m>` — executing a migration against a shadow database to preview its behaviour — and it was rejected as a core verb: diffing is fully offline against on-disk contract snapshots, and the CLI never provisions a shadow database. Preflight is instead a hook a database extension may provide (Prisma Postgres will), and the CLI exposes it only when one is configured. The core's behavioural guarantee lives at apply time, where the runner enforces each operation's pre/post invariants and the destination hash.
 
 ### Reading — live (touches the DB)
 
-- **`db verify`** — *"does the live DB satisfy the contract?"* Compares marker + introspection against the contract; reports drift kinds.
-- **`migration status [--to <contract>] [--from <contract>]`** — *"what needs to happen to reach the target contract?"* (equivalently: *"what will `migrate --to <contract>` do?"*). Reads the marker, computes the path, lists migrations + ops + ref changes. With `--from <contract>`, becomes offline (answer the question without touching the DB) — used by PR review / CI that doesn't have DB access. **The load-bearing CI/CD question.**
+- **`db verify`** — *"does the live DB satisfy the contract?"* Compares contract signature + introspection against the contract; reports drift kinds.
+- **`migration status [--to <contract>] [--from <contract>]`** — *"what needs to happen to reach the target contract?"* (equivalently: *"what will `migrate --to <contract>` do?"*). Reads the signature, computes the path, lists migrations + ops + ref changes. With `--from <contract>`, becomes offline (answer the question without touching the DB) — used by PR review / CI that doesn't have DB access. **The load-bearing CI/CD question.**
 - **`migration log`** — *"what did this DB execute, and when?"* Reads the ledger. Audit history of executed migrations.
 - **`db schema`** — print the live schema (tree or JSON).
 
 ### Reading — offline (filesystem only)
 
 - **`migration list`** — flat enumeration of migrations on disk, topologically ordered. Cheap, scriptable.
-- **`migration graph`** — relational view of the graph (ASCII tree with branch points and ref markers, or DOT, or JSON). Human-readable companion to `list`.
+- **`migration graph`** — relational view of the graph (ASCII tree with branch points and ref contract signatures, or DOT, or JSON). Human-readable companion to `list`.
 - **`migration show <dir-name>`** — details of a single migration: ops, checks, invariants, bookend hashes.
 - **`contract show <contract>`** — pretty-print a contract.
 - **`contract diff <contract> <contract>`** — structural diff between two contracts.
@@ -323,9 +323,9 @@ Used both for runner telemetry and for understanding which transitions a workflo
 - **ContractEmitted** — contract source authored → artifacts produced.
 - **MigrationPlanned** — a new migration package was scaffolded from a contract diff.
 - **MigrationEmitted** — `migration.ts` was run; `ops.json` + `migration.json` were (re)written.
-- **MigrationExecuted** — runner executed a migration's ops; marker advanced.
-- **MarkerAdvanced** — marker write succeeded for a contract space.
-- **InvariantSatisfied** — a data transform's postcondition passed and its `invariantId` was unioned into the marker's invariants set.
+- **MigrationExecuted** — runner executed a migration's ops; contract signature advanced.
+- **ContractSignatureAdvanced** — signature write succeeded for a contract space.
+- **InvariantSatisfied** — a data transform's postcondition passed and its `invariantId` was unioned into the signature's invariants set.
 - **RefMoved** — the contract a ref points at changed on disk.
 - **DriftDetected** — verifier or runtime found a mismatch.
 
@@ -337,19 +337,19 @@ Phrased as questions the agent (or developer / db admin) needs to be able to ask
 
 ### About the database
 
-- *Where is this database right now?* — what is its marker per space (`storageHash`, `profileHash`, `invariants`)?
+- *Where is this database right now?* — what is its contract signature per space (`storageHash`, `profileHash`, `invariants`)?
 - *Does the live schema match the contract?* — verifier outcome.
-- *Does the marker match the contract?* — hash equality check.
-- *Is the app bundle signed against the same contract as this database?* — equality of the app's expected `storageHash` and the marker's.
+- *Does the signature match the contract?* — hash equality check.
+- *Is the app bundle signed against the same contract as this database?* — equality of the app's expected `storageHash` and the signature's.
 
 ### About the graph and refs
 
 - *What is `<ref>` pointing at, and what invariants does it require?*
 - *What path connects contract A to contract B?* — including invariant coverage.
-- *What will run when I migrate to `<ref>`?* — the *load-bearing CI/CD question*; effectively *"resolve path from marker to ref, list ops and ref changes"*.
+- *What will run when I migrate to `<ref>`?* — the *load-bearing CI/CD question*; effectively *"resolve path from contract signature to ref, list ops and ref changes"*.
 - *What migrations are pending against this database for `<ref>`?*
 - *What are the branch tips of the graph?* — reachable leaves from a given contract.
-- *Is the graph internally consistent?* — every package's migration hash recomputes; every ref points at a known contract; no orphan dirs; no marker rows for unloaded spaces.
+- *Is the graph internally consistent?* — every package's migration hash recomputes; every ref points at a known contract; no orphan dirs; no signature rows for unloaded spaces.
 
 ### About a specific migration
 
@@ -375,7 +375,7 @@ The choices below are the load-bearing ones — the ones that, if reversed, woul
 - **`migration compile`** for `migration.ts` → `ops.json`. The TS → JSON build step.
 - **No `db reset`.** Dev iteration uses `db update --to <hash>`. Off-graph reconciliation parameterized by target.
 - **No "baseline" noun.** A `∅ → H` migration is just a regular migration.
-- **`db init` vs `db sign`.** Distinct: init lays down structure (live, mutates); sign verifies + writes marker (no structural mutation, refuses if DB doesn't already satisfy the contract).
+- **`db init` vs `db sign`.** Distinct: init lays down structure (live, mutates); sign verifies + writes contract signature (no structural mutation, refuses if DB doesn't already satisfy the contract).
 - **"Freeze"** rejected. `migration plan` is the verb for the freeze-and-promise act.
 - **Dev/deploy split** rejected. The safety semantics belong to the DB URL, not the verb.
 - **Contract references and migration references.** Two parallel grammars sharing forms but resolving in different namespaces. `<contract>` resolves to a contract storage hash (accepts: hash or hash prefix, ref name, migration directory name → to-contract, `<dir>^` → from-contract, and the reserved references `@contract`, `@db` and `@empty` where the command allows them; see the [contract-reference grammar](../../../architecture%20docs/subsystems/7.%20Migration%20System.md#contract-reference-grammar)). `<migration>` resolves to a migration (accepts: migration hash or directory name). The command's argument type determines which grammar applies — same hash-shaped input resolves in different namespaces depending on whether the command expects a `<contract>` or a `<migration>`. **In CLI argument syntax the placeholder is `<contract>` or `<migration>`** — no umbrella shorthand. A **ref** is a specific kind of contract reference (named, persisted, file-backed); the umbrella is **contract reference**.
@@ -384,7 +384,7 @@ The choices below are the load-bearing ones — the ones that, if reversed, woul
 - **`ref set <name> <contract>`** is the direct-ref-write verb. `move` was rejected because refs are stored values, not entities that traverse the graph — the spatial-movement vocabulary is reserved for `migrate`.
 - **`head` ref dropped.** Refs are exclusively environment-named (`production`, `staging`, ...). The emitted `contract.json` already plays the role of "what the repo is working toward"; a `head` ref would have been redundant.
 - **Two verification verbs, two distinct names.** Calling them both `verify` would force users to read the qualifier every time; "what kind of verification?" is the wrong question to make the user resolve at the call site.
-  - **`db verify`** — live DB satisfies its contract (marker + introspection vs. the contract). Live, read-only.
+  - **`db verify`** — live DB satisfies its contract (signature + introspection vs. the contract). Live, read-only.
   - **`migration check [<m>]`** — artifact / graph integrity. With `<m>`: that migration's hashes recompute and its on-disk artifacts are complete. Without: graph-wide consistency (every migration self-consistent; every edge's `from` and `to` line up with neighbouring contracts; no orphan nodes; no dangling refs). Offline, read-only. Verb borrowed from `cargo check` and Atlas's "pre-migration checks" — naturally scopes from a single artifact to a holistic sweep.
 - **`migration preflight` rejected as a core verb.** An earlier draft included a third verification verb: sandbox execution of a migration against a shadow database. Rejected from the core — diffing is fully offline against on-disk contract snapshots, and the CLI never provisions a shadow database. Preflight is a database-extension hook instead. Core behavioural enforcement happens during the real apply (pre/post invariants, destination-hash check).
 - **`db init` and `prisma orm init` both kept.** The namespace disambiguates: `prisma orm init` is project scaffolding; `prisma db init` lays down DB structure. No rename needed.
@@ -415,12 +415,12 @@ The choices below are the load-bearing ones — the ones that, if reversed, woul
 - **Safety axis is "what does this mutate?", not "offline or live?"** Four classes: mutating-live, read-only-live, mutating-offline, read-only-offline. Namespace (`migrate` / `db` / `migration` / `contract` / `ref`) is by *subject*, not by safety. The verb is responsible for being self-evidently classified.
 - **Cluster 1 — `schema` is the live database's structural definition.** Always. Never an authored artifact, never a contract, never anything else. Exception: "Postgres schema" (always qualified) for the namespace concept inside Postgres.
 - **Cluster 2 — "Migration" is the canonical noun.** "Migration package" survives only in architectural prose where filesystem shape matters. "Migration artifact" is retired. "Migration edge" appears only when speaking about the migration graph specifically; never as bare "edge".
-- **Cluster 3 — `Marker` and `Ledger` are both first-class and both distinct.** Marker = where you are (mutable, one row, framework-trusted). Ledger = how you got here (append-only, framework reads only for `migration log`).
+- **Cluster 3 — `Signature` and `Ledger` are both first-class and both distinct.** Signature = where you are (mutable, one row, framework-trusted). Ledger = how you got here (append-only, framework reads only for `migration log`).
 - **Cluster 4 — Hash discipline.** Unqualified "hash" in user-facing prose = storage hash. "Migration hash" always qualified; rarely user-facing (the directory name is the normal handle). Profile hash is not user-facing and is a candidate for retirement.
 - **Cluster 5 — `execute` / "executed".** Migrations are *executed* (they are programs). The past participle "executed" appears in `migration log` output and prose. `apply` / "applied" is retired from the user-facing surface; internal helpers (`apply-aggregate`, `db-apply-aggregate`, the `MigrationApplied` event) get renamed opportunistically when touched.
 - **Cluster 6 — `plan`.** Two senses (migration plan, query plan) survive in their respective domains. Qualify only when crossing domains.
 - **Cluster 7 — `operation` → `op` for migrations.** Migration operations are **ops** (idiomatic short form; matches `ops.json`). "Operation" without qualification is reserved for runtime / query / registry contexts. "Op" gives migration operations a distinct visual identity and lets the longer word stand for the other senses without ambiguity.
-- **Cluster 8 — `state` reframed.** "State" is not a graph node. Graph nodes are **contracts** (identified by storage hash). "State" is reserved for the CS sense: the literal condition of a database at a point in time (schema + data + marker + ledger). The migration graph is a graph of contracts; a database has a state.
+- **Cluster 8 — `state` reframed.** "State" is not a graph node. Graph nodes are **contracts** (identified by storage hash). "State" is reserved for the CS sense: the literal condition of a database at a point in time (schema + data + signature + ledger). The migration graph is a graph of contracts; a database has a state.
   - Replace "current state" → "current contract", "target state" → "target contract", "graph node" → "contract".
   - For migration-package lifecycle conditions (in-progress, partially-executed, etc.), use **status**, **phase**, or **progress** — never "state".
   - **`∅`** is the empty database state (introspection returns no objects). One specific state, not a contract. Conventional starting point for baseline migrations.

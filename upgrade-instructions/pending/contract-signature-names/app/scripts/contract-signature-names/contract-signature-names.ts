@@ -1,0 +1,489 @@
+#!/usr/bin/env node
+/**
+ * Renames what Prisma called the contract "marker" to its new name, the contract signature, in a project's code, scripts and CI files.
+ *
+ * Usage: node contract-signature-names.ts [project-root]
+ *
+ * The project root defaults to the working directory. The script walks it, skipping `node_modules`, `dist`, `build` and directories whose name starts with a dot other than the CI folders `.github`, `.circleci`, `.gitlab` and `.buildkite`, and changes:
+ *
+ * - the flag `--marker-only` of `db verify` to `--signature-only`, wherever it is written as a whole word;
+ * - each of the nine renamed error codes, wherever it is written, and the published path `@prisma/orm-target-mysql/target/marker-lock`;
+ * - in code, the values `'orphanMarker'`, `'markerChanged'` and `'marker-verification'`, written as strings, which only Prisma's errors and logs carry;
+ * - in a code file that imports a renamed name from an `@prisma/orm-*` package, that import and the file's uses of it; a name the file re-exports keeps the name the file exports;
+ * - in a code file that imports from an `@prisma/orm-*` package, a renamed member of a published interface where the file reads it (`.readMarker`), writes it as a key (`{ verifyMarker: false }`) or declares it in a class or interface (`readMarker(…) {`);
+ * - in a code file that runs `db verify`, `db init`, `db update` or `db migrate` with `--json`, the fields it reads from that output, `marker` and `markerHash`, as properties, as keys of an object, and in destructuring, where the project's own name is kept (`{ signature: marker }`); and the mode `'marker-only'`.
+ *
+ * A name of the project's own, declared, exported or passed as a parameter, is never renamed, nor a name inside a longer one. It prints each file it changed, and a second run changes nothing.
+ */
+import { readdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
+import { join, relative, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+
+/** Each renamed error code; two old codes for one condition share their new one. `CONTRACT.MARKER_REQUIRED` and `CONFIG.FAMILY_READ_MARKER_REQUIRED` are gone, with no replacement. */
+export const CODES: Readonly<Record<string, string>> = {
+  'CONTRACT.MARKER_MISMATCH': 'CONTRACT.SIGNATURE_MISMATCH',
+  'CONTRACT.MARKER_MISSING': 'CONTRACT.SIGNATURE_MISSING',
+  'CONTRACT.MARKER_READ_FAILED': 'CONTRACT.SIGNATURE_READ_FAILED',
+  'CONTRACT.MARKER_ROW_CORRUPT': 'CONTRACT.SIGNATURE_ROW_CORRUPT',
+  'MIGRATION.MARKER_CAS_FAILURE': 'MIGRATION.CONCURRENT_CHANGE',
+  'MIGRATION.MARKER_LOCK_TIMEOUT': 'MIGRATION.SIGNATURE_LOCK_TIMEOUT',
+  'MIGRATION.MARKER_MISMATCH': 'MIGRATION.SIGNATURE_NOT_IN_GRAPH',
+  'MIGRATION.MARKER_NOT_IN_HISTORY': 'MIGRATION.SIGNATURE_NOT_IN_GRAPH',
+  'MIGRATION.MARKER_ORIGIN_MISMATCH': 'MIGRATION.SIGNATURE_ORIGIN_MISMATCH',
+};
+
+/** String values only Prisma's errors and logs carry: a violation's `kind`, a failure's `reason`, and the scope of the client's warnings. */
+export const VALUES: Readonly<Record<string, string>> = {
+  orphanMarker: 'orphanSignature',
+  markerChanged: 'signatureChanged',
+  'marker-verification': 'contract-signature-verification',
+};
+
+/** Each published path that was renamed. */
+export const PATHS: Readonly<Record<string, string>> = {
+  '@prisma/orm-target-mysql/target/marker-lock': '@prisma/orm-target-mysql/target/signature-lock',
+};
+
+/** Each name an `@prisma/orm-*` package exports that was renamed: renamed where a file imports it. */
+export const EXPORTS: Readonly<Record<string, string>> = {
+  acquireMarkerLock: 'acquireSignatureLock',
+  buildSignMarkerBootstrapQueries: 'buildSignBootstrapQueries',
+  contractHashAtMarker: 'contractHashAtSignature',
+  ContractMarkerRecord: 'ContractSignatureRecord',
+  ContractMarkerRecordLike: 'ContractSignatureRecordLike',
+  ContractMarkerRow: 'ContractSignatureRow',
+  errorHashMismatch: 'errorSignatureMismatch',
+  errorMarkerMissing: 'errorSignatureMissing',
+  errorMarkerReadFailed: 'errorSignatureReadFailed',
+  errorMarkerRowCorrupt: 'errorSignatureRowCorrupt',
+  MARKER_LOCK_TIMEOUT_SECONDS: 'SIGNATURE_LOCK_TIMEOUT_SECONDS',
+  MarkerCheckResult: 'ContractSignatureCheckResult',
+  MarkerCheckSection: 'ContractSignatureCheckSection',
+  MarkerDestination: 'ContractSignatureDestination',
+  MarkerHashes: 'ContractSignatureHashes',
+  MarkerInsert: 'ContractSignatureInsert',
+  MarkerOperations: 'ContractSignatureOperations',
+  MarkerReader: 'ContractSignatureReader',
+  MarkerReadResult: 'ContractSignatureReadResult',
+  markerSwapFailure: 'signatureSwapFailure',
+  MarkerSwapFailure: 'ContractSignatureSwapFailure',
+  parseContractMarkerRow: 'parseContractSignatureRow',
+  parseMarkerRowSafely: 'parseSignatureRowSafely',
+  releaseMarkerLock: 'releaseSignatureLock',
+  rethrowMarkerReadError: 'rethrowSignatureReadError',
+  sameMarkerHashes: 'sameContractSignatureHashes',
+  SpaceMarkerConflict: 'SpaceSignConflict',
+  SpaceMarkerHashConflict: 'SpaceSignatureHashConflict',
+  SpaceMarkerRecord: 'SpaceSignatureRecord',
+  SpaceSignature: 'SpaceSignOutcome',
+  VERIFY_CODE_HASH_MISMATCH: 'VERIFY_CODE_SIGNATURE_MISMATCH',
+  VERIFY_CODE_MARKER_MISSING: 'VERIFY_CODE_SIGNATURE_MISSING',
+  VerifyMarkerOption: 'VerifyContractSignatureOption',
+  withMarkerLock: 'withSignatureLock',
+  withMarkerReadErrorHandling: 'withSignatureReadErrorHandling',
+};
+
+/** Each member of a published interface or options object that was renamed: a method, a property or a client option. */
+export const MEMBERS: Readonly<Record<string, string>> = {
+  bootstrapSignMarkerQueries: 'bootstrapSignQueries',
+  currentMarker: 'currentSignature',
+  currentMarkerHash: 'currentSignatureHash',
+  currentMarkerInvariants: 'currentSignatureInvariants',
+  currentMarkerStorageHash: 'currentSignatureStorageHash',
+  databaseMarkerHashBySpace: 'databaseSignatureHashBySpace',
+  holdMarkerLock: 'holdSignatureLock',
+  initMarker: 'initSignature',
+  insertMarker: 'insertSignature',
+  lockMarker: 'lockSignature',
+  markerCheck: 'signatureCheck',
+  markerDrift: 'signatureDrift',
+  markerHash: 'signatureHash',
+  markerInvariants: 'signatureInvariants',
+  markerLocation: 'signatureLocation',
+  markerOps: 'signatureOps',
+  markerReader: 'signatureReader',
+  markerRowsBySpace: 'signatureRowsBySpace',
+  markersBySpaceId: 'signaturesBySpaceId',
+  orphanMarkers: 'orphanSignatures',
+  readAllMarkers: 'readAllSignatures',
+  readMarker: 'readSignature',
+  readMarkerDiscriminated: 'readSignatureDiscriminated',
+  skipMarker: 'skipSignature',
+  updateMarker: 'updateSignature',
+  verifyMarker: 'verifyContractSignature',
+};
+
+/** The fields of `--json` output that were renamed. */
+export const JSON_FIELDS: Readonly<Record<string, string>> = {
+  marker: 'signature',
+  markerHash: 'signatureHash',
+};
+
+const escapeRegExp = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const alternation = (names: readonly string[]): string =>
+  [...names]
+    .sort((a, b) => b.length - a.length)
+    .map(escapeRegExp)
+    .join('|');
+const IDENTIFIER = '[A-Za-z_$][\\w$]*';
+
+const CODE = new RegExp(`(?<![\\w.])(?:${alternation(Object.keys(CODES))})(?![\\w])`, 'g');
+const QUOTED_VALUE = new RegExp(`(['"\`])(${alternation(Object.keys(VALUES))})\\1`, 'g');
+const PATH = new RegExp(`${alternation(Object.keys(PATHS))}(?![\\w/-])`, 'g');
+const FLAG = /(?<![\w-])--marker-only(?![\w-])/g;
+const PRISMA_MODULE = /^@prisma\/orm-[a-z0-9-]+(?:\/[\w./-]*)?$/;
+const IMPORTS_PRISMA =
+  /(?:\bfrom\s*|\bimport\s*\(\s*|\brequire\s*\(\s*)['"`]@prisma\/orm-[a-z0-9-]+/;
+const RUNS_JSON =
+  /(?:\bdb\s+(?:verify|init|update|migrate)\b|['"`]db['"`]\s*,\s*['"`](?:verify|init|update|migrate)['"`])[\s\S]*--json|--json[\s\S]*(?:\bdb\s+(?:verify|init|update|migrate)\b|['"`]db['"`]\s*,\s*['"`](?:verify|init|update|migrate)['"`])/;
+
+interface Edit {
+  readonly at: number;
+  readonly length: number;
+  readonly text: string;
+}
+
+function applyEdits(source: string, edits: readonly Edit[]): string {
+  const sorted = [...edits].sort((a, b) => b.at - a.at);
+  let text = source;
+  let limit = Number.POSITIVE_INFINITY;
+  for (const edit of sorted) {
+    if (edit.at + edit.length > limit) continue;
+    text = `${text.slice(0, edit.at)}${edit.text}${text.slice(edit.at + edit.length)}`;
+    limit = edit.at;
+  }
+  return text;
+}
+
+/** The source with each comment and the inside of each string replaced by spaces, so positions stay the same and only code is searched. */
+function codeOnly(source: string): string {
+  const out = source.split('');
+  let i = 0;
+  const blank = (from: number, to: number) => {
+    for (let j = from; j < to; j++) if (out[j] !== '\n') out[j] = ' ';
+  };
+  while (i < source.length) {
+    const char = source[i];
+    if (char === '/' && source[i + 1] === '/') {
+      const end = source.indexOf('\n', i);
+      const stop = end === -1 ? source.length : end;
+      blank(i, stop);
+      i = stop;
+    } else if (char === '/' && source[i + 1] === '*') {
+      const end = source.indexOf('*/', i + 2);
+      const stop = end === -1 ? source.length : end + 2;
+      blank(i, stop);
+      i = stop;
+    } else if (char === "'" || char === '"' || char === '`') {
+      let j = i + 1;
+      while (j < source.length && source[j] !== char) j += source[j] === '\\' ? 2 : 1;
+      blank(i + 1, j);
+      i = j + 1;
+    } else {
+      i++;
+    }
+  }
+  return out.join('');
+}
+
+/** The innermost bracket open at `at` in `code`, and its position. */
+function enclosing(
+  code: string,
+  at: number,
+): { readonly bracket: string; readonly at: number } | undefined {
+  let depth = 0;
+  for (let i = at - 1; i >= 0; i--) {
+    const char = code[i];
+    if (char === ')' || char === ']' || char === '}') depth++;
+    else if (char === '(' || char === '[' || char === '{') {
+      if (depth === 0) return { bracket: char, at: i };
+      depth--;
+    }
+  }
+  return undefined;
+}
+
+/** The position just after the bracket that closes the one at `open`. */
+function closing(code: string, open: number): number {
+  let depth = 0;
+  for (let i = open; i < code.length; i++) {
+    const char = code[i];
+    if (char === '(' || char === '[' || char === '{') depth++;
+    else if (char === ')' || char === ']' || char === '}') {
+      depth--;
+      if (depth === 0) return i + 1;
+    }
+  }
+  return code.length;
+}
+
+const before = (code: string, at: number): string => code.slice(0, at).replace(/\s+$/, '');
+const MODIFIERS =
+  /(?:^|[\s;{},])(?:(?:public|private|protected|static|readonly|override|declare|abstract|async|get|set)\s+)+$/;
+
+/** Whether the name at `at` is a key of an object written in braces: after `{` or `,`, inside braces. */
+function isObjectKey(code: string, at: number): boolean {
+  return /[{,]$/.test(before(code, at)) && enclosing(code, at)?.bracket === '{';
+}
+
+/** Whether the brace at `open` opens the body of a class: the heading before it may hold brackets of its own, as in `class A extends Base<{ x: 1 }> {`. */
+function opensClassBody(code: string, open: number): boolean {
+  const heading = /\bclass\b(?![\s\S]*\bclass\b)([\s\S]*)$/.exec(code.slice(0, open));
+  if (heading === null) return false;
+  const text = heading[1] ?? '';
+  let depth = 0;
+  let angles = 0;
+  for (let i = 0; i < text.length; i++) {
+    const char = text[i];
+    if (char === '<') angles++;
+    else if (char === '>' && text[i - 1] !== '=') angles--;
+    else if (char === '{' && depth === 0 && angles === 0) return false;
+    if (char === '(' || char === '[' || char === '{') depth++;
+    else if (char === ')' || char === ']' || char === '}') depth--;
+    else if (depth === 0 && char === ';') return false;
+    if (depth < 0 || angles < 0) return false;
+  }
+  return depth === 0 && angles === 0;
+}
+
+/** Whether the name at `at` declares a member of a class, an interface or an object: a field, a property or a method. In a class body, `name = …` is a field; elsewhere it is an assignment, and only a modifier makes it a declaration. */
+function isMemberDeclaration(code: string, at: number, length: number): boolean {
+  const body = enclosing(code, at);
+  if (body?.bracket !== '{') return false;
+  const prefix = before(code, at);
+  const startsMember =
+    /(?:^|[{;},])$/.test(prefix) ||
+    /\n$/.test(code.slice(0, at).replace(/[ \t]+$/, '')) ||
+    MODIFIERS.test(code.slice(0, at));
+  if (!startsMember) return false;
+  const rest = code.slice(at + length);
+  if (/^\s*\??\s*:/.test(rest)) return true;
+  if (/^\s*=(?![=>])/.test(rest))
+    return MODIFIERS.test(code.slice(0, at)) || opensClassBody(code, body.at);
+  const call = /^\s*(?:<[^>]*>)?\s*\(/.exec(rest);
+  if (call === null) return false;
+  const open = at + length + call[0].length - 1;
+  return /^\s*(?::|\{)/.test(code.slice(closing(code, open)));
+}
+
+function renamedImports(source: string, code: string): Edit[] {
+  const edits: Edit[] = [];
+  const locals = new Map<string, string>();
+  const declarations: Array<readonly [number, number]> = [];
+  const statement =
+    /\b(import|export)(\s+type)?\s+(?:[\w$]+\s*,\s*)?\{([^}]*)\}\s*from\s*(['"])([^'"]+)\4/g;
+  for (const match of source.matchAll(statement)) {
+    if (!PRISMA_MODULE.test(match[5] ?? '')) continue;
+    const listAt = (match.index ?? 0) + match[0].indexOf('{') + 1;
+    declarations.push([match.index ?? 0, (match.index ?? 0) + match[0].length]);
+    const reexport = match[1] === 'export';
+    const specifier = new RegExp(
+      `(?<![\\w$])(?:type\\s+)?(${IDENTIFIER})(\\s+as\\s+${IDENTIFIER})?`,
+      'g',
+    );
+    for (const entry of (match[3] ?? '').matchAll(specifier)) {
+      const name = entry[1] ?? '';
+      const now = EXPORTS[name];
+      if (now === undefined) continue;
+      const at =
+        listAt +
+        (entry.index ?? 0) +
+        entry[0].lastIndexOf(name, entry[0].length - (entry[2]?.length ?? 0));
+      const aliased = entry[2] !== undefined;
+      edits.push({
+        at,
+        length: name.length,
+        text: reexport && !aliased ? `${now} as ${name}` : now,
+      });
+      if (!reexport && !aliased) locals.set(name, now);
+    }
+  }
+  const namespaces = /\bimport\s+(?:type\s+)?\*\s+as\s+([\w$]+)\s+from\s*(['"])([^'"]+)\2/g;
+  const spaces = [...source.matchAll(namespaces)]
+    .filter((match) => PRISMA_MODULE.test(match[3] ?? ''))
+    .map((match) => match[1] ?? '');
+  if (spaces.length > 0) {
+    const qualified = new RegExp(
+      `(?<![\\w$.])(?:${spaces.map(escapeRegExp).join('|')})\\s*\\.\\s*(${alternation(Object.keys(EXPORTS))})(?![\\w$])`,
+      'g',
+    );
+    for (const match of code.matchAll(qualified)) {
+      const name = match[1] ?? '';
+      edits.push({
+        at: (match.index ?? 0) + match[0].length - name.length,
+        length: name.length,
+        text: EXPORTS[name] ?? name,
+      });
+    }
+  }
+  if (locals.size > 0) {
+    const uses = new RegExp(`(?<![\\w$.])(?:${alternation([...locals.keys()])})(?![\\w$])`, 'g');
+    for (const match of code.matchAll(uses)) {
+      const at = match.index ?? 0;
+      if (declarations.some(([from, to]) => at >= from && at < to)) continue;
+      if (isObjectKey(code, at) && /^\s*:/.test(code.slice(at + match[0].length))) continue;
+      edits.push({ at, length: match[0].length, text: locals.get(match[0]) ?? match[0] });
+    }
+  }
+  return edits;
+}
+
+const MEMBER_IN_TYPE = /(?:\b(?:Pick|Omit)\s*<[^;{}()]*|\[\s*)$/;
+
+function renamedMembers(source: string, code: string): Edit[] {
+  const edits: Edit[] = [];
+  const quoted = new RegExp(`(['"])(${alternation(Object.keys(MEMBERS))})\\1`, 'g');
+  for (const match of source.matchAll(quoted)) {
+    const at = match.index ?? 0;
+    if (code[at] !== match[1] || !MEMBER_IN_TYPE.test(code.slice(0, at))) continue;
+    const name = match[2] ?? '';
+    edits.push({ at: at + 1, length: name.length, text: MEMBERS[name] ?? name });
+  }
+  const names = new RegExp(`(?<![\\w$])(${alternation(Object.keys(MEMBERS))})(?![\\w$])`, 'g');
+  for (const match of code.matchAll(names)) {
+    const at = match.index ?? 0;
+    const name = match[1] ?? '';
+    const read = /(?:\?\.|\.)\s*$/.test(code.slice(0, at)) && !/\.\.\.\s*$/.test(code.slice(0, at));
+    const key = isObjectKey(code, at) && /^\s*\??\s*:/.test(code.slice(at + name.length));
+    if (read || key || isMemberDeclaration(code, at, name.length))
+      edits.push({ at, length: name.length, text: MEMBERS[name] ?? name });
+  }
+  return edits;
+}
+
+/** Whether the name at `at`, followed by `rest`, is a key: of an object, a type literal or an interface (`{ marker: …`, `; markerHash?: string`, or a member on a line of its own). */
+function isKey(code: string, at: number, rest: string): boolean {
+  if (enclosing(code, at)?.bracket !== '{') return false;
+  if (/[{,;]$/.test(before(code, at))) return /^\s*\??\s*:/.test(rest);
+  return (
+    /\n[ \t]*$/.test(code.slice(0, at)) &&
+    /[\w$)\]}>'"`]$/.test(before(code, at)) &&
+    /^[ \t]*\??[ \t]*:/.test(rest)
+  );
+}
+
+/** Whether `text` is a type annotation, `: T`, followed by `=`: the type may hold brackets of its own. */
+function assignedAfterType(text: string): boolean {
+  const colon = /^\s*:/.exec(text);
+  if (colon === null) return false;
+  let depth = 0;
+  for (let i = colon[0].length; i < text.length; i++) {
+    const char = text[i];
+    if (char === '(' || char === '[' || char === '{' || char === '<') depth++;
+    else if (
+      char === ')' ||
+      char === ']' ||
+      char === '}' ||
+      (char === '>' && text[i - 1] !== '=')
+    ) {
+      if (depth === 0) return false;
+      depth--;
+    } else if (depth === 0 && (char === ';' || char === ',')) return false;
+    else if (depth === 0 && char === '=' && !/[=>]/.test(text[i + 1] ?? '')) return true;
+  }
+  return false;
+}
+
+/** Whether the braces at `open` destructure: `{ … } = …`, `{ … }: T = …`, or a parameter of an arrow function, a function or a method, `({ … }) =>` or `({ … }: T) {`. */
+function isDestructuring(code: string, open: number): boolean {
+  const after = code.slice(closing(code, open));
+  if (/^\s*=(?![=>])/.test(after) || assignedAfterType(after)) return true;
+  const parameters = enclosing(code, open);
+  if (parameters?.bracket !== '(' || /=$/.test(before(code, open))) return false;
+  const afterParameters = code.slice(closing(code, parameters.at));
+  return /^\s*(?::[^=;{}]*)?=>/.test(afterParameters) || /^\s*(?::[^;{]*)?\{/.test(afterParameters);
+}
+
+function renamedJsonFields(source: string, code: string): Edit[] {
+  const edits: Edit[] = [];
+  const fields = new RegExp(`(?<![\\w$])(${alternation(Object.keys(JSON_FIELDS))})(?![\\w$])`, 'g');
+  for (const match of code.matchAll(fields)) {
+    const at = match.index ?? 0;
+    const name = match[1] ?? '';
+    const now = JSON_FIELDS[name] ?? name;
+    const prefix = code.slice(0, at);
+    const rest = code.slice(at + name.length);
+    if (/(?:\?\.|\.)\s*$/.test(prefix) && !/\.\.\.\s*$/.test(prefix)) {
+      edits.push({ at, length: name.length, text: now });
+    } else if (isKey(code, at, rest)) {
+      edits.push({ at, length: name.length, text: now });
+    } else if (isObjectKey(code, at) && /^\s*(?:[,}]|=(?![=>]))/.test(rest)) {
+      if (isDestructuring(code, enclosing(code, at)?.at ?? 0))
+        edits.push({ at, length: name.length, text: `${now}: ${name}` });
+    }
+  }
+  const quoted = /(['"])(marker(?:Hash)?|marker-only)\1/g;
+  for (const match of source.matchAll(quoted)) {
+    const value = match[2] ?? '';
+    const now = value === 'marker-only' ? 'signature-only' : (JSON_FIELDS[value] ?? value);
+    edits.push({ at: (match.index ?? 0) + 1, length: value.length, text: now });
+  }
+  return edits;
+}
+
+export function rewriteCode(source: string): string {
+  const text = source
+    .replace(FLAG, '--signature-only')
+    .replace(CODE, (code) => CODES[code] ?? code)
+    .replace(PATH, (path) => PATHS[path] ?? path)
+    .replace(
+      QUOTED_VALUE,
+      (_, quote: string, value: string) => `${quote}${VALUES[value] ?? value}${quote}`,
+    );
+  const code = codeOnly(text);
+  const edits: Edit[] = [];
+  if (IMPORTS_PRISMA.test(text))
+    edits.push(...renamedImports(text, code), ...renamedMembers(text, code));
+  if (RUNS_JSON.test(text)) edits.push(...renamedJsonFields(text, code));
+  return applyEdits(text, edits);
+}
+
+/** Scripts and CI files: the flag, the codes, and on a line that runs a command with `--json`, the fields a `jq` filter reads. */
+export function rewriteScript(source: string): string {
+  return source
+    .replace(FLAG, '--signature-only')
+    .replace(CODE, (code) => CODES[code] ?? code)
+    .split('\n')
+    .map((line) =>
+      /--json/.test(line) && /\bdb\s+(?:verify|init|update|migrate)\b/.test(line)
+        ? line.replace(/\.marker(Hash)?(?![\w$])/g, (_, hash = '') => `.signature${hash}`)
+        : line,
+    )
+    .join('\n');
+}
+
+const SKIPPED_DIRECTORIES = new Set(['node_modules', 'dist', 'build']);
+const CI_DIRECTORIES = new Set(['.github', '.circleci', '.gitlab', '.buildkite']);
+const CODE_FILE = /\.(ts|mts|cts|tsx|js|mjs|cjs|jsx)$/;
+const SCRIPT_FILE =
+  /(^package\.json$|^Makefile$|^Dockerfile$|^justfile$|\.(sh|bash|zsh|ya?ml|toml|md|mdx)$)/;
+
+function* files(dir: string): Generator<string> {
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    if (entry.isDirectory()) {
+      if (SKIPPED_DIRECTORIES.has(entry.name)) continue;
+      if (entry.name.startsWith('.') && !CI_DIRECTORIES.has(entry.name)) continue;
+      yield* files(join(dir, entry.name));
+    } else if (entry.isFile() && (CODE_FILE.test(entry.name) || SCRIPT_FILE.test(entry.name))) {
+      yield join(dir, entry.name);
+    }
+  }
+}
+
+function main(): void {
+  const root = resolve(process.argv[2] ?? process.cwd());
+  for (const file of files(root)) {
+    const source = readFileSync(file, 'utf8');
+    const rewritten = CODE_FILE.test(file) ? rewriteCode(source) : rewriteScript(source);
+    if (rewritten === source) continue;
+    writeFileSync(file, rewritten);
+    console.log(relative(root, file));
+  }
+}
+
+// Node names the module by its real path, so a script reached through a symbolic link compares that.
+if (
+  process.argv[1] !== undefined &&
+  import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href
+)
+  main();

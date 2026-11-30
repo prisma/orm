@@ -29,7 +29,7 @@ const contract = defineContract({
   },
 });
 
-const db = sqlite({ contract, path: ':memory:', verifyMarker: false });
+const db = sqlite({ contract, path: ':memory:', verifyContractSignature: false });
 
 test('the codec types are the target codec types', () => {
   expectTypeOf<

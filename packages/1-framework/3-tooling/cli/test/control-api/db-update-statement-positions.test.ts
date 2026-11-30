@@ -1,5 +1,5 @@
 import { rmSync } from 'node:fs';
-import type { Contract, ContractMarkerRecord } from '@internal/contract/types';
+import type { Contract, ContractSignatureRecord } from '@internal/contract/types';
 import type {
   ControlAdapterInstance,
   ControlDriverInstance,
@@ -22,7 +22,7 @@ import { join } from 'pathe';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { executeDbUpdate } from '../../src/control-api/operations/db-update';
 import { renameStatements } from '../../src/control-api/statements/statement-text';
-import { configOfAppMarker } from '../helpers/database-config';
+import { configOfAppSignature } from '../helpers/database-config';
 import { createTestProjectDir } from '../utils/test-project-dir';
 
 const TEST_INVOCATION = { cwd: '/work/app', configPath: undefined, dbGiven: false };
@@ -80,7 +80,7 @@ const RENAME_OP: MigrationPlanOperation = {
 
 const LOST = { kind: 'storage', name: 'audit_log' } as const;
 
-function markerAt(storageHash: string): ContractMarkerRecord {
+function signatureAt(storageHash: string): ContractSignatureRecord {
   return {
     storageHash,
     profileHash: '',
@@ -100,8 +100,9 @@ const driver = {
 
 const family = {
   familyId: 'sql',
-  readAllMarkers: async () => new Map([['app', markerAt(ORIGIN_HASH)]]),
-  readDatabaseConfig: async () => configOfAppMarker(new Map([['app', markerAt(ORIGIN_HASH)]])),
+  readAllSignatures: async () => new Map([['app', signatureAt(ORIGIN_HASH)]]),
+  readDatabaseConfig: async () =>
+    configOfAppSignature(new Map([['app', signatureAt(ORIGIN_HASH)]])),
   introspect: async () => ({ tables: {} }),
   deserializeContract: (json: unknown) => json as Contract,
   toOperationPreview: () => ({ statements: [] }),

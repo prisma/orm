@@ -129,7 +129,7 @@ describe('a contract that declares a schema reserved for Prisma’s own tables',
             plan: migrationPlan,
             migrationEdges: [
               buildFabricatedMigrationEdge({
-                currentMarkerStorageHash: undefined,
+                currentSignatureStorageHash: undefined,
                 destinationStorageHash: contract.storage.storageHash,
                 operationCount: 0,
               }),

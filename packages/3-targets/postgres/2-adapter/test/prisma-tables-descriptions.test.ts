@@ -12,7 +12,7 @@ import {
   ledgerContract,
   ledgerReadShape,
   signatures,
-} from '../src/core/marker-ledger';
+} from '../src/core/signature-ledger';
 
 interface ContractColumn {
   readonly codecId: string;

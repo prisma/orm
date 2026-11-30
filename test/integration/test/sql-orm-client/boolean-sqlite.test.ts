@@ -41,7 +41,7 @@ describe('integration/Boolean on sqlite', () => {
     client = sqlite({
       contract: contractFromJson<Contract>(contractJson),
       path,
-      verifyMarker: false,
+      verifyContractSignature: false,
     });
     const runtime = await client.connect();
     db = orm({

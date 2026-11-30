@@ -6,7 +6,7 @@
  * ref whose contract a migration records, or no `--from` when there are no migrations.
  */
 
-import type { ContractMarkerRecordLike } from '@internal/migration-tools/aggregate';
+import type { ContractSignatureRecordLike } from '@internal/migration-tools/aggregate';
 import { EMPTY_CONTRACT_HASH } from '@internal/migration-tools/constants';
 import type { MigrationGraph } from '@internal/migration-tools/graph';
 import {
@@ -56,20 +56,20 @@ export interface MigrationPlanArguments {
   readonly from: MigrationPlanArgument;
   readonly to: MigrationPlanTargetArgument;
   /**
-   * Where the plan takes the database to be: by its marker when that was read.
+   * Where the plan takes the database to be: by its signature when that was read.
    *
    * @internal
    */
   readonly position?: DatabasePosition;
   /**
-   * Present when `from` lies past migrations on disk the database has not applied, by its marker:
+   * Present when `from` lies past migrations on disk the database has not applied, by its signature:
    * the plan extends the history that continues from where the database is.
    *
    * @internal
    */
   readonly startsAfterUnapplied?: true;
   /**
-   * How the database reaches `to` through migrations, when its marker was read, which decides what
+   * How the database reaches `to` through migrations, when its signature was read, which decides what
    * the CLI's advice prints. It is in the published types, but it exists for that advice only, and
    * its shape may change in any release without notice.
    *
@@ -78,7 +78,7 @@ export interface MigrationPlanArguments {
   readonly migrationsToTarget?: MigrationsToTarget;
   /**
    * Present when the database's change policy does not permit `db sign`, so advice for a database
-   * with no marker does not offer `db sign` to adopt it.
+   * with no signature does not offer `db sign` to adopt it.
    *
    * @internal
    */
@@ -104,7 +104,7 @@ export interface PlanSpace {
 }
 
 /**
- * Where a database is, which decides where a plan for it starts: unmarked (no marker, so empty or
+ * Where a database is, which decides where a plan for it starts: unmarked (no signature, so empty or
  * not yet adopted), at a contract by its hash, or unknown, for `reason`, when it cannot be read.
  */
 export type DatabasePosition =
@@ -155,29 +155,29 @@ export function migrationPlanChoice(space: PlanSpace | undefined, reason: string
   return { kind: 'ambiguous', reason, candidates };
 }
 
-const NO_MARKER = 'The database has no marker';
+const NO_SIGNATURE = 'The database has no contract signature';
 const ADOPT_FIRST = 'A database that is not empty needs adopting first';
 export const SIGN_REFUSED =
   "This database's change policy permits only migrations, so `db sign` cannot adopt it: if it is not empty, report it to whoever owns the database";
 
 /**
- * Why a database with no marker in a space with no migrations gets a plan from `@empty` only as a
+ * Why a database with no signature in a space with no migrations gets a plan from `@empty` only as a
  * choice: `sign` is the `db sign` advice prints, undefined when the change policy refuses it.
  */
-function noMarkerReason(sign: string | undefined): string {
-  const lead = `${NO_MARKER}, so a plan from \`@empty\` fits only an empty database`;
+function noSignatureReason(sign: string | undefined): string {
+  const lead = `${NO_SIGNATURE}, so a plan from \`@empty\` fits only an empty database`;
   return sign === undefined
     ? `${lead}. ${SIGN_REFUSED}`
     : `${lead}. ${ADOPT_FIRST}: emit the contract that describes it as it is, before your change, and record it with \`${sign}\`, then plan from there`;
 }
 
 /**
- * Why `db migrate` on a database with no marker, in a space with migrations, fits only an empty
+ * Why `db migrate` on a database with no signature, in a space with migrations, fits only an empty
  * database, and how to adopt one that is not: `sign` is the `db sign <contract>` and `list` the
  * `migration list` advice prints; with no `sign`, the change policy refuses `db sign`.
  */
-export function noMarkerReplayText(sign: string | undefined, list: string): string {
-  const lead = `${NO_MARKER}, so \`db migrate\` applies the migrations on disk from the first one, which fits only an empty database`;
+export function noSignatureReplayText(sign: string | undefined, list: string): string {
+  const lead = `${NO_SIGNATURE}, so \`db migrate\` applies the migrations on disk from the first one, which fits only an empty database`;
   return sign === undefined
     ? `${lead}. ${SIGN_REFUSED}`
     : `${lead}. ${ADOPT_FIRST}: record the contract it is at with \`${sign}\`, naming the migration whose result it matches (\`${list}\` shows them), and \`db migrate\` then applies only the migrations after it`;
@@ -198,7 +198,7 @@ function at(from: MigrationPlanArgument): Start {
  * migration records is named by its hash. An empty database starts where its history ends, because
  * a plan from the empty contract would recreate what the existing migrations create; with no
  * migration from the empty contract it starts at `@empty`. With no migrations, a database with no
- * marker may be empty or may need adopting, so the plan from `@empty` is a choice; a database at a
+ * signature may be empty or may need adopting, so the plan from `@empty` is a choice; a database at a
  * contract a ref names starts from the ref, which `migration plan` baselines.
  */
 function startAtPosition(
@@ -225,10 +225,10 @@ function startAtPosition(
   });
 }
 
-/** Where a database with no marker starts: `sign` is the `db sign` that adopts it, which advice prints. */
+/** Where a database with no signature starts: `sign` is the `db sign` that adopts it, which advice prints. */
 function startUnmarked(space: PlanSpace, sign: string | undefined): Start {
   return space.graph.nodes.size === 0
-    ? at({ kind: 'ambiguous', reason: noMarkerReason(sign), candidates: ['@empty'] })
+    ? at({ kind: 'ambiguous', reason: noSignatureReason(sign), candidates: ['@empty'] })
     : startAtEmptyHistoryEnd(space.graph);
 }
 
@@ -287,7 +287,7 @@ export function migrationPlanTo(space: PlanSpace, end: PlanEnd): MigrationPlanTa
  * a contract the history records, the plan leaves from where the database is. To the emitted
  * contract, a new one, it extends the history: it starts where the history that continues from the
  * database's contract ends, so `db migrate` applies the migrations after it and then the new one,
- * and the plan forks nothing. `sign` is the `db sign` that adopts a database with no marker, undefined when the change policy refuses it.
+ * and the plan forks nothing. `sign` is the `db sign` that adopts a database with no signature, undefined when the change policy refuses it.
  */
 export function migrationPlanArguments(
   space: PlanSpace,
@@ -353,24 +353,24 @@ export function migrationPlanReplacing(
 }
 
 /**
- * The `migration plan` that takes the database at `marker` to `end`, with how it reaches `end`
+ * The `migration plan` that takes the database at `signature` to `end`, with how it reaches `end`
  * through migrations when the contract `end` names is known. `sign` is the `db sign` that adopts a
- * database with no marker, undefined when the database's change policy refuses `db sign`.
+ * database with no signature, undefined when the database's change policy refuses `db sign`.
  */
 export function migrationPlanForDatabase(
   space: PlanSpace,
-  marker: ContractMarkerRecordLike | null | undefined,
+  signature: ContractSignatureRecordLike | null | undefined,
   end: PlanEnd,
   sign: string | undefined,
 ): MigrationPlanArguments {
-  const position = databasePositionOf(marker?.storageHash);
+  const position = databasePositionOf(signature?.storageHash);
   const plan = migrationPlanArguments(space, position, end, sign);
   const target = planEndContract(space, end);
   return {
     ...plan,
     ...ifDefined(
       'migrationsToTarget',
-      target === undefined ? undefined : migrationsToTarget(space, marker, target),
+      target === undefined ? undefined : migrationsToTarget(space, signature, target),
     ),
   };
 }
@@ -392,10 +392,10 @@ function planEndContract(
   }
 }
 
-/** Where a database whose marker names `markerHash`, or that has none, is. */
-export function databasePositionOf(markerHash: string | undefined): DatabasePosition {
-  if (markerHash === undefined) return { kind: 'unmarked' };
-  return { kind: 'contract', hash: markerHash };
+/** Where a database whose signature names `signatureHash`, or that has none, is. */
+export function databasePositionOf(signatureHash: string | undefined): DatabasePosition {
+  if (signatureHash === undefined) return { kind: 'unmarked' };
+  return { kind: 'contract', hash: signatureHash };
 }
 
 /**

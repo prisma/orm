@@ -1,7 +1,7 @@
 import { INIT_ADDITIVE_POLICY } from '@internal/family-sql/control';
 import { APP_SPACE_ID } from '@internal/framework-components/control';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { expectNoMarkerOrLedgerWrites } from '../utils/dbAssertions';
+import { expectNoSignatureOrLedgerWrites } from '../utils/dbAssertions';
 import {
   contract,
   controlAdapter,
@@ -115,7 +115,7 @@ describe('PostgresMigrationRunner - database capabilities', { concurrent: false 
       `select to_regclass('public."user"') is not null as exists`,
     );
     expect(userTable.rows[0]?.exists).toBe(false);
-    await expectNoMarkerOrLedgerWrites(driver!);
+    await expectNoSignatureOrLedgerWrites(driver!);
     expect(sent).toEqual([
       'BEGIN',
       "SELECT current_setting('server_version_num')::int AS server_version_num",

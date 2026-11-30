@@ -98,7 +98,7 @@ describe('enums and nativeEnums on a role-bound client', () => {
       contract: enumContract,
       jwtSecret,
       url: 'postgres://localhost/db',
-      verifyMarker: false,
+      verifyContractSignature: false,
     });
     const anon = db.asAnon();
     const user = await db.asUser(await userJwt());

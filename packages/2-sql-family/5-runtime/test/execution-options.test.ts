@@ -7,8 +7,14 @@ describe('toRuntimeOptions', () => {
     const middleware: readonly SqlMiddleware[] = [];
     const log = { info() {}, warn() {}, error() {} };
     expect(
-      toRuntimeOptions({ extensions: [], middleware, verifyMarker: false, log, mode: 'strict' }),
-    ).toEqual({ middleware, verifyMarker: false, log, mode: 'strict' });
+      toRuntimeOptions({
+        extensions: [],
+        middleware,
+        verifyContractSignature: false,
+        log,
+        mode: 'strict',
+      }),
+    ).toEqual({ middleware, verifyContractSignature: false, log, mode: 'strict' });
   });
 
   it('leaves out options that are not set', () => {

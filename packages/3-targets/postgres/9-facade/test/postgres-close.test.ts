@@ -167,7 +167,7 @@ describe('postgres close()', () => {
     const pool = new Pool({ connectionString: 'postgres://localhost:5432/db' });
     const ownEndSpy = vi.fn().mockResolvedValue(undefined);
     (pool as unknown as { end: typeof vi.fn }).end = ownEndSpy;
-    const db = postgres({ contract: fixtureContract, pg: pool, verifyMarker: false });
+    const db = postgres({ contract: fixtureContract, pg: pool, verifyContractSignature: false });
     const runtime = db.runtime();
 
     await db.close();

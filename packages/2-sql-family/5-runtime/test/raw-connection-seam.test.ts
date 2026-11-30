@@ -10,7 +10,7 @@ import type { ActivityParent, RuntimeExecuteOptions } from '@internal/framework-
 import { SqlStorage } from '@internal/sql-contract/types';
 import type {
   Codec,
-  MarkerReadResult,
+  ContractSignatureReadResult,
   SqlConnection,
   SqlDriver,
   SqlExecuteRequest,
@@ -65,7 +65,7 @@ function createStubAdapter() {
       id: 'test-profile',
       target: 'postgres',
       capabilities: {},
-      readMarker: async (_queryable: SqlQueryable): Promise<MarkerReadResult> => ({
+      readSignature: async (_queryable: SqlQueryable): Promise<ContractSignatureReadResult> => ({
         kind: 'absent',
       }),
     },
@@ -195,16 +195,16 @@ function afterIdleTurns(): Promise<void> {
 
 function createTestSetup(options?: {
   middleware?: readonly SqlMiddleware[];
-  readMarker?: (queryable: SqlQueryable) => Promise<MarkerReadResult>;
+  readSignature?: (queryable: SqlQueryable) => Promise<ContractSignatureReadResult>;
   closeRefusal?: CloseRefusal;
   ownsDriver?: boolean;
   log?: RuntimeOptions['log'];
 }) {
   const base = createStubAdapter();
   const adapter =
-    options?.readMarker === undefined
+    options?.readSignature === undefined
       ? base
-      : { ...base, profile: { ...base.profile, readMarker: options.readMarker } };
+      : { ...base, profile: { ...base.profile, readSignature: options.readSignature } };
   const { driver, connection, acquireConnectionSpy } = createRecordingDriver();
 
   const targetDescriptor = createTestTargetDescriptor();
@@ -234,7 +234,7 @@ function createTestSetup(options?: {
     context,
     adapter: stackInstance.adapter,
     driver: driver as unknown as SqlDriver,
-    verifyMarker: options?.readMarker === undefined ? false : 'onFirstUse',
+    verifyContractSignature: options?.readSignature === undefined ? false : 'onFirstUse',
     middleware: options?.middleware ?? [],
     closeRefusal: options?.closeRefusal,
     ownsDriver: options?.ownsDriver,
@@ -305,21 +305,21 @@ describe('acquireRawConnection', () => {
     expect(acquireConnectionSpy).toHaveBeenCalledOnce();
   });
 
-  function pendingMarkerReader() {
+  function pendingSignatureReader() {
     let finishRead: () => void = () => {};
-    const readMarker = vi.fn<(queryable: SqlQueryable) => Promise<MarkerReadResult>>(
+    const readSignature = vi.fn<(queryable: SqlQueryable) => Promise<ContractSignatureReadResult>>(
       () =>
         new Promise((resolve) => {
           finishRead = () => resolve({ kind: 'absent' });
         }),
     );
-    return { readMarker, finishRead: () => finishRead() };
+    return { readSignature, finishRead: () => finishRead() };
   }
 
-  it('reads the marker through the driver before it is admitted after close() beneath an open activity', async () => {
-    const { readMarker, finishRead } = pendingMarkerReader();
+  it('reads the signature through the driver before it is admitted after close() beneath an open activity', async () => {
+    const { readSignature, finishRead } = pendingSignatureReader();
     const { runtime, driver, acquireConnectionSpy } = createTestSetup({
-      readMarker,
+      readSignature,
       closeRefusal: 'at-once',
     });
     void runtime.close();
@@ -330,13 +330,13 @@ describe('acquireRawConnection', () => {
 
     finishRead();
     await (await acquiring).release();
-    expect(readMarker.mock.calls).toEqual([[driver]]);
+    expect(readSignature.mock.calls).toEqual([[driver]]);
     expect(acquireConnectionSpy).toHaveBeenCalledOnce();
   });
 
-  it('keeps close() waiting while the marker read it starts runs', async () => {
-    const { readMarker, finishRead } = pendingMarkerReader();
-    const { runtime, driver } = createTestSetup({ readMarker });
+  it('keeps close() waiting while the signature read it starts runs', async () => {
+    const { readSignature, finishRead } = pendingSignatureReader();
+    const { runtime, driver } = createTestSetup({ readSignature });
 
     const acquiring = runtime.acquireRawConn();
     const closing = runtime.close();
@@ -676,18 +676,20 @@ describe('queryAgainstQueryable', () => {
     expect(connection.query).toHaveBeenCalledOnce();
   });
 
-  it('reads the contract marker through the driver, not the raw connection a subclass supplies', async () => {
-    const readMarker = vi.fn<(queryable: SqlQueryable) => Promise<MarkerReadResult>>(async () => ({
-      kind: 'absent',
-    }));
-    const { runtime, driver, connection } = createTestSetup({ readMarker });
+  it('reads the contract signature through the driver, not the raw connection a subclass supplies', async () => {
+    const readSignature = vi.fn<(queryable: SqlQueryable) => Promise<ContractSignatureReadResult>>(
+      async () => ({
+        kind: 'absent',
+      }),
+    );
+    const { runtime, driver, connection } = createTestSetup({ readSignature });
     const raw = await runtime.acquireRawConn();
 
     await runtime.runQueryAgainstQueryable(rawPlan(), raw).toArray();
 
-    expect(readMarker).toHaveBeenCalledOnce();
-    expect(readMarker).toHaveBeenCalledWith(driver);
-    expect(readMarker).not.toHaveBeenCalledWith(connection);
+    expect(readSignature).toHaveBeenCalledOnce();
+    expect(readSignature).toHaveBeenCalledWith(driver);
+    expect(readSignature).not.toHaveBeenCalledWith(connection);
   });
 
   it('sticks to the connection supplied — not the driver root', async () => {

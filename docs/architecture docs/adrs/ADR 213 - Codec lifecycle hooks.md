@@ -87,7 +87,7 @@ Note: cross-space *SQL writes* are still possible inside an op's body (e.g. `INS
 
 ### Each op carries an `invariantId`
 
-Hook-returned ops are typed `SqlMigrationPlanOperation<TTargetDetails>[]`. Each op must carry an `invariantId` of the codec's choice. The `invariantId` ends up in the marker's `applied_invariants` set after apply, which makes the hook participate in [ADR 208](./ADR%20208%20-%20Invariant-aware%20migration%20routing.md)'s ref-driven routing.
+Hook-returned ops are typed `SqlMigrationPlanOperation<TTargetDetails>[]`. Each op must carry an `invariantId` of the codec's choice. The `invariantId` ends up in the contract signature's `applied_invariants` set after apply, which makes the hook participate in [ADR 208](./ADR%20208%20-%20Invariant-aware%20migration%20routing.md)'s ref-driven routing.
 
 By convention, codec-emitted invariantIds carry a `<extension>-codec:` prefix and identify the column being acted on:
 
@@ -165,14 +165,14 @@ const cipherstashStringCodecHooks: CodecControlHooks = {
 };
 ```
 
-The hook reads `typeParams.searchable` off the field, decides whether work is needed, and emits ops. It never reads the live database, never reads cipherstash's contract-space contract or marker — those advance independently via ADR 212's per-space mechanism. It is a pure function over IR.
+The hook reads `typeParams.searchable` off the field, decides whether work is needed, and emits ops. It never reads the live database, never reads cipherstash's contract-space contract or contract signature — those advance independently via ADR 212's per-space mechanism. It is a pure function over IR.
 
 ## Consequences
 
 ### Positive
 
 - **Schema-driven extension behaviour has a clean seam.** Cipherstash's `cipherstash:string@1` codec emits per-column work without coupling the application to cipherstash internals. Future schema-driven codecs (e.g. mask-on-read, audit columns, soft-delete tracking) follow the same pattern.
-- **Codec-emitted ops are first-class.** Each op carries an `invariantId` that participates in `findPathWithDecision` routing (ADR 208), shows up in the marker's `applied_invariants` set, and is verifiable by the same machinery that verifies user-authored ops.
+- **Codec-emitted ops are first-class.** Each op carries an `invariantId` that participates in `findPathWithDecision` routing (ADR 208), shows up in the contract signature's `applied_invariants` set, and is verifiable by the same machinery that verifies user-authored ops.
 - **The pin captures the snapshot.** The codec implementation that runs is the one *active at plan time*; the resulting JSON pins that snapshot of the codec's behaviour. Apply-time replay just runs the captured ops — apply is decoupled from the codec module.
 
 ### Trade-offs

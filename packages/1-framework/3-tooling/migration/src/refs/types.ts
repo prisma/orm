@@ -28,8 +28,8 @@ export type ContractRefProvenance =
   | { readonly kind: 'reserved-contract' }
   /**
    * Resolved from the `@db` reserved reference. The `hash` field is a placeholder
-   * that must not be used: callers that accept `@db` test `isLiveMarkerRef`
-   * before parsing and resolve it from the live marker.
+   * that must not be used: callers that accept `@db` test `isLiveSignatureRef`
+   * before parsing and resolve it from the live signature.
    */
   | { readonly kind: 'reserved-db' }
   /**

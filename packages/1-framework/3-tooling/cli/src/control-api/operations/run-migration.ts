@@ -177,7 +177,7 @@ function failedPrecheckOf(
   return {
     operationId: check.operationId,
     description: check.description,
-    planStartsFromMarker: resolution !== undefined && resolution.entry.plan.origin !== null,
+    planStartsFromSignature: resolution !== undefined && resolution.entry.plan.origin !== null,
   };
 }
 
@@ -242,7 +242,7 @@ export interface RunMigrationValue {
   readonly totalOpsExecuted: number;
   /**
    * Per-space breakdown ready to thread into action-specific success
-   * envelopes. Each entry carries the post-apply marker (live storage hash
+   * envelopes. Each entry carries the post-apply signature (live storage hash
    * plus invariants) so callers can render it directly without re-reading.
    */
   readonly perSpace: readonly PerSpaceExecutionEntry[];
@@ -256,9 +256,9 @@ export type RunMigrationResult = Result<RunMigrationValue, MigrationRunnerFailur
  * plans (the planner-vs-replay distinction is owned by the caller) and
  * dispatches them to the runner in canonical order.
  *
- * The runner writes each space's marker as the last step of applying that
- * space, so this primitive does not advance markers separately — by the time
- * `execute` returns ok, every space's marker has been advanced to its plan's
+ * The runner writes each space's signature as the last step of applying that
+ * space, so this primitive does not advance signatures separately — by the time
+ * `execute` returns ok, every space's signature has been advanced to its plan's
  * destination. A failure is returned as the runner reported it; its `why`
  * says whether the database changed.
  *
@@ -333,7 +333,7 @@ export async function runMigration<TFamilyId extends string, TTargetId extends s
   );
 
   const perSpace = buildPerSpaceBreakdown(orderedResolutions, aggregate.app.spaceId, {
-    includeMarkers: true,
+    includeSignatures: true,
   });
 
   return ok({
@@ -348,10 +348,10 @@ export async function runMigration<TFamilyId extends string, TTargetId extends s
  * Project the planner's per-space resolutions into the
  * `PerSpaceExecutionEntry[]` shape the CLI surfaces.
  *
- * `includeMarkers` is `true` for apply-mode (each space's marker is
+ * `includeSignatures` is `true` for apply-mode (each space's signature is
  * the `destination.storageHash` of its plan, which the runner
  * advances as the last step of applying each space) and `false`
- * for plan-mode (no marker has been written yet).
+ * for plan-mode (no signature has been written yet).
  *
  * Exported alongside {@link runMigration} so plan-mode callers can
  * assemble the same per-space block without going through the runner.
@@ -359,7 +359,7 @@ export async function runMigration<TFamilyId extends string, TTargetId extends s
 export function buildPerSpaceBreakdown(
   orderedResolutions: readonly OrderedResolution[],
   appSpaceId: string,
-  options: { readonly includeMarkers: boolean },
+  options: { readonly includeSignatures: boolean },
 ): readonly PerSpaceExecutionEntry[] {
   return orderedResolutions.map((r) => {
     const operations = r.entry.displayOps.map((op) => ({
@@ -372,10 +372,10 @@ export function buildPerSpaceBreakdown(
       kind: r.spaceId === appSpaceId ? 'app' : 'extension',
       operations,
     };
-    if (!options.includeMarkers) return base;
+    if (!options.includeSignatures) return base;
     return {
       ...base,
-      marker: { storageHash: r.entry.plan.destination.storageHash },
+      signature: { storageHash: r.entry.plan.destination.storageHash },
     };
   });
 }
