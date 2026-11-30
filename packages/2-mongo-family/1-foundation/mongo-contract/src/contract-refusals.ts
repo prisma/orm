@@ -13,7 +13,7 @@ import { type FieldBsonTypeRefusal, fieldBsonTypeRefusalOf } from './field-bson-
 import { bsonTypesOfCodec } from './mongo-data-type';
 import { isEmbedRelation } from './relation-fields';
 import { ownDocumentIdFieldOf } from './stored-names';
-import { getsValidator, type ValidatedCollectionsInput } from './validated-collections';
+import { type DeclaredCollections, getsValidator } from './validated-collections';
 import { validatorEnumMemberRefusalOf, validatorEnumRefusalOf } from './validator-enum-refusal';
 
 export type FieldOwner =
@@ -70,7 +70,7 @@ export type MongoContractRefusal =
     }
   | { readonly kind: '%future added value' };
 
-export interface MongoContractRefusalsInput extends ValidatedCollectionsInput {
+export interface MongoContractRefusalsInput extends DeclaredCollections {
   readonly models: Record<string, ContractModel<MongoModelStorage>>;
   readonly valueObjects: Record<string, ContractValueObject>;
   readonly enums: Record<string, ContractEnum>;

@@ -551,14 +551,11 @@ describe('deriveCollectionValidators and the document id', () => {
       const validators = derive({
         roots,
         models,
-        controlPolicies: {
-          collections: {
-            managed: 'managed',
-            tolerated: 'tolerated',
-            external: 'external',
-            observed: 'observed',
-          },
-          defaultControlPolicy: undefined,
+        collections: {
+          managed: { control: 'managed' },
+          tolerated: { control: 'tolerated' },
+          external: { control: 'external' },
+          observed: { control: 'observed' },
         },
       });
 
@@ -569,7 +566,8 @@ describe('deriveCollectionValidators and the document id', () => {
       const validators = derive({
         roots,
         models,
-        controlPolicies: { collections: { managed: 'managed' }, defaultControlPolicy: 'observed' },
+        collections: { managed: { control: 'managed' } },
+        defaultControlPolicy: 'observed',
       });
 
       expect(Object.keys(validators)).toEqual(['managed']);
@@ -579,7 +577,8 @@ describe('deriveCollectionValidators and the document id', () => {
       const validators = derive({
         roots,
         models,
-        controlPolicies: { collections: { managed: 'managed' }, defaultControlPolicy: 'external' },
+        collections: { managed: { control: 'managed' } },
+        defaultControlPolicy: 'external',
       });
 
       expect(validators).toEqual({});
@@ -590,7 +589,7 @@ describe('deriveCollectionValidators and the document id', () => {
     const validators = derive({
       roots: { users: crossRef('User'), readings: crossRef('Reading') },
       models: { User: model({ _id: objectId() }), Reading: model({ _id: objectId() }) },
-      timeSeriesCollections: new Set(['readings']),
+      collections: { readings: { options: { timeseries: { timeField: 'at' } } } },
     });
 
     expect(Object.keys(validators)).toEqual(['users']);

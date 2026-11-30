@@ -1,4 +1,3 @@
-import { MongoCollection, type MongoContract } from '@internal/mongo-contract';
 import {
   MongoSchemaCollection,
   MongoSchemaCollectionOptions,
@@ -6,37 +5,16 @@ import {
 } from '@internal/mongo-schema-ir';
 import { describe, expect, it } from 'vitest';
 import { MongoMigrationPlanner } from '../src/core/migrations/mongo-planner';
+import { MongoTargetContractSerializer } from '../src/core/mongo-target-contract-serializer';
+import emittedBeforeTimeSeriesFix from './fixtures/time-series-validator/contract.json';
 
-const validator = {
-  jsonSchema: { bsonType: 'object', properties: { at: { bsonType: 'date' } } },
-  validationLevel: 'strict',
-  validationAction: 'error',
-} as const;
-const timeseries = { timeField: 'at' };
+/** A contract emitted for a time-series model before a time-series collection got no validator, loaded as a stored contract.json is. */
+const contract = new MongoTargetContractSerializer().deserializeContract(
+  emittedBeforeTimeSeriesFix,
+);
+const timeseries = { timeField: 'at', granularity: 'hours' } as const;
 
-function contractWith(readings: MongoCollection): MongoContract {
-  return {
-    target: 'mongo',
-    targetFamily: 'mongo',
-    profileHash: 'test-profile',
-    capabilities: {},
-    extensions: {},
-    meta: {},
-    roots: {},
-    storage: {
-      storageHash: 'test-storage',
-      namespaces: {
-        __unbound__: {
-          id: '__unbound__',
-          kind: 'mongo-namespace',
-          entries: { collection: { readings } },
-        },
-      },
-    },
-  } as unknown as MongoContract;
-}
-
-function conflictsOf(contract: MongoContract, schema: MongoSchemaIR) {
+function conflictsOf(schema: MongoSchemaIR) {
   const result = new MongoMigrationPlanner().plan({
     contract,
     schema,
@@ -53,18 +31,15 @@ function conflictsOf(contract: MongoContract, schema: MongoSchemaIR) {
 const refusal = {
   kind: 'timeSeriesValidator',
   summary: 'Collection readings is a time-series collection, so it cannot have a validator',
-  why: 'MongoDB refuses a validator on a time-series collection, when it creates the collection and in a later collMod. Remove the validator from collection readings in the contract, or remove its timeseries option. A contract built from models gives a time-series collection no validator.',
+  why: 'MongoDB refuses a validator on a time-series collection, when it creates the collection and in a later collMod. If the contract was emitted from models, run `prisma contract emit` again: a contract built from models gives a time-series collection no validator. If it was written by hand, remove the validator from collection readings, or remove its timeseries option.',
 };
 
-describe('a contract that gives a time-series collection a validator', () => {
+describe('a contract emitted before a time-series collection got no validator', () => {
   it('is refused when the plan creates the collection', () => {
-    const contract = contractWith(new MongoCollection({ options: { timeseries }, validator }));
-
-    expect(conflictsOf(contract, new MongoSchemaIR([], { fromDatabase: true }))).toEqual([refusal]);
+    expect(conflictsOf(new MongoSchemaIR([], { fromDatabase: true }))).toEqual([refusal]);
   });
 
   it('is refused when the time-series collection exists without one', () => {
-    const contract = contractWith(new MongoCollection({ options: { timeseries }, validator }));
     const schema = new MongoSchemaIR(
       [
         new MongoSchemaCollection({
@@ -75,6 +50,6 @@ describe('a contract that gives a time-series collection a validator', () => {
       { fromDatabase: true },
     );
 
-    expect(conflictsOf(contract, schema)).toEqual([refusal]);
+    expect(conflictsOf(schema)).toEqual([refusal]);
   });
 });

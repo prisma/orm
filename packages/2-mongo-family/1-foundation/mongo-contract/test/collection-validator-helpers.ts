@@ -66,7 +66,7 @@ export function storageWithValueObjects(
 export type ValidatorTestSources = Partial<
   Pick<
     CollectionValidatorsInput,
-    'storage' | 'valueSets' | 'controlPolicies' | 'timeSeriesCollections'
+    'storage' | 'valueSets' | 'collections' | 'defaultControlPolicy'
   > & {
     readonly valueObjects: Record<string, ContractValueObject>;
   }
@@ -91,8 +91,8 @@ export function derive(
     lookups: mongoTypeLookups,
     storage: storageWithValueObjects(valueObjects ?? {}),
     valueSets: {},
-    controlPolicies: { collections: {}, defaultControlPolicy: undefined },
-    timeSeriesCollections: new Set(),
+    collections: {},
+    defaultControlPolicy: undefined,
     ...sources,
     models: stored,
   });

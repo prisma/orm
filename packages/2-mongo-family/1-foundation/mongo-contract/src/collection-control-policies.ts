@@ -49,8 +49,3 @@ export function collectionControlPolicyOf(
     policies.defaultControlPolicy,
   );
 }
-
-/** Whether `collection` is managed, so it gets a validator. */
-export function isManaged(collection: string, policies: CollectionControlPolicies): boolean {
-  return collectionControlPolicyOf(collection, policies) === 'managed';
-}

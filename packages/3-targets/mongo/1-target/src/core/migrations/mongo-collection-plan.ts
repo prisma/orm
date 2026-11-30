@@ -230,7 +230,7 @@ function planCollectionDiff(
     conflicts.push({
       kind: 'timeSeriesValidator',
       summary: `Collection ${collName} is a time-series collection, so it cannot have a validator`,
-      why: `MongoDB refuses a validator on a time-series collection, when it creates the collection and in a later collMod. Remove the validator from collection ${collName} in the contract, or remove its timeseries option. A contract built from models gives a time-series collection no validator.`,
+      why: `MongoDB refuses a validator on a time-series collection, when it creates the collection and in a later collMod. If the contract was emitted from models, run \`prisma contract emit\` again: a contract built from models gives a time-series collection no validator. If it was written by hand, remove the validator from collection ${collName}, or remove its timeseries option.`,
     });
   }
 

@@ -7,13 +7,11 @@ import {
   validatorOf,
 } from './derive-json-schema';
 import type { MongoValidator } from './ir/mongo-validator';
-import { getsValidator, type ValidatedCollectionsInput } from './validated-collections';
+import { type DeclaredCollections, getsValidator } from './validated-collections';
 
 export type CollectionModel = ValidatorModel & StoredModel;
 
-export interface CollectionValidatorsInput
-  extends ModelValidatorSources,
-    ValidatedCollectionsInput {
+export interface CollectionValidatorsInput extends ModelValidatorSources, DeclaredCollections {
   readonly models: Record<string, CollectionModel>;
 }
 

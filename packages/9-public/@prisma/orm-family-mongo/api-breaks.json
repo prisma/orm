@@ -41,8 +41,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "1068fbf8b5b9c230",
-    "reason": "The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. Its input now takes a required `timeSeriesCollections`, the collections created as time-series collections: MongoDB refuses a validator on one, so such a collection gets no validator, and an enum a validator cannot list is not refused when only time-series collections store it. Pass `new Set()` when no collection is a time-series collection."
+    "fingerprint": "994a78e05f64018e",
+    "reason": "The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. Its input no longer takes `controlPolicies`; it takes the contract's collections, each one's `control` and `options` keyed by name, and `defaultControlPolicy`. A time-series collection, whose options set `timeseries`, gets no validator, since MongoDB refuses one on it, and an enum a validator cannot list is not refused when only time-series collections store it."
   },
   {
     "path": "./contract",
@@ -500,7 +500,25 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "0688ca2a196e547e",
-    "reason": "Its input now takes a required `timeSeriesCollections`, the collections created as time-series collections: MongoDB refuses a validator on one, so such a collection gets no validator, and an enum a validator cannot list is not refused when only time-series collections store it. Pass `new Set()` when no collection is a time-series collection."
+    "fingerprint": "5fc9b5cfbdefe2a2",
+    "reason": "Its input no longer takes `controlPolicies`; it takes the contract's collections, each one's `control` and `options` keyed by name, and `defaultControlPolicy`. A time-series collection, whose options set `timeseries`, gets no validator, since MongoDB refuses one on it, and an enum a validator cannot list is not refused when only time-series collections store it."
+  },
+  {
+    "path": "./contract",
+    "export": "CollectionValidatorsInput",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "617ec3d67363eedd",
+    "reason": "It no longer has `controlPolicies`; it has the contract's collections, each one's `control` and `options` keyed by name, and `defaultControlPolicy`, so a time-series collection, whose options set `timeseries`, gets no validator, since MongoDB refuses one on it."
+  },
+  {
+    "path": "./contract",
+    "export": "MongoContractRefusalsInput",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "1365a0ca0c448f05",
+    "reason": "It no longer has `controlPolicies`; it has the contract's collections, each one's `control` and `options` keyed by name, and `defaultControlPolicy`, so a time-series collection, whose options set `timeseries`, gets no validator, since MongoDB refuses one on it."
   }
 ]

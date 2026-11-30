@@ -94,24 +94,16 @@ export function buildMongoContractFromDefinition(
   });
   if (refusals.length > 0) return notOk({ refusals, warnings });
 
-  const controlPolicies = {
-    collections: Object.fromEntries(
-      Object.entries(collections).map(([name, collection]) => [name, collection.control]),
-    ),
+  const declaredCollections = {
+    collections,
     defaultControlPolicy: definition.defaultControlPolicy,
   };
-  const timeSeriesCollections = new Set(
-    Object.entries(collections).flatMap(([name, collection]) =>
-      collection.options?.timeseries === undefined ? [] : [name],
-    ),
-  );
   const validatorRefusals = mongoContractRefusalsOf({
     models: builtModels,
     valueObjects: builtValueObjects,
     enums: builtEnums,
     lookups,
-    controlPolicies,
-    timeSeriesCollections,
+    ...declaredCollections,
   }).filter((refusal) => definition.writesCollectionValidators || !isAboutEnumListing(refusal));
   if (validatorRefusals.length > 0) {
     return notOk({
@@ -135,8 +127,7 @@ export function buildMongoContractFromDefinition(
           },
         },
         valueSets: storageValueSets,
-        controlPolicies,
-        timeSeriesCollections,
+        ...declaredCollections,
       })
     : {};
   const storage = buildMongoStorage({

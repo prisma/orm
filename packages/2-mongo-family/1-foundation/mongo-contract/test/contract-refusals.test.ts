@@ -30,8 +30,8 @@ function refusals(input: Partial<Parameters<typeof mongoContractRefusalsOf>[0]>)
     valueObjects: {},
     enums: {},
     lookups: mongoTypeLookups,
-    controlPolicies: { collections: {}, defaultControlPolicy: undefined },
-    timeSeriesCollections: new Set(),
+    collections: {},
+    defaultControlPolicy: undefined,
     ...input,
   });
 }
@@ -156,7 +156,7 @@ describe('mongoContractRefusalsOf', () => {
             { storage: { collection: 'jobs' } },
           ),
         },
-        controlPolicies: { collections: { jobs: 'external' }, defaultControlPolicy: undefined },
+        collections: { jobs: { control: 'external' } },
       }),
     ).toEqual([]);
   });
@@ -174,7 +174,7 @@ describe('mongoContractRefusalsOf', () => {
             { storage: { collection: 'jobs' } },
           ),
         },
-        timeSeriesCollections: new Set(['jobs']),
+        collections: { jobs: { options: { timeseries: { timeField: 'at' } } } },
       }),
     ).toEqual([]);
   });

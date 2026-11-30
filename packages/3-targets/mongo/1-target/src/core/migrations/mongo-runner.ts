@@ -1447,14 +1447,18 @@ function isDuplicateKeyError(error: unknown): error is object {
   );
 }
 
-/** An error the MongoDB server answered a command with, which carries the server's error code. */
+const TRANSIENT_ERROR_LABELS = ['RetryableWriteError', 'TransientTransactionError'];
+
+/**
+ * Whether the server refused a command outright, so it changed nothing: a `MongoServerError` with no write concern error, after which the command may have been applied, and no label that marks the error as transient.
+ */
 function isServerRefusal(error: unknown): error is object {
-  return (
-    typeof error === 'object' &&
-    error !== null &&
-    typeof Reflect.get(error, 'code') === 'number' &&
-    typeof Reflect.get(error, 'errmsg') === 'string'
-  );
+  if (typeof error !== 'object' || error === null) return false;
+  if (Reflect.get(error, 'name') !== 'MongoServerError') return false;
+  if (typeof Reflect.get(error, 'code') !== 'number') return false;
+  if (Reflect.get(error, 'writeConcernError') !== undefined) return false;
+  const labels: unknown = Reflect.get(error, 'errorLabels');
+  return !(Array.isArray(labels) && labels.some((label) => TRANSIENT_ERROR_LABELS.includes(label)));
 }
 
 /** The failure for a DDL command the server refused, such as a create with options it does not allow together. */
@@ -1463,16 +1467,23 @@ function refusedCommandFailure(
   error: object,
   before: Ran,
 ): MongoMigrationRunnerResult {
-  return runnerFailure(
-    'MIGRATION.EXECUTION_FAILED',
-    `Operation ${op.id} failed: MongoDB refused the command: ${mongoErrorText(error)}`,
-    {
-      why: rerunText(
-        'Fix what MongoDB names in the contract or the migration, then run the command again',
-        before,
-      ),
-      meta: { operationId: op.id, mongoCode: Reflect.get(error, 'code') },
-    },
+  const mongoCode: unknown = Reflect.get(error, 'code');
+  const codeName: unknown = Reflect.get(error, 'codeName');
+  const mongoError = typeof codeName === 'string' ? `${mongoCode} (${codeName})` : `${mongoCode}`;
+  return notOk(
+    migrationRunnerFailure(
+      'MIGRATION.EXECUTION_FAILED',
+      `Operation ${op.id} failed: MongoDB refused the command with error ${mongoError}: ${mongoErrorText(error)}`,
+      {
+        why: rerunText('Fix what MongoDB names, then run the command again', before),
+        meta: {
+          operationId: op.id,
+          mongoCode,
+          ...(typeof codeName === 'string' ? { codeName } : {}),
+        },
+        cause: error,
+      },
+    ),
   );
 }
 

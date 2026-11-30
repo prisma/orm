@@ -94,8 +94,8 @@ const ACCOUNT_VALIDATOR = deriveCollectionValidators({
   lookups: { codecLookup, dataTypeLookup: createDataTypeLookup(mongoDataTypes) },
   storage: { namespaces: {} },
   valueSets: storageValueSets,
-  controlPolicies: { collections: {}, defaultControlPolicy: undefined },
-  timeSeriesCollections: new Set(),
+  collections: {},
+  defaultControlPolicy: undefined,
 })['accounts'];
 if (ACCOUNT_VALIDATOR === undefined) throw new Error('expected a validator for accounts');
 

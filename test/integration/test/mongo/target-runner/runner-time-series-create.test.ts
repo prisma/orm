@@ -57,11 +57,12 @@ describe('a time-series collection created from a contract', () => {
       expect(result.ok ? undefined : result.failure).toMatchObject({
         code: 'MIGRATION.EXECUTION_FAILED',
         message:
-          "Operation collection.readings.create failed: MongoDB refused the command: runner_time_series_create_test.readings: 'timeseries' is not allowed with 'validator'",
-        why: 'Fix what MongoDB names in the contract or the migration, then run the command again; operations that already ran are skipped. The failed apply changed nothing.',
+          "Operation collection.readings.create failed: MongoDB refused the command with error 72 (InvalidOptions): runner_time_series_create_test.readings: 'timeseries' is not allowed with 'validator'",
+        why: 'Fix what MongoDB names, then run the command again; operations that already ran are skipped. The failed apply changed nothing.',
         meta: {
           operationId: 'collection.readings.create',
-          mongoCode: expect.any(Number),
+          mongoCode: 72,
+          codeName: 'InvalidOptions',
           databaseUnchanged: true,
         },
       });
