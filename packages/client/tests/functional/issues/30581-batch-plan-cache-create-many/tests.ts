@@ -54,11 +54,11 @@ testMatrix.setupTestSuite(
       const batch = (value: number) =>
         prisma.$transaction([prisma.item.deleteMany(), prisma.item.create({ data: { id: 1, value } })])
 
-      await batch(1)
-      const hits = await countBatchCacheHits(() => batch(2))
+      await batch(2)
+      const hits = await countBatchCacheHits(() => batch(3))
 
       expect(hits).toBe(1)
-      expect(await prisma.item.findMany()).toEqual([{ id: 1, value: 2 }])
+      expect(await prisma.item.findMany()).toEqual([{ id: 1, value: 3 }])
     })
   },
   {
