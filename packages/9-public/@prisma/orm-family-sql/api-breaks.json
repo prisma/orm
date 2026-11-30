@@ -284,8 +284,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "19cb00b394a9b25b",
-    "reason": "An extension declares no capabilities: an extension descriptor or pack ref that declares `capabilities` no longer type-checks, and emit no longer adds an extension’s capabilities to the contract."
+    "fingerprint": "677a8dbfad04ae5c",
+    "reason": "An extension declares no capabilities: an extension descriptor or pack ref that declares `capabilities` no longer type-checks, and emit no longer adds an extension’s capabilities to the contract. An index type's options validator, which these types carry, is now typed as a Standard Schema (`StandardSchemaV1`) of the options an author writes; a registration written with arktype's `type(...)` still compiles, and code that calls a registered entry's `options` directly calls `options['~standard'].validate(value)` instead."
   },
   {
     "path": "./contract-ts",
@@ -293,8 +293,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "b754521c357bcc4b",
-    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. The option or input that gives that list is named `requiredCapabilities` too."
+    "fingerprint": "0cc8023cfba7fd95",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. The option or input that gives that list is named `requiredCapabilities` too. An index type's options validator, which these types carry, is now typed as a Standard Schema (`StandardSchemaV1`) of the options an author writes; a registration written with arktype's `type(...)` still compiles, and code that calls a registered entry's `options` directly calls `options['~standard'].validate(value)` instead."
   },
   {
     "path": "./contract-ts",
@@ -446,8 +446,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "19cb00b394a9b25b",
-    "reason": "An extension declares no capabilities: an extension descriptor or pack ref that declares `capabilities` no longer type-checks, and emit no longer adds an extension’s capabilities to the contract."
+    "fingerprint": "677a8dbfad04ae5c",
+    "reason": "An extension declares no capabilities: an extension descriptor or pack ref that declares `capabilities` no longer type-checks, and emit no longer adds an extension’s capabilities to the contract. An index type's options validator, which these types carry, is now typed as a Standard Schema (`StandardSchemaV1`) of the options an author writes; a registration written with arktype's `type(...)` still compiles, and code that calls a registered entry's `options` directly calls `options['~standard'].validate(value)` instead."
   },
   {
     "path": "./contract-ts/contract-builder",
@@ -455,8 +455,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "b754521c357bcc4b",
-    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. The option or input that gives that list is named `requiredCapabilities` too."
+    "fingerprint": "0cc8023cfba7fd95",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. The option or input that gives that list is named `requiredCapabilities` too. An index type's options validator, which these types carry, is now typed as a Standard Schema (`StandardSchemaV1`) of the options an author writes; a registration written with arktype's `type(...)` still compiles, and code that calls a registered entry's `options` directly calls `options['~standard'].validate(value)` instead."
   },
   {
     "path": "./contract-ts/contract-builder",
@@ -2545,5 +2545,464 @@
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "f4cd0a837ccc984f",
     "reason": "The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./runtime/internal/prepared-query",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The internal prepared-query entry is removed; an extension imports ea_preparedStatementQuery, ea_preparedStatementExecute, ea_transactionStart, ea_createTransactionStart and their Ea_ target types from ./runtime; its other names (settlementOf, transactionSettlement, wasRefusedBeforeBegin, SettledTransactionTarget, TransactionSettlementState, TransactionStart) are no longer exported."
+  },
+  {
+    "path": "./contract",
+    "export": "sqlContractCanonicalizationHooks",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "Removed with the path patterns the framework used to leave out empty values: each family's `normalizeStorage` now names the defaults it leaves out, and `StorageSort` is renamed `NormalizeStorage` (ADR 010)."
+  },
+  {
+    "path": "./contract/canonicalization-hooks",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "Renamed to `contract/normal-form`: the module now holds the family's normal form of storage, which also leaves out the family's defaults, not only hash hooks (ADR 010)."
+  },
+  {
+    "path": "./family",
+    "export": "SqlContractSerializer",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "8f554f25f6bc0827",
+    "reason": "Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332)."
+  },
+  {
+    "path": "./family",
+    "export": "SqlContractSerializer",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "8f554f25f6bc0827",
+    "reason": "Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332)."
+  },
+  {
+    "path": "./family",
+    "export": "SqlContractSerializerBase",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "81aac9dfdd5fb63f",
+    "reason": "Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332)."
+  },
+  {
+    "path": "./family",
+    "export": "SqlContractSerializerBase",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "81aac9dfdd5fb63f",
+    "reason": "Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332)."
+  },
+  {
+    "path": "./family/ir",
+    "export": "SqlContractSerializer",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "8f554f25f6bc0827",
+    "reason": "Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332)."
+  },
+  {
+    "path": "./family/ir",
+    "export": "SqlContractSerializer",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "8f554f25f6bc0827",
+    "reason": "Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332)."
+  },
+  {
+    "path": "./family/ir",
+    "export": "SqlContractSerializerBase",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "81aac9dfdd5fb63f",
+    "reason": "Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332)."
+  },
+  {
+    "path": "./family/ir",
+    "export": "SqlContractSerializerBase",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "81aac9dfdd5fb63f",
+    "reason": "Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332)."
+  },
+  {
+    "path": "./family",
+    "export": "CodecControlHooks",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "c224012423841814",
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
+  },
+  {
+    "path": "./family",
+    "export": "PlanFieldEventOperationsOptions",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e4deed8f0a00855e",
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
+  },
+  {
+    "path": "./family",
+    "export": "SqlControlTargetDescriptor",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "0518085328ecaab7",
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). A SQL target also gives `readOperations`, which reads a migration's `ops.json` and refuses a key the format does not define; the migrations a refusal names are typed as the runner's own migration edges (prisma/orm#31200)."
+  },
+  {
+    "path": "./family",
+    "export": "SqlMigrationRunner",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "269aebda057cb7e4",
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
+  },
+  {
+    "path": "./family",
+    "export": "SqlMigrationRunnerErrorCode",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "199173054d988d72",
+    "reason": "The migration runner can now fail with `MIGRATION.DATABASE_CAPABILITIES_NOT_PROVIDED`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
+  },
+  {
+    "path": "./family",
+    "export": "SqlMigrationRunnerFailure",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "dd12f740341b4e57",
+    "reason": "The migration runner can now fail with `MIGRATION.DATABASE_CAPABILITIES_NOT_PROVIDED`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
+  },
+  {
+    "path": "./family",
+    "export": "SqlMigrationRunnerResult",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "78f4568a78d09966",
+    "reason": "The migration runner can now fail with `MIGRATION.DATABASE_CAPABILITIES_NOT_PROVIDED`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
+  },
+  {
+    "path": "./family",
+    "export": "StorageTypeVerdictInput",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "8791556c54468320",
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
+  },
+  {
+    "path": "./family",
+    "export": "computeStorageTypeVerdict",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "4e3787c3298d64e2",
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
+  },
+  {
+    "path": "./family",
+    "export": "detectTableNameCaseChanges",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "6289ff52def3fc97",
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
+  },
+  {
+    "path": "./family",
+    "export": "extractCodecControlHooks",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "9dca1379e3828f94",
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
+  },
+  {
+    "path": "./family",
+    "export": "runnerFailure",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "0e69afd3ec32af8f",
+    "reason": "The migration runner can now fail with `MIGRATION.DATABASE_CAPABILITIES_NOT_PROVIDED`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
+  },
+  {
+    "path": "./family/control",
+    "export": "CodecControlHooks",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "c224012423841814",
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
+  },
+  {
+    "path": "./family/control",
+    "export": "PlanFieldEventOperationsOptions",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e4deed8f0a00855e",
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
+  },
+  {
+    "path": "./family/control",
+    "export": "SqlControlTargetDescriptor",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "0518085328ecaab7",
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). A SQL target also gives `readOperations`, which reads a migration's `ops.json` and refuses a key the format does not define; the migrations a refusal names are typed as the runner's own migration edges (prisma/orm#31200)."
+  },
+  {
+    "path": "./family/control",
+    "export": "SqlMigrationRunner",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "269aebda057cb7e4",
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
+  },
+  {
+    "path": "./family/control",
+    "export": "SqlMigrationRunnerErrorCode",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "199173054d988d72",
+    "reason": "The migration runner can now fail with `MIGRATION.DATABASE_CAPABILITIES_NOT_PROVIDED`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
+  },
+  {
+    "path": "./family/control",
+    "export": "SqlMigrationRunnerFailure",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "dd12f740341b4e57",
+    "reason": "The migration runner can now fail with `MIGRATION.DATABASE_CAPABILITIES_NOT_PROVIDED`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
+  },
+  {
+    "path": "./family/control",
+    "export": "SqlMigrationRunnerResult",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "78f4568a78d09966",
+    "reason": "The migration runner can now fail with `MIGRATION.DATABASE_CAPABILITIES_NOT_PROVIDED`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
+  },
+  {
+    "path": "./family/control",
+    "export": "detectTableNameCaseChanges",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "6289ff52def3fc97",
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
+  },
+  {
+    "path": "./family/control",
+    "export": "extractCodecControlHooks",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "9dca1379e3828f94",
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
+  },
+  {
+    "path": "./family/control",
+    "export": "runnerFailure",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "0e69afd3ec32af8f",
+    "reason": "The migration runner can now fail with `MIGRATION.DATABASE_CAPABILITIES_NOT_PROVIDED`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
+  },
+  {
+    "path": "./family/diff",
+    "export": "StorageTypeVerdictInput",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "8791556c54468320",
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
+  },
+  {
+    "path": "./family/diff",
+    "export": "computeStorageTypeVerdict",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "4e3787c3298d64e2",
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
+  },
+  {
+    "path": "./contract",
+    "export": "IndexTypeBuilder",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "7b167d551ff29093",
+    "reason": "An index type's options validator is now typed as a Standard Schema (`StandardSchemaV1` from `@standard-schema/spec`) of the options an author writes, so Prisma can check a validator built by another copy of arktype. A registration written with arktype's `type(...)` still compiles, including one with a morph, a default or `.pipe`, whose options are now typed as its input; code that calls a registered entry's `options` directly calls `options['~standard'].validate(value)` instead."
+  },
+  {
+    "path": "./contract",
+    "export": "IndexTypeEntry",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "1e5a63bbe5627d78",
+    "reason": "An index type's options validator is now typed as a Standard Schema (`StandardSchemaV1` from `@standard-schema/spec`) of the options an author writes, so Prisma can check a validator built by another copy of arktype. A registration written with arktype's `type(...)` still compiles, including one with a morph, a default or `.pipe`, whose options are now typed as its input; code that calls a registered entry's `options` directly calls `options['~standard'].validate(value)` instead."
+  },
+  {
+    "path": "./contract",
+    "export": "IndexTypeRegistration",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "1f52e5d76e451c83",
+    "reason": "An index type's options validator is now typed as a Standard Schema (`StandardSchemaV1` from `@standard-schema/spec`) of the options an author writes, so Prisma can check a validator built by another copy of arktype. A registration written with arktype's `type(...)` still compiles, including one with a morph, a default or `.pipe`, whose options are now typed as its input; code that calls a registered entry's `options` directly calls `options['~standard'].validate(value)` instead."
+  },
+  {
+    "path": "./contract",
+    "export": "IndexTypeRegistry",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "d41edc6b89738634",
+    "reason": "An index type's options validator is now typed as a Standard Schema (`StandardSchemaV1` from `@standard-schema/spec`) of the options an author writes, so Prisma can check a validator built by another copy of arktype. A registration written with arktype's `type(...)` still compiles, including one with a morph, a default or `.pipe`, whose options are now typed as its input; code that calls a registered entry's `options` directly calls `options['~standard'].validate(value)` instead."
+  },
+  {
+    "path": "./contract",
+    "export": "createIndexTypeRegistry",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "6fe1eefbcdc75e6c",
+    "reason": "An index type's options validator is now typed as a Standard Schema (`StandardSchemaV1` from `@standard-schema/spec`) of the options an author writes, so Prisma can check a validator built by another copy of arktype. A registration written with arktype's `type(...)` still compiles, including one with a morph, a default or `.pipe`, whose options are now typed as its input; code that calls a registered entry's `options` directly calls `options['~standard'].validate(value)` instead."
+  },
+  {
+    "path": "./contract",
+    "export": "defineIndexTypes",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "19d1a0c3a2f57e09",
+    "reason": "An index type's options validator is now typed as a Standard Schema (`StandardSchemaV1` from `@standard-schema/spec`) of the options an author writes, so Prisma can check a validator built by another copy of arktype. A registration written with arktype's `type(...)` still compiles, including one with a morph, a default or `.pipe`, whose options are now typed as its input; code that calls a registered entry's `options` directly calls `options['~standard'].validate(value)` instead."
+  },
+  {
+    "path": "./contract",
+    "export": "indexTypeRegistryOf",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "af4744a55c389fca",
+    "reason": "An index type's options validator is now typed as a Standard Schema (`StandardSchemaV1` from `@standard-schema/spec`) of the options an author writes, so Prisma can check a validator built by another copy of arktype. A registration written with arktype's `type(...)` still compiles, including one with a morph, a default or `.pipe`, whose options are now typed as its input; code that calls a registered entry's `options` directly calls `options['~standard'].validate(value)` instead."
+  },
+  {
+    "path": "./contract",
+    "export": "validateIndexTypes",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "a6c142c4b469bec1",
+    "reason": "An index type's options validator is now typed as a Standard Schema (`StandardSchemaV1` from `@standard-schema/spec`) of the options an author writes, so Prisma can check a validator built by another copy of arktype. A registration written with arktype's `type(...)` still compiles, including one with a morph, a default or `.pipe`, whose options are now typed as its input; code that calls a registered entry's `options` directly calls `options['~standard'].validate(value)` instead."
+  },
+  {
+    "path": "./contract/index-type-validation",
+    "export": "validateIndexTypes",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "a6c142c4b469bec1",
+    "reason": "An index type's options validator is now typed as a Standard Schema (`StandardSchemaV1` from `@standard-schema/spec`) of the options an author writes, so Prisma can check a validator built by another copy of arktype. A registration written with arktype's `type(...)` still compiles, including one with a morph, a default or `.pipe`, whose options are now typed as its input; code that calls a registered entry's `options` directly calls `options['~standard'].validate(value)` instead."
+  },
+  {
+    "path": "./contract/index-types",
+    "export": "IndexTypeBuilder",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "7b167d551ff29093",
+    "reason": "An index type's options validator is now typed as a Standard Schema (`StandardSchemaV1` from `@standard-schema/spec`) of the options an author writes, so Prisma can check a validator built by another copy of arktype. A registration written with arktype's `type(...)` still compiles, including one with a morph, a default or `.pipe`, whose options are now typed as its input; code that calls a registered entry's `options` directly calls `options['~standard'].validate(value)` instead."
+  },
+  {
+    "path": "./contract/index-types",
+    "export": "IndexTypeEntry",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "1e5a63bbe5627d78",
+    "reason": "An index type's options validator is now typed as a Standard Schema (`StandardSchemaV1` from `@standard-schema/spec`) of the options an author writes, so Prisma can check a validator built by another copy of arktype. A registration written with arktype's `type(...)` still compiles, including one with a morph, a default or `.pipe`, whose options are now typed as its input; code that calls a registered entry's `options` directly calls `options['~standard'].validate(value)` instead."
+  },
+  {
+    "path": "./contract/index-types",
+    "export": "IndexTypeRegistration",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "1f52e5d76e451c83",
+    "reason": "An index type's options validator is now typed as a Standard Schema (`StandardSchemaV1` from `@standard-schema/spec`) of the options an author writes, so Prisma can check a validator built by another copy of arktype. A registration written with arktype's `type(...)` still compiles, including one with a morph, a default or `.pipe`, whose options are now typed as its input; code that calls a registered entry's `options` directly calls `options['~standard'].validate(value)` instead."
+  },
+  {
+    "path": "./contract/index-types",
+    "export": "IndexTypeRegistry",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "d41edc6b89738634",
+    "reason": "An index type's options validator is now typed as a Standard Schema (`StandardSchemaV1` from `@standard-schema/spec`) of the options an author writes, so Prisma can check a validator built by another copy of arktype. A registration written with arktype's `type(...)` still compiles, including one with a morph, a default or `.pipe`, whose options are now typed as its input; code that calls a registered entry's `options` directly calls `options['~standard'].validate(value)` instead."
+  },
+  {
+    "path": "./contract/index-types",
+    "export": "createIndexTypeRegistry",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "6fe1eefbcdc75e6c",
+    "reason": "An index type's options validator is now typed as a Standard Schema (`StandardSchemaV1` from `@standard-schema/spec`) of the options an author writes, so Prisma can check a validator built by another copy of arktype. A registration written with arktype's `type(...)` still compiles, including one with a morph, a default or `.pipe`, whose options are now typed as its input; code that calls a registered entry's `options` directly calls `options['~standard'].validate(value)` instead."
+  },
+  {
+    "path": "./contract/index-types",
+    "export": "defineIndexTypes",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "19d1a0c3a2f57e09",
+    "reason": "An index type's options validator is now typed as a Standard Schema (`StandardSchemaV1` from `@standard-schema/spec`) of the options an author writes, so Prisma can check a validator built by another copy of arktype. A registration written with arktype's `type(...)` still compiles, including one with a morph, a default or `.pipe`, whose options are now typed as its input; code that calls a registered entry's `options` directly calls `options['~standard'].validate(value)` instead."
+  },
+  {
+    "path": "./contract/index-types",
+    "export": "indexTypeRegistryOf",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "af4744a55c389fca",
+    "reason": "An index type's options validator is now typed as a Standard Schema (`StandardSchemaV1` from `@standard-schema/spec`) of the options an author writes, so Prisma can check a validator built by another copy of arktype. A registration written with arktype's `type(...)` still compiles, including one with a morph, a default or `.pipe`, whose options are now typed as its input; code that calls a registered entry's `options` directly calls `options['~standard'].validate(value)` instead."
   }
 ]
