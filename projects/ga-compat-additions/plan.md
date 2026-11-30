@@ -11,6 +11,7 @@ Spec: [spec.md](spec.md). Stream plan: `projects/ga-compatibility/plan.md` on br
 | 1c. Sets on types that are not exported | Not started; must be done before 8.0. 59 sets in 8 packages, listed in [unexported-sets.md](unexported-sets.md); about 10 are received by users and may grow, such as the database targets' error codes | |
 | 2. Error codes do not disappear | Merged | prisma/orm#31245 |
 | 3. The name rule | Merged | prisma/orm#31259 |
+| 3b. Query operations keyed by name and column type | Not started; must merge before 8.0. | |
 | 4. Interfaces users implement | Done: the API check reported a required member planted on the cache middleware's store interface, so no list is needed (ADR 336) | prisma/orm#31246 |
 
 ## Slices
@@ -57,6 +58,17 @@ Agreed on 2026-11-29. Recorded in ADR 342.
 - The shared registries (column operators, aggregate operations, `using` methods) still refuse two contributions with one name; not part of this project.
 - ADRs 020 and 259 updated in place; the stream spec's section 5.1 gains the client half.
 - An upgrade-instruction entry for `db.orm.fragment` → `db.fragment`.
+
+### 3b. Query operations keyed by name and column type
+
+- The query operation registry (`createOperationRegistry` in `packages/1-framework/1-core/operations`, filled from each package's `queryOperations()`) is keyed by name alone, so two packages cannot both have a `distance`, even for different column types. Key it by name and the column type each operation applies to, resolving an operation attached by a trait to every column type that carries the trait, as the aggregate registry already does.
+- Key the contract's emitted types the same way. Today the emitter joins each package's `QueryOperationTypes` with `&`, which merges two entries with one name into one that fits neither.
+- `fns.<name>` chooses by the column type of its first argument when two operations share the name.
+- Refuse at start-up, with `CONTRACT.PACK_CONTRIBUTION_INVALID` naming both packages and the column type: two operations with one name for one column type; an operation named like a built-in `fns` function or a built-in field method; two aggregate overloads from different packages that resolve to one input type, where today an exact column type silently beats a trait. Check query operations at `contract emit` too, as aggregates are.
+- Extension authors keep writing one record per package, keyed by name.
+- This changes the framework's operation registry, within this project's agreement to change the framework domain for its goals.
+- Measure the type-checking cost before and after on `examples/prisma-8-demo` with `pnpm typecheck --extendedDiagnostics`, as ADR 259 did.
+- Must merge before 8.0: generated `contract.d.ts` files and the copies in migration snapshots keep the `&`, and published APIs (`OperationRegistry.entries()`, `ExecutionContext.queryOperations`, `createFunctions`) expose the name-keyed shape.
 
 ### 4. Interfaces users implement
 

@@ -18,7 +18,7 @@ Two rules keep a later release from changing what a user or an extension already
 1. **Keep the two kinds of name apart where we can.** `db` holds only names we choose. `db.orm` (a contract's namespaces, or its models on a database with one namespace), `db.sql` and `db.enums` hold only names from the contract.
 2. **Where a space is shared, the name already written wins.** A collection's members are one such space: our builder methods sit beside the aggregate operations that packages contribute. When we add a member there, an extension's operation that already has the name keeps it, and ours is not reachable on that client.
 
-Two cases fall outside these rules, and the sections below state each plainly: a member of a user's own collection class can stop compiling when we add a member with its name and a different type, and two packages that contribute the same name to one registry are still refused at start-up.
+Two cases fall outside these rules, and the sections below state each plainly: a member of a user's own collection class can stop compiling when we add a member with its name and a different type, and two packages that contribute the same name for one column type are still refused at start-up.
 
 ## Why
 
@@ -54,9 +54,15 @@ We did not move contributed operations under `using`, the member [ADR 272](ADR%2
 
 A collection class an application registers keeps every member it declares: no reducer is installed over it, and a member we add later to the base class does not replace it, because the user's class overrides it. If the user's member has the same name as one we add later and a different type, their class stops compiling. The compatibility policy accepts exactly this case for code that implements our interfaces: "an implementation that already has a member with the new member's name and a different type stops compiling. We accept this, as Rust does." A new member cannot avoid every name a user may already have chosen, and a compile error at the upgrade is better than a silent change.
 
-### Spaces that two contributions share
+### Registries our packages and extensions both add to
 
-Column operators, aggregate operations and `using` methods are registries that our own packages and extensions both add to. Two contributions with one name are refused at start-up. So a later release of one of our packages that adds a name a third-party extension already contributes stops that application from starting, which the two rules above do not prevent. [ADR 214](ADR%20214%20-%20Extension%20operator%20surface%20namespaced%20replacement%20operators.md) asks an extension to prefix an operator that replaces a built-in one, such as `cipherstashEq`; it asks nothing of other names, and it is a convention, not a check.
+Three registries take contributions from our own packages and from extensions: query operations (field methods such as `user.email.ilike(…)` and `fromPost.embedding.cosineDistance(…)`, also called as `fns.<name>(…)`), aggregate operations, and the methods under a collection's `using`.
+
+Query operations are keyed by their name and the column type they apply to. Two operations with one name on different column types are both kept, as `eq` makes sense on many types: a later release of the Postgres package can add a `distance` for number columns beside an extension's `distance` for its own column type. `fns.<name>` then chooses by the type of its first argument. Today the registry is keyed by name alone, and the change this decision calls for keys it, and the contract's emitted types, by column type as well. Aggregate operations are already keyed by operation and input type.
+
+Two contributions with one name for one column type are refused at start-up, whichever packages they come from, and never resolved by letting one win. That includes an operation a target attaches by a trait: the Postgres package attaches `ilike` to every column type with the `textual` trait, so an extension's own `ilike` on its own textual column type is refused. It also includes the names of built-in functions and comparison methods: an extension's operation named `eq` or `and` is refused, as [ADR 214](ADR%20214%20-%20Extension%20operator%20surface%20namespaced%20replacement%20operators.md) intends, where today it silently replaces or is replaced by the built-in. Two `using` methods with one name for one model are refused, as [ADR 272](ADR%20272%20-%20Packages%20contribute%20collection%20methods%20computed%20from%20a%20model.md) decides.
+
+This is a deliberate exception to the second rule above. An extension must not provide an operation its target provides. If a later release of a target adds an operation, on its own column types or on a trait it defines, whose name an extension already uses for a column type the target's operation reaches, the application stops at start-up until the extension renames its operation. We accept that: the target stays free to add operations to the types it defines, and the clash is reported at once, at start-up, not as a silent change in what a query does. An extension avoids it by giving its operations a prefix of its own, as ADR 214 asks of replacement operators such as `cipherstashEq`.
 
 ### Where a space must stay shared
 
@@ -67,11 +73,14 @@ A contract source's type names are one: a schema's own `model Ulid` means that m
 - A name we add to `db` cannot hide a schema, model, table or enum.
 - A method we add to collections may be unreachable in an application whose extensions already use its name. That is the cost of not breaking them.
 - Until 8.0.0, adding a member to a collection shows up in review, because the test asks for it on the reserved list.
+- An extension whose operation has the name of an operation its target later adds for the same column type must rename its operation before the application starts again.
 - An aggregate operation named like a member every object inherits, which was skipped without an error before, is now refused.
 
 ## Alternatives considered
 
 - **Our name wins.** Rejected: a release would change what code already written refers to.
-- **Refuse a clash at start-up.** Rejected: adding a name would make a working application throw.
+- **Refuse a clash between a collection member and a contributed aggregate operation at start-up.** Rejected: adding a member would make a working application throw.
+- **Let an extension's operation win over a target's on the extension's own column type.** Rejected: an extension could then silently replace an operation such as `ilike` on its type, which ADR 214 forbids.
+- **Keep a fixed list of each target's operation names at 8.0, so that only names added later give way to an extension.** Rejected: it protects extensions that reuse their target's operation names, at the cost of a list in every target that must never change.
 - **Prefix our own names**, as Prisma 6's client did with `$transaction`. Rejected: `db` already holds only our names, so a prefix there protects nothing, and inside `db.orm` it only makes a clash less likely.
 - **Move contributed aggregate operations under `using`.** Rejected: it changes every extension's call sites, and the fixed list is enough to keep additions from breaking anyone.
