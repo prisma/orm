@@ -19,6 +19,16 @@ const GUIDE_PATHS = {
 } as const;
 
 /** The script of the step before, whose output this step's script takes in. */
+/**
+ * The script of the `contract-signature-names` change, which the release runs after this one: it
+ * renames the names a path still exports under a new name, such as `ContractMarkerRecordLike`.
+ */
+const SIGNATURE_SCRIPT_PATHS = {
+  app: 'upgrade-instructions/pending/contract-signature-names/app/scripts/contract-signature-names/contract-signature-names.ts',
+  extension:
+    'upgrade-instructions/pending/contract-signature-names/extension/scripts/contract-signature-names/contract-signature-names.ts',
+} as const;
+
 const FACADE_SCRIPT_PATHS = {
   app: 'upgrade-instructions/pending/facade-paths-an-application-uses/app/scripts/facade-paths-an-application-uses/facade-paths-an-application-uses.ts',
   extension:
@@ -194,12 +204,14 @@ describe.each(AUDIENCES)('the %s script', (audience) => {
     const root = project({ 'src/imports.ts': source });
 
     expect(run(SCRIPT_PATHS[audience], root)).toMatch(/^src\/imports\.ts\n/);
+    run(SIGNATURE_SCRIPT_PATHS[audience], root);
     const rewritten = readFileSync(join(root, 'src/imports.ts'), 'utf8');
 
     expect(unpublishedImports(rewritten).sort()).toEqual(
       expectedLeftovers(removedPaths.map(({ path }) => path)),
     );
     run(SCRIPT_PATHS[audience], root);
+    run(SIGNATURE_SCRIPT_PATHS[audience], root);
     expect(readFileSync(join(root, 'src/imports.ts'), 'utf8')).toBe(rewritten);
   });
 

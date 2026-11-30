@@ -62,7 +62,7 @@ const ALLOWED = [
   {
     why: 'a record of what earlier releases shipped or of past work: release notes, the changelog, upgrade instructions and their scripts and fixtures (each names the old names it rewrites), the shipped upgrade guides, project records, the CLI recordings until the record-cli workflow regenerates them, and the API records that name each renamed export and error code by its old name',
     matches: pathIn([
-      /^(CHANGELOG\.md|docs\/releases\/|upgrade-instructions\/|skills\/prisma-8\/upgrading\/|projects\/|drive\/)/,
+      /^(CHANGELOG\.md|docs\/releases\/|upgrade-instructions\/releases\/|skills\/prisma-8\/upgrading\/|projects\/|drive\/)/,
       /^test\/integration\/test\/upgrade-instructions\//,
       /^packages\/1-framework\/3-tooling\/cli\/recordings\/(ascii|svgs)\//,
       /^packages\/9-public\/(@prisma\/[^/]+\/api-breaks\.json|removed-error-codes\.json)$/,
@@ -78,6 +78,7 @@ const ALLOWED = [
       pathIn([
         /^packages\/3-targets\/postgres\/1-target\/migrations\//,
         /prisma-tables-first-migration\.test\.ts$/,
+        /^upgrade-instructions\/pending\/prisma-signatures-and-config\//,
         /prisma-tables-space\.integration\.test\.ts$/,
         /release-candidate-prisma-tables\.ts$/,
         /contract-free\/(columns|ddl)\.test\.ts$/,
@@ -117,6 +118,17 @@ const ALLOWED = [
     why: 'the `verifyMarker` client option and the names built on it, whose public name is not settled yet; temporary, removed by the step that renames the option',
     matches: (relPath, line, token) =>
       TEMPORARY_VERIFY_MARKER.test(token) || TEMPORARY_VERIFY_MARKER.test(line),
+  },
+  {
+    why: 'the upgrade fragment for this rename, which names every old name it rewrites, and any other unreleased upgrade fragment or script naming an old name on purpose: a renamed or removed export, error code, flag, path or `--json` field that a project still holds and the fragment rewrites. Its prose says contract signature like any live doc',
+    matches: (relPath, line, token) =>
+      relPath.startsWith('upgrade-instructions/pending/contract-signature-names/') ||
+      (relPath.startsWith('upgrade-instructions/pending/') &&
+        (/^(?:[\w$]*(?:Marker|MARKER_)[\w$]*|marker[A-Z][\w$]*)$/.test(
+          token.replace(/^[./-]+/, ''),
+        ) ||
+          /(?:^|[./-])marker-(?:lock|only)\b|--marker-only|^marker(?:Hash)?$/.test(token) ||
+          /^(?:CONTRACT|MIGRATION|CONFIG)\.\w*MARKER_\w+$/.test(token.replace(/[^\w.]+$/, '')))),
   },
   {
     why: 'the error reference naming the code a code was renamed from, as it does for every renamed code',

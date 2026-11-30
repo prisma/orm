@@ -1,0 +1,5 @@
+jobs:
+  deploy:
+    steps:
+      - run: pnpm prisma db verify --marker-only
+      - run: pnpm prisma db verify --json | jq -r .marker.storageHash

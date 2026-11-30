@@ -9,15 +9,17 @@ changes:
         - "prisma_contract"
   - id: prisma-tables-api-breaks
     summary: |
-      `@prisma/orm-target-postgres` no longer exports `buildControlTableBootstrapQueries` or `buildSignMarkerBootstrapQueries`, and `PostgresControlAdapter.markerLocation` is typed `string`. A marker read (`MarkerReadResult`) can return the new kind `earlier-release`, the runner's error codes include `MIGRATION.PRISMA_TABLES_MISSING`, and `ControlClient` has a new required method, `bringPrismaSpaceUpToDate`.
+      `@prisma/orm-target-postgres` no longer exports `buildControlTableBootstrapQueries` or `buildSignMarkerBootstrapQueries`, and `PostgresControlAdapter.signatureLocation` is typed `string`. A contract signature read (`SignatureReadResult`) can return the new kind `earlier-release`, the runner's error codes include `MIGRATION.PRISMA_TABLES_MISSING`, and `ControlClient` has a new required method, `bringPrismaSpaceUpToDate`.
     detection:
       glob: "**/*.{ts,tsx,mts,cts}"
       contains:
         - "buildControlTableBootstrapQueries"
         - "buildSignMarkerBootstrapQueries"
         - "markerLocation"
+        - "signatureLocation"
         - "PostgresControlAdapter"
         - "MarkerReadResult"
+        - "SignatureReadResult"
         - "SqlMigrationRunnerErrorCode"
         - "ControlClient"
 ---
@@ -40,7 +42,7 @@ Search the extension's code, scripts and tests for `prisma_contract`, outside `n
   await driver.query('drop schema if exists prisma cascade');
   ```
 
-- A test that reads the marker to check which contract a space was brought to reads `prisma.signatures`. It now also has a row for the contract space `_prisma`, the space of Prisma's own tables, so leave it out of a query whose test expects only the application's and the extension's rows:
+- A test that reads the contract signature to check which contract a space was brought to reads `prisma.signatures`. It now also has a row for the contract space `_prisma`, the space of Prisma's own tables, so leave it out of a query whose test expects only the application's and the extension's rows:
 
   ```sql
   -- Before
@@ -50,7 +52,7 @@ Search the extension's code, scripts and tests for `prisma_contract`, outside `n
   select space, core_hash from prisma.signatures where space <> '_prisma' order by space;
   ```
 
-- A test that reads another column of the marker: the policies it read from `meta -> 'policies'` on the application's row are in the `policies` column of `prisma.config`, `updated_at` is now `signed_at`, and nothing replaces `contract_json`, `canonical_version` or `app_tag`.
+- A test that reads another column of the signature: the policies it read from `meta -> 'policies'` on the application's row are in the `policies` column of `prisma.config`, `updated_at` is now `signed_at`, and nothing replaces `contract_json`, `canonical_version` or `app_tag`.
 
 - A test that creates Prisma's tables by hand must create them in `prisma`. A test that runs the migration runner directly, without the commands above, now fails with `MIGRATION.PRISMA_TABLES_MISSING` until Prisma's tables exist. Create only Prisma's tables first, with the control client's `bringPrismaSpaceUpToDate()`, or with `applyInstalledContractSpace` from `@prisma/orm-toolchain/migration-tools/spaces` when the test has no control client. Do not use `prisma db init` or `dbInit` for this: they also bring the application's or the extension's own space to its contract, so a test of that space's first migration no longer starts from an empty database.
 
@@ -59,7 +61,7 @@ Search the extension's code, scripts and tests for `prisma_contract`, outside `n
 These changes reach code that uses the platform packages, or a facade's paths that re-export them, such as `@prisma/orm-postgres/target/contract-free`. Code that only builds and queries with a facade's client is not affected.
 
 - **`buildControlTableBootstrapQueries` and `buildSignMarkerBootstrapQueries` are removed.** Prisma's own tables are now created by the Prisma space's migration. Code that ran these statements to prepare a database calls `bringPrismaSpaceUpToDate()` on the control client instead, or `applyInstalledContractSpace` from `@prisma/orm-toolchain/migration-tools/spaces` without a client.
-- **`PostgresControlAdapter.markerLocation` is typed `string`.** It was the literal type `"prisma_contract.marker"`. Code that compared it with that literal compares with `"prisma.signatures"`, or uses the value it holds.
-- **`MarkerReadResult` has a new kind, `earlier-release`.** A marker read returns it when Prisma's own tables are still in a release candidate's schema. Code that switches over the kinds exhaustively handles it, for example by reporting that the database needs `prisma db migrate`.
+- **`PostgresControlAdapter.signatureLocation` is typed `string`.** It was the literal type `"prisma_contract.marker"`. Code that compared it with that literal compares with `"prisma.signatures"`, or uses the value it holds.
+- **`SignatureReadResult` has a new kind, `earlier-release`.** A contract signature read returns it when Prisma's own tables are still in a release candidate's schema. Code that switches over the kinds exhaustively handles it, for example by reporting that the database needs `prisma db migrate`.
 - **`SqlMigrationRunnerErrorCode` includes `MIGRATION.PRISMA_TABLES_MISSING`.** The runner returns it when asked to apply a space before Prisma's own tables exist. Code that switches over the codes exhaustively handles it.
 - **`ControlClient` has a new required method, `bringPrismaSpaceUpToDate`.** Code that only calls a control client is not affected. Code that implements `ControlClient` itself, such as a test double or a `createClient` factory passed to `executeMigrateShowPlan`, adds the method; it may return `undefined` when the target carries no Prisma space.

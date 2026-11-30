@@ -13,7 +13,7 @@ changes:
 
 ## `default-logger-console`
 
-The runtime logs warnings and errors that do not stop a call: the marker-check warnings such as `CONTRACT.MARKER_MISMATCH` and `CONTRACT.MARKER_MISSING`, the `CONTRACT.CAPABILITIES_NOT_PROVIDED` warning, the warnings of `lints()` and of `budgets()` in `mode: 'permissive'`, the `runtime.close.waiting-for-activities` warning, and the errors a middleware's `activityEnded` or `activityFinalized` hook throws. A client created without `log` used to drop all of them. It now passes each event object, unchanged, to the console:
+The runtime logs warnings and errors that do not stop a call: the contract signature warnings such as `CONTRACT.SIGNATURE_MISMATCH` and `CONTRACT.SIGNATURE_MISSING`, the `CONTRACT.CAPABILITIES_NOT_PROVIDED` warning, the warnings of `lints()` and of `budgets()` in `mode: 'permissive'`, the `runtime.close.waiting-for-activities` warning, and the errors a middleware's `activityEnded` or `activityFinalized` hook throws. A client created without `log` used to drop all of them. It now passes each event object, unchanged, to the console:
 
 | Level | Goes to |
 | --- | --- |
