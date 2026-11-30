@@ -1,8 +1,15 @@
+import { waitFor } from '../../_utils/tests/waitFor'
+import { NewPrismaClient } from '../../_utils/types'
 import testMatrix from './_matrix'
 // @ts-ignore
-import type { PrismaClient } from './generated/prisma/client'
+import type { Prisma, PrismaClient } from './generated/prisma/client'
 
 declare let prisma: PrismaClient
+declare const newPrismaClient: NewPrismaClient<PrismaClient, typeof PrismaClient>
+
+function ensureUser(email: string) {
+  return prisma.user.upsert({ where: { email }, create: { email }, update: {} })
+}
 
 testMatrix.setupTestSuite(({ clientEngineExecutor }) => {
   test('correctly reports location of a batch error', async () => {
@@ -44,7 +51,7 @@ testMatrix.setupTestSuite(({ clientEngineExecutor }) => {
   })
 
   test('reports the index of a record not found in a batch of findUniqueOrThrow', async () => {
-    await prisma.user.create({ data: { email: 'found@example.com' } })
+    await ensureUser('found@example.com')
 
     const error = await prisma
       .$transaction([
@@ -58,8 +65,51 @@ testMatrix.setupTestSuite(({ clientEngineExecutor }) => {
     expect(error.batchRequestIdx).toBe(1)
   })
 
+  test('reports the index of a record not found in a compacted batch of findUniqueOrThrow', async () => {
+    await ensureUser('compacted@example.com')
+
+    const client = newPrismaClient({ log: [{ emit: 'event', level: 'query' }] })
+    let queriesExecuted = 0
+    // @ts-expect-error - client not typed for log opts for cross generator compatibility
+    client.$on('query', (_event: Prisma.QueryEvent) => queriesExecuted++)
+
+    const results = await Promise.allSettled([
+      client.user.findUniqueOrThrow({ where: { email: 'compacted@example.com' } }),
+      client.user.findUniqueOrThrow({ where: { email: 'notthere@example.com' } }),
+    ])
+
+    expect(results[0].status).toBe('fulfilled')
+    expect(results[1].status).toBe('rejected')
+    const error = (results[1] as PromiseRejectedResult).reason
+    expect(error.name).toBe('PrismaClientKnownRequestError')
+    expect(error.code).toBe('P2025')
+    expect(error.batchRequestIdx).toBe(1)
+    expect(error.message).toContain('.user.findUniqueOrThrow()` invocation')
+    await waitFor(() => expect(queriesExecuted).toBe(1))
+  })
+
+  test('reports the failed query in an automatic batch of an interactive transaction', async () => {
+    const results = await prisma.$transaction(async (tx) =>
+      Promise.allSettled([
+        tx.user.update({ where: { email: 'notthere@example.com' }, data: { memo: 'id is 1' } }),
+        tx.post.findMany({}),
+      ]),
+    )
+
+    expect(
+      results.map((result) =>
+        result.status === 'rejected'
+          ? { code: result.reason.code, batchRequestIdx: result.reason.batchRequestIdx }
+          : result.status,
+      ),
+    ).toEqual([
+      { code: 'P2025', batchRequestIdx: 0 },
+      { code: 'P2025', batchRequestIdx: 0 },
+    ])
+  })
+
   test('reports the failed query even when a query skipped after it rejects first', async () => {
-    await prisma.user.create({ data: { email: 'taken@example.com' } })
+    await ensureUser('taken@example.com')
 
     let openGate!: () => void
     const gate = new Promise<void>((resolve) => (openGate = resolve))
@@ -134,4 +184,21 @@ testMatrix.setupTestSuite(({ clientEngineExecutor }) => {
       { model: 'Post', code: 'P2025', modelName: 'User' },
     ])
   })
+
+  testIf(clientEngineExecutor !== 'remote')(
+    'gives the queries skipped in an automatic batch of an interactive transaction the failed query model',
+    async () => {
+      const results = await prisma.$transaction(async (tx) =>
+        Promise.allSettled([
+          tx.user.update({ where: { email: 'notthere@example.com' }, data: { memo: 'id is 1' } }),
+          tx.post.findMany({}),
+        ]),
+      )
+
+      expect(results.map((result) => result.status === 'rejected' && result.reason.meta?.modelName)).toEqual([
+        'User',
+        'User',
+      ])
+    },
+  )
 })
