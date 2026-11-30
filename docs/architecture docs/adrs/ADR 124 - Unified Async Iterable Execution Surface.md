@@ -32,7 +32,7 @@ Most data layers return a complete array, `Promise<Row[]>`, and add a separate s
 
 - Code that awaits a query works as with any promise; code that needs to stream loops over the same call.
 - Middleware and the result decoder see rows one at a time, so they work for both uses.
-- A result is single-use, which surprises code that reads it twice; the error says what to do.
+- A result can be looped over only once, which surprises code that loops twice; the error says what to do.
 - Whether a loop actually streams depends on the driver and its options, as above.
 
 ## Alternatives considered
