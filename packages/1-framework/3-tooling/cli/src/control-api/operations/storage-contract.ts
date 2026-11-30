@@ -34,6 +34,12 @@ export interface ContractIR {
   readonly contractDts: string;
 }
 
+/** A contract whose declarations are rendered only if its snapshot is written. */
+export interface PendingContractIR {
+  readonly contract: unknown;
+  readonly renderContractDts: () => Promise<Result<string, CliStructuredError>>;
+}
+
 /** The contract a command brings a database to, and what renders its declarations. */
 export interface AppliedSnapshotSource {
   readonly contractJson: Record<string, unknown>;
@@ -195,7 +201,7 @@ export async function recordStorageContract(args: {
   readonly config: PrismaConfig;
   readonly migrationsDir: string;
   readonly hash: string;
-  readonly contractIR: ContractIR;
+  readonly contractIR: ContractIR | PendingContractIR;
   /** True when this run planned from the snapshot under `hash` and answered every question of that plan. */
   readonly answered: boolean;
 }): Promise<Result<RecordedStorageContract, CliStructuredError>> {
@@ -205,11 +211,16 @@ export async function recordStorageContract(args: {
   }
   const judged = await judgeStoredContract(args, contractJson);
   if (judged.kind !== 'replace') return ok(judged);
+  const contractDts =
+    'contractDts' in args.contractIR
+      ? ok(args.contractIR.contractDts)
+      : await args.contractIR.renderContractDts();
+  if (!contractDts.ok) return contractDts;
   try {
     await writeContractSnapshot(
       args.migrationsDir,
       args.hash,
-      { contractJson, contractDts: args.contractIR.contractDts },
+      { contractJson, contractDts: contractDts.value },
       { whenPresent: 'replace' },
     );
     return ok({ kind: 'written' });

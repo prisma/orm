@@ -8,6 +8,7 @@ import {
   CreateIndexCall,
   CreateTableCall,
   DataTransformCall,
+  DeleteEveryRowCall,
   DeleteRowsCall,
   DropColumnCall,
   DropIndexCall,
@@ -223,6 +224,7 @@ describe('renderCallsToTypeScript (sqlite) — the sql import', () => {
     new RenameStoredKeyCall('note', 'body', '$.a', 'b'),
     new RemoveStoredKeyCall('note', 'body', '$.a'),
     new FillStoredKeyCall('note', 'body', '$.a', 1),
+    new DeleteEveryRowCall('note'),
     new DeleteRowsCall('note', 'kind', 'a'),
     new DataTransformCall('data_migration.backfill', 'Backfill', 'note', 'kind', 'Note.kind:run'),
     new RawSqlCall({

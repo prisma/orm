@@ -107,7 +107,7 @@ import {
   resolveToForPlan,
 } from './plan-resolution';
 import { renderSnapshotDeclarations } from './snapshot-declarations';
-import { recordStorageContract } from './storage-contract';
+import { type ContractIR, type PendingContractIR, recordStorageContract } from './storage-contract';
 
 function isEnoent(error: unknown): boolean {
   return error instanceof Error && 'code' in error && error.code === 'ENOENT';
@@ -848,15 +848,27 @@ async function executeMigrationPlanCommandInner(
     [config.target, config.adapter, ...(config.extensions ?? [])],
   );
 
-  async function writeDestinationSnapshot(destHash: string, answered = false): Promise<void> {
+  async function writeDestinationSnapshot(destHash: string): Promise<void> {
     if (destinationDeclarations === null) {
       return;
     }
+    await recordDestinationSnapshot(
+      destHash,
+      { contract: emittedContractJson, contractDts: destinationDeclarations },
+      false,
+    );
+  }
+
+  async function recordDestinationSnapshot(
+    destHash: string,
+    contractIR: ContractIR | PendingContractIR,
+    answered: boolean,
+  ): Promise<void> {
     const recorded = await recordStorageContract({
       config,
       migrationsDir,
       hash: destHash,
-      contractIR: { contract: emittedContractJson, contractDts: destinationDeclarations },
+      contractIR,
       answered,
     });
     if (!recorded.ok) throw recorded.failure;
@@ -1248,10 +1260,11 @@ async function executeMigrationPlanCommandInner(
     ) {
       if (sameStorage && !destinationInStore) {
         // This run planned from the snapshot under this hash and answered every question it asked.
-        const rendered = await renderDestinationDeclarations();
-        if (!rendered.ok) return notOk(rendered.failure);
-        destinationDeclarations = rendered.value;
-        await writeDestinationSnapshot(toStorageHash, true);
+        await recordDestinationSnapshot(
+          toStorageHash,
+          { contract: emittedContractJson, renderContractDts: renderDestinationDeclarations },
+          true,
+        );
       }
       const result: MigrationPlanResult = {
         ok: true,
