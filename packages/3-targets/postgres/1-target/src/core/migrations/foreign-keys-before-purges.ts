@@ -1,3 +1,4 @@
+import type { ReferentialAction } from '@internal/sql-contract/types';
 import { defaultForeignKeyName } from '../default-constraint-names';
 import type { PostgresDatabaseSchemaNode } from '../schema-ir/postgres-database-schema-node';
 import {
@@ -8,11 +9,10 @@ import {
   type PostgresOpFactoryCall,
 } from './op-factory-call';
 
-/** A foreign key the plan drops before deleting the rows it references, by the table it is on. */
-export interface ReferenceDroppedFirst {
-  readonly schemaName: string;
+/** A foreign key in place when a purge deletes the rows it references, by the table it is on. */
+export interface ReferenceAtPurge {
   readonly table: string;
-  readonly columns: readonly string[];
+  readonly onDelete: ReferentialAction | undefined;
 }
 
 interface ForeignKeysBeforePurges {
@@ -20,7 +20,8 @@ interface ForeignKeysBeforePurges {
   readonly drops: readonly DropConstraintCall[];
   /** `structural` without the drops moved into `drops`. */
   readonly structural: readonly PostgresOpFactoryCall[];
-  readonly references: readonly ReferenceDroppedFirst[];
+  /** For each purge, the foreign keys of other tables into its table that stay in place, so its delete acts through their ON DELETE. */
+  readonly referencesAtPurges: ReadonlyMap<PostgresOpFactoryCall, readonly ReferenceAtPurge[]>;
 }
 
 /**
@@ -28,7 +29,7 @@ interface ForeignKeysBeforePurges {
  * the purges, so that the delete neither fails on them nor cascades through them: a drop that
  * `structural` holds and does not add again is moved, and a foreign key of a table that
  * `structural` drops gets a drop of its own. A foreign key the destination keeps stays in place, so
- * its ON DELETE acts on the delete. Schema names go through `ddlSchemaOf`, as calls name the
+ * its ON DELETE acts on the delete, and `referencesAtPurges` lists it. Schema names go through `ddlSchemaOf`, as calls name the
  * unbound namespace by its id.
  */
 export function foreignKeysBeforePurges(input: {
@@ -38,11 +39,9 @@ export function foreignKeysBeforePurges(input: {
   readonly ddlSchemaOf: (schemaName: string) => string;
 }): ForeignKeysBeforePurges {
   const { structural, schema, ddlSchemaOf } = input;
-  const purged = new Set(
-    input.purges
-      .filter((call) => call instanceof DeleteEveryRowCall)
-      .map((call) => JSON.stringify([ddlSchemaOf(call.schemaName), call.tableName])),
-  );
+  const purges = input.purges.filter((call) => call instanceof DeleteEveryRowCall);
+  const purgeOf = (schemaName: string, table: string) =>
+    purges.find((call) => ddlSchemaOf(call.schemaName) === schemaName && call.tableName === table);
   const sameTable = (
     call: { readonly schemaName: string; readonly tableName: string },
     schemaName: string,
@@ -50,19 +49,18 @@ export function foreignKeysBeforePurges(input: {
   ) => ddlSchemaOf(call.schemaName) === ddlSchemaOf(schemaName) && call.tableName === table;
   const moved = new Set<PostgresOpFactoryCall>();
   const added: DropConstraintCall[] = [];
-  const references: ReferenceDroppedFirst[] = [];
+  const referencesAtPurges = new Map<PostgresOpFactoryCall, ReferenceAtPurge[]>(
+    purges.map((purge) => [purge, []]),
+  );
   for (const namespace of Object.values(schema.namespaces)) {
     for (const [table, node] of Object.entries(namespace.tables)) {
       for (const foreignKey of node.foreignKeys) {
-        const referenced = [
-          foreignKey.resolvedReferencedNamespace ?? namespace.schemaName,
-          foreignKey.referencedTable,
-        ];
+        const referencedNamespace = foreignKey.resolvedReferencedNamespace ?? namespace.schemaName;
         const selfReference =
-          referenced[0] === namespace.schemaName && foreignKey.referencedTable === table;
-        if (selfReference || !purged.has(JSON.stringify(referenced))) continue;
+          referencedNamespace === namespace.schemaName && foreignKey.referencedTable === table;
+        const purge = purgeOf(referencedNamespace, foreignKey.referencedTable);
+        if (selfReference || purge === undefined) continue;
         const name = foreignKey.name ?? defaultForeignKeyName(table, foreignKey.columns);
-        const reference = { schemaName: namespace.schemaName, table, columns: foreignKey.columns };
         const drop = structural.find(
           (call) =>
             call instanceof DropConstraintCall &&
@@ -81,10 +79,10 @@ export function foreignKeysBeforePurges(input: {
         );
         if (drop !== undefined && !addedAgain) {
           moved.add(drop);
-          references.push(reference);
         } else if (drop === undefined && tableDrop !== undefined) {
           added.push(new DropConstraintCall(tableDrop.schemaName, table, name, 'foreignKey'));
-          references.push(reference);
+        } else {
+          referencesAtPurges.get(purge)?.push({ table, onDelete: foreignKey.onDelete });
         }
       }
     }
@@ -92,6 +90,6 @@ export function foreignKeysBeforePurges(input: {
   return {
     drops: [...structural.filter((call): call is DropConstraintCall => moved.has(call)), ...added],
     structural: structural.filter((call) => !moved.has(call)),
-    references,
+    referencesAtPurges,
   };
 }

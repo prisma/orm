@@ -821,26 +821,25 @@ Nothing is lost, but the plan cannot be applied, and the user's only route is to
 
 Why deferred: the oracle (`SchemaOwnership` in `packages/1-framework/1-core/framework-components/src/control/control-migration-types.ts`) can say which spaces declare a namespace it is asked about, but cannot list the spaces or namespaces of the composition, so the family cannot ask about the right namespace or tell that another space exists. Either needs a change to that framework interface. It belongs with the entry above, whose fix (giving the offline plan the objects other spaces declare) would also close this.
 
-## The question about deleted rows can leave out a referencing table in another namespace
+## The question about deleted rows names two referencing tables of the same name once
 
-**Found:** CodeRabbit's fourth review of the storage takeovers pull request (prisma/orm#31295), comments 4745951556 and 4745951573, 2026-12-01, by reading the code; not run.
+**Found:** CodeRabbit's fourth review of the storage takeovers pull request (prisma/orm#31295), comment 4745951556, 2026-12-01, by reading the code; not run.
 
-`referencingTables` and `quotedTables` in `packages/3-targets/postgres/1-target/src/core/migrations/operation-subjects.ts` build the PostgreSQL advice that says what deleting rows does to the rows of other tables. Two cases word it wrong:
+`quotedTables` in `packages/3-targets/postgres/1-target/src/core/migrations/operation-subjects.ts` builds the PostgreSQL advice that says what deleting rows does to the rows of other tables, from table names alone. When `billing.entries` and `audit.entries` both reference the deleted rows, the advice names `"entries"` once. Every table whose rows the delete changes is still named; only the namespace that tells two of them apart is missing. Fix: carry the namespace in `ReferenceAtPurge` and qualify the names that collide.
 
-- `billing.entries` and `audit.entries` both reference the deleted rows: the advice names `"entries"` once, since it keeps only the table name.
-- The same plan renames namespace `old_app` to `new_app` and reuses `accounts` there: the delete names `new_app.accounts`, the lookup reads the origin contract, whose foreign keys target `old_app.accounts`, and finds none, so the advice leaves out the cascade.
+Why deferred: wording of the advice; no table the delete acts on is left out.
 
-The delete itself is right in both cases, and the question still asks; only its description of the effect on other tables is short. Fix: carry the namespace in `ReferencingTable` and qualify the names that collide, and for a `DeleteEveryRowCall` look up the removed model's origin table (`modelTable(locator.contract, model)`) instead of the call's coordinate.
+The other case this entry used to hold, a namespace rename in the same plan as a reused table, left out a cascading table entirely. It is fixed: the advice for a delete of every row now comes from the foreign keys `foreignKeysBeforePurges` finds in the schema the plan works on, with the plan's renames applied.
 
-Why deferred: wording of the advice, not what the plan does; the namespace-rename case needs a namespace rename and a reused table in one plan.
+## The row deletes and stored-value updates on `main` do not see rows that row-level security hides from the migration role
 
-## The delete of a reused table's rows does not see rows that row-level security hides from the migration role
+**Found:** CodeRabbit's fourth review of the storage takeovers pull request (prisma/orm#31295), comment 4745951587, 2026-12-01, by reading the code; the code review of round 20 (F59) widened it to these operations.
 
-**Found:** CodeRabbit's fourth review of the storage takeovers pull request (prisma/orm#31295), comment 4745951587, 2026-12-01, by reading the code; not run.
+`deleteRows` (a removed variant's rows) and the stored-value updates (`replaceStoredValue`, `removeStoredValue` and the stored-key fills and removals) in `packages/3-targets/postgres/1-target/src/core/migrations/operations/` each run one statement and a postcheck that reads the same table. When row-level security filters the table for the role that runs the migration, both see only the rows the policies show it. A row it cannot see keeps the removed variant's discriminator or the removed value, and the postcheck passes. A later step may then fail loudly, for example a native enum's value drop, or the rows may read wrong with no error.
 
-`DeleteEveryRowCall` runs `DELETE FROM <table>` with the postcheck `SELECT NOT EXISTS (SELECT 1 FROM <table>)`. When the table has row-level security enabled and the migration role neither bypasses it (superuser, `BYPASSRLS`) nor owns the table without `FORCE ROW LEVEL SECURITY`, both statements see only the rows the policies show the role. Hidden rows survive, the postcheck passes, and the new model then reads them. Nothing is deleted that the user did not agree to; the opposite: rows the user agreed to delete stay.
+`deleteEveryRow`, which the storage takeovers pull request added, stops before its delete in this case: its precheck and its postcheck read `pg_catalog.row_security_active`, which reads only the catalogues and needs no privilege on the table. The same check fits each operation here.
 
-Why deferred: the fix is a choice between a check that cannot be fooled by row-level security (for example a count read with row security off, which needs privileges the role may lack) and a refusal before the delete when row-level security may hide rows from the role. The Prisma tables migration already makes the refusal for its marker copy (`migration.ts`), which is a precedent, but the rule for user tables needs a decision on how a plan learns the role's privileges.
+Why deferred: these operations are on `main` and were not changed by this pull request, and adding the check changes what every plan that uses them does on a database with row-level security. It belongs in its own pull request, with an apply test per operation.
 
 ## A text match in a policy of an observed table can refuse a reused column's drop that nothing blocks
 

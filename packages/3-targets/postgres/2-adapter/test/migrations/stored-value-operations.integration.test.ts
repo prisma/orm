@@ -7,6 +7,7 @@ import { asNamespaceId } from '@internal/contract/types';
 import type { SqlMigrationPlanOperation } from '@internal/family-sql/control';
 import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import {
+  DeleteEveryRowCall,
   DeleteRowsCall,
   RemoveStoredValueCall,
   ReplaceStoredValueCall,
@@ -201,6 +202,50 @@ describe('Postgres stored value operations', { concurrent: false }, () => {
     await runTwice(await new DeleteRowsCall('app', 'task', 'rank', 3).toOp());
 
     expect(await rows('state')).toEqual([{ id: 2, state: 'Feature' }]);
+  });
+
+  it('stops before deleting every row of a table whose rows row-level security filters, and changes nothing', {
+    timeout: testTimeout,
+  }, async () => {
+    await driver.query(`insert into app.task (id, state) values (1, 'seen'), (2, 'hidden')`);
+    await driver.query('drop role if exists task_member');
+    await driver.query('create role task_member nologin');
+    await driver.query('grant usage on schema app, prisma to task_member');
+    await driver.query('grant all on all tables in schema app, prisma to task_member');
+    await driver.query('grant all on all sequences in schema prisma to task_member');
+    await driver.query(`do $$ begin
+      if exists (select 1 from pg_namespace where nspname = '_prisma_dev_wal') then
+        grant usage on schema _prisma_dev_wal to task_member;
+        grant all on all tables in schema _prisma_dev_wal to task_member;
+        grant all on all sequences in schema _prisma_dev_wal to task_member;
+      end if;
+    end $$`);
+    await driver.query('alter table app.task enable row level security');
+    const op = await new DeleteEveryRowCall('app', 'task').toOp();
+
+    async function asMember(using: string) {
+      await driver.query('drop policy if exists task_seen on app.task');
+      await driver.query(`create policy task_seen on app.task to task_member using (${using})`);
+      await driver.query('set role task_member');
+      try {
+        return (await runnerResult(op)).assertNotOk();
+      } finally {
+        await driver.query('reset role');
+      }
+    }
+    const someHidden = await asMember(`state = 'seen'`);
+    const everyRowHidden = await asMember('false');
+
+    expect([someHidden, everyRowHidden].map(({ code, message }) => ({ code, message }))).toEqual(
+      Array(2).fill({
+        code: 'MIGRATION.PRECHECK_FAILED',
+        message: `Operation deleteEveryRow.task failed during precheck: ${op.precheck[0]?.description}`,
+      }),
+    );
+    expect(await rows('state')).toEqual([
+      { id: 1, state: 'seen' },
+      { id: 2, state: 'hidden' },
+    ]);
   });
 
   it('finds a table of the unbound namespace on the search path', {

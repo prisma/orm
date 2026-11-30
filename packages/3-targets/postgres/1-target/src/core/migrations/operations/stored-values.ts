@@ -152,14 +152,26 @@ export function deleteRows(
 
 export function deleteEveryRow(schemaName: string, tableName: string): Op {
   const table = qualifyTableName(schemaName, tableName);
+  const rowSecurityFiltersNoRow = `SELECT NOT COALESCE(pg_catalog.row_security_active(to_regclass(${regclassLiteral(schemaName, tableName)})), false) AS result`;
   return {
     id: `deleteEveryRow.${tableName}`,
     label: `Delete every row of "${tableName}"`,
     operationClass: 'destructive',
     target: targetDetails('table', tableName, schemaName),
-    precheck: [],
+    precheck: [
+      step(
+        `row-level security does not filter the rows of "${tableName}" for the role that runs this migration. A role it filters would delete only the rows it can see, and the rows it cannot see would then read as rows of the model that now uses the table. Run this migration as a role that row-level security does not filter: a superuser, a role with BYPASSRLS, or the owner of "${tableName}" when the table does not force row-level security`,
+        rowSecurityFiltersNoRow,
+        [],
+      ),
+    ],
     execute: [step(`delete every row of "${tableName}"`, `DELETE FROM ${table}`, [])],
     postcheck: [
+      step(
+        `verify row-level security does not filter the rows of "${tableName}"`,
+        rowSecurityFiltersNoRow,
+        [],
+      ),
       step(
         `verify "${tableName}" has no row`,
         `SELECT NOT EXISTS (SELECT 1 FROM ${table}) AS result`,
@@ -167,6 +179,12 @@ export function deleteEveryRow(schemaName: string, tableName: string): Op {
       ),
     ],
   };
+}
+
+function regclassLiteral(schemaName: string, tableName: string): string {
+  return postgresCreateNamespace({ id: schemaName, entries: { table: {} } }).regclassLiteral(
+    tableName,
+  );
 }
 
 function schemaSqlExpression(schemaName: string): string {

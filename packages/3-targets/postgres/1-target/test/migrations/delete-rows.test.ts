@@ -64,7 +64,14 @@ describe('deleteEveryRow', () => {
       label: 'Delete every row of "accounts"',
       operationClass: 'destructive',
       target: { id: 'postgres', details: { schema: 'app', objectType: 'table', name: 'accounts' } },
-      precheck: [],
+      precheck: [
+        {
+          description:
+            'row-level security does not filter the rows of "accounts" for the role that runs this migration. A role it filters would delete only the rows it can see, and the rows it cannot see would then read as rows of the model that now uses the table. Run this migration as a role that row-level security does not filter: a superuser, a role with BYPASSRLS, or the owner of "accounts" when the table does not force row-level security',
+          sql: `SELECT NOT COALESCE(pg_catalog.row_security_active(to_regclass('"app"."accounts"')), false) AS result`,
+          params: [],
+        },
+      ],
       execute: [
         {
           description: 'delete every row of "accounts"',
@@ -73,6 +80,11 @@ describe('deleteEveryRow', () => {
         },
       ],
       postcheck: [
+        {
+          description: 'verify row-level security does not filter the rows of "accounts"',
+          sql: `SELECT NOT COALESCE(pg_catalog.row_security_active(to_regclass('"app"."accounts"')), false) AS result`,
+          params: [],
+        },
         {
           description: 'verify "accounts" has no row',
           sql: 'SELECT NOT EXISTS (SELECT 1 FROM "app"."accounts") AS result',

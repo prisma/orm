@@ -22,7 +22,7 @@ import { ifDefined } from '@internal/utils/defined';
 import { DEFAULT_NAMESPACE_ID } from '../namespace-ids';
 import { accessChangesOfIdentities } from './access-changes';
 import { resolveNamespaceIdForDdlSchema } from './control-policy';
-import type { ReferenceDroppedFirst } from './foreign-keys-before-purges';
+import type { ReferenceAtPurge } from './foreign-keys-before-purges';
 import {
   AddColumnWithTemporaryDefaultCall,
   AlterColumnTypeCall,
@@ -48,62 +48,40 @@ interface Locator {
   readonly storedKeys?: ReadonlyMap<OpFactoryCall, ValueObjectFieldCoordinate>;
   /** The row deletions the planner made for removed variants and for removed models whose table a new model keeps, each with the model whose rows it deletes, as the origin names it. */
   readonly rowDeletions?: ReadonlyMap<OpFactoryCall, ModelCoordinate>;
-  /** The foreign keys the plan drops before it deletes the rows they reference, so the delete does not act through them. */
-  readonly referencesDroppedFirst?: readonly ReferenceDroppedFirst[];
-}
-
-interface ReferencingTable {
-  readonly table: string;
-  readonly onDelete: ReferentialAction | undefined;
+  /** For each delete of every row of a table, the foreign keys of other tables into it that are in place when it runs, as the planner read them from the schema it plans against. */
+  readonly referencesAtPurges?: ReadonlyMap<OpFactoryCall, readonly ReferenceAtPurge[]>;
 }
 
 /**
- * The tables of the locator's contract whose foreign keys reference `table`, other than a table
- * every row of which goes: `table` when `everyRow` says the delete takes all its rows, and the
- * table of `model` when it is another table, whose rows go with the deleted ones. A delete of some
- * rows of `table` acts on the rows it keeps through the table's own foreign keys.
+ * The tables of the locator's contract whose foreign keys reference `table`, other than the table
+ * of `model` when it is another table, whose rows go with the deleted ones. A delete of some rows
+ * of `table` acts on the rows it keeps through the table's own foreign keys.
  */
 function referencingTables(
   locator: Locator,
   namespaceId: string,
   table: string,
   model: ModelCoordinate | undefined,
-  everyRow: boolean,
-): readonly ReferencingTable[] {
+): readonly ReferenceAtPurge[] {
   const own = model === undefined ? undefined : modelTable(locator.contract, model);
-  const isTable = (ownNamespace: string, name: string) =>
-    ownNamespace === namespaceId && name === table;
   return Object.entries(locator.contract.storage.namespaces).flatMap(([ownNamespace, namespace]) =>
     Object.entries(namespace.entries.table ?? {}).flatMap(([name, candidate]) => {
       if (
-        (everyRow && isTable(ownNamespace, name)) ||
-        (own !== undefined &&
-          own.namespaceId === ownNamespace &&
-          own.table === name &&
-          !isTable(ownNamespace, name))
+        own !== undefined &&
+        own.namespaceId === ownNamespace &&
+        own.table === name &&
+        !(ownNamespace === namespaceId && name === table)
       ) {
         return [];
       }
-      const droppedFirst = (columns: readonly string[]) =>
-        (locator.referencesDroppedFirst ?? []).some(
-          (dropped) =>
-            storageNamespaceId(locator, dropped.schemaName) === ownNamespace &&
-            dropped.table === name &&
-            dropped.columns.join() === columns.join(),
-        );
       return candidate.foreignKeys
-        .filter(
-          ({ source, target }) =>
-            target.namespaceId === namespaceId &&
-            target.tableName === table &&
-            !droppedFirst(source.columns),
-        )
+        .filter(({ target }) => target.namespaceId === namespaceId && target.tableName === table)
         .map(({ onDelete }) => ({ table: name, onDelete }));
     }),
   );
 }
 
-function quotedTables(tables: readonly ReferencingTable[]): string {
+function quotedTables(tables: readonly ReferenceAtPurge[]): string {
   const names = [...new Set(tables.map(({ table }) => `"${table}"`))];
   return names.length === 1
     ? (names[0] ?? '')
@@ -115,7 +93,7 @@ function quotedTables(tables: readonly ReferencingTable[]): string {
  * `DELETE` acts on through each foreign key's `ON DELETE`: none when no other table references them.
  * True of any delete of the rows, by a plan or by hand.
  */
-function referencedRowsAdvice(tables: readonly ReferencingTable[]): string | undefined {
+function referencedRowsAdvice(tables: readonly ReferenceAtPurge[]): string | undefined {
   const withAction = (actions: readonly (ReferentialAction | undefined)[]) =>
     tables.filter(({ onDelete }) => actions.includes(onDelete));
   const cascade = withAction(['cascade']);
@@ -197,21 +175,19 @@ function knownTarget(
   if (call instanceof DeleteRowsCall || call instanceof DeleteEveryRowCall) {
     const deleted = target(locator, call.schemaName, call.tableName, undefined);
     const model = locator.rowDeletions?.get(call);
-    return {
-      ...deleted,
-      ...ifDefined('model', model),
-      ...ifDefined(
-        'keepDataAdvice',
-        referencedRowsAdvice(
-          referencingTables(
+    const references =
+      call instanceof DeleteEveryRowCall
+        ? (locator.referencesAtPurges?.get(call) ?? [])
+        : referencingTables(
             locator,
             storageNamespaceId(locator, call.schemaName),
             call.tableName,
             model,
-            call instanceof DeleteEveryRowCall,
-          ),
-        ),
-      ),
+          );
+    return {
+      ...deleted,
+      ...ifDefined('model', model),
+      ...ifDefined('keepDataAdvice', referencedRowsAdvice(references)),
     };
   }
   if (call instanceof DropColumnCall || call instanceof AlterColumnTypeCall) {

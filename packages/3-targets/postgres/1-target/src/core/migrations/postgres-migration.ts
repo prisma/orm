@@ -461,7 +461,7 @@ export abstract class PostgresMigration<
   }
 
   /**
-   * Emit a `DELETE` operation that deletes every row of `table`. Foreign keys that reference the rows act as they do for any `DELETE`. The operation is destructive.
+   * Emit a `DELETE` operation that deletes every row of `table`. Foreign keys that reference the rows act as they do for any `DELETE`. It stops before the delete when row-level security filters the rows of `table` for the role that runs it, since that role would leave the rows it cannot see. The operation is destructive.
    */
   protected deleteEveryRow(options: {
     readonly schema?: string;

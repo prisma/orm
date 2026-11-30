@@ -89,7 +89,9 @@ function tablesOf(models: Readonly<Record<string, ModelSpec>>): readonly ModelSp
 function contractOf(
   seed: string,
   models: Readonly<Record<string, ModelSpec>>,
+  namespace: string = UNBOUND_NAMESPACE_ID,
 ): Contract<SqlStorage> {
+  const ns = asNamespaceId(namespace);
   const columnsOf = (spec: ModelSpec) =>
     Object.entries({ id: 'id', ...spec.fields }).map(([field, written]) => ({
       field,
@@ -108,7 +110,7 @@ function contractOf(
         ]),
       ),
       relations: {},
-      ...(spec.base === undefined ? {} : { base: { namespace: NS, model: spec.base } }),
+      ...(spec.base === undefined ? {} : { base: { namespace: ns, model: spec.base } }),
       ...(variants.length === 0
         ? {}
         : {
@@ -116,13 +118,13 @@ function contractOf(
             variants: Object.fromEntries(
               variants.map(([variant]) => [
                 variant.toLowerCase(),
-                { namespace: NS, model: variant },
+                { namespace: ns, model: variant },
               ]),
             ),
           }),
       storage: {
         table: spec.table,
-        namespaceId: UNBOUND_NAMESPACE_ID,
+        namespaceId: namespace,
         fields: Object.fromEntries(columnsOf(spec).map(({ field, column }) => [field, { column }])),
       },
     };
@@ -134,8 +136,8 @@ function contractOf(
     storage: new SqlStorage({
       storageHash: coreHash(seed),
       namespaces: {
-        [UNBOUND_NAMESPACE_ID]: postgresCreateNamespace({
-          id: UNBOUND_NAMESPACE_ID,
+        [namespace]: postgresCreateNamespace({
+          id: namespace,
           entries: {
             table: Object.fromEntries(
               tablesOf(models).map((spec) => [
@@ -183,12 +185,12 @@ function contractOf(
                   foreignKeys: Object.entries(spec.references ?? {}).map(
                     ([column, { table, onDelete }]) => ({
                       source: {
-                        namespaceId: UNBOUND_NAMESPACE_ID,
+                        namespaceId: namespace,
                         tableName: spec.table,
                         columns: [column],
                       },
                       target: {
-                        namespaceId: UNBOUND_NAMESPACE_ID,
+                        namespaceId: namespace,
                         tableName: table,
                         columns: ['id'],
                       },
@@ -205,7 +207,7 @@ function contractOf(
                   new PostgresRlsPolicy({
                     naming: { kind: 'exact', name },
                     tableName: spec.table,
-                    namespaceId: UNBOUND_NAMESPACE_ID,
+                    namespaceId: namespace,
                     operation: 'select',
                     roles: ['authenticated'],
                     using,
@@ -222,7 +224,7 @@ function contractOf(
                   spec.table,
                   new PostgresRlsEnablement({
                     tableName: spec.table,
-                    namespaceId: UNBOUND_NAMESPACE_ID,
+                    namespaceId: namespace,
                   }),
                 ]),
             ),
@@ -232,6 +234,7 @@ function contractOf(
     }),
     roots: {},
     domain: applicationDomainOf({
+      ...(namespace === UNBOUND_NAMESPACE_ID ? {} : { namespaceId: namespace }),
       models: Object.fromEntries(
         Object.entries(models).map(([name, spec]) => [name, model(name, spec)]),
       ),
@@ -460,6 +463,35 @@ describe('Postgres planner, a new model stored in the table of a model the chang
       'Delete every row of "accounts"',
       'Drop constraint "orders_account_id_fkey" on "orders"',
       'Add foreign key "orders_account_id_fkey" on "orders"',
+    ]);
+    expect(result.dataLoss.map(({ keepDataAdvice }) => keepDataAdvice)).toEqual([
+      'Deleting these rows also deletes the rows of "orders" that reference them, as the foreign keys\' ON DELETE says. To keep those rows, first change their references so that they no longer point at these rows.',
+    ]);
+  });
+
+  it('names a table whose cascading foreign key acts on the deletion when the plan also renames the namespace', async () => {
+    const order = {
+      Order: {
+        table: 'orders',
+        fields: { accountId: 'account_id' },
+        references: { account_id: { table: 'accounts', onDelete: 'cascade' as const } },
+      },
+    };
+    const result = plan(
+      contractOf('from', { ...account, ...order }, 'old_app'),
+      contractOf('to', { ...person, ...order }, 'new_app'),
+      [
+        {
+          kind: 'rename',
+          entity: 'namespace',
+          from: asNamespaceId('old_app'),
+          to: asNamespaceId('new_app'),
+        },
+      ],
+    );
+    expect(await labelsOf(result)).toEqual([
+      'Rename schema "old_app" to "new_app"',
+      'Delete every row of "accounts"',
     ]);
     expect(result.dataLoss.map(({ keepDataAdvice }) => keepDataAdvice)).toEqual([
       'Deleting these rows also deletes the rows of "orders" that reference them, as the foreign keys\' ON DELETE says. To keep those rows, first change their references so that they no longer point at these rows.',
