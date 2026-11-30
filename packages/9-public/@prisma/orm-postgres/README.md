@@ -49,17 +49,12 @@ A generated `contract.d.ts` imports every framework, family and target type it n
 
 | Namespace | Forwards |
 | --- | --- |
-| `/contract/types` | `@prisma/orm-framework/contract/types` |
-| `/components/runtime` | `@prisma/orm-framework/components/runtime` |
+| `/adapter/column-types`, `/target/codec-ids`, `/target/codec-types`, `/target/full-text`, `/target/migration`, `/target/operation-types`, `/target/planner-target-details`, `/target/runtime` | the same paths of `@prisma/orm-target-postgres` |
+| `/builder/runtime`, `/builder/types`, `/family/control`, `/orm-client`, `/relational-core/ast` | the same paths of `@prisma/orm-family-sql` |
+| `/components/runtime`, `/contract/types` | the same paths of `@prisma/orm-framework` |
 | `/family-contract/types` | `@prisma/orm-family-sql/contract/types` |
-| `/family/control` | `@prisma/orm-family-sql/family/control` |
 | `/family-runtime` | `@prisma/orm-family-sql/runtime` |
-| `/orm-client` | `@prisma/orm-family-sql/orm-client` |
-| `/builder/runtime`, `/builder/types` | `@prisma/orm-family-sql/builder/runtime`, `/builder/types` |
-| `/target/codec-ids`, `/target/codec-types`, `/target/full-text`, `/target/migration`, `/target/operation-types`, `/target/planner-target-details`, `/target/runtime` | the same paths of `@prisma/orm-target-postgres` |
-| `/adapter/column-types` | `@prisma/orm-target-postgres/adapter/column-types` |
-| `/migration-tools/aggregate`, `/hash`, `/io`, `/spaces` | the same paths of `@prisma/orm-toolchain` |
-| `/vite-plugin-contract-emit` | `@prisma/orm-toolchain/vite-plugin-contract-emit` |
+| `/migration-tools/aggregate`, `/migration-tools/hash`, `/migration-tools/io`, `/migration-tools/spaces`, `/vite-plugin-contract-emit` | the same paths of `@prisma/orm-toolchain` |
 
 The full list is the `exports` field of this package's `package.json`.
 

@@ -45,11 +45,12 @@ A generated `contract.d.ts` imports every framework, family and target type it n
 
 | Namespace | Forwards |
 | --- | --- |
-| `/contract`, `/contract/*` | `@prisma/orm-framework/contract` |
-| `/components`, `/components/*` | `@prisma/orm-framework/components` |
-| `/family-contract`, `/family-contract/*` | `@prisma/orm-family-sql/contract` |
-| `/target/*` | `@prisma/orm-target-mysql/target` |
-| `/adapter`, `/adapter/*` | `@prisma/orm-target-mysql/adapter` |
+| `/adapter/codec-types`, `/target/codec-ids`, `/target/codec-types`, `/target/migration`, `/target/runtime` | the same paths of `@prisma/orm-target-mysql` |
+| `/builder/runtime`, `/builder/types`, `/family/control`, `/orm-client`, `/relational-core/ast` | the same paths of `@prisma/orm-family-sql` |
+| `/components/runtime`, `/contract/types` | the same paths of `@prisma/orm-framework` |
+| `/family-contract/types` | `@prisma/orm-family-sql/contract/types` |
+| `/family-runtime` | `@prisma/orm-family-sql/runtime` |
+| `/migration-tools/aggregate`, `/migration-tools/hash`, `/migration-tools/io`, `/migration-tools/spaces`, `/vite-plugin-contract-emit` | the same paths of `@prisma/orm-toolchain` |
 
 These forward; they do not copy. `@prisma/orm-mysql/contract/types` and `@prisma/orm-framework/contract/types` are the same module, so a value made through either is recognised by both, and `instanceof` checks hold across the boundary.
 

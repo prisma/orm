@@ -207,7 +207,10 @@ function facadeReexports(options: {
  * which gives a raw SQL value its codec, is re-exported by each facade's own
  * `runtime` rather than forwarding `relational-core/expression`, which holds
  * 54 names to give an application one. `relational-core/ast` is forwarded
- * because the docs site's middleware pages import `SqlDriver` from it.
+ * whole: a middleware that rewrites a query builds conditions from its classes
+ * (the docs site's middleware pages import `AndExpr`, `BinaryExpr`, `ColumnRef`
+ * and `ParamRef`), which classes a middleware needs is open-ended, and the path
+ * is already GA in the SQL family, so forwarding it promises no new name.
  */
 const SQL_QUERY_REEXPORTS: readonly ShellReexportMapping[] = [
   { package: '@internal/sql-orm-client', entry: 'orm-client', subpaths: ['.'] },
