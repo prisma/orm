@@ -206,10 +206,12 @@ function facadeReexports(options: {
  * The SQL family's query surfaces, republished by every SQL facade. `param`,
  * which gives a raw SQL value its codec, is re-exported by each facade's own
  * `runtime` rather than forwarding `relational-core/expression`, which holds
- * 54 names to give an application one.
+ * 54 names to give an application one. `relational-core/ast` is forwarded
+ * because the docs site's middleware pages import `SqlDriver` from it.
  */
 const SQL_QUERY_REEXPORTS: readonly ShellReexportMapping[] = [
   { package: '@internal/sql-orm-client', entry: 'orm-client', subpaths: ['.'] },
+  { package: '@internal/sql-relational-core', entry: 'relational-core', subpaths: ['ast'] },
   { package: '@internal/sql-builder', entry: 'builder', subpaths: ['runtime', 'types'] },
 ];
 

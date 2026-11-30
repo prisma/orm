@@ -666,15 +666,6 @@
     "reason": "The facade no longer forwards this path; import `@prisma/orm-family-sql/relational-core/aggregate-descriptor-registry`, which publishes the same module."
   },
   {
-    "path": "./relational-core/ast",
-    "export": "*",
-    "test": "path",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "e3b0c44298fc1c14",
-    "reason": "The facade no longer forwards this path; import `@prisma/orm-family-sql/relational-core/ast`, which publishes the same module."
-  },
-  {
     "path": "./relational-core/codec-descriptor-registry",
     "export": "*",
     "test": "path",
