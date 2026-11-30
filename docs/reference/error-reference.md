@@ -2190,7 +2190,8 @@ In a pipeline the notice is expected. Pass `--no-advance-ref` to silence it; tha
 On a development machine, a variable in the shell, or in a `.env` file that `prisma.config.ts` loads (for example with `import 'dotenv/config'`, which `prisma orm init` writes), can make the CLI detect CI. Some tools and coding agents set `CI` to suppress prompts. Then:
 
 - unset the variable, or set `CI=false`, so later runs advance the `db` ref;
-- to move the ref now, run the command again with `--advance-ref db`. It applies nothing if the contract has not changed since:
+- after a dry run, pass `--advance-ref db` to the apply, together with everything else the dry run was given;
+- after an apply, to move the ref now, run the command again with `--advance-ref db`. It applies nothing if the contract has not changed since:
   - `db init --advance-ref db`;
   - `db update --advance-ref db`, without the statements the run was given (`--rename`, `--delete`, `--allow`), which fail once they are applied, and with its `--to` and `--permit-policy-change` if it had them;
   - `db migrate --advance-ref db`, with its `--to` if it had one;
@@ -2314,9 +2315,9 @@ To store the snapshot, and for an unreadable snapshot with no good copy:
 
 1. For an unreadable snapshot, move the directory the message names out of `migrations/snapshots/` first: the store keeps an entry that exists, so the steps below would otherwise leave the damaged one in place.
 2. Put the contract source back to the version the database is at and run `contract emit`.
-3. Run `db update --advance-ref <name> --dry-run` with the same `--db`, if any, and check that it plans no operations (if it plans some, the database has drifted from that contract).
-4. Run it without `--dry-run`, which changes nothing in the database and stores the snapshot.
-5. Put the new contract source back, emit it, and run the command with the statements again, with `--advance-ref <name>`.
+3. Run `db update --advance-ref <name> --dry-run` with the same `--config` and `--db`, if any, and check that it plans no operations (if it plans some, the database has drifted from that contract).
+4. Run it without `--dry-run`, with the same `--config` and `--db`, which changes nothing in the database and stores the snapshot.
+5. Put the new contract source back, emit it, and run the command with the statements again, with `--advance-ref <name>` and the same `--config` and `--db`.
 
 Adding `--advance-ref` to the failing command alone does not help, because it would store the new contract, and `migration plan --from` does not apply to `db update`. Payload: `hash` (`null` when there is no marker), `snapshotDirectory`, and `unreadable` when the snapshot could not be read.
 

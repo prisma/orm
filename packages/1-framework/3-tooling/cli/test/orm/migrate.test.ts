@@ -473,6 +473,7 @@ describe('migrate', () => {
         ],
       });
       expect(await dbRefHash(cwd)).toBeUndefined();
+      expect(JSON.stringify(envelopeOf(run.json))).not.toContain('The command below');
 
       const suggested = await runSuggestedCommand(cwd, run.json);
       expect(suggested.exitCode).toBe(0);
@@ -552,6 +553,42 @@ describe('migrate', () => {
         ],
       });
       expect(await dbRefHash(cwd)).toBeUndefined();
+    });
+
+    it('refuses before applying when the snapshot store cannot be read, since it reads the store to plan', async () => {
+      const cwd = await buildProject();
+      const snapshotsDir = join(cwd, 'migrations', 'snapshots');
+      await mkdir(snapshotsDir, { recursive: true });
+      await chmod(snapshotsDir, 0o000);
+
+      const run = await harness(ormConfig(cwd))
+        .run(['db', 'migrate', '--json'], { cwd })
+        .finally(() => chmod(snapshotsDir, 0o755));
+
+      expect(run.exitCode).toBe(2);
+      expect(envelopeOf(run.json)).toMatchObject({
+        ok: false,
+        error: { code: 'MIGRATION.CONTRACT_SPACE_VIOLATION' },
+      });
+      expect(mocks.migrate).not.toHaveBeenCalled();
+    });
+
+    it('refuses before applying when the snapshot entry of the target cannot be read', async () => {
+      const cwd = await buildProject();
+      await storeSnapshot(cwd, C2);
+      const entryDir = contractSnapshotDir(join(cwd, 'migrations'), C2);
+      await chmod(entryDir, 0o000);
+
+      const run = await harness(ormConfig(cwd))
+        .run(['db', 'migrate', '--json'], { cwd })
+        .finally(() => chmod(entryDir, 0o755));
+
+      expect(run.exitCode).toBe(2);
+      expect(envelopeOf(run.json)).toMatchObject({
+        ok: false,
+        error: { code: 'MIGRATION.CONTRACT_SPACE_VIOLATION' },
+      });
+      expect(mocks.migrate).not.toHaveBeenCalled();
     });
 
     it('lets an internal error during the ref write reach the top level', async () => {

@@ -1,4 +1,4 @@
-import { mkdir, rm, writeFile } from 'node:fs/promises';
+import { chmod, mkdir, rm, writeFile } from 'node:fs/promises';
 import type { MigrationPlanOperation } from '@internal/framework-components/control';
 import { writeContractSnapshot } from '@internal/migration-tools/contract-snapshot-store';
 import { computeMigrationHash } from '@internal/migration-tools/hash';
@@ -360,47 +360,44 @@ describe('db update --to bundle resolution', () => {
     ]);
   });
 
-  it('prints a ref write it could not finish as the same run with --to, --permit-policy-change and --db, without the statements', async () => {
-    const { cwd } = await setupFixture();
-    await writeRef(join(cwd, 'migrations', 'app', 'refs'), 'production', {
-      hash: HASH_B,
-      invariants: [],
-      policies: { change: ['migrate'] },
+  function updatedAt(hash: string) {
+    return ok({
+      ok: true,
+      mode: 'apply',
+      plan: { operations: [ADDITIVE_OP] },
+      destination: { storageHash: hash },
+      execution: { operationsPlanned: 1, operationsExecuted: 1 },
+      marker: { storageHash: hash },
+      appliedStatements: [],
+      dataLoss: [],
+      accessChanges: [],
+      temporaryValues: [],
+      summary: 'Database updated',
     });
-    const unstoredHash = 'c'.repeat(64);
-    mocks.dbUpdate.mockResolvedValue(
-      ok({
-        ok: true,
-        mode: 'apply',
-        plan: { operations: [ADDITIVE_OP] },
-        destination: { storageHash: HASH_B },
-        execution: { operationsPlanned: 1, operationsExecuted: 1 },
-        marker: { storageHash: unstoredHash },
-        appliedStatements: [],
-        dataLoss: [],
-        accessChanges: [],
-        temporaryValues: [],
-        summary: 'Database updated',
-      }),
-    );
+  }
 
-    const run = await harness(cwd).run(
-      [
-        'db',
-        'update',
-        '--to',
-        'production',
-        '--permit-policy-change',
-        '--db',
-        'postgres://user:secret@localhost:5432/other',
-        '--advance-ref',
-        'staging',
-        '--rename',
-        'Profile:User',
-        '--json',
-      ],
-      { cwd },
-    );
+  it('prints a ref write it could not finish as the same run with --db <url>, without the statements', async () => {
+    const { cwd } = await setupFixture();
+    mocks.dbUpdate.mockResolvedValue(updatedAt(HASH_A));
+    const snapshotsDir = join(cwd, 'migrations', 'snapshots');
+    await chmod(snapshotsDir, 0o555);
+
+    const run = await harness(cwd)
+      .run(
+        [
+          'db',
+          'update',
+          '--db',
+          'postgres://user:secret@localhost:5432/other',
+          '--advance-ref',
+          'staging',
+          '--rename',
+          'Profile:User',
+          '--json',
+        ],
+        { cwd },
+      )
+      .finally(() => chmod(snapshotsDir, 0o755));
 
     expect(run.exitCode).toBe(0);
     const envelope = run.json.at(-1);
@@ -414,9 +411,7 @@ describe('db update --to bundle resolution', () => {
             nextActions: [
               {
                 kind: 'run-command',
-                command: expect.stringMatching(
-                  /^prisma-test db update --to production --advance-ref staging --permit-policy-change --db \S+$/,
-                ),
+                command: 'prisma-test db update --advance-ref staging --db <url>',
               },
             ],
           },
@@ -424,6 +419,53 @@ describe('db update --to bundle resolution', () => {
       },
     });
     expect(JSON.stringify(envelope)).not.toContain('--rename');
+    expect(JSON.stringify(envelope)).not.toContain('secret');
+  });
+
+  it('prints migration ref set for a ref write it could not finish after --to, since a migration ends there', async () => {
+    const { cwd } = await setupFixture();
+    const refsDir = join(cwd, 'migrations', 'app', 'refs');
+    await writeRef(refsDir, 'production', {
+      hash: HASH_B,
+      invariants: [],
+      policies: { change: ['migrate', 'reconcile'] },
+    });
+    mocks.dbUpdate.mockResolvedValue(updatedAt(HASH_B));
+    await chmod(refsDir, 0o555);
+
+    const run = await harness(cwd)
+      .run(
+        [
+          'db',
+          'update',
+          '--to',
+          'production',
+          '--permit-policy-change',
+          '--advance-ref',
+          'staging',
+          '--rename',
+          'Profile:User',
+          '--json',
+        ],
+        { cwd },
+      )
+      .finally(() => chmod(refsDir, 0o755));
+
+    expect(run.exitCode).toBe(0);
+    expect(run.json.at(-1)).toMatchObject({
+      kind: 'result',
+      envelope: {
+        ok: true,
+        diagnostics: [
+          {
+            code: 'MIGRATION.REF_NOT_WRITTEN',
+            nextActions: [
+              { kind: 'run-command', command: `prisma-test migration ref set staging ${HASH_B}` },
+            ],
+          },
+        ],
+      },
+    });
   });
 
   it('hands the client the emitted contract hash, not the hash of the contract --to names', async () => {

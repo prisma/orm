@@ -189,6 +189,7 @@ export async function advanceRefAfterChange(args: {
           failure: written.failure,
           changed: args.changed,
           invocation: args.invocation,
+          command: args.command,
           refSetAccepts:
             written.failure.failedAt === 'pointer' &&
             (await isMigrationDestination(args.migrationsDir, ref.hash)),
@@ -271,10 +272,16 @@ function refNotWrittenDiagnostic(inputs: {
   readonly failure: RefWriteFailure;
   readonly changed: string;
   readonly invocation: CliInvocation;
+  readonly command: ConfigRefRuleCommand;
   readonly refSetAccepts: boolean;
   readonly rerun: string;
 }): Diagnostic {
   const { ref, failure, rerun } = inputs;
+  const advisesRerun = !(failure.failedAt === 'pointer' && inputs.refSetAccepts);
+  const rerunNote =
+    advisesRerun && inputs.command !== 'db migrate'
+      ? `. The command below runs ${inputs.command} again: it applies nothing if the contract has not changed since`
+      : '';
   const nextAction = {
     pointer: inputs.refSetAccepts
       ? runCommandAction(
@@ -294,7 +301,7 @@ function refNotWrittenDiagnostic(inputs: {
     code: 'MIGRATION.REF_NOT_WRITTEN',
     severity: 'warn',
     summary: `${inputs.changed}, but ref "${ref.name}" was not written`,
-    why: `The database is at contract ${ref.hash}, and ref "${ref.name}" could not be moved there: ${failure.reason}`,
+    why: `The database is at contract ${ref.hash}, and ref "${ref.name}" could not be moved there: ${failure.reason}${rerunNote}`,
     nextActions: [nextAction],
     meta: {
       name: ref.name,

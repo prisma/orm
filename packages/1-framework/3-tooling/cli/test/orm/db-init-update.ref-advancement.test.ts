@@ -383,7 +383,11 @@ describe.each([
           code: 'MIGRATION.REF_NOT_WRITTEN',
           severity: 'warn',
           summary: `${changed}, but ref "db" was not written`,
-          why: expect.stringContaining('EACCES'),
+          why: expect.stringMatching(
+            new RegExp(
+              `EACCES.*\\. The command below runs db ${command} again: it applies nothing if the contract has not changed since$`,
+            ),
+          ),
           nextActions: [
             {
               kind: 'run-command',

@@ -45,6 +45,8 @@ The warning's next action is a command that writes the ref later:
 
 The choice depends on that fact, not on which command ran: `migration ref set` names only a migration's destination, which a `db migrate` target always is and a `db init` or `db update` target often is not.
 
+A snapshot store that cannot be read is treated differently by command: `db migrate` reads the store to plan, since every migration's destination is stored there, so it refuses before applying anything (`MIGRATION.CONTRACT_SPACE_VIOLATION`); for `db init` and `db update` the store is only where the ref's snapshot goes, so a dry run plans as usual and an apply reports the write it cannot make as `MIGRATION.REF_NOT_WRITTEN`.
+
 **The CI notice is one line**, for all three commands: `Ref db not advanced because CI was detected. Silence this warning with --no-advance-ref.`, and on a dry run `Ref db would not be advanced because CI was detected. Silence this warning with --no-advance-ref.` It has no explanation and no next actions. A pipeline prints it on every run, and a longer notice would make every run pay for the rare case it helps: a development environment that sets a CI variable by accident. That case is served by the error reference entry for `MIGRATION.REF_NOT_ADVANCED_IN_CI`, which the notice's code links to: it says how CI is detected, how to turn detection off (unset the variable or set `CI=false`), the command that moves the ref now for each of the three commands, and, for `db init` and `db update`, that no snapshot was stored either.
 
 ## Why
