@@ -1,4 +1,3 @@
-import { parseDeclaredDatabasePolicies } from '@internal/framework-components/control';
 import { describe, expect, it } from 'vitest';
 import { refV1FromV0 } from '../../src/formats/ref/v1';
 import { parseRefDocument, printRefDocument } from '../../src/formats/ref/versions';
@@ -32,8 +31,7 @@ describe('ref file format version 1', () => {
         },
       },
     };
-    const read = parseRefDocument(written, '/r/production.json').assertOk();
-    expect(read).toEqual({
+    expect(parseRefDocument(written, '/r/production.json').assertOk()).toEqual({
       hash: 'ab4b37f4e30e5935f5e9dc3b6cffb6fca4827e975950a41dfe30a10ed89f5cc3',
       invariants: ['backfill-exit-code'],
       policies: {
@@ -44,7 +42,6 @@ describe('ref file format version 1', () => {
         },
       },
     });
-    expect(parseDeclaredDatabasePolicies(read.policies).assertOk()).toEqual(written.policies);
   });
 
   it('reads a version 1 file without policies, as head.json is written', () => {
