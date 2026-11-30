@@ -27,6 +27,13 @@ const HASH_A = `${'a'.repeat(64)}`;
 const HASH_B = `${'b'.repeat(64)}`;
 const HASH_ORPHAN = `${'d'.repeat(64)}`;
 
+const NO_CONNECTION = {
+  cwd: '/work',
+  configPath: undefined,
+  dbGiven: false,
+  configLacksConnection: true,
+};
+
 let migrationCounter = 0;
 
 function makePkg(from: string, to: string, dirName: string): OnDiskMigrationPackage {
@@ -416,6 +423,41 @@ describe('resolveFromForPlan', () => {
       expect(result.failure.fix).toContain('ref set db');
     }
   });
+
+  it.each([
+    {
+      side: '--from',
+      run: (space: ResolveToForPlanInput['space']) =>
+        resolveFromForPlan(baseInput({ space, invocation: NO_CONNECTION })),
+    },
+    {
+      side: '--to',
+      run: (space: ResolveToForPlanInput['space']) =>
+        resolveToForPlan('db', { space, invocation: NO_CONNECTION }),
+    },
+  ])(
+    'names the database in the db update that advances an unresolvable db ref on $side, when db.connection in the config has no value',
+    async ({ run }) => {
+      const space = makeSpace(
+        [makePkg(E, HASH_A, 'm1')],
+        { db: { hash: HASH_ORPHAN, invariants: [] } },
+        vi.fn().mockRejectedValue(
+          new MigrationToolsError('MIGRATION.REF_NOT_RESOLVABLE', `Ref "db" is not resolvable`, {
+            why: 'Ref "db" has no pointer file.',
+            fix: 'Create the ref.',
+            meta: { refName: 'db' },
+          }),
+        ),
+      );
+      const result = await run(space);
+
+      expect(result.ok ? undefined : result.failure.nextActions?.[1]).toEqual({
+        kind: 'run-command',
+        label: 'Or advance it from the database',
+        command: '{bin} db update --advance-ref db --db <url>',
+      });
+    },
+  );
 
   it('falls back to graph-node bundle source when the db ref pointer is absent but the hash is a graph node', async () => {
     const bundles = [makePkg(E, HASH_A, 'm1')];

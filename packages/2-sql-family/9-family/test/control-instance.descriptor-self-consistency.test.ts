@@ -61,7 +61,7 @@ function buildContract(): Contract<SqlStorage> {
     targetFamily: TARGET_FAMILY,
     roots: {},
     domain: applicationDomainOf({ models: {} }),
-    capabilities: {},
+    requiredCapabilities: {},
     extensions: {},
     meta: {},
     profileHash: profileHash('fixture-profile-v1'),

@@ -56,7 +56,10 @@ function configDeclaringTypesFrom(output: string): configLoader.PrismaConfig {
         format: 'typescript',
         load: async () => ({
           ok: true,
-          value: blindCast<Contract, 'an empty contract'>({ capabilities: {}, extensions: {} }),
+          value: blindCast<Contract, 'an empty contract'>({
+            requiredCapabilities: {},
+            extensions: {},
+          }),
         }),
       },
       output,

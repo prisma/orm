@@ -155,7 +155,7 @@ export function contractWith(options: {
       },
     },
     roots: {},
-    capabilities: {},
+    requiredCapabilities: {},
     extensions: {},
     meta: {},
   };

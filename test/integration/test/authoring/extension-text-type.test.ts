@@ -15,8 +15,8 @@ import {
 import { createControlStack } from '@internal/framework-components/control';
 import {
   postgres18,
-  postgresContractCapabilities,
   postgresDriver,
+  postgresRequiredCapabilities,
 } from '@internal/postgres/config';
 import { sqlDataType } from '@internal/sql-contract/data-type';
 import { prismaContract } from '@internal/sql-contract-psl/provider';
@@ -114,7 +114,7 @@ async function author(schema: string) {
   const schemaPath = join(folder, 'schema.prisma');
   writeFileSync(schemaPath, `// use prisma-8\n\n${schema}`, 'utf-8');
   const result = await prismaContract(schemaPath, {
-    capabilities: postgresContractCapabilities([...postgres18, ...postgresDriver]),
+    requiredCapabilities: postgresRequiredCapabilities([...postgres18, ...postgresDriver]),
     target: postgresPackRef,
     createNamespace: postgresCreateNamespace,
   }).source.load({

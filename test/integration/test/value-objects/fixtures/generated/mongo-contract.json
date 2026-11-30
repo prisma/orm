@@ -55,7 +55,7 @@
     },
     "storageHash": "vo-test-storage-hash"
   },
-  "capabilities": {},
+  "requiredCapabilities": {},
   "extensions": {},
   "meta": {},
   "domain": {

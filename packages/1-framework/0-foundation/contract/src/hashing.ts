@@ -75,10 +75,13 @@ function capabilitiesThatAreOn(
 }
 
 export function computeProfileHash(args: {
-  capabilities: Record<string, Record<string, boolean>>;
+  requiredCapabilities: Record<string, Record<string, boolean>>;
 }): ProfileHashBase<string> {
   return blindCast<ProfileHashBase<string>, 'sha256 digest of canonicalized profile'>(
-    hashSection({ capabilities: capabilitiesThatAreOn(args.capabilities) }, storageAsGiven),
+    hashSection(
+      { requiredCapabilities: capabilitiesThatAreOn(args.requiredCapabilities) },
+      storageAsGiven,
+    ),
   );
 }
 
@@ -87,7 +90,7 @@ export function computeProfileHash(args: {
  */
 export interface HashedContractSections {
   readonly storage: Record<string, unknown>;
-  readonly capabilities: Record<string, Record<string, boolean>>;
+  readonly requiredCapabilities: Record<string, Record<string, boolean>>;
   readonly execution?: Record<string, unknown>;
 }
 
@@ -151,7 +154,7 @@ function contractHashDifferences(
   );
   compare(
     'profile',
-    computeProfileHash({ capabilities: contract.capabilities }),
+    computeProfileHash({ requiredCapabilities: contract.requiredCapabilities }),
     expected.profileHash,
   );
   if (contract.execution === undefined) {

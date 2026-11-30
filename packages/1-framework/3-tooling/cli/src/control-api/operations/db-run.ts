@@ -23,6 +23,7 @@ import type {
 import {
   CONTRACT_SNAPSHOTS_DIRNAME,
   hasOperationPreview,
+  isPrismaSpace,
   isStorageHashHex,
   migrationSubjectKey,
 } from '@internal/framework-components/control';
@@ -63,7 +64,7 @@ import {
   declaredSettingsText,
 } from '../../utils/policy-errors';
 import type { DataProtectionKey } from '../../utils/policy-settings';
-import type { CliInvocation } from '../../utils/printed-command';
+import { type CliInvocation, cliCommand } from '../../utils/printed-command';
 import {
   type AnswerPlanQuestions,
   askPlanQuestions,
@@ -269,6 +270,7 @@ export async function executeRun<TFamilyId extends string, TTargetId extends str
     appSpace,
     markerRows.get(aggregate.app.spaceId),
     dbUpdatePlanEnd(ref, contract.storage.storageHash),
+    cliCommand(options.invocation, 'db sign'),
   );
 
   // 2c. The database's policies decide whether `db update` may move it, before anything is planned.
@@ -330,6 +332,7 @@ export async function executeRun<TFamilyId extends string, TTargetId extends str
       statements: texts,
       origin: appOrigin.origin,
       destination: contract,
+      invocation: options.invocation,
     });
     if (!resolved.ok) {
       throw resolved.failure;
@@ -510,7 +513,8 @@ export async function executeRun<TFamilyId extends string, TTargetId extends str
       destination: contract,
       answer: options.answerQuestions,
       keepDataEditAdvice: dbUpdateKeepDataEditAdvice(options.invocation, migrationPlan),
-      migrationPlan: { ...migrationPlan, invocation: options.invocation },
+      migrationPlan,
+      invocation: options.invocation,
       replan: (planned) => plan([...consentTexts, ...planned], resolveRenames(planned)),
     });
     if (!answered.ok) {
@@ -874,7 +878,12 @@ function detectOrphanMarkers(
   ]);
   const orphans: string[] = [];
   for (const [spaceId, row] of markerRows) {
-    if (row !== null && row !== undefined && !aggregateSpaceIds.has(spaceId)) {
+    if (
+      row !== null &&
+      row !== undefined &&
+      !aggregateSpaceIds.has(spaceId) &&
+      !isPrismaSpace(spaceId)
+    ) {
       orphans.push(spaceId);
     }
   }

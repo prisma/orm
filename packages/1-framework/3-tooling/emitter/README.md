@@ -21,13 +21,13 @@ Provide a deterministic, verifiable representation of the application's data con
 
 - **Parse**: Accept `Contract` values from authoring surfaces
 - **Validate**: Core structure validation (family-specific validation is the caller's responsibility)
-- **Canonicalize**: Compute `storageHash` (schema meaning), `executionHash` (execution defaults), and `profileHash` (capabilities/pins) from canonical JSON
+- **Canonicalize**: Compute `storageHash` (schema meaning), `executionHash` (execution defaults), and `profileHash` (the capabilities the contract requires) from canonical JSON
 - **Emit**: Generate `contract.json` and `contract.d.ts` with family-specific type generation
 - **Descriptor-Agnostic**: The emitter is completely agnostic to how descriptors are produced. It receives pre-assembled `OperationRegistry`, `codecTypeImports`, and `extensionIds` from the CLI or family helpers—no pack manifest parsing happens inside the emitter.
 
 **Note**: The emitter writes the `formatVersion` that the family's contract serializer prints first in `contract.json`; a contract in memory carries none.
 
-**Note**: The emitter does NOT normalize contracts. Normalization must happen in the contract builder when the contract is created. The emitter assumes contracts are already normalized (all required fields present, including `models`, `relations`, `storage`, `extensions`, `capabilities`, `meta`, and `sources`). All fields can be empty objects/arrays, but they must be present.
+**Note**: The emitter does NOT normalize contracts. Normalization must happen in the contract builder when the contract is created. The emitter assumes contracts are already normalized (all required fields present, including `models`, `relations`, `storage`, `extensions`, `requiredCapabilities`, `meta`, and `sources`). All fields can be empty objects/arrays, but they must be present.
 
 **Non-goals:**
 - Migration planning or execution

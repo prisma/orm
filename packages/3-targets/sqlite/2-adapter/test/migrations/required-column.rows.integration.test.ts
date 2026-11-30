@@ -86,7 +86,7 @@ function itemContract(
         },
       },
     }),
-    capabilities: {},
+    requiredCapabilities: {},
     extensions: {},
     meta: {},
   };

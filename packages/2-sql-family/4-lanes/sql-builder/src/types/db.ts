@@ -22,7 +22,7 @@ export type TableProxyContract = {
   readonly storage: {
     readonly namespaces: Readonly<Record<string, { readonly entries: NamespaceEntries }>>;
   };
-  readonly capabilities: CapabilitiesBase;
+  readonly requiredCapabilities: CapabilitiesBase;
 };
 
 type TablesInNamespace<NS extends { readonly entries: NamespaceEntries }> =

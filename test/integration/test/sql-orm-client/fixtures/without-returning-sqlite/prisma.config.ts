@@ -6,11 +6,14 @@ import { definePrismaConfig } from '@prisma/cli-engine';
 const {
   returning: _returning,
   insertOnConflictTarget: _target,
-  ...sql
-} = sqliteAdapterCapabilities.sql;
+  ...db
+} = sqliteAdapterCapabilities.db;
 
 const orm = ormConfig({ contract: './contract.prisma', output: 'generated' });
 
 export default definePrismaConfig({
-  orm: { ...orm, adapter: { ...sqliteAdapter, capabilities: { sql } } },
+  orm: {
+    ...orm,
+    adapter: { ...sqliteAdapter, capabilities: { ...sqliteAdapterCapabilities, db } },
+  },
 });
