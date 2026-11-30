@@ -133,6 +133,22 @@ describe('findValueSets', () => {
     );
   });
 
+  it('reads a union of several kinds as closed when only a second property has the sentinel', () => {
+    const sets = findValueSets(
+      api(
+        "./a: type Statement = { readonly kind: 'rename'; readonly entity: 'model'; } | { readonly kind: 'rename'; readonly entity: '%future added value'; } | { readonly kind: 'convert'; readonly entity: 'field'; }",
+        "./a: type OpenStatement = { readonly kind: 'rename'; readonly entity: 'model'; } | { readonly kind: 'rename'; readonly entity: '%future added value'; } | { readonly kind: 'convert'; readonly entity: 'field'; } | { readonly kind: '%future added value'; readonly entity: string; }",
+      ),
+    );
+    deepStrictEqual(
+      sets.map(({ name, open }) => [name, open]),
+      [
+        ['OpenStatement', true],
+        ['Statement', false],
+      ],
+    );
+  });
+
   it('finds a union of object types written inline, and its open form with shared members', () => {
     const sets = findValueSets(
       api(

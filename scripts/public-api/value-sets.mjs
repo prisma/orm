@@ -189,27 +189,35 @@ function shapeOf(name, list, seen = new Set()) {
     if (kinds === undefined || seen.has(name)) return {};
     let open = false;
     let values = 0;
+    let named = new Set();
     for (const written of kinds) {
       const kind = list.params.get(name)?.get(written) ?? written;
       if (SENTINEL.test(kind)) open = true;
       else if (LITERAL.test(kind) || FINITE_TEMPLATE.test(kind) || isTemplateWithText(kind)) {
         values++;
+        named?.add(kind);
       } else {
         const inner = NAME.test(kind) ? shapeOf(kind, list, new Set([...seen, name])) : {};
         if (inner.shape !== 'literals') return {};
         values += inner.values;
+        named = undefined;
       }
     }
-    return { shape: 'objects', open, values };
+    return { shape: 'objects', open, values, kinds: named };
   }
   if (seen.has(name)) return {};
   return shapeOfMembers(alias.members, list, new Set([...seen, name]));
 }
 
+// A member whose second property is the sentinel opens the set only when every member has the same
+// `kind`: with several kinds, a switch over `kind` still checks exhaustively.
 function shapeOfMembers(members, list, seen) {
   const shapes = new Set();
   let open = false;
+  let openOnSecondProperty = false;
   let values = 0;
+  const kinds = new Set();
+  let unnamedKinds = 0;
   for (const member of members) {
     if (LITERAL.test(member) || FINITE_TEMPLATE.test(member) || isTemplateWithText(member)) {
       shapes.add('literals');
@@ -219,13 +227,14 @@ function shapeOfMembers(members, list, seen) {
       open = true;
     } else if (inlineKinds(member) !== undefined) {
       shapes.add('objects');
-      if (hasSentinelProperty(member)) {
-        open = true;
-        continue;
-      }
+      const secondProperty = hasSentinelProperty(member);
+      openOnSecondProperty ||= secondProperty;
       for (const kind of inlineKinds(member)) {
         if (SENTINEL.test(kind)) open = true;
-        else values++;
+        else {
+          kinds.add(kind);
+          if (!secondProperty) values++;
+        }
       }
     } else if (TUPLE_ITEM.test(member) || OBJECT_VALUE.test(member) || OBJECT_KEY.test(member)) {
       const items = constValues(member, list);
@@ -236,13 +245,23 @@ function shapeOfMembers(members, list, seen) {
       const inner = shapeOf(GENERIC_NAME.exec(member)?.[1] ?? member, list, seen);
       if (inner.shape === undefined) return {};
       shapes.add(inner.shape);
-      open ||= inner.open;
+      open ||= inner.openOnKind ?? inner.open;
+      openOnSecondProperty ||= inner.openOnSecondProperty ?? false;
+      if (inner.kinds === undefined) unnamedKinds += inner.values;
+      else for (const kind of inner.kinds) kinds.add(kind);
       values += inner.values;
     } else return {};
   }
   if (shapes.size !== 1) return {};
   const [shape] = shapes;
-  return { shape, open, values };
+  return {
+    shape,
+    open: open || (openOnSecondProperty && kinds.size + unnamedKinds <= 1),
+    openOnKind: open,
+    openOnSecondProperty,
+    kinds,
+    values,
+  };
 }
 
 function constValues(member, list) {
