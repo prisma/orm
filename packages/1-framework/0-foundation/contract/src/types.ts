@@ -130,7 +130,8 @@ export type ColumnDefault =
       readonly kind: 'literal';
       readonly value: ColumnDefaultLiteralInputValue;
     }
-  | { readonly kind: 'function'; readonly expression: string };
+  | { readonly kind: 'function'; readonly expression: string }
+  | { readonly kind: '%future added value' };
 
 export function isColumnDefault(value: unknown): value is ColumnDefault {
   if (typeof value !== 'object' || value === null) return false;
@@ -211,7 +212,8 @@ export interface DocIndex {
 
 export type Expr =
   | { readonly kind: 'eq'; readonly path: ReadonlyArray<string>; readonly value: unknown }
-  | { readonly kind: 'exists'; readonly path: ReadonlyArray<string> };
+  | { readonly kind: 'exists'; readonly path: ReadonlyArray<string> }
+  | { readonly kind: '%future added value'; readonly path: ReadonlyArray<string> };
 
 export interface DocCollection {
   readonly name: string;

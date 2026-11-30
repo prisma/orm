@@ -31,6 +31,7 @@ import {
   type StorageValueSet,
 } from '@internal/sql-contract/types';
 import { blindCast } from '@internal/utils/casts';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { sqlEmitterError } from './errors';
 
 /**
@@ -403,9 +404,11 @@ function generateTableLiteralType(table: StorageTable): string {
         ? `; readonly default: { readonly kind: "literal"; readonly value: DefaultLiteralValue<${codecId}, ${serializeValue(
             col.default.value,
           )}> }`
-        : `; readonly default: { readonly kind: "function"; readonly expression: ${serializeValue(
-            col.default.expression,
-          )} }`
+        : col.default.kind === 'function'
+          ? `; readonly default: { readonly kind: "function"; readonly expression: ${serializeValue(
+              col.default.expression,
+            )} }`
+          : unknownDefault(col.default)
       : '';
     const typeParamsSpec =
       col.typeParams && Object.keys(col.typeParams).length > 0
@@ -538,4 +541,8 @@ function generateStorageNamespacesType(namespaces: SqlStorage['namespaces']): st
     );
   }
   return `{ ${parts.join('; ')} }`;
+}
+
+function unknownDefault(columnDefault: { readonly kind: '%future added value' }): never {
+  throw new InvariantError(`A column default has the kind "${columnDefault.kind}".`);
 }

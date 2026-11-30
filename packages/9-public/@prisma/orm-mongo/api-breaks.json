@@ -123,7 +123,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "e10323733a60083e",
-    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection."
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It uses ColumnDefault, ContractFieldType, ContractSourceDiagnostic.severity, MigrationOperationClass, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./config",
@@ -141,7 +141,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "c93559702d01f47d",
-    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection."
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It uses ColumnDefault, ContractFieldType, ContractSourceDiagnostic.severity, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./contract",
@@ -154,12 +154,12 @@
   },
   {
     "path": "./contract-builder",
-    "export": "defineContract",
+    "export": "field",
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "7cdb2668b243d17a",
-    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection."
+    "fingerprint": "177aee76ea918f29",
+    "reason": "It uses AccessWideningLevel, AttributeSymbol.level, ChangeStrategy, ColumnDefault, ContractFieldType, DataLossLevel, PslDiagnosticCode, PslSymbol, ResolvedAttributeArg.kind, ScopeResolution, StringLiteralQuote, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./contract/apply-specifier-default-control-policy",
@@ -267,7 +267,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "001f2116cf29ea27",
-    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection."
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It uses AccessWideningLevel, ChangeStrategy, ColumnDefault, ContractFieldType, DataLossLevel, DatabaseCapabilitiesNotProvidedFinding, MigrationOperationClass, MigrationSubject, MismatchExplanation, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./control",
@@ -387,6 +387,15 @@
     "reason": "The facade no longer forwards this path; import `@prisma/orm-family-mongo/family/schema-verify`, which publishes the same module."
   },
   {
+    "path": "./init",
+    "export": "default",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "4d4f99933a35f4b5",
+    "reason": "It uses ContractSourceFormat and ContractEntryInput, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
     "path": "./migration-tools/contract-snapshot-store",
     "export": "*",
     "test": "path",
@@ -424,6 +433,15 @@
   },
   {
     "path": "./runtime",
+    "export": "MongoOptions",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "09c4079eebff7473",
+    "reason": "It uses ColumnDefault, AccessWideningLevel, Activity, ActivityContext.mode, ActivityContext.scope, ActivityEndedResult, ActivityFinalizedResult.outcome, AttributeSymbol.level, ChangeStrategy, ClientActivityEnded.outcome, ClientActivityEnded.source, ContractFieldType, DataLossLevel, PslDiagnosticCode, PslSymbol, ResolvedAttributeArg.kind, ScopeResolution, StatementActivity.returns, StatementEnded, StringLiteralQuote, SyntaxKind, TokenKind and TransactionEnded.outcome, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./runtime",
     "export": "MongoPrepareMember",
     "test": "type",
     "kind": "allowed",
@@ -438,16 +456,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "41c4b4b36ca6ee27",
-    "reason": "An extension declares no capabilities: an extension descriptor or pack ref that declares `capabilities` no longer type-checks, and emit no longer adds an extension’s capabilities to the contract."
-  },
-  {
-    "path": "./static",
-    "export": "contractFromJson",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "29acab9f6e59604f",
-    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection."
+    "reason": "An extension declares no capabilities: an extension descriptor or pack ref that declares `capabilities` no longer type-checks, and emit no longer adds an extension’s capabilities to the contract. It uses AccessWideningLevel, Activity, ActivityContext.mode, ActivityContext.scope, ActivityEndedResult, ActivityFinalizedResult.outcome, AttributeSymbol.level, ChangeStrategy, ClientActivityEnded.outcome, ClientActivityEnded.source, ColumnDefault, ContractFieldType, DataLossLevel, PslDiagnosticCode, PslSymbol, ResolvedAttributeArg.kind, ScopeResolution, StatementActivity.returns, StatementEnded, StringLiteralQuote, SyntaxKind, TokenKind and TransactionEnded.outcome, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./static",
@@ -456,7 +465,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "4054c43b20d9a9a8",
-    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection."
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It uses AccessWideningLevel, AttributeSymbol.level, ChangeStrategy, ColumnDefault, ContractFieldType, DataLossLevel, PslDiagnosticCode, PslSymbol, ResolvedAttributeArg.kind, ScopeResolution, StringLiteralQuote, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./target/codecs",
@@ -684,13 +693,22 @@
     "reason": "The facade no longer forwards this path; import `@prisma/orm-family-mongo/value/mongodb-types`, which publishes the same module."
   },
   {
-    "path": "./family-runtime",
-    "export": "MongoParamRefMutatorInternal",
-    "test": "exists",
+    "path": "./contract-builder",
+    "export": "defineContract",
+    "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "e3b0c44298fc1c14",
-    "reason": "Renamed to `MongoRuntimeParamRefMutator`, because a published name says what it is, not \"internal\"."
+    "fingerprint": "7cdb2668b243d17a",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection."
+  },
+  {
+    "path": "./static",
+    "export": "contractFromJson",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "29acab9f6e59604f",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection."
   },
   {
     "path": "./contract-types",
@@ -1492,5 +1510,14 @@
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "e3b0c44298fc1c14",
     "reason": "`contract-types` forwards types only, as its source always did: the declarations wrongly listed its values, which the module never exported, so importing one compiled and then failed when the module loaded."
+  },
+  {
+    "path": "./family-runtime",
+    "export": "MongoParamRefMutatorInternal",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "Renamed to `MongoRuntimeParamRefMutator`, because a published name says what it is, not \"internal\"."
   }
 ]

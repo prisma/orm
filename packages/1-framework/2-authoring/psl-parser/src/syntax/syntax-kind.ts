@@ -30,4 +30,5 @@ export type SyntaxKind =
   | 'NumberLiteralExpr'
   | 'BooleanLiteralExpr'
   | 'ObjectLiteralExpr'
-  | 'ObjectField';
+  | 'ObjectField'
+  | (string & {});

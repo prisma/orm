@@ -202,7 +202,7 @@ function decodeStringLiteral(raw: string): string {
   return out;
 }
 
-export type StringLiteralQuote = '"' | "'" | '`';
+export type StringLiteralQuote = '"' | "'" | '`' | (string & {});
 
 export class StringLiteralExprAst implements AstNode {
   readonly syntax: SyntaxNode;

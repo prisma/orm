@@ -26,7 +26,10 @@ import {
   errorUnexpected,
 } from '@internal/errors/control';
 import { EMPTY_CONTRACT_HASH } from '@internal/migration-tools/constants';
-import type { RefResolutionError } from '@internal/migration-tools/ref-resolution';
+import type {
+  RefResolutionError,
+  RefResolutionNotFound,
+} from '@internal/migration-tools/ref-resolution';
 import { ifDefined } from '@internal/utils/defined';
 import type { Diagnostic, NextAction } from '@prisma/cli-engine/protocol';
 import { join } from 'pathe';
@@ -67,6 +70,9 @@ export {
   errorUnfilledPlaceholder,
   placeholder,
 } from '@internal/errors/migration';
+
+import { InvariantError } from '@internal/utils/invariant-error';
+
 export {
   CliStructuredError,
   errorConfigFileNotFound,
@@ -931,6 +937,21 @@ export function errorConsentUnused(
   });
 }
 
+/** The answers an `answerQuestions` callback gave do not answer the plan's questions. */
+export function errorPlanAnswerInvalid(
+  summary: string,
+  meta: Readonly<Record<string, unknown>>,
+): ActionableCliError {
+  const fix =
+    "Return one answer per question, in order, each with a verb from the question's verbs and text its validate accepts, or throw to refuse.";
+  return new ActionableCliError('MIGRATION.PLAN_ANSWER_INVALID', summary, {
+    why: 'answerQuestions returned answers that do not fit the questions it was asked.',
+    fix,
+    nextActions: [chooseAction(fix)],
+    meta,
+  });
+}
+
 /**
  * `delete` or `allow` statements given to a programmatic call match no question the plan asks,
  * so they consent to nothing.
@@ -1268,13 +1289,21 @@ export function errorAmbiguousMigrationRef(
   );
 }
 
+function refNotFoundFix(grammar: RefResolutionNotFound['grammar']): string {
+  switch (grammar) {
+    case 'contract':
+      return 'Provide a valid contract hash, ref name, or migration directory name.';
+    case 'migration':
+      return 'Provide a valid migration directory name or migration hash.';
+    default:
+      throw new InvariantError(`A ref resolution failed for the grammar "${grammar}".`);
+  }
+}
+
 export function mapRefResolutionError(error: RefResolutionError): ActionableCliError {
   switch (error.kind) {
     case 'not-found': {
-      const fix =
-        error.grammar === 'contract'
-          ? 'Provide a valid contract hash, ref name, or migration directory name.'
-          : 'Provide a valid migration directory name or migration hash.';
+      const fix = refNotFoundFix(error.grammar);
       return new ActionableCliError(
         'MIGRATION.REF_NOT_FOUND',
         `Not a known ${error.grammar} reference: "${error.input}"`,
@@ -1319,5 +1348,9 @@ export function mapRefResolutionError(error: RefResolutionError): ActionableCliE
           meta: { input: error.input },
         },
       );
+    default: {
+      const later: '%future added value' = error.kind;
+      throw new InvariantError(`A ref resolution failed with a failure of kind "${later}".`);
+    }
   }
 }

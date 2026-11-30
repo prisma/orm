@@ -17,6 +17,7 @@ import {
 import type { OnDiskMigrationPackage } from '@internal/migration-tools/package';
 import type { Refs } from '@internal/migration-tools/refs';
 import { ifDefined } from '@internal/utils/defined';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { type MigrationsToTarget, migrationsToTarget } from './graph-queries';
 import type { FromResolution } from './plan-resolution';
 
@@ -35,7 +36,8 @@ export type MigrationPlanArgument =
       readonly reason: string;
       readonly candidates: readonly string[];
     }
-  | { readonly kind: 'none'; readonly reason: string };
+  | { readonly kind: 'none'; readonly reason: string }
+  | { readonly kind: '%future added value' };
 
 /** What `--to` can be: the target is never left for the user to choose. */
 export type MigrationPlanTargetArgument = Exclude<
@@ -423,5 +425,9 @@ export function migrationPlanFromRun(
     case 'graph-node':
     case 'ref':
       return reference(resolution.fromHash);
+    default: {
+      const later: '%future added value' = resolution.kind;
+      throw new InvariantError(`The plan's origin resolved to a resolution of kind "${later}".`);
+    }
   }
 }
