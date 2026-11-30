@@ -5,12 +5,20 @@ import type { ControlProgressEvent, OnControlProgress } from '../control-api/typ
 
 type StepOutcome = Extract<EngineEvent, { kind: 'step-finished' }>['outcome'];
 
-const OUTCOMES: Record<Extract<ControlProgressEvent, { kind: 'spanEnd' }>['outcome'], StepOutcome> =
-  {
-    ok: 'ok',
-    skipped: 'skipped',
-    error: 'failed',
-  };
+function stepOutcome(
+  outcome: Extract<ControlProgressEvent, { kind: 'spanEnd' }>['outcome'],
+): StepOutcome {
+  switch (outcome) {
+    case 'ok':
+      return 'ok';
+    case 'skipped':
+      return 'skipped';
+    case 'error':
+      return 'failed';
+    default:
+      throw new InvariantError(`The control API reported a span that ended with "${outcome}".`);
+  }
+}
 
 /**
  * The control API's spans as engine events. A span's label is remembered when
@@ -39,7 +47,7 @@ export function controlProgressReporter(report: (event: EngineEvent) => void): O
       kind: 'step-finished',
       step,
       id: event.spanId,
-      outcome: OUTCOMES[event.outcome],
+      outcome: stepOutcome(event.outcome),
     });
   };
 }
