@@ -7,10 +7,10 @@
 (not exported) interface AnsweredWithoutAsking
 (not exported) interface AnsweredWithoutAsking, readonly optional property removedNamespace?: string
 (not exported) interface AnsweredWithoutAsking, readonly required property subject: string
-(not exported) interface AnsweredWithoutAsking, readonly required property verb: ConsentVerb
+(not exported) interface AnsweredWithoutAsking, readonly required property verb: 'allow' | 'delete' | (string & {})
 (not exported) interface AskedAccessChange extends AskedSubject, MigrationAccessChange
 (not exported) interface ConsentStatementJson
-(not exported) interface ConsentStatementJson, readonly required property kind: ConsentVerb
+(not exported) interface ConsentStatementJson, readonly required property kind: 'allow' | 'delete' | (string & {})
 (not exported) interface ConsentStatementJson, readonly required property subject: MigrationSubjectJson
 (not exported) interface ContractRef
 (not exported) interface ContractRef, readonly required property hash: string
@@ -249,7 +249,6 @@
 (not exported) interface UnrecordedSnapshotListener
 (not exported) interface UnrecordedSnapshotListener, readonly optional property onUnrecordedSnapshot?: (unrecorded: UnrecordedSnapshot) => void
 (not exported) type ChangedStorageEntity = Omit<EntityCoordinate, 'namespaceId'> & { readonly namespaceId?: string; }
-(not exported) type ConsentVerb = 'allow' | 'delete'
 (not exported) type ContractEmitDependencies = { readonly emit: typeof emit; }
 (not exported) type ContractRefProvenance = { readonly kind: '%future added value'; } | { readonly kind: 'hash'; readonly input: string; } | { readonly kind: 'migration-from'; readonly dirName: string; } | { readonly kind: 'migration-to'; readonly dirName: string; } | { readonly kind: 'ref'; readonly refName: string; } | { readonly kind: 'reserved-contract'; } | { readonly kind: 'reserved-db'; } | { readonly kind: 'reserved-empty'; }
 (not exported) type CreateControlClient = (options: ControlClientOptions) => ControlClient
@@ -696,7 +695,7 @@
 ./cli/control-api: interface VerifyOptions, readonly optional property onProgress?: OnControlProgress
 ./cli/control-api: interface VerifyOptions, readonly required property contract: unknown
 ./cli/control-api: type AnswerPlanQuestions = (questions: readonly PlanQuestion[], answeredWithoutAsking?: readonly AnsweredWithoutAsking[]) => Promise<readonly (PlanAnswer | undefined)[]>
-./cli/control-api: type AppliedStatementReport = { readonly verb: ConsentVerb; readonly statement: ConsentStatementJson; readonly operationIndexes: readonly number[]; readonly description: string; } | { readonly verb: ResolvedMigrationStatement['kind']; readonly statement: MigrationStatementJson; readonly operationIndexes: readonly number[]; readonly description: string; }
+./cli/control-api: type AppliedStatementReport = { readonly verb: '%future added value'; readonly operationIndexes: readonly number[]; readonly description: string; } | { readonly verb: 'allow' | 'delete'; readonly statement: ConsentStatementJson; readonly operationIndexes: readonly number[]; readonly description: string; } | { readonly verb: ResolvedMigrationStatement['kind']; readonly statement: MigrationStatementJson; readonly operationIndexes: readonly number[]; readonly description: string; }
 ./cli/control-api: type ControlActionName = 'dbInit' | 'dbSign' | 'dbUpdate' | 'dbVerify' | 'emit' | 'introspect' | 'migrate' | 'schemaVerify' | 'verify' | (string & {})
 ./cli/control-api: type ControlProgressEvent = { readonly action: ControlActionName; readonly kind: '%future added value'; readonly spanId: string; } | { readonly action: ControlActionName; readonly kind: 'spanEnd'; readonly spanId: string; readonly outcome: 'error' | 'ok' | 'skipped' | (string & {}); } | { readonly action: ControlActionName; readonly kind: 'spanStart'; readonly spanId: string; readonly parentSpanId?: string; readonly label: string; }
 ./cli/control-api: type DbInitResult = Result<DbInitSuccess, CliStructuredError>
@@ -710,7 +709,7 @@
 ./cli/control-api: type MigrationPlanArgument = { readonly kind: '%future added value'; } | { readonly kind: 'ambiguous'; readonly reason: string; readonly candidates: readonly string[]; } | { readonly kind: 'default'; } | { readonly kind: 'none'; readonly reason: string; } | { readonly kind: 'reference'; readonly reference: string; }
 ./cli/control-api: type MigrationPlanTargetArgument = Exclude<MigrationPlanArgument, { readonly kind: 'ambiguous'; }>
 ./cli/control-api: type OnControlProgress = (event: ControlProgressEvent) => void
-./cli/control-api: type PlanQuestionVerb = 'convert' | 'rename' | (string & {}) | ConsentVerb
+./cli/control-api: type PlanQuestionVerb = 'allow' | 'convert' | 'delete' | 'rename' | (string & {})
 ./cli/control-api: type RenderContractDtsFailureCode = 'CONTRACT_VALIDATION_FAILED' | 'RENDER_FAILED' | (string & {})
 ./cli/control-api: type RenderContractDtsResult = Result<RenderContractDtsSuccess, RenderContractDtsFailure>
 ./cli/control-api: type ResolveContractRefToSnapshotOptions = ResolveContractRefToSnapshotBaseOptions & ({ readonly fallbackToEmitted: false; } | { readonly fallbackToEmitted: true; readonly contractPathAbsolute: string; })
