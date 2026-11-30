@@ -1,10 +1,12 @@
 # Slice: numeric-fns
 
-_Parent project: `projects/orm-update-expressions/`. This is slice 9 of its plan. Outcome it contributes: the four numeric operations exist once for the SQL family, in the registry of every SQL execution context and in the `QueryOperationTypes` of every SQL contract, so slice 10 can put them on ORM fields._
+_Parent project: `projects/orm-update-expressions/`. This is slice 9 of its plan. Outcome it contributes: `add`, `subtract` and `multiply` exist once for the SQL family, and `divide` exists in each SQL target, in the registry of every SQL execution context and in the `QueryOperationTypes` of every SQL contract, so slice 10 can put them on ORM fields._
+
+> **Amended 2026-11-30 by the operator's decision.** The first version of this spec defined `divide` in the family with the template `({{self}} / {{arg0}})`. Tests on real databases showed that this cannot be read on MySQL for an integer column (MySQL returns a decimal, and the integer codec refuses it) and that on SQLite a plain-number divisor gives a fraction that an update stores in an integer column. The operator decided: `divide` moves out of the family into each target, returns a float on SQLite and a decimal on MySQL and MariaDB, and MySQL, MariaDB and SQLite gain integer division as a separate operation. Section 4 holds the design. This departs from decisions 11, 13 and 14 of the project spec as written; the operator amends `projects/orm-update-expressions/spec.md`, and the sentences that no longer match are listed at the end of section 4.
 
 ## At a glance
 
-The SQL query builder's `fns` gains `add`, `subtract`, `multiply` and `divide` on Postgres, MySQL, MariaDB and SQLite. Each returns an expression of its first argument's codec, nullable when either argument is. The SQL family contributes the operations itself; no target declares them.
+The SQL query builder's `fns` gains `add`, `subtract`, `multiply` and `divide` on Postgres, MySQL, MariaDB and SQLite, and integer division on MySQL, MariaDB and SQLite. `add`, `subtract` and `multiply` return an expression of their first argument's codec, nullable when either argument is; the SQL family contributes them itself. Each target contributes `divide` with the result type its database computes.
 
 ```ts
 await db.sql.public.post
@@ -21,7 +23,7 @@ The snippets in this spec are illustrative. Before a dispatch treats one as fact
 
 ## Chosen design
 
-The slice implements decisions 9 and 11 to 14 of the project spec. Nothing here departs from them. Two places where the spec's sketch cannot be written literally are listed under "What a spike found".
+The slice implements decisions 9 and 11 to 14 of the project spec, except for `divide`, which follows section 4. Two places where the spec's sketch cannot be written literally are listed under "What a spike found".
 
 ### 1. The declaration: a type function of the receiving field (decision 12)
 
@@ -53,9 +55,9 @@ export type QueryOperationTypeEntry = {
 
 Slice 10 reads `fieldMethod` in the ORM. This slice only declares it.
 
-### 2. The numeric operations (decisions 9, 13, 14)
+### 2. The numeric operations of the family (decisions 9, 13, 14)
 
-They are defined once in `@internal/sql-relational-core`, beside the built-in functions (`src/functions.ts`), in their own file.
+`add`, `subtract` and `multiply` are defined once in `@internal/sql-relational-core`, beside the built-in functions (`src/functions.ts`), in their own file. `divide` is not among them (section 4).
 
 ```ts
 type NumericMethod<CodecId extends string, Nullable extends boolean, CT extends CodecTypesBase> = {
@@ -85,7 +87,6 @@ export type SqlFamilyQueryOperationTypes<CT extends CodecTypesBase> = SqlQueryOp
   readonly add: NumericOperationEntry<CT>;
   readonly subtract: NumericOperationEntry<CT>;
   readonly multiply: NumericOperationEntry<CT>;
-  readonly divide: NumericOperationEntry<CT>;
 }>;
 
 export interface SqlFamilyQueryOperationTypesForCodecs extends QueryOperationTypesFunction {
@@ -95,19 +96,21 @@ export interface SqlFamilyQueryOperationTypesForCodecs extends QueryOperationTyp
 
 where each entry is `{ impl: <derived>; fieldMethod?: NumericOperation<CT> }`.
 
-**The entries carry no `self` in this slice.** The operator decided this on 2026-11-27. The ORM puts every operation registered with a `self` trait on matching fields, at run time (`model-accessor.ts`, the loop over `context.queryOperations.entries()`) and in its types (`FieldOperations`), and it would type these four wrongly until slice 10 applies `fieldMethod`. An operation registered without `self` is put on no ORM field, the pattern ADR 206 describes for the `tsquery` parsers. Slice 10 adds `self: { traits: ['numeric'] }` to the four entries together with the ORM types. This changes what the plan's slice 9 entry hands over: the dispatch on the `numeric` trait for ORM fields (decision 9) arrives with slice 10. In the SQL query builder the restriction to numeric codecs does not depend on `self`; it is the type of `impl`'s first parameter.
+**The entries carry no `self` in this slice**, and neither do the targets' entries of section 4. The operator decided this on 2026-11-27. The ORM puts every operation registered with a `self` trait on matching fields, at run time (`model-accessor.ts`, the loop over `context.queryOperations.entries()`) and in its types (`FieldOperations`), and it would type these operations wrongly until slice 10 applies `fieldMethod`. An operation registered without `self` is put on no ORM field, the pattern ADR 206 describes for the `tsquery` parsers. Slice 10 adds `self` to the entries together with the ORM types. This changes what the plan's slice 9 entry hands over: the dispatch on the `numeric` trait for ORM fields (decision 9) arrives with slice 10. In the SQL query builder the restriction to numeric codecs does not depend on `self`; it is the type of `impl`'s first parameter.
 
-At run time one factory returns the four entries. Each `impl` calls `buildOperation` with:
+At run time one factory returns the three entries. Each `impl` calls `buildOperation` with:
 
 - `args`: `self` as an expression, and the other argument through `toExpr(other, codecOf(self))`, so a plain value is bound as a parameter with the field's codec, type parameters included.
 - `returns`: `self`'s codec id, with `nullable` true when `self` or an expression argument is nullable.
-- `lowering`: one template per operation, the same on every target: `({{self}} + {{arg0}})`, `({{self}} - {{arg0}})`, `({{self}} * {{arg0}})`, `({{self}} / {{arg0}})`. The three SQL adapters render a template by substituting `{{self}}` and `{{argN}}` and add no parentheses of their own, so the template carries them.
+- `lowering`: one template per operation, the same on every target: `({{self}} + {{arg0}})`, `({{self}} - {{arg0}})`, `({{self}} * {{arg0}})`. The three SQL adapters render a template by substituting `{{self}}` and `{{argN}}` and add no parentheses of their own, so the template carries them.
+
+`@internal/sql-relational-core` exports what a target needs to declare an operation of the same form: the declaration `NumericOperation`, the helper that derives `impl` from a declaration, and the run-time builder of one entry from a name and a template.
 
 ### 3. How the operations reach a stack (decision 11)
 
 | Place | Change |
 |---|---|
-| `createExecutionContext` (`packages/2-sql-family/5-runtime/src/sql-context.ts`) | Registers the family's entries in the operation registry before the loop over the target, the adapter and the extensions. A target or extension that registers one of the four names then fails with `CONTRACT.PACK_CONTRIBUTION_INVALID` when the context is created. |
+| `createExecutionContext` (`packages/2-sql-family/5-runtime/src/sql-context.ts`) | Registers the family's entries in the operation registry before the loop over the target, the adapter and the extensions. A target or extension that registers one of the three names then fails with `CONTRACT.PACK_CONTRIBUTION_INVALID` when the context is created. |
 | SQL emitter (`packages/2-sql-family/3-tooling/emitter/src/index.ts`) | `getFamilyImports` adds `SqlFamilyQueryOperationTypes` to the names imported from the config's `contract.typesModule`. `getFamilyTypeAliases` writes it first in `QueryOperationTypes`. |
 | Family pack (`packages/2-sql-family/9-family/src/exports/pack.ts`) and `@internal/sql-contract-ts` | The pack's type gains `__queryOperationTypes?: SqlFamilyQueryOperationTypesForCodecs`, the slot the Postgres target and the extensions already use. `QueryOperationTypesFromDefinition` reads the slot from the definition's `family` as well as from its target and extensions. |
 | Each SQL target package's `contract-types` module | Re-exports `SqlFamilyQueryOperationTypes`: the Postgres, MySQL, MariaDB and SQLite facades. |
@@ -129,6 +132,48 @@ export type QueryOperationTypes = SqlFamilyQueryOperationTypes<CodecTypes>;
 
 Every tracked SQL `contract.d.ts` is regenerated with `pnpm fixtures:emit` and committed (396 files name `QueryOperationTypes` today). None is edited by hand.
 
+### 4. Division, per target (operator's decision of 2026-11-30)
+
+Each SQL target contributes `divide` through the path the Postgres target already uses for its operations: an entry in the target's `queryOperations`, a `QueryOperationTypes` type the emitter imports from the target's `operation-types` module, and the `__queryOperationTypes` slot on the target's descriptor for a contract written in TypeScript. MySQL, MariaDB and SQLite contribute no operation today, so each gains that path. MariaDB uses the MySQL definitions.
+
+| Target | `divide(self, other)` | SQL | Result |
+|---|---|---|---|
+| Postgres | any numeric codec | `({{self}} / {{arg0}})` | `self`'s codec. Postgres truncates on two integers. |
+| SQLite | `integer`, `bigint`, `bigintnumber`, `real` | `(CAST({{self}} AS REAL) / {{arg0}})` | `sqlite/real@1`, a fraction also when both sides are integers |
+| MySQL, MariaDB | `int`, `bigint`, `bigintnumber`, `decimal` | `({{self}} / {{arg0}})` | `mysql/decimal@1` |
+| MySQL, MariaDB | `double` | `({{self}} / {{arg0}})` | `mysql/double@1` |
+
+MySQL, MariaDB and SQLite also contribute integer division, under the working name `integerDivide` (open question 1):
+
+| Target | `integerDivide(self, other)` | SQL | Result |
+|---|---|---|---|
+| SQLite | `integer`, `bigint`, `bigintnumber` | `({{self}} / CAST({{arg0}} AS INTEGER))` | `self`'s codec, truncated toward zero |
+| MySQL, MariaDB | `int`, `bigint`, `bigintnumber` | `({{self}} DIV {{arg0}})` | `self`'s codec, truncated toward zero |
+
+Checked on the databases on 2026-11-30: `7 DIV 2` is 3 and `-7 DIV 2` is -3 on MySQL 8.4; `10 / CAST(? AS INTEGER)` with the JavaScript number 3 is the integer 3 on SQLite, where `10 / ?` is 3.3333333333333335, because `node:sqlite` binds a JavaScript number as a real.
+
+Rules that hold for every row above:
+
+- The other argument is typed as for `add`: a plain value of `self`'s codec input, or an expression of `self`'s codec id. Nullability follows decision 14.
+- A plain argument is bound with `self`'s codec reference.
+- Each target declares its own `fieldMethod` for slice 10, as a declaration whose result codec is computed from `this['codecId']`. No entry carries `self` in this slice.
+- A target lists its integer codecs by id. No codec trait is added, because traits are declared under `packages/1-framework`.
+- When the result is `mysql/decimal@1`, the codec reference carries no precision and scale of the column, because MySQL widens the scale of a quotient. If the decimal codec cannot be referenced without them, the dispatch stops and reports.
+
+Consequences the operator accepted with this decision:
+
+- An update's `set` takes an expression of the column's own codec. On SQLite, MySQL and MariaDB `fns.divide(f.views, 3)` on an integer column is therefore a compile error in an update; `fns.integerDivide(f.views, 3)` is what compiles there. On Postgres `fns.divide` compiles and truncates.
+- The same `fns.divide` call on an integer column reads as a truncated `number` on Postgres, a `number` with a fraction on SQLite, and a decimal on MySQL.
+- `divide` on a SQLite `bigint` column is a float and is inexact above 2^53; `integerDivide` is exact.
+- Division by zero is as decision 14 describes: an error on Postgres, `NULL` on SQLite and MySQL, typed non-null.
+
+Sentences of `projects/orm-update-expressions/spec.md` that no longer match and that the operator amends:
+
+- Decision 11: the family contributes three operations; `divide` reaches a contract through each target.
+- Decision 13: "`divide` is `/` on every database. On two integers Postgres and SQLite truncate, and MySQL computes a decimal that it rounds when it is stored in an integer column."
+- Decision 14: "`divide` is typed like the other three."
+- The plan's slice 10 entry, where it names `divide` as a field method on every numeric field.
+
 ### What a spike found
 
 A type spike against the real Postgres codec types confirmed that decisions 12 to 14 can be written, with two changes of notation that keep the decisions as they are:
@@ -138,11 +183,11 @@ A type spike against the real Postgres codec types confirmed that decisions 12 t
 
 ### Contract impact
 
-`contract.json` does not change and no hash moves. Every SQL `contract.d.ts` gains the family's type in `QueryOperationTypes` and one imported name. A `contract.d.ts` emitted before this slice keeps compiling; it does not type `fns.add` until it is re-emitted.
+`contract.json` does not change and no hash moves. Every SQL `contract.d.ts` gains the family's type in `QueryOperationTypes` and one imported name. A MySQL, MariaDB or SQLite `contract.d.ts` also gains its target's operation type and that import, as a Postgres one has today. A `contract.d.ts` emitted before this slice keeps compiling; it does not type `fns.add` until it is re-emitted.
 
 ### Adapter impact
 
-No adapter and no target changes. The four SQL target packages (the facades of Postgres, MySQL, MariaDB and SQLite) each gain one re-exported type.
+No adapter changes. The four SQL target packages (the facades of Postgres, MySQL, MariaDB and SQLite) each gain one re-exported type. The Postgres target gains `divide` among its operations. The MySQL, MariaDB and SQLite targets gain their first operations (section 4), an `operation-types` module, and the entry in their descriptor that names it; the published packages that expose a target's modules gain the same module.
 
 ### ADR pointer
 
@@ -150,7 +195,7 @@ No ADR in this slice. The project's close-out amends ADR 206 with decisions 11 a
 
 ## Coherence rationale
 
-One vertical addition: four operations, their one declaration, and the three places decision 11 names for reaching a stack. The emitter change, the pack type and the re-exports cannot merge separately, because the parity test compares an emitted contract with one written in TypeScript and an emitted file must resolve its import. The regenerated files are mechanical and follow from the two-line emitter change.
+One vertical addition: the numeric operations, their declaration, and the places decision 11 names for reaching a stack. The operator chose on 2026-11-30 to keep `divide` per target in this slice, knowing that it takes the slice past 1,000 hand-written lines. The emitter change, the pack type and the re-exports cannot merge separately, because the parity test compares an emitted contract with one written in TypeScript and an emitted file must resolve its import. The regenerated files are mechanical and follow from the two-line emitter change.
 
 ## Scope
 
@@ -160,9 +205,10 @@ One vertical addition: four operations, their one declaration, and the three pla
 - The numeric operations, their types and their run-time entries in `@internal/sql-relational-core`.
 - Registration in `createExecutionContext`.
 - The SQL emitter, the family pack's type, `QueryOperationTypesFromDefinition`, and the re-export in every `contract-types` module a tracked contract is emitted against.
+- `divide` in the Postgres, MySQL, MariaDB and SQLite targets and integer division in the MySQL, MariaDB and SQLite targets (section 4), with the `operation-types` module and descriptor entries the last three need.
 - Regenerated `contract.d.ts` files and `api.txt` records.
-- Tests: unit tests of the entries, type tests of `fns.add` and its siblings in the SQL query builder against Postgres, MySQL and SQLite codec types, a registration test and a name-collision test for the execution context, emitter tests, and one integration test per database that runs the four operations through the SQL query builder.
-- The SQL query builder's README (the four functions, the same-codec rule, nullability, `divide`), the emitted example in `docs/architecture docs/subsystems/2. Contract Emitter & Types.md`, and upgrade instructions.
+- Tests: unit tests of the entries, type tests of `fns.add` and its siblings in the SQL query builder against Postgres, MySQL and SQLite codec types, a registration test and a name-collision test for the execution context, emitter tests, and one integration test per database that runs every operation that database has through the SQL query builder.
+- The SQL query builder's README (the functions, the same-codec rule, nullability, division per database), the emitted example in `docs/architecture docs/subsystems/2. Contract Emitter & Types.md`, and upgrade instructions.
 
 **Out:**
 
@@ -190,13 +236,17 @@ One vertical addition: four operations, their one declaration, and the three pla
 
 - [ ] `pnpm fixtures:check` passes, and the committed regeneration changes only `contract.d.ts` files, each by the import and the `QueryOperationTypes` alias.
 - [ ] `git diff --stat <base> -- packages/1-framework` is empty.
-- [ ] Hand-written changed lines, counted without regenerated `contract.d.ts` and `api.txt` files, are under 1,000; the count is in the pull request description.
-- [ ] The four operations run through the SQL query builder in a test on Postgres, on MySQL and on SQLite, and the pull request names the CI job that runs the MySQL test.
+- [ ] The hand-written changed lines, counted without regenerated `contract.d.ts` and `api.txt` files, are stated in the pull request description. The operator accepted on 2026-11-30 that the slice passes 1,000.
+- [ ] Every operation a database has runs through the SQL query builder in a test on Postgres, on MySQL and on SQLite, and the pull request names the CI job that runs the MySQL test.
+- [ ] On SQLite and on MySQL, `fns.divide` on an integer column in an update's `set` is a compile error held by a negative type test, and `fns.integerDivide` there compiles, runs and reads back the truncated value.
 
 ## Open Questions
 
-1. **`divide` on MySQL in a read.** Decision 13 accepts that MySQL computes a decimal for two integers and rounds it when it is stored. In a `select` or a `where`, the result is decoded through the integer codec the operation declares. Working position: the integration tests divide exactly on every database, the README states the difference as decision 13 does, and a dispatch that finds the MySQL integer codec refusing or mangling an inexact quotient stops and reports to the operator.
-2. **Size.** The plan estimates 600 hand-written lines. The estimate after grounding is about 720: source 210, tests 415, README, subsystem doc and upgrade instructions 95. It is above the plan and below the 1,000 maximum. Working position: proceed, and stop if a dispatch shows the total passing 900.
+1. **The name of integer division.** The operator asked for "integer division as a separate operator on mysql and sqlite" and gave no name. Working name: `integerDivide`. The operator confirms or replaces it before the dispatch that adds it.
+2. **Integer division on Postgres.** The operator named MySQL and SQLite. Working position: Postgres gets none, because its `divide` on two integers already truncates; a query that must run on all three databases then has no single name for integer division. The operator confirms.
+3. **Size.** The slice stood at 834 hand-written lines before section 4. Section 4 is estimated at 350 to 450 lines, and docs at about 120, for a total near 1,350. The operator accepted passing 1,000; the estimate is reported so the number is known.
+
+Resolved: `divide` on MySQL in a read (the first version's open question 1). A dispatch found that the MySQL integer codec refuses every quotient, and the operator's decision of 2026-11-30 in section 4 replaces the single template.
 
 ## References
 
