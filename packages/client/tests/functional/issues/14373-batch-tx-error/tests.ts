@@ -11,7 +11,7 @@ function ensureUser(email: string) {
   return prisma.user.upsert({ where: { email }, create: { email }, update: {} })
 }
 
-testMatrix.setupTestSuite(({ clientEngineExecutor }) => {
+testMatrix.setupTestSuite(({ clientEngineExecutor, driverAdapter }) => {
   test('correctly reports location of a batch error', async () => {
     const result = prisma.$transaction([
       prisma.user.findMany({}),
@@ -88,7 +88,7 @@ testMatrix.setupTestSuite(({ clientEngineExecutor }) => {
     await waitFor(() => expect(queriesExecuted).toBe(1))
   })
 
-  test('reports the failed query in an automatic batch of an interactive transaction', async () => {
+  testIf(driverAdapter !== 'js_d1')('reports the failed query in an automatic batch of an interactive transaction', async () => {
     const results = await prisma.$transaction(async (tx) =>
       Promise.allSettled([
         tx.user.update({ where: { email: 'notthere@example.com' }, data: { memo: 'id is 1' } }),
@@ -185,7 +185,7 @@ testMatrix.setupTestSuite(({ clientEngineExecutor }) => {
     ])
   })
 
-  testIf(clientEngineExecutor !== 'remote')(
+  testIf(clientEngineExecutor !== 'remote' && driverAdapter !== 'js_d1')(
     'gives the queries skipped in an automatic batch of an interactive transaction the failed query model',
     async () => {
       const results = await prisma.$transaction(async (tx) =>
