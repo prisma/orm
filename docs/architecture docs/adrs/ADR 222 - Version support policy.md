@@ -8,7 +8,7 @@
 
 ## Decision
 
-Prisma Next adopts an explicit version support policy with a single governing principle: **the supported floor for each dependency is the latest GA release we test against.** We lower a floor only when a concrete user need justifies it. Until release 8.0 we raise floors freely. From release 8.0 a floor rises only in a new major version, or in an earlier release once the maker of that version of Node.js, TypeScript or the database no longer supports it, as the [versioning and support policy](https://www.prisma.io/docs/versioning-and-support#what-may-still-change) promises users. A declared floor must never claim broader compatibility than our own test infrastructure actually exercises.
+Prisma Next adopts an explicit version support policy with a single governing principle: **the supported floor for each dependency is a version our tests run against: the latest GA release when the floor is set.** We lower a floor only when a concrete user need justifies it. Until release 8.0 we raise floors freely. From release 8.0 a floor rises only in a new major version, or in an earlier release once the maker of that version of the runtime, TypeScript or the database no longer supports it, as the [versioning and support policy](https://www.prisma.io/docs/versioning-and-support#what-may-still-change) promises users. A declared floor must never claim broader compatibility than our own test infrastructure actually exercises, so from release 8.0 the tests keep running against each floor version until that floor rises.
 
 The ratified floor table:
 
