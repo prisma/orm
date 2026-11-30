@@ -79,7 +79,7 @@ On Postgres the decoded value does not change. The row type of a projected condi
 - `OrmLogicalFunction<CT>` (`fns.and`, `fns.or`) takes `AnyExpression | CodecExpression<BooleanCodecId<CT>, boolean, CT>`. Its result is nullable by the table above, and also when an operand is a syntax-tree node, whose nullability is not known.
 - At run time a node operand is wrapped as an expression of the stack's boolean codec with `nullable: true`, in place of the fixed `pg/bool@1`.
 - `FunctionCondition<CT, N extends boolean = boolean>` is `Expression<BooleanCodecType<CT, N>>`.
-- `WhereCallbackResult<CT>` keeps its codec-types parameter. The `where` of a collection, of a declared-fields fragment and of a relation mutation filter pass the contract's codec types. `where((p) => p.active)` compiles on every target.
+- `WhereCallbackResult` has no type parameter, as on the base. It accepts a filter or a `Condition`. `where((p) => p.active)` compiles on every target.
 - `Condition`, the operand type of the exported `and`, `or` and `not`, has no contract to read. Its `fns` half becomes an expression of any codec (`Expression<{ codecId: string; nullable: boolean; many?: never }>`), so a condition from `fns` of any target is accepted. Accepted consequence: `and(p.title)` compiles. Postgres rejects the query. The other databases convert the value to a number and filter rows by it. Run on 2026-11-30 with a text column as the condition, on SQLite in memory, MySQL 8.4 and MariaDB 10.11 with their default SQL modes: a read returns the rows whose text starts with a non-zero number on all three, with no error; an update fails with error 1292 on MySQL and MariaDB; a delete fails with error 1292 on MySQL and deletes those rows on MariaDB. Slice 2 retypes these three functions.
 - Every ORM callback position that accepted a value typed `Condition` on the base still accepts one: the `where` of a collection, of a declared-fields fragment and of a relation mutation filter, and a relation predicate (`some`, `every`, `none`, `count`). User code passes them a function annotated as returning `Condition` (`const byId = (a): Condition => and(a.id.eq(1)); accounts.where(byId)`), and `Condition` is not assignable to `FunctionCondition<CT>`. Accepted consequence, decided by the operator on 2026-11-30: in the ORM, `where((p) => p.title)` compiles until slice 2, with the same result in the database as `and(p.title)`. The SQL query builder's `where` keeps rejecting a non-boolean column.
 - A function typed as a `RelationPredicate` is passed to `where` in existing code, so what a relation predicate returns is accepted by `where`.
@@ -97,8 +97,8 @@ All in `@prisma/orm-family-sql`. Each is named in the pull request's `## API cha
 | `createAggregateFunctions` (`./builder/runtime`) | new required fourth parameter |
 | `BuiltinFunctions`, `Functions`, `AggregateFunctions`, `OrmFunctions`, `OrmFunctionsOf` | each condition's return type names the contract's boolean codec and a computed nullability |
 | `SelectQuery.where`, `UpdateQuery.where`, `DeleteQuery.where`, `GroupedQuery.having`, the join methods, `WhereFilter` | the callback's return type names the contract's boolean codec |
-| `FunctionCondition`, `WhereCallbackResult` (`./orm-client`) | gain a codec-types parameter |
-| `Condition` (`./orm-client`) | its `fns` half accepts an expression of any codec |
+| `FunctionCondition` (`./orm-client`) | gains a codec-types parameter and a nullability parameter |
+| `Condition`, `WhereCallbackResult` (`./orm-client`) | the `fns` half accepts an expression of any codec |
 | The callback of the ORM's `where` and of a relation filter (`RelationPredicate`, not exported by name) | may return an expression of any codec until slice 2 |
 
 ## Coherence rationale
@@ -156,11 +156,14 @@ None. Four choices in this spec are not stated in the project spec. The operator
 - `createFunctions` and `createAggregateFunctions` gain the required `booleanCodecId` parameter. The operator does not count these two functions as public API and wants no break record for them. If `pnpm api:compat` reports them as breaks anyway, report that to the operator; do not add a record without asking.
 - A projected condition on MySQL and SQLite is decoded to a boolean, and the existing SQLite test that expects `1` and `0` changes.
 - The exported `and`, `or` and `not` of the ORM client accept an expression of any codec until slice 2.
-- `BooleanCodecType`, `FunctionCondition` and `WhereCallbackResult` keep their names and gain type parameters, which is a recorded break of three published types.
+- `BooleanCodecType`, `FunctionCondition` and `WhereCallbackResult` keep their names and gain type parameters, which is a recorded break of three published types. (Changed on 2026-11-30 for `WhereCallbackResult`; see below.)
 
-A fifth choice was decided by the operator on 2026-11-30, after the review of dispatch 3 found that a callback annotated as returning `Condition` no longer compiled when passed to `where` or to a relation filter:
+Two more choices were decided by the operator on 2026-11-30, after the review of dispatch 3 found that a callback annotated as returning `Condition` no longer compiled when passed to `where` or to a relation filter:
 
 - The ORM's `where` and relation filters accept an expression of any codec until slice 2, so that such a callback keeps compiling. The alternative, keeping them strict and recording the break with an upgrade instruction, was not chosen.
+- `WhereCallbackResult` does not gain a type parameter in this slice: with the choice above the parameter would change nothing. The recorded break is of two published types, `BooleanCodecType` and `FunctionCondition`.
+
+The operator also ruled on 2026-11-30 that the files under `projects/` do not count toward the limit of 1,000 changed lines.
 
 ## References
 
