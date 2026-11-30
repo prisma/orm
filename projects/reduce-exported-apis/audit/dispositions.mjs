@@ -141,7 +141,7 @@ export const overrides = {
     [
       /^contract\/normal-form$/,
       'keep',
-      'Composer imports it: its import of the facades\u2019 removed `family-contract/canonicalization-hooks` moves here, the module\u2019s name since prisma/orm#31203',
+      'an extension or tool author needs it: a tool that compares a contract with what a database holds needs the family\u2019s normal form of storage. Composer is the evidence: its import of the facades\u2019 removed `family-contract/canonicalization-hooks` moves here',
     ],
   ],
   '@prisma/orm-framework': [
@@ -149,13 +149,6 @@ export const overrides = {
       /^utils\/internal-error$/,
       'rename',
       'named "internal"; it is now `utils/invariant-error`, and its `InternalError` class `InvariantError`',
-    ],
-  ],
-  '@prisma/orm-toolchain': [
-    [
-      /^cli-telemetry\/sender$/,
-      'keep',
-      'the `prisma orm` commands start it as a separate process by resolving this path at run time; it exports no names',
     ],
   ],
   '@prisma/orm-target-postgres': [
