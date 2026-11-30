@@ -103,6 +103,10 @@ const isGenerated = (file) =>
   /(^|\/)(contract|end-contract|start-contract)\.d\.ts$/.test(file) ||
   /(^|\/)migration\.ts$/.test(file);
 const isDoc = (file) => /\.(md|mdx|mdc)$/.test(file);
+const isChangeRecord = (file) =>
+  /(^|\/)(docs\/releases\/|skills\/prisma-8\/upgrading\/[^/]+\/upgrades\/|upgrade-instructions\/)/.test(
+    file,
+  ) || file === 'CHANGELOG.md';
 
 function categoryOf(file, specifier) {
   const outside = /^wip\/repos\/([^/]+)\//.exec(file);
@@ -117,9 +121,10 @@ function categoryOf(file, specifier) {
     if (isDoc(file)) return 'docs';
     return 'app';
   }
-  // A document that names a package by its workspace name is written for our maintainers.
+  // Release notes and upgrade guides are written for users, whatever name they give a package.
+  // Any other document that names a package by its workspace name is written for our maintainers.
   if (isDoc(file) || file.startsWith('docs/') || file.startsWith('skills'))
-    return specifier.startsWith('@internal/') ? 'maintainer-docs' : 'docs';
+    return isChangeRecord(file) || !specifier.startsWith('@internal/') ? 'docs' : 'maintainer-docs';
   if (file.startsWith('test/') || file.startsWith('apps/'))
     return isGenerated(file) ? 'generated' : 'tests';
   if (file.startsWith('packages/')) {

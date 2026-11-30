@@ -3,6 +3,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import {
   claimsNoApplication,
+  claimsNothing,
   claimsNoUser,
   facadeOverrides,
   facadeRules,
@@ -181,16 +182,29 @@ function decideByEvidence(row) {
   if (found.strings)
     return { decision: 'keep', reason: 'package source names it for generated or loaded code' };
   if (found.docs || found.docsSite || found.outsideDocs.size)
-    return { decision: 'remove', reason: 'only documents name it; they change to a kept path' };
+    return {
+      decision: 'remove',
+      reason: 'only documents name it; they change to a kept path',
+      claim: claimsNothing,
+    };
+  if (found.maintainerDocs && found.changeRecords)
+    return {
+      decision: 'remove',
+      reason:
+        'only our maintainers’ documents, by its workspace name, and release notes and upgrade guides, to record what changed, name it',
+      claim: claimsNothing,
+    };
   if (found.maintainerDocs)
     return {
       decision: 'remove',
       reason: 'only our maintainers’ documents name it, by its workspace name',
+      claim: claimsNothing,
     };
   if (found.changeRecords)
     return {
       decision: 'remove',
       reason: 'only release notes and upgrade guides name it, to record what changed',
+      claim: claimsNothing,
     };
   return { decision: 'remove', reason: unusedOutside, claim: claimsNoUser };
 }
@@ -285,6 +299,16 @@ for (const row of contradicted)
     `${row.specifier}: the reason says nobody uses it, but the census finds ${describe(evidence(row))}`,
   );
 if (contradicted.length > 0) process.exitCode = 1;
+// Every removal says what its reason claims about the path's users, so the check above sees each claim.
+const unmarked = rows.filter((row) => {
+  const { decision, claim } = decisions.get(row.specifier);
+  return decision === 'remove' && claim === undefined;
+});
+for (const row of unmarked)
+  console.error(
+    `${row.specifier}: removed by a rule with no claim mark; give it one in dispositions.mjs`,
+  );
+if (unmarked.length > 0) process.exitCode = 1;
 const all = [...decisions.values()];
 console.log(
   `keep ${all.filter((d) => d.decision === 'keep').length}, rename ${all.filter((d) => d.decision === 'rename').length}, remove ${all.filter((d) => d.decision === 'remove').length}`,

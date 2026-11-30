@@ -19,6 +19,8 @@ export const gaPackages = [
 const own = 'the facade’s own code';
 export const claimsNoApplication = 'claims no application';
 export const claimsNoUser = 'claims no user';
+/** The mark of a removing rule whose reason makes no claim about who uses the path. */
+export const claimsNothing = 'claims nothing about users';
 const unusedByApplications =
   'no application, generated file or current document uses it (release notes and upgrade guides may name it); an extension author imports the platform package';
 /** The reason that claims nothing outside a package uses a path; `build-audit.mjs` refuses it on a row with any evidence. */
@@ -31,6 +33,7 @@ export const facadeRules = [
     /^internal\//,
     'remove',
     'named "internal"; the parts the Supabase extension uses get Early Access names on `runtime` and `static`',
+    claimsNothing,
   ],
   [
     /^(config|contract-builder|control|runtime|serverless|static)$/,
@@ -45,6 +48,7 @@ export const facadeRules = [
     /^utils\/structured-error$/,
     'remove',
     'applications recognise a Prisma error with `isStructuredError`, which the facade’s `runtime` re-exports; the docs site’s error reference moves there',
+    claimsNothing,
   ],
   [
     /^utils(\/|$)/,
@@ -105,21 +109,25 @@ export const facadeRules = [
     /^(adapter|driver|target)\/control$/,
     'remove',
     'parts of a control stack built by hand; `control` gives the assembled client',
+    claimsNothing,
   ],
   [
     /^relational-core\/expression$/,
     'remove',
     'it forwards 54 names to give an application one, `param`, which gives a raw SQL value its codec; the facade’s `runtime` re-exports `param` instead',
+    claimsNothing,
   ],
   [
     /^driver\/runtime$/,
     'remove',
-    'a facade wires its own driver, which wraps every pool and client it is given, so an application never calls `suppressIdleConnectionErrors`; code that holds a pool outside a driver imports it from `@prisma/orm-framework/utils/suppress-idle-connection-errors`',
+    'a facade wires its own driver, which wraps every pool and client it is given, so an application that queries through the facade never calls `suppressIdleConnectionErrors`. The control plane, which holds pools outside a driver, calls it and imports it from `@prisma/orm-framework/utils/suppress-idle-connection-errors`, which publishes the same module',
+    claimsNothing,
   ],
   [
     /^contract\/enum-accessor$/,
     'remove',
     'an application names an enum’s value union as `(typeof accessor.values)[number]` and narrows a value with the accessor’s `has`; the helper types are an extension author’s, in the framework package',
+    claimsNothing,
   ],
   [
     /^relational-core\/ast$/,
@@ -139,6 +147,7 @@ export const facadeOverrides = {
       /^family-contract\/canonicalization-hooks$/,
       'remove',
       'Composer imports it; the module is `contract/normal-form` in this release, so that import moves to `@prisma/orm-family-sql/contract/normal-form`',
+      claimsNothing,
     ],
   ],
   '@prisma/orm-mysql': [
@@ -156,7 +165,12 @@ export const facadeOverrides = {
       'keep',
       `${stored}: every SQLite \`contract.d.ts\` from rc.1 to rc.24 imports it, and a migration snapshot copies that import; no such snapshot is committed here, so the census cannot see it`,
     ],
-    [/^(components\/control|schema-ir\/types|target\/data-types)$/, 'remove', harness],
+    [
+      /^(components\/control|schema-ir\/types|target\/data-types)$/,
+      'remove',
+      harness,
+      claimsNoApplication,
+    ],
   ],
 };
 
