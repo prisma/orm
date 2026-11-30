@@ -143,7 +143,7 @@ Each SQL target contributes `divide` through the path the Postgres target alread
 | MySQL, MariaDB | `int`, `bigint`, `bigintnumber`, `decimal` | `({{self}} / {{arg0}})` | `mysql/decimal@1` |
 | MySQL, MariaDB | `double` | `({{self}} / {{arg0}})` | `mysql/double@1` |
 
-MySQL, MariaDB and SQLite also contribute integer division, under the working name `integerDivide` (open question 1):
+MySQL, MariaDB and SQLite also contribute integer division, named `integerDivide`. Postgres does not:
 
 | Target | `integerDivide(self, other)` | SQL | Result |
 |---|---|---|---|
@@ -242,8 +242,8 @@ One vertical addition: the numeric operations, their declaration, and the places
 
 ## Open Questions
 
-1. **The name of integer division.** The operator asked for "integer division as a separate operator on mysql and sqlite" and gave no name. Working name: `integerDivide`. The operator confirms or replaces it before the dispatch that adds it.
-2. **Integer division on Postgres.** The operator named MySQL and SQLite. Working position: Postgres gets none, because its `divide` on two integers already truncates; a query that must run on all three databases then has no single name for integer division. The operator confirms.
+1. **The name of integer division.** Answered by the operator on 2026-11-30: `integerDivide`.
+2. **Integer division on Postgres.** Answered by the operator on 2026-11-30: Postgres gets none. A query that must run on all three databases has no single name for integer division.
 3. **Size.** The slice stood at 834 hand-written lines before section 4. Section 4 is estimated at 350 to 450 lines, and docs at about 120, for a total near 1,350. The operator accepted passing 1,000; the estimate is reported so the number is known.
 
 Resolved: `divide` on MySQL in a read (the first version's open question 1). A dispatch found that the MySQL integer codec refuses every quotient, and the operator's decision of 2026-11-30 in section 4 replaces the single template.
