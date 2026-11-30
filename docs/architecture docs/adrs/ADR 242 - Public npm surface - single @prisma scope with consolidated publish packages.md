@@ -235,3 +235,7 @@ Simpler by one package, and "the framework domain as a whole" is a clean concept
 ### Relaxed platform naming (`orm-sql` instead of `orm-family-sql`)
 
 `orm-sql` reads better, and no SQL facade exists to collide with. Rejected to keep the name grammar uniform (`orm-family-<x>`, `orm-target-<x>`): platform names are consumed by tooling and generated code, where regularity matters and ergonomics do not, and the mongo side needs the full grammar anyway (`orm-mongo` the facade vs `orm-family-mongo` vs `orm-target-mongo`).
+
+### Re-exporting whole type modules from `contract-builder`
+
+`export type * from '<module>'` for each module a contract's type draws on would cover a new codec or operation type without a new line. Rejected because it republishes whole platform modules rather than the types a contract names. The Postgres `contract-builder` would grow from about 90 exports to about 460, most of them internal functions and constants that would then fill the import completions of the entrypoint users write contracts with. The modules also clash: the SQL family's core and authoring layers each declare a different `SqlNamespaceFactory`, so the facade would have to pick one or invent a name for a platform type. And it does not remove the upkeep, since a type in a new module still needs a new line. The named list costs one line per new type, and the declaration-emit test fails when one is missing, because every SQL contract writes out the target's full codec and operation maps.
