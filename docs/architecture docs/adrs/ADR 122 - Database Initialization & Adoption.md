@@ -405,8 +405,8 @@ const db_b = connect({
 - Can re-run initialization
 
 **If baseline migration fails:**
-- Rollback transaction (atomic)
-- Database reverts to previous state
+- Postgres and SQLite: the migration transaction rolls back, and the database reverts to its previous state
+- MongoDB: no transaction covers DDL, so earlier operations stay applied; the next run passes over them
 - Marker not written (only written after successful apply)
 
 **If adoption abandoned:**

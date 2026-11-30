@@ -160,7 +160,7 @@ Prisma 8 is designed around streaming. All queries return `AsyncIterable<Row>`. 
 
 ### Layer 1: Database → Runtime (designed)
 
-The runtime returns `AsyncIterableResult<Row>`, wrapping an `AsyncGenerator`. When streaming, rows arrive via server-side cursor. Backpressure is natural via the async iterator protocol.
+The runtime returns `AsyncIterableResult<Row>`, wrapping an `AsyncGenerator`. How rows arrive depends on the driver. On PostgreSQL with cursors enabled (the default), rows come from a server-side cursor in batches, so a slow consumer slows the reads. With cursors disabled, or when the driver falls back to a buffered read, it reads every row before yielding. SQLite yields rows from a local statement iterator.
 
 Well-specified and partially implemented. The adapter SPI defines `openCursor()`, `execute()`, and `explain()`. Capability flags (`canServerCursor`, `canExplain`) let the runtime degrade gracefully.
 

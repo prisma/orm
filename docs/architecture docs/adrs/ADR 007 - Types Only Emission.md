@@ -27,7 +27,7 @@ Prisma ORM historically generates a large JavaScript client from PSL. In Prisma 
 
 #### contract.d.ts
 - Declares `Contract.Tables`, `Contract.Relations`, codecs, branded types
-- Includes extension-branded types and function/operator typings registered by packs (ADR 206)
+- Includes extension-branded types and function/operator typings registered by packs (ADR 206 for the operation typings)
 - Exposes read-only sources projected from pack-owned blocks alongside tables (ADR 126)
 - Drives editor types and inference without shipping JS
 

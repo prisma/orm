@@ -208,7 +208,7 @@ Grouped by sub-area so the relationships are visible. Some terms appear in more 
 - **Data transform** — operation that mutates data, often alongside structural change. Carries `operationClass: 'data'` and may carry an `invariantId`.
 - **Three-phase envelope (precheck / execute / postcheck)** — the shared shape of every operation. The runner first runs the postchecks and skips the operation if they all hold; otherwise it runs the prechecks, then `execute[]`, then the postchecks ([ADR 038](../../../architecture%20docs/adrs/ADR%20038%20-%20Operation%20idempotency%20classification%20&%20enforcement.md)). The three phases are first-class vocabulary; "envelope" itself is descriptive.
 - **Idempotency class** — `fully idempotent` / `conditionally idempotent` / `non-idempotent`. Describes how an operation behaves when run again. The runner does not read it: it decides whether an operation is already applied from the operation's postchecks ([ADR 038](../../../architecture%20docs/adrs/ADR%20038%20-%20Operation%20idempotency%20classification%20&%20enforcement.md)).
-- **Placeholder** — a `never`-returning function used as a scaffolded slot in `migration.ts` for parts the planner could not derive. Throws `PN-MIG-2001` at emit time.
+- **Placeholder** — a `never`-returning function used as a scaffolded slot in `migration.ts` for parts the planner could not derive. Throws `MIGRATION.UNFILLED_PLACEHOLDER` at emit time.
 - **Intermediate migration** — a fully-attested migration package whose `ops.json` is `[]` because `migration.ts` still contains unfilled placeholders. Visible to the runner but executes zero ops. (Avoid "intermediate state" — "state" is reserved for database state.)
 
 ### Graph and routing

@@ -117,7 +117,7 @@ prisma_lock(
 
 On lock acquisition failure, emit a structured error per ADR 239
 
-- **code**: LOCK_UNAVAILABLE | LOCK_STALE_SUSPECTED | LOCK_TAKEOVER_DENIED
+- **code**: a dotted `MIGRATION.` code; the one built today is MySQL's `MIGRATION.MARKER_LOCK_TIMEOUT`
 - **domain**, **key**, **dbUuid**, **tenantId?**, **subject?**
 - **blocking**: adapter-specific metadata when available
 - **retryAfterMs**: backoff suggestion

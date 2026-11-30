@@ -54,16 +54,18 @@ An audit of the docs this project touched deleted the records that describe noth
 - ADR 161 (Explicit foreign key constraint and index configuration): the first half describes the code; the second half is the abandoned per-foreign-key boolean design under a "superseded" banner.
 - ADR 178 (Value objects in the contract): value objects are real; the contract shape it shows is gone, and nothing else says what a value object is.
 - ADR 182 (Unified contract representation): one canonical `Contract` type is real; every type shape it shows is wrong.
-- `docs/architecture docs/subsystems/3. Query Lanes.md`: the subject is real; most APIs it names (`makeT`, `from(t.user)`, `includeMany`, the ORM lane, TypedSQL) never existed, and nothing else explains the three SQL query surfaces.
-- `docs/architecture docs/subsystems/6. Ecosystem Extensions & Packs.md`: extensions and four of its sections are current; the pack manifest, registration API, decorations and bundles were never built.
+- `docs/architecture docs/subsystems/3. Query Lanes.md`: the subject is real; most APIs it names (`makeT`, `from(t.user)`, `includeMany`, the ORM lane, TypedSQL) never existed, and nothing else explains the three SQL query surfaces. Its operations paragraph also describes manifests binding a `typeId`, and says only a pack registers an operation; the execution context registers the target's, the adapter's and every extension's `queryOperations`.
+- `docs/architecture docs/subsystems/6. Ecosystem Extensions & Packs.md`: extensions and four of its sections are current; the pack manifest, registration API, decorations and bundles were never built. Its "Maturity and governance" section says `profileHash` changes when the capability list changes; only a change to the capabilities that are on changes it (ADR 332).
 - `docs/design/10-domains/migration/README.md`: the reasoning behind the CLI vocabulary is current; most command names it uses are wrong (`migrate --to`, `ref <verb>`, `migration compile`, `contract show`).
 
 Done is each rewritten to the code, keeping what is true.
 
-The review of the deletions found four more of the same kind. Each is to be rewritten to the code, or deleted where nothing in it is true:
+The reviews of the deletions found six more of the same kind. Each is to be rewritten to the code, or deleted where nothing in it is true:
 
 - ADR 220 (Plan execution identity for middleware correlation): its subject, `planExecutionId`, has no hits in `packages/**/src`, and ADR 271 replaced it; it may be a cull rather than a rewrite.
 - ADR 101 (Advisors Framework): no advisors framework exists in the code.
+- ADR 043 (Advisory lock domain & key strategy): its diagnostics list fields such as `dbUuid` and `tenantId` that appear nowhere in the code; the only lock error built is MySQL's `MIGRATION.MARKER_LOCK_TIMEOUT`.
+- `docs/reference/framework-integration-analysis.md`: it names an adapter `openCursor()` and capability flags `canServerCursor` and `canExplain`, none of which exist.
 - ADR 039 (Migration graph path resolution & integrity), its section on a committed graph index: no `graph.index.json` exists in the code.
 - The comment on the `codecs` key in `packages/1-framework/1-core/framework-components/src/annotations.ts` says the SQL runtime's `decodeRow` reads `meta.annotations.codecs`; nothing in `packages/2-sql-family/5-runtime/src/codecs` reads it.
 

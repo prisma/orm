@@ -164,7 +164,7 @@ The envelope code, fields, and `cause` chain are unchanged (ADR 239).
 
 ### Negative
 
-- **SQL and Mongo diverge on where codec resolution comes from.** SQL still uses `meta.annotations.codecs` and `meta.projectionTypes`; Mongo uses the structural `resultShape`. A reader looking at one runtime cannot infer the other's pattern by symmetry. Mitigated by this ADR documenting the intentional split, and by the runtime *invocation* pattern (always-await, one `Promise.all` per row, ADR 239 envelopes) staying identical across both.
+- **SQL and Mongo diverge on where codec resolution comes from.** SQL reads codec identity from the AST: `ProjectionItem.codec` and `ParamRef.codec` carry a `CodecRef`, and raw-statement result columns carry `column.codec`. Mongo uses the structural `resultShape`. A reader looking at one runtime cannot infer the other's pattern by symmetry. Mitigated by this ADR documenting the intentional split, and by the runtime *invocation* pattern (always-await, one `Promise.all` per row, ADR 239 envelopes) staying identical across both.
 - **Lanes carry a small amount of additional value-level work** (reify the existing type-level `DocShape` into a `MongoResultShape` value alongside it). Mostly mechanical translation; the type-level shape is already there.
 - **`kind: 'unknown'` opens a class of "lane forgot to populate" bugs.** A lane that quietly emits `kind: 'unknown'` when it could have produced a concrete shape produces silent pass-through (rows undecoded), not a loud failure. Mitigated by always-on integration tests around the headline cases (ObjectId, vector, Date, scalar arrays, end-to-end roundtrips). A strict-mode codec-registry-completeness check is a planned follow-up.
 

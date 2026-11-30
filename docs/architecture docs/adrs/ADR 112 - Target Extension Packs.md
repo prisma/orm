@@ -137,7 +137,7 @@ export interface LintSPI {
 
 ## Error handling
 
-New stable error codes mapped via ADR 239:
+Error codes this record proposed; none exists in the code, and a new one would be a dotted code under ADR 239:
 
 - **E_PACK_NAMESPACE_UNKNOWN**: contract references an extension namespace for which no pack is installed in authoring context
 - **E_PACK_INCOMPATIBLE_PROFILE**: pack does not support the active adapter profile

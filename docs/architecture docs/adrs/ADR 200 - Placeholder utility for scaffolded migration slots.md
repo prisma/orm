@@ -30,7 +30,7 @@ No silent nonsense, no generic stack trace — a precise diagnostic that flows t
 
 ## Decision
 
-We use a `placeholder(slot: string): never` function that always throws a `CliStructuredError` with code `2001`, domain `MIG`, and `meta: { slot }`. It lives in `@internal/errors/migration` and is re-exported from each target's migration entrypoint (e.g. `@internal/target-mongo/migration`).
+We use a `placeholder(slot: string): never` function that always throws a `CliStructuredError` with code `MIGRATION.UNFILLED_PLACEHOLDER` and `meta: { slot }`. It lives in `@internal/errors/migration` and is re-exported from each target's migration entrypoint (e.g. `@internal/target-mongo/migration`).
 
 ```ts
 export function placeholder(slot: string): never {
