@@ -783,3 +783,9 @@ Why deferred: not this pull request's change, and the wording belongs to the con
 The case: `audit @@control(tolerated)` with a row-level security policy made by hand in the database. Any apply then fails `MIGRATION.SCHEMA_VERIFY_FAILED` ("extra: …/audit_read"), at the origin contract too, before any change. `schema-verify.ts` in `packages/2-sql-family/9-family/src/core/diff/` grades an extra policy `extraAuxiliary`, and `dispositionForCategory` in `packages/1-framework/1-core/framework-components/src/control/verifier-disposition.ts` suppresses only `extraNestedElement` under `tolerated`, so the extra policy fails. Both are the same on `origin/main`. So on such a table the rename route a reused-column refusal offers cannot finish.
 
 Why deferred: whether `tolerated` should accept objects the database adds to a table is a decision about what the control policy promises, and the grading lives in `packages/1-framework`.
+
+## Two rare objects that block a reused column's drop are not seen before the apply
+
+**Found:** code review of the storage takeovers slice, PR 1, 2026-12-01.
+
+PostgreSQL's dependents query (`COLUMN_DEPENDENTS_SQL`) misses an object that depends on the column only through something the drop removes by itself, such as another table's default that uses the column's owned `serial` sequence. It also files a view on a partition's column under the partition's name, so the planner does not see it, and lists a foreign key from a partitioned table once per partition. In each case `--delete` is offered and the drop fails at apply inside its transaction, `db update` then offers the rename, and nothing is lost.
