@@ -8,8 +8,10 @@ import {
 } from '@internal/contract/types';
 import {
   APP_SPACE_ID,
+  type PlanOrigin,
   planOriginOf,
   type ResolvedMigrationStatement,
+  type SchemaOwnership,
 } from '@internal/framework-components/control';
 import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import { type ReferentialAction, SqlStorage, StorageTable } from '@internal/sql-contract/types';
@@ -20,6 +22,8 @@ import { postgresContractToSchema } from '../../src/core/migrations/postgres-con
 import { PostgresRlsEnablement } from '../../src/core/postgres-rls-enablement';
 import { PostgresRlsPolicy } from '../../src/core/postgres-rls-policy';
 import { postgresCreateNamespace } from '../../src/core/postgres-schema';
+import { PostgresDatabaseSchemaNode } from '../../src/core/schema-ir/postgres-database-schema-node';
+import { PostgresNamespaceSchemaNode } from '../../src/core/schema-ir/postgres-namespace-schema-node';
 import { postgresTypeComponents } from '../postgres-type-lookups';
 import { stubLowerer } from './rename-table-fixtures';
 
@@ -234,22 +238,37 @@ function contractOf(
   };
 }
 
+/**
+ * Where a plan starts: `database` is the schema it reads, `origin` is `null` for a plan from a
+ * database (`db update`) and the origin contract's for one from the contracts (`migration plan`).
+ */
+interface PlanStart {
+  readonly database?: Contract<SqlStorage> | PostgresDatabaseSchemaNode;
+  readonly origin?: PlanOrigin | null;
+  readonly ownership?: SchemaOwnership;
+}
+
 function planResult(
   from: Contract<SqlStorage>,
   to: Contract<SqlStorage>,
   statements: readonly ResolvedMigrationStatement[] = [],
-  database: Contract<SqlStorage> = from,
+  start: PlanStart = {},
 ) {
+  const database = start.database ?? from;
   return createPostgresMigrationPlanner(stubLowerer).plan({
     contract: to,
-    schema: postgresContractToSchema(database, postgresTypeComponents),
+    schema:
+      database instanceof PostgresDatabaseSchemaNode
+        ? database
+        : postgresContractToSchema(database, postgresTypeComponents),
     policy: ALL_CLASSES,
     fromContract: from,
-    origin: planOriginOf(from),
+    origin: start.origin === undefined ? planOriginOf(from) : start.origin,
     statements,
     frameworkComponents: postgresTypeComponents,
     spaceId: APP_SPACE_ID,
     snapshotsImportPath: '../../snapshots',
+    ...(start.ownership === undefined ? {} : { ownership: start.ownership }),
   });
 }
 
@@ -257,10 +276,38 @@ function plan(
   from: Contract<SqlStorage>,
   to: Contract<SqlStorage>,
   statements: readonly ResolvedMigrationStatement[] = [],
+  start: PlanStart = {},
 ) {
-  const result = planResult(from, to, statements);
+  const result = planResult(from, to, statements, start);
   if (result.kind !== 'success') throw new Error(JSON.stringify(result.conflicts));
   return result;
+}
+
+/** The schema of `contract` with its default schema's tables in DDL schema `schemaName` instead. */
+function inSchema(contract: Contract<SqlStorage>, schemaName: string): PostgresDatabaseSchemaNode {
+  const schema = postgresContractToSchema(contract, postgresTypeComponents);
+  return new PostgresDatabaseSchemaNode({
+    ...schema,
+    namespaces: Object.fromEntries(
+      Object.values(schema.namespaces).map((namespace) => [
+        schemaName,
+        new PostgresNamespaceSchemaNode({ ...namespace, schemaName }),
+      ]),
+    ),
+    existingSchemas: [...schema.existingSchemas, schemaName],
+  });
+}
+
+/** The schema of `first` with the DDL schemas of `second` added. */
+function merged(
+  first: PostgresDatabaseSchemaNode,
+  second: PostgresDatabaseSchemaNode,
+): PostgresDatabaseSchemaNode {
+  return new PostgresDatabaseSchemaNode({
+    ...first,
+    namespaces: { ...first.namespaces, ...second.namespaces },
+    existingSchemas: [...new Set([...first.existingSchemas, ...second.existingSchemas])],
+  });
 }
 
 async function labelsOf(result: ReturnType<typeof plan>): Promise<readonly string[]> {
@@ -270,6 +317,17 @@ async function labelsOf(result: ReturnType<typeof plan>): Promise<readonly strin
 const account = { Account: { table: 'accounts', fields: { name: 'name' } } };
 const person = { Person: { table: 'accounts', fields: { name: 'name' } } };
 const nick = { kind: 'field', namespaceId: NS, model: 'User', field: 'nick' };
+const nickToAlias: ResolvedMigrationStatement = {
+  kind: 'rename',
+  entity: 'field',
+  from: { namespaceId: NS, model: 'User', field: 'nick' },
+  to: { namespaceId: NS, model: 'User', field: 'alias' },
+};
+/** Contract space `ext` declares table `posts`, and both spaces declare the default namespace. */
+const postsOfExt: SchemaOwnership = {
+  declaresEntity: ({ entityKind, entityName }) => entityKind === 'table' && entityName === 'posts',
+  namespaceDeclaringSpaces: () => [APP_SPACE_ID, 'ext'],
+};
 
 describe('Postgres planner, a new model stored in the table of a model the change removes', () => {
   it('deletes every row of the table before the diff changes it, and asks about the removed model', async () => {
@@ -552,51 +610,98 @@ describe('Postgres planner, a new field stored in the column of a field the chan
     expect(result.accessChanges).toEqual([]);
   });
 
-  it('refuses, before asking, to drop a column that a policy of a table the plan does not manage uses', () => {
+  describe('refuses, before asking, to drop a column that a policy of a table the plan does not create again uses, and plans the rename it offers', () => {
     const usersOfPositive = { posts_read: '(EXISTS (SELECT 1 FROM users WHERE users.n > 0))' };
-    const posts = {
+    const fromUsers = { User: { table: 'users', fields: { nick: 'n?' } } };
+    const toUsers = { User: { table: 'users', fields: { alias: 'n?' } } };
+    const postsWith = (control?: ControlPolicy) => ({
       Post: {
         table: 'posts',
         fields: {},
         policies: usersOfPositive,
-        control: 'observed' as const,
+        ...(control === undefined ? {} : { control }),
       },
-    };
-    const result = planResult(
-      contractOf('from', { User: { table: 'users', fields: { nick: 'n?' } }, ...posts }),
-      contractOf('to', { User: { table: 'users', fields: { alias: 'n?' } }, ...posts }),
-    );
-    expect(result).toMatchObject({
-      kind: 'failure',
-      conflicts: [
-        {
-          summary:
-            'Cannot drop column "users"."n": policy "posts_read" of table "posts" uses it, and table "posts" has control policy "observed"',
-        },
-      ],
     });
-    const [conflict] = result.kind === 'failure' ? result.conflicts : [];
-    expect(conflict?.why).toContain('--rename User.nick:User.alias');
+
+    function expectRefused(result: ReturnType<typeof planResult>, summary: string) {
+      expect(result).toMatchObject({ kind: 'failure', conflicts: [{ summary }] });
+      const [conflict] = result.kind === 'failure' ? result.conflicts : [];
+      expect(conflict?.why).toContain('--rename User.nick:User.alias');
+    }
+
+    it.each(['observed', 'tolerated'] as const)(
+      'a table this contract declares as %s',
+      async (control) => {
+        const from = contractOf('from', { ...fromUsers, ...postsWith(control) });
+        const to = contractOf('to', { ...toUsers, ...postsWith(control) });
+        expectRefused(
+          planResult(from, to),
+          `Cannot drop column "users"."n": policy "posts_read" of table "posts" uses it, and table "posts" has control policy "${control}"`,
+        );
+        expect(await labelsOf(plan(from, to, [nickToAlias]))).toEqual([]);
+      },
+    );
+
+    it('a table no contract declares, in a schema the plan does not touch', async () => {
+      const from = contractOf('from', fromUsers);
+      const to = contractOf('to', toUsers);
+      const start = {
+        database: merged(
+          postgresContractToSchema(from, postgresTypeComponents),
+          inSchema(contractOf('audit', postsWith()), 'audit'),
+        ),
+        origin: null,
+      };
+      expectRefused(
+        planResult(from, to, [], start),
+        'Cannot drop column "users"."n": policy "posts_read" of table "posts" uses it, and the contract does not declare table "posts"',
+      );
+      expect(await labelsOf(plan(from, to, [nickToAlias], start))).toEqual([]);
+    });
+
+    it('a table another contract space declares, read from the database', async () => {
+      const from = contractOf('from', fromUsers);
+      const to = contractOf('to', toUsers);
+      const start = {
+        database: contractOf('database', { ...fromUsers, ...postsWith() }),
+        origin: null,
+        ownership: postsOfExt,
+      };
+      expectRefused(
+        planResult(from, to, [], start),
+        'Cannot drop column "users"."n": policy "posts_read" of table "posts" uses it, and another contract space declares table "posts"',
+      );
+      expect(await labelsOf(plan(from, to, [nickToAlias], start))).toEqual([]);
+    });
+
+    it('any column, when the plan is made from the contracts and another contract space may declare such a policy', async () => {
+      const from = contractOf('from', fromUsers);
+      const to = contractOf('to', toUsers);
+      const start = { ownership: postsOfExt };
+      expectRefused(
+        planResult(from, to, [], start),
+        'Cannot drop column "users"."n": contract space "ext" may declare objects that use it',
+      );
+      expect(await labelsOf(plan(from, to, [nickToAlias], start))).toEqual([]);
+    });
   });
 
-  it('refuses to drop a column that a policy of a table this contract does not declare uses', () => {
-    const usersOfPositive = { posts_read: '(EXISTS (SELECT 1 FROM users WHERE users.n > 0))' };
-    const posts = { Post: { table: 'posts', fields: {}, policies: usersOfPositive } };
-    const result = planResult(
+  it('drops the column from the contracts when no other contract space is in the composition', async () => {
+    const result = plan(
       contractOf('from', { User: { table: 'users', fields: { nick: 'n?' } } }),
       contractOf('to', { User: { table: 'users', fields: { alias: 'n?' } } }),
       [],
-      contractOf('database', { User: { table: 'users', fields: { nick: 'n?' } }, ...posts }),
-    );
-    expect(result).toMatchObject({
-      kind: 'failure',
-      conflicts: [
-        {
-          summary:
-            'Cannot drop column "users"."n": policy "posts_read" of table "posts" uses it, and the contract does not declare table "posts"',
+      {
+        ownership: {
+          declaresEntity: () => false,
+          namespaceDeclaringSpaces: () => [APP_SPACE_ID],
         },
-      ],
-    });
+      },
+    );
+    expect(await labelsOf(result)).toEqual([
+      'Drop column "n" from "users"',
+      'Add column "n" to "users"',
+    ]);
   });
 
   it('drops a partial index whose predicate names the column before the column, and creates it again', async () => {

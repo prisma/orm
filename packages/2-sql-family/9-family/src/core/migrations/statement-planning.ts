@@ -151,6 +151,23 @@ export interface NamespaceRename {
   readonly to: string;
 }
 
+/** An object that dropping a column removes with it, and the table the object belongs to. */
+export interface ColumnDependent {
+  /** The object as the target names it, such as `policy "posts_read"`. */
+  readonly object: string;
+  readonly table: ModelTable;
+}
+
+/** What dropping a column removes with it, as the working schema shows it. */
+export interface ColumnDependents {
+  readonly objects: readonly ColumnDependent[];
+  /**
+   * False when objects other contract spaces declare can use the column and the working schema
+   * does not show them, as when it is built from the origin contract alone.
+   */
+  readonly complete: boolean;
+}
+
 /** Why a target cannot carry out a statement, in its words. */
 export interface TargetRefusal {
   readonly reason: string;
@@ -203,10 +220,11 @@ export interface StatementPlanningTarget<TCall extends StatementPlanningCall> {
    */
   dropColumnCalls(column: SchemaColumn): readonly TCall[];
   /**
-   * Why the target cannot drop the column, or `undefined` when it can: for example an object that
-   * uses the column, which the drop would remove and the plan would not create again.
+   * The objects `dropColumnCalls` removes with the column, such as policies of other tables: the
+   * plan refuses the drop when one is on a table it does not manage, since the diff would not
+   * create it again.
    */
-  dropColumnRefusal?(column: SchemaColumn): TargetRefusal | undefined;
+  columnDependents(column: SchemaColumn): ColumnDependents;
   /** Applies a call to the working schema. */
   apply(call: TCall): void;
 }
@@ -492,17 +510,8 @@ class StatementPlanner<TCall extends StatementPlanningCall> {
     const keyed = keyedColumnRefused(this.#fromContract, this.#contract, reused, location, rename);
     if (keyed !== undefined) return notOk(keyed);
     const change = `${fieldsText(reused.fields)} ${reused.fields.length === 1 ? 'is' : 'are'} removed while a new field is stored in column "${reused.column}"`;
-    const refusal = this.#target.dropColumnRefusal?.(location);
-    if (refusal !== undefined) {
-      return notOk(
-        renameRefused(
-          undefined,
-          `Cannot drop column "${current.table}"."${column}": ${refusal.reason}`,
-          `${capitalized(change)}, so answering with --delete would drop the column. ${refusal.fix} To keep the values of the column under the new field, pass ${rename}. To give the new field values of its own instead, pass that rename, then change the values of the column yourself in each database.`,
-          location,
-        ),
-      );
-    }
+    const dependentsRefused = this.#dependentsRefusal(location, change, rename);
+    if (dependentsRefused !== undefined) return notOk(dependentsRefused);
     return this.#emit(
       { statement: undefined, change },
       `Cannot drop column "${current.table}"."${column}"`,
@@ -631,6 +640,76 @@ class StatementPlanner<TCall extends StatementPlanningCall> {
     ]);
     if (planned.ok) this.#renamedNamespaces.set(rename.from, rename.to);
     return planned;
+  }
+
+  /**
+   * Refuses to drop a reused column when the drop would remove an object the diff does not create
+   * again, or when the working schema cannot show the objects another contract space declares.
+   */
+  #dependentsRefusal(
+    location: SchemaColumn,
+    change: string,
+    rename: string,
+  ): SqlPlannerConflict | undefined {
+    const label = `Cannot drop column "${location.table}"."${location.column}"`;
+    const routes = `To keep the values of the column under the new field, pass ${rename}. To give the new field values of its own instead, pass that rename, then change the values of the column yourself in each database.`;
+    const dependents = this.#target.columnDependents(location);
+    const notCreatedAgain = dependents.objects.flatMap((dependent) => {
+      const why = this.#notManagedReason(dependent.table);
+      return why === undefined ? [] : [{ ...dependent, why }];
+    });
+    if (notCreatedAgain.length > 0) {
+      return renameRefused(
+        undefined,
+        `${label}: ${notCreatedAgain.map(({ object, table, why }) => `${object} of table "${table.table}" uses it, and ${why}`).join('; ')}`,
+        `${capitalized(change)}, so answering with --delete would drop the column, and with it ${joinedList(notCreatedAgain.map(({ object }) => object))}, which the plan creates again only on tables this contract manages. ${routes}`,
+        location,
+      );
+    }
+    const otherSpace = dependents.complete ? undefined : this.#otherSpaceInComposition();
+    if (otherSpace === undefined) return undefined;
+    return renameRefused(
+      undefined,
+      `${label}: contract space "${otherSpace}" may declare objects that use it`,
+      `${capitalized(change)}, so answering with --delete would drop the column. This plan is made from the contracts, which do not show the objects contract space "${otherSpace}" declares; if one of them uses the column, dropping the column fails in each database. ${routes}`,
+      location,
+    );
+  }
+
+  /** Why the diff does not create again an object of `table`, or `undefined` when it does. */
+  #notManagedReason(table: ModelTable): string | undefined {
+    if (
+      this.#contract.storage.namespaces[table.namespaceId]?.entries.table?.[table.table] ===
+      undefined
+    ) {
+      const otherSpace =
+        this.#ownership?.oracle?.declaresEntity({
+          namespaceId: table.namespaceId,
+          entityKind: 'table',
+          entityName: table.table,
+        }) === true;
+      return otherSpace
+        ? `another contract space declares table "${table.table}"`
+        : `the contract does not declare table "${table.table}"`;
+    }
+    const controlPolicy = tableControlPolicy(this.#contract, table);
+    return controlPolicy === 'managed'
+      ? undefined
+      : `table "${table.table}" has control policy "${controlPolicy}"`;
+  }
+
+  /** A contract space other than the one planned that the ownership oracle knows, if any. */
+  #otherSpaceInComposition(): string | undefined {
+    const ownership = this.#ownership;
+    if (ownership === undefined) return undefined;
+    const namespaceIds = new Set([
+      UNBOUND_NAMESPACE_ID,
+      ...Object.keys(this.#fromContract.storage.namespaces),
+      ...Object.keys(this.#contract.storage.namespaces),
+    ]);
+    return [...namespaceIds]
+      .map((namespaceId) => otherSpaceDeclaring(ownership, namespaceId))
+      .find((spaceId) => spaceId !== undefined);
   }
 
   #controlPolicyRefusal(

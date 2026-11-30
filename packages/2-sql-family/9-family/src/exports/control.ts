@@ -151,6 +151,8 @@ export {
 } from '../core/migrations/sql-text-sources';
 export { sqlTypeLookupsOf } from '../core/migrations/sql-type-lookups';
 export type {
+  ColumnDependent,
+  ColumnDependents,
   ColumnOnOneSide,
   FieldStatementColumns,
   FieldStorageEffect,

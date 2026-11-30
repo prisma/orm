@@ -298,6 +298,7 @@ export function fakeTarget(
         operationClass: 'destructive',
       },
     ],
+    columnDependents: () => ({ objects: [], complete: true }),
     apply: ({ text }) => {
       const [kind, from, , to] = text.split(' ');
       if (kind === 'drop' && from !== undefined) {

@@ -759,3 +759,11 @@ Why deferred: the snapshot store has no locking between processes anywhere (writ
 The case: `A.nick @map("n")` is removed and `B.alias @map("n")` is added, where `A` and `B` share table `accounts`. `reusedColumns` in `packages/2-sql-family/9-family/src/core/migrations/storage-renames.ts` considers only a new field of the paired model (the slice's decision 7), so the column is kept and nothing is asked. When `A` and `B` are sibling variants their rows are disjoint, so `B.alias` reads only `B` rows, whose `n` was empty: `A`'s values stay in the column, unread, and nothing is misread. When `A` is the base of `B`, `B` rows' values of `nick` read as `alias`: a move to a variant with a new name.
 
 Why deferred: the slice limits reused columns to the same model so that a field moved between a base and its variants keeps its column (review round 2, F10). Asking here needs a decision on whether a move between models of one table with a new name is a rename `--rename` can express, and which new field to name when several qualify.
+
+## `migration plan` refuses every reused-column drop when the composition has another contract space
+
+**Found:** review round 11 of the storage takeovers pull request (prisma/orm#31295), finding F44, 2026-12-01.
+
+`migration plan` builds its schema from the app's origin contract alone (`planOffline` in `packages/1-framework/3-tooling/cli/src/control-api/operations/offline-plan.ts`), and the ownership oracle it passes answers only which spaces declare a table or a namespace, not their policies. So a policy another space declares that uses the app's column is invisible, and a `--delete` would write a bare `DROP COLUMN` that fails at apply with 2BP01. The plan therefore refuses a reused-column drop when another space is in the composition, and offers the rename. No space in this repository declares a policy today, so the refusal is broader than the risk.
+
+The fix that removes the refusal: give the offline plan the schema of every space's contract, or an oracle that reports the objects another space declares on each table, so the family can judge each object as `db update` does. Both change `packages/1-framework`.

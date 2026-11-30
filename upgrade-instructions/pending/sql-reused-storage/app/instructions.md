@@ -13,7 +13,7 @@ changes:
 
 # A new model, field or enum member in the storage of a removed one is asked about
 
-Nothing pairs a removed model, field or enum member with a new one that uses its table, column or stored value. Before, the data of the removed one read as the new one's, with no question. Now the command asks about the removed one.
+Nothing pairs a removed model, field or enum member with a new one that uses its table, column or stored value. Before, the data of the removed one read as the new one's, with no question. Now the command asks about the removed one. Only a new field of the same model counts as reusing a removed field's column, so a field moved between a base model and its variant keeps its column with no question.
 
 ## `sql-reused-storage-is-asked`
 

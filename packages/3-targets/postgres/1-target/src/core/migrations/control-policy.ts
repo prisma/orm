@@ -1,8 +1,4 @@
-import {
-  type Contract,
-  type ControlPolicy,
-  governingControlPolicy,
-} from '@internal/contract/types';
+import type { Contract, ControlPolicy } from '@internal/contract/types';
 import type {
   ControlPolicySubject,
   SqlPlannerConflict,
@@ -23,6 +19,7 @@ import type { SqlSchemaDiffNode } from '../schema-ir/schema-node-kinds';
 import { PostgresSchemaNodeKind } from '../schema-ir/schema-node-kinds';
 import { issueColumnName } from './issue-planner';
 import { columnNameOfCall, type PostgresOpFactoryCall } from './op-factory-call';
+import { resolveDdlSchemaForNamespaceStorage } from './resolve-ddl-schema';
 
 /**
  * Factory calls that create a whole, previously-absent top-level storage
@@ -96,28 +93,17 @@ function resolveNamespaceIdForTable(
 }
 
 /**
- * Why the plan must not drop and create again an object of table `table` in DDL schema
- * `ddlSchemaName`, or `undefined` when the contract declares the table with control policy
- * `managed`.
+ * The namespace DDL schema `ddlSchemaName` stands for: the contract's that names it, else the
+ * schema's own name, as another contract space would name it.
  */
-export function unmanagedTableReason(
+export function namespaceIdOfDdlSchema(
   contract: Contract<SqlStorage>,
   ddlSchemaName: string,
-  table: string,
-): string | undefined {
-  const node = entityAt<StorageTable>(contract.storage, {
-    namespaceId: resolveNamespaceIdForDdlSchema(contract, ddlSchemaName),
-    entityKind: 'table',
-    entityName: table,
-  });
-  if (node === undefined) return `the contract does not declare table "${table}"`;
-  const controlPolicy = governingControlPolicy(
-    { explicitNodeControlPolicy: node.control },
-    contract.defaultControlPolicy,
-  );
-  return controlPolicy === 'managed'
-    ? undefined
-    : `table "${table}" has control policy "${controlPolicy}"`;
+): string {
+  const namespaceId = resolveNamespaceIdForDdlSchema(contract, ddlSchemaName);
+  return resolveDdlSchemaForNamespaceStorage(contract.storage, namespaceId) === ddlSchemaName
+    ? namespaceId
+    : ddlSchemaName;
 }
 
 export function resolveNamespaceIdForDdlSchema(

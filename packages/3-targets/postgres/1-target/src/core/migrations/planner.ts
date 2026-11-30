@@ -63,12 +63,12 @@ import { PostgresTableSchemaNode } from '../schema-ir/postgres-table-schema-node
 import { PostgresSchemaNodeKind, type SqlSchemaDiffNode } from '../schema-ir/schema-node-kinds';
 import { plannedConstraintNameRenames } from './constraint-name-renames';
 import {
+  namespaceIdOfDdlSchema,
   renderPostgresSuppression,
   resolveNamespaceIdForDdlSchema,
   resolvePostgresCallControlPolicySubject,
   resolvePostgresNodeIssueControlPolicySubject,
   resolvePostgresNodeIssueCreationFactoryName,
-  unmanagedTableReason,
 } from './control-policy';
 import { buildPostgresPlanDiff } from './diff-database-schema';
 import { droppedRelationNames } from './dropped-relation-names';
@@ -957,25 +957,27 @@ export class PostgresMigrationPlanner implements MigrationPlanner<'sql', 'postgr
             rename,
             frameworkComponents: options.frameworkComponents,
           }),
-        dropColumnRefusal: ({ namespaceId, table, column }) => {
-          const unmanaged = droppedBeforeColumn(working.current, {
+        columnDependents: ({ namespaceId, table, column }) => {
+          const first = droppedBeforeColumn(working.current, {
             schemaName: ddlSchemaOf(namespaceId),
             table,
             column,
-          }).policies.flatMap((policy) => {
-            const why = unmanagedTableReason(options.contract, policy.schemaName, policy.table);
-            return why === undefined ? [] : [{ ...policy, why }];
           });
-          if (unmanaged.length === 0) return undefined;
-          const names = unmanaged.map(({ name }) => `"${name}"`).join(', ');
+          const ofOwnTable = (object: string) => ({ object, table: { namespaceId, table } });
           return {
-            reason: unmanaged
-              .map(
-                ({ name, table, why }) =>
-                  `policy "${name}" of table "${table}" uses it, and ${why}`,
-              )
-              .join('; '),
-            fix: `Postgres drops a column only after the policies that use it, and the plan drops and creates again only policies of tables the contract manages, so ${unmanaged.length === 1 ? 'policy' : 'policies'} ${names} would be dropped and not created again.`,
+            objects: [
+              ...first.policies.map((policy) => ({
+                object: `policy "${policy.name}"`,
+                table: {
+                  namespaceId: namespaceIdOfDdlSchema(options.contract, policy.schemaName),
+                  table: policy.table,
+                },
+              })),
+              ...first.checks.map((name) => ofOwnTable(`check "${name}"`)),
+              ...first.indexes.map((name) => ofOwnTable(`index "${name}"`)),
+            ],
+            // A plan with no origin reads the database, which holds every contract space's objects.
+            complete: options.origin === null,
           };
         },
         dropColumnCalls: ({ namespaceId, table, column }) => {

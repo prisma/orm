@@ -394,6 +394,7 @@ export class SqliteMigrationPlanner
         dropColumnCalls: ({ table, column }) => [
           sqliteDropColumnCall(working.current, table, column),
         ],
+        columnDependents: () => ({ objects: [], complete: true }),
         apply: (call) => working.apply(call),
       },
     });
