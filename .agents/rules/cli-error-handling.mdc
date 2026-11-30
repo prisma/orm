@@ -27,7 +27,7 @@ A handler's `try` reports what it caught with `errorFromCaught(error, why, { con
 
 - a CLI error is reported as it is;
 - any other error with a structured code a library raised is reported as itself, whatever its namespace, such as `RUNTIME.TYPE_PARAMS_INVALID`;
-- an `InternalError` is thrown again;
+- an `InvariantError` is thrown again;
 - anything else is `CLI.UNEXPECTED`, with `why(message)` and any non-structured `code` it carries, such as `ECONNREFUSED`, in `meta.code`.
 
 A command that holds a database connection passes its connection string as `connection`, so it is removed from every field of the reported error.
@@ -48,7 +48,7 @@ Do not choose which library errors to report by namespace, and do not wrap a str
 
 ## Bugs surface as bugs
 
-An `InternalError` (`@internal/utils/internal-error`) means an invariant broke. `defineOrmCommand` and `errorFromCaught` both throw it again, so the engine reports it as `CLI.INTERNAL_ERROR` at exit 1. Never convert it into a command error.
+An `InvariantError` (`@internal/utils/invariant-error`) means an invariant broke. `defineOrmCommand` and `errorFromCaught` both throw it again, so the engine reports it as `CLI.INTERNAL_ERROR` at exit 1. Never convert it into a command error.
 
 ## Testing
 
@@ -66,4 +66,4 @@ expect(run.json.at(-1)).toMatchObject({
 });
 ```
 
-`test/orm/db-schema.test.ts` is a complete example, including an `InternalError` at exit 1 and a connection string kept out of the settled error.
+`test/orm/db-schema.test.ts` is a complete example, including an `InvariantError` at exit 1 and a connection string kept out of the settled error.

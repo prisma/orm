@@ -2,7 +2,7 @@ import {
   type NewestFormatVersion,
   readStoredDocument,
   type StoredFormat,
-} from '@internal/contract/internal/format-version';
+} from '@internal/contract/stored-format';
 import type { Result } from '@internal/utils/result';
 import type { MigrationMetadata } from '../../metadata';
 import {

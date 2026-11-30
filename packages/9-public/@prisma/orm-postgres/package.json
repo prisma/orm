@@ -73,6 +73,7 @@
     "./migration-tools/io": "./dist/migration-tools__io.mjs",
     "./migration-tools/spaces": "./dist/migration-tools__spaces.mjs",
     "./orm-client": "./dist/orm-client.mjs",
+    "./relational-core/ast": "./dist/relational-core__ast.mjs",
     "./runtime": "./dist/runtime.mjs",
     "./serverless": "./dist/serverless.mjs",
     "./static": "./dist/static.mjs",

@@ -1,4 +1,4 @@
-import { isContractBuiltInMemory } from '@internal/contract/internal/format-version';
+import { isContractBuiltInMemory } from '@internal/contract/stored-format';
 import type { Contract, ContractMarkerRecord, LedgerEntryRecord } from '@internal/contract/types';
 import {
   type AuthoringEntityTypeNamespace,
@@ -58,7 +58,7 @@ import type {
 import type { SqlSchemaIRNode, SqlTableIR } from '@internal/sql-schema-ir/types';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import type { JsonObject } from '@internal/utils/json';
 import type { StructuredError } from '@internal/utils/structured-error';
 import { enforceSqlDataTypeInvariants } from './assembly';
@@ -504,7 +504,7 @@ export function createSqlFamilyInstance<TTargetId extends string>(
 ): SqlFamilyInstance {
   enforceSqlDataTypeInvariants(stack.declaredDataTypes, stack.codecDescriptors);
   if (!stack.adapter) {
-    throw new InternalError('SQL family requires an adapter descriptor in ControlStack');
+    throw new InvariantError('SQL family requires an adapter descriptor in ControlStack');
   }
 
   const target = blindCast<

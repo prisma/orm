@@ -2,7 +2,7 @@ import { isPlainRecord } from '@internal/framework-components/ir';
 import { composeSqlEntityKinds } from '@internal/sql-contract/entity-kinds';
 import { createSqlContractSchema } from '@internal/sql-contract/validators';
 import { blindCast } from '@internal/utils/casts';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { type Type, type } from 'arktype';
 
 type JsonSchemaObject = Record<string, unknown>;
@@ -19,7 +19,7 @@ function lossyJsonSchemaOf(schema: Type<unknown>): JsonSchemaObject {
     fallback: { default: (ctx) => ctx.base },
   });
   if (!isPlainRecord(rendered)) {
-    throw new InternalError('toJsonSchema produced a non-object schema');
+    throw new InvariantError('toJsonSchema produced a non-object schema');
   }
   return blindCast<
     JsonSchemaObject,
@@ -57,7 +57,9 @@ function structuralNamespaceEntrySchema(
 function recordAt(parent: JsonSchemaObject, key: string): JsonSchemaObject {
   const value = parent[key];
   if (!isPlainRecord(value)) {
-    throw new InternalError(`Expected an object at "${key}" in the generated contract JSON schema`);
+    throw new InvariantError(
+      `Expected an object at "${key}" in the generated contract JSON schema`,
+    );
   }
   return blindCast<
     JsonSchemaObject,

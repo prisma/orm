@@ -11,13 +11,13 @@ import {
   UniqueConstraint,
 } from '@internal/sql-relational-core/ast';
 import type { SqlColumnIR, SqlTableIR, SqlUniqueIR } from '@internal/sql-schema-ir/types';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 
 /** The type DDL writes for a column node: the type it is stored as, with the parameters the contract writes, as MySQL reports it in `COLUMN_TYPE`. */
 function columnTypeSql(column: SqlColumnIR): string {
   const type = column.storedType;
   if (type === undefined || !isSqlDataType(type)) {
-    throw new InternalError(
+    throw new InvariantError(
       `column "${column.name}" has no data type; the expected tree must be derived via contractToSchemaIR for planning`,
     );
   }

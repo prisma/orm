@@ -83,7 +83,7 @@ import {
 import type { CollationOptions } from '@internal/mongo-value/mongodb-types';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
-import { InternalError, isInternalError } from '@internal/utils/internal-error';
+import { InvariantError, isInvariantError } from '@internal/utils/invariant-error';
 import { notOk, ok, okVoid, type Result } from '@internal/utils/result';
 import {
   isStructuredError,
@@ -1933,7 +1933,7 @@ export class MongoMigrationRunner {
         progress,
       );
     } catch (error) {
-      if (isInternalError(error)) throw error;
+      if (isInvariantError(error)) throw error;
       const text = advice();
       const { operations, finished, inFlight } = progress;
       const stopped = operations[inFlight ? finished : finished - 1];
@@ -2242,7 +2242,7 @@ export class MongoMigrationRunner {
     const edges = options.migrationEdges;
     const totalEdgeOps = edges.reduce((sum, edge) => sum + edge.operationCount, 0);
     if (totalEdgeOps !== plan.operations.length) {
-      throw new InternalError(
+      throw new InvariantError(
         `Ledger write: plan.operations length (${plan.operations.length}) does not match sum of migrationEdges operationCount (${totalEdgeOps})`,
       );
     }
@@ -2748,7 +2748,7 @@ export class MongoMigrationRunner {
     try {
       return (await this.sameCollation(copy)) ? await this.copyCounts(plan, copy) : undefined;
     } catch (error) {
-      if (isInternalError(error)) throw error;
+      if (isInvariantError(error)) throw error;
       return undefined;
     }
   }

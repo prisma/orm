@@ -1,6 +1,6 @@
 import type { ContractSourceDiagnostic } from '@internal/config/config-types';
 import type { PslSpan } from '@internal/framework-components/psl-ast';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import type { PslSources, Range } from './source-file';
 import type { SyntaxNode } from './syntax/red';
 
@@ -40,7 +40,7 @@ export function diagnosticFromSpan(
   diagnostic: Pick<ContractSourceDiagnostic, 'code' | 'message' | 'span' | 'data'>,
   source: DiagnosticSource,
 ): PslDiagnostic {
-  if (diagnostic.span === undefined) throw new InternalError('Owned PSL diagnostic has no span');
+  if (diagnostic.span === undefined) throw new InvariantError('Owned PSL diagnostic has no span');
   return {
     code: diagnostic.code,
     message: diagnostic.message,

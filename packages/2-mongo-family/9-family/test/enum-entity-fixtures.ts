@@ -18,7 +18,7 @@ import {
   refuseJsonValue,
 } from '@internal/framework-components/codec';
 import { mongoDataType } from '@internal/mongo-contract/data-type';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { mongoFamilyEnumEntityDescriptor } from '../src/core/authoring-entity-types';
 
 export const SPAN = {
@@ -164,7 +164,7 @@ export const encodeFoldingCodec = fakeCodec(
 );
 
 export const brokenCodec = fakeCodec(BROKEN_CODEC_ID, foldingTextType, () => {
-  throw new InternalError('a codec broke an invariant');
+  throw new InvariantError('a codec broke an invariant');
 });
 
 export const UNEQUAL_CODEC_ID = 'test/unequal@1';
@@ -253,7 +253,7 @@ export const testCodecLookup: CodecLookupWithDescriptors = {
       paramsSchema: undefined,
       isParameterized: false,
       factory: () => () => {
-        if (codec === undefined) throw new InternalError(`the fixture has no codec ${id}`);
+        if (codec === undefined) throw new InvariantError(`the fixture has no codec ${id}`);
         return codec;
       },
     } as unknown as AnyCodecDescriptor;

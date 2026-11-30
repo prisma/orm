@@ -100,12 +100,12 @@ return {
 A **bug** takes a third path, and it is not this scheme:
 
 ```ts
-import { InternalError, assertNever } from '@internal/utils/internal-error';
+import { InvariantError, assertNever } from '@internal/utils/invariant-error';
 
 switch (node.kind) {
   case 'a': return handleA(node);
   case 'b': return handleB(node);
-  default:  return assertNever(node); // throws InternalError; also a compile-time exhaustiveness check
+  default:  return assertNever(node); // throws InvariantError; also a compile-time exhaustiveness check
 }
 ```
 
@@ -119,7 +119,7 @@ A command settles one of two ways. It **completes** — it ran to its end and ha
 
 A `Diagnostic` is a recorded finding: pure data, never thrown, no stack. It carries the error envelope's fields with three deliberate differences: `summary` plays the role the error's `message` plays (required on both, one spelling per shape); `cause` is absent because a diagnostic is wire-safe data — the serialized error envelope drops `cause` at the boundary for the same reason; and `severity` is required where the error's is optional, because an error has a default (`'error'`) and data carries no defaults — a diagnostic spells its severity out. A consumer therefore reads one shape on both settlement paths.
 
-Bugs are outside the scheme entirely. An invariant break throws an `InternalError`, which is never meant to be caught except at the outermost boundary for crash reporting. The distinction is the one drawn in [Error Handling.md](../../Error%20Handling.md): **failures and operational errors are structured envelopes; findings are diagnostics; bugs are `InternalError`.**
+Bugs are outside the scheme entirely. An invariant break throws an `InvariantError`, which is never meant to be caught except at the outermost boundary for crash reporting. The distinction is the one drawn in [Error Handling.md](../../Error%20Handling.md): **failures and operational errors are structured envelopes; findings are diagnostics; bugs are `InvariantError`.**
 
 Numeric `PN-DOMAIN-NNNN` codes are retired. A published-code crosswalk (below) maps every one to its dotted name. **A dotted code that the last release used is removed or renamed only with a record** in `packages/9-public/removed-error-codes.json`, which CI enforces; see [Adoption and freeze scope](#adoption-and-freeze-scope).
 
@@ -202,11 +202,11 @@ Two surfaces make different promises about the field, and conflating them produc
 - **Failure** (expected: bad input, builder misuse, capability gating, policy block) → `StructuredError`.
 - **Operational error** (expected external fault: connection refused, driver error) → `StructuredError`, populated from the driver via `cause`.
 - **Finding** (the command's own output: an integrity violation, schema drift, a lint hit) → `Diagnostic` on a completed result. Not thrown, not converted to a failure at any boundary.
-- **Bug** (invariant break, impossible branch, post-validation type break) → `InternalError`.
+- **Bug** (invariant break, impossible branch, post-validation type break) → `InvariantError`.
 
-`InternalError extends Error` lives in foundation with a doc comment stating the contract: *never catch this except at the outermost boundary; it is a bug in Prisma Next, not a user error.* It carries a structural marker (`isInternalError(e)` predicate) so the CLI top-level handler recognizes it — again structurally, not by `instanceof` — and prints "internal error, please report" with the stack, distinct from both a structured envelope and a bare uncaught throw.
+`InvariantError extends Error` lives in foundation with a doc comment stating the contract: *never catch this except at the outermost boundary; it is a bug in Prisma Next, not a user error.* It carries a structural marker (`isInvariantError(e)` predicate) so the CLI top-level handler recognizes it — again structurally, not by `instanceof` — and prints "internal error, please report" with the stack, distinct from both a structured envelope and a bare uncaught throw.
 
-`invariant()` and `assertDefined()` throw `InternalError`, and `assertNever(value: never): never` throws `InternalError` while doubling as a compile-time exhaustiveness check.
+`invariant()` and `assertDefined()` throw `InvariantError`, and `assertNever(value: never): never` throws `InvariantError` while doubling as a compile-time exhaustiveness check.
 
 ## Exit codes
 
@@ -215,7 +215,7 @@ Exit codes follow the reserved table in [CLI Style Guide § Exit Codes](../../CL
 | Code | Settlement | Meaning |
 |---|---|---|
 | `0` | completed | The command ran to its end and found nothing to report. |
-| `1` | errored | `InternalError` or an uncaught throw — a bug in Prisma Next. Nothing else ever exits `1`. |
+| `1` | errored | `InvariantError` or an uncaught throw — a bug in Prisma Next. Nothing else ever exits `1`. |
 | `2` | errored | An expected `StructuredError`: the command could not do its job. Usage, config, missing prerequisite. |
 | `3` | errored | The user declined an interactive prompt (`USER_ABORTED`). |
 | `4`–`99` | completed | A documented per-command outcome. The command ran to its end and its findings are diagnostics in the completed envelope. |
@@ -251,7 +251,7 @@ type ErroredEnvelope = {
 
 ## Banning bare throws
 
-A `throw new Error(...)` is neither a structured failure nor a labeled bug — it is an unrecognizable string. A Biome GritQL plugin `no-bare-throw.grit` flags `throw new Error(` at severity `info`, and a CI ratchet (`scripts/lint-ratchets.mjs`, shared with the cast ratchet) counts the diagnostics at HEAD versus the merge base and fails if the count rises. The count only falls; each sweep converts a cluster to `StructuredError` (user-facing) or `InternalError` (bug) and ratchets down.
+A `throw new Error(...)` is neither a structured failure nor a labeled bug — it is an unrecognizable string. A Biome GritQL plugin `no-bare-throw.grit` flags `throw new Error(` at severity `info`, and a CI ratchet (`scripts/lint-ratchets.mjs`, shared with the cast ratchet) counts the diagnostics at HEAD versus the merge base and fails if the count rises. The count only falls; each sweep converts a cluster to `StructuredError` (user-facing) or `InvariantError` (bug) and ratchets down.
 
 Scope of the ban:
 
@@ -406,7 +406,7 @@ The `migration check` failure catalogue (`PN-MIG-CHECK-NNN`) converts to self-de
 
 ## Alternatives considered
 
-**A single `StructuredError` base class, recognized by `instanceof`.** Rejected: a shared prototype does not survive the control/execution plane split, JSON round-trips across the network, or duplicate library copies in a monorepo — the exact conditions where errors must still be recognized. A class is fine as an *implementation convenience* for throwing (as `InternalError` is), but recognition must be structural.
+**A single `StructuredError` base class, recognized by `instanceof`.** Rejected: a shared prototype does not survive the control/execution plane split, JSON round-trips across the network, or duplicate library copies in a monorepo — the exact conditions where errors must still be recognized. A class is fine as an *implementation convenience* for throwing (as `InvariantError` is), but recognition must be structural.
 
 **Two envelopes (CLI presentation vs runtime) sharing only a code format.** Rejected: the split is historical, not principled. Two shapes means two crosswalks, two docs pipelines, and a conversion type at every boundary between them, for no capability the one shape lacks.
 

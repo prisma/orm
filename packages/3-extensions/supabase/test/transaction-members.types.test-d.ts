@@ -8,8 +8,8 @@ import type { Pool } from 'pg';
 import { expectTypeOf, test } from 'vitest';
 import type {
   RoleBoundDb,
-  SupabaseInternalDb,
   SupabaseOptions,
+  SupabaseSchemasDb,
   SupabaseTransactionContext,
 } from '../src/exports/runtime';
 import type { Contract } from './fixtures/example-app/contract';
@@ -83,7 +83,7 @@ test('role callback options use PostgreSQL levels and preserve result inference'
   expectTypeOf<{ isolationLevel: null }>().not.toExtend<PostgresTransactionOptions>();
   expectTypeOf<{ isolationLevel: 'Snapshot' }>().not.toExtend<PostgresTransactionOptions>();
   expectTypeOf<
-    Extract<keyof SupabaseInternalDb, 'transaction' | 'transactionOptions'>
+    Extract<keyof SupabaseSchemasDb, 'transaction' | 'transactionOptions'>
   >().toBeNever();
   const check = (db: Client) =>
     db.transaction(async () => ({ value: 42 }), { isolationLevel: 'Serializable', timeout: null });

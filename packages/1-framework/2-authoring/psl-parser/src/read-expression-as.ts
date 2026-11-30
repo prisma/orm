@@ -7,7 +7,7 @@ import {
 import type { DataTypeId, DataTypeValue } from '@internal/framework-components/codec';
 import { describeTaggedLiteralFailure } from '@internal/framework-components/control';
 import type { PslDiagnosticCode } from '@internal/framework-components/psl-ast';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { notOk, type Result } from '@internal/utils/result';
 import type { ExpressionAst } from './syntax/ast/expressions';
 import { readWrittenScalar } from './written-scalar';
@@ -32,13 +32,13 @@ export function readExpressionAs(
   expression: ExpressionAst,
 ): Result<DataTypeValue, DataTypeValueRefusal> {
   if (!support.lookup.has(dataType)) {
-    throw new InternalError(
+    throw new InvariantError(
       `An argument receives data type "${dataType}", which this stack does not register.`,
     );
   }
   const forms = admittedForms(support, [dataType]);
   if (forms.length === 0) {
-    throw new InternalError(
+    throw new InvariantError(
       `An argument receives data type "${dataType}", which nothing in this stack writes.`,
     );
   }

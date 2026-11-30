@@ -50,7 +50,7 @@ import { namingOf, parseWireName } from '@internal/sql-schema-ir/naming';
 import type { SqlSchemaIR } from '@internal/sql-schema-ir/types';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { ok, type Result } from '@internal/utils/result';
 import { DEFAULT_NAMESPACE_ID } from '../namespace-ids';
 import { ownEntry } from '../own-entry';
@@ -910,7 +910,7 @@ export class PostgresMigrationPlanner implements MigrationPlanner<'sql', 'postgr
           },
           moveTableCall: (move) => {
             if (options.fromContract === null) {
-              throw new InternalError('A table move is planned only from an origin contract');
+              throw new InvariantError('A table move is planned only from an origin contract');
             }
             const sourceContract =
               options.contract.storage.namespaces[move.from] === undefined
@@ -925,7 +925,9 @@ export class PostgresMigrationPlanner implements MigrationPlanner<'sql', 'postgr
           namespaceRenameRefusal: postgresNamespaceRenameRefusal,
           renameNamespaceCall: (rename) => {
             if (options.fromContract === null) {
-              throw new InternalError('A namespace rename is planned only from an origin contract');
+              throw new InvariantError(
+                'A namespace rename is planned only from an origin contract',
+              );
             }
             return new RenameSchemaCall(
               resolveDdlSchemaForNamespaceStorage(options.fromContract.storage, rename.from),

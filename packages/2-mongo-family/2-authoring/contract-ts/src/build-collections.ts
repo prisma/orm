@@ -14,7 +14,7 @@ import {
 import { canonicalStringify } from '@internal/utils/canonical-stringify';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { storedFieldNameIn } from './build-models';
 import type { BuildRefusal, IndexKey, IndexShapeRule } from './build-refusals';
 import type { FieldNode, IndexNode, ModelNode } from './contract-definition';
@@ -52,7 +52,7 @@ function indexSignature(index: IndexNode, fields: readonly FieldNode[]): string 
 
 function toStorageIndex(index: IndexNode, fields: readonly FieldNode[]): MongoIndex {
   if (index.options?.name === undefined) {
-    throw new InternalError(
+    throw new InvariantError(
       `An index on ${Object.keys(index.fields).join(', ')} reached the MongoDB contract builder without a name. Call nameIndexes on the definition before building it.`,
     );
   }

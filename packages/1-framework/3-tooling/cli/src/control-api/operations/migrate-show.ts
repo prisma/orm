@@ -14,7 +14,7 @@ import { MigrationToolsError } from '@internal/migration-tools/errors';
 import type { NamedRef, Refs } from '@internal/migration-tools/refs';
 import { readRefs } from '@internal/migration-tools/refs';
 import { ifDefined } from '@internal/utils/defined';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { notOk, ok, type Result } from '@internal/utils/result';
 import { type CliStructuredError, errorRuntime } from '../../utils/cli-errors';
 import { closeQuietly, resolveMigrationPaths } from '../../utils/command-helpers';
@@ -305,7 +305,7 @@ export async function executeMigrateShowPlan(
   for (const space of spacesInApplyOrder(aggregate)) {
     const outcome = planned.get(space.spaceId);
     if (outcome === undefined) {
-      throw new InternalError(`Unreachable: no planned outcome for space "${space.spaceId}"`);
+      throw new InvariantError(`Unreachable: no planned outcome for space "${space.spaceId}"`);
     }
 
     if (outcome.kind === 'at-head') {

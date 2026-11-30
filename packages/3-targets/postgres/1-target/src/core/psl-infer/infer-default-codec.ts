@@ -22,7 +22,7 @@ import {
 } from '@internal/framework-components/codec';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
-import { isInternalError } from '@internal/utils/internal-error';
+import { isInvariantError } from '@internal/utils/invariant-error';
 import { PG_TEXT_CODEC_ID } from '../codec-ids';
 
 /** The type `contract infer` writes for a column: the path of its type constructor and the value of each argument of the call. */
@@ -76,7 +76,7 @@ export function inferredCodecRef(
 /**
  * The default checks for `context`. A default the codec refuses has no PSL literal, so the raw
  * expression prints instead of a schema `contract emit` would reject. A column whose codec cannot be
- * built with its type parameters is treated the same way. An `InternalError` is a bug, not a
+ * built with its type parameters is treated the same way. An `InvariantError` is a bug, not a
  * refusal, so it passes through.
  *
  * A data type says which values its column takes, not that every codec of it accepts each one: the
@@ -90,7 +90,7 @@ export function inferredColumnDefaults(context: SqlPslBuildContext): InferredCol
         const ref = inferredCodecRef(context, pslType, isEnum);
         return ref === undefined ? undefined : context.codecLookup.descriptorFor(ref.codecId);
       } catch (error) {
-        if (isInternalError(error)) throw error;
+        if (isInvariantError(error)) throw error;
         return undefined;
       }
     },
@@ -98,7 +98,7 @@ export function inferredColumnDefaults(context: SqlPslBuildContext): InferredCol
       try {
         return inferredCodecRef(context, pslType, isEnum)?.typeParams;
       } catch (error) {
-        if (isInternalError(error)) throw error;
+        if (isInvariantError(error)) throw error;
         return undefined;
       }
     },
@@ -118,7 +118,7 @@ export function inferredColumnDefaults(context: SqlPslBuildContext): InferredCol
         }
         return true;
       } catch (error) {
-        if (isInternalError(error)) throw error;
+        if (isInvariantError(error)) throw error;
         return false;
       }
     },

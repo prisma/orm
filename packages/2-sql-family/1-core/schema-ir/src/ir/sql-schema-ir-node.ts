@@ -1,5 +1,5 @@
 import { IRNodeBase } from '@internal/framework-components/ir';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 
 /**
  * SQL Schema IR node base. Carries the family-level
@@ -58,7 +58,7 @@ export function assertNode<T extends SqlSchemaIRNode>(
   predicate: (node: SqlSchemaIRNode) => node is T,
 ): asserts node is T {
   if (node === undefined || !predicate(node)) {
-    throw new InternalError(
+    throw new InvariantError(
       `Expected a ${className} but got nodeKind=${node?.nodeKind ?? 'undefined'}`,
     );
   }

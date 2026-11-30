@@ -68,7 +68,7 @@ import {
 } from '@internal/mongo-value';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import type { SimplifyDeep } from '@internal/utils/simplify-deep';
 import type { MongoIncludeExpr } from './collection-state';
 import { emptyCollectionState, type MongoCollectionState } from './collection-state';
@@ -500,7 +500,7 @@ export class MongoCollectionImpl<
       targetModelName
     ];
     if (!targetModel) {
-      throw new InternalError(
+      throw new InvariantError(
         `Target model "${targetModelName}" not found for relation "${relationName}"`,
       );
     }

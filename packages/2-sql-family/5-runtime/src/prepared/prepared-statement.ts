@@ -15,7 +15,7 @@ import { runPreparedExecute } from './prepared-execute';
 import { runPreparedQuery } from './prepared-query';
 import type { ParamsFromDeclaration, PreparedExecution, PreparedStatement } from './types';
 
-export interface PreparedStatementInternals {
+export interface LoweredPreparedStatement {
   readonly sql: string;
   readonly ast: AnyQueryAst;
   readonly meta: PlanMeta;
@@ -25,7 +25,7 @@ export interface PreparedStatementInternals {
 }
 
 export class PreparedStatementImpl<Params, Row>
-  implements PreparedStatement<Params, Row>, PreparedStatementInternals
+  implements PreparedStatement<Params, Row>, LoweredPreparedStatement
 {
   readonly sql: string;
   readonly ast: AnyQueryAst;
@@ -34,13 +34,13 @@ export class PreparedStatementImpl<Params, Row>
   readonly decodeContext: DecodeContext;
   readonly paramMetadata: readonly ParamMetadata[];
 
-  constructor(internals: PreparedStatementInternals) {
-    this.sql = internals.sql;
-    this.ast = internals.ast;
-    this.meta = internals.meta;
-    this.slots = internals.slots;
-    this.decodeContext = internals.decodeContext;
-    this.paramMetadata = internals.paramMetadata;
+  constructor(lowered: LoweredPreparedStatement) {
+    this.sql = lowered.sql;
+    this.ast = lowered.ast;
+    this.meta = lowered.meta;
+    this.slots = lowered.slots;
+    this.decodeContext = lowered.decodeContext;
+    this.paramMetadata = lowered.paramMetadata;
     Object.freeze(this);
   }
 
@@ -62,7 +62,7 @@ export class PreparedStatementImpl<Params, Row>
  * absent from the value, not merely from its type.
  */
 export class PreparedExecutionImpl<Params>
-  implements PreparedExecution<Params>, PreparedStatementInternals
+  implements PreparedExecution<Params>, LoweredPreparedStatement
 {
   readonly sql: string;
   readonly ast: AnyQueryAst;
@@ -71,13 +71,13 @@ export class PreparedExecutionImpl<Params>
   readonly decodeContext: DecodeContext;
   readonly paramMetadata: readonly ParamMetadata[];
 
-  constructor(internals: PreparedStatementInternals) {
-    this.sql = internals.sql;
-    this.ast = internals.ast;
-    this.meta = internals.meta;
-    this.slots = internals.slots;
-    this.decodeContext = internals.decodeContext;
-    this.paramMetadata = internals.paramMetadata;
+  constructor(lowered: LoweredPreparedStatement) {
+    this.sql = lowered.sql;
+    this.ast = lowered.ast;
+    this.meta = lowered.meta;
+    this.slots = lowered.slots;
+    this.decodeContext = lowered.decodeContext;
+    this.paramMetadata = lowered.paramMetadata;
     Object.freeze(this);
   }
 

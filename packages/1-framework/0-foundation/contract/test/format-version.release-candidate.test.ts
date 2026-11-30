@@ -155,7 +155,7 @@ describe('a stored format with a version and no conversion into it', () => {
       conversions: {},
     } as unknown as StoredFormat<readonly [1, 2]>;
     expect(caught(() => readStoredDocument({ formatVersion: 1 }, format))).toMatchObject({
-      name: 'InternalError',
+      name: 'InvariantError',
       message: 'No conversion to ref format version 2',
     });
   });
