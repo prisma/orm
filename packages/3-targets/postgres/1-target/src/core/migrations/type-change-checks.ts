@@ -1,7 +1,7 @@
 import type { SqlCheckConstraintIR } from '@internal/sql-schema-ir/types';
 import type { PostgresDatabaseSchemaNode } from '../schema-ir/postgres-database-schema-node';
 import type { PostgresTableSchemaNode } from '../schema-ir/postgres-table-schema-node';
-import { quoteIdentifier } from '../sql-utils';
+import { sqlMentionsColumn } from './column-mentions';
 import {
   AddCheckConstraintCall,
   AlterColumnTypeCall,
@@ -17,21 +17,6 @@ function tableIn(
   return Object.values(tree.namespaces).find((node) => node.schemaName === ddlSchemaName)?.tables[
     tableName
   ];
-}
-
-function escapedForPattern(text: string): string {
-  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-}
-
-/**
- * Whether a check's predicate names the column, quoted or bare. The predicate is opaque SQL, so this
- * reads its text, and may name a check that does not depend on the column: dropping and adding
- * such a check again changes nothing.
- */
-function mentionsColumn(check: SqlCheckConstraintIR, column: string): boolean {
-  const quoted = escapedForPattern(quoteIdentifier(column));
-  const bare = escapedForPattern(column);
-  return new RegExp(`${quoted}|(?<![\\w$"])${bare}(?![\\w$"])`, 'i').test(check.expression);
 }
 
 /**
@@ -65,7 +50,7 @@ export function withChecksAroundTypeChanges(input: {
     const ddlSchemaName = input.ddlSchemaOf(call.schemaName);
     const kept = tableIn(input.actual, ddlSchemaName, call.tableName)?.checks ?? [];
     for (const check of tableIn(input.expected, ddlSchemaName, call.tableName)?.checks ?? []) {
-      if (!mentionsColumn(check, call.columnName)) continue;
+      if (!sqlMentionsColumn(check.expression, call.columnName)) continue;
       if (!kept.some(({ name }) => name === check.name)) continue;
       const key = JSON.stringify([ddlSchemaName, call.tableName, check.name]);
       const entry = moved.get(key);

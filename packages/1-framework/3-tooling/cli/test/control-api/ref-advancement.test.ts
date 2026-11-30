@@ -129,6 +129,22 @@ describe('executeRefAdvancement', () => {
     expect(secondContent).toBe(firstContent);
   });
 
+  it('leaves a snapshot of another contract of the same storage for the shared step to replace', async () => {
+    const earlier = sampleContractIR();
+    await executeRefAdvancement(refsDir, migrationsDir, 'db', HASH_A, {
+      ...earlier,
+      contract: { ...Object(earlier.contract), roots: { earlier: 'User' } },
+    });
+
+    await executeRefAdvancement(refsDir, migrationsDir, 'db', HASH_A, sampleContractIR());
+
+    const stored = await readFile(
+      join(contractSnapshotDir(migrationsDir, HASH_A), 'contract.json'),
+      'utf-8',
+    );
+    expect(stored).toContain('"earlier"');
+  });
+
   it('propagates a hash mismatch between the argument and the contract IR from the store write', async () => {
     const HASH_B = 'b'.repeat(64);
     await expect(

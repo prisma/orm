@@ -571,7 +571,7 @@ export async function reusedKeyColumnJourney(journey: StoredNameJourney): Promis
     'MIGRATION.PLANNING_FAILED',
     'Cannot drop column "users"."id": it is the primary key of table "users", and the foreign key of table "posts" references it',
     [
-      'Field "User.id" is removed while new field "User.userId" is stored in its column "id", so answering with --delete would drop the column and add it again for the new field, which a primary key cannot have for rows that already exist, and which the rows of table "posts" would no longer find. To keep the values of the column under the new field, pass --rename User.id:User.userId. To give the new field values of its own instead, make the change in three plans. First add the new field in a column of its own, and make it the primary key and the column the foreign key of table "posts" references, setting the values of every row that refers to the column in a dataTransform of that plan\'s migration.ts. Then remove field "User.id". Then give the new field column "id" with @map, which is planned as a rename.',
+      'Field "User.id" is removed while new field "User.userId" is stored in its column "id", so answering with --delete would drop the column and add it again for the new field, which a primary key cannot have for rows that already exist, and which the rows of table "posts" would no longer find. To keep the values of the column under the new field, pass --rename User.id:User.userId. To give the new field values of its own instead, pass that rename, then, in each database, change the values of the column, and of the columns of table "posts" that refer to them yourself.',
     ],
   ]);
   expect(await applySameStorage(journey, ['--rename', 'User.id:User.userId'], 'K1.04')).toEqual([]);

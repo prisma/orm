@@ -85,7 +85,9 @@ import {
   CreatePostgresRlsPolicyCall,
   CreateSchemaCall,
   DeleteEveryRowCall,
+  DropCheckConstraintCall,
   DropColumnCall,
+  DropIndexCall,
   DropNativeEnumTypeCall,
   DropPostgresRlsPolicyCall,
   DropSchemaCall,
@@ -129,7 +131,7 @@ import {
 } from './table-rename-calls';
 import { withChecksAroundTypeChanges } from './type-change-checks';
 import { verifyPostgresNamespacePresence } from './verify-postgres-namespaces';
-import { createWorkingSchema } from './working-schema';
+import { createWorkingSchema, droppedBeforeColumn } from './working-schema';
 
 type PlannerFrameworkComponents = SqlMigrationPlannerPlanOptions extends {
   readonly frameworkComponents: infer T;
@@ -954,12 +956,19 @@ export class PostgresMigrationPlanner implements MigrationPlanner<'sql', 'postgr
             rename,
             frameworkComponents: options.frameworkComponents,
           }),
-        dropColumnCall: ({ namespaceId, table, column }) =>
-          new DropColumnCall(
-            emissionSchemaForNamespace(options.contract, namespaceId),
+        dropColumnCalls: ({ namespaceId, table, column }) => {
+          const schemaName = emissionSchemaForNamespace(options.contract, namespaceId);
+          const first = droppedBeforeColumn(working.current, {
+            schemaName: ddlSchemaOf(namespaceId),
             table,
             column,
-          ),
+          });
+          return [
+            ...first.checks.map((name) => new DropCheckConstraintCall(schemaName, table, name)),
+            ...first.indexes.map((name) => new DropIndexCall(schemaName, table, name)),
+            new DropColumnCall(schemaName, table, column),
+          ];
+        },
         apply: (call) => working.apply(call),
       },
     });
@@ -1095,6 +1104,8 @@ function dropRemovedSchemasStrategy(schemaNames: readonly string[]): CallMigrati
 type StatementCall =
   | RenameTableCall
   | RenameColumnCall
+  | DropCheckConstraintCall
+  | DropIndexCall
   | DropColumnCall
   | CreateSchemaCall
   | SetTableSchemaCall

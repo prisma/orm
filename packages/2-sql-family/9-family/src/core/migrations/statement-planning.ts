@@ -197,10 +197,10 @@ export interface StatementPlanningTarget<TCall extends StatementPlanningCall> {
   /** The call that renames a column, with its companions, computed against the working schema. */
   renameColumnCall(rename: ColumnRename): TCall;
   /**
-   * The call that drops a column, with the indexes and constraints the database drops with it,
-   * computed against the working schema.
+   * The calls that drop a column, computed against the working schema. A target that cannot tell
+   * which columns an object names drops that object first, so that the diff adds it again.
    */
-  dropColumnCall(column: SchemaColumn): TCall;
+  dropColumnCalls(column: SchemaColumn): readonly TCall[];
   /** Applies a call to the working schema. */
   apply(call: TCall): void;
 }
@@ -492,7 +492,7 @@ class StatementPlanner<TCall extends StatementPlanningCall> {
       },
       `Cannot drop column "${current.table}"."${column}"`,
       location,
-      this.#target.dropColumnCall(location),
+      this.#target.dropColumnCalls(location),
       'dropping the column',
       (refused) =>
         `To keep the values of the column under the new field, pass ${rename}, which needs no "${refused}" operation. To let them go, make`,
@@ -607,12 +607,9 @@ class StatementPlanner<TCall extends StatementPlanningCall> {
         ),
       );
     }
-    const planned = this.#emit(
-      { statement },
-      label,
-      undefined,
+    const planned = this.#emit({ statement }, label, undefined, [
       namespaces.renameNamespaceCall(rename),
-    );
+    ]);
     if (planned.ok) this.#renamedNamespaces.set(rename.from, rename.to);
     return planned;
   }
@@ -636,11 +633,12 @@ class StatementPlanner<TCall extends StatementPlanningCall> {
     source: RenameSource,
     label: string,
     location: ConflictLocation | undefined,
-    call: TCall,
+    calls: readonly TCall[],
     action = 'the rename',
     instead: (refused: MigrationOperationClass) => string = () => 'Make',
   ): Result<readonly number[], SqlPlannerConflict> {
-    const refused = operationsOf(call)
+    const operations = calls.flatMap(operationsOf);
+    const refused = operations
       .map((operation) => operation.operationClass)
       .find((operationClass) => !this.#policy.allowedOperationClasses.includes(operationClass));
     if (refused !== undefined) {
@@ -657,11 +655,13 @@ class StatementPlanner<TCall extends StatementPlanningCall> {
         ),
       );
     }
-    this.#target.apply(call);
-    this.calls.push(call);
+    for (const call of calls) {
+      this.#target.apply(call);
+      this.calls.push(call);
+    }
     const first = this.#operationCount;
-    this.#operationCount += operationsOf(call).length;
-    return ok(operationsOf(call).map((_, offset) => first + offset));
+    this.#operationCount += operations.length;
+    return ok(operations.map((_, offset) => first + offset));
   }
 
   #planModel(
@@ -724,12 +724,9 @@ class StatementPlanner<TCall extends StatementPlanningCall> {
     rename: TableRename,
   ): Result<readonly number[], SqlPlannerConflict> {
     const destinationTable = { namespaceId: rename.namespaceId, table: rename.to };
-    const planned = this.#emit(
-      source,
-      label,
-      destinationTable,
+    const planned = this.#emit(source, label, destinationTable, [
       this.#target.renameTableCall(rename),
-    );
+    ]);
     if (planned.ok) {
       this.tableRenames.push(rename);
       this.#renamedTables.set(tableKey(origin), destinationTable);
@@ -835,15 +832,12 @@ class StatementPlanner<TCall extends StatementPlanningCall> {
       );
     }
     for (const call of namespaces.createNamespaceCalls(to.namespaceId)) {
-      const created = this.#emit({ statement }, label, moved, call);
+      const created = this.#emit({ statement }, label, moved, [call]);
       if (!created.ok) return created;
     }
-    const planned = this.#emit(
-      { statement },
-      label,
-      moved,
+    const planned = this.#emit({ statement }, label, moved, [
       namespaces.moveTableCall({ table: from.table, from: from.namespaceId, to: to.namespaceId }),
-    );
+    ]);
     if (!planned.ok) return planned;
     this.#renamedTables.set(tableKey(origin), moved);
     this.#originTables.set(tableKey(origin), origin);
@@ -930,7 +924,7 @@ class StatementPlanner<TCall extends StatementPlanningCall> {
       source,
       label,
       { namespaceId: rename.namespaceId, table: rename.table, column: rename.from },
-      this.#target.renameColumnCall(rename),
+      [this.#target.renameColumnCall(rename)],
     );
     if (planned.ok) {
       this.columnRenames.push(rename);
@@ -982,17 +976,22 @@ function keyedColumnRefused(
   rename: string,
 ): SqlPlannerConflict | undefined {
   const { namespaceId, table } = reused.origin;
-  const tables = fromContract.storage.namespaces[namespaceId]?.entries.table ?? {};
-  const primaryKey = tables[table]?.primaryKey?.columns.includes(reused.column) === true;
-  const referencing = Object.entries(tables).flatMap(([name, other]) =>
-    other.foreignKeys.some(
-      (foreignKey) =>
-        foreignKey.target.namespaceId === namespaceId &&
-        foreignKey.target.tableName === table &&
-        foreignKey.target.columns.includes(reused.column),
-    )
-      ? [name]
-      : [],
+  const primaryKey =
+    fromContract.storage.namespaces[namespaceId]?.entries.table?.[
+      table
+    ]?.primaryKey?.columns.includes(reused.column) === true;
+  const referencing = Object.entries(fromContract.storage.namespaces).flatMap(
+    ([otherNamespaceId, namespace]) =>
+      Object.entries(namespace.entries.table ?? {}).flatMap(([name, other]) =>
+        other.foreignKeys.some(
+          (foreignKey) =>
+            foreignKey.target.namespaceId === namespaceId &&
+            foreignKey.target.tableName === table &&
+            foreignKey.target.columns.includes(reused.column),
+        )
+          ? [otherNamespaceId === namespaceId ? name : `${otherNamespaceId}.${name}`]
+          : [],
+      ),
   );
   if (!primaryKey && referencing.length === 0) return undefined;
   const foreignKeys = `the foreign ${referencing.length === 1 ? 'key' : 'keys'} of ${referencing.length === 1 ? 'table' : 'tables'} ${joinedList(referencing.map((name) => `"${name}"`))}`;
@@ -1010,18 +1009,16 @@ function keyedColumnRefused(
           `which the rows of ${joinedList(referencing.map((name) => `table "${name}"`))} would no longer find`,
         ]),
   ];
-  const needed = [
-    ...(primaryKey ? ['the primary key'] : []),
-    ...(referencing.length === 0
-      ? []
-      : [`the column ${foreignKeys} ${referencing.length === 1 ? 'references' : 'reference'}`]),
-  ];
+  const values =
+    referencing.length === 0
+      ? 'the values of the column'
+      : `the values of the column, and of the columns of ${joinedList(referencing.map((name) => `table "${name}"`))} that refer to them`;
   const from = fieldStatementText(fromContract, reused.keptBy.from);
   const to = fieldStatementText(contract, reused.keptBy.to);
   return renameRefused(
     undefined,
     `Cannot drop column "${location.table}"."${location.column}": ${roles.join(', and ')}`,
-    `Field "${from}" is removed while new field "${to}" is stored in its column "${reused.column}", so answering with --delete would drop the column and add it again for the new field, ${lost.join(', and ')}. To keep the values of the column under the new field, pass ${rename}. To give the new field values of its own instead, make the change in three plans. First add the new field in a column of its own, and make it ${needed.join(' and ')}, setting the values of every row that refers to the column in a dataTransform of that plan's migration.ts. Then remove field "${from}". Then give the new field column "${reused.column}" with @map, which is planned as a rename.`,
+    `Field "${from}" is removed while new field "${to}" is stored in its column "${reused.column}", so answering with --delete would drop the column and add it again for the new field, ${lost.join(', and ')}. To keep the values of the column under the new field, pass ${rename}. To give the new field values of its own instead, pass that rename, then, in each database, change ${values} yourself.`,
     location,
   );
 }

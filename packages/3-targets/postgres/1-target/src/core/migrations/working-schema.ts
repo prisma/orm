@@ -19,9 +19,12 @@ import { PostgresNamespaceSchemaNode } from '../schema-ir/postgres-namespace-sch
 import { PostgresPolicySchemaNode } from '../schema-ir/postgres-policy-schema-node';
 import { PostgresTableSchemaNode } from '../schema-ir/postgres-table-schema-node';
 import { PostgresSchemaNodeKind } from '../schema-ir/schema-node-kinds';
+import { sqlMentionsColumn } from './column-mentions';
 import {
   CreateSchemaCall,
+  DropCheckConstraintCall,
   DropColumnCall,
+  DropIndexCall,
   RenameColumnCall,
   RenameConstraintCall,
   RenameIndexCall,
@@ -44,6 +47,8 @@ export interface SchemaTableRename {
 
 export type WorkingSchemaCall =
   | CreateSchemaCall
+  | DropCheckConstraintCall
+  | DropIndexCall
   | DropColumnCall
   | RenameSchemaCall
   | SetTableSchemaCall
@@ -582,14 +587,14 @@ export interface SchemaColumnDrop {
 }
 
 /**
- * The schema without one column, and without what Postgres drops with it: every index, primary
- * key, unique constraint, foreign key and check of its table that names the column or depends on
- * it.
+ * How a column's drop reaches the objects of its table. An object that lists its columns goes with
+ * the column when it lists it. A check, or an index with an expression or a predicate, is opaque
+ * SQL whose recorded dependencies are not exact: a contract does not record which columns a check
+ * names, and an expression index is recorded as depending on every column of its table. Such an
+ * object goes with the column when its SQL names it, and the column drop drops it explicitly
+ * first, since Postgres keeps it when the name in its text is not a use of the column.
  */
-export function dropColumnInPostgresSchema(
-  schema: PostgresDatabaseSchemaNode,
-  dropped: SchemaColumnDrop,
-): PostgresDatabaseSchemaNode {
+function columnDropReach(dropped: SchemaColumnDrop) {
   const { schemaName, table: tableName, column } = dropped;
   const columnId = `column:${column}`;
   const dependsOnColumn = (refs: readonly SchemaNodeRef[] | undefined) =>
@@ -601,31 +606,104 @@ export function dropColumnInPostgresSchema(
           (step) => step.nodeKind === RelationalSchemaNodeKind.column && step.id === columnId,
         ),
     );
-  const involves = (node: {
-    readonly columns?: readonly string[] | undefined;
-    readonly dependsOn?: readonly SchemaNodeRef[] | undefined;
-  }) => (node.columns ?? []).includes(column) || dependsOnColumn(node.dependsOn);
-  const without = (table: PostgresTableSchemaNode) =>
-    new PostgresTableSchemaNode({
+  const mentions = (sql: string | undefined) => sql !== undefined && sqlMentionsColumn(sql, column);
+  return {
+    listsColumn: (node: {
+      readonly columns?: readonly string[] | undefined;
+      readonly dependsOn?: readonly SchemaNodeRef[] | undefined;
+    }) => (node.columns ?? []).includes(column) || dependsOnColumn(node.dependsOn),
+    opaqueIndex: (index: SqlIndexIR) => mentions(index.expression) || mentions(index.where),
+    check: (check: SqlCheckConstraintIR) =>
+      mentions(check.expression) || dependsOnColumn(check.dependsOn),
+  };
+}
+
+/**
+ * The checks and the indexes with an expression or a predicate that a column's drop drops first,
+ * by name: see {@link columnDropReach}.
+ */
+export function droppedBeforeColumn(
+  schema: PostgresDatabaseSchemaNode,
+  dropped: SchemaColumnDrop,
+): { readonly checks: readonly string[]; readonly indexes: readonly string[] } {
+  const reach = columnDropReach(dropped);
+  const table = Object.values(schema.namespaces).find(
+    (namespace) => namespace.schemaName === dropped.schemaName,
+  )?.tables[dropped.table];
+  return {
+    checks: (table?.checks ?? []).filter(reach.check).map(({ name }) => name),
+    indexes: (table?.indexes ?? []).filter(reach.opaqueIndex).map(({ name }) => name),
+  };
+}
+
+/**
+ * The schema without one column, and without what Postgres drops with it: every index, primary
+ * key, unique constraint, foreign key and check of its table that depends on the column, as
+ * {@link columnDropReach} reads it.
+ */
+export function dropColumnInPostgresSchema(
+  schema: PostgresDatabaseSchemaNode,
+  dropped: SchemaColumnDrop,
+): PostgresDatabaseSchemaNode {
+  const { schemaName, table: tableName, column } = dropped;
+  const reach = columnDropReach(dropped);
+  const involves = reach.listsColumn;
+  const indexInvolves = (index: SqlIndexIR) =>
+    (index.columns ?? []).includes(column) || reach.opaqueIndex(index);
+  return withTableEdited(schema, schemaName, tableName, (table) => ({
+    columns: Object.fromEntries(Object.entries(table.columns).filter(([name]) => name !== column)),
+    primaryKey:
+      table.primaryKey === undefined || involves(table.primaryKey) ? undefined : table.primaryKey,
+    uniques: table.uniques.filter((unique) => !involves(unique)),
+    foreignKeys: table.foreignKeys.filter((fk) => !involves(fk)),
+    indexes: table.indexes.filter((index) => !indexInvolves(index)),
+    checks: table.checks?.filter((check) => !reach.check(check)),
+  }));
+}
+
+/** The schema without the check or index the call drops. */
+function withoutTableObject(
+  schema: PostgresDatabaseSchemaNode,
+  call: DropCheckConstraintCall | DropIndexCall,
+): PostgresDatabaseSchemaNode {
+  return withTableEdited(schema, ddlSchemaOfCallSchema(call.schemaName), call.tableName, (table) =>
+    call instanceof DropIndexCall
+      ? { indexes: table.indexes.filter(({ name }) => name !== call.indexName) }
+      : { checks: table.checks?.filter(({ name }) => name !== call.constraintName) },
+  );
+}
+
+interface TableParts {
+  readonly columns: PostgresTableSchemaNode['columns'];
+  readonly primaryKey: PrimaryKey | undefined;
+  readonly uniques: PostgresTableSchemaNode['uniques'];
+  readonly foreignKeys: PostgresTableSchemaNode['foreignKeys'];
+  readonly indexes: PostgresTableSchemaNode['indexes'];
+  readonly checks: PostgresTableSchemaNode['checks'] | undefined;
+}
+
+/** The schema with one table rebuilt from its parts, the parts `edit` returns replaced. */
+function withTableEdited(
+  schema: PostgresDatabaseSchemaNode,
+  schemaName: string,
+  tableName: string,
+  edit: (table: PostgresTableSchemaNode) => Partial<TableParts>,
+): PostgresDatabaseSchemaNode {
+  const edited = (table: PostgresTableSchemaNode) => {
+    const parts: TableParts = { ...partsOf(table), ...edit(table) };
+    return new PostgresTableSchemaNode({
       name: table.name,
-      columns: Object.fromEntries(
-        Object.entries(table.columns).filter(([name]) => name !== column),
-      ),
-      ...ifDefined(
-        'primaryKey',
-        table.primaryKey === undefined || involves(table.primaryKey) ? undefined : table.primaryKey,
-      ),
-      uniques: table.uniques.filter((unique) => !involves(unique)),
-      foreignKeys: table.foreignKeys.filter((fk) => !involves(fk)),
-      indexes: table.indexes.filter((index) => !involves(index)),
-      ...ifDefined(
-        'checks',
-        table.checks?.filter((check) => !dependsOnColumn(check.dependsOn)),
-      ),
+      columns: parts.columns,
+      ...ifDefined('primaryKey', parts.primaryKey),
+      uniques: parts.uniques,
+      foreignKeys: parts.foreignKeys,
+      indexes: parts.indexes,
+      ...ifDefined('checks', parts.checks),
       ...ifDefined('annotations', table.annotations),
       policies: table.policies,
       rlsEnabled: table.rlsEnabled,
     });
+  };
   return new PostgresDatabaseSchemaNode({
     namespaces: Object.fromEntries(
       Object.entries(schema.namespaces).map(([key, namespace]) => [
@@ -638,7 +716,7 @@ export function dropColumnInPostgresSchema(
               tables: Object.fromEntries(
                 Object.entries(namespace.tables).map(([name, table]) => [
                   name,
-                  table.name === tableName ? without(table) : table,
+                  table.name === tableName ? edited(table) : table,
                 ]),
               ),
             }),
@@ -649,6 +727,17 @@ export function dropColumnInPostgresSchema(
     existingSchemas: schema.existingSchemas,
     serverVersionNumber: schema.serverVersionNumber,
   });
+}
+
+function partsOf(table: PostgresTableSchemaNode): TableParts {
+  return {
+    columns: table.columns,
+    primaryKey: table.primaryKey,
+    uniques: table.uniques,
+    foreignKeys: table.foreignKeys,
+    indexes: table.indexes,
+    checks: table.checks,
+  };
 }
 
 function renamedNaming(previous: { readonly prefix?: string | undefined }, name: string) {
@@ -796,6 +885,9 @@ function applied(
       table: call.tableName,
       column: call.columnName,
     });
+  }
+  if (call instanceof DropCheckConstraintCall || call instanceof DropIndexCall) {
+    return withoutTableObject(schema, call);
   }
   if (call instanceof RenameConstraintCall) return renameConstraint(schema, call);
   if (call instanceof RenameIndexCall) return renameIndex(schema, call);

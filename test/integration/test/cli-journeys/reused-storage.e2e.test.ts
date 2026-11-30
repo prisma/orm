@@ -8,6 +8,10 @@ import { describe, it } from 'vitest';
 import { withTempDir } from '../utils/cli-test-helpers';
 import { timeouts, useDevDatabase } from '../utils/journey-test-helpers';
 import {
+  reusedColumnWithCheckJourney,
+  reusedKeyColumnRouteJourney,
+} from '../utils/reused-storage-check-journeys';
+import {
   identicalSwapJourney,
   removedVariantTableJourney,
   requiredReusedStoredValueJourney,
@@ -73,6 +77,14 @@ const OTHER_CASES: readonly Case[] = [
   {
     name: 'refuses to drop a primary key column another table references, and keeps it with --rename',
     follow: reusedKeyColumnJourney,
+  },
+  {
+    name: 'gives new values to a reused primary key column another table references through the route of its refusal',
+    follow: reusedKeyColumnRouteJourney,
+  },
+  {
+    name: 'adds back the check of a reused enum column after --delete',
+    follow: reusedColumnWithCheckJourney,
   },
 ];
 

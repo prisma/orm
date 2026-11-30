@@ -29,6 +29,12 @@ interface ModelSpec {
   readonly fields: Readonly<Record<string, string>>;
   /** Index name to its columns. */
   readonly indexes?: Readonly<Record<string, readonly string[]>>;
+  /** Expression index name to its expression. */
+  readonly expressionIndexes?: Readonly<Record<string, string>>;
+  /** Index name to the predicate of a partial index on `id`. */
+  readonly partialIndexes?: Readonly<Record<string, string>>;
+  /** Check name to its expression. */
+  readonly checks?: Readonly<Record<string, string>>;
   readonly uniques?: readonly (readonly string[])[];
   /** Column to the table whose `id` it references, and what a deleted row does to it. */
   readonly references?: Readonly<
@@ -48,6 +54,12 @@ function tablesOf(models: Readonly<Record<string, ModelSpec>>): readonly ModelSp
       table,
       fields: Object.assign({}, ...specs.map(({ fields }) => fields)),
       indexes: Object.assign({}, ...specs.map(({ indexes }) => indexes)),
+      expressionIndexes: Object.assign(
+        {},
+        ...specs.map(({ expressionIndexes }) => expressionIndexes),
+      ),
+      partialIndexes: Object.assign({}, ...specs.map(({ partialIndexes }) => partialIndexes)),
+      checks: Object.assign({}, ...specs.map(({ checks }) => checks)),
       uniques: specs.flatMap(({ uniques = [] }) => uniques),
       references: Object.assign({}, ...specs.map(({ references }) => references)),
     };
@@ -118,13 +130,35 @@ function contractOf(
                   ),
                   primaryKey: { columns: ['id'] },
                   uniques: (spec.uniques ?? []).map((columns) => ({ columns })),
-                  indexes: Object.entries(spec.indexes ?? {}).map(([name, columns]) => ({
-                    columns,
-                    naming: { kind: 'exact', name },
-                    where: undefined,
-                    unique: false,
-                    type: undefined,
-                    options: undefined,
+                  indexes: [
+                    ...Object.entries(spec.indexes ?? {}).map(([name, columns]) => ({
+                      columns,
+                      naming: { kind: 'exact' as const, name },
+                      where: undefined,
+                      unique: false,
+                      type: undefined,
+                      options: undefined,
+                    })),
+                    ...Object.entries(spec.expressionIndexes ?? {}).map(([name, expression]) => ({
+                      expression,
+                      naming: { kind: 'exact' as const, name },
+                      where: undefined,
+                      unique: false,
+                      type: undefined,
+                      options: undefined,
+                    })),
+                    ...Object.entries(spec.partialIndexes ?? {}).map(([name, where]) => ({
+                      columns: ['id'],
+                      naming: { kind: 'exact' as const, name },
+                      where,
+                      unique: false,
+                      type: undefined,
+                      options: undefined,
+                    })),
+                  ],
+                  checks: Object.entries(spec.checks ?? {}).map(([name, expression]) => ({
+                    naming: { kind: 'exact' as const, name },
+                    expression,
                   })),
                   foreignKeys: Object.entries(spec.references ?? {}).map(
                     ([column, { table, onDelete }]) => ({
@@ -393,5 +427,63 @@ describe('Postgres planner, a new field stored in the column of a field the chan
     expect(labels.slice(0, 2)).toEqual(['Drop column "n" from "users"', 'Add column n to users']);
     expect(labels).toHaveLength(3);
     expect(result.dataLoss.map(({ subject }) => subject)).toEqual([nick]);
+  });
+
+  it('drops the check of the column before the column, and adds it again on the new column', async () => {
+    const checks = { users_n_check: '"n" > 0' };
+    const result = plan(
+      contractOf('from', { User: { table: 'users', fields: { nick: 'n?' }, checks } }),
+      contractOf('to', { User: { table: 'users', fields: { alias: 'n?' }, checks } }),
+    );
+    expect(await labelsOf(result)).toEqual([
+      'Drop check constraint "users_n_check" on "users"',
+      'Drop column "n" from "users"',
+      'Add column "n" to "users"',
+      'Add check constraint "users_n_check" on "users"',
+    ]);
+    expect(result.dataLoss.map(({ subject }) => subject)).toEqual([nick]);
+  });
+
+  it('keeps a check and an expression index that do not name the column, as Postgres keeps them', async () => {
+    const spec = {
+      checks: { users_id_check: '"id" > 0' },
+      expressionIndexes: { users_id_expr_idx: '("id" + 1)' },
+    };
+    const result = plan(
+      contractOf('from', { User: { table: 'users', fields: { nick: 'n?' }, ...spec } }),
+      contractOf('to', { User: { table: 'users', fields: { alias: 'n?' }, ...spec } }),
+    );
+    expect(await labelsOf(result)).toEqual([
+      'Drop column "n" from "users"',
+      'Add column "n" to "users"',
+    ]);
+  });
+
+  it('drops an expression index that names the column before the column, and creates it again', async () => {
+    const expressionIndexes = { users_n_expr_idx: '("n" + 1)' };
+    const result = plan(
+      contractOf('from', { User: { table: 'users', fields: { nick: 'n?' }, expressionIndexes } }),
+      contractOf('to', { User: { table: 'users', fields: { alias: 'n?' }, expressionIndexes } }),
+    );
+    expect(await labelsOf(result)).toEqual([
+      'Drop index "users_n_expr_idx"',
+      'Drop column "n" from "users"',
+      'Add column "n" to "users"',
+      'Create index "users_n_expr_idx" on "users"',
+    ]);
+  });
+
+  it('drops a partial index whose predicate names the column before the column, and creates it again', async () => {
+    const partialIndexes = { users_id_partial_idx: '"n" > 0' };
+    const result = plan(
+      contractOf('from', { User: { table: 'users', fields: { nick: 'n?' }, partialIndexes } }),
+      contractOf('to', { User: { table: 'users', fields: { alias: 'n?' }, partialIndexes } }),
+    );
+    expect(await labelsOf(result)).toEqual([
+      'Drop index "users_id_partial_idx"',
+      'Drop column "n" from "users"',
+      'Add column "n" to "users"',
+      'Create index "users_id_partial_idx" on "users"',
+    ]);
   });
 });

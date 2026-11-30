@@ -40,9 +40,10 @@ export interface ModelSpec {
   readonly base?: string;
   /** The columns of its table's primary key. */
   readonly primaryKey?: readonly string[];
-  /** Foreign keys of its table, each to columns of another table of the same namespace. */
+  /** Foreign keys of its table, each to columns of another table, by default of the same namespace. */
   readonly foreignKeys?: readonly {
     readonly columns: readonly string[];
+    readonly namespace?: string;
     readonly table: string;
     readonly references: readonly string[];
   }[];
@@ -137,7 +138,7 @@ export function contractOf(models: Record<string, ModelSpec>): Contract<SqlStora
                             columns: foreignKey.columns,
                           },
                           target: {
-                            namespaceId: id,
+                            namespaceId: foreignKey.namespace ?? id,
                             tableName: foreignKey.table,
                             columns: foreignKey.references,
                           },
@@ -291,10 +292,12 @@ export function fakeTarget(
       call(`table ${rename.namespaceId}.${rename.from} -> ${rename.to}`),
     renameColumnCall: (rename: ColumnRename) =>
       call(`column ${rename.namespaceId}.${rename.table}.${rename.from} -> ${rename.to}`),
-    dropColumnCall: (dropped: SchemaColumn) => ({
-      text: `drop ${dropped.namespaceId}.${dropped.table}.${dropped.column}`,
-      operationClass: 'destructive',
-    }),
+    dropColumnCalls: (dropped: SchemaColumn) => [
+      {
+        text: `drop ${dropped.namespaceId}.${dropped.table}.${dropped.column}`,
+        operationClass: 'destructive',
+      },
+    ],
     apply: ({ text }) => {
       const [kind, from, , to] = text.split(' ');
       if (kind === 'drop' && from !== undefined) {

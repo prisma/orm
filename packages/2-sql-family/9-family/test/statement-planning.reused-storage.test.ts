@@ -148,8 +148,8 @@ describe('planStatements, a new field stored in the column of a field the change
 });
 
 describe('planStatements, a new field stored in a key column of a field the change removes', () => {
-  const route =
-    'To give the new field values of its own instead, make the change in three plans. First add the new field in a column of its own, and make it what the key needed, setting the values of every row that refers to the column in a dataTransform of that plan\'s migration.ts. Then remove field "User.id". Then give the new field column "id" with @map, which is planned as a rename.';
+  const route = (values: string) =>
+    `To give the new field values of its own instead, pass that rename, then, in each database, change ${values} yourself.`;
 
   it('refuses the drop of a primary key column, and names the rename that keeps its values', () => {
     expect(
@@ -162,7 +162,7 @@ describe('planStatements, a new field stored in a key column of a field the chan
       ),
     ).toMatchObject({
       summary: 'Cannot drop column "users"."id": it is the primary key of table "users"',
-      why: `Field "User.id" is removed while new field "User.userId" is stored in its column "id", so answering with --delete would drop the column and add it again for the new field, which a primary key cannot have for rows that already exist. To keep the values of the column under the new field, pass --rename User.id:User.userId. ${route.replace('what the key needed', 'the primary key')}`,
+      why: `Field "User.id" is removed while new field "User.userId" is stored in its column "id", so answering with --delete would drop the column and add it again for the new field, which a primary key cannot have for rows that already exist. To keep the values of the column under the new field, pass --rename User.id:User.userId. ${route('the values of the column')}`,
       location: { namespaceId: 'app', entityKind: 'table', entityName: 'users', column: 'id' },
     });
   });
@@ -195,7 +195,45 @@ describe('planStatements, a new field stored in a key column of a field the chan
       ),
     ).toMatchObject({
       summary: 'Cannot drop column "users"."id": the foreign key of table "posts" references it',
-      why: `Field "User.id" is removed while new field "User.userId" is stored in its column "id", so answering with --delete would drop the column and add it again for the new field, which the rows of table "posts" would no longer find. To keep the values of the column under the new field, pass --rename User.id:User.userId. ${route.replace('what the key needed', 'the column the foreign key of table "posts" references')}`,
+      why: `Field "User.id" is removed while new field "User.userId" is stored in its column "id", so answering with --delete would drop the column and add it again for the new field, which the rows of table "posts" would no longer find. To keep the values of the column under the new field, pass --rename User.id:User.userId. ${route('the values of the column, and of the columns of table "posts" that refer to them')}`,
+    });
+  });
+
+  it('finds a foreign key of a table in another namespace that references the column', () => {
+    expect(
+      rejection(
+        plan(
+          contractOf({
+            User: { table: 'users', fields: { id: 'id' } },
+            Post: {
+              table: 'posts',
+              namespace: 'blog',
+              fields: { authorId: 'author_id' },
+              foreignKeys: [
+                { columns: ['author_id'], namespace: 'app', table: 'users', references: ['id'] },
+              ],
+            },
+          }),
+          contractOf({
+            User: { table: 'users', fields: { userId: 'id' } },
+            Post: {
+              table: 'posts',
+              namespace: 'blog',
+              fields: { authorId: 'author_id' },
+              foreignKeys: [
+                { columns: ['author_id'], namespace: 'app', table: 'users', references: ['id'] },
+              ],
+            },
+          }),
+          fakeTarget(['app.users', 'blog.posts'], {
+            'app.users': ['id'],
+            'blog.posts': ['author_id'],
+          }),
+        ),
+      ),
+    ).toMatchObject({
+      summary:
+        'Cannot drop column "users"."id": the foreign key of table "blog.posts" references it',
     });
   });
 
