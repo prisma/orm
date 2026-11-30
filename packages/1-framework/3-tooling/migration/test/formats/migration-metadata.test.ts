@@ -24,6 +24,24 @@ function caught(run: () => unknown): unknown {
 }
 
 describe('migration.json format version 1', () => {
+  it('reads a version 1 file as this release writes it', () => {
+    const written = {
+      formatVersion: 1,
+      from: '34384df24e029562d96040ada8f025268c526e7660ce48913cc4683c3e851cb7',
+      to: '5f1a9c0e2b7d4e6f8a3c1b9d0e2f4a6c8b1d3e5f7a9c0b2d4e6f8a1c3e5b7d9f',
+      providedInvariants: ['backfill-users', 'audit:create-audit_event-v1'],
+      createdAt: '2026-11-24T09:15:42.118Z',
+      migrationHash: 'c43899abad094ad3794dce6a1f67e419a1dc89777967851ff8cb737ba20e8239',
+    };
+    expect(parseMigrationMetadataDocument(written, '/m/migration.json').assertOk()).toEqual({
+      from: '34384df24e029562d96040ada8f025268c526e7660ce48913cc4683c3e851cb7',
+      to: '5f1a9c0e2b7d4e6f8a3c1b9d0e2f4a6c8b1d3e5f7a9c0b2d4e6f8a1c3e5b7d9f',
+      migrationHash: 'c43899abad094ad3794dce6a1f67e419a1dc89777967851ff8cb737ba20e8239',
+      providedInvariants: ['backfill-users', 'audit:create-audit_event-v1'],
+      createdAt: '2026-11-24T09:15:42.118Z',
+    });
+  });
+
   it('prints the format version first', () => {
     const document = printMigrationMetadataDocument(metadata);
     expect(Object.keys(document)[0]).toBe('formatVersion');
