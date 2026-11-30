@@ -1502,5 +1502,55 @@
     "kind": "allowed",
     "lastRelease": "8.0.0-rc.25",
     "reason": "The example no longer lists @prisma/cli-engine and imports prisma/config instead. A user's project keeps its own engine line until it changes this import, as the config-imports-prisma-config upgrade guide says."
+  },
+  {
+    "app": "supabase",
+    "file": "src/session-queries.ts",
+    "line": 1,
+    "code": "TS2614",
+    "message": "Module '\"@prisma/orm-extension-supabase/runtime\"' has no exported member 'SupabaseInternalDb'. Did you mean to use 'import SupabaseInternalDb from \"@prisma/orm-extension-supabase/runtime\"' instead?",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "`SupabaseInternalDb` is now `SupabaseSchemasDb`, because a published name says what it is, not \"internal\"; the upgrade script renames it."
+  },
+  {
+    "app": "supabase",
+    "file": "src/session-queries.ts",
+    "line": 10,
+    "code": "TS7006",
+    "message": "Parameter 'f' implicitly has an 'any' type.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "Follows from the renamed `SupabaseInternalDb` import; it goes once the import is renamed as the upgrade instructions say."
+  },
+  {
+    "app": "supabase",
+    "file": "src/session-queries.ts",
+    "line": 10,
+    "code": "TS7006",
+    "message": "Parameter 'fns' implicitly has an 'any' type.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "Follows from the renamed `SupabaseInternalDb` import; it goes once the import is renamed as the upgrade instructions say."
+  },
+  {
+    "app": "supabase",
+    "file": "src/session-queries.ts",
+    "line": 22,
+    "code": "TS7006",
+    "message": "Parameter 'f' implicitly has an 'any' type.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "Follows from the renamed `SupabaseInternalDb` import; it goes once the import is renamed as the upgrade instructions say."
+  },
+  {
+    "app": "supabase",
+    "file": "src/session-queries.ts",
+    "line": 22,
+    "code": "TS7006",
+    "message": "Parameter 'fns' implicitly has an 'any' type.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "Follows from the renamed `SupabaseInternalDb` import; it goes once the import is renamed as the upgrade instructions say."
   }
 ]
