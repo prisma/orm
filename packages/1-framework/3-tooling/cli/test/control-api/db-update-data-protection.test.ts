@@ -178,7 +178,7 @@ async function update(args: {
     adapter: {} as unknown as ControlAdapterInstance<'sql', 'postgres'>,
     familyInstance: {
       familyId: 'sql',
-      signatureLocation: 'prisma_contract.marker',
+      signatureLocation: 'prisma.signatures',
       readAllSignatures: async () => new Map([['app', signatureWith(args.policies)]]),
       readDatabaseConfig: async () =>
         configOfAppSignature(new Map([['app', signatureWith(args.policies)]])),
@@ -484,7 +484,7 @@ describe('executeDbUpdate --permit-policy-change, the permitted level', () => {
     policies: { dataProtection: { dataLoss } },
   });
 
-  it("asks nothing when the ref's level is permitted, whatever the marker records", async () => {
+  it("asks nothing when the ref's level is permitted, whatever the signature records", async () => {
     const { result, executed, asked } = await update({
       policies: DATA_LOSS_FORBIDDEN,
       ref: production('data-loss-permitted'),
@@ -494,7 +494,7 @@ describe('executeDbUpdate --permit-policy-change, the permitted level', () => {
     expect({ ok: result.ok, executed, asked }).toEqual({ ok: true, executed: 1, asked: [[]] });
   });
 
-  it("asks when the ref's level is with-consent, though the marker records permitted", async () => {
+  it("asks when the ref's level is with-consent, though the signature records permitted", async () => {
     const { asked } = await update({
       policies: { dataProtection: { dataLoss: 'data-loss-permitted' } },
       ref: production('data-loss-with-consent'),

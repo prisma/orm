@@ -39,7 +39,7 @@ function recordedWith(dataLoss: DataLossLevel) {
   };
 }
 
-/** Records `dataLoss` in the marker of a database at `hash`, through a ref and `--permit-policy-change`. */
+/** Records `dataLoss` in the signature of a database at `hash`, through a ref and `--permit-policy-change`. */
 async function recordDataLoss(
   project: PolicyProject,
   hash: string,

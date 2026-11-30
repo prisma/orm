@@ -2,8 +2,8 @@ import { isStructuredError } from '@internal/utils/structured-error';
 import { describe, expect, it } from 'vitest';
 import { parseContractSignatureRow } from '../src/core/verify';
 
-describe('marker parser', () => {
-  it('parses valid marker row with all fields', () => {
+describe('signature parser', () => {
+  it('parses valid signature row with all fields', () => {
     const row = {
       core_hash: 'abc123',
       profile_hash: 'def456',
@@ -29,7 +29,7 @@ describe('marker parser', () => {
     });
   });
 
-  it('parses marker row with minimal fields', () => {
+  it('parses signature row with minimal fields', () => {
     const row = {
       core_hash: 'abc123',
       profile_hash: 'def456',
@@ -175,7 +175,7 @@ describe('marker parser', () => {
     expect(isStructuredError(error)).toBe(true);
     expect(error).toMatchObject({
       code: 'CONTRACT.SIGNATURE_ROW_CORRUPT',
-      message: expect.stringContaining('Invalid contract marker row'),
+      message: expect.stringContaining('Invalid contract signature row'),
     });
   });
 
@@ -190,12 +190,12 @@ describe('marker parser', () => {
     })();
 
     expect(error).toMatchObject({
-      fix: 'Re-sign the database with `prisma db sign`, or repair the marker table.',
+      fix: 'Re-sign the database with `prisma db sign`, or repair the signature table.',
       nextActions: [
         { kind: 'run-command', label: 'Re-sign the database', command: '{bin} db sign' },
         {
           kind: 'user-choice',
-          label: 'Repair the marker table by hand',
+          label: 'Repair the signature table by hand',
           reason: expect.stringContaining('core_hash'),
         },
       ],
@@ -208,7 +208,7 @@ describe('marker parser', () => {
       // Missing core_hash
     };
 
-    expect(() => parseContractSignatureRow(row)).toThrow('Invalid contract marker row');
+    expect(() => parseContractSignatureRow(row)).toThrow('Invalid contract signature row');
   });
 
   it('throws when invariants is missing (DDL guarantees the column is not null)', () => {
@@ -220,7 +220,7 @@ describe('marker parser', () => {
       profile_hash: 'def456',
     };
 
-    expect(() => parseContractSignatureRow(row)).toThrow('Invalid contract marker row');
+    expect(() => parseContractSignatureRow(row)).toThrow('Invalid contract signature row');
   });
 
   it('throws when invariants is null (column is non-nullable)', () => {
@@ -232,6 +232,6 @@ describe('marker parser', () => {
       invariants: null,
     };
 
-    expect(() => parseContractSignatureRow(row)).toThrow('Invalid contract marker row');
+    expect(() => parseContractSignatureRow(row)).toThrow('Invalid contract signature row');
   });
 });

@@ -103,9 +103,9 @@ export interface MigrationCommandResult {
   readonly databasePoliciesUpdated?: readonly DatabasePolicyDifference[];
   /**
    * Per-space execution breakdown in canonical schedule order
-   * (extensions alphabetically, then app). Surfaces per-space markers
+   * (extensions alphabetically, then app). Surfaces per-space signatures
    * and the ops grouped by space, so the CLI summary can name which
-   * space each op and marker belongs to instead of flattening them
+   * space each op and signature belongs to instead of flattening them
    * into a single ambiguous list. See {@link PerSpaceExecutionEntry}.
    */
   readonly perSpace?: ReadonlyArray<PerSpaceExecutionEntry>;

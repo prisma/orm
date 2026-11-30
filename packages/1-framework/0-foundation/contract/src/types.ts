@@ -237,7 +237,7 @@ export interface PlanMeta {
 }
 
 /**
- * Contract marker record stored in the database.
+ * Contract signature record stored in the database.
  * Represents the current contract identity for a database.
  */
 export interface ContractSignatureRecord {

@@ -116,7 +116,7 @@ function run(recorded: ReturnType<typeof recorder>, spaces: readonly string[]) {
 }
 
 describe('the MySQL migration runner', () => {
-  it('applies, verifies and marks each space in turn, holding the marker lock throughout', async () => {
+  it('applies, verifies and marks each space in turn, holding the signature lock throughout', async () => {
     const recorded = recorder();
     const result = await run(recorded, ['ext', 'app']);
     expect({ ok: result.ok, events: recorded.events }).toEqual({
@@ -247,9 +247,9 @@ describe('the MySQL migration runner, when something throws', () => {
   );
 
   it('rethrows a structured error with its own code, fix and docs link, naming the space and whether the database changed', async () => {
-    const corrupt = structuredError('CONTRACT.SIGNATURE_ROW_CORRUPT', 'Marker row is corrupt', {
+    const corrupt = structuredError('CONTRACT.SIGNATURE_ROW_CORRUPT', 'Signature row is corrupt', {
       fix: 'Delete the row, then run db sign.',
-      docsUrl: 'https://pris.ly/marker',
+      docsUrl: 'https://pris.ly/signature',
       meta: { space: 'app' },
     });
     let reads = 0;
@@ -268,7 +268,7 @@ describe('the MySQL migration runner, when something throws', () => {
       same: true,
       code: 'CONTRACT.SIGNATURE_ROW_CORRUPT',
       fix: 'Delete the row, then run db sign.',
-      docsUrl: 'https://pris.ly/marker',
+      docsUrl: 'https://pris.ly/signature',
       meta: { space: 'app', failingSpace: 'app', databaseUnchanged: false },
       released: 'RELEASE_LOCK',
     });

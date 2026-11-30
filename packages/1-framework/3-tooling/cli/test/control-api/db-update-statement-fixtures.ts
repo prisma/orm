@@ -71,14 +71,15 @@ export const driver = {
 
 /** A family whose serializer refuses the snapshot of the origin hash when `unreadableOrigin` is set. */
 export function familyWithSignature(
-  marker: ContractSignatureRecord | undefined,
+  signature: ContractSignatureRecord | undefined,
   options: { readonly unreadableOrigin?: boolean } = {},
 ) {
   return {
     familyId: 'sql',
-    readAllSignatures: async () => (marker === undefined ? new Map() : new Map([['app', marker]])),
+    readAllSignatures: async () =>
+      signature === undefined ? new Map() : new Map([['app', signature]]),
     readDatabaseConfig: async () =>
-      configOfAppSignature(marker === undefined ? new Map() : new Map([['app', marker]])),
+      configOfAppSignature(signature === undefined ? new Map() : new Map([['app', signature]])),
     introspect: async () => ({ tables: {} }),
     deserializeContract: (json: unknown) => {
       if (options.unreadableOrigin && (json as Contract).storage.storageHash === ORIGIN_HASH) {
@@ -175,7 +176,7 @@ export async function migrationsDirWithSnapshot(contract: Contract | undefined):
 
 export function update(options: {
   readonly migrationsDir: string;
-  readonly marker: ContractSignatureRecord | undefined;
+  readonly signature: ContractSignatureRecord | undefined;
   readonly renames: readonly string[];
   readonly fieldStatements?: readonly StatementText[];
   readonly destination?: Contract;
@@ -197,7 +198,7 @@ export function update(options: {
     invocation: options.invocation ?? TEST_INVOCATION,
     driver,
     adapter: {} as unknown as ControlAdapterInstance<'sql', 'postgres'>,
-    familyInstance: familyWithSignature(options.marker, {
+    familyInstance: familyWithSignature(options.signature, {
       unreadableOrigin: options.unreadableOrigin ?? false,
     }),
     contract: options.destination ?? destination,

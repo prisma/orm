@@ -167,7 +167,7 @@
     "test": "constructor",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "8886e96936c99856",
+    "fingerprint": "c2359c379e4a57c5",
     "reason": "It uses AccessWideningLevel, ChangeStrategy, ColumnDefault, ContractFieldType, DataLossLevel, DatabaseCapabilitiesNotProvidedFinding, FailedCast.reason, FailedCheck.phase, FailedConversion.reason, MigrationOperationClass, MigrationSubject, MismatchExplanation, RowsWithoutValue.reason, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. Its `MarkerOperations` gain the required `databaseConfigLocation` and `readDatabaseConfig`, through which the runner checks the database's policies under its lock."
   },
   {
@@ -176,7 +176,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "8886e96936c99856",
+    "fingerprint": "c2359c379e4a57c5",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. Also, prisma/orm#31192 renames the runner's execute option `checkedPolicies` to `policiesInForce` and passes it to every contract space."
   },
   {
@@ -185,7 +185,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "8886e96936c99856",
+    "fingerprint": "c2359c379e4a57c5",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. Also, prisma/orm#31192 renames the runner's execute option `checkedPolicies` to `policiesInForce` and passes it to every contract space."
   },
   {
@@ -194,8 +194,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "73d84cf7bf3da496",
-    "reason": "The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. The contract marker is now called the contract signature, matching the table `prisma.signatures` and the command `db sign`: `MIGRATION.MARKER_CAS_FAILURE` is `MIGRATION.SIGNATURE_CAS_FAILURE` and `MIGRATION.MARKER_ORIGIN_MISMATCH` is `MIGRATION.SIGNATURE_ORIGIN_MISMATCH`."
+    "fingerprint": "aa0ff57fb503440b",
+    "reason": "The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./target",
@@ -212,8 +212,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "7cc641beb7ba0188",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. The contract marker is now called the contract signature, matching the table `prisma.signatures` and the command `db sign`: `MIGRATION.MARKER_CAS_FAILURE` is `MIGRATION.SIGNATURE_CAS_FAILURE`."
+    "fingerprint": "e59789ed979bc060",
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./target",
@@ -221,8 +221,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "1e249342ede2d866",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. The contract marker is now called the contract signature, matching the table `prisma.signatures` and the command `db sign`: `MIGRATION.MARKER_CAS_FAILURE` is `MIGRATION.SIGNATURE_CAS_FAILURE`."
+    "fingerprint": "76d2ae187a63cae4",
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./target",
@@ -689,7 +689,7 @@
     "test": "constructor",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "8886e96936c99856",
+    "fingerprint": "c2359c379e4a57c5",
     "reason": "It uses AccessWideningLevel, ChangeStrategy, ColumnDefault, ContractFieldType, DataLossLevel, DatabaseCapabilitiesNotProvidedFinding, FailedCast.reason, FailedCheck.phase, FailedConversion.reason, MigrationOperationClass, MigrationSubject, MismatchExplanation, RowsWithoutValue.reason, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. Its `MarkerOperations` gain the required `databaseConfigLocation` and `readDatabaseConfig`, through which the runner checks the database's policies under its lock."
   },
   {
@@ -698,7 +698,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "8886e96936c99856",
+    "fingerprint": "c2359c379e4a57c5",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. Also, prisma/orm#31192 renames the runner's execute option `checkedPolicies` to `policiesInForce` and passes it to every contract space."
   },
   {
@@ -707,7 +707,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "8886e96936c99856",
+    "fingerprint": "c2359c379e4a57c5",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. Also, prisma/orm#31192 renames the runner's execute option `checkedPolicies` to `policiesInForce` and passes it to every contract space."
   },
   {
@@ -716,8 +716,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "73d84cf7bf3da496",
-    "reason": "The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. The contract marker is now called the contract signature, matching the table `prisma.signatures` and the command `db sign`: `MIGRATION.MARKER_CAS_FAILURE` is `MIGRATION.SIGNATURE_CAS_FAILURE` and `MIGRATION.MARKER_ORIGIN_MISMATCH` is `MIGRATION.SIGNATURE_ORIGIN_MISMATCH`."
+    "fingerprint": "aa0ff57fb503440b",
+    "reason": "The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./target/control",
@@ -734,8 +734,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "7cc641beb7ba0188",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. The contract marker is now called the contract signature, matching the table `prisma.signatures` and the command `db sign`: `MIGRATION.MARKER_CAS_FAILURE` is `MIGRATION.SIGNATURE_CAS_FAILURE`."
+    "fingerprint": "e59789ed979bc060",
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./target/control",
@@ -743,8 +743,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "1e249342ede2d866",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. The contract marker is now called the contract signature, matching the table `prisma.signatures` and the command `db sign`: `MIGRATION.MARKER_CAS_FAILURE` is `MIGRATION.SIGNATURE_CAS_FAILURE`."
+    "fingerprint": "76d2ae187a63cae4",
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./target/control",
@@ -1123,23 +1123,5 @@
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "a1f56017c2bde9c9",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it, in place of `capabilities`."
-  },
-  {
-    "path": "./adapter/control",
-    "export": "MongoControlAdapterImpl",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "6cccc012f713b051",
-    "reason": "The contract marker is now called the contract signature, matching the table `prisma.signatures` and the command `db sign`: `ContractMarkerRecord` is `ContractSignatureRecord`, `initMarker` is `initSignature`, `MarkerDestination` is `SignatureDestination`, `markerLocation` is `signatureLocation`, `readAllMarkers` is `readAllSignatures`, `readMarker` is `readSignature` and `updateMarker` is `updateSignature`."
-  },
-  {
-    "path": "./adapter/control",
-    "export": "MongoControlAdapterImpl",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "6cccc012f713b051",
-    "reason": "The contract marker is now called the contract signature, matching the table `prisma.signatures` and the command `db sign`: `ContractMarkerRecord` is `ContractSignatureRecord`, `initMarker` is `initSignature`, `MarkerDestination` is `SignatureDestination`, `markerLocation` is `signatureLocation`, `readAllMarkers` is `readAllSignatures`, `readMarker` is `readSignature` and `updateMarker` is `updateSignature`."
   }
 ]

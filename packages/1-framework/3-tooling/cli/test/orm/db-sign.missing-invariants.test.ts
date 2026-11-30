@@ -39,7 +39,7 @@ const refused: DbSignSpaceOutcome = {
 
 const signed = signedSpace('app', HASH_A);
 
-describe('db sign refusing a space whose marker lacks a required invariant', () => {
+describe('db sign refusing a space whose signature lacks a required invariant', () => {
   beforeEach(() => {
     mocks.dbSign.mockResolvedValue(
       ok({ changePolicy: ['migrate', 'reconcile'], spaces: [signed, refused] }),
@@ -55,7 +55,8 @@ describe('db sign refusing a space whose marker lacks a required invariant', () 
     expect(envelopeOf(run)).toMatchObject({ ok: true, exitCode: 4 });
     expect(run.presented?.data).toEqual({
       ok: false,
-      summary: 'Space "pgvector" requires invariants its marker does not record; signed "app"',
+      summary:
+        'Space "pgvector" requires invariants its contract signature does not record; signed "app"',
       spaces: [signed, refused],
       advancedRefs: [{ space: 'app', name: 'db', hash: HASH_A }],
     });
@@ -71,8 +72,8 @@ describe('db sign refusing a space whose marker lacks a required invariant', () 
       {
         code: 'MIGRATION.SIGN_INVARIANTS_MISSING',
         severity: 'error',
-        summary: 'Space "pgvector" requires invariants its marker does not record',
-        why: `The head ref of space "pgvector" requires the invariant "${INSTALL_VECTOR}", which the database marker does not record. An invariant records that a migration ran, and \`db sign\` never runs migrations, so it did not sign this space.`,
+        summary: 'Space "pgvector" requires invariants its contract signature does not record',
+        why: `The head ref of space "pgvector" requires the invariant "${INSTALL_VECTOR}", which the database's contract signature does not record. An invariant records that a migration ran, and \`db sign\` never runs migrations, so it did not sign this space.`,
         nextActions: [
           {
             kind: 'run-command',
@@ -116,7 +117,7 @@ describe('db sign refusing a space whose marker lacks a required invariant', () 
         },
         {
           label:
-            'pgvector: not signed, its marker does not record invariants its head ref requires',
+            'pgvector: not signed, its contract signature does not record invariants its head ref requires',
           status: 'error',
           children: [{ label: `missing invariant: ${INSTALL_VECTOR}`, status: 'error' }],
         },
@@ -129,7 +130,7 @@ describe('db sign refusing a space whose marker lacks a required invariant', () 
 
     const run = await harness(ormConfig()).run(['db', 'sign', '--help'], { cwd: dir });
 
-    expect(`${run.stdout}${run.stderr}`).toContain('invariants its marker does not record');
+    expect(`${run.stdout}${run.stderr}`).toContain('invariants its signature does not record');
   });
 });
 
@@ -154,7 +155,7 @@ describe('db sign refusing a space that also fails verification', () => {
     ]);
     expect(run.presented?.data).toMatchObject({
       summary:
-        'Space "pgvector" requires invariants its marker does not record; Database schema does not satisfy contract for space "pgvector"; signed "app"',
+        'Space "pgvector" requires invariants its contract signature does not record; Database schema does not satisfy contract for space "pgvector"; signed "app"',
     });
   });
 
@@ -172,7 +173,7 @@ describe('db sign refusing a space that also fails verification', () => {
         { status: 'ok' },
         {
           label:
-            'pgvector: not signed, its marker does not record invariants its head ref requires, and the schema does not satisfy its contract',
+            'pgvector: not signed, its contract signature does not record invariants its head ref requires, and the schema does not satisfy its contract',
           status: 'error',
           children: [
             { label: `missing invariant: ${INSTALL_VECTOR}`, status: 'error' },
@@ -205,8 +206,8 @@ describe('db sign refusing a space whose database also does not provide what its
     expect(diagnosticsOf(run)[0]).toEqual({
       code: 'MIGRATION.SIGN_INVARIANTS_MISSING',
       severity: 'error',
-      summary: 'Space "pgvector" requires invariants its marker does not record',
-      why: `The head ref of space "pgvector" requires the invariant "${INSTALL_VECTOR}", which the database marker does not record. An invariant records that a migration ran, and \`db sign\` never runs migrations, so it did not sign this space. \`db update\`, \`db init\` and \`db migrate\` refuse this database until the database or the contract is changed as the \`CONTRACT.DATABASE_CAPABILITIES_NOT_PROVIDED\` refusal for this space says.`,
+      summary: 'Space "pgvector" requires invariants its contract signature does not record',
+      why: `The head ref of space "pgvector" requires the invariant "${INSTALL_VECTOR}", which the database's contract signature does not record. An invariant records that a migration ran, and \`db sign\` never runs migrations, so it did not sign this space. \`db update\`, \`db init\` and \`db migrate\` refuse this database until the database or the contract is changed as the \`CONTRACT.DATABASE_CAPABILITIES_NOT_PROVIDED\` refusal for this space says.`,
       nextActions: [],
       meta: { space: 'pgvector', missingInvariants: [INSTALL_VECTOR] },
     });
@@ -223,7 +224,7 @@ describe('db sign refusing a space whose database also does not provide what its
 
     expect(json.presented?.data).toMatchObject({
       summary:
-        'Space "pgvector" requires invariants its marker does not record; the database does not provide what the contract requires for space "pgvector"; signed "app"',
+        'Space "pgvector" requires invariants its contract signature does not record; the database does not provide what the contract requires for space "pgvector"; signed "app"',
     });
     expect(human.presented?.presentation.human[1]).toMatchObject({
       kind: 'tree',
@@ -231,7 +232,7 @@ describe('db sign refusing a space whose database also does not provide what its
         { status: 'ok' },
         {
           label:
-            'pgvector: not signed, its marker does not record invariants its head ref requires, and the database does not provide what its contract requires',
+            'pgvector: not signed, its contract signature does not record invariants its head ref requires, and the database does not provide what its contract requires',
           status: 'error',
           children: [{ label: `missing invariant: ${INSTALL_VECTOR}`, status: 'error' }],
         },
@@ -266,8 +267,8 @@ describe('db sign refusing a space that lacks invariants beside another space wh
       {
         code: 'MIGRATION.SIGN_INVARIANTS_MISSING',
         severity: 'error',
-        summary: 'Space "pgvector" requires invariants its marker does not record',
-        why: `The head ref of space "pgvector" requires the invariant "${INSTALL_VECTOR}", which the database marker does not record. An invariant records that a migration ran, and \`db sign\` never runs migrations, so it did not sign this space. \`db update\`, \`db init\` and \`db migrate\` refuse this database until the database or the contract of space "app" is changed as the \`CONTRACT.DATABASE_CAPABILITIES_NOT_PROVIDED\` refusal for that space says.`,
+        summary: 'Space "pgvector" requires invariants its contract signature does not record',
+        why: `The head ref of space "pgvector" requires the invariant "${INSTALL_VECTOR}", which the database's contract signature does not record. An invariant records that a migration ran, and \`db sign\` never runs migrations, so it did not sign this space. \`db update\`, \`db init\` and \`db migrate\` refuse this database until the database or the contract of space "app" is changed as the \`CONTRACT.DATABASE_CAPABILITIES_NOT_PROVIDED\` refusal for that space says.`,
         nextActions: [],
         meta: { space: 'pgvector', missingInvariants: [INSTALL_VECTOR] },
       },

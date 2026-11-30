@@ -232,7 +232,7 @@ describe('MongoDB migration E2E', { timeout: timeouts.spinUpMongoMemoryServer },
       }
     });
 
-    it('updates the marker with the destination hash', async () => {
+    it('updates the signature with the destination hash', async () => {
       const planner = new MongoMigrationPlanner();
       const schema = contractToMongoSchemaIR(null);
       const result = planner.plan({
@@ -268,12 +268,12 @@ describe('MongoDB migration E2E', { timeout: timeouts.spinUpMongoMemoryServer },
           frameworkComponents: [],
         });
 
-        const marker = await controlAdapter.readSignature(
+        const signature = await controlAdapter.readSignature(
           new MongoControlDriver(db, client),
           'app',
         );
-        expect(marker).not.toBeNull();
-        expect(marker!.storageHash).toBe(indexedContract.storage.storageHash);
+        expect(signature).not.toBeNull();
+        expect(signature!.storageHash).toBe(indexedContract.storage.storageHash);
       } finally {
         await controlDriver.close();
       }
@@ -412,12 +412,12 @@ describe('MongoDB migration E2E', { timeout: timeouts.spinUpMongoMemoryServer },
         const emailIndex = indexes.find((idx) => idx['key']?.['email'] === 1);
         expect(emailIndex).toBeUndefined();
 
-        // Verify marker updated
-        const marker = await controlAdapter.readSignature(
+        // Verify signature updated
+        const signature = await controlAdapter.readSignature(
           new MongoControlDriver(db, client),
           'app',
         );
-        expect(marker!.storageHash).toBe(emptyContract.storage.storageHash);
+        expect(signature!.storageHash).toBe(emptyContract.storage.storageHash);
 
         // Verify second ledger entry with correct target hash
         const ledgerEntries = await db

@@ -47,7 +47,7 @@ async function statusAgainst(args: {
     policies: { change: ['migrate'], dataProtection: { dataLoss: 'data-loss-forbidden' } },
   });
   const db = fakeDatabase({
-    markers: signatureWithPolicies(args.policies),
+    signatures: signatureWithPolicies(args.policies),
     ledger: [{ migrationHash: project.migrationHash }],
     ...(args.readConfigError === undefined ? {} : { readConfigError: args.readConfigError }),
   });
@@ -188,10 +188,10 @@ describe('migration status --to <ref>, the ref declares policies', () => {
   });
 });
 
-describe('migration status on a marker outside the migration graph', () => {
+describe('migration status on a signature outside the migration graph', () => {
   async function offGraphStatus(policies: unknown) {
     const project = await projectWithOneMigration();
-    const db = fakeDatabase({ markers: signatureWithPolicies(policies, HASH_UNKNOWN) });
+    const db = fakeDatabase({ signatures: signatureWithPolicies(policies, HASH_UNKNOWN) });
     return harness(driverConfig(project, db)).run(['migration', 'status', '--json'], {
       cwd: project.dir,
     });
@@ -214,10 +214,10 @@ describe('migration status on a marker outside the migration graph', () => {
     });
   });
 
-  it("follows the change policy the database's config records, whatever the markers record", async () => {
+  it("follows the change policy the database's config records, whatever the signatures record", async () => {
     const project = await projectWithOneMigration();
     const db = fakeDatabase({
-      markers: signatureWithPolicies(undefined, HASH_UNKNOWN),
+      signatures: signatureWithPolicies(undefined, HASH_UNKNOWN),
       config: { policies: { change: ['migrate'] } },
     });
 
@@ -260,7 +260,7 @@ describe('migration status on a marker outside the migration graph', () => {
       { code: 'MIGRATION.SIGNATURE_NOT_IN_HISTORY', severity: 'warn', nextActions: [] },
     ]);
     expect(run.presented?.data).toMatchObject({
-      summary: `Database marker ${HASH_UNKNOWN.slice(0, 12)} is not in the on-disk migration graph`,
+      summary: `The database's contract signature ${HASH_UNKNOWN.slice(0, 12)} is not in the on-disk migration graph`,
       diagnostics: [
         { code: 'CONTRACT.DATABASE_POLICIES_CORRUPT' },
         {

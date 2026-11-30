@@ -20,7 +20,7 @@ export const HASH_UNKNOWN = `dead${'2'.repeat(60)}`;
 export const CONNECTION = 'postgres://user:secret@localhost:5432/appdb';
 
 interface FakeDatabaseScript {
-  readonly markers?: ReadonlyMap<
+  readonly signatures?: ReadonlyMap<
     string,
     {
       readonly storageHash: string;
@@ -30,7 +30,7 @@ interface FakeDatabaseScript {
   >;
   readonly ledger?: ReadonlyArray<{ readonly migrationHash: string }>;
   readonly readSignaturesError?: Error;
-  /** The database's config, when it is not what the application marker records. */
+  /** The database's config, when it is not what the application signature records. */
   readonly config?: DatabaseConfigRecord;
   /** Thrown by the read of the database's config, as a role that may not read it gets. */
   readonly readConfigError?: Error;
@@ -39,7 +39,7 @@ interface FakeDatabaseScript {
 
 /**
  * The database the real control client talks to: the family instance answers
- * marker and ledger reads from the script, and the driver descriptor counts
+ * signature and ledger reads from the script, and the driver descriptor counts
  * connections so tests can assert none was opened. No module mocks — the
  * command builds the real client over these descriptors.
  */
@@ -52,14 +52,14 @@ export function fakeDatabase(script: FakeDatabaseScript = {}) {
       if (script.readSignaturesError !== undefined) {
         throw script.readSignaturesError;
       }
-      return script.markers ?? new Map();
+      return script.signatures ?? new Map();
     },
     readDatabaseConfig: async () => {
       counters.configReads += 1;
       if (script.readConfigError !== undefined) {
         throw script.readConfigError;
       }
-      return script.config ?? configOfAppSignature(script.markers);
+      return script.config ?? configOfAppSignature(script.signatures);
     },
     readLedger: async () => script.ledger ?? [],
   };

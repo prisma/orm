@@ -21,7 +21,7 @@ import {
 // Fixture subdirectory for db-verify tests
 const fixtureSubdir = 'db-verify';
 
-/** Verification found drift or a marker finding; the check itself completed. */
+/** Verification found drift or a signature finding; the check itself completed. */
 const FINDINGS_EXIT_CODE = 4;
 
 /** The contract document with the storage hash its storage gives, as `contract emit` writes it. */
@@ -167,7 +167,7 @@ async function createMatchingSchemaAndSignature(
 withTempDir(({ createTempDir }) => {
   describe('db verify command (e2e)', () => {
     it(
-      'verifies database with matching marker via driver',
+      'verifies database with matching signature via driver',
       async () => {
         await withDevDatabase(
           async ({ connectionString }) => {
@@ -215,7 +215,7 @@ withTempDir(({ createTempDir }) => {
     );
 
     it(
-      'settles with the findings exit code when marker matches but schema verification fails',
+      'settles with the findings exit code when signature matches but schema verification fails',
       async () => {
         await withDevDatabase(async ({ connectionString }) => {
           const testSetup = setupTestDirectoryFromFixtures(
@@ -245,7 +245,7 @@ withTempDir(({ createTempDir }) => {
     );
 
     it(
-      'reports error when marker is missing via driver',
+      'reports error when signature is missing via driver',
       async () => {
         await withDevDatabase(async ({ connectionString }) => {
           const testSetup = setupTestDirectoryFromFixtures(
@@ -258,7 +258,7 @@ withTempDir(({ createTempDir }) => {
           await emitContract(testSetup);
 
           await withClient(connectionString, async (client) => {
-            // Setup marker schema and table but don't write marker
+            // Setup signature schema and table but don't write signature
             await bootstrapPostgresSignTables(client);
           });
 
@@ -268,7 +268,7 @@ withTempDir(({ createTempDir }) => {
           expect(run.presented?.data).toMatchObject({
             ok: false,
             mode: 'full',
-            summary: 'Marker missing',
+            summary: 'Signature missing',
           });
           expect(run.presented?.diagnostics).toEqual(
             expect.arrayContaining([
@@ -332,7 +332,7 @@ withTempDir(({ createTempDir }) => {
     );
 
     it(
-      'runs schema-only verification when marker is missing',
+      'runs schema-only verification when signature is missing',
       async () => {
         await withDevDatabase(async ({ connectionString }) => {
           await withClient(connectionString, async (client) => {
@@ -649,7 +649,7 @@ withTempDir(({ createTempDir }) => {
     );
 
     it(
-      'reports error with JSON when marker is missing and --json flag is provided via driver',
+      'reports error with JSON when signature is missing and --json flag is provided via driver',
       async () => {
         await withDevDatabase(async ({ connectionString }) => {
           const testSetup = setupTestDirectoryFromFixtures(
@@ -662,7 +662,7 @@ withTempDir(({ createTempDir }) => {
           await emitContract(testSetup);
 
           await withClient(connectionString, async (client) => {
-            // Setup marker schema and table but don't write marker
+            // Setup signature schema and table but don't write signature
             await bootstrapPostgresSignTables(client);
           });
 

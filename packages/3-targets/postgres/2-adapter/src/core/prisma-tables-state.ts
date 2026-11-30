@@ -15,7 +15,7 @@ import {
 } from './signature-ledger';
 
 /**
- * Whether Prisma's own tables are in the form an earlier release left them: the marker table is present in the schema the release candidates used. Asked only once a table this release reads was not found in {@link PRISMA_TABLES_SCHEMA}.
+ * Whether Prisma's own tables are in the form an earlier release left them: the release candidates' table `prisma_contract.marker` is present. Asked only once a table this release reads was not found in {@link PRISMA_TABLES_SCHEMA}.
  *
  * Never for a read of the `_prisma` space's own row or ledger: no earlier release wrote either, and the space's first migration reads them to find it has not run yet.
  */

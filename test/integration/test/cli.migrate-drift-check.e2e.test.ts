@@ -144,7 +144,7 @@ async function withJourney(
 withTempDir(({ createTempDir }) => {
   describe('migrate pre-DDL drift check (e2e)', () => {
     it(
-      'refuses cold-clone drift when the live marker is not in the on-disk graph',
+      'refuses cold-clone drift when the live signature is not in the on-disk graph',
       async () => {
         await withDevDatabase(async ({ connectionString }) => {
           await withJourney(createTempDir, connectionString, async (ctx) => {
@@ -180,7 +180,7 @@ withTempDir(({ createTempDir }) => {
     );
 
     it(
-      'explains a marker left by a deleted migration from the ledger, without a reset',
+      'explains a signature left by a deleted migration from the ledger, without a reset',
       async () => {
         await withDevDatabase(async ({ connectionString }) => {
           await withJourney(createTempDir, connectionString, async (ctx) => {
@@ -195,7 +195,7 @@ withTempDir(({ createTempDir }) => {
               docsUrl:
                 'https://docs.prisma.io/docs/orm/v8/reference/error-reference/MIGRATION.SIGNATURE_MISMATCH',
               summary: 'The database is at a contract that is not in the migration graph',
-              why: `The database's marker names ${signatureHash}, which no migration in migrations/app starts or ends at. After ${initialHash}, the last graph contract it reached, it applied ${deleted}, which is no longer on disk.`,
+              why: `The database's contract signature names ${signatureHash}, which no migration in migrations/app starts or ends at. After ${initialHash}, the last graph contract it reached, it applied ${deleted}, which is no longer on disk.`,
               nextActions: [
                 {
                   kind: 'run-command',
@@ -258,7 +258,7 @@ withTempDir(({ createTempDir }) => {
     );
 
     it(
-      'proceeds on re-run when the marker already matches a graph node',
+      'proceeds on re-run when the signature already matches a graph node',
       async () => {
         await withDevDatabase(async ({ connectionString }) => {
           await withJourney(createTempDir, connectionString, async (ctx) => {
@@ -276,7 +276,7 @@ withTempDir(({ createTempDir }) => {
     );
 
     it(
-      'proceeds on greenfield when no app marker is present',
+      'proceeds on greenfield when no app signature is present',
       async () => {
         await withDevDatabase(async ({ connectionString }) => {
           await withJourney(createTempDir, connectionString, async (ctx) => {
@@ -291,7 +291,7 @@ withTempDir(({ createTempDir }) => {
     );
 
     it(
-      'refuses when a marker is present but the on-disk graph is empty',
+      'refuses when a signature is present but the on-disk graph is empty',
       async () => {
         await withDevDatabase(async ({ connectionString }) => {
           await withJourney(createTempDir, connectionString, async (ctx) => {
@@ -311,7 +311,7 @@ withTempDir(({ createTempDir }) => {
     );
 
     it(
-      'runs the drift check before --to resolution when the marker drifted',
+      'runs the drift check before --to resolution when the signature drifted',
       async () => {
         await withDevDatabase(async ({ connectionString }) => {
           await withJourney(createTempDir, connectionString, async (ctx) => {

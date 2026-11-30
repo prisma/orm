@@ -8,7 +8,7 @@ import type {
   ControlFamilyInstance,
   SignatureHashes,
   SpaceDatabasePoliciesConflict,
-  SpaceSignature,
+  SpaceSignOutcome,
   SpaceToSign,
   VerifyDatabaseSchemaResult,
 } from '@internal/framework-components/control';
@@ -50,7 +50,7 @@ export interface ExecuteDbSignOptions<TFamilyId extends string, TTargetId extend
   readonly onProgress?: OnControlProgress;
 }
 
-/** A space `db sign` did not sign because the live schema does not satisfy its contract; its marker is left as it was. */
+/** A space `db sign` did not sign because the live schema does not satisfy its contract; its signature is left as it was. */
 export interface DbSignSpaceFailure {
   readonly space: string;
   readonly status: 'failed';
@@ -58,7 +58,7 @@ export interface DbSignSpaceFailure {
   readonly schema: VerifyDatabaseSchemaResult;
 }
 
-/** A space `db sign` refused because its head ref requires invariants its marker does not record; only `db migrate` can provide them. `schema` is present when the live schema does not satisfy the space's contract either. */
+/** A space `db sign` refused because its head ref requires invariants its contract signature does not record; only `db migrate` can provide them. `schema` is present when the live schema does not satisfy the space's contract either. */
 export interface DbSignSpaceMissingInvariants {
   readonly space: string;
   readonly status: 'missing-invariants';
@@ -68,10 +68,10 @@ export interface DbSignSpaceMissingInvariants {
 }
 
 /**
- * What `db sign` did with one contract space: what the family's signing did to its marker ({@link SpaceSignature}), `failed` when the live schema does not satisfy the space's contract, or `missing-invariants` when its marker lacks invariants its head ref requires.
+ * What `db sign` did with one contract space: what the family's signing did to its signature ({@link SpaceSignOutcome}), `failed` when the live schema does not satisfy the space's contract, or `missing-invariants` when its signature lacks invariants its head ref requires.
  */
 export type DbSignSpaceOutcome =
-  | Exclude<SpaceSignature, SpaceDatabasePoliciesConflict>
+  | Exclude<SpaceSignOutcome, SpaceDatabasePoliciesConflict>
   | DbSignSpaceFailure
   | DbSignSpaceMissingInvariants;
 
@@ -123,17 +123,17 @@ export interface SignContractSpacesOptions<TFamilyId extends string, TTargetId e
   readonly onProgress?: OnControlProgress;
 }
 
-function signatureHashes(marker: ContractSignatureRecord | undefined): SignatureHashes | null {
-  return marker === undefined
+function signatureHashes(signature: ContractSignatureRecord | undefined): SignatureHashes | null {
+  return signature === undefined
     ? null
-    : { storageHash: marker.storageHash, profileHash: marker.profileHash };
+    : { storageHash: signature.storageHash, profileHash: signature.profileHash };
 }
 
 function missingInvariants(
   space: AggregateContractSpace,
-  marker: ContractSignatureRecord | undefined,
+  signature: ContractSignatureRecord | undefined,
 ): readonly string[] {
-  const recorded = new Set(marker?.invariants ?? []);
+  const recorded = new Set(signature?.invariants ?? []);
   return requireHeadRef(space)
     .invariants.filter((id) => !recorded.has(id))
     .sort();
@@ -145,15 +145,15 @@ function contractHashes(space: AggregateContractSpace): SignatureHashes {
 }
 
 /**
- * Reads every space's marker, verifies every contract space of the aggregate against the live schema without strict mode, then writes the marker of every space that verified in one call to the family, each only while it still holds the hashes read here. A space that fails verification is reported with its schema result and keeps its marker; a space whose marker another process wrote in the meantime is reported as a conflict and keeps that marker. The family gets the spaces in the order `migrate` applies them ({@link spacesInApplyOrder}).
+ * Reads every space's signature, verifies every contract space of the aggregate against the live schema without strict mode, then writes the signature of every space that verified in one call to the family, each only while it still holds the hashes read here. A space that fails verification is reported with its schema result and keeps its signature; a space whose signature another process wrote in the meantime is reported as a conflict and keeps that signature. The family gets the spaces in the order `migrate` applies them ({@link spacesInApplyOrder}).
  *
- * A space whose head ref requires invariants its marker does not record is refused and keeps its marker, since only running the migrations that provide them can record them.
+ * A space whose head ref requires invariants its contract signature does not record is refused and keeps its signature, since only running the migrations that provide them can record them.
  */
 export async function signContractSpaces<TFamilyId extends string, TTargetId extends string>(
   options: SignContractSpacesOptions<TFamilyId, TTargetId>,
 ): Promise<ExecuteDbSignResult> {
   const { driver, familyInstance, aggregate, frameworkComponents, onProgress } = options;
-  const markers = await familyInstance.readAllSignatures({ driver });
+  const signatures = await familyInstance.readAllSignatures({ driver });
   const appSpaceId = aggregate.app.spaceId;
   const inForce = databasePoliciesInForce(
     await familyInstance.readDatabaseConfig({ driver }),
@@ -162,7 +162,7 @@ export async function signContractSpaces<TFamilyId extends string, TTargetId ext
   const permitted = checkRunPolicies({
     command: 'db sign',
     app: appSpaceOf(aggregate),
-    markers,
+    signatures,
     inForce,
     ref: undefined,
     permitPolicyChange: false,
@@ -181,7 +181,7 @@ export async function signContractSpaces<TFamilyId extends string, TTargetId ext
   });
   const verified = verifyMigration({
     aggregate,
-    signaturesBySpaceId: markers,
+    signaturesBySpaceId: signatures,
     schemaIntrospection,
     mode: 'lenient',
     verifySchemaForSpace: (schema, space) =>
@@ -215,7 +215,8 @@ export async function signContractSpaces<TFamilyId extends string, TTargetId ext
   const missingBySpace = new Map(
     allSpaces
       .map(
-        (space) => [space.spaceId, missingInvariants(space, markers.get(space.spaceId))] as const,
+        (space) =>
+          [space.spaceId, missingInvariants(space, signatures.get(space.spaceId))] as const,
       )
       .filter(([, missing]) => missing.length > 0),
   );
@@ -224,18 +225,18 @@ export async function signContractSpaces<TFamilyId extends string, TTargetId ext
     .map((space) => ({
       space: space.spaceId,
       contract: space.contract(),
-      expected: signatureHashes(markers.get(space.spaceId)),
+      expected: signatureHashes(signatures.get(space.spaceId)),
     }));
 
   onProgress?.({ action: 'dbSign', kind: 'spanStart', spanId: 'sign', label: 'Signing database' });
-  const signatures = await familyInstance.signSpaces({
+  const outcomes = await familyInstance.signSpaces({
     driver,
     spaces: toSign,
     expectedDatabasePolicies: inForce,
   });
-  const policiesConflict = signatures.find(
-    (signature): signature is SpaceDatabasePoliciesConflict =>
-      signature.status === 'conflict' && signature.reason === 'databasePolicies',
+  const policiesConflict = outcomes.find(
+    (outcome): outcome is SpaceDatabasePoliciesConflict =>
+      outcome.status === 'conflict' && outcome.reason === 'databasePolicies',
   );
   onProgress?.({
     action: 'dbSign',
@@ -260,18 +261,18 @@ export async function signContractSpaces<TFamilyId extends string, TTargetId ext
       }),
     );
   }
-  const signatureOf = new Map(
-    signatures.flatMap((signature) =>
-      signature.status === 'conflict' && signature.reason === 'databasePolicies'
+  const outcomeOf = new Map(
+    outcomes.flatMap((outcome) =>
+      outcome.status === 'conflict' && outcome.reason === 'databasePolicies'
         ? []
-        : [[signature.space, signature] as const],
+        : [[outcome.space, outcome] as const],
     ),
   );
 
   return ok({
     spaces: allSpaces.map((space): DbSignSpaceOutcome => {
-      const signature = signatureOf.get(space.spaceId);
-      if (signature !== undefined) return signature;
+      const outcome = outcomeOf.get(space.spaceId);
+      if (outcome !== undefined) return outcome;
       const missing = missingBySpace.get(space.spaceId);
       const schema = schemaOf(space);
       return missing === undefined

@@ -1,5 +1,5 @@
 /**
- * pgvector's contract space through `db init` against PGlite, which ships the `vector` extension. The pack's contract declares the extension, so the planner creates it from the pack's migration that starts at the empty contract, before the app space's `Doc` table and its `vector(N)` column. Both spaces get markers, neither records an invariant, and a `Doc` row with an embedding round-trips.
+ * pgvector's contract space through `db init` against PGlite, which ships the `vector` extension. The pack's contract declares the extension, so the planner creates it from the pack's migration that starts at the empty contract, before the app space's `Doc` table and its `vector(N)` column. Both spaces get signatures, neither records an invariant, and a `Doc` row with an embedding round-trips.
  *
  * pgvector is consumed only through its published `/control` export.
  */
@@ -211,7 +211,7 @@ describe('pgvector contract space through db init (PGlite)', {
     expect(appDocIdx).toBeGreaterThan(extensionIdx);
   });
 
-  it('creates the extension and the app table; markers record no invariant; a Doc row round-trips', async () => {
+  it('creates the extension and the app table; signatures record no invariant; a Doc row round-trips', async () => {
     project = await setupTestProject();
 
     const result = await executeDbInit({
@@ -234,12 +234,12 @@ describe('pgvector contract space through db init (PGlite)', {
       );
     }
 
-    const markers = await driver!.query<{
+    const signatures = await driver!.query<{
       space: string;
       core_hash: string;
       invariants: string;
     }>('select space, core_hash, invariants from prisma.signatures order by space');
-    const signatureBySpace = new Map(markers.rows.map((row) => [row.space, row]));
+    const signatureBySpace = new Map(signatures.rows.map((row) => [row.space, row]));
 
     expect(signatureBySpace.has('app')).toBe(true);
     expect(signatureBySpace.has(PGVECTOR_SPACE_ID)).toBe(true);

@@ -98,7 +98,7 @@ async function migrationsDirWithUnreadableMiddleSnapshot(): Promise<{
 
 /** A family that refuses a contract holding the key `zzz`, as the strict contract reader does. */
 function strictFamily(
-  markers: ReadonlyMap<string, ContractSignatureRecord> = new Map(),
+  signatures: ReadonlyMap<string, ContractSignatureRecord> = new Map(),
 ): ControlFamilyInstance<'sql', unknown> {
   const used: Pick<
     ControlFamilyInstance<'sql', unknown>,
@@ -117,8 +117,8 @@ function strictFamily(
         json,
       );
     },
-    readAllSignatures: async () => markers,
-    readDatabaseConfig: async () => configOfAppSignature(markers),
+    readAllSignatures: async () => signatures,
+    readDatabaseConfig: async () => configOfAppSignature(signatures),
     accessChangesOf: () => [],
   };
   return blindCast<
@@ -157,7 +157,7 @@ function recordingMigrations() {
 function migrateOptions(
   migrationsDir: string,
   migrations: TargetMigrationsCapability<'sql', 'postgres', ControlFamilyInstance<'sql', unknown>>,
-  markers?: ReadonlyMap<string, ContractSignatureRecord>,
+  signatures?: ReadonlyMap<string, ContractSignatureRecord>,
 ) {
   return {
     driver: blindCast<ControlDriverInstance<'sql', 'postgres'>, 'the fakes never touch it'>({
@@ -166,7 +166,7 @@ function migrateOptions(
       close: async () => {},
     }),
     invocation: { cwd: '/work/app', configPath: undefined, dbGiven: false },
-    familyInstance: strictFamily(markers),
+    familyInstance: strictFamily(signatures),
     contract: APP_CONTRACT,
     migrations,
     frameworkComponents: [],
@@ -244,11 +244,11 @@ describe('executeMigrate reports each migration it applies whose snapshot it can
     return migrationsDir;
   }
 
-  async function reported(markers?: ReadonlyMap<string, ContractSignatureRecord>) {
+  async function reported(signatures?: ReadonlyMap<string, ContractSignatureRecord>) {
     const migrationsDir = await migrationsDirWithMiddleSnapshotNotJson();
     const unrecorded: unknown[] = [];
     const result = await executeMigrate({
-      ...migrateOptions(migrationsDir, recordingMigrations().migrations, markers),
+      ...migrateOptions(migrationsDir, recordingMigrations().migrations, signatures),
       onUnrecordedSnapshot: (each) => unrecorded.push(each),
     });
     return { ok: result.ok, unrecorded, migrationsDir };

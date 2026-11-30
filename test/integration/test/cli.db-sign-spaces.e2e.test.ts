@@ -28,7 +28,7 @@ import {
 } from './utils/db-sign-spaces-helpers';
 
 /**
- * A database signed before an upgrade holds marker hashes the rewritten project no longer knows. One `db sign` run re-signs the app space and the extension space, after which `db verify`, `migrate` and `migration status` succeed. A space whose schema does not verify keeps its old marker and is reported with its drift.
+ * A database signed before an upgrade holds signature hashes the rewritten project no longer knows. One `db sign` run re-signs the app space and the extension space, after which `db verify`, `migrate` and `migration status` succeed. A space whose schema does not verify keeps its old signature and is reported with its drift.
  */
 
 const PGVECTOR_SPACE_ID = 'pgvector';
@@ -82,7 +82,7 @@ withTempDir(({ createTempDir }) => {
     );
 
     it(
-      'keeps the marker of a space that fails verification, signs the other and exits 4',
+      'keeps the signature of a space that fails verification, signs the other and exits 4',
       async () => {
         await withDevDatabase(async ({ connectionString }) => {
           const project = setupTestDirectoryFromFixtures(
@@ -184,7 +184,7 @@ withTempDir(({ createTempDir }) => {
     );
   });
 
-  describe('db sign when another process changes a marker while it runs', () => {
+  describe('db sign when another process changes a signature while it runs', () => {
     function writeRace(project: Project, sql: string): void {
       writeFileSync(
         join(project.testDir, 'race.json'),
@@ -200,7 +200,7 @@ withTempDir(({ createTempDir }) => {
         expect.objectContaining({
           code: 'MIGRATION.SIGNATURE_CAS_FAILURE',
           severity: 'error',
-          summary: 'Marker of space "app" changed while db sign ran',
+          summary: 'Signature of space "app" changed while db sign ran',
           meta: {
             reason: 'storageHash',
             space: 'app',
@@ -213,7 +213,7 @@ withTempDir(({ createTempDir }) => {
     }
 
     it(
-      'leaves the marker it did not verify on PGlite, signs the other space and exits 4',
+      'leaves the signature it did not verify on PGlite, signs the other space and exits 4',
       async () => {
         await withDevDatabase(async ({ connectionString }) => {
           const project = setupTestDirectoryFromFixtures(
@@ -257,7 +257,7 @@ withTempDir(({ createTempDir }) => {
     );
 
     it(
-      'leaves the marker it did not verify on SQLite, signs the other space and exits 4',
+      'leaves the signature it did not verify on SQLite, signs the other space and exits 4',
       async () => {
         const project = setupTestDirectoryFromFixtures(
           createTempDir,

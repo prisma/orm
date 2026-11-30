@@ -170,7 +170,7 @@ export function signatureAt(
 }
 
 function fakeFamily(
-  markers: ReadonlyMap<string, ContractSignatureRecord>,
+  signatures: ReadonlyMap<string, ContractSignatureRecord>,
 ): ControlFamilyInstance<'sql', unknown> {
   const used: Pick<
     ControlFamilyInstance<'sql', unknown>,
@@ -183,11 +183,11 @@ function fakeFamily(
     | 'readDatabaseConfig'
   > = {
     familyId: 'sql',
-    signatureLocation: 'prisma_contract.marker',
+    signatureLocation: 'prisma.signatures',
     deserializeContract: (json) =>
       blindCast<Contract, 'the snapshots in this test are written from Contract values'>(json),
-    readAllSignatures: async () => markers,
-    readDatabaseConfig: async () => configOfAppSignature(markers),
+    readAllSignatures: async () => signatures,
+    readDatabaseConfig: async () => configOfAppSignature(signatures),
     storageNameOf: (operation) => `stored ${operation.id}`,
     accessChangesOf: (operations) =>
       operations.flatMap((operation, operationIndex): MigrationAccessChange[] =>
@@ -227,7 +227,7 @@ function recordingMigrations() {
 
 export async function migrate(args: {
   readonly appOps: readonly MigrationPlanOperation[];
-  readonly markers: ReadonlyMap<string, ContractSignatureRecord>;
+  readonly signatures: ReadonlyMap<string, ContractSignatureRecord>;
   readonly ref?: NamedRef;
   readonly permitPolicyChange?: boolean;
   readonly withAuditSpace?: boolean;
@@ -243,7 +243,7 @@ export async function migrate(args: {
       'the family and runner fakes never touch the driver'
     >({ familyId: 'sql', targetId: 'postgres', close: async () => {} }),
     invocation: { cwd: '/work/app', configPath: undefined, dbGiven: true },
-    familyInstance: fakeFamily(args.markers),
+    familyInstance: fakeFamily(args.signatures),
     contract: APP_CONTRACT,
     migrations,
     frameworkComponents: [],

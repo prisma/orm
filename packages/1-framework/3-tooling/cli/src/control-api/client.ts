@@ -294,7 +294,7 @@ class ControlClientImpl implements ControlClient {
       action: 'verify',
       kind: 'spanStart',
       spanId: 'verify',
-      label: 'Verifying database marker...',
+      label: 'Verifying contract signature...',
     });
 
     try {
@@ -576,7 +576,7 @@ class ControlClientImpl implements ControlClient {
 
   async readSignature(): Promise<ContractSignatureRecord | null> {
     const { driver, familyInstance } = await this.ensureConnected();
-    // The CLI client's readSignature reads the app's marker. Per-extension
+    // The CLI client's readSignature reads the app's signature. Per-extension
     // readers go through the orchestrator's per-space planner / runner
     // boundary, which threads the extension's space id through the
     // family interface explicitly.

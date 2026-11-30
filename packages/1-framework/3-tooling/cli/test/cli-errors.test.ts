@@ -90,7 +90,7 @@ describe('errorPathUnreachable', () => {
     expect(envelope.fix ?? '').toContain('Plan a rename with --rename old:new');
   });
 
-  it('names the empty contract when the space has no marker', () => {
+  it('names the empty contract when the space has no signature', () => {
     const envelope = buildPathNotFoundFailure(
       'app',
       EMPTY_CONTRACT_HASH,
@@ -314,7 +314,7 @@ describe('the db ref choice when the history ends past contracts the database ma
   ] as const)('%s does not limit the db ref to where the history ends', (_, make) => {
     const labels = (make().nextActions ?? []).map(({ label }) => label);
     expect(labels.filter((label) => label.startsWith('Point the db ref'))).toEqual([
-      "Point the db ref at the contract your database is at with `{bin} migration ref set db <contract>`, replacing <contract> with a contract `{bin} migration list` shows (`{bin} migration status` shows the contract the database's marker names)",
+      "Point the db ref at the contract your database is at with `{bin} migration ref set db <contract>`, replacing <contract> with a contract `{bin} migration list` shows (`{bin} migration status` shows the contract the database's signature names)",
     ]);
     expect(labels.find((label) => label.startsWith('Plan from an explicit origin'))).toContain(
       `with \`{bin} migration plan --from ${END}\`. `,

@@ -102,7 +102,7 @@ describe('SqliteMigrationRunner - Error Scenarios', { timeout: timeouts.database
     await expectNoSignatureOrLedgerWrites(driver);
   });
 
-  it('fails with MARKER_ORIGIN_MISMATCH when existing marker does not match plan origin', async () => {
+  it('fails with SIGNATURE_ORIGIN_MISMATCH when existing signature does not match plan origin', async () => {
     testDb = createTestDatabase();
     const { driver } = testDb;
 

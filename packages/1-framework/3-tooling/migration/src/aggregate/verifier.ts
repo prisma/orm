@@ -58,9 +58,9 @@ export interface VerifierInput {
 }
 
 /**
- * Marker-check result per contract space. Mirrors the four cases the
+ * Signature-check result per contract space. Mirrors the four cases the
  * `verifyContractSpaces` primitive surfaces today, plus an `'absent'`
- * case for greenfield spaces (no marker row written yet — `db init`
+ * case for greenfield spaces (no signature row written yet — `db init`
  * not run).
  */
 export type SignatureCheckResult =
@@ -116,7 +116,7 @@ export type VerifierOutput = Result<VerifierSuccess, VerifierError>;
  * Verify a {@link ContractSpaceAggregate} against the live database
  * state. Bundles two checks:
  *
- * - `signatureCheck` per contract space: compare the live marker row against the
+ * - `signatureCheck` per contract space: compare the live signature row against the
  *   space's `headRef.hash` + `headRef.invariants`. Absence is a
  *   distinct kind, not an error (callers — `db verify` strict vs
  *   `db init` precondition — choose how to interpret it).
@@ -129,7 +129,7 @@ export type VerifierOutput = Result<VerifierSuccess, VerifierError>;
  *   space declares (via the passive aggregate's ownership query); reported
  *   once for the database. No schema is pruned before verifying.
  *
- * `signatureCheck.orphanSignatures` lists every marker row whose `space` is
+ * `signatureCheck.orphanSignatures` lists every signature row whose `space` is
  * not a contract space of the aggregate. `db verify` callers reject orphans;
  * future tooling may not.
  *
@@ -160,24 +160,24 @@ function runVerifyMigration(input: VerifierInput): VerifierOutput {
   const allSpaces: ReadonlyArray<AggregateContractSpace> = [aggregate.app, ...aggregate.extensions];
   const aggregateSpaceIds = new Set(allSpaces.map((m) => m.spaceId));
 
-  // Marker check per contract space.
+  // Signature check per contract space.
   const signaturePerSpace = new Map<string, SignatureCheckResult>();
   for (const space of allSpaces) {
-    const marker = signaturesBySpaceId.get(space.spaceId) ?? null;
-    if (marker === null) {
+    const signature = signaturesBySpaceId.get(space.spaceId) ?? null;
+    if (signature === null) {
       signaturePerSpace.set(space.spaceId, { kind: 'absent' });
       continue;
     }
     const headRef = requireHeadRef(space);
-    if (marker.storageHash !== headRef.hash) {
+    if (signature.storageHash !== headRef.hash) {
       signaturePerSpace.set(space.spaceId, {
         kind: 'hashMismatch',
-        signatureHash: marker.storageHash,
+        signatureHash: signature.storageHash,
         expected: headRef.hash,
       });
       continue;
     }
-    const signatureInvariants = new Set(marker.invariants);
+    const signatureInvariants = new Set(signature.invariants);
     const missing = headRef.invariants.filter((id) => !signatureInvariants.has(id));
     if (missing.length > 0) {
       signaturePerSpace.set(space.spaceId, {
@@ -189,7 +189,7 @@ function runVerifyMigration(input: VerifierInput): VerifierOutput {
     signaturePerSpace.set(space.spaceId, { kind: 'ok' });
   }
 
-  // Orphan markers: entries in signaturesBySpaceId whose spaceId is not a
+  // Orphan signatures: entries in signaturesBySpaceId whose spaceId is not a
   // contract space of the aggregate, nor the Prisma space.
   const orphanSignatures: { spaceId: string; row: ContractSignatureRecordLike }[] = [];
   for (const [spaceId, row] of signaturesBySpaceId) {

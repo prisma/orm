@@ -1,17 +1,17 @@
 /**
- * Marker Drift Scenarios (Journeys K + L + P + P2)
+ * Signature Drift Scenarios (Journeys K + L + P + P2)
  *
- * K — Missing marker: contract emitted but db init never run. db verify and
+ * K — Missing signature: contract emitted but db init never run. db verify and
  *     db verify --schema-only both fail. Recovery via db init.
  *
- * L — Stale marker: database initialized, then contract changed without
+ * L — Stale signature: database initialized, then contract changed without
  *     updating the DB. db verify fails (hash mismatch). Recovery via db update.
  *
  * P — Mixed-mode evolution: iterate through multiple contract versions using
- *     db update (no migration files). Verifies that the marker stays consistent
+ *     db update (no migration files). Verifies that the signature stays consistent
  *     across successive updates.
  *
- * P2 — Corrupt marker: marker row overwritten with garbage via raw SQL.
+ * P2 — Corrupt signature: signature row overwritten with garbage via raw SQL.
  *      db verify fails, but db verify --schema-only passes (schema intact).
  *      Recovery via db sign.
  */
@@ -36,9 +36,9 @@ import {
 
 withTempDir(({ createTempDir }) => {
   // -------------------------------------------------------------------------
-  // Journey K: Missing Marker (Never Initialized)
+  // Journey K: Missing Signature (Never Initialized)
   // -------------------------------------------------------------------------
-  describe('Journey K: Missing Marker', () => {
+  describe('Journey K: Missing Signature', () => {
     const db = useDevDatabase();
 
     it(
@@ -53,7 +53,7 @@ withTempDir(({ createTempDir }) => {
         const emit = await runContractEmit(ctx);
         expect(emit.exitCode, 'K.pre: emit').toBe(0);
 
-        // K.01: db verify (fails — marker missing)
+        // K.01: db verify (fails — signature missing)
         const verifyFail = await runDbVerify(ctx);
         expect(verifyFail.exitCode, 'K.01: db verify reports a finding').toBe(4);
         expect(engineDiagnosticCodes(verifyFail)).toEqual(['CONTRACT.SIGNATURE_MISSING']);
@@ -84,9 +84,9 @@ withTempDir(({ createTempDir }) => {
   });
 
   // -------------------------------------------------------------------------
-  // Journey L: Stale Marker (Contract Changed, DB Not Updated)
+  // Journey L: Stale Signature (Contract Changed, DB Not Updated)
   // -------------------------------------------------------------------------
-  describe('Journey L: Stale Marker', () => {
+  describe('Journey L: Stale Signature', () => {
     const db = useDevDatabase();
 
     it(
@@ -165,7 +165,7 @@ withTempDir(({ createTempDir }) => {
         const verifyV2 = await runDbVerify(ctx);
         expect(verifyV2.exitCode, 'P.01: db verify v2').toBe(0);
 
-        // Now switch to v3 and use db update (since marker is from db update, not migration chain)
+        // Now switch to v3 and use db update (since signature is from db update, not migration chain)
         swapContract(ctx, 'contract-v3');
         const emitV3 = await runContractEmit(ctx);
         expect(emitV3.exitCode, 'P.02.pre: emit v3').toBe(0);
@@ -183,13 +183,13 @@ withTempDir(({ createTempDir }) => {
   });
 
   // -------------------------------------------------------------------------
-  // Journey P2: Corrupt Marker
+  // Journey P2: Corrupt Signature
   // -------------------------------------------------------------------------
-  describe('Journey P2: Corrupt Marker', () => {
+  describe('Journey P2: Corrupt Signature', () => {
     const db = useDevDatabase();
 
     it(
-      'init → corrupt marker → verify fails → verify --schema-only passes → sign recovers → verify passes',
+      'init → corrupt signature → verify fails → verify --schema-only passes → sign recovers → verify passes',
       async () => {
         const ctx: JourneyContext = setupJourney({
           connectionString: db.connectionString,
@@ -202,14 +202,14 @@ withTempDir(({ createTempDir }) => {
         const init = await runDbInit(ctx);
         expect(init.exitCode, 'P2.pre: init').toBe(0);
 
-        // Corrupt the marker
+        // Corrupt the signature
         await withClient(db.connectionString, async (client) => {
           await client.query(
             `UPDATE prisma.signatures SET core_hash = 'corrupted-garbage' WHERE space = 'app'`,
           );
         });
 
-        // P2.01: db verify (fails — corrupt marker)
+        // P2.01: db verify (fails — corrupt signature)
         const verifyFail = await runDbVerify(ctx);
         expect(verifyFail.exitCode, 'P2.01: db verify reports a finding').toBe(4);
         expect(engineDiagnosticCodes(verifyFail)).toEqual(['CONTRACT.SIGNATURE_MISMATCH']);
@@ -218,7 +218,7 @@ withTempDir(({ createTempDir }) => {
         const schemaVerify = await runDbVerify(ctx, ['--schema-only']);
         expect(schemaVerify.exitCode, 'P2.02: db verify --schema-only passes').toBe(0);
 
-        // P2.03: db sign (recovery — overwrites corrupt marker)
+        // P2.03: db sign (recovery — overwrites corrupt signature)
         const sign = await runDbSign(ctx);
         expect(sign.exitCode, 'P2.03: db sign recovery').toBe(0);
 

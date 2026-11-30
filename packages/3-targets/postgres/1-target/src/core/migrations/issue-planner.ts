@@ -752,7 +752,7 @@ function mapTableNodeIssue(
   // when it flipped on, DISABLE when it flipped off, and fail loud when
   // `rlsEnabled` matches on both sides — that means a second table attribute
   // drifted into `isEqualTo` and this mapper does not yet handle it. The
-  // expected side is authoritative (marker-driven, never the policy set).
+  // expected side is authoritative (signature-driven, never the policy set).
   const expected = blindCast<
     PostgresTableSchemaNode,
     'a not-equal table issue always carries the expected PostgresTableSchemaNode'

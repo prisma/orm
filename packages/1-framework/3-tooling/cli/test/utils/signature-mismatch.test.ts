@@ -39,7 +39,7 @@ function movedByDbUpdate(from: string | null, to: string): LedgerEntryRecord {
 }
 
 const SUMMARY = 'The database is at a contract that is not in the migration graph';
-const OPENING = `The database's marker names ${HASH_DELETED}, which no migration in migrations/app starts or ends at.`;
+const OPENING = `The database's contract signature names ${HASH_DELETED}, which no migration in migrations/app starts or ends at.`;
 const AFTER_LAST = `After ${HASH_A}, the last graph contract it reached,`;
 const MOVED_BY_DB_UPDATE = '`db update` or `db init` moved it outside the migration graph.';
 const CAUSE_UNKNOWN =
@@ -226,12 +226,12 @@ describe('errorSignatureMismatch', () => {
     );
   });
 
-  it('says the marker moved without a migration when nothing followed the last graph contract', () => {
+  it('says the signature moved without a migration when nothing followed the last graph contract', () => {
     const ledger = [applied('20261001T0000_initial', null, HASH_A)];
 
     expect(mismatch(ledger)).toEqual(
       expectedEnvelope({
-        why: `${AFTER_LAST} its marker was moved without a migration, for example by \`db sign\`.`,
+        why: `${AFTER_LAST} its contract signature was moved without a migration, for example by \`db sign\`.`,
         from: HASH_A,
         meta: { ...META, lastGraphHash: HASH_A, missingMigrations: [] },
       }),
@@ -399,7 +399,7 @@ describe('errorSignatureMismatch', () => {
       code: 'MIGRATION.SIGNATURE_MISMATCH',
       severity: 'error',
       summary: SUMMARY,
-      why: `The database's marker names ${HASH_DELETED}, which no migration in migrations/pgvector starts or ends at. The migrations of extension space "pgvector" come with the extension; it was changed to a version whose migrations do not include that contract.`,
+      why: `The database's contract signature names ${HASH_DELETED}, which no migration in migrations/pgvector starts or ends at. The migrations of extension space "pgvector" come with the extension; it was changed to a version whose migrations do not include that contract.`,
       fix: [install, `List the space's migrations with \`${list}\`.`].join('\n'),
       nextActions: [
         { kind: 'user-choice', label: install },

@@ -30,7 +30,7 @@ import {
  * Setup mirrors the spec's intent (sub-spec § "Commit 6"):
  * - app contract claims `user`
  * - extension `test-contract-space` claims `test_box`
- * - both tables exist in the live DB and both markers match the
+ * - both tables exist in the live DB and both signatures match the
  *   pinned contracts
  *
  * Expected: `db verify` exits 0 with `ok: true` and zero schema issues.
@@ -101,7 +101,7 @@ withTempDir(({ createTempDir }) => {
           const appContractPath = join(testDir, 'src/prisma/contract.json');
           const appContract = loadContractFromDisk<Contract<SqlStorage>>(appContractPath);
 
-          // Live DB: create both tables and both markers.
+          // Live DB: create both tables and both signatures.
           await withClient(connectionString, async (client) => {
             await client.query(`
               CREATE TABLE IF NOT EXISTS "user" (

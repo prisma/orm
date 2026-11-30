@@ -239,7 +239,7 @@ withTempDir(({ createTempDir }) => {
     );
 
     it(
-      '--no-advance-ref writes the marker but no ref and no snapshot',
+      '--no-advance-ref writes the signature but no ref and no snapshot',
       async () => {
         await withDevDatabase(async ({ connectionString }) => {
           const ctx = await setupInferredProject(connectionString, createTempDir);

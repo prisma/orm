@@ -17,7 +17,7 @@ import type {
   SchemaViewCapable,
   SignatureHashes,
   SpaceDatabasePoliciesConflict,
-  SpaceSignature,
+  SpaceSignOutcome,
   SpaceToSign,
   VerifyDatabaseResult,
   VerifyDatabaseSchemaResult,
@@ -114,7 +114,7 @@ function buildVerifyResult(opts: {
   summary: string;
   contractStorageHash: string;
   contractProfileHash?: string;
-  marker?: ContractSignatureRecord;
+  signature?: ContractSignatureRecord;
   expectedTargetId: string;
   actualTargetId?: string;
   contractPath: string;
@@ -131,8 +131,8 @@ function buildVerifyResult(opts: {
     },
     ...ifDefined(
       'signature',
-      opts.marker
-        ? { storageHash: opts.marker.storageHash, profileHash: opts.marker.profileHash }
+      opts.signature
+        ? { storageHash: opts.signature.storageHash, profileHash: opts.signature.profileHash }
         : undefined,
     ),
     target: {
@@ -153,7 +153,7 @@ export function createMongoFamilyInstance(controlStack: ControlStack): MongoCont
   // `headRef.hash` that matches the canonical hash recomputed from its
   // `contractJson`. A stale value would silently corrupt every downstream
   // boundary that trusts `headRef.hash` as the canonical identity (drift
-  // detection, on-disk artefact emission, runner marker writes). Failing
+  // detection, on-disk artefact emission, runner signature writes). Failing
   // fast at descriptor-load time turns "extension author shipped an
   // inconsistent descriptor" into an explicit, actionable error
   // (`MIGRATION.DESCRIPTOR_HEAD_HASH_MISMATCH`) rather than a confusing
@@ -226,7 +226,7 @@ export function createMongoFamilyInstance(controlStack: ControlStack): MongoCont
   function databasePoliciesConflict(
     checked: DatabasePolicies,
     comparison: SpaceDatabasePoliciesConflict['comparison'],
-  ): SpaceSignature {
+  ): SpaceSignOutcome {
     return {
       space: APP_SPACE_ID,
       status: 'conflict',
@@ -236,18 +236,20 @@ export function createMongoFamilyInstance(controlStack: ControlStack): MongoCont
     };
   }
 
-  async function signSpaceSignature(
+  async function signSpace(
     driver: ControlDriverInstance<'mongo', 'mongo'>,
     { space, contract, expected }: SpaceToSign,
     checkedPolicies: DatabasePolicies | undefined,
-  ): Promise<SpaceSignature> {
+  ): Promise<SpaceSignOutcome> {
     const { storageHash, profileHash } = contractHashesOf(contract);
     const signed = { space, contract: { storageHash, profileHash } };
     const controlAdapter = getControlAdapter();
 
-    const marker = await controlAdapter.readSignature(driver, space);
+    const signature = await controlAdapter.readSignature(driver, space);
     const existing: SignatureHashes | null =
-      marker === null ? null : { storageHash: marker.storageHash, profileHash: marker.profileHash };
+      signature === null
+        ? null
+        : { storageHash: signature.storageHash, profileHash: signature.profileHash };
     if (!sameSignatureHashes(existing, expected)) {
       return { ...signed, status: 'conflict', reason: 'storageHash', expected, found: existing };
     }
@@ -288,7 +290,7 @@ export function createMongoFamilyInstance(controlStack: ControlStack): MongoCont
   async function databasePoliciesHeld(
     driver: ControlDriverInstance<'mongo', 'mongo'>,
     checked: DatabasePolicies,
-  ): Promise<SpaceSignature | undefined> {
+  ): Promise<SpaceSignOutcome | undefined> {
     const comparison = compareDatabasePolicies(
       await getControlAdapter().readDatabaseConfig(driver),
       checked,
@@ -348,36 +350,39 @@ export function createMongoFamilyInstance(controlStack: ControlStack): MongoCont
         });
       }
 
-      const marker = await getControlAdapter().readSignature(asMongoDriver(driver), APP_SPACE_ID);
+      const signature = await getControlAdapter().readSignature(
+        asMongoDriver(driver),
+        APP_SPACE_ID,
+      );
 
-      if (!marker) {
+      if (!signature) {
         return buildVerifyResult({
           ...baseOpts,
           ok: false,
           code: VERIFY_CODE_SIGNATURE_MISSING,
-          summary: 'Marker missing',
+          summary: 'Signature missing',
           totalTime: Date.now() - startTime,
         });
       }
 
-      if (marker.storageHash !== contractStorageHash) {
+      if (signature.storageHash !== contractStorageHash) {
         return buildVerifyResult({
           ...baseOpts,
           ok: false,
           code: VERIFY_CODE_HASH_MISMATCH,
           summary: 'Hash mismatch',
-          marker,
+          signature,
           totalTime: Date.now() - startTime,
         });
       }
 
-      if (contractProfileHash && marker.profileHash !== contractProfileHash) {
+      if (contractProfileHash && signature.profileHash !== contractProfileHash) {
         return buildVerifyResult({
           ...baseOpts,
           ok: false,
           code: VERIFY_CODE_HASH_MISMATCH,
           summary: 'Hash mismatch',
-          marker,
+          signature,
           totalTime: Date.now() - startTime,
         });
       }
@@ -386,7 +391,7 @@ export function createMongoFamilyInstance(controlStack: ControlStack): MongoCont
         ...baseOpts,
         ok: true,
         summary: 'Database matches contract',
-        marker,
+        signature,
         totalTime: Date.now() - startTime,
       });
     },
@@ -406,18 +411,18 @@ export function createMongoFamilyInstance(controlStack: ControlStack): MongoCont
       });
     },
 
-    async signSpaces(options): Promise<readonly SpaceSignature[]> {
+    async signSpaces(options): Promise<readonly SpaceSignOutcome[]> {
       const mongoDriver = asMongoDriver(options.driver);
       const checked = options.expectedDatabasePolicies;
       if (checked !== undefined) {
         const conflict = await databasePoliciesHeld(mongoDriver, checked);
         if (conflict !== undefined) return [conflict];
       }
-      const signatures: SpaceSignature[] = [];
+      const outcomes: SpaceSignOutcome[] = [];
       for (const space of options.spaces) {
-        signatures.push(await signSpaceSignature(mongoDriver, space, checked));
+        outcomes.push(await signSpace(mongoDriver, space, checked));
       }
-      return signatures;
+      return outcomes;
     },
 
     async readSignature(options): Promise<ContractSignatureRecord | null> {

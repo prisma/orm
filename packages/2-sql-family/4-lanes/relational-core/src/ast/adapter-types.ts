@@ -5,7 +5,7 @@ import type { LoweredStatement } from './types';
 export type AdapterTarget = string;
 
 /**
- * Outcome of an adapter's marker read. `no-table` means the marker storage itself is absent
+ * Outcome of an adapter's signature read. `no-table` means the signature storage itself is absent
  * (e.g. attaching to a database that was never `db init`'d); `absent` means the storage exists
  * but holds no row for the requested space; `present` carries the parsed record; `earlier-release`
  * means the storage is absent but an earlier release's form of it is there, which a command that
@@ -23,7 +23,7 @@ export interface AdapterProfile<TTarget extends AdapterTarget = AdapterTarget> {
   readonly target: TTarget;
   readonly capabilities: Record<string, unknown>;
   /**
-   * Reads the contract marker via the supplied queryable. The adapter owns the full flow — probing for the marker storage, issuing the read, and decoding the row — so callers receive a tagged result rather than a raw driver error when the marker storage is absent.
+   * Reads the contract signature via the supplied queryable. The adapter owns the full flow — probing for the signature storage, issuing the read, and decoding the row — so callers receive a tagged result rather than a raw driver error when the signature storage is absent.
    */
   readSignature(queryable: SqlQueryable): Promise<SignatureReadResult>;
 }

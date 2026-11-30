@@ -223,7 +223,7 @@ withTempDir(({ createTempDir }) => {
 
     // Scenario 3: Apply the update
     it(
-      'applies contract changes and writes marker',
+      'applies contract changes and writes signature',
       async () => {
         await withDevDatabase(async ({ connectionString }) => {
           const { testSetup, configPath } = await setupDbUpdateFixture(
@@ -239,8 +239,8 @@ withTempDir(({ createTempDir }) => {
           const applyOutput = stripAnsi(apply.stderr);
 
           expect(applyOutput).toContain('Applied');
-          // The per-space tree ends on the marker the space was signed with.
-          expect(applyOutput).toMatch(/marker /);
+          // The per-space tree ends on the signature the space was signed with.
+          expect(applyOutput).toMatch(/signature /);
 
           // Verify slug column exists in database
           await withClient(connectionString, async (client) => {

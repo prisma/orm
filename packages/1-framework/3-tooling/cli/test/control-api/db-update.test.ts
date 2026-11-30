@@ -135,7 +135,7 @@ const dummyContract = {
 } as unknown as Contract;
 
 describe('executeDbUpdate', () => {
-  it('succeeds on a fresh database without marker', async () => {
+  it('succeeds on a fresh database without signature', async () => {
     const result = await executeDbUpdate({
       invocation: TEST_INVOCATION,
       driver: createMockDriver(),
@@ -262,7 +262,7 @@ describe('executeDbUpdate', () => {
     const runnerFailure = migrationRunnerFailure(
       'MIGRATION.SIGNATURE_ORIGIN_MISMATCH',
       'Origin mismatch',
-      { why: 'Marker drifted', meta: { drift: true, failingSpace: 'app' } },
+      { why: 'Signature drifted', meta: { drift: true, failingSpace: 'app' } },
     );
     const result = await executeDbUpdate({
       invocation: TEST_INVOCATION,
@@ -295,7 +295,7 @@ describe('executeDbUpdate', () => {
       }).toEqual({
         code: 'MIGRATION.SIGNATURE_ORIGIN_MISMATCH',
         message: 'Origin mismatch',
-        why: 'Marker drifted',
+        why: 'Signature drifted',
         fix: 'Resolve the cause the failure names, then re-run `{bin} db update`.',
         meta: { drift: true, failingSpace: 'app' },
       });
@@ -439,7 +439,7 @@ describe('executeDbUpdate', () => {
     });
   });
 
-  it('returns success with execution stats and marker in apply mode', async () => {
+  it('returns success with execution stats and signature in apply mode', async () => {
     const result = await executeDbUpdate({
       invocation: TEST_INVOCATION,
       driver: createMockDriver(),

@@ -83,7 +83,7 @@ function makeContract(
   for (const [name, def] of Object.entries(collections)) {
     storageCollections[name] = { indexes: def.indexes ?? [] };
   }
-  // These tests exercise the runner's marker/ledger/policy paths against a
+  // These tests exercise the runner's signature/ledger/policy paths against a
   // real Mongo, not contract canonicalization. Only `storage` is read by the
   // planner here, so the partial structure is shaped to satisfy the runtime
   // path while the cast keeps callers from having to construct a full
@@ -333,7 +333,7 @@ describe('MongoMigrationRunner', () => {
     expect(betaIndexes.some((idx) => idx['key']?.['b'] === 1)).toBe(true);
   });
 
-  it('returns MARKER_ORIGIN_MISMATCH when marker hash differs', async () => {
+  it('returns SIGNATURE_ORIGIN_MISMATCH when signature hash differs', async () => {
     await controlAdapter.initSignature(new MongoControlDriver(db, client), 'app', {
       storageHash: 'different',
       profileHash: 'p1',
@@ -361,10 +361,10 @@ describe('MongoMigrationRunner', () => {
     }
   });
 
-  it('proceeds when marker exists but plan has no origin (db update path)', async () => {
+  it('proceeds when signature exists but plan has no origin (db update path)', async () => {
     // `plan.origin == null` skips origin validation: the caller (`db update`)
     // does its own correctness check via live-schema introspection, so
-    // marker continuity is not required.
+    // signature continuity is not required.
     await controlAdapter.initSignature(new MongoControlDriver(db, client), 'app', {
       storageHash: 'existing',
       profileHash: 'p1',
@@ -389,7 +389,7 @@ describe('MongoMigrationRunner', () => {
     expect(result.ok).toBe(true);
   });
 
-  it('returns MARKER_ORIGIN_MISMATCH when no marker but plan has origin', async () => {
+  it('returns SIGNATURE_ORIGIN_MISMATCH when no signature but plan has origin', async () => {
     const contract = makeContract({
       users: { indexes: [{ name: 'email_1', keys: [{ field: 'email', direction: 1 }] }] },
     });
@@ -412,7 +412,7 @@ describe('MongoMigrationRunner', () => {
     }
   });
 
-  it('returns MARKER_CAS_FAILURE when concurrent marker change causes CAS miss', async () => {
+  it('returns SIGNATURE_CAS_FAILURE when concurrent signature change causes CAS miss', async () => {
     await controlAdapter.initSignature(new MongoControlDriver(db, client), 'app', {
       storageHash: 'origin',
       profileHash: 'profile',
@@ -482,7 +482,7 @@ describe('MongoMigrationRunner', () => {
     }
   });
 
-  it('updates marker and writes ledger entry after successful execution', async () => {
+  it('updates signature and writes ledger entry after successful execution', async () => {
     const contract = makeContract({
       users: { indexes: [{ name: 'email_1', keys: [{ field: 'email', direction: 1 }] }] },
     });
@@ -499,9 +499,9 @@ describe('MongoMigrationRunner', () => {
       frameworkComponents: [],
     });
 
-    const marker = await controlAdapter.readSignature(new MongoControlDriver(db, client), 'app');
-    expect(marker).not.toBeNull();
-    expect(marker?.storageHash).toBe('dest');
+    const signature = await controlAdapter.readSignature(new MongoControlDriver(db, client), 'app');
+    expect(signature).not.toBeNull();
+    expect(signature?.storageHash).toBe('dest');
 
     const ledgerEntries = await db
       .collection('_prisma_migrations')
@@ -935,7 +935,7 @@ describe('MongoMigrationRunner - E2E round-trip', () => {
       strictVerification: false,
       frameworkComponents: [],
     });
-    // Marker has been wiped, but the postcheck (no docs missing `active`) is
+    // Signature has been wiped, but the postcheck (no docs missing `active`) is
     // already satisfied, so the runner skips the data transform without
     // counting it as executed.
     expect(result2.ok).toBe(true);

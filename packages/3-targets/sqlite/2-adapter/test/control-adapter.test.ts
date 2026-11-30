@@ -265,7 +265,7 @@ describe('SqliteControlAdapter.introspect', () => {
 });
 
 describe('SqliteControlAdapter.signatureLocation', () => {
-  it('names its marker table', () => {
+  it('names its signature table', () => {
     const adapter = createTestSqliteControlAdapter(createSqliteBuiltinCodecLookup());
     expect(adapter.signatureLocation).toBe('_prisma_marker');
   });
@@ -293,11 +293,13 @@ describe("SqliteControlAdapter's database config", () => {
 
   const adapter = createTestSqliteControlAdapter(createSqliteBuiltinCodecLookup());
 
-  it("names the application space's marker as where the policies are recorded", () => {
-    expect(adapter.databaseConfigLocation).toBe("the application space's marker in _prisma_marker");
+  it("names the application space's signature as where the policies are recorded", () => {
+    expect(adapter.databaseConfigLocation).toBe(
+      "the application space's signature in _prisma_marker",
+    );
   });
 
-  it("reads the policies from the application space's marker", async () => {
+  it("reads the policies from the application space's signature", async () => {
     const driver = createMemoryDriver();
     driver.db.exec(SIGNATURE_TABLE_SQL);
     driver.db.exec(signatureRow('app', '{"policies":{"change":["migrate"]}}'));
@@ -309,7 +311,7 @@ describe("SqliteControlAdapter's database config", () => {
     await driver.close();
   });
 
-  it('records no policies when there is no application marker', async () => {
+  it('records no policies when there is no application signature', async () => {
     const driver = createMemoryDriver();
     driver.db.exec(SIGNATURE_TABLE_SQL);
 
@@ -317,7 +319,7 @@ describe("SqliteControlAdapter's database config", () => {
     await driver.close();
   });
 
-  it("records the policies in the application space's marker, keeping its other meta and its signature", async () => {
+  it("records the policies in the application space's signature, keeping its other meta and its signature", async () => {
     const driver = createMemoryDriver();
     driver.db.exec(SIGNATURE_TABLE_SQL);
     driver.db.exec(signatureRow('app', '{"policies":{"change":["reconcile"]},"note":"kept"}'));
@@ -338,7 +340,7 @@ describe("SqliteControlAdapter's database config", () => {
     await driver.close();
   });
 
-  it('refuses to record the policies, writing nothing, when there is no application marker', async () => {
+  it('refuses to record the policies, writing nothing, when there is no application signature', async () => {
     const driver = createMemoryDriver();
     driver.db.exec(SIGNATURE_TABLE_SQL);
     driver.db.exec(signatureRow('ext', '{}'));
@@ -350,7 +352,7 @@ describe("SqliteControlAdapter's database config", () => {
     await driver.close();
   });
 
-  it('records no policies when there is no marker table', async () => {
+  it('records no policies when there is no signature table', async () => {
     const driver = createMemoryDriver();
 
     await expect(adapter.readDatabaseConfig(driver)).resolves.toEqual({ policies: undefined });
@@ -359,7 +361,7 @@ describe("SqliteControlAdapter's database config", () => {
 });
 
 describe('SqliteControlAdapter.readSignature', () => {
-  it('throws CONTRACT.SIGNATURE_ROW_CORRUPT when marker row fails validation', async () => {
+  it('throws CONTRACT.SIGNATURE_ROW_CORRUPT when signature row fails validation', async () => {
     const driver = createMemoryDriver();
     driver.db.exec(`
       CREATE TABLE _prisma_marker (

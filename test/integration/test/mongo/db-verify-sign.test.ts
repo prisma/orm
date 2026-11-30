@@ -111,7 +111,7 @@ describe('db verify + db sign for Mongo (end-to-end)', {
   }
 
   describe('verify (signature-only)', () => {
-    it('returns CONTRACT.SIGNATURE_MISSING when no marker exists', async () => {
+    it('returns CONTRACT.SIGNATURE_MISSING when no signature exists', async () => {
       const instance = createInstance();
       const result = await instance.verify({
         driver: makeDriver(),
@@ -125,7 +125,7 @@ describe('db verify + db sign for Mongo (end-to-end)', {
       expect(result.summary).toContain('missing');
     });
 
-    it('returns ok when marker matches', async () => {
+    it('returns ok when signature matches', async () => {
       await controlAdapter.initSignature(new MongoControlDriver(db, client), 'app', {
         storageHash: baseContract.storage.storageHash,
         profileHash: baseContract.profileHash,
@@ -319,7 +319,7 @@ describe('db verify + db sign for Mongo (end-to-end)', {
       },
     };
 
-    it('creates marker on fresh database', async () => {
+    it('creates signature on fresh database', async () => {
       expect(await signApp(baseContract, null)).toEqual([
         {
           space: 'app',
@@ -340,7 +340,7 @@ describe('db verify + db sign for Mongo (end-to-end)', {
       expect(signature).toMatchObject({ status: 'unchanged' });
     });
 
-    it('updates marker when contract changes', async () => {
+    it('updates signature when contract changes', async () => {
       await signApp(baseContract, null);
 
       const [signature] = await signApp(updatedContract, baseSignature);
@@ -349,7 +349,7 @@ describe('db verify + db sign for Mongo (end-to-end)', {
     });
 
     it('preserves existing invariants when re-signing with a new contract', async () => {
-      // Sign re-anchors the marker hashes; it must not clobber the
+      // Sign re-anchors the signature hashes; it must not clobber the
       // applied-invariants set. `updateSignature` called without
       // `invariants` leaves the field untouched.
       await controlAdapter.initSignature(new MongoControlDriver(db, client), 'app', {

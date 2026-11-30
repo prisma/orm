@@ -44,8 +44,8 @@ export interface CallerPolicy {
  * Snapshot of the live database state the planner needs to drive
  * strategy selection.
  *
- * - `signaturesBySpaceId`: per-space marker rows. Absent entry = no
- *   marker yet (greenfield space). The planner treats the marker's
+ * - `signaturesBySpaceId`: per-space signature rows. Absent entry = no
+ *   signature yet (greenfield space). The planner treats the signature's
  *   `storageHash` as the recorded-path resolution's `from` node, falling
  *   back to {@link import('../constants').EMPTY_CONTRACT_HASH} when absent.
  * - `schemaIntrospection`: the family's full live schema IR. Fed into

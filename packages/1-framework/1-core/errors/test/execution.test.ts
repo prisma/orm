@@ -168,20 +168,20 @@ describe('Runtime Errors', () => {
 
   it('errorSignatureRowCorrupt creates CONTRACT.SIGNATURE_ROW_CORRUPT envelope', () => {
     const error = errorSignatureRowCorrupt({
-      why: 'Invalid contract marker row: invariants must be string[]',
+      why: 'Invalid contract signature row: invariants must be string[]',
       space: 'app',
-      signatureLocation: 'prisma_contract.marker',
+      signatureLocation: 'prisma.signatures',
     });
     expect(error.toEnvelope().code).toBe('CONTRACT.SIGNATURE_ROW_CORRUPT');
-    expect(error.message).toBe('Marker row is corrupt or incompatible');
+    expect(error.message).toBe('Signature row is corrupt or incompatible');
     expect(error.fix).toBe(
-      'The prisma_contract.marker row for space "app" contains invalid data. Where the database\'s change policy permits reconcile, delete the row, then run `{bin} db sign --db <url>` to write a fresh marker; where it does not, report the row to whoever owns the database.',
+      'The prisma.signatures row for space "app" contains invalid data. Where the database\'s change policy permits reconcile, delete the row, then run `{bin} db sign --db <url>` to write a fresh signature; where it does not, report the row to whoever owns the database.',
     );
   });
 
   it('errorSignatureRowCorrupt offers neither --force nor --permit-policy-change', () => {
     const error = errorSignatureRowCorrupt({
-      why: 'Invalid contract marker row: invariants must be string[]',
+      why: 'Invalid contract signature row: invariants must be string[]',
       space: 'app',
       signatureLocation: 'prisma.signatures',
     });
@@ -190,50 +190,50 @@ describe('Runtime Errors', () => {
 
   it('errorSignatureReadFailed creates CONTRACT.SIGNATURE_READ_FAILED envelope', () => {
     const error = errorSignatureReadFailed({
-      why: 'permission denied for table marker',
+      why: 'permission denied for table signature',
       space: 'app',
-      signatureLocation: 'prisma_contract.marker',
+      signatureLocation: 'prisma.signatures',
     });
     expect(error.toEnvelope().code).toBe('CONTRACT.SIGNATURE_READ_FAILED');
-    expect(error.message).toBe('Database error while reading contract marker');
+    expect(error.message).toBe('Database error while reading contract signature');
     expect(error.fix).toContain('space "app"');
-    expect(error.fix).toContain('prisma_contract.marker');
+    expect(error.fix).toContain('prisma.signatures');
     expect(error.meta).toEqual({ space: 'app' });
   });
 
   it('rethrowSignatureReadError maps a CONTRACT.SIGNATURE_ROW_CORRUPT error to the corrupt-row error, whatever its message', () => {
-    const corrupt = structuredError('CONTRACT.SIGNATURE_ROW_CORRUPT', 'the marker is broken');
+    const corrupt = structuredError('CONTRACT.SIGNATURE_ROW_CORRUPT', 'the signature is broken');
 
     expect(() =>
       rethrowSignatureReadError(corrupt, {
         space: 'app',
-        signatureLocation: 'prisma_contract.marker',
+        signatureLocation: 'prisma.signatures',
       }),
     ).toThrow(
       expect.objectContaining({
         code: 'CONTRACT.SIGNATURE_ROW_CORRUPT',
-        why: 'the marker is broken',
+        why: 'the signature is broken',
         cause: corrupt,
       }),
     );
   });
 
   it('rethrowSignatureReadError reads a plain Error as a read failure, even when its message names a corrupt row', () => {
-    const plain = new Error('Invalid contract marker row: core_hash must be string');
+    const plain = new Error('Invalid contract signature row: core_hash must be string');
 
     expect(() =>
       rethrowSignatureReadError(plain, {
         space: 'app',
-        signatureLocation: 'prisma_contract.marker',
+        signatureLocation: 'prisma.signatures',
       }),
     ).toThrow(expect.objectContaining({ code: 'CONTRACT.SIGNATURE_READ_FAILED', cause: plain }));
   });
 
   it('rethrowSignatureReadError maps driver failures to CONTRACT.SIGNATURE_READ_FAILED', () => {
     const invoke = () =>
-      rethrowSignatureReadError(new Error('permission denied for table marker'), {
+      rethrowSignatureReadError(new Error('permission denied for table signature'), {
         space: 'app',
-        signatureLocation: 'prisma_contract.marker',
+        signatureLocation: 'prisma.signatures',
       });
 
     expect(invoke).toThrow(CliStructuredError);
@@ -254,17 +254,17 @@ describe('Runtime Errors', () => {
     expect(() =>
       rethrowSignatureReadError(original, {
         space: 'app',
-        signatureLocation: 'prisma_contract.marker',
+        signatureLocation: 'prisma.signatures',
       }),
     ).toThrow(expect.objectContaining({ cause: original }));
   });
 
   it('rethrowSignatureReadError preserves cause on the read-failed path', () => {
-    const original = new Error('permission denied for table marker');
+    const original = new Error('permission denied for table signature');
     expect(() =>
       rethrowSignatureReadError(original, {
         space: 'app',
-        signatureLocation: 'prisma_contract.marker',
+        signatureLocation: 'prisma.signatures',
       }),
     ).toThrow(expect.objectContaining({ cause: original }));
   });
@@ -274,7 +274,7 @@ describe('Runtime Errors', () => {
     expect(() =>
       rethrowSignatureReadError(existing, {
         space: 'app',
-        signatureLocation: 'prisma_contract.marker',
+        signatureLocation: 'prisma.signatures',
       }),
     ).toThrow(existing);
   });
@@ -288,7 +288,7 @@ describe('Runtime Errors', () => {
     const invoke = () =>
       rethrowSignatureReadError(driverError, {
         space: 'app',
-        signatureLocation: 'prisma_contract.marker',
+        signatureLocation: 'prisma.signatures',
       });
 
     expect(invoke).toThrow(
@@ -312,7 +312,7 @@ describe('Runtime Errors', () => {
         async () => {
           throw driverError;
         },
-        { space: 'app', signatureLocation: 'prisma_contract.marker' },
+        { space: 'app', signatureLocation: 'prisma.signatures' },
       ),
     ).rejects.toBe(driverError);
   });
@@ -323,7 +323,7 @@ describe('Runtime Errors', () => {
     expect(() =>
       rethrowSignatureReadError(closed, {
         space: 'app',
-        signatureLocation: 'prisma_contract.marker',
+        signatureLocation: 'prisma.signatures',
       }),
     ).toThrow(closed);
   });
@@ -334,7 +334,7 @@ describe('Runtime Errors', () => {
     expect(() =>
       rethrowSignatureReadError(other, {
         space: 'app',
-        signatureLocation: 'prisma_contract.marker',
+        signatureLocation: 'prisma.signatures',
       }),
     ).toThrow(expect.objectContaining({ code: 'CONTRACT.SIGNATURE_READ_FAILED', cause: other }));
   });
@@ -345,7 +345,7 @@ describe('Runtime Errors', () => {
     expect(() =>
       rethrowSignatureReadError(plain, {
         space: 'app',
-        signatureLocation: 'prisma_contract.marker',
+        signatureLocation: 'prisma.signatures',
       }),
     ).toThrow(expect.objectContaining({ code: 'CONTRACT.SIGNATURE_READ_FAILED', cause: plain }));
   });
@@ -356,7 +356,7 @@ describe('Runtime Errors', () => {
         async () => {
           throw new Error('connection reset');
         },
-        { space: 'app', signatureLocation: 'prisma_contract.marker' },
+        { space: 'app', signatureLocation: 'prisma.signatures' },
       ),
     ).rejects.toMatchObject({ code: 'CONTRACT.SIGNATURE_READ_FAILED' });
   });

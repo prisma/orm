@@ -47,7 +47,7 @@ describe('PostgresMigrationRunner - Error Scenarios', { concurrent: false }, () 
   }, testTimeout);
 
   describe('when an empty plan is executed but the schema does not satisfy the destination contract', () => {
-    it('fails with SCHEMA_VERIFY_FAILED error and leaves no marker or ledger writes', {
+    it('fails with SCHEMA_VERIFY_FAILED error and leaves no signature or ledger writes', {
       timeout: testTimeout,
     }, async () => {
       const runner = postgresTargetDescriptor.createRunner(familyInstance);
@@ -94,7 +94,7 @@ describe('PostgresMigrationRunner - Error Scenarios', { concurrent: false }, () 
   });
 
   describe('when an operation precheck fails', () => {
-    it('fails with PRECHECK_FAILED error and leaves no marker or ledger writes', {
+    it('fails with PRECHECK_FAILED error and leaves no signature or ledger writes', {
       timeout: testTimeout,
     }, async () => {
       const runner = postgresTargetDescriptor.createRunner(familyInstance);
@@ -124,8 +124,8 @@ describe('PostgresMigrationRunner - Error Scenarios', { concurrent: false }, () 
     });
   });
 
-  describe('when an existing marker does not match the origin contract', () => {
-    it('fails with MARKER_ORIGIN_MISMATCH error and does not modify marker or append ledger', {
+  describe('when an existing signature does not match the origin contract', () => {
+    it('fails with SIGNATURE_ORIGIN_MISMATCH error and does not modify signature or append ledger', {
       timeout: testTimeout,
     }, async () => {
       await createPrismaTables(driver!);
@@ -331,7 +331,7 @@ describe('PostgresMigrationRunner - Error Scenarios', { concurrent: false }, () 
       );
       expect(tableRow.rows[0]?.exists).toBe(false);
 
-      // Verify no marker/ledger writes
+      // Verify no signature/ledger writes
       await expectNoSignatureOrLedgerWrites(driver!);
     });
   });

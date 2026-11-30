@@ -34,12 +34,12 @@ const signatureRow = {
   invariants: '[]',
 };
 
-function queryable(tables: readonly string[], markers: readonly Record<string, unknown>[]) {
+function queryable(tables: readonly string[], signatures: readonly Record<string, unknown>[]) {
   const requests: SqlExecuteRequest[] = [];
   const answer = (request: SqlExecuteRequest): readonly Record<string, unknown>[] =>
     request.sql.includes('information_schema.TABLES')
       ? tables.filter((name) => request.params?.[0] === name).map((name) => ({ TABLE_NAME: name }))
-      : markers;
+      : signatures;
   const target: SqlQueryable & { readonly requests: SqlExecuteRequest[] } = {
     requests,
     async *query<Row>(request: SqlExecuteRequest): AsyncIterable<Row> {
@@ -136,7 +136,7 @@ describe('the MySQL runtime adapter', () => {
     );
   });
 
-  it('reads the marker from the control tables 2b writes', async () => {
+  it('reads the signature from the control tables 2b writes', async () => {
     const adapter = createAdapter();
     const present = queryable(['_prisma_marker'], [signatureRow]);
     expect({

@@ -41,12 +41,12 @@ const ledgerTable = createTable({
   ],
 });
 
-/** The DDL that creates the marker table `db sign` writes, when it does not exist. */
+/** The DDL that creates the signature table `db sign` writes, when it does not exist. */
 export function buildSignBootstrapQueries(): readonly MysqlDdlNode[] {
   return [markerTable];
 }
 
-/** The DDL that creates the marker and ledger tables the migration runner writes, when they do not exist. */
+/** The DDL that creates the signature and ledger tables the migration runner writes, when they do not exist. */
 export function buildControlTableBootstrapQueries(): readonly MysqlDdlNode[] {
   return [markerTable, ledgerTable];
 }

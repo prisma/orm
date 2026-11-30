@@ -3,7 +3,7 @@ import { ok } from '@internal/utils/result';
 import { afterAll, describe, expect, it, vi } from 'vitest';
 import type { ExecuteDbVerifyOptions } from '../../src/control-api/operations/db-verify';
 
-const MARKER = 'a'.repeat(64);
+const SIGNATURE = 'a'.repeat(64);
 const EXPECTED = 'b'.repeat(64);
 
 vi.mock('../../src/control-api/operations/contract-space-aggregate-loader', () => ({
@@ -16,7 +16,7 @@ vi.mock('@internal/migration-tools/aggregate', async (importOriginal) => ({
     ok({
       signatureCheck: {
         perSpace: new Map([
-          ['app', { kind: 'hashMismatch', signatureHash: MARKER, expected: EXPECTED }],
+          ['app', { kind: 'hashMismatch', signatureHash: SIGNATURE, expected: EXPECTED }],
         ]),
         orphanSignatures: [],
       },
@@ -29,7 +29,7 @@ function verifyOptions(
 ): ExecuteDbVerifyOptions<'sql', 'postgres'> {
   return blindCast<
     ExecuteDbVerifyOptions<'sql', 'postgres'>,
-    'the mocked verifier reads only the marker rows'
+    'the mocked verifier reads only the signature rows'
   >({
     driver: {},
     familyInstance: { readAllSignatures: async () => new Map() },
@@ -45,7 +45,7 @@ function verifyOptions(
   });
 }
 
-describe('executeDbVerify marker advice', () => {
+describe('executeDbVerify signature advice', () => {
   afterAll(() => {
     vi.doUnmock('../../src/control-api/operations/contract-space-aggregate-loader');
     vi.doUnmock('@internal/migration-tools/aggregate');
@@ -69,7 +69,7 @@ describe('executeDbVerify marker advice', () => {
       update: '{bin} db update',
     },
   ])(
-    'advises $update for an application marker off its contract when $case',
+    'advises $update for an application signature off its contract when $case',
     async ({ invocation, update }) => {
       vi.resetModules();
       const { executeDbVerify } = await import('../../src/control-api/operations/db-verify');
@@ -79,7 +79,7 @@ describe('executeDbVerify marker advice', () => {
         ok: true,
         value: {
           signatureDrift: {
-            fix: `Run \`${update}\` to advance the marker, or roll the database back to the recorded hash.`,
+            fix: `Run \`${update}\` to advance the contract signature, or roll the database back to the recorded hash.`,
           },
         },
       });

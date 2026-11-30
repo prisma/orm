@@ -25,7 +25,7 @@ export function parseMongoSignatureDoc(doc: unknown): ContractSignatureRecord {
   if (result instanceof type.errors) {
     throw mongoAdapterError(
       'CONTRACT.SIGNATURE_ROW_CORRUPT',
-      `Invalid marker doc on ${COLLECTION}: ${result.summary}`,
+      `Invalid contract signature document on ${COLLECTION}: ${result.summary}`,
       { meta: { collection: COLLECTION, detail: result.summary } },
     );
   }

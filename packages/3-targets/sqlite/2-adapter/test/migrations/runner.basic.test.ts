@@ -25,7 +25,7 @@ describe('SqliteMigrationRunner - Basic Execution', { timeout: timeouts.database
     testDb?.cleanup();
   });
 
-  it('applies an additive plan, creating the table and writing marker and ledger', async () => {
+  it('applies an additive plan, creating the table and writing signature and ledger', async () => {
     testDb = createTestDatabase();
     const { driver } = testDb;
     const planner = sqliteTargetDescriptor.createPlanner(controlAdapter);
@@ -91,7 +91,7 @@ describe('SqliteMigrationRunner - Basic Execution', { timeout: timeouts.database
     expect(Array.isArray(JSON.parse(ledgerRow.rows[0]!.operations))).toBe(true);
   });
 
-  it('when schema already matches, executes empty plan and still upserts marker and appends ledger', async () => {
+  it('when schema already matches, executes empty plan and still upserts signature and appends ledger', async () => {
     testDb = createTestDatabase();
     const { driver } = testDb;
     const planner = sqliteTargetDescriptor.createPlanner(controlAdapter);

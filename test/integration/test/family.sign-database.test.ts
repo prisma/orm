@@ -66,14 +66,14 @@ describe('family instance signSpaces', () => {
     }
   }, timeouts.spinUpPpgDev);
 
-  describe('new marker creation', () => {
+  describe('new signature creation', () => {
     beforeEach(async () => {
       if (!connectionString) {
         throw new Error('Connection string not set');
       }
 
       await withClient(connectionString, async (client) => {
-        // Clean up any existing marker
+        // Clean up any existing signature
         await client.query('drop schema if exists prisma cascade');
         // Create schema and table
         await bootstrapPostgresSignTables(client);
@@ -89,7 +89,7 @@ describe('family instance signSpaces', () => {
     }, timeouts.spinUpPpgDev);
 
     it(
-      'creates new marker when none exists',
+      'creates new signature when none exists',
       async () => {
         if (!connectionString) {
           throw new Error('Connection string not set');
@@ -129,10 +129,10 @@ describe('family instance signSpaces', () => {
             },
           ]);
 
-          // Verify marker was written to database
-          const marker = await familyInstance.readSignature({ driver, space: APP_SPACE_ID });
-          expect(marker).not.toBeNull();
-          expect(marker?.storageHash).toBe(validatedContract.storage.storageHash);
+          // Verify signature was written to database
+          const signature = await familyInstance.readSignature({ driver, space: APP_SPACE_ID });
+          expect(signature).not.toBeNull();
+          expect(signature?.storageHash).toBe(validatedContract.storage.storageHash);
         } finally {
           await driver.close();
         }
@@ -191,14 +191,14 @@ describe('family instance signSpaces', () => {
     );
   });
 
-  describe('marker update', () => {
+  describe('signature update', () => {
     beforeEach(async () => {
       if (!connectionString) {
         throw new Error('Connection string not set');
       }
 
       await withClient(connectionString, async (client) => {
-        // Clean up any existing marker
+        // Clean up any existing signature
         await client.query('drop schema if exists prisma cascade');
         // Create schema and table
         await bootstrapPostgresSignTables(client);
@@ -210,7 +210,7 @@ describe('family instance signSpaces', () => {
             primary key ("id")
           )
         `);
-        // Write initial marker with different hash
+        // Write initial signature with different hash
         await seedTestSignature(client, {
           storageHash: 'old-hash',
           profileHash: 'old-profile-hash',
@@ -219,7 +219,7 @@ describe('family instance signSpaces', () => {
     }, timeouts.spinUpPpgDev);
 
     it(
-      'updates marker when hashes differ',
+      'updates signature when hashes differ',
       async () => {
         if (!connectionString) {
           throw new Error('Connection string not set');
@@ -266,11 +266,11 @@ describe('family instance signSpaces', () => {
             },
           ]);
 
-          // Verify marker was updated in database
-          const marker = await familyInstance.readSignature({ driver, space: APP_SPACE_ID });
-          expect(marker).not.toBeNull();
-          expect(marker?.storageHash).toBe(validatedContract.storage.storageHash);
-          expect(marker?.storageHash).not.toBe('old-hash');
+          // Verify signature was updated in database
+          const signature = await familyInstance.readSignature({ driver, space: APP_SPACE_ID });
+          expect(signature).not.toBeNull();
+          expect(signature?.storageHash).toBe(validatedContract.storage.storageHash);
+          expect(signature?.storageHash).not.toBe('old-hash');
         } finally {
           await driver.close();
         }
@@ -321,9 +321,9 @@ describe('family instance signSpaces', () => {
             ],
           });
 
-          const marker = await familyInstance.readSignature({ driver, space: APP_SPACE_ID });
-          expect(marker?.storageHash).toBe(validatedContract.storage.storageHash);
-          expect(marker?.invariants).toEqual(['email-verified', 'phone-backfill']);
+          const signature = await familyInstance.readSignature({ driver, space: APP_SPACE_ID });
+          expect(signature?.storageHash).toBe(validatedContract.storage.storageHash);
+          expect(signature?.invariants).toEqual(['email-verified', 'phone-backfill']);
         } finally {
           await driver.close();
         }
@@ -332,7 +332,7 @@ describe('family instance signSpaces', () => {
     );
 
     it(
-      'leaves every marker as it was when a later marker write fails',
+      'leaves every signature as it was when a later signature write fails',
       async () => {
         if (!connectionString) {
           throw new Error('Connection string not set');
@@ -343,7 +343,7 @@ describe('family instance signSpaces', () => {
             create or replace function refuse_extension_marker() returns trigger as $$
             begin
               if new.space = 'ext' then
-                raise exception 'marker write refused';
+                raise exception 'signature write refused';
               end if;
               return new;
             end
@@ -385,13 +385,13 @@ describe('family instance signSpaces', () => {
                 { space: 'ext', contract: validatedContract, expected: null },
               ],
             }),
-          ).rejects.toThrow(/marker write refused/);
+          ).rejects.toThrow(/signature write refused/);
 
-          const markers = await familyInstance.readAllSignatures({ driver });
+          const signatures = await familyInstance.readAllSignatures({ driver });
           expect(
-            [...markers]
+            [...signatures]
               .filter(([space]) => space !== PRISMA_SPACE_ID)
-              .map(([space, marker]) => [space, marker.storageHash]),
+              .map(([space, signature]) => [space, signature.storageHash]),
           ).toEqual([[APP_SPACE_ID, 'old-hash']]);
         } finally {
           await driver.close();
@@ -408,7 +408,7 @@ describe('family instance signSpaces', () => {
       }
 
       await withClient(connectionString, async (client) => {
-        // Clean up any existing marker
+        // Clean up any existing signature
         await client.query('drop schema if exists prisma cascade');
         // Create schema and table
         await bootstrapPostgresSignTables(client);
@@ -424,7 +424,7 @@ describe('family instance signSpaces', () => {
     }, timeouts.spinUpPpgDev);
 
     it(
-      'no-op when marker already matches',
+      'no-op when signature already matches',
       async () => {
         if (!connectionString) {
           throw new Error('Connection string not set');
@@ -454,7 +454,7 @@ describe('family instance signSpaces', () => {
           });
           expect(first).toMatchObject({ status: 'created' });
 
-          // Get the marker's updated_at timestamp
+          // Get the signature's updated_at timestamp
           const signatureAfterFirst = await familyInstance.readSignature({
             driver,
             space: APP_SPACE_ID,
@@ -476,7 +476,7 @@ describe('family instance signSpaces', () => {
           });
           expect(second).toMatchObject({ status: 'unchanged' });
 
-          // Verify marker was not updated (updated_at should be the same)
+          // Verify signature was not updated (updated_at should be the same)
           const signatureAfterSecond = await familyInstance.readSignature({
             driver,
             space: APP_SPACE_ID,

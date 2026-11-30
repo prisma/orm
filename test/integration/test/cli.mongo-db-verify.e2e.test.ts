@@ -132,7 +132,7 @@ describe('mongo db verify command (e2e)', { timeout: timeouts.spinUpMongoMemoryS
       await db.dropDatabase();
     });
 
-    it('reports error when marker is missing', async () => {
+    it('reports error when signature is missing', async () => {
       await db.createCollection('users');
       await db.collection('users').createIndex({ email: 1 }, { unique: true });
 
@@ -153,7 +153,7 @@ describe('mongo db verify command (e2e)', { timeout: timeouts.spinUpMongoMemoryS
       );
     });
 
-    it('verifies matching marker and schema', async () => {
+    it('verifies matching signature and schema', async () => {
       await db.createCollection('users');
       await db.collection('users').createIndex({ email: 1 }, { unique: true });
       await controlAdapter.initSignature(new MongoControlDriver(db, client), 'app', {
@@ -217,7 +217,7 @@ describe('mongo db verify command (e2e)', { timeout: timeouts.spinUpMongoMemoryS
       expect(run.presented?.data).toMatchObject({ ok: false });
     });
 
-    it('runs signature-only verification with matching marker', async () => {
+    it('runs signature-only verification with matching signature', async () => {
       await controlAdapter.initSignature(new MongoControlDriver(db, client), 'app', {
         storageHash: testContract.storage.storageHash,
         profileHash: testContract.profileHash!,

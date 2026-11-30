@@ -257,7 +257,7 @@ describe('MongoMigrationRunner schema verification', () => {
     const calls = { initSignature: 0, updateSignature: 0, writeLedgerEntry: 0 };
     const ops: SignatureOperations = {
       signatureLocation: '_prisma_migrations',
-      databaseConfigLocation: "the application space's marker in _prisma_migrations",
+      databaseConfigLocation: "the application space's signature in _prisma_migrations",
       readSignature: async () => null,
       readDatabaseConfig: async () => ({ policies: undefined }),
       initSignature: async () => {
@@ -322,7 +322,7 @@ describe('MongoMigrationRunner schema verification', () => {
     expect(calls).toEqual({ initSignature: 0, updateSignature: 0, writeLedgerEntry: 0 });
   });
 
-  it('skips verification when the no-op short-circuit fires (no operations + marker matches destination)', async () => {
+  it('skips verification when the no-op short-circuit fires (no operations + signature matches destination)', async () => {
     const { ops, calls } = makeTrackingSignatureOps();
     const trackingReadSignature: SignatureOperations = {
       ...ops,
@@ -416,7 +416,7 @@ function makeLedgerHarness(): {
   const ledgerEntries: LedgerEntryPayload[] = [];
   const signatureOps: SignatureOperations = {
     signatureLocation: '_prisma_migrations',
-    databaseConfigLocation: "the application space's marker in _prisma_migrations",
+    databaseConfigLocation: "the application space's signature in _prisma_migrations",
     readSignature: async () => null,
     readDatabaseConfig: async () => ({ policies: undefined }),
     initSignature: async () => {},

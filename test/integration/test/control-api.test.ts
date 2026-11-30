@@ -148,7 +148,7 @@ describe('control-api', () => {
     'verify operation',
     () => {
       it(
-        'returns ok: false when marker does not exist',
+        'returns ok: false when signature does not exist',
         async () => {
           const contract = createTestContract();
           const contractJson = await emitContract(contract, testDir);
@@ -169,8 +169,8 @@ describe('control-api', () => {
               });
 
               expect(result.ok).toBe(false);
-              // Summary contains "Marker missing"
-              expect(result.summary.toLowerCase()).toContain('marker missing');
+              // Summary contains "Signature missing"
+              expect(result.summary.toLowerCase()).toContain('signature missing');
             } finally {
               await client.close();
             }
@@ -265,7 +265,7 @@ describe('control-api', () => {
       );
 
       it(
-        'applies operations and writes marker',
+        'applies operations and writes signature',
         async () => {
           const contract = createTestContract();
           const contractJson = await emitContract(contract, testDir);
@@ -298,7 +298,7 @@ describe('control-api', () => {
                 },
               });
 
-              // Verify marker was written by calling verify
+              // Verify signature was written by calling verify
               const verifyResult = await client.verify({
                 contract: contractJson,
               });

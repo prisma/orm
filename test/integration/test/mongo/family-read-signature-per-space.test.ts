@@ -18,7 +18,7 @@ describe('MongoFamilyInstance per-space readSignature', {
   let replSet: MongoMemoryReplSet;
   let client: MongoClient;
   let db: Db;
-  const dbName = 'family_per_space_readmarker_test';
+  const dbName = 'family_per_space_readsignature_test';
 
   beforeAll(async () => {
     replSet = await MongoMemoryReplSet.create({
@@ -55,7 +55,7 @@ describe('MongoFamilyInstance per-space readSignature', {
     );
   }
 
-  it('returns the marker doc for an extension space', async () => {
+  it('returns the signature doc for an extension space', async () => {
     await controlAdapter.initSignature(new MongoControlDriver(db, client), EXT_SPACE, {
       storageHash: 'ext-storage',
       profileHash: 'ext-profile',
@@ -64,21 +64,21 @@ describe('MongoFamilyInstance per-space readSignature', {
     const driver = await mongoControlDriver.create(replSet.getUri(dbName));
     try {
       const family = makeFamily();
-      const marker = await family.readSignature({ driver, space: EXT_SPACE });
-      expect(marker).not.toBeNull();
-      expect(marker?.storageHash).toBe('ext-storage');
-      expect(marker?.profileHash).toBe('ext-profile');
+      const signature = await family.readSignature({ driver, space: EXT_SPACE });
+      expect(signature).not.toBeNull();
+      expect(signature?.storageHash).toBe('ext-storage');
+      expect(signature?.profileHash).toBe('ext-profile');
     } finally {
       await driver.close();
     }
   });
 
-  it('returns null when no marker exists for the extension space', async () => {
+  it('returns null when no signature exists for the extension space', async () => {
     const driver = await mongoControlDriver.create(replSet.getUri(dbName));
     try {
       const family = makeFamily();
-      const marker = await family.readSignature({ driver, space: EXT_SPACE });
-      expect(marker).toBeNull();
+      const signature = await family.readSignature({ driver, space: EXT_SPACE });
+      expect(signature).toBeNull();
     } finally {
       await driver.close();
     }
@@ -97,21 +97,21 @@ describe('MongoFamilyInstance per-space readSignature', {
     const driver = await mongoControlDriver.create(replSet.getUri(dbName));
     try {
       const family = makeFamily();
-      const markers = await family.readAllSignatures({ driver });
-      expect(markers.size).toBe(2);
-      expect(markers.get(APP_SPACE_ID)?.storageHash).toBe('app-storage');
-      expect(markers.get(EXT_SPACE)?.storageHash).toBe('ext-storage');
+      const signatures = await family.readAllSignatures({ driver });
+      expect(signatures.size).toBe(2);
+      expect(signatures.get(APP_SPACE_ID)?.storageHash).toBe('app-storage');
+      expect(signatures.get(EXT_SPACE)?.storageHash).toBe('ext-storage');
     } finally {
       await driver.close();
     }
   });
 
-  it('readAllSignatures returns empty map when no markers written', async () => {
+  it('readAllSignatures returns empty map when no signatures written', async () => {
     const driver = await mongoControlDriver.create(replSet.getUri(dbName));
     try {
       const family = makeFamily();
-      const markers = await family.readAllSignatures({ driver });
-      expect(markers.size).toBe(0);
+      const signatures = await family.readAllSignatures({ driver });
+      expect(signatures.size).toBe(0);
     } finally {
       await driver.close();
     }

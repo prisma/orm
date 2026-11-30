@@ -66,7 +66,7 @@ class MysqlAdapterImpl<TargetId extends string>
   }
 }
 
-/** The runtime adapter of MySQL, or of a target that extends it: it lowers queries with the renderer it is given and reads the marker the control tables hold. */
+/** The runtime adapter of MySQL, or of a target that extends it: it lowers queries with the renderer it is given and reads the signature the control tables hold. */
 export function createMysqlAdapter<TargetId extends string>(
   options: MysqlAdapterOptions<TargetId>,
 ) {

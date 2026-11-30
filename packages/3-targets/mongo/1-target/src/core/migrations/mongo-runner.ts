@@ -205,7 +205,7 @@ export interface MongoMigrationRunnerExecuteOptions
   readonly migrationEdges: readonly AggregateMigrationEdgeRef[];
   /** Whether an earlier space of the same apply already changed the database. */
   readonly databaseChangedBefore?: boolean;
-  /** The database's policies, which the run checked. A refusal offers only the ways they permit, and the application space's marker is written only while its policies read as these. */
+  /** The database's policies, which the run checked. A refusal offers only the ways they permit, and the application space's signature is written only while its policies read as these. */
   readonly policiesInForce?: DatabasePolicies;
 }
 
@@ -214,7 +214,7 @@ export interface MongoMigrationRunnerFailure extends MigrationRunnerFailure {
   readonly code: MongoMigrationRunnerErrorCode;
 }
 
-/** A space's apply: what the framework reports, and whether it changed the database, its marker and ledger included. */
+/** A space's apply: what the framework reports, and whether it changed the database, its signature and ledger included. */
 export interface MongoSpaceSuccessValue extends MigrationRunnerPerSpaceSuccessValue {
   readonly changedDatabase: boolean;
 }
@@ -376,7 +376,7 @@ function storageHashMovedFailure(
 ): MongoMigrationRunnerFailure & { readonly code: 'MIGRATION.SIGNATURE_CAS_FAILURE' } {
   return migrationRunnerFailure(
     'MIGRATION.SIGNATURE_CAS_FAILURE',
-    'Marker was modified by another process during migration execution.',
+    'Signature was modified by another process during migration execution.',
     {
       meta: {
         reason: 'storageHash',
@@ -396,9 +396,9 @@ function signatureChangedFailure(
 ): MongoMigrationRunnerFailure & { readonly code: 'MIGRATION.SIGNATURE_CAS_FAILURE' } {
   return migrationRunnerFailure(
     'MIGRATION.SIGNATURE_CAS_FAILURE',
-    'Marker was modified by another process during migration execution.',
+    'Signature was modified by another process during migration execution.',
     {
-      why: 'Another process changed the marker and changed it back while this run was writing it. Run the command again.',
+      why: 'Another process changed the contract signature and changed it back while this run was writing it. Run the command again.',
       meta: {
         reason: 'signatureChanged',
         space,
@@ -1365,7 +1365,7 @@ function bypassValidationRefusal(
 
 /**
  * Compares the policies a caller checked with those the database's config records, before the run's
- * first operation. The application space's marker is later written only while they still hold.
+ * first operation. The application space's signature is later written only while they still hold.
  */
 export async function checkDatabasePolicies(
   signatureOps: SignatureOperations,
@@ -2133,8 +2133,8 @@ export class MongoMigrationRunner {
       existingSignature.storageHash === destination.storageHash &&
       existingSignature.profileHash === profileHash;
 
-    // Skip marker/ledger writes (and schema verification) only when the apply
-    // is a true no-op: no operations executed, marker already at destination,
+    // Skip signature/ledger writes (and schema verification) only when the apply
+    // is a true no-op: no operations executed, signature already at destination,
     // and every incoming invariant is already in the stored set.
     //
     // Divergence from the SQL runners (postgres/sqlite): those runners gate
@@ -2204,7 +2204,7 @@ export class MongoMigrationRunner {
   }
 
   /**
-   * Writes the marker while it still holds `expectedFrom` and, for the application space, while its
+   * Writes the signature while it still holds `expectedFrom` and, for the application space, while its
    * policies read as those the run checked.
    */
   private async updateSignature(
@@ -2917,32 +2917,32 @@ export class MongoMigrationRunner {
   }
 
   private ensureSignatureCompatibility(
-    marker: ContractSignatureRecord | null,
+    signature: ContractSignatureRecord | null,
     plan: MigrationPlan,
   ): MongoMigrationRunnerResult | undefined {
     const origin = plan.origin ?? null;
     if (!origin) {
       // No origin assertion on the plan — the caller has done its own
       // correctness check (typically `db update` via live-schema
-      // introspection) and does not rely on marker continuity.
+      // introspection) and does not rely on signature continuity.
       return undefined;
     }
 
-    if (!marker) {
+    if (!signature) {
       return runnerFailure(
         'MIGRATION.SIGNATURE_ORIGIN_MISMATCH',
-        `Missing contract marker: expected origin storage hash ${origin.storageHash}.`,
+        `Missing contract signature: expected origin storage hash ${origin.storageHash}.`,
         { meta: { expectedOriginStorageHash: origin.storageHash } },
       );
     }
 
-    if (marker.storageHash !== origin.storageHash) {
+    if (signature.storageHash !== origin.storageHash) {
       return runnerFailure(
         'MIGRATION.SIGNATURE_ORIGIN_MISMATCH',
-        `Existing contract marker (${marker.storageHash}) does not match plan origin (${origin.storageHash}).`,
+        `Existing contract signature (${signature.storageHash}) does not match plan origin (${origin.storageHash}).`,
         {
           meta: {
-            signatureStorageHash: marker.storageHash,
+            signatureStorageHash: signature.storageHash,
             expectedOriginStorageHash: origin.storageHash,
           },
         },

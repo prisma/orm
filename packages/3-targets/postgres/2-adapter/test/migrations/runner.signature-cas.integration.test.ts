@@ -20,7 +20,7 @@ import {
   toPlanContractInfo,
 } from './fixtures/runner-fixtures';
 
-describe('PostgresMigrationRunner marker compare-and-swap', { concurrent: false }, () => {
+describe('PostgresMigrationRunner signature compare-and-swap', { concurrent: false }, () => {
   let database: Awaited<ReturnType<typeof createTestDatabase>>;
   let driver: PostgresControlDriver;
 
@@ -35,7 +35,7 @@ describe('PostgresMigrationRunner marker compare-and-swap', { concurrent: false 
     await database.close();
   }, testTimeout);
 
-  it('names the marker it expected, the marker it found and its destination when the marker moved', {
+  it('names the signature it expected, the signature it found and its destination when the signature moved', {
     timeout: testTimeout,
   }, async () => {
     await createPrismaTables(driver);
@@ -64,8 +64,8 @@ describe('PostgresMigrationRunner marker compare-and-swap', { concurrent: false 
       operations: [
         ...(await Promise.all(planned.plan.operations)),
         {
-          id: 'marker.move',
-          label: 'Another writer moves the marker',
+          id: 'signature.move',
+          label: 'Another writer moves the signature',
           operationClass: 'additive',
           target: {
             id: 'postgres',
@@ -74,13 +74,13 @@ describe('PostgresMigrationRunner marker compare-and-swap', { concurrent: false 
           precheck: [],
           execute: [
             {
-              description: 'move the marker',
+              description: 'move the signature',
               sql: "update prisma.signatures set core_hash = 'moved' where space = 'app'",
             },
           ],
           postcheck: [
             {
-              description: 'the marker moved',
+              description: 'the signature moved',
               sql: "select exists (select 1 from prisma.signatures where space = 'app' and core_hash = 'moved')",
             },
           ],

@@ -13,7 +13,7 @@ function hasErrnoCode(error: unknown, code: string): boolean {
  * alphabetically) — i.e. any non-dot-prefixed, non-reserved
  * ({@link RESERVED_SPACE_SUBDIR_NAMES}) subdirectory whose root does
  * **not** contain a `migration.json` manifest. The manifest is the
- * structural marker of a user-authored migration directory (see
+ * structural signature of a user-authored migration directory (see
  * `readMigrationsDir` in `./io`); directory names themselves belong to
  * the user and are not part of the contract. The reserved-name filter
  * keeps `migrations/snapshots/` (the contract snapshot store) from ever
@@ -24,7 +24,7 @@ function hasErrnoCode(error: unknown, code: string): boolean {
  *
  * Reads only the user's repo. **No descriptor import.** The caller
  * (verifier) feeds the result into {@link verifyContractSpaces} alongside
- * the loaded-space set and the marker rows.
+ * the loaded-space set and the signature rows.
  */
 export async function listContractSpaceDirectories(
   projectMigrationsDir: string,
@@ -66,9 +66,9 @@ export async function listContractSpaceDirectories(
 
 /**
  * On-disk head value (`(hash, invariants)`) for one contract space.
- * The verifier compares this against the marker row for the same space
+ * The verifier compares this against the signature row for the same space
  * to detect drift between the user-emitted artifacts and the live DB
- * marker.
+ * signature.
  */
 export interface ContractSpaceHeadRecord {
   readonly hash: string;
@@ -76,8 +76,8 @@ export interface ContractSpaceHeadRecord {
 }
 
 /**
- * Marker row read from the target's marker store (one per `space`).
- * Caller resolves these via the family runtime's marker reader before
+ * Signature row read from the target's signature store (one per `space`).
+ * Caller resolves these via the family runtime's signature reader before
  * invoking {@link verifyContractSpaces}.
  */
 export interface SpaceSignatureRecord {
@@ -112,11 +112,11 @@ export interface VerifyContractSpacesInputs {
   readonly headRefsBySpace: ReadonlyMap<string, ContractSpaceHeadRecord>;
 
   /**
-   * Marker rows keyed by `space`, read from the target's marker store.
+   * Signature rows keyed by `space`, read from the target's signature store.
    */
   readonly signatureRowsBySpace: ReadonlyMap<string, SpaceSignatureRecord>;
 
-  /** Where the target keeps the markers, as the remediation names it: the target's `signatureLocation`. */
+  /** Where the target keeps the signatures, as the remediation names it: the target's `signatureLocation`. */
   readonly signatureLocation: string;
 }
 
@@ -174,12 +174,12 @@ export type VerifyContractSpacesResult =
  *   - Else if `signatureRowsBySpace` lacks an entry → no violation here;
  *     the live-DB compare done outside this helper is where the
  *     absence shows up.
- *   - Else compare marker hash / invariants vs. on-disk head hash /
+ *   - Else compare signature hash / invariants vs. on-disk head hash /
  *     invariants → `hashMismatch` / `invariantsMismatch` on drift.
  * - For every contract-space dir on disk that is not in `loadedSpaces` →
  *   `orphanSpaceDir`.
- * - For every marker row whose `space` is not in `loadedSpaces` →
- *   `orphanSignature`. The app-space marker is always loaded (`'app'` is
+ * - For every signature row whose `space` is not in `loadedSpaces` →
+ *   `orphanSignature`. The app-space signature is always loaded (`'app'` is
  *   in `loadedSpaces` by definition).
  *
  * Output is deterministic: violations are sorted first by `kind`
@@ -209,32 +209,32 @@ export function verifyContractSpaces(
     }
 
     const head = inputs.headRefsBySpace.get(spaceId);
-    const marker = inputs.signatureRowsBySpace.get(spaceId);
-    if (!head || !marker) {
+    const signature = inputs.signatureRowsBySpace.get(spaceId);
+    if (!head || !signature) {
       continue;
     }
 
-    if (head.hash !== marker.hash) {
+    if (head.hash !== signature.hash) {
       violations.push({
         kind: 'hashMismatch',
         spaceId,
         priorHeadHash: head.hash,
-        signatureHash: marker.hash,
-        remediation: `Marker row for space '${spaceId}' is keyed at ${marker.hash}, but the on-disk ${join('migrations', spaceId, 'contract.json')} resolves to ${head.hash}. Run \`{bin} db update\` to advance the database, or \`{bin} db migrate\` if the descriptor was bumped without re-emitting.`,
+        signatureHash: signature.hash,
+        remediation: `Contract signature row for space '${spaceId}' is keyed at ${signature.hash}, but the on-disk ${join('migrations', spaceId, 'contract.json')} resolves to ${head.hash}. Run \`{bin} db update\` to advance the database, or \`{bin} db migrate\` if the descriptor was bumped without re-emitting.`,
       });
       continue;
     }
 
     const onDiskInvariants = [...head.invariants].sort();
-    const signatureInvariants = new Set(marker.invariants);
+    const signatureInvariants = new Set(signature.invariants);
     const missing = onDiskInvariants.filter((id) => !signatureInvariants.has(id));
     if (missing.length > 0) {
       violations.push({
         kind: 'invariantsMismatch',
         spaceId,
         onDiskInvariants,
-        signatureInvariants: [...marker.invariants].sort(),
-        remediation: `Marker row for space '${spaceId}' is missing invariants [${missing.map((s) => JSON.stringify(s)).join(', ')}]. Run \`{bin} db update\` to apply the corresponding data-transform migrations.`,
+        signatureInvariants: [...signature.invariants].sort(),
+        remediation: `Contract signature row for space '${spaceId}' is missing invariants [${missing.map((s) => JSON.stringify(s)).join(', ')}]. Run \`{bin} db update\` to apply the corresponding data-transform migrations.`,
       });
     }
   }
@@ -254,7 +254,7 @@ export function verifyContractSpaces(
       violations.push({
         kind: 'orphanSignature',
         spaceId: space,
-        remediation: `Orphan marker row for space '${space}' (no longer in extensions); remediation: manually delete the row from \`${inputs.signatureLocation}\`.`,
+        remediation: `Orphan contract signature row for space '${space}' (no longer in extensions); remediation: manually delete the row from \`${inputs.signatureLocation}\`.`,
       });
     }
   }

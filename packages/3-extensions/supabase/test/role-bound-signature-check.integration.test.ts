@@ -19,7 +19,7 @@ function signUserJwt(): Promise<string> {
     .sign(new TextEncoder().encode(fixtureJwt));
 }
 
-describe('a Supabase client on a pool of one connection, with the contract marker check on', () => {
+describe('a Supabase client on a pool of one connection, with the contract signature check on', () => {
   let database: Awaited<ReturnType<typeof createDevDatabase>>;
   let pool: pg.Pool;
   let db: Awaited<ReturnType<typeof supabase<Contract>>> | undefined;

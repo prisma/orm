@@ -211,7 +211,7 @@ function notSignedSentence(
 }
 
 /**
- * `db sign` wrote the markers, then failed to write one or more refs or their snapshots. The database is signed; running the command again writes the refs. The error also names the spaces it did not sign: those whose schema failed verification, those whose marker changed while it ran, and those whose marker lacks invariants their head ref requires, and it carries each of those spaces' findings.
+ * `db sign` wrote the signatures, then failed to write one or more refs or their snapshots. The database is signed; running the command again writes the refs. The error also names the spaces it did not sign: those whose schema failed verification, those whose signature changed while it ran, and those whose signature lacks invariants their head ref requires, and it carries each of those spaces' findings.
  */
 export function errorSignRefsNotWritten(options: {
   readonly signedSpaces: readonly string[];
@@ -244,10 +244,10 @@ export function errorSignRefsNotWritten(options: {
     unwrittenRefs,
     rerunCommand,
   } = options;
-  const markers =
+  const signatures =
     signedSpaces.length === 1
-      ? `the marker of space ${quotedSpaces(signedSpaces)} holds its contract`
-      : `the markers of spaces ${quotedSpaces(signedSpaces)} hold their contracts`;
+      ? `the contract signature of space ${quotedSpaces(signedSpaces)} holds its contract`
+      : `the contract signatures of spaces ${quotedSpaces(signedSpaces)} hold their contracts`;
   const notSigned =
     notSignedSentence(
       failedSpaces,
@@ -261,13 +261,13 @@ export function errorSignRefsNotWritten(options: {
     ) +
     notSignedSentence(
       conflictSpaces,
-      'its marker changed while db sign ran',
-      'their markers changed while db sign ran',
+      'its signature changed while db sign ran',
+      'their signatures changed while db sign ran',
     ) +
     notSignedSentence(
       refusedSpaces.map(({ space }) => space),
-      'its marker does not record invariants its head ref requires',
-      'their markers do not record invariants their head refs require',
+      'its signature does not record invariants its head ref requires',
+      'their signatures do not record invariants their head refs require',
     );
   const refs = unwrittenRefs
     .map((ref) => `ref "${ref.name}" of space "${ref.space}" (${ref.reason})`)
@@ -277,8 +277,8 @@ export function errorSignRefsNotWritten(options: {
     'MIGRATION.SIGN_REFS_NOT_WRITTEN',
     `Database signed, but ${count} ${count === 1 ? 'ref was' : 'refs were'} not written`,
     {
-      why: `The database was signed: ${markers}.${notSigned} These refs were not written: ${refs}.`,
-      fix: `Fix what stopped the write, then run \`${rerunCommand}\` again: the markers already hold the contracts, so it writes only the refs.`,
+      why: `The database was signed: ${signatures}.${notSigned} These refs were not written: ${refs}.`,
+      fix: `Fix what stopped the write, then run \`${rerunCommand}\` again: the signatures already hold the contracts, so it writes only the refs.`,
       nextActions: [
         runCommandAction('Sign again to write the refs that were not written', rerunCommand),
         ...(refusedSpaces.length === 0 || options.migrateCommand === undefined
@@ -543,7 +543,7 @@ function originChoices(space: PlanSpace, reason: string, invocation: CliInvocati
       ? `\`${onlyRecorded}\``
       : `a contract \`${cliCommand(invocation, 'migration list')}\` shows${
           recorded.length > 1
-            ? ` (\`${cliCommand(invocation, 'migration status')}\` shows the contract the database's marker names)`
+            ? ` (\`${cliCommand(invocation, 'migration status')}\` shows the contract the database's signature names)`
             : ''
         }`
   }`;
@@ -1018,9 +1018,9 @@ export function errorStatementOriginUnknown(
   if (origin.hash === null) {
     return new ActionableCliError(
       'MIGRATION.STATEMENT_ORIGIN_UNKNOWN',
-      'Cannot resolve statements: the database has no marker',
+      'Cannot resolve statements: the database has no contract signature',
       {
-        why: 'The database has no marker: Prisma has never initialised or updated it, so there is no earlier contract whose names a statement could rename.',
+        why: 'The database has no contract signature: Prisma has never initialised or updated it, so there is no earlier contract whose names a statement could rename.',
         fix: `Leave out the statements. If the database already holds data under the old names, preview the plan with --dry-run first. ${WITHOUT_STATEMENTS_DROPS}`,
         nextActions: [
           chooseAction(
@@ -1115,7 +1115,7 @@ const RENAMES_AND_DATA_NEED_MORE =
 
 /**
  * The `meta` of `MIGRATION.PATH_UNREACHABLE`: no path joins the two hashes in the space's graph
- * (`pathUnreachable`, where a space with no marker starts from the empty contract's hash), or the
+ * (`pathUnreachable`, where a space with no signature starts from the empty contract's hash), or the
  * space has no migrations at all (`neverPlanned`).
  */
 export type PathUnreachableMeta =
@@ -1239,7 +1239,7 @@ export function errorPathUnreachable(
 
 /**
  * Shared "needs a live database" precondition for read verbs that consult the
- * marker/ledger (`migration log`, `migration status`). A command needs both a
+ * signature/ledger (`migration log`, `migration status`). A command needs both a
  * connection string and a control-plane driver; either missing yields the same
  * `CONFIG.DB_CONNECTION_REQUIRED` envelope with `meta.missingFlags` (canonical long-form flags
  * per CLI Style Guide §Errors) so callers can react programmatically. Returns

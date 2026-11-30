@@ -2,7 +2,7 @@ import type { ExecutionPlan } from '@internal/framework-components/runtime';
 import type { SignatureReadResult, SqlQueryable } from '@internal/sql-relational-core/ast';
 
 /**
- * Reader of the SQL contract marker. SQL runtimes call `readSignature` on the driver before their first use of the database (unless `verifyMarker` is false). The adapter owns the full marker-read flow — probing for storage, issuing the read, decoding the row — and returns a tagged result so callers can distinguish "marker storage missing", "no row for this space", and "present".
+ * Reader of the SQL contract signature. SQL runtimes call `readSignature` on the driver before their first use of the database (unless `verifyMarker` is false). The adapter owns the full signature-read flow — probing for storage, issuing the read, decoding the row — and returns a tagged result so callers can distinguish "signature storage missing", "no row for this space", and "present".
  */
 export interface SignatureReader {
   readSignature(queryable: SqlQueryable): Promise<SignatureReadResult>;
@@ -10,7 +10,7 @@ export interface SignatureReader {
 
 /**
  * SQL family adapter SPI consumed by `SqlRuntimeBase`. Encapsulates the
- * runtime contract, marker reader, and plan validation logic so the
+ * runtime contract, signature reader, and plan validation logic so the
  * runtime can be unit-tested without a concrete SQL adapter profile.
  *
  * Implemented by `SqlFamilyAdapter` for production and by mock classes
@@ -23,10 +23,10 @@ export interface RuntimeFamilyAdapter<TContract = unknown> {
 }
 
 /**
- * Controls whether the runtime reads and checks the contract marker row on first use.
+ * Controls whether the runtime reads and checks the contract signature row on first use.
  *
- * - `'onFirstUse'` (default when omitted): the marker is read through the driver once per runtime lifetime, before the runtime's first use of the database: its first statement, or a connection taken to hold by `connection()`, a transaction or a subclass's raw connection, whichever comes first. Any hash mismatch or absent marker, and a marker that cannot be read or decoded, emits a structured `warn`-level log through the runtime's {@link RuntimeLog} and the work proceeds; a `warn` that throws is ignored. A read that cannot reach the database (a `SqlConnectionError`, `DRIVER.NOT_CONNECTED` or `DRIVER.CONNECTION_FAILED`) is the one exception: every call waiting on it rejects with that driver error, nothing is logged, and the next call reads again. Otherwise the check runs once whatever its outcome; later calls skip the marker reader entirely.
- * - `false`: the marker reader is never invoked. No log line is emitted. Use this to opt out of
+ * - `'onFirstUse'` (default when omitted): the signature is read through the driver once per runtime lifetime, before the runtime's first use of the database: its first statement, or a connection taken to hold by `connection()`, a transaction or a subclass's raw connection, whichever comes first. Any hash mismatch or absent signature, and a signature that cannot be read or decoded, emits a structured `warn`-level log through the runtime's {@link RuntimeLog} and the work proceeds; a `warn` that throws is ignored. A read that cannot reach the database (a `SqlConnectionError`, `DRIVER.NOT_CONNECTED` or `DRIVER.CONNECTION_FAILED`) is the one exception: every call waiting on it rejects with that driver error, nothing is logged, and the next call reads again. Otherwise the check runs once whatever its outcome; later calls skip the signature reader entirely.
+ * - `false`: the signature reader is never invoked. No log line is emitted. Use this to opt out of
  *   the diagnostic entirely (e.g. during a known deploy-skew window).
  *
  * A SQL runtime checks its stack against the contract when it is created (`CONTRACT.CAPABILITIES_NOT_PROVIDED`) and reports that through the same setting: `false` turns that warning off too.

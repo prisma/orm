@@ -62,7 +62,7 @@ async function writeAttestedMigration(
 describe('migrate — pending migration resolution', {
   timeout: timeouts.databaseOperation,
 }, () => {
-  it('finds pending path from empty marker to leaf', async () => {
+  it('finds pending path from empty signature to leaf', async () => {
     const tempDir = await createTempDir('pending-empty');
     const migrationsDir = join(tempDir, 'migrations');
     await mkdir(migrationsDir, { recursive: true });

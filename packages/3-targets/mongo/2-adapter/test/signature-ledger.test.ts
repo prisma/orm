@@ -16,7 +16,7 @@ let replSet: MongoMemoryReplSet;
 let client: MongoClient;
 let db: Db;
 let driver: MongoControlDriver;
-const dbName = 'marker_ledger_test';
+const dbName = 'signature_ledger_test';
 
 beforeAll(async () => {
   replSet = await MongoMemoryReplSet.create({
@@ -39,8 +39,8 @@ beforeEach(async () => {
 
 describe('readSignature', () => {
   it('returns null from empty collection', async () => {
-    const marker = await controlAdapter.readSignature(driver, APP);
-    expect(marker).toBeNull();
+    const signature = await controlAdapter.readSignature(driver, APP);
+    expect(signature).toBeNull();
   });
 
   it('defaults meta to empty object when absent from document', async () => {
@@ -52,9 +52,9 @@ describe('readSignature', () => {
       updatedAt: new Date(),
     });
 
-    const marker = await controlAdapter.readSignature(driver, APP);
-    expect(marker).not.toBeNull();
-    expect(marker?.meta).toEqual({});
+    const signature = await controlAdapter.readSignature(driver, APP);
+    expect(signature).not.toBeNull();
+    expect(signature?.meta).toEqual({});
   });
 
   it('defaults invariants to empty array when the field is absent (natural schemaless behaviour)', async () => {
@@ -66,8 +66,8 @@ describe('readSignature', () => {
       updatedAt: new Date(),
     });
 
-    const marker = await controlAdapter.readSignature(driver, APP);
-    expect(marker?.invariants).toEqual([]);
+    const signature = await controlAdapter.readSignature(driver, APP);
+    expect(signature?.invariants).toEqual([]);
   });
 
   it('defaults updatedAt to a fresh Date when absent from document', async () => {
@@ -78,8 +78,8 @@ describe('readSignature', () => {
       profileHash: 'def',
     });
 
-    const marker = await controlAdapter.readSignature(driver, APP);
-    expect(marker?.updatedAt).toBeInstanceOf(Date);
+    const signature = await controlAdapter.readSignature(driver, APP);
+    expect(signature?.updatedAt).toBeInstanceOf(Date);
   });
 
   it('throws when invariants is present but not a string array (storage corruption)', async () => {
@@ -117,7 +117,7 @@ describe('readSignature', () => {
     });
   });
 
-  it('partitions reads by space — a marker for one space is invisible to another', async () => {
+  it('partitions reads by space — a signature for one space is invisible to another', async () => {
     await controlAdapter.initSignature(driver, APP, {
       storageHash: 'app1',
       profileHash: 'appp1',
@@ -153,36 +153,36 @@ describe('initSignature', () => {
     expect(raw?.['profileHash']).toBe('def');
   });
 
-  it('initializes a marker that can be read back', async () => {
+  it('initializes a signature that can be read back', async () => {
     await controlAdapter.initSignature(driver, APP, {
       storageHash: 'abc',
       profileHash: 'def',
     });
 
-    const marker = await controlAdapter.readSignature(driver, APP);
-    expect(marker).not.toBeNull();
-    expect(marker?.storageHash).toBe('abc');
-    expect(marker?.profileHash).toBe('def');
-    expect(marker?.updatedAt).toBeInstanceOf(Date);
-    expect(marker?.meta).toEqual({});
-    expect(marker?.contractJson).toBeNull();
-    expect(marker?.canonicalVersion).toBeNull();
-    expect(marker?.appTag).toBeNull();
-    expect(marker?.invariants).toEqual([]);
+    const signature = await controlAdapter.readSignature(driver, APP);
+    expect(signature).not.toBeNull();
+    expect(signature?.storageHash).toBe('abc');
+    expect(signature?.profileHash).toBe('def');
+    expect(signature?.updatedAt).toBeInstanceOf(Date);
+    expect(signature?.meta).toEqual({});
+    expect(signature?.contractJson).toBeNull();
+    expect(signature?.canonicalVersion).toBeNull();
+    expect(signature?.appTag).toBeNull();
+    expect(signature?.invariants).toEqual([]);
   });
 
-  it('writes invariants to the marker document', async () => {
+  it('writes invariants to the signature document', async () => {
     await controlAdapter.initSignature(driver, APP, {
       storageHash: 'abc',
       profileHash: 'def',
       invariants: ['alpha', 'beta'],
     });
 
-    const marker = await controlAdapter.readSignature(driver, APP);
-    expect(marker?.invariants).toEqual(['alpha', 'beta']);
+    const signature = await controlAdapter.readSignature(driver, APP);
+    expect(signature?.invariants).toEqual(['alpha', 'beta']);
   });
 
-  it('co-existing markers for different spaces do not collide', async () => {
+  it('co-existing signatures for different spaces do not collide', async () => {
     await controlAdapter.initSignature(driver, APP, {
       storageHash: 'app1',
       profileHash: 'appp1',
@@ -212,9 +212,9 @@ describe('updateSignature', () => {
 
     expect(updated).toBe(true);
 
-    const marker = await controlAdapter.readSignature(driver, APP);
-    expect(marker?.storageHash).toBe('v2');
-    expect(marker?.profileHash).toBe('p2');
+    const signature = await controlAdapter.readSignature(driver, APP);
+    expect(signature?.storageHash).toBe('v2');
+    expect(signature?.profileHash).toBe('p2');
   });
 
   it('fails with wrong expected hash (CAS failure)', async () => {
@@ -230,8 +230,8 @@ describe('updateSignature', () => {
 
     expect(updated).toBe(false);
 
-    const marker = await controlAdapter.readSignature(driver, APP);
-    expect(marker?.storageHash).toBe('v1');
+    const signature = await controlAdapter.readSignature(driver, APP);
+    expect(signature?.storageHash).toBe('v1');
   });
 
   it('does not cross-update a different space (CAS is per-space)', async () => {
@@ -270,8 +270,8 @@ describe('updateSignature', () => {
     });
 
     expect(updated).toBe(true);
-    const marker = await controlAdapter.readSignature(driver, APP);
-    expect(marker?.invariants).toEqual(['alpha', 'beta', 'gamma']);
+    const signature = await controlAdapter.readSignature(driver, APP);
+    expect(signature?.invariants).toEqual(['alpha', 'beta', 'gamma']);
   });
 
   it('dedupes and sorts the merged set', async () => {
@@ -287,8 +287,8 @@ describe('updateSignature', () => {
       invariants: ['delta', 'alpha', 'beta'],
     });
 
-    const marker = await controlAdapter.readSignature(driver, APP);
-    expect(marker?.invariants).toEqual(['alpha', 'beta', 'delta', 'gamma']);
+    const signature = await controlAdapter.readSignature(driver, APP);
+    expect(signature?.invariants).toEqual(['alpha', 'beta', 'delta', 'gamma']);
   });
 
   it('leaves existing invariants untouched when the caller omits the field', async () => {
@@ -303,8 +303,8 @@ describe('updateSignature', () => {
       profileHash: 'p2',
     });
 
-    const marker = await controlAdapter.readSignature(driver, APP);
-    expect(marker?.invariants).toEqual(['alpha']);
+    const signature = await controlAdapter.readSignature(driver, APP);
+    expect(signature?.invariants).toEqual(['alpha']);
   });
 
   it('treats [] as a no-op merge (does not clobber existing invariants)', async () => {
@@ -320,8 +320,8 @@ describe('updateSignature', () => {
       invariants: [],
     });
 
-    const marker = await controlAdapter.readSignature(driver, APP);
-    expect(marker?.invariants).toEqual(['alpha', 'beta']);
+    const signature = await controlAdapter.readSignature(driver, APP);
+    expect(signature?.invariants).toEqual(['alpha', 'beta']);
   });
 
   it('preserves both writers invariants under interleaved updates (server-side merge)', async () => {
@@ -348,8 +348,8 @@ describe('updateSignature', () => {
 
     expect(updatedA).toBe(true);
     expect(updatedB).toBe(true);
-    const marker = await controlAdapter.readSignature(driver, APP);
-    expect(marker?.invariants).toEqual(['alpha', 'beta']);
+    const signature = await controlAdapter.readSignature(driver, APP);
+    expect(signature?.invariants).toEqual(['alpha', 'beta']);
   });
 });
 
@@ -611,7 +611,7 @@ describe('mismatched _id and space (defence-in-depth)', () => {
   // initSignature writes _id === space, so a row where the two diverge can
   // only appear via direct corruption or a non-Prisma writer. The reads
   // and CAS update should ignore such rows so a malformed doc can't
-  // masquerade as a marker for either of the two implied spaces.
+  // masquerade as a signature for either of the two implied spaces.
   const insertMismatched = async () =>
     db.collection<{ _id: string; [key: string]: unknown }>('_prisma_migrations').insertOne({
       _id: APP,
@@ -635,9 +635,9 @@ describe('mismatched _id and space (defence-in-depth)', () => {
       profileHash: 'p1',
     });
 
-    const markers = await controlAdapter.readAllSignatures(driver);
-    expect(markers.size).toBe(1);
-    expect(markers.get(EXT)?.storageHash).toBe('ext1');
+    const signatures = await controlAdapter.readAllSignatures(driver);
+    expect(signatures.size).toBe(1);
+    expect(signatures.get(EXT)?.storageHash).toBe('ext1');
   });
 
   it('updateSignature CAS does not match a row whose _id does not equal space', async () => {
@@ -653,9 +653,9 @@ describe('mismatched _id and space (defence-in-depth)', () => {
 });
 
 describe('readAllSignatures', () => {
-  it('returns an empty map when no marker docs exist', async () => {
-    const markers = await controlAdapter.readAllSignatures(driver);
-    expect(markers.size).toBe(0);
+  it('returns an empty map when no signature docs exist', async () => {
+    const signatures = await controlAdapter.readAllSignatures(driver);
+    expect(signatures.size).toBe(0);
   });
 
   it('returns one entry per space, keyed by space id', async () => {
@@ -668,10 +668,10 @@ describe('readAllSignatures', () => {
       profileHash: 'p2',
     });
 
-    const markers = await controlAdapter.readAllSignatures(driver);
-    expect(markers.size).toBe(2);
-    expect(markers.get(APP)?.storageHash).toBe('app1');
-    expect(markers.get(EXT)?.storageHash).toBe('ext1');
+    const signatures = await controlAdapter.readAllSignatures(driver);
+    expect(signatures.size).toBe(2);
+    expect(signatures.get(APP)?.storageHash).toBe('app1');
+    expect(signatures.get(EXT)?.storageHash).toBe('ext1');
   });
 
   it('excludes ledger entries (filter keys on string _id with a space field)', async () => {
@@ -688,9 +688,9 @@ describe('readAllSignatures', () => {
       operations: [],
     });
 
-    const markers = await controlAdapter.readAllSignatures(driver);
-    expect(markers.size).toBe(1);
-    expect(markers.has(APP)).toBe(true);
+    const signatures = await controlAdapter.readAllSignatures(driver);
+    expect(signatures.size).toBe(1);
+    expect(signatures.has(APP)).toBe(true);
   });
 
   it('filters out malformed docs that lack the required space field', async () => {
@@ -705,9 +705,9 @@ describe('readAllSignatures', () => {
       profileHash: 'p2',
     });
 
-    const markers = await controlAdapter.readAllSignatures(driver);
-    expect(markers.size).toBe(1);
-    expect(markers.has(EXT)).toBe(true);
-    expect(markers.has('malformed')).toBe(false);
+    const signatures = await controlAdapter.readAllSignatures(driver);
+    expect(signatures.size).toBe(1);
+    expect(signatures.has(EXT)).toBe(true);
+    expect(signatures.has('malformed')).toBe(false);
   });
 });

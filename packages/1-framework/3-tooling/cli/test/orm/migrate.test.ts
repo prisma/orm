@@ -271,7 +271,7 @@ describe('migrate', () => {
       return (JSON.parse(await readFile(path, 'utf-8')) as { hash: string }).hash;
     }
 
-    it('advances to the marker when the connection comes from the config', async () => {
+    it('advances to the signature when the connection comes from the config', async () => {
       const cwd = await buildProject();
 
       const run = await harness(ormConfig(cwd)).run(['db', 'migrate', '--json'], { cwd });
@@ -860,7 +860,7 @@ describe('migrate', () => {
             { label: 'Create relation users' },
             {
               label: [
-                { text: 'marker ', tone: 'muted' },
+                { text: 'signature ', tone: 'muted' },
                 { text: C2, tone: 'identifier' },
               ],
             },

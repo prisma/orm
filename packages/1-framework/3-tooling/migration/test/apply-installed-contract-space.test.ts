@@ -25,7 +25,7 @@ const driver = { familyId: 'sql', targetId: 'postgres' } as ControlDriverInstanc
 >;
 
 const createOps = [
-  { id: 'create.marker', label: 'Create marker', operationClass: 'additive' },
+  { id: 'create.signature', label: 'Create signature', operationClass: 'additive' },
 ] as const;
 const addOps = [{ id: 'add.column', label: 'Add column', operationClass: 'additive' }] as const;
 
@@ -49,7 +49,10 @@ function space(headHash: string, migrations: readonly MigrationPackage[]): Contr
   };
 }
 
-function marker(storageHash: string, invariants: readonly string[] = []): ContractSignatureRecord {
+function signature(
+  storageHash: string,
+  invariants: readonly string[] = [],
+): ContractSignatureRecord {
   return {
     storageHash,
     profileHash: 'profile',
@@ -75,7 +78,7 @@ function ledgerEntry(to: string): LedgerEntryRecord {
 }
 
 function setup(options: {
-  readonly marker: ContractSignatureRecord | null;
+  readonly signature: ContractSignatureRecord | null;
   /** The rows later reads return, in order, after the first. */
   readonly laterSignatures?: readonly (ContractSignatureRecord | null)[];
   readonly ledger?: readonly LedgerEntryRecord[];
@@ -90,8 +93,8 @@ function setup(options: {
     readSignature: async ({ space: read }: { readonly space: string }) => {
       signatureReads.push(read);
       return signatureReads.length === 1
-        ? options.marker
-        : (options.laterSignatures?.[signatureReads.length - 2] ?? options.marker);
+        ? options.signature
+        : (options.laterSignatures?.[signatureReads.length - 2] ?? options.signature);
     },
     readLedger: async ({ space: read }: { readonly space?: string }) => {
       ledgerReads.push(read);
@@ -128,7 +131,7 @@ function setup(options: {
 describe('applyInstalledContractSpace', () => {
   it('reads the space row and touches nothing more when it is at the head', async () => {
     const { executions, signatureReads, familyInstance, migrations } = setup({
-      marker: marker('hash-2'),
+      signature: signature('hash-2'),
     });
 
     const result = await applyInstalledContractSpace({
@@ -146,7 +149,7 @@ describe('applyInstalledContractSpace', () => {
   });
 
   it('throws, running nothing, when no path provides an invariant the head requires', async () => {
-    const { executions, familyInstance, migrations } = setup({ marker: marker('hash-1') });
+    const { executions, familyInstance, migrations } = setup({ signature: signature('hash-1') });
     const withInvariant: ContractSpace = {
       ...space('hash-1', [first]),
       headRef: { hash: 'hash-1', invariants: ['_prisma:not-provided'] },
@@ -166,7 +169,7 @@ describe('applyInstalledContractSpace', () => {
   });
 
   it('runs the whole path once for one space when there is no row', async () => {
-    const { executions, familyInstance, migrations } = setup({ marker: null });
+    const { executions, familyInstance, migrations } = setup({ signature: null });
 
     const result = await applyInstalledContractSpace({
       spaceId: SPACE,
@@ -201,7 +204,7 @@ describe('applyInstalledContractSpace', () => {
   });
 
   it('starts the path at the row it reads', async () => {
-    const { executions, familyInstance, migrations } = setup({ marker: marker('hash-1') });
+    const { executions, familyInstance, migrations } = setup({ signature: signature('hash-1') });
 
     await applyInstalledContractSpace({
       spaceId: SPACE,
@@ -225,7 +228,7 @@ describe('applyInstalledContractSpace', () => {
       why: 'because',
       meta: { failingSpace: SPACE },
     } as unknown as MigrationRunnerFailure;
-    const { familyInstance, migrations } = setup({ marker: null, failure });
+    const { familyInstance, migrations } = setup({ signature: null, failure });
 
     const result = await applyInstalledContractSpace({
       spaceId: SPACE,
@@ -240,7 +243,7 @@ describe('applyInstalledContractSpace', () => {
   });
 
   it('refuses a space whose migration does not match its hash', async () => {
-    const { executions, familyInstance, migrations } = setup({ marker: null });
+    const { executions, familyInstance, migrations } = setup({ signature: null });
     const tampered: MigrationPackage = { ...first, ops: addOps };
 
     await expect(
@@ -258,7 +261,7 @@ describe('applyInstalledContractSpace', () => {
 
   it('applies nothing when the row is at a later contract and the ledger shows the database passed the head', async () => {
     const { executions, ledgerReads, familyInstance, migrations } = setup({
-      marker: marker('hash-newer'),
+      signature: signature('hash-newer'),
       ledger: [ledgerEntry('hash-1'), ledgerEntry('hash-2'), ledgerEntry('hash-newer')],
     });
 
@@ -277,7 +280,7 @@ describe('applyInstalledContractSpace', () => {
   });
 
   it('throws an internal error when the migrations do not reach the head from an empty database', async () => {
-    const { executions, familyInstance, migrations } = setup({ marker: null });
+    const { executions, familyInstance, migrations } = setup({ signature: null });
 
     await expect(
       applyInstalledContractSpace({
@@ -294,7 +297,7 @@ describe('applyInstalledContractSpace', () => {
 
   it('refuses a row at a contract the installed migrations do not reach, when the ledger never reached the head', async () => {
     const { executions, familyInstance, migrations } = setup({
-      marker: marker('hash-newer'),
+      signature: signature('hash-newer'),
       ledger: [ledgerEntry('hash-1'), ledgerEntry('hash-newer')],
     });
 
@@ -313,7 +316,7 @@ describe('applyInstalledContractSpace', () => {
 
   it('refuses a row that carries an invariant the installed migrations never provide, though the ledger reached the head', async () => {
     const { executions, familyInstance, migrations } = setup({
-      marker: marker('hash-next-major', ['_prisma:major-9']),
+      signature: signature('hash-next-major', ['_prisma:major-9']),
       ledger: [ledgerEntry('hash-1'), ledgerEntry('hash-2'), ledgerEntry('hash-next-major')],
     });
 
@@ -343,8 +346,8 @@ describe('applyInstalledContractSpace', () => {
 
     it('returns at the head when the other command brought it there', async () => {
       const { executions, signatureReads, familyInstance, migrations } = setup({
-        marker: marker('hash-1'),
-        laterSignatures: [marker('hash-2')],
+        signature: signature('hash-1'),
+        laterSignatures: [signature('hash-2')],
         failures: [originMismatch],
       });
 
@@ -366,8 +369,8 @@ describe('applyInstalledContractSpace', () => {
 
     it('plans again from the row it reads again when that is still behind', async () => {
       const { executions, familyInstance, migrations } = setup({
-        marker: null,
-        laterSignatures: [marker('hash-1')],
+        signature: null,
+        laterSignatures: [signature('hash-1')],
         failures: [originMismatch],
       });
 
@@ -389,8 +392,8 @@ describe('applyInstalledContractSpace', () => {
 
     it('returns a second origin mismatch as the failure', async () => {
       const { executions, familyInstance, migrations } = setup({
-        marker: null,
-        laterSignatures: [marker('hash-1')],
+        signature: null,
+        laterSignatures: [signature('hash-1')],
         failures: [originMismatch, originMismatch],
       });
 
@@ -416,7 +419,7 @@ describe('applyInstalledContractSpace', () => {
         why: 'because',
         meta: { failingSpace: SPACE },
       } as unknown as MigrationRunnerFailure;
-      const { signatureReads, familyInstance, migrations } = setup({ marker: null, failure });
+      const { signatureReads, familyInstance, migrations } = setup({ signature: null, failure });
 
       await applyInstalledContractSpace({
         spaceId: SPACE,

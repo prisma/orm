@@ -45,7 +45,7 @@ function settledError(run: { readonly json: readonly { readonly kind: string }[]
   return Reflect.get(Object(envelope), 'error');
 }
 
-describe('db sign when a ref cannot be written after the markers are written', () => {
+describe('db sign when a ref cannot be written after the signatures are written', () => {
   beforeEach(() => {
     mocks.dbSign.mockResolvedValue(
       ok({
@@ -70,7 +70,7 @@ describe('db sign when a ref cannot be written after the markers are written', (
     expect(settledError(run)).toMatchObject({
       summary: 'Database signed, but 1 ref was not written',
       why: expect.stringMatching(
-        /^The database was signed: the markers of spaces "app", "pgvector" hold their contracts\. These refs were not written: ref "db" of space "app" \(.*EACCES.*\)\.$/,
+        /^The database was signed: the contract signatures of spaces "app", "pgvector" hold their contracts\. These refs were not written: ref "db" of space "app" \(.*EACCES.*\)\.$/,
       ),
       nextActions: [
         {
@@ -144,7 +144,7 @@ describe('db sign when a ref cannot be written after the markers are written', (
     expect(run.exitCode).toBe(2);
     expect(settledError(run)).toMatchObject({
       why: expect.stringMatching(
-        /^The database was signed: the marker of space "app" holds its contract\. Space "pgvector" was not signed, because its schema does not satisfy its contract\. Space "audit" was not signed, because its marker changed while db sign ran\. These refs were not written: ref "db" of space "app" \(.*EACCES.*\)\.$/,
+        /^The database was signed: the contract signature of space "app" holds its contract\. Space "pgvector" was not signed, because its schema does not satisfy its contract\. Space "audit" was not signed, because its signature changed while db sign ran\. These refs were not written: ref "db" of space "app" \(.*EACCES.*\)\.$/,
       ),
       meta: {
         signedSpaces: ['app'],
@@ -172,7 +172,7 @@ describe('db sign when a ref cannot be written after the markers are written', (
     expect(run.exitCode).toBe(2);
     expect(settledError(run)).toMatchObject({
       why: expect.stringMatching(
-        /^The database was signed: the marker of space "app" holds its contract\. Space "pgvector" was not signed, because the database does not provide what its contract requires\. These refs were not written: ref "db" of space "app" \(.*EACCES.*\)\.$/,
+        /^The database was signed: the contract signature of space "app" holds its contract\. Space "pgvector" was not signed, because the database does not provide what its contract requires\. These refs were not written: ref "db" of space "app" \(.*EACCES.*\)\.$/,
       ),
       meta: {
         signedSpaces: ['app'],
@@ -202,7 +202,7 @@ describe('db sign when a ref cannot be written after the markers are written', (
     expect(run.exitCode).toBe(2);
     expect(settledError(run)).toMatchObject({
       why: expect.stringMatching(
-        /^The database was signed: the marker of space "app" holds its contract\. Space "pgvector" was not signed, because its marker does not record invariants its head ref requires\. These refs were not written: ref "db" of space "app" \(.*EACCES.*\)\.$/,
+        /^The database was signed: the contract signature of space "app" holds its contract\. Space "pgvector" was not signed, because its signature does not record invariants its head ref requires\. These refs were not written: ref "db" of space "app" \(.*EACCES.*\)\.$/,
       ),
       nextActions: [
         {
@@ -254,7 +254,7 @@ describe('db sign when a ref cannot be written after the markers are written', (
     const error = settledError(run);
     expect(error).toMatchObject({
       why: expect.stringMatching(
-        /^The database was signed: the marker of space "app" holds its contract\. Space "pgvector" was not signed, because the database does not provide what its contract requires\. Space "pgvector" was not signed, because its marker does not record invariants its head ref requires\. These refs were not written: ref "db" of space "app" \(.*EACCES.*\)\.$/,
+        /^The database was signed: the contract signature of space "app" holds its contract\. Space "pgvector" was not signed, because the database does not provide what its contract requires\. Space "pgvector" was not signed, because its signature does not record invariants its head ref requires\. These refs were not written: ref "db" of space "app" \(.*EACCES.*\)\.$/,
       ),
       meta: {
         signedSpaces: ['app'],

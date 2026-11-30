@@ -91,13 +91,13 @@ const invocation = { cwd: '/work/app', configPath: undefined, dbGiven: false };
 
 function planned(args: {
   readonly extensions: ReadonlyArray<ReturnType<typeof space>>;
-  readonly markers: ReadonlyMap<string, { storageHash: string; invariants: readonly string[] }>;
+  readonly signatures: ReadonlyMap<string, { storageHash: string; invariants: readonly string[] }>;
   readonly appTargetHash?: string;
   readonly readLedger?: (spaceId: string) => Promise<readonly LedgerEntryRecord[]>;
 }) {
   return planEverySpace({
     aggregate: { targetId: 'postgres', app, extensions: args.extensions },
-    markers: args.markers,
+    signatures: args.signatures,
     appTarget: { hash: args.appTargetHash ?? APP_B, invariants: undefined, refName: undefined },
     storageNameOf: (operation) => operation.id,
     accessChangesOf: () => [],
@@ -120,8 +120,8 @@ function planApp(liveSignature: string, targetHash = APP_B, onSpace = app) {
   });
 }
 
-describe('planSpacePath with a marker outside the graph', () => {
-  it('reports a marker that is not a graph node', () => {
+describe('planSpacePath with a signature outside the graph', () => {
+  it('reports a signature that is not a graph node', () => {
     expect(planApp(APP_DELETED)).toEqual({
       kind: 'signature-outside-graph',
       spaceId: 'app',
@@ -130,7 +130,7 @@ describe('planSpacePath with a marker outside the graph', () => {
     });
   });
 
-  it('reports the marker of an application space with no migrations', () => {
+  it('reports the signature of an application space with no migrations', () => {
     const withoutMigrations = space({ spaceId: 'app', packages: [], head: APP_B });
 
     expect(planApp(APP_DELETED, APP_B, withoutMigrations)).toEqual({
@@ -141,7 +141,7 @@ describe('planSpacePath with a marker outside the graph', () => {
     });
   });
 
-  it('reports a marker outside the graph even when it is the target', () => {
+  it('reports a signature outside the graph even when it is the target', () => {
     expect(planApp(APP_DELETED, APP_DELETED)).toEqual({
       kind: 'signature-outside-graph',
       spaceId: 'app',
@@ -150,7 +150,7 @@ describe('planSpacePath with a marker outside the graph', () => {
     });
   });
 
-  it('plans the path when the marker is a graph node', () => {
+  it('plans the path when the signature is a graph node', () => {
     const outcome = planApp(APP_A);
 
     expect(
@@ -165,7 +165,7 @@ describe('planEverySpace', () => {
 
     const result = await planned({
       extensions: [supabase],
-      markers: new Map([
+      signatures: new Map([
         ['app', signatureAt(APP_B)],
         ['supabase', signatureAt(EXT_OLD)],
       ]),
@@ -179,7 +179,7 @@ describe('planEverySpace', () => {
   it('refuses for an extension outside its graph before the application space fails to find a path', async () => {
     const result = await planned({
       extensions: [pgvector],
-      markers: new Map([
+      signatures: new Map([
         ['app', signatureAt(APP_B)],
         ['pgvector', signatureAt(EXT_DELETED)],
       ]),
@@ -195,7 +195,7 @@ describe('planEverySpace', () => {
   it('refuses for the application space first when several spaces are outside their graphs', async () => {
     const result = await planned({
       extensions: [pgvector],
-      markers: new Map([
+      signatures: new Map([
         ['app', signatureAt(APP_DELETED)],
         ['pgvector', signatureAt(EXT_DELETED)],
       ]),
@@ -225,7 +225,7 @@ describe('planEverySpace', () => {
 
     const result = await planned({
       extensions: [],
-      markers: new Map([['app', signatureAt(APP_DELETED)]]),
+      signatures: new Map([['app', signatureAt(APP_DELETED)]]),
       readLedger,
     });
 
@@ -243,7 +243,7 @@ describe('planEverySpace', () => {
   it('refuses without the history when the ledger cannot be read', async () => {
     const result = await planned({
       extensions: [],
-      markers: new Map([['app', signatureAt(APP_DELETED)]]),
+      signatures: new Map([['app', signatureAt(APP_DELETED)]]),
       readLedger: async () => {
         throw new Error('permission denied for table _prisma_ledger');
       },
@@ -260,7 +260,7 @@ describe('planEverySpace', () => {
   it('gives the recovery the change policy of the refused space permits', async () => {
     const result = await planEverySpace({
       aggregate: { targetId: 'postgres', app, extensions: [] },
-      markers: new Map([['app', signatureAt(APP_DELETED)]]),
+      signatures: new Map([['app', signatureAt(APP_DELETED)]]),
       appTarget: { hash: APP_B, invariants: undefined, refName: undefined },
       storageNameOf: (operation) => operation.id,
       accessChangesOf: () => [],

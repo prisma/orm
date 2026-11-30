@@ -91,7 +91,7 @@ describe('orm()', () => {
     const runtime = createMockRuntime();
     let constructions = 0;
     class LazyPostCollection extends Collection<TestContract, 'Post'> {
-      readonly instanceSignature = ++constructions;
+      readonly instanceMarker = ++constructions;
     }
 
     const db = orm({

@@ -16,11 +16,11 @@ import {
 } from './db-update-statement-fixtures';
 
 describe('executeDbUpdate with statements', () => {
-  it('plans from the snapshot of the marker hash and hands the planner the resolved statements', async () => {
+  it('plans from the snapshot of the signature hash and hands the planner the resolved statements', async () => {
     const { migrations, calls } = recordingMigrations();
     const result = await update({
       migrationsDir: await migrationsDirWithSnapshot(origin),
-      marker: signatureAt(ORIGIN_HASH),
+      signature: signatureAt(ORIGIN_HASH),
       renames: ['Profile:User'],
       migrations,
     });
@@ -51,7 +51,7 @@ describe('executeDbUpdate with statements', () => {
     const { migrations, execute } = recordingMigrations();
     await update({
       migrationsDir: await migrationsDirWithSnapshot(origin),
-      marker: signatureAt(ORIGIN_HASH),
+      signature: signatureAt(ORIGIN_HASH),
       renames: ['Profile:User'],
       mode: 'apply',
       migrations,
@@ -60,12 +60,12 @@ describe('executeDbUpdate with statements', () => {
     expect(runnerOptions.perSpaceOptions[0].plan.origin).toBeNull();
   });
 
-  it('refuses statements when the snapshot of the marker hash cannot be read, naming why', async () => {
+  it('refuses statements when the snapshot of the signature hash cannot be read, naming why', async () => {
     const { migrations, calls } = recordingMigrations();
     await expect(
       update({
         migrationsDir: await migrationsDirWithSnapshot(origin),
-        marker: signatureAt(ORIGIN_HASH),
+        signature: signatureAt(ORIGIN_HASH),
         renames: ['Profile:User'],
         unreadableOrigin: true,
         migrations,
@@ -86,7 +86,7 @@ describe('executeDbUpdate with statements', () => {
     );
     const refusal = await update({
       migrationsDir,
-      marker: signatureAt(ORIGIN_HASH),
+      signature: signatureAt(ORIGIN_HASH),
       renames: ['Profile:User'],
       migrations,
     }).catch((error: unknown) => error);
@@ -106,7 +106,7 @@ describe('executeDbUpdate with statements', () => {
     const migrationsDir = await migrationsDirWithSnapshot(origin);
     const refusal = await update({
       migrationsDir,
-      marker: signatureAt(ORIGIN_HASH),
+      signature: signatureAt(ORIGIN_HASH),
       renames: ['Profile:User'],
       migrations,
       verifySnapshotContent: {
@@ -133,7 +133,7 @@ describe('executeDbUpdate with statements', () => {
     const { migrations } = recordingMigrations();
     const result = await update({
       migrationsDir: await migrationsDirWithSnapshot(origin),
-      marker: signatureAt(ORIGIN_HASH),
+      signature: signatureAt(ORIGIN_HASH),
       renames: ['Profile:User'],
       mode: 'apply',
       migrations,
@@ -146,7 +146,7 @@ describe('executeDbUpdate with statements', () => {
     const { migrations, calls } = recordingMigrations('destructive');
     const result = await update({
       migrationsDir: await migrationsDirWithSnapshot(origin),
-      marker: signatureAt(ORIGIN_HASH),
+      signature: signatureAt(ORIGIN_HASH),
       renames: ['Profile:User'],
       mode: 'apply',
       migrations,
@@ -155,13 +155,13 @@ describe('executeDbUpdate with statements', () => {
     expect(calls.every((call) => call.statements.length === 1)).toBe(true);
   });
 
-  it('refuses statements when the snapshot store has no contract for the marker hash', async () => {
+  it('refuses statements when the snapshot store has no contract for the signature hash', async () => {
     const { migrations, calls } = recordingMigrations();
     const migrationsDir = await migrationsDirWithSnapshot(undefined);
     await expect(
       update({
         migrationsDir,
-        marker: signatureAt(ORIGIN_HASH),
+        signature: signatureAt(ORIGIN_HASH),
         renames: ['Profile:User'],
         migrations,
       }),
@@ -178,7 +178,7 @@ describe('executeDbUpdate with statements', () => {
     await expect(
       update({
         migrationsDir: await migrationsDirWithSnapshot(undefined),
-        marker: signatureAt(ORIGIN_HASH),
+        signature: signatureAt(ORIGIN_HASH),
         renames: ['Profile:User'],
         invocation: { cwd: '/work/app', configPath: undefined, dbGiven: true },
         migrations,
@@ -196,12 +196,12 @@ describe('executeDbUpdate with statements', () => {
     });
   });
 
-  it('refuses statements when the database has no marker', async () => {
+  it('refuses statements when the database has no contract signature', async () => {
     const { migrations } = recordingMigrations();
     await expect(
       update({
         migrationsDir: await migrationsDirWithSnapshot(undefined),
-        marker: undefined,
+        signature: undefined,
         renames: ['Profile:User'],
         migrations,
       }),
@@ -218,7 +218,7 @@ describe('executeDbUpdate with statements', () => {
     await expect(
       update({
         migrationsDir: await migrationsDirWithSnapshot(destination),
-        marker: signatureAt(DESTINATION_HASH),
+        signature: signatureAt(DESTINATION_HASH),
         renames: ['Profile:User'],
         migrations,
       }),
@@ -242,7 +242,7 @@ describe('executeDbUpdate with statements', () => {
 
     const result = await update({
       migrationsDir: await migrationsDirWithSnapshot(origin),
-      marker: signatureAt(ORIGIN_HASH),
+      signature: signatureAt(ORIGIN_HASH),
       renames: ['Profile:User'],
       migrations,
     });
@@ -275,7 +275,7 @@ describe('executeDbUpdate with statements', () => {
 
     const result = await update({
       migrationsDir: await migrationsDirWithSnapshot(origin),
-      marker: signatureAt(ORIGIN_HASH),
+      signature: signatureAt(ORIGIN_HASH),
       renames: ['Profile:User'],
       fieldStatements: [{ verb: 'delete', text: 'User.nickname' }],
       migrations,
@@ -297,7 +297,7 @@ describe('executeDbUpdate with statements', () => {
     const withSnapshot = recordingMigrations();
     const result = await update({
       migrationsDir: await migrationsDirWithSnapshot(origin),
-      marker: signatureAt(ORIGIN_HASH),
+      signature: signatureAt(ORIGIN_HASH),
       renames: [],
       unreadableOrigin: true,
       migrations: withSnapshot.migrations,
@@ -308,7 +308,7 @@ describe('executeDbUpdate with statements', () => {
     const without = recordingMigrations();
     const withoutSnapshot = await update({
       migrationsDir: await migrationsDirWithSnapshot(undefined),
-      marker: signatureAt(ORIGIN_HASH),
+      signature: signatureAt(ORIGIN_HASH),
       renames: [],
       migrations: without.migrations,
     });
@@ -322,7 +322,7 @@ describe('executeDbUpdate with statements', () => {
     const warnings: { readonly path: string; readonly reason: string }[] = [];
     const result = await update({
       migrationsDir,
-      marker: signatureAt(ORIGIN_HASH),
+      signature: signatureAt(ORIGIN_HASH),
       renames: [],
       unreadableOrigin: true,
       onUnreadableOrigin: (unreadable) => warnings.push(unreadable),
@@ -344,7 +344,7 @@ describe('executeDbUpdate with statements', () => {
     const warnings: unknown[] = [];
     await update({
       migrationsDir: await migrationsDirWithSnapshot(undefined),
-      marker: signatureAt(ORIGIN_HASH),
+      signature: signatureAt(ORIGIN_HASH),
       renames: [],
       onUnreadableOrigin: (unreadable) => warnings.push(unreadable),
       migrations,

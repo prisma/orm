@@ -72,7 +72,7 @@ function contractAt(storageHash: string, geoPoint: readonly string[], status: re
 const origin = contractAt(ORIGIN_HASH, ['lat', 'lng'], ['OLD', 'NEW']);
 const destination = contractAt(DESTINATION_HASH, ['latitude', 'lng'], ['NEW']);
 
-const marker: ContractSignatureRecord = {
+const signature: ContractSignatureRecord = {
   storageHash: ORIGIN_HASH,
   profileHash: '',
   contractJson: null,
@@ -86,7 +86,7 @@ const marker: ContractSignatureRecord = {
 function familyAt(signatureRecord: ContractSignatureRecord) {
   return {
     familyId: 'sql',
-    signatureLocation: 'prisma_contract.marker',
+    signatureLocation: 'prisma.signatures',
     readAllSignatures: async () => new Map([['app', signatureRecord]]),
     readDatabaseConfig: async () => configOfAppSignature(new Map([['app', signatureRecord]])),
     introspect: async () => ({ tables: {} }),
@@ -188,7 +188,7 @@ async function runToProduction(options: {
   readonly statements?: readonly { readonly verb: 'backfill'; readonly text: string }[];
   readonly forbidDataLoss?: boolean;
   readonly invariants?: readonly string[];
-  readonly marker?: ContractSignatureRecord;
+  readonly signature?: ContractSignatureRecord;
   readonly emittedContractHash?: string;
   readonly migrateOnly?: boolean;
 }) {
@@ -222,7 +222,7 @@ async function runToProduction(options: {
       : { emittedContractHash: options.emittedContractHash }),
     driver: { close: vi.fn() } as unknown as ControlDriverInstance<'sql', 'postgres'>,
     adapter: {} as unknown as ControlAdapterInstance<'sql', 'postgres'>,
-    familyInstance: familyAt(options.marker ?? marker),
+    familyInstance: familyAt(options.signature ?? signature),
     contract: destination,
     mode: options.mode,
     migrations,
@@ -439,13 +439,13 @@ describe('db update --to <ref> when the migrations on disk that lead there lack 
 });
 
 describe('db update --to <ref> refused on a database at the ref contract that lacks an invariant no migration provides', () => {
-  const atDestination: ContractSignatureRecord = { ...marker, storageHash: DESTINATION_HASH };
+  const atDestination: ContractSignatureRecord = { ...signature, storageHash: DESTINATION_HASH };
   const refused = (emittedContractHash: string | undefined) =>
     runToProduction({
       mode: 'plan',
       migrationToRef: true,
       invariants: ['seeded'],
-      marker: atDestination,
+      signature: atDestination,
       migrateOnly: true,
       ...(emittedContractHash === undefined ? {} : { emittedContractHash }),
     }).then(({ result }) => adviceOf(result));

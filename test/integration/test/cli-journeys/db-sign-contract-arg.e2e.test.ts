@@ -7,7 +7,7 @@
  * - `--contract <hash>`
  * - `--contract <ref-name>`
  *
- * Asserts that all four produce the same marker row when the DB
+ * Asserts that all four produce the same signature row when the DB
  * satisfies the contract.
  */
 
@@ -32,7 +32,7 @@ withTempDir(({ createTempDir }) => {
     const db = useDevDatabase();
 
     it(
-      'all four argument shapes produce identical marker rows',
+      'all four argument shapes produce identical signature rows',
       async () => {
         const ctx: JourneyContext = setupJourney({
           connectionString: db.connectionString,
@@ -84,7 +84,7 @@ withTempDir(({ createTempDir }) => {
         const h3 = extractHash(signatureExplicit);
         const h4 = extractHash(signatureRef);
 
-        expect(h1, 'default marker hash').toBeTruthy();
+        expect(h1, 'default signature hash').toBeTruthy();
         expect(h2, 'positional matches default').toBe(h1);
         expect(h3, 'explicit matches default').toBe(h1);
         expect(h4, 'ref matches default').toBe(h1);

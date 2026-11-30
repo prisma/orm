@@ -46,7 +46,7 @@ export interface LiveSignatureUse {
   readonly needsDatabase: boolean;
 }
 
-/** Where `--from`/`--to` read the live marker: an omitted or `@db` origin, and an `@db` target. */
+/** Where `--from`/`--to` read the live signature: an omitted or `@db` origin, and an `@db` target. */
 export function liveSignatureUse(flags: {
   readonly from: string | undefined;
   readonly to: string | undefined;
@@ -79,7 +79,7 @@ export function retryCommandFor(args: {
   ].join(' ');
 }
 
-/** The missing-connection error for a command whose `--from`/`--to` read the live marker, or `null`. */
+/** The missing-connection error for a command whose `--from`/`--to` read the live signature, or `null`. */
 export function requireDatabaseForLiveSignatureUse(args: {
   readonly from: string | undefined;
   readonly to: string | undefined;
@@ -95,8 +95,8 @@ export function requireDatabaseForLiveSignatureUse(args: {
     hasDriver: args.hasDriver,
     why:
       isLiveSignatureRef(args.from) || isLiveSignatureRef(args.to)
-        ? `${LIVE_SIGNATURE_REF} resolves to the live database marker and requires a --db connection`
-        : `${args.commandName} needs a database connection to read the live marker (or pass --from <contract> to run offline)`,
+        ? `${LIVE_SIGNATURE_REF} resolves to the database's contract signature and requires a --db connection`
+        : `${args.commandName} needs a database connection to read the database's contract signature (or pass --from <contract> to run offline)`,
     commandName: args.commandName,
     retryCommand: retryCommandFor({
       commandName: args.commandName,

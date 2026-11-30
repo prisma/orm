@@ -18,11 +18,11 @@ async function plantNullInvariants(connectionString: string) {
 }
 
 withTempDir(({ createTempDir }) => {
-  describe('marker read typed errors — corrupt marker on migration status', () => {
+  describe('signature read typed errors — corrupt signature on migration status', () => {
     const db = useDevDatabase();
 
     it(
-      'returns CONTRACT.SIGNATURE_ROW_CORRUPT on migration status when marker is corrupt and migrations dir is empty',
+      'returns CONTRACT.SIGNATURE_ROW_CORRUPT on migration status when signature is corrupt and migrations dir is empty',
       async () => {
         const ctx = setupJourney({ connectionString: db.connectionString, createTempDir });
 
@@ -40,7 +40,7 @@ withTempDir(({ createTempDir }) => {
             ok: false,
             error: {
               code: 'CONTRACT.SIGNATURE_ROW_CORRUPT',
-              summary: 'Marker row is corrupt or incompatible',
+              summary: 'Signature row is corrupt or incompatible',
             },
           },
         });

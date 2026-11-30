@@ -68,12 +68,12 @@ function unsupportedDdl(ast: DdlNode): Error {
 }
 
 /**
- * The MySQL control adapter, for MySQL or a target that extends it. It introspects the connection's database from `information_schema`, creates, reads and writes the marker and ledger tables, takes the marker lock, and runs work in a transaction. Query lowering refuses with `RUNTIME.AST_UNSUPPORTED`.
+ * The MySQL control adapter, for MySQL or a target that extends it. It introspects the connection's database from `information_schema`, creates, reads and writes the signature and ledger tables, takes the signature lock, and runs work in a transaction. Query lowering refuses with `RUNTIME.AST_UNSUPPORTED`.
  */
 export class MysqlControlAdapter<TargetId extends string> implements SqlControlAdapter<TargetId> {
   readonly familyId = 'sql' as const;
   readonly signatureLocation = MARKER_TABLE_NAME;
-  readonly databaseConfigLocation = `the application space's marker in ${MARKER_TABLE_NAME}`;
+  readonly databaseConfigLocation = `the application space's signature in ${MARKER_TABLE_NAME}`;
 
   /** `declaredDataTypes` are the stack's data types, which introspection resolves each column's reported type over. */
   constructor(
@@ -138,12 +138,12 @@ export class MysqlControlAdapter<TargetId extends string> implements SqlControlA
     return result.kind === 'present' ? result.record : null;
   }
 
-  /** MySQL and MariaDB record the database's policies in the application space's marker, under `meta.policies`, so its config is read from that marker. */
+  /** MySQL and MariaDB record the database's policies in the application space's signature, under `meta.policies`, so its config is read from that signature. */
   async readDatabaseConfig(
     driver: SqlControlDriverInstance<TargetId>,
   ): Promise<DatabaseConfigRecord> {
-    const marker = await this.readSignature(driver, APP_SPACE_ID);
-    return { policies: marker?.meta[DATABASE_POLICIES_META_KEY] };
+    const signature = await this.readSignature(driver, APP_SPACE_ID);
+    return { policies: signature?.meta[DATABASE_POLICIES_META_KEY] };
   }
 
   async readAllSignatures(
@@ -151,10 +151,10 @@ export class MysqlControlAdapter<TargetId extends string> implements SqlControlA
   ): Promise<ReadonlyMap<string, ContractSignatureRecord>> {
     return withSignatureReadErrorHandling(
       async () => {
-        const markers = new Map<string, ContractSignatureRecord>();
+        const signatures = new Map<string, ContractSignatureRecord>();
         for (const row of (await readSignatureRows(driver, undefined)) ?? []) {
           const space = String(row['space']);
-          markers.set(
+          signatures.set(
             space,
             parseSignatureRowSafely(row, () => decodeMysqlSignatureRow(row), {
               space,
@@ -162,7 +162,7 @@ export class MysqlControlAdapter<TargetId extends string> implements SqlControlA
             }),
           );
         }
-        return markers;
+        return signatures;
       },
       { space: APP_SPACE_ID, signatureLocation: MARKER_TABLE_NAME },
     );
@@ -194,7 +194,7 @@ export class MysqlControlAdapter<TargetId extends string> implements SqlControlA
     await upsertSignatureRow(driver, space, destination);
   }
 
-  /** MySQL and MariaDB record the database's policies in the application space's marker; see {@link recordPoliciesInAppSignature}. */
+  /** MySQL and MariaDB record the database's policies in the application space's signature; see {@link recordPoliciesInAppSignature}. */
   async recordDatabasePolicies(
     driver: SqlControlDriverInstance<TargetId>,
     policies: DatabasePolicies,
@@ -229,7 +229,7 @@ export class MysqlControlAdapter<TargetId extends string> implements SqlControlA
   /** Takes no lock: MySQL's `GET_LOCK` lives for the session, not the transaction, so {@link holdSignatureLock} takes it around the transaction instead. */
   async lockSignature(_driver: SqlControlDriverInstance<TargetId>): Promise<void> {}
 
-  /** Takes `GET_LOCK` before `work` runs and releases it when `work` ends, so `db sign` creates the marker table, whose DDL would end a transaction, under the lock. */
+  /** Takes `GET_LOCK` before `work` runs and releases it when `work` ends, so `db sign` creates the signature table, whose DDL would end a transaction, under the lock. */
   async holdSignatureLock<T>(
     driver: SqlControlDriverInstance<TargetId>,
     work: () => Promise<T>,

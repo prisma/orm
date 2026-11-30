@@ -40,7 +40,7 @@ import { mapSignatureCheckFailures } from './signature-check-failures';
 
 /**
  * Span IDs emitted via `onProgress` during the aggregate verify flow.
- * Mirrors the span identifiers used by the legacy precheck / marker-check
+ * Mirrors the span identifiers used by the legacy precheck / signature-check
  * helpers so structured-output renderers and progress tests keep working.
  */
 const SPAN_IDS = {
@@ -68,7 +68,7 @@ export interface ExecuteDbVerifyOptions<TFamilyId extends string, TTargetId exte
   readonly mode: 'strict' | 'lenient';
   readonly skipSchema: boolean;
   readonly skipSignature: boolean;
-  /** The command line the advice of a marker mismatch repeats: its `--config` and `--db`. */
+  /** The command line the advice of a signature mismatch repeats: its `--config` and `--db`. */
   readonly invocation?: CliInvocation;
   /** Content check for contract snapshots the aggregate loader resolves. */
   readonly verifySnapshotContent?: SnapshotContentVerifier;
@@ -80,7 +80,7 @@ export interface ExecuteDbVerifyOptions<TFamilyId extends string, TTargetId exte
 /**
  * Result of the aggregate verify operation.
  *
- * Marker drift keeps the envelope shape the legacy
+ * Signature drift keeps the envelope shape the legacy
  * `runContractSpaceVerifierSignatureCheck` emitted, but rides the success value
  * as {@link ExecuteDbVerifySuccess.signatureDrift}: the check ran to completion,
  * so drift is a finding for the caller to settle, not a failure to run.
@@ -100,8 +100,8 @@ export interface ExecuteDbVerifySuccess {
   readonly spaceOrder: readonly string[];
   readonly appSpaceId: string;
   /**
-   * Per-space marker drift the verifier found — a hash mismatch, missing
-   * invariants, an orphan marker row — as the violation envelope. The check
+   * Per-space signature drift the verifier found — a hash mismatch, missing
+   * invariants, an orphan signature row — as the violation envelope. The check
    * completed and this is its verdict, so it rides the success value: callers
    * settle it as a finding, while the failure lane stays reserved for a check
    * that could not run (loader violations, introspection failure).
@@ -119,11 +119,11 @@ export type ExecuteDbVerifyResult = Result<ExecuteDbVerifySuccess, CliStructured
  *    from descriptors + on-disk on-disk artefacts. Layout / drift /
  *    integrity / disjointness violations short-circuit with a
  *    structured CLI error.
- * 2. **Read DB state**: marker rows + (when `skipSchema` is `false`)
+ * 2. **Read DB state**: signature rows + (when `skipSchema` is `false`)
  *    schema introspection.
  * 3. **Verify**: {@link verifyMigration} returns per-space `signatureCheck` +
  *    per-space `schemaCheck` (each contract space verified against the full schema,
- *    then scoped to its own contract space). Marker drift is returned as the
+ *    then scoped to its own contract space). Signature drift is returned as the
  *    success value's `signatureDrift` envelope for callers to settle as a
  *    finding. Verify results are returned to the caller verbatim.
  */
@@ -186,7 +186,7 @@ export async function executeDbVerify<TFamilyId extends string, TTargetId extend
 }
 
 /**
- * What the commands that change the database would do with the Prisma space's row, as a finding: nothing at or ahead of the head, `CONTRACT.PRISMA_SPACE_BEHIND` when there is no row or it is behind the head, and `MIGRATION.INSTALLED_SPACE_UNREACHABLE` when this release cannot use it. The application's own marker finding, such as a database with no marker at all, is reported in its place.
+ * What the commands that change the database would do with the Prisma space's row, as a finding: nothing at or ahead of the head, `CONTRACT.PRISMA_SPACE_BEHIND` when there is no row or it is behind the head, and `MIGRATION.INSTALLED_SPACE_UNREACHABLE` when this release cannot use it. The application's own signature finding, such as a database with no signature at all, is reported in its place.
  */
 async function prismaSpaceFinding<TFamilyId extends string, TTargetId extends string>(
   options: ExecuteDbVerifyOptions<TFamilyId, TTargetId>,
@@ -390,7 +390,7 @@ function buildSkippedSchemaResult(space: AggregateContractSpace): VerifyDatabase
 }
 
 /**
- * Translate per-space marker check failures and orphan markers into a
+ * Translate per-space signature check failures and orphan signatures into a
  * single CLI structured error envelope. Preserves the legacy code
  * `MIGRATION.CONTRACT_SPACE_VIOLATION` (was emitted by
  * `runContractSpaceVerifierSignatureCheck`).

@@ -41,7 +41,7 @@ const dummyContract = {
 
 describe('executeDbInit', () => {
   describe('the check for rows of spaces the project does not declare', () => {
-    const marker = { storageHash: 'other', profileHash: 'other', invariants: [], meta: {} };
+    const signature = { storageHash: 'other', profileHash: 'other', invariants: [], meta: {} };
     const migrations = {
       createPlanner: () => ({
         plan: vi.fn().mockReturnValue({
@@ -72,9 +72,9 @@ describe('executeDbInit', () => {
         adapter: {} as unknown as ControlAdapterInstance<'sql', 'postgres'>,
         familyInstance: {
           ...createMockFamilyInstance(),
-          readAllSignatures: async () => new Map([[space, marker]]),
-          readDatabaseConfig: async () => configOfAppSignature(new Map([[space, marker]])),
-          signatureLocation: 'prisma.marker',
+          readAllSignatures: async () => new Map([[space, signature]]),
+          readDatabaseConfig: async () => configOfAppSignature(new Map([[space, signature]])),
+          signatureLocation: 'prisma.signatures',
         } as unknown as ControlFamilyInstance<'sql', unknown>,
         contract: dummyContract,
         mode: 'apply',

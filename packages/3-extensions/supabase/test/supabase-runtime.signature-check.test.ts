@@ -86,14 +86,14 @@ function createPooledDriver(size: number) {
 
 function signatureReadThroughQueryable() {
   return vi.fn(async (queryable: SqlQueryable): Promise<SignatureReadResult> => {
-    for await (const _row of queryable.query({ sql: 'select marker' })) {
+    for await (const _row of queryable.query({ sql: 'select signature' })) {
       // drain
     }
     return { kind: 'absent' };
   });
 }
 
-describe('the contract marker check of a role-bound query', () => {
+describe('the contract signature check of a role-bound query', () => {
   it('runs through the driver, as the login role, before the role session is opened, on a pool of one', async () => {
     const { driver, roleStatements } = createPooledDriver(1);
     const readSignature = signatureReadThroughQueryable();

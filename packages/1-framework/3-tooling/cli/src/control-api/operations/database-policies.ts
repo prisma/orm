@@ -78,8 +78,8 @@ export function checkRunPolicies(args: {
   readonly command: ChangePolicyCheckedCommand;
   /** The application space, whose migrations and refs the refusal's advice names. */
   readonly app: PlanSpace & { readonly spaceId: string };
-  /** The markers the run read, which say where the database is. */
-  readonly markers: ReadonlyMap<string, ContractSignatureRecordLike | null>;
+  /** The signatures the run read, which say where the database is. */
+  readonly signatures: ReadonlyMap<string, ContractSignatureRecordLike | null>;
   readonly inForce: DatabasePolicies;
   readonly ref: NamedRef | undefined;
   readonly permitPolicyChange: boolean;
@@ -116,7 +116,7 @@ export function checkRunPolicies(args: {
         targetHash: args.targetHash,
         migrationPlan: migrationPlanForDatabase(
           app,
-          args.markers.get(app.spaceId),
+          args.signatures.get(app.spaceId),
           ref === undefined
             ? { kind: 'contract', hash: args.targetHash }
             : { kind: 'ref', name: ref.name },

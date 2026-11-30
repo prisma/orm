@@ -16,7 +16,7 @@ import {
   testTimeout,
 } from './fixtures/runner-fixtures';
 
-describe('PostgresMigrationRunner marker lock', { concurrent: false }, () => {
+describe('PostgresMigrationRunner signature lock', { concurrent: false }, () => {
   let database: Awaited<ReturnType<typeof createTestDatabase>>;
   let driver: PostgresControlDriver;
 
@@ -31,7 +31,7 @@ describe('PostgresMigrationRunner marker lock', { concurrent: false }, () => {
     await database.close();
   }, testTimeout);
 
-  it('takes the one advisory lock of the marker table that db sign takes', {
+  it('takes the one advisory lock of the signature table that db sign takes', {
     timeout: testTimeout,
   }, async () => {
     const lockParams: (readonly unknown[] | undefined)[] = [];

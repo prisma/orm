@@ -172,7 +172,7 @@ const POSTGRES_LEDGER_TABLE = prismaTableLocation(PRISMA_TABLE_NAMES.ledger);
 const OTHER_TOOL_MIGRATION_TABLES: ReadonlySet<string> = new Set(['_prisma_migrations']);
 
 function signatureRowDecodeWhy(detail: string): string {
-  return `Invalid contract marker row: ${detail}`;
+  return `Invalid contract signature row: ${detail}`;
 }
 
 /** Whether the role may read the policies column of `prisma.config`, and whether row-level security filters what it reads there, from the catalogues. */
@@ -223,10 +223,10 @@ async function assertPoliciesReadable(driver: SqlControlDriverInstance<'postgres
   }
 }
 
-/** A row of `prisma.signatures` in the form the SQL family's marker parser reads, whose `updated_at` is the row's `signed_at`. */
+/** A row of `prisma.signatures` in the form the SQL family's signature parser reads, whose `updated_at` is the row's `signed_at`. */
 function decodePostgresSignatureRow(row: unknown, space: string): Record<string, unknown> {
   if (typeof row !== 'object' || row === null) {
-    const cause = new TypeError(`expected object marker row, got ${typeof row}`);
+    const cause = new TypeError(`expected object signature row, got ${typeof row}`);
     throw errorSignatureRowCorrupt({
       why: signatureRowDecodeWhy(cause.message),
       space,
@@ -628,7 +628,7 @@ export class PostgresControlAdapter implements SqlControlAdapter<'postgres'> {
     return true;
   }
 
-  /** The database's policies are the one row of `prisma.config`. The marker writes call this beside the application space's signature, in the same transaction, and the runner calls it for a run that changes only the policies. It is the only code outside the migrations of the `_prisma` contract space that writes the table. */
+  /** The database's policies are the one row of `prisma.config`. The signature writes call this beside the application space's signature, in the same transaction, and the runner calls it for a run that changes only the policies. It is the only code outside the migrations of the `_prisma` contract space that writes the table. */
   async recordDatabasePolicies(
     driver: SqlControlDriverInstance<'postgres'>,
     policies: DatabasePolicies,

@@ -125,7 +125,7 @@ function fakeDriver(): ControlDriverInstance<'sql', 'postgres'> {
 }
 
 function fakeFamily(
-  markers: ReadonlyMap<string, ContractSignatureRecord>,
+  signatures: ReadonlyMap<string, ContractSignatureRecord>,
 ): ControlFamilyInstance<'sql', unknown> {
   const used: Pick<
     ControlFamilyInstance<'sql', unknown>,
@@ -138,8 +138,8 @@ function fakeFamily(
     familyId: 'sql',
     deserializeContract: (json) =>
       blindCast<Contract, 'the snapshots in this test are written from Contract values'>(json),
-    readAllSignatures: async () => markers,
-    readDatabaseConfig: async () => configOfAppSignature(markers),
+    readAllSignatures: async () => signatures,
+    readDatabaseConfig: async () => configOfAppSignature(signatures),
     accessChangesOf: () => [],
   };
   return blindCast<
@@ -195,7 +195,7 @@ function schemaCheckFailingMigrations(issues: readonly SchemaDiffIssue[]) {
 
 function migrateOptions(args: {
   readonly migrationsDir: string;
-  readonly markers: ReadonlyMap<string, ContractSignatureRecord>;
+  readonly signatures: ReadonlyMap<string, ContractSignatureRecord>;
   readonly migrations: TargetMigrationsCapability<
     'sql',
     'postgres',
@@ -207,7 +207,7 @@ function migrateOptions(args: {
   return {
     driver: fakeDriver(),
     invocation: { cwd: '/work/app', configPath: undefined, dbGiven: false },
-    familyInstance: fakeFamily(args.markers),
+    familyInstance: fakeFamily(args.signatures),
     contract: APP_CONTRACT,
     migrations: args.migrations,
     frameworkComponents: [],
@@ -237,13 +237,13 @@ describe('executeMigrate runner schedule', () => {
     };
   }
 
-  it('records the policies a ref at the empty contract declares on a database with no marker', async () => {
+  it('records the policies a ref at the empty contract declares on a database with no signature', async () => {
     const migrationsDir = await migrationsDirWithOneAppEdge();
     const { runnerCalls, migrations } = recordingMigrations();
 
     const result = await executeMigrate(
       withPolicyChange(
-        migrateOptions({ migrationsDir, markers: new Map(), migrations }),
+        migrateOptions({ migrationsDir, signatures: new Map(), migrations }),
         EMPTY_CONTRACT_HASH,
       ),
     );
@@ -263,7 +263,7 @@ describe('executeMigrate runner schedule', () => {
       withPolicyChange(
         migrateOptions({
           migrationsDir,
-          markers: new Map([
+          signatures: new Map([
             ['app', signatureAt(APP_HEAD)],
             [EXTERNAL_SPACE, signatureAt(EXTERNAL_HEAD)],
           ]),
@@ -285,14 +285,14 @@ describe('executeMigrate runner schedule', () => {
     });
   });
 
-  it('leaves a database with no marker alone when the target is the empty contract', async () => {
+  it('leaves a database with no signature alone when the target is the empty contract', async () => {
     const migrationsDir = await migrationsDirWithOneAppEdge();
     const { runnerCalls, migrations } = recordingMigrations();
 
     const result = await executeMigrate(
       migrateOptions({
         migrationsDir,
-        markers: new Map(),
+        signatures: new Map(),
         migrations,
         refHash: EMPTY_CONTRACT_HASH,
       }),
@@ -303,7 +303,7 @@ describe('executeMigrate runner schedule', () => {
     expect(runnerCalls).toEqual([]);
   });
 
-  it('runs an all-external extension that needs its marker and keeps the unmarked app space out', async () => {
+  it('runs an all-external extension that needs its signature and keeps the unmarked app space out', async () => {
     const migrationsDir = await migrationsDirWithOneAppEdge();
     await addAllExternalSpace(migrationsDir);
     const { runnerCalls, migrations } = recordingMigrations();
@@ -311,7 +311,7 @@ describe('executeMigrate runner schedule', () => {
     const result = await executeMigrate(
       migrateOptions({
         migrationsDir,
-        markers: new Map(),
+        signatures: new Map(),
         migrations,
         extensions: [allExternalExtension()],
         refHash: EMPTY_CONTRACT_HASH,
@@ -329,7 +329,7 @@ describe('executeMigrate runner schedule', () => {
     const result = await executeMigrate(
       migrateOptions({
         migrationsDir,
-        markers: new Map([['app', signatureAt(APP_HEAD)]]),
+        signatures: new Map([['app', signatureAt(APP_HEAD)]]),
         migrations,
       }),
     );
@@ -346,7 +346,7 @@ describe('executeMigrate runner schedule', () => {
     const result = await executeMigrate(
       migrateOptions({
         migrationsDir,
-        markers: new Map([['app', signatureAt(APP_HEAD)]]),
+        signatures: new Map([['app', signatureAt(APP_HEAD)]]),
         migrations,
         extensions: [allExternalExtension()],
       }),
@@ -366,7 +366,7 @@ describe('executeMigrate runner schedule', () => {
     const result = await executeMigrate(
       migrateOptions({
         migrationsDir,
-        markers: new Map(),
+        signatures: new Map(),
         migrations: schemaCheckFailingMigrations([issue]),
       }),
     );

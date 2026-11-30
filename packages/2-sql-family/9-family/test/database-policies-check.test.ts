@@ -15,7 +15,7 @@ function familyRecording(policies: unknown) {
       return { policies };
     },
     readSignature: async () => {
-      reads.push('marker');
+      reads.push('signature');
       return null;
     },
   } as unknown as SqlControlFamilyInstance;
@@ -23,7 +23,7 @@ function familyRecording(policies: unknown) {
 }
 
 describe('checkDatabasePoliciesHeld', () => {
-  it("passes when the database's config still records the policies checked, reading no marker", async () => {
+  it("passes when the database's config still records the policies checked, reading no signature", async () => {
     const { family, reads } = familyRecording(undefined);
 
     const result = await checkDatabasePoliciesHeld(family, driver, DEFAULT_DATABASE_POLICIES);

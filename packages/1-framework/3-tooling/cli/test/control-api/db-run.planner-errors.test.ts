@@ -183,7 +183,7 @@ const ACTIONS = [
   { kind: 'run-command', label: 'Run db init again', command: '{bin} db init' },
 ];
 
-describe('db init, an extension space whose marker no migration path leaves', () => {
+describe('db init, an extension space whose signature no migration path leaves', () => {
   it('reports MIGRATION.PATH_UNREACHABLE for the space, with advice about the extension, not the app', async () => {
     const result = await dbInitPlan(
       {
@@ -204,7 +204,7 @@ describe('db init, an extension space whose marker no migration path leaves', ()
     }).toEqual({
       code: 'MIGRATION.PATH_UNREACHABLE',
       message: `Cannot resolve apply path for extension space "${AUDIT_SPACE}"`,
-      why: `No path in the on-disk migration graph for extension space "${AUDIT_SPACE}" leads from the contract its marker names ("${STRAY_HASH}") to the on-disk head ref hash "${AUDIT_HEAD}".`,
+      why: `No path in the on-disk migration graph for extension space "${AUDIT_SPACE}" leads from the contract its contract signature names ("${STRAY_HASH}") to the on-disk head ref hash "${AUDIT_HEAD}".`,
       fix: ADVICE,
       nextActions: ACTIONS,
       meta: {
@@ -217,7 +217,7 @@ describe('db init, an extension space whose marker no migration path leaves', ()
   });
 });
 
-describe('db init, an extension space with no marker whose migrations do not start from the empty contract', () => {
+describe('db init, an extension space with no signature whose migrations do not start from the empty contract', () => {
   it('reports MIGRATION.PATH_UNREACHABLE from the empty contract', async () => {
     const result = await dbInitPlan(
       {
@@ -230,7 +230,7 @@ describe('db init, an extension space with no marker whose migrations do not sta
     const failure = result.assertNotOk();
     expect({ code: failure.code, why: failure.why, meta: failure.meta }).toEqual({
       code: 'MIGRATION.PATH_UNREACHABLE',
-      why: `No path in the on-disk migration graph for extension space "${AUDIT_SPACE}" leads from the empty contract (the space has no marker) to the on-disk head ref hash "${AUDIT_HEAD}".`,
+      why: `No path in the on-disk migration graph for extension space "${AUDIT_SPACE}" leads from the empty contract (the space has no contract signature) to the on-disk head ref hash "${AUDIT_HEAD}".`,
       meta: {
         spaceId: AUDIT_SPACE,
         fromHash: EMPTY_CONTRACT_HASH,
@@ -241,7 +241,7 @@ describe('db init, an extension space with no marker whose migrations do not sta
   });
 });
 
-describe('db init, an extension space whose path from its marker misses a required invariant', () => {
+describe('db init, an extension space whose path from its signature misses a required invariant', () => {
   it('returns MIGRATION.NO_INVARIANT_PATH naming the space, the invariant and the path it would take', async () => {
     const side = migrationPackage('20260101T0000_side', EMPTY_CONTRACT_HASH, SIDE_HASH);
     const tail = migrationPackage('20260102T0000_tail', SIDE_HASH, AUDIT_HEAD);
@@ -267,7 +267,7 @@ describe('db init, an extension space whose path from its marker misses a requir
     }).toEqual({
       code: 'MIGRATION.NO_INVARIANT_PATH',
       message: `No path covers the required invariants of extension space "${AUDIT_SPACE}"`,
-      why: `The head of extension space "${AUDIT_SPACE}" requires invariants that no path of its migrations from the contract its marker names ("${SIDE_HASH}") provides: "audit-backfilled".`,
+      why: `The head of extension space "${AUDIT_SPACE}" requires invariants that no path of its migrations from the contract its contract signature names ("${SIDE_HASH}") provides: "audit-backfilled".`,
       fix: ADVICE,
       nextActions: ACTIONS,
       meta: {

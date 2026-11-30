@@ -826,7 +826,7 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
   }
 
   /**
-   * Returns a raw driver connection, after the contract marker check has finished through the driver; the check only logs, so a marker that cannot be read never stops the connection being taken; when the check's read fails with a connection error, this rejects with that error and takes no connection. Every connection the runtime or a subclass holds must come from here, so the check never waits for a connection its caller holds. SQL issued on it runs below the middleware/codec/telemetry pipeline. It carries its own lifecycle (`release`/`destroy`/`beginTransaction`); the caller owns disposal. It follows the runtime's close rule for connections: see {@link Runtime.close}. Pass the `activityParent` of the activity it is acquired for, so it is admitted after `close()` while that activity is open.
+   * Returns a raw driver connection, after the contract signature check has finished through the driver; the check only logs, so a signature that cannot be read never stops the connection being taken; when the check's read fails with a connection error, this rejects with that error and takes no connection. Every connection the runtime or a subclass holds must come from here, so the check never waits for a connection its caller holds. SQL issued on it runs below the middleware/codec/telemetry pipeline. It carries its own lifecycle (`release`/`destroy`/`beginTransaction`); the caller owns disposal. It follows the runtime's close rule for connections: see {@link Runtime.close}. Pass the `activityParent` of the activity it is acquired for, so it is admitted after `close()` while that activity is open.
    */
   protected async acquireRawConnection(
     options?: Pick<ActivityExecuteOptions, 'activityParent'>,
@@ -1627,8 +1627,8 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
         expected,
         actual: null,
         message: corrupt
-          ? 'Contract marker in database could not be decoded'
-          : 'Contract marker could not be read from database',
+          ? 'Contract signature in database could not be decoded'
+          : 'Contract signature could not be read from database',
         error: describeSignatureReadError(error),
       });
       return;
@@ -1652,23 +1652,23 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
         scope: 'signature-verification',
         expected,
         actual: null,
-        message: 'Contract marker not found in database',
+        message: 'Contract signature not found in database',
       });
       return;
     }
 
-    const marker = readResult.record;
-    const storageHashMatch = marker.storageHash === expectedStorageHash;
+    const signature = readResult.record;
+    const storageHashMatch = signature.storageHash === expectedStorageHash;
     const profileHashMatch =
-      expectedProfileHash === null || marker.profileHash === expectedProfileHash;
+      expectedProfileHash === null || signature.profileHash === expectedProfileHash;
 
     if (!storageHashMatch || !profileHashMatch) {
       this.sqlCtx.log.warn({
         code: 'CONTRACT.SIGNATURE_MISMATCH',
         scope: 'signature-verification',
         expected,
-        actual: { storageHash: marker.storageHash, profileHash: marker.profileHash ?? null },
-        message: 'Contract marker hash does not match runtime contract',
+        actual: { storageHash: signature.storageHash, profileHash: signature.profileHash ?? null },
+        message: 'Contract signature hash does not match runtime contract',
       });
     }
   }
@@ -1730,7 +1730,7 @@ function isConnectionFailure(error: unknown): error is Error {
   );
 }
 
-/** The driver's error when the marker read failed because the database could not be reached, unwrapped from the `CONTRACT.SIGNATURE_READ_FAILED` the marker readers wrap a `SqlConnectionError` in. */
+/** The driver's error when the signature read failed because the database could not be reached, unwrapped from the `CONTRACT.SIGNATURE_READ_FAILED` the signature readers wrap a `SqlConnectionError` in. */
 function unreachableDatabaseError(error: unknown): Error | undefined {
   const driverError =
     isStructuredError(error) && error.code === 'CONTRACT.SIGNATURE_READ_FAILED'

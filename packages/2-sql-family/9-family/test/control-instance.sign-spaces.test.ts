@@ -15,7 +15,7 @@ const EXT_SPACE_ID = 'pgvector';
 const EXT_HASH = 'e'.repeat(64);
 
 /**
- * An adapter over an in-memory marker table whose transaction restores the
+ * An adapter over an in-memory signature table whose transaction restores the
  * table when the callback throws, so a test can tell committed writes from
  * rolled-back ones.
  */
@@ -28,12 +28,12 @@ function createSignatureStore(
     readonly recordedPolicies?: unknown;
   } = {},
 ) {
-  let markers = new Map(Object.entries(initial));
+  let signatures = new Map(Object.entries(initial));
   const events: string[] = [];
   const adapter = {
     familyId: 'sql',
     targetId: 'postgres',
-    signatureLocation: 'stub_marker',
+    signatureLocation: 'stub_signatures',
     databaseConfigLocation: 'stub_config',
     async readDatabaseConfig() {
       events.push('read config');
@@ -44,14 +44,14 @@ function createSignatureStore(
       return { sql: options.bootstrapSql, params: [] };
     },
     async withTransaction<T>(_driver: unknown, fn: () => Promise<T>): Promise<T> {
-      const snapshot = new Map(markers);
+      const snapshot = new Map(signatures);
       events.push('BEGIN');
       try {
         const result = await fn();
         events.push('COMMIT');
         return result;
       } catch (error) {
-        markers = snapshot;
+        signatures = snapshot;
         events.push('ROLLBACK');
         throw error;
       }
@@ -75,14 +75,14 @@ function createSignatureStore(
       events.push(`record policies ${JSON.stringify(policies)}`);
     },
     async readSignature(_driver: unknown, space: string) {
-      const stored = markers.get(space);
+      const stored = signatures.get(space);
       return stored === undefined
         ? null
         : { meta: {}, ...stored, contractJson: null, updatedAt: new Date(), invariants: [] };
     },
     async insertSignature(_driver: unknown, space: string, destination: StoredSignature) {
       events.push(`insert ${space}`);
-      markers.set(space, {
+      signatures.set(space, {
         storageHash: destination.storageHash,
         profileHash: destination.profileHash,
       });
@@ -95,13 +95,13 @@ function createSignatureStore(
     ) {
       events.push(`update ${space}`);
       if (space === options.casLosesOn) {
-        markers.set(space, { storageHash: 'moved-mid-write', profileHash: 'moved-profile' });
+        signatures.set(space, { storageHash: 'moved-mid-write', profileHash: 'moved-profile' });
         return false;
       }
-      if (markers.get(space)?.storageHash !== expectedFrom) {
+      if (signatures.get(space)?.storageHash !== expectedFrom) {
         return false;
       }
-      markers.set(space, {
+      signatures.set(space, {
         storageHash: destination.storageHash,
         profileHash: destination.profileHash,
       });
@@ -112,7 +112,7 @@ function createSignatureStore(
     instance: createSqlFamilyInstance(
       makeStack({
         createAdapter: () =>
-          // The stub implements only the marker surface signSpaces touches.
+          // The stub implements only the signature surface signSpaces touches.
           adapter as unknown as SqlControlAdapter<string>,
       }),
     ),
@@ -123,7 +123,7 @@ function createSignatureStore(
         return { rows: [] };
       },
     } as unknown as SqlControlDriverInstance<string>,
-    markers: () => Object.fromEntries(markers),
+    signatures: () => Object.fromEntries(signatures),
   };
 }
 
@@ -133,8 +133,8 @@ const extContract = buildContract({ storageHash: EXT_HASH, profileHash: 'ext-pro
 const appHashes = { storageHash: FIXTURE_HASH, profileHash: 'fixture-profile-v1' };
 
 describe('sql family signatureLocation', () => {
-  it('names the marker location its control adapter names', () => {
-    expect(createSignatureStore({}).instance.signatureLocation).toBe('stub_marker');
+  it('names the signature location its control adapter names', () => {
+    expect(createSignatureStore({}).instance.signatureLocation).toBe('stub_signatures');
   });
 });
 
@@ -143,7 +143,7 @@ describe("sql family database's config", () => {
     expect(createSignatureStore({}).instance.databaseConfigLocation).toBe('stub_config');
   });
 
-  it('reads the config through its control adapter, whatever the markers hold', async () => {
+  it('reads the config through its control adapter, whatever the signatures hold', async () => {
     const store = createSignatureStore({}, { recordedPolicies: { change: ['migrate'] } });
 
     expect(await store.instance.readDatabaseConfig({ driver })).toEqual({
@@ -151,7 +151,7 @@ describe("sql family database's config", () => {
     });
   });
 
-  it('records the policies through its control adapter, writing no marker', async () => {
+  it('records the policies through its control adapter, writing no signature', async () => {
     const store = createSignatureStore({});
 
     await store.instance.recordDatabasePolicies({ driver, policies: DEFAULT_DATABASE_POLICIES });
@@ -161,7 +161,7 @@ describe("sql family database's config", () => {
 });
 
 describe('sql family signSpaces', () => {
-  it('writes the marker of every space in one transaction', async () => {
+  it('writes the signature of every space in one transaction', async () => {
     const store = createSignatureStore({
       [EXT_SPACE_ID]: { storageHash: 'old-ext', profileHash: 'old-ext-profile' },
     });
@@ -194,13 +194,13 @@ describe('sql family signSpaces', () => {
       `update ${EXT_SPACE_ID}`,
       'COMMIT',
     ]);
-    expect(store.markers()).toEqual({
+    expect(store.signatures()).toEqual({
       [APP_SPACE_ID]: { storageHash: FIXTURE_HASH, profileHash: 'fixture-profile-v1' },
       [EXT_SPACE_ID]: { storageHash: EXT_HASH, profileHash: 'ext-profile' },
     });
   });
 
-  it('leaves a marker that already holds the contract hashes unchanged', async () => {
+  it('leaves a signature that already holds the contract hashes unchanged', async () => {
     const store = createSignatureStore({
       [APP_SPACE_ID]: { storageHash: FIXTURE_HASH, profileHash: 'fixture-profile-v1' },
     });
@@ -262,13 +262,13 @@ describe('sql family signSpaces', () => {
       `update ${EXT_SPACE_ID}`,
       'COMMIT',
     ]);
-    expect(store.markers()).toEqual({
+    expect(store.signatures()).toEqual({
       [APP_SPACE_ID]: { storageHash: FIXTURE_HASH, profileHash: 'fixture-profile-v1' },
       [EXT_SPACE_ID]: { storageHash: 'moved-mid-write', profileHash: 'moved-profile' },
     });
   });
 
-  it('leaves a marker that changed after verification as it was, and signs the other spaces', async () => {
+  it('leaves a signature that changed after verification as it was, and signs the other spaces', async () => {
     const store = createSignatureStore({
       [APP_SPACE_ID]: { storageHash: 'moved-by-migrate', profileHash: 'moved-profile' },
     });
@@ -301,7 +301,7 @@ describe('sql family signSpaces', () => {
       },
     ]);
     expect(store.events).toEqual(['BEGIN', 'lock', `insert ${EXT_SPACE_ID}`, 'COMMIT']);
-    expect(store.markers()).toEqual({
+    expect(store.signatures()).toEqual({
       [APP_SPACE_ID]: { storageHash: 'moved-by-migrate', profileHash: 'moved-profile' },
       [EXT_SPACE_ID]: { storageHash: EXT_HASH, profileHash: 'ext-profile' },
     });
@@ -336,7 +336,7 @@ describe('sql family signSpaces', () => {
         comparison: { kind: 'moved', found: { ...DEFAULT_DATABASE_POLICIES, change: ['migrate'] } },
       },
     ]);
-    expect(store.markers()).toEqual({ [APP_SPACE_ID]: moved });
+    expect(store.signatures()).toEqual({ [APP_SPACE_ID]: moved });
   });
 
   it('signs an extension space without the application space when the policies still hold', async () => {
@@ -372,7 +372,7 @@ describe('sql family signSpaces', () => {
       expectedDatabasePolicies: DEFAULT_DATABASE_POLICIES,
     });
 
-    expect({ signatures, ext: store.markers()[EXT_SPACE_ID] }).toEqual({
+    expect({ signatures, ext: store.signatures()[EXT_SPACE_ID] }).toEqual({
       signatures: [
         {
           status: 'conflict',
@@ -389,7 +389,7 @@ describe('sql family signSpaces', () => {
     });
   });
 
-  it('compares the policies the config records when the database has no application marker', async () => {
+  it('compares the policies the config records when the database has no application signature', async () => {
     const store = createSignatureStore({}, { recordedPolicies: { change: ['migrate'] } });
 
     const signatures = await store.instance.signSpaces({
@@ -415,7 +415,7 @@ describe('sql family signSpaces', () => {
     });
   });
 
-  it('reports a marker written after a verification that found none as a conflict', async () => {
+  it('reports a signature written after a verification that found none as a conflict', async () => {
     const store = createSignatureStore({
       [APP_SPACE_ID]: { storageHash: 'written-by-migrate', profileHash: 'migrate-profile' },
     });
@@ -435,13 +435,16 @@ describe('sql family signSpaces', () => {
         found: { storageHash: 'written-by-migrate', profileHash: 'migrate-profile' },
       },
     ]);
-    expect(store.markers()).toEqual({
+    expect(store.signatures()).toEqual({
       [APP_SPACE_ID]: { storageHash: 'written-by-migrate', profileHash: 'migrate-profile' },
     });
   });
 
-  it('takes the lock and creates the marker table inside the transaction that writes markers', async () => {
-    const store = createSignatureStore({}, { bootstrapSql: 'CREATE TABLE IF NOT EXISTS marker' });
+  it('takes the lock and creates the signature table inside the transaction that writes signatures', async () => {
+    const store = createSignatureStore(
+      {},
+      { bootstrapSql: 'CREATE TABLE IF NOT EXISTS signature' },
+    );
 
     await store.instance.signSpaces({
       driver: store.driver,
@@ -451,17 +454,17 @@ describe('sql family signSpaces', () => {
     expect(store.events).toEqual([
       'BEGIN',
       'lock',
-      'CREATE TABLE IF NOT EXISTS marker',
+      'CREATE TABLE IF NOT EXISTS signature',
       'insert app',
       'COMMIT',
     ]);
   });
 
-  it('creates the marker table under a lock held outside the transaction when the adapter holds one', async () => {
+  it('creates the signature table under a lock held outside the transaction when the adapter holds one', async () => {
     const store = createSignatureStore(
       {},
       {
-        bootstrapSql: 'CREATE TABLE IF NOT EXISTS marker',
+        bootstrapSql: 'CREATE TABLE IF NOT EXISTS signature',
         holdsSignatureLockOutsideTransaction: true,
       },
     );
@@ -473,7 +476,7 @@ describe('sql family signSpaces', () => {
 
     expect(store.events).toEqual([
       'hold lock',
-      'CREATE TABLE IF NOT EXISTS marker',
+      'CREATE TABLE IF NOT EXISTS signature',
       'BEGIN',
       'insert app',
       'COMMIT',

@@ -211,7 +211,7 @@ export function definePolicyEnforcementJourneys(
   );
 
   it(
-    'reports the schema failure of an application space it cannot sign, on a database with a marker',
+    'reports the schema failure of an application space it cannot sign, on a database with a signature',
     async (test) => {
       await withProject(test, async (project) => {
         const base = await planTo(project, 'base', 'initial');
@@ -233,7 +233,7 @@ export function definePolicyEnforcementJourneys(
   );
 
   it(
-    'signs a database with no marker',
+    'signs a database with no signature',
     async (test) => {
       await withProject(test, async (project) => {
         writeFileSync(join(project.ctx.testDir, 'contract.prisma'), '// use prisma-8\n', 'utf-8');

@@ -31,7 +31,7 @@ describe('defineConfig', () => {
       emission: mockHook,
       create: () => ({
         familyId: 'sql',
-        signatureLocation: 'prisma_contract.marker',
+        signatureLocation: 'prisma.signatures',
         databaseConfigLocation: 'the table prisma.config',
         readDatabaseConfig: async () => ({ policies: undefined }),
         deserializeContract: (contract: unknown) => contract as Contract,

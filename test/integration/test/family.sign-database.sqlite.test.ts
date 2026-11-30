@@ -58,7 +58,7 @@ describe('family instance signSpaces on SQLite', () => {
     rmSync(directory, { recursive: true, force: true });
   });
 
-  it('leaves every marker as it was when a later marker write fails', async () => {
+  it('leaves every signature as it was when a later signature write fails', async () => {
     const driver = await sqliteDriver.create(join(directory, 'test.db'));
     try {
       await familyInstance.signSpaces({
@@ -68,7 +68,7 @@ describe('family instance signSpaces on SQLite', () => {
       await driver.query(`
         CREATE TRIGGER refuse_extension_marker BEFORE INSERT ON _prisma_marker
         WHEN NEW.space = 'ext'
-        BEGIN SELECT RAISE(ABORT, 'marker write refused'); END
+        BEGIN SELECT RAISE(ABORT, 'signature write refused'); END
       `);
 
       await expect(
@@ -86,10 +86,10 @@ describe('family instance signSpaces on SQLite', () => {
             { space: 'ext', contract: secondContract, expected: null },
           ],
         }),
-      ).rejects.toThrow(/marker write refused/);
+      ).rejects.toThrow(/signature write refused/);
 
-      const markers = await familyInstance.readAllSignatures({ driver });
-      expect([...markers].map(([space, marker]) => [space, marker.storageHash])).toEqual([
+      const signatures = await familyInstance.readAllSignatures({ driver });
+      expect([...signatures].map(([space, signature]) => [space, signature.storageHash])).toEqual([
         [APP_SPACE_ID, firstContract.storage.storageHash],
       ]);
       expect(secondContract.storage.storageHash).not.toBe(firstContract.storage.storageHash);

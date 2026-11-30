@@ -61,7 +61,7 @@ describe('MongoControlAdapterImpl.createRunnerDependencies', () => {
     expect(deps.driver).toBe(driver);
   });
 
-  it('routes marker operations through the control adapter with the control driver', async () => {
+  it('routes signature operations through the control adapter with the control driver', async () => {
     const adapter = new MongoControlAdapterImpl();
     const readSignature = vi.spyOn(adapter, 'readSignature').mockResolvedValue(null);
     const driver = fakeControlDriver();

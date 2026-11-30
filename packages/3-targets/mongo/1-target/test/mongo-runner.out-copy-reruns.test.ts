@@ -169,7 +169,7 @@ describe('MongoMigrationRunner, a stop after a copy that ends in $out', () => {
 
     expect(failureFields(result.assertNotOk())).toMatchObject({
       code: 'MIGRATION.SIGNATURE_CAS_FAILURE',
-      why: 'Another process changed the marker and changed it back while this run was writing it. Run the command again. The operations that ran before the failure stay applied.',
+      why: 'Another process changed the contract signature and changed it back while this run was writing it. Run the command again. The operations that ran before the failure stay applied.',
     });
   });
 

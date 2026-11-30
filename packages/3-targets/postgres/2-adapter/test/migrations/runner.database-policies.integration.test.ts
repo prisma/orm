@@ -171,8 +171,8 @@ describe('PostgresMigrationRunner database policies', { concurrent: false }, () 
     const result = await run([{ plan: selfEdgePlan(['inv-a']), migrationEdges: [] }]);
 
     result.assertOk();
-    const marker = await familyInstance.readSignature({ driver, space: APP_SPACE_ID });
-    expect({ invariants: marker?.invariants, policies: await recordedPolicies() }).toEqual({
+    const signature = await familyInstance.readSignature({ driver, space: APP_SPACE_ID });
+    expect({ invariants: signature?.invariants, policies: await recordedPolicies() }).toEqual({
       invariants: ['inv-a'],
       policies: MIGRATE_ONLY,
     });
@@ -302,10 +302,10 @@ describe('PostgresMigrationRunner database policies', { concurrent: false }, () 
         foundDatabasePolicies: MIGRATE_ONLY,
       },
     });
-    const marker = await familyInstance.readSignature({ driver, space: APP_SPACE_ID });
+    const signature = await familyInstance.readSignature({ driver, space: APP_SPACE_ID });
     expect({
       started,
-      invariants: marker?.invariants,
+      invariants: signature?.invariants,
       policies: await recordedPolicies(),
     }).toEqual({ started: [], invariants: [], policies: MIGRATE_ONLY });
   });

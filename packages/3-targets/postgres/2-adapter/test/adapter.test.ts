@@ -707,7 +707,7 @@ describe('Postgres adapter', () => {
     expect(typeof adapter.profile.readSignature).toBe('function');
   });
 
-  it('readSignature returns no-table when neither prisma.signatures nor the release-candidate marker table exists', async () => {
+  it("readSignature returns no-table when neither prisma.signatures nor the release candidates' prisma_contract.marker exists", async () => {
     const calls: Array<{ sql: string; params: readonly unknown[] | undefined }> = [];
     const queryable: SqlQueryable = {
       execute: async () => ({ affectedRows: 0 }),
@@ -727,7 +727,7 @@ describe('Postgres adapter', () => {
     expect(calls[1]?.params).toEqual(['prisma_contract', 'marker']);
   });
 
-  it('readSignature returns earlier-release when only the release-candidate marker table exists', async () => {
+  it("readSignature returns earlier-release when only the release candidates' prisma_contract.marker exists", async () => {
     let call = 0;
     const queryable: SqlQueryable = {
       execute: async () => ({ affectedRows: 0 }),

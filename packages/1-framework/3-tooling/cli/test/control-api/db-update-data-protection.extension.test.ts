@@ -157,7 +157,7 @@ async function update(policies: DeclaredDatabasePolicies | undefined) {
     adapter: {} as unknown as ControlAdapterInstance<'sql', 'postgres'>,
     familyInstance: {
       familyId: 'sql',
-      signatureLocation: 'prisma_contract.marker',
+      signatureLocation: 'prisma.signatures',
       readAllSignatures: async () => new Map([['app', signatureWith(policies)]]),
       readDatabaseConfig: async () =>
         configOfAppSignature(new Map([['app', signatureWith(policies)]])),

@@ -1,7 +1,7 @@
 import type { SqlControlDriverInstance } from '@internal/sql-contract/types';
 import { mysqlError } from './errors';
 
-/** How long a migration runner or `db sign` waits for another one to release the marker lock. */
+/** How long a migration runner or `db sign` waits for another one to release the signature lock. */
 export const SIGNATURE_LOCK_TIMEOUT_SECONDS = 60;
 
 /** `GET_LOCK` names are global to the server, so the name carries a hash of the connection's database: two databases on one server never wait on each other. */
@@ -13,7 +13,7 @@ function lockResult(rows: readonly Record<string, unknown>[]): string | undefine
 }
 
 /**
- * Takes the marker lock on the connection `driver` holds. MySQL holds a `GET_LOCK` lock for the session, not for a transaction, so the caller releases it with {@link releaseSignatureLock} on the same connection when the work it guards ends.
+ * Takes the signature lock on the connection `driver` holds. MySQL holds a `GET_LOCK` lock for the session, not for a transaction, so the caller releases it with {@link releaseSignatureLock} on the same connection when the work it guards ends.
  */
 export async function acquireSignatureLock(
   driver: SqlControlDriverInstance<string>,
@@ -25,9 +25,9 @@ export async function acquireSignatureLock(
   if (lockResult(rows) !== '1') {
     throw mysqlError(
       'MIGRATION.SIGNATURE_LOCK_TIMEOUT',
-      `Another process held the migration marker lock for ${timeoutSeconds} seconds.`,
+      `Another process held the migration signature lock for ${timeoutSeconds} seconds.`,
       {
-        why: 'A migration or db sign on this database is still running, and they write the contract markers one at a time.',
+        why: 'A migration or db sign on this database is still running, and they write the contract signatures one at a time.',
         fix: 'Wait for the other process to finish, then run the command again.',
         meta: { timeoutSeconds },
       },
@@ -35,7 +35,7 @@ export async function acquireSignatureLock(
   }
 }
 
-/** Releases the marker lock {@link acquireSignatureLock} took on this connection. */
+/** Releases the signature lock {@link acquireSignatureLock} took on this connection. */
 export async function releaseSignatureLock(
   driver: SqlControlDriverInstance<string>,
 ): Promise<void> {
@@ -43,7 +43,7 @@ export async function releaseSignatureLock(
 }
 
 /**
- * Releases the marker lock after work that failed, keeping that failure: a release that fails too is dropped. MySQL frees a session's locks when the session ends, which is the usual reason a release fails.
+ * Releases the signature lock after work that failed, keeping that failure: a release that fails too is dropped. MySQL frees a session's locks when the session ends, which is the usual reason a release fails.
  */
 async function releaseSignatureLockAfterFailure(
   driver: SqlControlDriverInstance<string>,
@@ -52,7 +52,7 @@ async function releaseSignatureLockAfterFailure(
 }
 
 /**
- * The one way MySQL holds the marker lock: takes it on the connection `driver` holds, runs `work`, and releases it on the same connection when `work` ends. A failed release is reported only when `work` succeeded; when `work` throws, or `succeeded` says its result is a failure, that outcome is what comes back.
+ * The one way MySQL holds the signature lock: takes it on the connection `driver` holds, runs `work`, and releases it on the same connection when `work` ends. A failed release is reported only when `work` succeeded; when `work` throws, or `succeeded` says its result is a failure, that outcome is what comes back.
  */
 export async function withSignatureLock<T>(
   driver: SqlControlDriverInstance<string>,

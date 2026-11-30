@@ -31,7 +31,7 @@ interface SignedSpaceJson {
   readonly previous?: { readonly storageHash: string };
 }
 
-type Markers = Record<string, unknown>;
+type Signatures = Record<string, unknown>;
 
 async function writePinnedExtensionDir(
   testDir: string,
@@ -100,7 +100,7 @@ export async function expectProjectWorksAgainstDatabase(project: Project): Promi
   expect(engineDiagnosticCodes(status)).not.toContain('MIGRATION.SIGNATURE_NOT_IN_HISTORY');
 }
 
-export async function postgresSignatures(connectionString: string): Promise<Markers> {
+export async function postgresSignatures(connectionString: string): Promise<Signatures> {
   return withClient(connectionString, async (client) => {
     const result = await client.query(
       "SELECT space, core_hash FROM prisma.signatures WHERE space <> '_prisma' ORDER BY space",
@@ -109,7 +109,7 @@ export async function postgresSignatures(connectionString: string): Promise<Mark
   });
 }
 
-export function sqliteSignatures(db: DatabaseSync): Markers {
+export function sqliteSignatures(db: DatabaseSync): Signatures {
   const rows = db.prepare('SELECT space, core_hash FROM _prisma_marker ORDER BY space').all();
   return Object.fromEntries(rows.map((row) => [row['space'], row['core_hash']]));
 }
@@ -123,12 +123,12 @@ export function dbRefPath(project: Project, space: string): string {
 }
 
 /**
- * The first `db sign` of a fresh database signs the app space and refuses the test extension's space: its head ref requires an invariant that only running its migration records. The refused space gets no marker row and no `db` ref, and the snapshot store is left as it was.
+ * The first `db sign` of a fresh database signs the app space and refuses the test extension's space: its head ref requires an invariant that only running its migration records. The refused space gets no signature row and no `db` ref, and the snapshot store is left as it was.
  */
 export async function signRefusingTestSpace(
   project: Project,
   hashes: { readonly appHash: string; readonly extHash: string },
-  readSignatures: () => Promise<Markers> | Markers,
+  readSignatures: () => Promise<Signatures> | Signatures,
 ): Promise<void> {
   const snapshotsBefore = snapshotStore(project);
 
@@ -153,7 +153,7 @@ export async function signRefusingTestSpace(
 }
 
 /**
- * Makes a database signed before an upgrade look as it did then: the app marker holds a hash the project no longer has, and the extension space's marker holds an old hash and records the invariant its migration provided, as it would after that migration ran. `extensionSignature` says whether the extension space already has a marker row to age or needs one inserted; each statement must touch exactly one row.
+ * Makes a database signed before an upgrade look as it did then: the app signature holds a hash the project no longer has, and the extension space's signature holds an old hash and records the invariant its migration provided, as it would after that migration ran. `extensionSignature` says whether the extension space already has a signature row to age or needs one inserted; each statement must touch exactly one row.
  */
 export async function ageSignaturesOnPostgres(
   connectionString: string,

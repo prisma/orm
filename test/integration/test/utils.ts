@@ -112,7 +112,7 @@ export async function createTestRuntimeFromClient(
 }
 
 /**
- * Sets up database schema and data, then writes the contract marker.
+ * Sets up database schema and data, then writes the contract signature.
  * This helper DRYs up the common pattern of database setup in e2e tests.
  */
 export async function setupE2EDatabase(

@@ -1,6 +1,6 @@
 /**
  * A project for the database-policy journeys, on any of the four targets: a PSL contract with a
- * base and a next version, a config pointing at the test's database, and readers for the marker
+ * base and a next version, a config pointing at the test's database, and readers for the signature
  * and the ledger the CLI wrote.
  */
 
@@ -272,7 +272,7 @@ function controlClient(project: PolicyProject) {
   }
 }
 
-/** The application space's marker, as the database holds it. */
+/** The application space's signature, as the database holds it. */
 export async function appSignature(
   project: PolicyProject,
 ): Promise<ContractSignatureRecord | undefined> {
@@ -311,7 +311,7 @@ export function errorOf(run: EngineCommandResult): Record<string, unknown> {
 
 export const MIGRATE_ONLY_DECLARED: DeclaredDatabasePolicies = { change: ['migrate'] };
 
-/** What the marker records after a run consents to {@link MIGRATE_ONLY_DECLARED} on a database with no policies. */
+/** What the signature records after a run consents to {@link MIGRATE_ONLY_DECLARED} on a database with no policies. */
 export const MIGRATE_ONLY_RECORDED = {
   change: ['migrate'],
   dataProtection: {

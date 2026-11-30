@@ -12,7 +12,7 @@ import { stubMongoTargetDescriptor } from './test-target-descriptor';
 
 function instanceWithoutSignature() {
   const adapter: Partial<MongoControlAdapter<'mongo'>> = {
-    signatureLocation: 'stub_markers',
+    signatureLocation: 'stub_signatures',
     readSignature: async () => null,
   };
   return createMongoFamilyInstance(

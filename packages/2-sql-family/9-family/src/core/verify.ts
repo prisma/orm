@@ -44,16 +44,17 @@ function parseContractJson(value: unknown): JsonValue | null {
     return blindCast<JsonValue, 'database JSON column value is already parsed JSON data'>(value);
   }
   try {
-    return blindCast<JsonValue, 'JSON.parse returns the parsed JSON payload from the marker row'>(
-      JSON.parse(value),
-    );
+    return blindCast<
+      JsonValue,
+      'JSON.parse returns the parsed JSON payload from the signature row'
+    >(JSON.parse(value));
   } catch {
     return null;
   }
 }
 
 /**
- * The normalised marker row that `parseContractSignatureRow` reads. Each SQL target's adapter builds it from the columns it stores; PostgreSQL builds it from `prisma.signatures`, which has no column for several of these fields.
+ * The normalised signature row that `parseContractSignatureRow` reads. Each SQL target's adapter builds it from the columns it stores; PostgreSQL builds it from `prisma.signatures`, which has no column for several of these fields.
  */
 export type ContractSignatureRow = {
   core_hash: string;
@@ -81,7 +82,7 @@ const ContractSignatureRowSchema = type({
 });
 
 /**
- * Parses a contract marker row from database query result.
+ * Parses a contract signature row from database query result.
  * This is SQL-specific parsing logic (handles SQL row structure with snake_case columns).
  */
 export function parseContractSignatureRow(row: unknown): ContractSignatureRecord {
@@ -90,13 +91,13 @@ export function parseContractSignatureRow(row: unknown): ContractSignatureRecord
     const messages = result.map((p: { message: string }) => p.message).join('; ');
     throw sqlFamilyError(
       'CONTRACT.SIGNATURE_ROW_CORRUPT',
-      `Invalid contract marker row: ${messages}`,
+      `Invalid contract signature row: ${messages}`,
       {
-        why: 'The contract marker row read from the database does not match the expected marker shape.',
-        fix: 'Re-sign the database with `prisma db sign`, or repair the marker table.',
+        why: 'The contract signature row read from the database does not match the expected signature shape.',
+        fix: 'Re-sign the database with `prisma db sign`, or repair the signature table.',
         nextActions: [
           { kind: 'run-command', label: 'Re-sign the database', command: '{bin} db sign' },
-          { kind: 'user-choice', label: 'Repair the marker table by hand', reason: messages },
+          { kind: 'user-choice', label: 'Repair the signature table by hand', reason: messages },
         ],
         meta: { issues: messages },
       },

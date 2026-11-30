@@ -98,11 +98,11 @@ describe('the MariaDB control adapter against a MariaDB server', {
           ['app', 'init', 'sha256:m', 'sha256:core', '[{}]'],
         );
         expect({
-          marker: await adapter.readSignature(driver, 'app'),
+          signature: await adapter.readSignature(driver, 'app'),
           ledger: await adapter.readLedger(driver),
           tables: Object.keys(((await adapter.introspect(driver)) as SqlSchemaIR).tables),
         }).toMatchObject({
-          marker: {
+          signature: {
             storageHash: 'sha256:core',
             profileHash: 'sha256:profile',
             meta: {},
@@ -141,7 +141,7 @@ describe('the MariaDB control adapter against a MariaDB server', {
     }, SERVER);
   });
 
-  it('writes markers and ledger entries, upserting a marker without a row alias, and advances a marker only from the hash it holds', async () => {
+  it('writes signatures and ledger entries, upserting a signature without a row alias, and advances a signature only from the hash it holds', async () => {
     await withMysqlDatabase(async ({ url }) => {
       const adapter = createAdapter();
       const driver = await connect(url);
@@ -180,11 +180,11 @@ describe('the MariaDB control adapter against a MariaDB server', {
           operations: [{ id: 'one' }],
         });
 
-        const markers = await adapter.readAllSignatures(driver);
+        const signatures = await adapter.readAllSignatures(driver);
         expect({
           swaps,
-          app: markers.get('app'),
-          ext: markers.get('ext')?.storageHash,
+          app: signatures.get('app'),
+          ext: signatures.get('ext')?.storageHash,
           ledger: await adapter.readLedger(driver, 'app'),
         }).toMatchObject({
           swaps: [false, true],
@@ -220,7 +220,7 @@ describe('the MariaDB control adapter against a MariaDB server', {
     }, SERVER);
   });
 
-  it('releases the marker lock when the transaction it guards commits or rolls back', async () => {
+  it('releases the signature lock when the transaction it guards commits or rolls back', async () => {
     await withMysqlDatabase(async ({ url }) => {
       const adapter = createAdapter();
       const driver = await connect(url);

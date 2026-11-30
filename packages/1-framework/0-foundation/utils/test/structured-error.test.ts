@@ -56,14 +56,14 @@ describe('isStructuredError', () => {
 
 describe('structuredError', () => {
   it('sets code and message', () => {
-    const error = structuredError('CONTRACT.SIGNATURE_MISSING', 'Marker missing');
+    const error = structuredError('CONTRACT.SIGNATURE_MISSING', 'Signature missing');
     expect(error.code).toBe('CONTRACT.SIGNATURE_MISSING');
-    expect(error.message).toBe('Marker missing');
+    expect(error.message).toBe('Signature missing');
   });
 
   it('sets why, fix, where, severity, meta, and docsUrl when passed', () => {
-    const error = structuredError('CONTRACT.SIGNATURE_MISSING', 'Marker missing', {
-      why: 'No marker row found.',
+    const error = structuredError('CONTRACT.SIGNATURE_MISSING', 'Signature missing', {
+      why: 'No signature row found.',
       fix: 'Run migration verify.',
       where: { path: 'schema.psl', line: 12 },
       severity: 'warn',
@@ -71,7 +71,7 @@ describe('structuredError', () => {
       docsUrl: 'https://example.com/docs',
     });
 
-    expect(error.why).toBe('No marker row found.');
+    expect(error.why).toBe('No signature row found.');
     expect(error.fix).toBe('Run migration verify.');
     expect(error.where).toEqual({ path: 'schema.psl', line: 12 });
     expect(error.severity).toBe('warn');
@@ -80,7 +80,7 @@ describe('structuredError', () => {
   });
 
   it('omits optional fields when not passed', () => {
-    const error = structuredError('CONTRACT.SIGNATURE_MISSING', 'Marker missing');
+    const error = structuredError('CONTRACT.SIGNATURE_MISSING', 'Signature missing');
     expect('why' in error).toBe(false);
     expect('fix' in error).toBe(false);
     expect('nextActions' in error).toBe(false);
@@ -96,10 +96,12 @@ describe('structuredError', () => {
         kind: 'run-command',
         label: 'Sign the database',
         command: '{bin} db sign --db <url>',
-        reason: 'Writes a fresh contract marker.',
+        reason: 'Writes a fresh contract signature.',
       },
     ];
-    const error = structuredError('CONTRACT.SIGNATURE_MISSING', 'Marker missing', { nextActions });
+    const error = structuredError('CONTRACT.SIGNATURE_MISSING', 'Signature missing', {
+      nextActions,
+    });
 
     expect(error.nextActions).toEqual(nextActions);
   });
@@ -117,20 +119,22 @@ describe('structuredError', () => {
       { kind: 'edit-file', label: 'Fill in the placeholder' },
       { kind: 'done', label: 'Nothing further to do' },
     ];
-    const error = structuredError('CONTRACT.SIGNATURE_MISSING', 'Marker missing', { nextActions });
+    const error = structuredError('CONTRACT.SIGNATURE_MISSING', 'Signature missing', {
+      nextActions,
+    });
 
     expect(error.nextActions).toEqual(nextActions);
   });
 
   it('sets cause when passed', () => {
     const cause = new Error('root cause');
-    const error = structuredError('CONTRACT.SIGNATURE_MISSING', 'Marker missing', { cause });
+    const error = structuredError('CONTRACT.SIGNATURE_MISSING', 'Signature missing', { cause });
     expect(error.cause).toBe(cause);
   });
 
   it('is throwable and catchable, and still passes isStructuredError', () => {
     try {
-      throw structuredError('CONTRACT.SIGNATURE_MISSING', 'Marker missing');
+      throw structuredError('CONTRACT.SIGNATURE_MISSING', 'Signature missing');
     } catch (caught) {
       expect(isStructuredError(caught)).toBe(true);
     }
@@ -138,8 +142,8 @@ describe('structuredError', () => {
 
   it('is throwable via expect().toThrow()', () => {
     expect(() => {
-      throw structuredError('CONTRACT.SIGNATURE_MISSING', 'Marker missing');
-    }).toThrow('Marker missing');
+      throw structuredError('CONTRACT.SIGNATURE_MISSING', 'Signature missing');
+    }).toThrow('Signature missing');
   });
 });
 

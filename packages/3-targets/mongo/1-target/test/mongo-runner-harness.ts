@@ -54,7 +54,7 @@ export const ALL_POLICY: MigrationOperationPolicy = {
 
 export const NOOP_SIGNATURE_OPS: SignatureOperations = {
   signatureLocation: '_prisma_migrations',
-  databaseConfigLocation: "the application space's marker in _prisma_migrations",
+  databaseConfigLocation: "the application space's signature in _prisma_migrations",
   readSignature: async () => null,
   readDatabaseConfig: async () => ({ policies: undefined }),
   initSignature: async () => {},
@@ -303,7 +303,7 @@ export function makeHarness(
 }
 
 export function makeContract(profileHash: string): MongoContract {
-  // The runner reads `profileHash` for marker writes and `storage` (via
+  // The runner reads `profileHash` for signature writes and `storage` (via
   // `verifyMongoSchema → contractToMongoSchemaIR`) for post-apply
   // verification. Empty `collections` paired with the harness's empty
   // `introspectSchema` stub produces a passing verify.

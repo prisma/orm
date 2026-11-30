@@ -97,7 +97,7 @@ function accessChangesOfMigration(
 
 /**
  * Resolve a contract space's hydrated migration graph to the path from the
- * live marker to `space.headRef.hash`, covering every required invariant.
+ * live signature to `space.headRef.hash`, covering every required invariant.
  *
  * Pure synchronous function — no I/O. The aggregate's loader has
  * already integrity-checked every package and reconstructed the graph;
@@ -105,8 +105,8 @@ function accessChangesOfMigration(
  * assembles a `MigrationPlan` with `targetId` set from the aggregate (no
  * placeholder cast).
  *
- * Required invariants are computed as `headRef.invariants \ marker.invariants`
- * — the marker already declares some invariants satisfied; the path
+ * Required invariants are computed as `headRef.invariants \ signature.invariants`
+ * — the signature already declares some invariants satisfied; the path
  * only needs to provide the remainder. Mirrors today's
  * `computeExtensionSpaceApplyPath` semantics.
  */

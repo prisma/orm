@@ -36,11 +36,11 @@ const silent: RuntimeLog = { info() {}, warn() {}, error() {} };
 
 const signatureResults: ReadonlyArray<readonly [string, SignatureReadResult, string]> = [
   [
-    'a marker for another contract',
+    'a signature for another contract',
     { kind: 'present', record: signatureRecord({ storageHash: 'stale' }) },
     'CONTRACT.SIGNATURE_MISMATCH',
   ],
-  ['a missing marker', { kind: 'absent' }, 'CONTRACT.SIGNATURE_MISSING'],
+  ['a missing signature', { kind: 'absent' }, 'CONTRACT.SIGNATURE_MISSING'],
 ];
 
 function failingFinalizer(): SqlMiddleware {
@@ -82,13 +82,13 @@ describe('a runtime given no log', () => {
     },
   );
 
-  it('warns of a marker it cannot read on console.warn once', async () => {
+  it('warns of a signature it cannot read on console.warn once', async () => {
     const readSignatureSpy = vi
       .fn()
       .mockRejectedValue(
         structuredError(
           'CONTRACT.SIGNATURE_READ_FAILED',
-          'Database error while reading contract marker',
+          'Database error while reading contract signature',
         ),
       );
     const runtime = buildRuntime({ signatureResult: { kind: 'absent' }, readSignatureSpy });

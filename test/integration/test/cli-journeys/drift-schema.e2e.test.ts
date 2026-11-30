@@ -1,10 +1,10 @@
 /**
  * Schema Drift Scenarios (Journeys M + N)
  *
- * M — Manual DDL with unchanged marker: after initialization, a DBA drops a
+ * M — Manual DDL with unchanged signature: after initialization, a DBA drops a
  *     column via manual DDL. db verify catches that the live schema no longer
  *     matches the contract. db verify --signature-only still performs signature-only
- *     verification and therefore passes if the marker row is unchanged.
+ *     verification and therefore passes if the signature row is unchanged.
  *     Recovery via db update succeeds when the planner can use a temporary
  *     default to re-add a dropped NOT NULL column on a non-empty table.
  *
@@ -34,9 +34,9 @@ import {
 
 withTempDir(({ createTempDir }) => {
   // -------------------------------------------------------------------------
-  // Journey M: Manual DDL With Unchanged Marker
+  // Journey M: Manual DDL With Unchanged Signature
   // -------------------------------------------------------------------------
-  describe('Journey M: Manual DDL With Unchanged Marker', () => {
+  describe('Journey M: Manual DDL With Unchanged Signature', () => {
     const db = useDevDatabase();
 
     it(
@@ -65,7 +65,7 @@ withTempDir(({ createTempDir }) => {
           'CONTRACT.SCHEMA_VERIFICATION_FAILED',
         );
 
-        // M.02: db verify --signature-only (passes — marker hash still matches)
+        // M.02: db verify --signature-only (passes — signature hash still matches)
         const signatureOnlyVerify = await runDbVerify(ctx, ['--signature-only']);
         expect(signatureOnlyVerify.exitCode, 'M.02: db verify --signature-only').toBe(0);
 
@@ -134,7 +134,7 @@ withTempDir(({ createTempDir }) => {
           await client.query('ALTER TABLE "user" ADD COLUMN age int4');
         });
 
-        // N.01: db verify (passes — marker matches and tolerant schema verification allows extras)
+        // N.01: db verify (passes — signature matches and tolerant schema verification allows extras)
         const verify = await runDbVerify(ctx);
         expect(verify.exitCode, 'N.01: db verify passes').toBe(0);
 

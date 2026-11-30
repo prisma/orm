@@ -268,7 +268,7 @@ describe('reserved contract references', () => {
     expect(isReservedContractRef(input)).toBe(false);
   });
 
-  it('only @db names the live marker', () => {
+  it('only @db names the live signature', () => {
     expect([undefined, '@contract', '@db', '@empty'].map(isLiveSignatureRef)).toEqual([
       false,
       false,

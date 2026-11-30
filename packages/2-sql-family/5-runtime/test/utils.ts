@@ -175,7 +175,7 @@ export async function drainPlanExecution(
 }
 
 /**
- * Sets up database schema and data, then writes the contract marker. This helper DRYs up the common pattern of database setup in tests.
+ * Sets up database schema and data, then writes the contract signature. This helper DRYs up the common pattern of database setup in tests.
  *
  * Callers must supply `bootstrapSignatureTables` (typically
  * `bootstrapPostgresSignTables` from integration `postgres-bootstrap.ts`)
@@ -198,7 +198,7 @@ export async function setupTestDatabase<TClient extends TestSqlClient>(
 }
 
 export interface SeedSignatureInput {
-  /** Logical space for the marker row; defaults to {@link APP_SPACE_ID}. */
+  /** Logical space for the signature row; defaults to {@link APP_SPACE_ID}. */
   readonly space?: string;
   readonly storageHash: string;
   readonly profileHash: string;
@@ -206,7 +206,7 @@ export interface SeedSignatureInput {
 }
 
 /**
- * Seeds a contract marker row directly via raw SQL. Test-only: the production
+ * Seeds a contract signature row directly via raw SQL. Test-only: the production
  * write path goes through the control adapter SPI (`initSignature`/`updateSignature`),
  * which needs a `ControlDriverInstance`; these fixtures hold a raw `pg.Client`,
  * so they perform a minimal `INSERT` over the columns the runtime reads back.
@@ -223,8 +223,8 @@ export async function seedTestSignature(
 }
 
 /**
- * Seeds the app-space marker for a contract. Thin wrapper over
- * {@link seedTestSignature} for the common "write the marker for this contract" case.
+ * Seeds the app-space signature for a contract. Thin wrapper over
+ * {@link seedTestSignature} for the common "write the signature for this contract" case.
  */
 export async function writeTestContractSignature(
   client: TestSqlClient,

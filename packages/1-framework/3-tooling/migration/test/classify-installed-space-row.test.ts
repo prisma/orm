@@ -6,7 +6,9 @@ import {
 } from '../src/classify-installed-space-row';
 import { createTestContract, createTestMetadata } from './fixtures';
 
-const ops = [{ id: 'create.marker', label: 'Create marker', operationClass: 'additive' }] as const;
+const ops = [
+  { id: 'create.signature', label: 'Create signature', operationClass: 'additive' },
+] as const;
 
 function migrationPackage(
   from: string | null,

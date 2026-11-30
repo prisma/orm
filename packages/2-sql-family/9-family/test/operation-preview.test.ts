@@ -50,8 +50,8 @@ describe('extractSqlDdl', () => {
 
   it('skips non-DDL statements', () => {
     const ops = [
-      sqlOperation('marker.write', [
-        { description: 'write marker', sql: 'INSERT INTO _prisma_marker VALUES ($1)' },
+      sqlOperation('signature.write', [
+        { description: 'write signature', sql: 'INSERT INTO _prisma_marker VALUES ($1)' },
       ]),
     ];
     expect(extractSqlDdl(ops)).toEqual([]);

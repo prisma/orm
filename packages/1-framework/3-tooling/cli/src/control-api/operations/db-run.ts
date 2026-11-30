@@ -1,5 +1,5 @@
 /**
- * Backs `db init` / `db update`. Strategy: introspect → planMigration; planFromDiff-for-app + resolveRecordedPath-extensions; plan-mode + orphan-marker preflight.
+ * Backs `db init` / `db update`. Strategy: introspect → planMigration; planFromDiff-for-app + resolveRecordedPath-extensions; plan-mode + orphan-signature preflight.
  */
 
 import type { Contract } from '@internal/contract/types';
@@ -203,7 +203,7 @@ export type ExecuteRunOptions<
  * 1. **Load**: build a {@link ContractSpaceAggregate} from the descriptor
  *    set + on-disk on-disk artefacts. Any layout / drift / disjointness /
  *    integrity violation short-circuits with a structured error.
- * 2. **Read DB state**: marker rows (`familyInstance.readAllSignatures`)
+ * 2. **Read DB state**: signature rows (`familyInstance.readAllSignatures`)
  *    + introspected schema (`familyInstance.introspect`).
  * 3. **Plan**: {@link planMigration} chooses `resolveRecordedPath` vs
  *    `planFromDiff` per space according to `callerPolicy.ignoreGraphFor`.
@@ -249,7 +249,7 @@ export async function executeRun<TFamilyId extends string, TTargetId extends str
   }
   const aggregate = loaded.value;
 
-  // 2. Read live DB state (markers + schema).
+  // 2. Read live DB state (signatures + schema).
   const signatureRows = await familyInstance.readAllSignatures({ driver });
   const ref = options.action === 'dbUpdate' ? options.ref : undefined;
   const emittedContractHash =
@@ -270,7 +270,7 @@ export async function executeRun<TFamilyId extends string, TTargetId extends str
     const checked = checkRunPolicies({
       command: 'db update',
       app: appSpace,
-      markers: signatureRows,
+      signatures: signatureRows,
       inForce: databasePoliciesInForce(
         await familyInstance.readDatabaseConfig({ driver }),
         familyInstance.databaseConfigLocation,
@@ -288,14 +288,14 @@ export async function executeRun<TFamilyId extends string, TTargetId extends str
   }
   const policiesToWrite = checkedPolicies?.toWrite;
 
-  // 2b. The application space's origin is the contract its marker names, read from the snapshot
+  // 2b. The application space's origin is the contract its signature names, read from the snapshot
   // store. The planner names each subject it would lose through it, and rename statements resolve
   // against it. Without a readable snapshot every subject is a storage name, and a rename cannot
   // resolve.
   const appOrigin =
     options.action === 'dbUpdate'
       ? await readAppOrigin({
-          marker: signatureRows.get(aggregate.app.spaceId) ?? null,
+          signature: signatureRows.get(aggregate.app.spaceId) ?? null,
           migrationsDir,
           deserializeContract: (json) => familyInstance.deserializeContract(json),
           ...ifDefined('verifySnapshotContent', options.verifySnapshotContent),
@@ -347,13 +347,13 @@ export async function executeRun<TFamilyId extends string, TTargetId extends str
     );
   }
 
-  // 2a. Orphan-marker pre-flight: refuse to *apply* when a marker row
+  // 2a. Orphan-signature pre-flight: refuse to *apply* when a signature row
   // exists for a space that is not declared in the aggregate. Plan mode
   // (`db init/update --dry-run`) must still be able to introspect the
-  // aggregate plan in this state — a retired extension whose marker
+  // aggregate plan in this state — a retired extension whose signature
   // happens to linger should not block the user from inspecting what a
   // run would do. Apply mode tells the user to clean up the orphan
-  // before silently advancing the app's marker.
+  // before silently advancing the app's signature.
   if (mode === 'apply') {
     const orphanSignatureError = detectOrphanSignatures(
       aggregate,
@@ -705,7 +705,7 @@ export async function executeRun<TFamilyId extends string, TTargetId extends str
   });
 }
 
-/** The origin of a database whose marker names no readable contract: no models. */
+/** The origin of a database whose signature names no readable contract: no models. */
 const EMPTY_ORIGIN = { domain: { namespaces: {} }, storage: { namespaces: {} } };
 
 /** The planner refused to plan: the error the command reports. */
@@ -721,17 +721,17 @@ interface PlannedRun extends PlannedQuestions {
 }
 
 /**
- * The contract the application space's marker names, from the local snapshot
+ * The contract the application space's signature names, from the local snapshot
  * store, or where it was looked for and why it could not be used.
  */
 async function readAppOrigin(input: {
-  readonly marker: ContractSignatureRecordLike | null;
+  readonly signature: ContractSignatureRecordLike | null;
   readonly migrationsDir: string;
   readonly deserializeContract: (json: unknown) => Contract;
   readonly verifySnapshotContent?: SnapshotContentVerifier;
 }): Promise<{ readonly origin: StatementOrigin; readonly contract: Contract | null }> {
   const snapshotsDir = join(input.migrationsDir, CONTRACT_SNAPSHOTS_DIRNAME);
-  if (input.marker === null) {
+  if (input.signature === null) {
     const origin: StatementOrigin = {
       kind: 'missing',
       hash: null,
@@ -740,7 +740,7 @@ async function readAppOrigin(input: {
     };
     return { origin, contract: null };
   }
-  const hash = input.marker.storageHash;
+  const hash = input.signature.storageHash;
   if (!isStorageHashHex(hash)) {
     return {
       origin: { kind: 'missing', hash, snapshotDirectory: snapshotsDir, unreadable: undefined },
@@ -842,16 +842,16 @@ function aggregatePlannerWarnings(
 }
 
 /**
- * Compare the live marker rows, kept in `signatureLocation`, against the aggregate's
- * declared contract spaces. Any marker row whose `space` is not a space of
- * the aggregate is an "orphan" — typically a marker left behind by
+ * Compare the live signature rows, kept in `signatureLocation`, against the aggregate's
+ * declared contract spaces. Any signature row whose `space` is not a space of
+ * the aggregate is an "orphan" — typically a signature left behind by
  * an extension that was removed from `extensions` without first
  * cleaning up its on-disk migrations / database tables.
  *
  * Returns a {@link CliStructuredError} envelope (code
  * `MIGRATION.CONTRACT_SPACE_VIOLATION`, `kind: 'orphanSignature'`) for the
  * first orphan it finds, or `null`
- * when every marker row maps to a declared contract space. Mirrors the M2
+ * when every signature row maps to a declared contract space. Mirrors the M2
  * `runContractSpaceVerifierSignatureCheck` envelope so downstream
  * tooling (integration tests, JSON consumers) keeps asserting on the
  * same shape.
@@ -880,15 +880,15 @@ function detectOrphanSignatures(
   orphans.sort((a, b) => a.localeCompare(b));
   const summary =
     orphans.length === 1
-      ? `Orphan contract-space marker detected for "${orphans[0]}"`
-      : `Orphan contract-space markers detected for ${orphans.length} spaces`;
+      ? `Orphan contract-space signature detected for "${orphans[0]}"`
+      : `Orphan contract-space signatures detected for ${orphans.length} spaces`;
   return new CliStructuredError('MIGRATION.CONTRACT_SPACE_VIOLATION', summary, {
     why: `The database has \`${signatureLocation}\` rows for spaces (${orphans
       .map((s) => `"${s}"`)
       .join(
         ', ',
-      )}) that are not declared in the project's \`extensions\`. The aggregate pipeline refuses to advance markers it cannot account for.`,
-    fix: `Either re-declare the missing extension(s) in \`extensions\` (so the aggregate owns them again), or remove the orphan marker row(s) from \`${signatureLocation}\` once you have confirmed the corresponding tables can be safely retired.`,
+      )}) that are not declared in the project's \`extensions\`. The aggregate pipeline refuses to advance signatures it cannot account for.`,
+    fix: `Either re-declare the missing extension(s) in \`extensions\` (so the aggregate owns them again), or remove the orphan signature row(s) from \`${signatureLocation}\` once you have confirmed the corresponding tables can be safely retired.`,
     docsUrl: 'https://pris.ly/contract-spaces',
     meta: {
       violations: orphans.map((spaceId) => ({ kind: 'orphanSignature', spaceId })),

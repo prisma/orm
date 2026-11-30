@@ -7,17 +7,17 @@ import { runOnEngine, setupTestDirectoryFromFixtures, withTempDir } from './util
 import { runDbInit, setupDbInitFixture } from './utils/db-init-test-helpers';
 
 /**
- * Integration coverage for the marker-aware contract-space verifier wired
+ * Integration coverage for the signature-aware contract-space verifier wired
  * into `db init`. Locks two `db init`-level rejection cases:
  *
- * - `db init` rejects when an orphan marker row exists in the database
- *   (a marker for a space that is not declared in `extensions`).
+ * - `db init` rejects when an orphan signature row exists in the database
+ *   (a signature for a space that is not declared in `extensions`).
  * - `db init` rejects when an extension is declared in `extensions`
  *   but no pinned `migrations/<space-id>/` directory exists on disk yet
  *   (`declaredButUnmigrated`).
  *
- * Mirrors the marker / pinned-dir setup patterns from
- * `packages/1-framework/3-tooling/cli/test/utils/contract-space-verifier-marker-check.test.ts`
+ * Mirrors the signature / pinned-dir setup patterns from
+ * `packages/1-framework/3-tooling/cli/test/utils/contract-space-verifier-signature-check.test.ts`
  * but at the integration layer — driving a real `db init` against a
  * real Postgres database — so a regression in the wiring (e.g. the
  * verifier silently dropped from `db init`) cannot pass tests.
@@ -25,7 +25,7 @@ import { runDbInit, setupDbInitFixture } from './utils/db-init-test-helpers';
 withTempDir(({ createTempDir }) => {
   describe('db init command - contract-space verifier wiring', () => {
     it(
-      'rejects when an orphan marker row exists for a space not in extensions (AC-13)',
+      'rejects when an orphan signature row exists for a space not in extensions (AC-13)',
       async () => {
         await withDevDatabase(async ({ connectionString }) => {
           await withClient(connectionString, async (client) => {

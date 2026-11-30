@@ -1,5 +1,5 @@
 /**
- * The key of the advisory lock that the migration runner and `db sign` hold while they read and write markers. The marker table holds every space's marker, so there is one key for it, whatever the space or the contract's namespaces.
+ * The key of the advisory lock that the migration runner and `db sign` hold while they read and write signatures. The signature table holds every space's signature, so there is one key for it, whatever the space or the contract's namespaces.
  */
 export const SIGNATURE_LOCK_KEY = 'prisma_8.contract.marker';
 

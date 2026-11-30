@@ -129,7 +129,7 @@ function synthEdges(plan: MigrationPlan): readonly AggregateMigrationEdgeRef[] {
 }
 
 describe('MongoMigrationRunner schema verification (integration)', () => {
-  it('verifies the live schema, then writes marker + ledger when it matches the contract', async () => {
+  it('verifies the live schema, then writes signature + ledger when it matches the contract', async () => {
     const contract = makeContract({
       users: {
         indexes: [{ name: 'email_1', keys: [{ field: 'email', direction: 1 }], unique: true }],
@@ -148,8 +148,8 @@ describe('MongoMigrationRunner schema verification (integration)', () => {
 
     expect(result.ok).toBe(true);
 
-    const marker = await controlAdapter.readSignature(new MongoControlDriver(db, client), 'app');
-    expect(marker?.storageHash).toBe('dest');
+    const signature = await controlAdapter.readSignature(new MongoControlDriver(db, client), 'app');
+    expect(signature?.storageHash).toBe('dest');
 
     const ledgerEntries = await db
       .collection('_prisma_migrations')
@@ -162,7 +162,7 @@ describe('MongoMigrationRunner schema verification (integration)', () => {
     expect(emailIndex?.['unique']).toBe(true);
   });
 
-  it('returns SCHEMA_VERIFY_FAILED on tampered DB, leaves marker unwritten, then succeeds after the drift is fixed', async () => {
+  it('returns SCHEMA_VERIFY_FAILED on tampered DB, leaves signature unwritten, then succeeds after the drift is fixed', async () => {
     await db.createCollection('users');
     await db.collection('users').createIndex({ legacy_field: 1 }, { name: 'legacy_field_1' });
 
@@ -259,8 +259,8 @@ describe('MongoMigrationRunner schema verification (integration)', () => {
 
     expect(result.ok).toBe(true);
 
-    const marker = await controlAdapter.readSignature(new MongoControlDriver(db, client), 'app');
-    expect(marker?.storageHash).toBe('dest');
+    const signature = await controlAdapter.readSignature(new MongoControlDriver(db, client), 'app');
+    expect(signature?.storageHash).toBe('dest');
 
     const ledgerEntries = await db
       .collection('_prisma_migrations')

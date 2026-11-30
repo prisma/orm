@@ -1988,7 +1988,7 @@ describe('PostgresControlAdapter', () => {
       invariants: [] as const,
     };
 
-    it('returns null when marker table is absent', async () => {
+    it('returns null when signature table is absent', async () => {
       const adapter = createTestPostgresControlAdapter(
         createPostgresBuiltinCodecLookup(),
         createPostgresBuiltinDataTypeLookup(),
@@ -1999,7 +1999,7 @@ describe('PostgresControlAdapter', () => {
       await expect(adapter.readSignature(driver, 'app')).resolves.toBeNull();
     });
 
-    it('returns null when marker table exists but row is absent', async () => {
+    it('returns null when signature table exists but row is absent', async () => {
       const adapter = createTestPostgresControlAdapter(
         createPostgresBuiltinCodecLookup(),
         createPostgresBuiltinDataTypeLookup(),
@@ -2014,7 +2014,7 @@ describe('PostgresControlAdapter', () => {
       await expect(adapter.readSignature(driver, 'app')).resolves.toBeNull();
     });
 
-    it('rejects native array invariants with a structured marker error', async () => {
+    it('rejects native array invariants with a structured signature error', async () => {
       const adapter = createTestPostgresControlAdapter(
         createPostgresBuiltinCodecLookup(),
         createPostgresBuiltinDataTypeLookup(),
@@ -2035,7 +2035,7 @@ describe('PostgresControlAdapter', () => {
         const structured = err as CliStructuredError & { readonly cause?: unknown };
         const envelope = structured.toEnvelope();
         expect(envelope.code).toBe('CONTRACT.SIGNATURE_ROW_CORRUPT');
-        expect(envelope.why).toContain('Invalid contract marker row');
+        expect(envelope.why).toContain('Invalid contract signature row');
         expect(envelope.why).toContain('expected raw text for a Postgres array');
         expect(structured.cause).toBeInstanceOf(TypeError);
         expect((structured.cause as Error).message).toContain(
@@ -2073,7 +2073,7 @@ describe('PostgresControlAdapter', () => {
       });
     });
 
-    it('rejects SQL NULL invariants as a corrupt marker row', async () => {
+    it('rejects SQL NULL invariants as a corrupt signature row', async () => {
       const adapter = createTestPostgresControlAdapter(
         createPostgresBuiltinCodecLookup(),
         createPostgresBuiltinDataTypeLookup(),
@@ -2095,7 +2095,7 @@ describe('PostgresControlAdapter', () => {
         const envelope = structured.toEnvelope();
         expect(envelope).toMatchObject({
           code: 'CONTRACT.SIGNATURE_ROW_CORRUPT',
-          why: expect.stringContaining('Invalid contract marker row'),
+          why: expect.stringContaining('Invalid contract signature row'),
           meta: { space: 'app' },
         });
         expect(envelope.why).toContain('expected raw text for a Postgres array, got object');
@@ -2108,7 +2108,7 @@ describe('PostgresControlAdapter', () => {
       });
     });
 
-    it('throws CONTRACT.SIGNATURE_READ_FAILED when marker read query fails', async () => {
+    it('throws CONTRACT.SIGNATURE_READ_FAILED when signature read query fails', async () => {
       const adapter = createTestPostgresControlAdapter(
         createPostgresBuiltinCodecLookup(),
         createPostgresBuiltinDataTypeLookup(),
@@ -2120,7 +2120,7 @@ describe('PostgresControlAdapter', () => {
           if (sql.includes('"information_schema"."tables"')) {
             return { rows: [{ table_schema: 'prisma' }] as unknown as Row[] };
           }
-          throw new Error('permission denied for table marker');
+          throw new Error('permission denied for table signature');
         },
         close: async () => {},
       };
@@ -2135,7 +2135,7 @@ describe('PostgresControlAdapter', () => {
   });
 
   describe('readAllSignatures', () => {
-    it('decodes invariants array text before marker validation', async () => {
+    it('decodes invariants array text before signature validation', async () => {
       const adapter = createTestPostgresControlAdapter(
         createPostgresBuiltinCodecLookup(),
         createPostgresBuiltinDataTypeLookup(),
@@ -2243,11 +2243,11 @@ describe('PostgresControlAdapter', () => {
     it('read every signature without reading or carrying the policies', async () => {
       const { driver, statements } = driverReturning([signatureRow('app'), signatureRow('ext')]);
 
-      const markers = await adapter.readAllSignatures(driver);
+      const signatures = await adapter.readAllSignatures(driver);
 
       expect({
-        app: markers.get('app')?.meta,
-        ext: markers.get('ext')?.meta,
+        app: signatures.get('app')?.meta,
+        ext: signatures.get('ext')?.meta,
         reads: statements.filter((sql) => sql.includes('config')),
       }).toEqual({ app: {}, ext: {}, reads: [] });
     });

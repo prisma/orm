@@ -11,7 +11,7 @@ import {
 } from './signature-verification-fixture';
 
 /**
- * Pins how `verifyMarker` in `sql-runtime.ts` treats a marker it cannot use: a read that reached
+ * Pins how `verifyMarker` in `sql-runtime.ts` treats a signature it cannot use: a read that reached
  * the database and failed, or a row that cannot be decoded, logs one warning, uses up the check
  * and lets the query run; a read that could not reach the database rejects the call with the
  * driver's own error and leaves the check for the next call. A `log.warn` that throws never
@@ -38,12 +38,12 @@ function unreachableDriver(failure: unknown): SqlDriver {
   return driver;
 }
 
-describe('when the marker cannot be read', () => {
+describe('when the signature cannot be read', () => {
   it('warns with CONTRACT.SIGNATURE_READ_FAILED and runs the query', async () => {
     const { runtime, log } = failingRuntime(
       structuredError(
         'CONTRACT.SIGNATURE_READ_FAILED',
-        'Database error while reading contract marker',
+        'Database error while reading contract signature',
         {
           why: 'permission denied for table _prisma_marker',
         },
@@ -60,10 +60,10 @@ describe('when the marker cannot be read', () => {
           scope: 'signature-verification',
           expected,
           actual: null,
-          message: 'Contract marker could not be read from database',
+          message: 'Contract signature could not be read from database',
           error: {
             code: 'CONTRACT.SIGNATURE_READ_FAILED',
-            message: 'Database error while reading contract marker',
+            message: 'Database error while reading contract signature',
             why: 'permission denied for table _prisma_marker',
           },
         },
@@ -71,9 +71,9 @@ describe('when the marker cannot be read', () => {
     ]);
   });
 
-  it('warns with CONTRACT.SIGNATURE_ROW_CORRUPT and runs the query when the marker row cannot be decoded', async () => {
+  it('warns with CONTRACT.SIGNATURE_ROW_CORRUPT and runs the query when the signature row cannot be decoded', async () => {
     const { runtime, log } = failingRuntime(
-      structuredError('CONTRACT.SIGNATURE_ROW_CORRUPT', 'Marker row is corrupt', {
+      structuredError('CONTRACT.SIGNATURE_ROW_CORRUPT', 'Signature row is corrupt', {
         why: 'storage_hash is not a string',
       }),
     );
@@ -88,10 +88,10 @@ describe('when the marker cannot be read', () => {
           scope: 'signature-verification',
           expected,
           actual: null,
-          message: 'Contract marker in database could not be decoded',
+          message: 'Contract signature in database could not be decoded',
           error: {
             code: 'CONTRACT.SIGNATURE_ROW_CORRUPT',
-            message: 'Marker row is corrupt',
+            message: 'Signature row is corrupt',
             why: 'storage_hash is not a string',
           },
         },
@@ -115,7 +115,7 @@ describe('when the marker cannot be read', () => {
           scope: 'signature-verification',
           expected,
           actual: null,
-          message: 'Contract marker could not be read from database',
+          message: 'Contract signature could not be read from database',
           error: { code: 'DRIVER.QUERY_FAILED', message: 'relation "_prisma_marker" is locked' },
         },
       ],
@@ -124,7 +124,7 @@ describe('when the marker cannot be read', () => {
 
   it('warns with CONTRACT.SIGNATURE_READ_FAILED, runs the query and reads no more when the read statement fails on the database', async () => {
     const { runtime, log, readSignatureSpy } = failingRuntime(
-      new SqlQueryError('column marker.invariants does not exist', { sqlState: '42703' }),
+      new SqlQueryError('column signature.invariants does not exist', { sqlState: '42703' }),
     );
 
     await expect(runtime.query(createPlan()).toArray()).resolves.toEqual([{}]);
@@ -138,21 +138,21 @@ describe('when the marker cannot be read', () => {
           scope: 'signature-verification',
           expected,
           actual: null,
-          message: 'Contract marker could not be read from database',
-          error: { message: 'column marker.invariants does not exist' },
+          message: 'Contract signature could not be read from database',
+          error: { message: 'column signature.invariants does not exist' },
         },
       ],
     ]);
   });
 
-  it('warns and reads no more when the marker reader wrapped a statement error in CONTRACT.SIGNATURE_READ_FAILED', async () => {
-    const statementError = new SqlQueryError('permission denied for table marker', {
+  it('warns and reads no more when the signature reader wrapped a statement error in CONTRACT.SIGNATURE_READ_FAILED', async () => {
+    const statementError = new SqlQueryError('permission denied for table signature', {
       sqlState: '42501',
     });
     const { runtime, log, readSignatureSpy } = failingRuntime(
       structuredError(
         'CONTRACT.SIGNATURE_READ_FAILED',
-        'Database error while reading contract marker',
+        'Database error while reading contract signature',
         {
           why: statementError.message,
           cause: statementError,
@@ -171,11 +171,11 @@ describe('when the marker cannot be read', () => {
           scope: 'signature-verification',
           expected,
           actual: null,
-          message: 'Contract marker could not be read from database',
+          message: 'Contract signature could not be read from database',
           error: {
             code: 'CONTRACT.SIGNATURE_READ_FAILED',
-            message: 'Database error while reading contract marker',
-            why: 'permission denied for table marker',
+            message: 'Database error while reading contract signature',
+            why: 'permission denied for table signature',
           },
         },
       ],
@@ -194,7 +194,7 @@ describe('when the marker cannot be read', () => {
           scope: 'signature-verification',
           expected,
           actual: null,
-          message: 'Contract marker could not be read from database',
+          message: 'Contract signature could not be read from database',
           error: { message: 'socket hang up' },
         },
       ],
@@ -212,7 +212,7 @@ describe('when the marker cannot be read', () => {
     expect(log.warn).toHaveBeenCalledOnce();
   });
 
-  it('single-flights a failing marker read under concurrent first queries', async () => {
+  it('single-flights a failing signature read under concurrent first queries', async () => {
     let failSignature: (error: Error) => void = () => {};
     const signaturePromise = new Promise<SignatureReadResult>((_, reject) => {
       failSignature = reject;
@@ -235,7 +235,7 @@ describe('when the marker cannot be read', () => {
   });
 });
 
-describe('when the marker read cannot reach the database', () => {
+describe('when the signature read cannot reach the database', () => {
   const refused = new SqlConnectionError('connect ECONNREFUSED 127.0.0.1:5432', {
     transient: false,
   });
@@ -247,11 +247,11 @@ describe('when the marker read cannot reach the database', () => {
   const connectionFailures = [
     ['a SqlConnectionError', refused, refused],
     [
-      'a SqlConnectionError the marker reader wrapped in CONTRACT.SIGNATURE_READ_FAILED',
+      'a SqlConnectionError the signature reader wrapped in CONTRACT.SIGNATURE_READ_FAILED',
       refused,
       structuredError(
         'CONTRACT.SIGNATURE_READ_FAILED',
-        'Database error while reading contract marker',
+        'Database error while reading contract signature',
         {
           why: refused.message,
           cause: refused,
@@ -276,7 +276,7 @@ describe('when the marker read cannot reach the database', () => {
   );
 
   it.each(connectionFailures)(
-    'checks the marker again on the next call after %s',
+    'checks the signature again on the next call after %s',
     async (_, driverError, readFailure) => {
       const readSignatureSpy = vi
         .fn()
@@ -297,7 +297,7 @@ describe('when the marker read cannot reach the database', () => {
             scope: 'signature-verification',
             expected,
             actual: { storageHash: 'stale', profileHash: 'test-profile' },
-            message: 'Contract marker hash does not match runtime contract',
+            message: 'Contract signature hash does not match runtime contract',
           },
         ],
       ]);
@@ -324,8 +324,11 @@ describe('when the marker read cannot reach the database', () => {
 
 describe('when log.warn throws', () => {
   const warningCases = [
-    ['a missing marker', { kind: 'absent' }],
-    ['a mismatched marker', { kind: 'present', record: signatureRecord({ storageHash: 'stale' }) }],
+    ['a missing signature', { kind: 'absent' }],
+    [
+      'a mismatched signature',
+      { kind: 'present', record: signatureRecord({ storageHash: 'stale' }) },
+    ],
   ] as const;
 
   function throwingLog() {
@@ -353,8 +356,8 @@ describe('when log.warn throws', () => {
   it.each([
     ['a read failure', new Error('permission denied for table _prisma_marker')],
     [
-      'a corrupt marker row',
-      structuredError('CONTRACT.SIGNATURE_ROW_CORRUPT', 'Marker row is corrupt'),
+      'a corrupt signature row',
+      structuredError('CONTRACT.SIGNATURE_ROW_CORRUPT', 'Signature row is corrupt'),
     ],
   ] as const)('runs the first and later queries for %s', async (_, failure) => {
     const readSignatureSpy = vi.fn().mockRejectedValue(failure);

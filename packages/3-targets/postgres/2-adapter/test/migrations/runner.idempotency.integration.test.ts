@@ -46,7 +46,7 @@ describe('PostgresMigrationRunner - Idempotency', { concurrent: false }, () => {
   }, testTimeout);
 
   describe('when the operation postcheck is already satisfied before execution (idempotency)', () => {
-    it('skips executing the operation and still writes marker and ledger', {
+    it('skips executing the operation and still writes signature and ledger', {
       timeout: testTimeout,
     }, async () => {
       await driver!.query(
@@ -249,7 +249,7 @@ describe('PostgresMigrationRunner - Idempotency', { concurrent: false }, () => {
   });
 
   describe('when origin === destination (self-edge plan)', () => {
-    it('on a true no-op self-edge (no ops executed, no new invariants), skips both marker and ledger writes', {
+    it('on a true no-op self-edge (no ops executed, no new invariants), skips both signature and ledger writes', {
       timeout: testTimeout,
     }, async () => {
       const planner = postgresTargetDescriptor.createPlanner(controlAdapter);
@@ -339,10 +339,10 @@ describe('PostgresMigrationRunner - Idempotency', { concurrent: false }, () => {
       );
     });
 
-    it('runs operations instead of skipping them — the marker matching destination is not a skip signal for self-edges', {
+    it('runs operations instead of skipping them — the signature matching destination is not a skip signal for self-edges', {
       timeout: testTimeout,
     }, async () => {
-      // Apply the schema first so the marker sits at the contract hash.
+      // Apply the schema first so the signature sits at the contract hash.
       const planner = postgresTargetDescriptor.createPlanner(controlAdapter);
       const runner = postgresTargetDescriptor.createRunner(familyInstance);
       const initialPlan = planner.plan({
@@ -376,7 +376,7 @@ describe('PostgresMigrationRunner - Idempotency', { concurrent: false }, () => {
 
       // Self-edge plan: origin === destination, single op with a side-effect
       // (insert a row). If the runner skipped this op the way it used to
-      // when marker matched destination, the row would be absent.
+      // when signature matched destination, the row would be absent.
       await driver!.query('create table "self_edge_proof" (val int not null primary key)');
 
       const selfEdgePlan = createMigrationPlan<PostgresPlanTargetDetails>({

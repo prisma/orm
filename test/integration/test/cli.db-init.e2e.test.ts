@@ -29,7 +29,7 @@ withTempDir(({ createTempDir }) => {
             expect(stripped).toContain('Applied');
             expect(stripped).toContain('operation');
 
-            // Verify marker was created in database
+            // Verify signature was created in database
             await withClient(connectionString, async (client) => {
               const result = await client.query(
                 'select core_hash, profile_hash from prisma.signatures where space = $1',
@@ -134,7 +134,7 @@ withTempDir(({ createTempDir }) => {
               `);
               expect(tableResult.rows.length).toBe(0);
 
-              // Marker should NOT exist
+              // Signature should NOT exist
               const schemaResult = await client.query(`
                 SELECT schema_name FROM information_schema.schemata
                 WHERE schema_name = 'prisma'
@@ -192,9 +192,9 @@ withTempDir(({ createTempDir }) => {
       );
     });
 
-    describe('marker idempotency', () => {
+    describe('signature idempotency', () => {
       it(
-        'succeeds as noop when marker already matches destination contract',
+        'succeeds as noop when signature already matches destination contract',
         async () => {
           await withDevDatabase(async ({ connectionString }) => {
             // First run: apply to empty database
@@ -219,7 +219,7 @@ withTempDir(({ createTempDir }) => {
       );
 
       it(
-        'succeeds as noop in plan mode when marker already matches destination',
+        'succeeds as noop in plan mode when signature already matches destination',
         async () => {
           await withDevDatabase(async ({ connectionString }) => {
             // First run: apply to empty database
@@ -249,7 +249,7 @@ withTempDir(({ createTempDir }) => {
       );
 
       it(
-        'outputs correct JSON envelope when marker matches destination',
+        'outputs correct JSON envelope when signature matches destination',
         async () => {
           await withDevDatabase(async ({ connectionString }) => {
             // First run: apply to empty database
@@ -271,7 +271,7 @@ withTempDir(({ createTempDir }) => {
 
             const jsonOutput = rerun.document as Record<string, unknown>;
 
-            // Verify structure - should be noop with existing marker.
+            // Verify structure - should be noop with existing signature.
             // The noop case routes through `execute` with an
             // empty plan; the summary reflects the across-spaces envelope
             // rather than a bare "already at target" string.

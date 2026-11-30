@@ -163,7 +163,7 @@ describe('migrationPlanArguments names a --from migration plan resolves to the i
     expect(await resolvedStart(aggregateSpace, fromOf(aggregateSpace, start, end))).toBe(startsAt);
   });
 
-  it('offers @empty only as a choice for a database with no marker and no migrations, which may need adopting', async () => {
+  it('offers @empty only as a choice for a database with no signature and no migrations, which may need adopting', async () => {
     const aggregateSpace = space([]);
     const argument = fromOf(aggregateSpace, { kind: 'unmarked' });
     expect(argument).toMatchObject({
@@ -176,7 +176,7 @@ describe('migrationPlanArguments names a --from migration plan resolves to the i
     );
   });
 
-  it('names the db sign it is given in the choice for a database with no marker and no migrations', () => {
+  it('names the db sign it is given in the choice for a database with no signature and no migrations', () => {
     const aggregateSpace = space([]);
     expect(
       migrationPlanArguments(
@@ -521,10 +521,10 @@ describe('migrationPlanForDatabase', () => {
   it('says when the plan starts past migrations the database has not applied', () => {
     expect(
       [at(A), at(B), null, at(E)].map(
-        (marker) =>
+        (signature) =>
           migrationPlanForDatabase(
             { graph, refs, emittedHash: C },
-            marker,
+            signature,
             { kind: 'emitted' },
             '{bin} db sign',
           ).startsAfterUnapplied,

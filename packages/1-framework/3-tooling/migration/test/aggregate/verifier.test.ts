@@ -101,7 +101,7 @@ function extraTables(result: VerifyDatabaseSchemaResult | undefined): string[] {
 
 describe('verifyMigration', () => {
   describe('signatureCheck', () => {
-    it('reports `absent` when the space has no marker row', () => {
+    it('reports `absent` when the space has no signature row', () => {
       const aggregate = makeAggregate({
         app: makeSpace({ spaceId: 'app', headHash: 'app-head' }),
       });
@@ -118,7 +118,7 @@ describe('verifyMigration', () => {
       expect(result.assertOk().signatureCheck.perSpace.get('app')).toEqual({ kind: 'absent' });
     });
 
-    it('reports `ok` when marker hash + invariants match the head ref', () => {
+    it('reports `ok` when signature hash + invariants match the head ref', () => {
       const aggregate = makeAggregate({
         app: makeSpace({
           spaceId: 'app',
@@ -126,12 +126,12 @@ describe('verifyMigration', () => {
           invariants: ['inv-1'],
         }),
       });
-      const markers = new Map<string, ContractSignatureRecordLike>([
+      const signatures = new Map<string, ContractSignatureRecordLike>([
         ['app', { storageHash: 'app-head', invariants: ['inv-1'] }],
       ]);
       const result = verifyMigration({
         aggregate,
-        signaturesBySpaceId: markers,
+        signaturesBySpaceId: signatures,
         schemaIntrospection: { tables: {} },
         mode: 'strict',
         verifySchemaForSpace: FULL_SCHEMA_VERIFY,
@@ -141,16 +141,16 @@ describe('verifyMigration', () => {
       expect(result.assertOk().signatureCheck.perSpace.get('app')).toEqual({ kind: 'ok' });
     });
 
-    it('reports `hashMismatch` when marker hash differs from head ref', () => {
+    it('reports `hashMismatch` when signature hash differs from head ref', () => {
       const aggregate = makeAggregate({
         app: makeSpace({ spaceId: 'app', headHash: 'expected' }),
       });
-      const markers = new Map<string, ContractSignatureRecordLike>([
+      const signatures = new Map<string, ContractSignatureRecordLike>([
         ['app', { storageHash: 'actual', invariants: [] }],
       ]);
       const result = verifyMigration({
         aggregate,
-        signaturesBySpaceId: markers,
+        signaturesBySpaceId: signatures,
         schemaIntrospection: { tables: {} },
         mode: 'strict',
         verifySchemaForSpace: FULL_SCHEMA_VERIFY,
@@ -164,7 +164,7 @@ describe('verifyMigration', () => {
       });
     });
 
-    it('reports `missingInvariants` when the head ref declares invariants the marker lacks', () => {
+    it('reports `missingInvariants` when the head ref declares invariants the signature lacks', () => {
       const aggregate = makeAggregate({
         app: makeSpace({ spaceId: 'app', headHash: 'h' }),
         extensions: [
@@ -175,12 +175,12 @@ describe('verifyMigration', () => {
           }),
         ],
       });
-      const markers = new Map<string, ContractSignatureRecordLike>([
+      const signatures = new Map<string, ContractSignatureRecordLike>([
         ['cipher', { storageHash: 'cipher', invariants: ['cipher:create-v1'] }],
       ]);
       const result = verifyMigration({
         aggregate,
-        signaturesBySpaceId: markers,
+        signaturesBySpaceId: signatures,
         schemaIntrospection: { tables: {} },
         mode: 'strict',
         verifySchemaForSpace: FULL_SCHEMA_VERIFY,
@@ -193,18 +193,18 @@ describe('verifyMigration', () => {
       });
     });
 
-    it('lists orphan markers (rows for non-aggregate spaces)', () => {
+    it('lists orphan signatures (rows for non-aggregate spaces)', () => {
       const aggregate = makeAggregate({
         app: makeSpace({ spaceId: 'app', headHash: 'h' }),
       });
-      const markers = new Map<string, ContractSignatureRecordLike>([
+      const signatures = new Map<string, ContractSignatureRecordLike>([
         ['app', { storageHash: 'h', invariants: [] }],
         ['cipher', { storageHash: 'cipher', invariants: [] }],
         ['vector', { storageHash: 'vector', invariants: [] }],
       ]);
       const result = verifyMigration({
         aggregate,
-        signaturesBySpaceId: markers,
+        signaturesBySpaceId: signatures,
         schemaIntrospection: { tables: {} },
         mode: 'strict',
         verifySchemaForSpace: FULL_SCHEMA_VERIFY,
@@ -221,13 +221,13 @@ describe('verifyMigration', () => {
       const aggregate = makeAggregate({
         app: makeSpace({ spaceId: 'app', headHash: 'h' }),
       });
-      const markers = new Map<string, ContractSignatureRecordLike>([
+      const signatures = new Map<string, ContractSignatureRecordLike>([
         ['app', { storageHash: 'h', invariants: [] }],
         [PRISMA_SPACE_ID, { storageHash: 'prisma-tables', invariants: [] }],
       ]);
       const result = verifyMigration({
         aggregate,
-        signaturesBySpaceId: markers,
+        signaturesBySpaceId: signatures,
         schemaIntrospection: { tables: {} },
         mode: 'strict',
         verifySchemaForSpace: FULL_SCHEMA_VERIFY,

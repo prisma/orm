@@ -211,7 +211,7 @@ export class PostgresMigrationPlanner implements MigrationPlanner<'sql', 'postgr
      * The "from" contract (state the planner assumes the database starts
      * at), or `null` when there is none. `migration plan` passes the
      * contract of the migration it plans from; `db update` passes the
-     * contract the database's marker names when its snapshot can be read,
+     * contract the database's signature names when its snapshot can be read,
      * and `null` otherwise; `db init` passes `null`. When present alongside the
      * `'data'` operation class, strategies that need from/to column-shape
      * comparisons (unsafe type change, nullability tightening) activate.
@@ -229,7 +229,7 @@ export class PostgresMigrationPlanner implements MigrationPlanner<'sql', 'postgr
     /**
      * Contract space this plan applies to. Stamped onto the produced
      * {@link TypeScriptRenderablePostgresMigration.spaceId} so the runner keys
-     * the marker row by the right space.
+     * the signature row by the right space.
      */
     readonly spaceId: string;
     /**
@@ -463,7 +463,7 @@ export class PostgresMigrationPlanner implements MigrationPlanner<'sql', 'postgr
       issues: issuePartition.plannable,
       toContract: options.contract,
       // `fromContract` is `null` for `db init`, and for `db update` when the
-      // database's marker names no readable contract. Then data-safety
+      // database's signature names no readable contract. Then data-safety
       // strategies needing from/to comparisons (unsafe type change, nullable
       // tightening) are inapplicable, and reconciliation falls through to
       // `mapNodeIssueToCall`'s direct destructive handlers.
@@ -660,7 +660,7 @@ export class PostgresMigrationPlanner implements MigrationPlanner<'sql', 'postgr
    * forbids the drop, which is `widening`. It
    * does not re-diff — it consumes exactly the policy-node subset of the
    * shared diff's issues. Enablement is NOT decided here: `ENABLE`/`DISABLE
-   * ROW LEVEL SECURITY` derive from the table's marker-driven `rlsEnabled`
+   * ROW LEVEL SECURITY` derive from the table's signature-driven `rlsEnabled`
    * attribute diff on the relational side.
    *
    * Rename post-pass (the index pass's structure): hash pairing pairs a

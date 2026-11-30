@@ -91,7 +91,7 @@ withTempDir(({ createTempDir }) => {
         const refSet = await runRef(ctx, ['set', 'production', c3Hash]);
         expect(refSet.exitCode, 'L.05: ref set production').toBe(0);
 
-        // A ref ahead of the DB marker shows exactly its pending edge
+        // A ref ahead of the DB signature shows exactly its pending edge
         // (folded in from the deleted ref-routing journey).
         const statusAhead = await runMigrationStatus(ctx, ['--to', 'production', '--json']);
         expect(statusAhead.exitCode, 'status --to production with ref ahead').toBe(0);
@@ -110,7 +110,7 @@ withTempDir(({ createTempDir }) => {
         }>(applyRef);
         expect(applyResult.ok, 'L.06: ok').toBe(true);
         expect(applyResult.migrationsApplied, 'L.06: applied 1').toBe(1);
-        expect(applyResult.signatureHash, 'L.06: marker at C3').toBe(c3Hash);
+        expect(applyResult.signatureHash, 'L.06: signature at C3').toBe(c3Hash);
 
         // status with --to production resolves the target via the ref
         // even on a divergent graph (also covers the deleted
@@ -122,16 +122,17 @@ withTempDir(({ createTempDir }) => {
           'target resolved via ref to C3',
         ).toBe(c3Hash);
 
-        // Marker ahead of ref (folded in from the deleted ref-routing
-        // journey's marker-ahead cases, spec P-6): point production back at C1, which
-        // is now behind the DB marker C3. Apply fails (no backward edge) and
+        // Signature ahead of ref (folded in from the deleted ref-routing
+        // journey's signature-ahead cases, spec P-6): point production back at C1, which
+        // is now behind the DB signature C3. Apply fails (no backward edge) and
         // status names the ahead-of-ref condition.
         const refBack = await runRef(ctx, ['set', 'production', c1Hash]);
         expect(refBack.exitCode, 'ref set production=C1').toBe(0);
         const applyBehind = await runMigrate(ctx, ['--to', 'production', '--json']);
-        expect(applyBehind.exitCode, 'apply --to production fails when the marker is ahead').toBe(
-          2,
-        );
+        expect(
+          applyBehind.exitCode,
+          'apply --to production fails when the signature is ahead',
+        ).toBe(2);
         const statusBehind = await runMigrationStatus(ctx, ['--to', 'production', '--json']);
         expect(statusBehind.exitCode, 'status --to production settles').toBe(0);
         expect(

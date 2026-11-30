@@ -1,6 +1,6 @@
 /**
  * Database policies on PostgreSQL alone: a database that changes only through migrations, whose
- * marker is outside the migration graph, is told to author migrations rather than run `db update`.
+ * signature is outside the migration graph, is told to author migrations rather than run `db update`.
  */
 
 import { readFileSync, rmSync } from 'node:fs';
@@ -33,7 +33,7 @@ function migrationTo(ctx: JourneyContext, dirName: string): string {
 withTempDir(({ createTempDir }) => {
   describe('database policies (PostgreSQL only)', () => {
     it(
-      'gives only the migrations recovery for a marker outside the graph on a migrations-only database',
+      'gives only the migrations recovery for a signature outside the graph on a migrations-only database',
       async () => {
         await withDevDatabase(async ({ connectionString }) => {
           const ctx = setupJourney({ connectionString, createTempDir });
@@ -78,7 +78,7 @@ withTempDir(({ createTempDir }) => {
             docsUrl:
               'https://docs.prisma.io/docs/orm/v8/reference/error-reference/MIGRATION.SIGNATURE_MISMATCH',
             summary: 'The database is at a contract that is not in the migration graph',
-            why: `The database's marker names ${signatureHash}, which no migration in migrations/app starts or ends at. After ${initialHash}, the last graph contract it reached, it applied ${deleted}, which is no longer on disk.`,
+            why: `The database's contract signature names ${signatureHash}, which no migration in migrations/app starts or ends at. After ${initialHash}, the last graph contract it reached, it applied ${deleted}, which is no longer on disk.`,
             nextActions: [{ kind: 'user-choice', label: recovery }],
             meta: {
               spaceId: 'app',
@@ -105,7 +105,7 @@ withTempDir(({ createTempDir }) => {
     );
 
     it(
-      'reports a marker outside the graph before a mismatching ref, through db migrate and the control API alike',
+      'reports a signature outside the graph before a mismatching ref, through db migrate and the control API alike',
       async () => {
         await withDevDatabase(async ({ connectionString }) => {
           const ctx = setupJourney({ connectionString, createTempDir });

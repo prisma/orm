@@ -18,7 +18,7 @@ const sqlContract = serializer.deserializeContract(
   serializer.serializeContract(contract),
 ) as Contract;
 
-describe('runtime verify-marker: missing marker table', {
+describe('runtime verify-marker: missing signature table', {
   timeout: timeouts.databaseOperation,
 }, () => {
   let connectionString: string;
@@ -57,7 +57,7 @@ describe('runtime verify-marker: missing marker table', {
     }
   });
 
-  it('logs warn and proceeds when the marker table is absent', async () => {
+  it('logs warn and proceeds when the signature table is absent', async () => {
     const log = { info: vi.fn(), warn: vi.fn(), error: vi.fn() } satisfies Log;
 
     const stack = createSqlExecutionStack({
@@ -98,7 +98,7 @@ describe('runtime verify-marker: missing marker table', {
           profileHash: sqlContract.profileHash ?? null,
         },
         actual: null,
-        message: 'Contract marker not found in database',
+        message: 'Contract signature not found in database',
       });
     } finally {
       await runtime.close();

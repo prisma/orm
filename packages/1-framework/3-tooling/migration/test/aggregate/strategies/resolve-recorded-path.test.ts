@@ -128,7 +128,7 @@ describe('resolveRecordedPath', () => {
     );
   });
 
-  it('walks the shortest path from the live marker to the on-disk head ref', () => {
+  it('walks the shortest path from the live signature to the on-disk head ref', () => {
     const headHash = 'cipher-head';
     const pkg = createAttestedPackage('20260101T0000_init', { from: null, to: headHash });
 
@@ -144,7 +144,7 @@ describe('resolveRecordedPath', () => {
     if (outcome.kind !== 'ok') return;
     expect(outcome.result.plan.targetId).toBe('postgres');
     expect(outcome.result.plan.destination.storageHash).toBe(headHash);
-    // origin null because no marker yet — runner skips origin validation.
+    // origin null because no signature yet — runner skips origin validation.
     expect(outcome.result.plan.origin).toBe(null);
     expect(outcome.result.strategy).toBe('resolve-recorded-path');
   });
@@ -195,7 +195,7 @@ describe('resolveRecordedPath', () => {
     expect(outcome.result.migrationEdges[0]?.destinationContractJson).toBeUndefined();
   });
 
-  it('returns unreachable when the live marker is not connected to the head', () => {
+  it('returns unreachable when the live signature is not connected to the head', () => {
     const headHash = 'disconnected';
     // Single migration whose graph has only one node (EMPTY_CONTRACT_HASH → other-target).
     const pkg = createAttestedPackage('20260101T0000_init', {
@@ -268,7 +268,7 @@ describe('resolveRecordedPath', () => {
     expect(outcome.result.pathDecision?.refName).toBeUndefined();
   });
 
-  it('returns ok with empty pathOps when the marker is already at the head ref', () => {
+  it('returns ok with empty pathOps when the signature is already at the head ref', () => {
     const headHash = 'cipher-head';
     const pkg = createAttestedPackage('20260101T0000_init', { from: null, to: headHash });
 
@@ -288,7 +288,7 @@ describe('resolveRecordedPath', () => {
 
   it('handles the empty-graph + EMPTY_CONTRACT_HASH head ref + no invariants happy path', () => {
     // Graph is empty, head ref points at the empty-contract sentinel,
-    // and the marker is also absent. findPathWithDecision returns ok
+    // and the signature is also absent. findPathWithDecision returns ok
     // with an empty path because fromHash === toHash.
     const outcome = resolveRecordedPath({
       aggregateTargetId: 'postgres',

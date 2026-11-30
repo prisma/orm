@@ -202,9 +202,9 @@ describe('MongoMigrationRunner - validator widen', () => {
     expect(liveProperties).toBeDefined();
     expect(liveProperties).toHaveProperty('avatarUrl');
 
-    // Marker must have advanced to the destination hash.
-    const marker = await controlAdapter.readSignature(new MongoControlDriver(db, client), 'app');
-    expect(marker?.storageHash).toBe('dest');
+    // Signature must have advanced to the destination hash.
+    const signature = await controlAdapter.readSignature(new MongoControlDriver(db, client), 'app');
+    expect(signature?.storageHash).toBe('dest');
   });
 
   it('emits no operations when origin and destination validators are identical', async () => {
@@ -324,8 +324,8 @@ describe('MongoMigrationRunner - validator widen', () => {
     expect(result.value.operationsExecuted).toBe(0);
 
     // The apply still succeeds: live schema already satisfies the contract, so verify
-    // passes and the marker advances to the destination hash.
-    const marker = await controlAdapter.readSignature(new MongoControlDriver(db, client), 'app');
-    expect(marker?.storageHash).toBe('dest');
+    // passes and the signature advances to the destination hash.
+    const signature = await controlAdapter.readSignature(new MongoControlDriver(db, client), 'app');
+    expect(signature?.storageHash).toBe('dest');
   });
 });

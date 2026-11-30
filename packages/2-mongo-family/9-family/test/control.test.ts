@@ -59,15 +59,15 @@ describe('mongoFamilyDescriptor', () => {
 });
 
 describe('createMongoFamilyInstance', () => {
-  it('names the marker location its control adapter names', () => {
+  it('names the signature location its control adapter names', () => {
     const instance = createMongoFamilyInstance(
       createControlStack({
         family: mongoFamilyDescriptor,
         target: stubMongoTargetDescriptor,
-        adapter: stubAdapterDescriptor({ signatureLocation: 'stub_markers' }),
+        adapter: stubAdapterDescriptor({ signatureLocation: 'stub_signatures' }),
       }),
     );
-    expect(instance.signatureLocation).toBe('stub_markers');
+    expect(instance.signatureLocation).toBe('stub_signatures');
   });
 
   it('names the config location its control adapter names', () => {
@@ -203,7 +203,7 @@ describe('createMongoFamilyInstance', () => {
     ]);
   });
 
-  it('signSpaces() writes the marker of each space it is given', async () => {
+  it('signSpaces() writes the signature of each space it is given', async () => {
     const writes: string[] = [];
     const adapter = {
       readSignature: async (_driver: unknown, space: string) =>
@@ -250,7 +250,7 @@ describe('createMongoFamilyInstance', () => {
     expect(writes).toEqual(['init app', 'update audit']);
   });
 
-  it('signSpaces() leaves a marker that changed after verification as it was', async () => {
+  it('signSpaces() leaves a signature that changed after verification as it was', async () => {
     const writes: string[] = [];
     const adapter = {
       readSignature: async () => ({ storageHash: 'moved', profileHash: 'moved-profile' }),
@@ -360,7 +360,7 @@ describe('createMongoFamilyInstance', () => {
       });
     });
 
-    it('swaps the application marker only while it stores the policies read', async () => {
+    it('swaps the application signature only while it stores the policies read', async () => {
       const { instance, contract, driver, contractHashes, writes } = policiesStore();
 
       const [signature] = await instance.signSpaces({

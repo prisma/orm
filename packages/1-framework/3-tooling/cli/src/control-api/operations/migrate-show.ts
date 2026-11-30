@@ -63,7 +63,7 @@ export interface ExecuteMigrateShowPlanOptions {
   readonly permitPolicyChange?: boolean;
   /** The command line printed advice repeats. */
   readonly invocation: CliInvocation;
-  /** Client factory used when the plan needs the live DB marker; defaults to the real client. */
+  /** Client factory used when the plan needs the live DB signature; defaults to the real client. */
   readonly createClient?: CreateControlClient;
   /**
    * Invoked once, after refs/aggregate/--to resolution succeeds and before any DB connection —
@@ -82,19 +82,19 @@ export interface MigrateShowPlanSuccess {
   readonly contractHash: string;
   readonly migrations: readonly MigrateShowMigration[];
   readonly summary: string;
-  /** Present when the preview read the database: the marker hash, or the empty contract, of each space whose plan uses the marker. */
+  /** Present when the preview read the database: the signature hash, or the empty contract, of each space whose plan uses the signature. */
   readonly databaseSignatureHashBySpace?: ReadonlyMap<string, string>;
 }
 
 /**
  * Computes the path through the SAME seam as `executeMigrate`:
  * - `readAllSignatures()` for the from-state (when no `--from` is given), preserving
- *   the full marker including `invariants` (not just `storageHash`).
+ *   the full signature including `invariants` (not just `storageHash`).
  * - `planSpacePath()` (shared with `executeMigrate`) for per-space path selection,
  *   which feeds `resolveRecordedPath()` with the same target hash, target invariants,
- *   and current marker as the real apply path uses.
+ *   and current signature as the real apply path uses.
  *
- * Returns BEFORE any write boundary (`runMigration` / marker / DDL). No
+ * Returns BEFORE any write boundary (`runMigration` / signature / DDL). No
  * DB state is mutated.
  */
 export async function executeMigrateShowPlan(
@@ -181,19 +181,19 @@ export async function executeMigrateShowPlan(
 
   // Resolve the from-state.
   // - Explicit --from other than @db: parse it offline (no connection).
-  // - Omitted or @db: read the live DB marker via readAllSignatures() — the same source migrate uses.
+  // - Omitted or @db: read the live DB signature via readAllSignatures() — the same source migrate uses.
   //
-  // Full marker records (storageHash + invariants) are preserved so planSpacePath
+  // Full signature records (storageHash + invariants) are preserved so planSpacePath
   // can feed resolveRecordedPath the complete currentSignature — exactly as executeMigrate
   // does via familyInstance.readAllSignatures(). A stripped { storageHash, invariants: [] }
-  // marker would produce a different `required` set and a different (incorrect) path.
+  // signature would produce a different `required` set and a different (incorrect) path.
   type LiveSignature = { readonly storageHash: string; readonly invariants: readonly string[] };
   const signatureBySpace = new Map<string, LiveSignature | null>();
   let databaseSignatures: ReadonlyMap<string, LiveSignature> | undefined;
   const allSpaces: ReadonlyArray<AggregateContractSpace> = [aggregate.app, ...aggregate.extensions];
   const planInputs = () => ({
     aggregate,
-    markers: signatureBySpace,
+    signatures: signatureBySpace,
     appTarget: { hash: targetHash, invariants: refInvariants, refName: undefined },
     storageNameOf,
     accessChangesOf,
@@ -230,12 +230,12 @@ export async function executeMigrateShowPlan(
       const allSignatures = await client.readAllSignatures();
       databaseSignatures = allSignatures;
       const appSignature = allSignatures.get(aggregate.app.spaceId);
-      // Store the full marker record (storageHash + invariants) per space.
+      // Store the full signature record (storageHash + invariants) per space.
       // This is the same data executeMigrate uses via familyInstance.readAllSignatures().
       if (liveOrigin) {
         for (const space of allSpaces) {
-          const marker = allSignatures.get(space.spaceId);
-          signatureBySpace.set(space.spaceId, marker ?? null);
+          const signature = allSignatures.get(space.spaceId);
+          signatureBySpace.set(space.spaceId, signature ?? null);
         }
       }
       if (liveTarget) {
@@ -246,11 +246,11 @@ export async function executeMigrateShowPlan(
         databaseConfigLocation,
       );
       changeInForce = inForce.change;
-      // Whichever end of the preview the database supplies, its markers are checked against their
+      // Whichever end of the preview the database supplies, its signatures are checked against their
       // graphs exactly as db migrate checks them.
       const checked = await planEverySpace({
         ...planInputs(),
-        markers: allSignatures,
+        signatures: allSignatures,
         migrationsDir,
         invocation: options.invocation,
         readLedger: (spaceId) => client.readLedger(spaceId),
@@ -263,7 +263,7 @@ export async function executeMigrateShowPlan(
       const permitted = checkRunPolicies({
         command: 'db migrate',
         app: appSpaceOf(aggregate),
-        markers: allSignatures,
+        signatures: allSignatures,
         inForce,
         ref: namedRef,
         permitPolicyChange: options.permitPolicyChange ?? false,
@@ -289,9 +289,13 @@ export async function executeMigrateShowPlan(
       }
     } catch (error) {
       return notOk(
-        errorFromCaught(error, (message) => `Failed to read live DB marker: ${message}`, {
-          connection: typeof dbConnection === 'string' ? dbConnection : undefined,
-        }),
+        errorFromCaught(
+          error,
+          (message) => `Failed to read the database's contract signature: ${message}`,
+          {
+            connection: typeof dbConnection === 'string' ? dbConnection : undefined,
+          },
+        ),
       );
     } finally {
       await closeQuietly(client);
@@ -302,7 +306,7 @@ export async function executeMigrateShowPlan(
   // planSpacePath feeds resolveRecordedPath identical inputs (targetHash, targetInvariants,
   // currentSignature with full invariants), so the preview path is always the path migrate runs.
   //
-  // An offline --from is not a database marker, so a --from outside the graph is a path that does
+  // An offline --from is not a database signature, so a --from outside the graph is a path that does
   // not exist rather than MIGRATION.SIGNATURE_MISMATCH.
   const planned = outcomes ?? planSpaces(planInputs());
   const requestedTarget: MigrateTarget | undefined = targetsEmittedContract

@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { parseMongoSignatureDoc } from '../src/core/signature-ledger';
 
 describe('parseMongoSignatureDoc', () => {
-  it('parses a valid marker doc', () => {
+  it('parses a valid signature doc', () => {
     const record = parseMongoSignatureDoc({
       space: 'app',
       storageHash: 'sha256:abc',
@@ -16,7 +16,7 @@ describe('parseMongoSignatureDoc', () => {
     });
   });
 
-  it('throws CONTRACT.SIGNATURE_ROW_CORRUPT on an invalid marker doc', () => {
+  it('throws CONTRACT.SIGNATURE_ROW_CORRUPT on an invalid signature doc', () => {
     let caught: unknown;
     try {
       parseMongoSignatureDoc({ space: 'app' });
@@ -26,6 +26,6 @@ describe('parseMongoSignatureDoc', () => {
     expect(isStructuredError(caught)).toBe(true);
     if (!isStructuredError(caught)) return;
     expect(caught.code).toBe('CONTRACT.SIGNATURE_ROW_CORRUPT');
-    expect(caught.message).toMatch(/^Invalid marker doc on _prisma_migrations:/);
+    expect(caught.message).toMatch(/^Invalid contract signature document on _prisma_migrations:/);
   });
 });

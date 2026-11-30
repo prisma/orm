@@ -107,11 +107,11 @@ describe('SqliteMigrationRunner - Idempotency', { timeout: timeouts.databaseOper
     expect(storedOps[0]).toMatchObject({ id: 'table.user', execute: [] });
   });
 
-  it('on a true no-op self-edge (no ops executed, no new invariants), skips both marker and ledger writes', async () => {
+  it('on a true no-op self-edge (no ops executed, no new invariants), skips both signature and ledger writes', async () => {
     testDb = createTestDatabase();
     const { driver } = testDb;
 
-    // Bring marker to contract hash via a synthetic empty initial apply.
+    // Bring signature to contract hash via a synthetic empty initial apply.
     driver.db.exec(
       'CREATE TABLE "user" (id INTEGER PRIMARY KEY, email TEXT NOT NULL, UNIQUE (email))',
     );
@@ -192,11 +192,11 @@ describe('SqliteMigrationRunner - Idempotency', { timeout: timeouts.databaseOper
     expect(updatedAtAfter.rows[0]!.updated_at).toBe(initialUpdatedAt.rows[0]!.updated_at);
   });
 
-  it('runs operations on a self-edge plan (origin === destination) — marker matching destination is not a skip signal', async () => {
+  it('runs operations on a self-edge plan (origin === destination) — signature matching destination is not a skip signal', async () => {
     testDb = createTestDatabase();
     const { driver } = testDb;
 
-    // Apply the schema first so the marker is at the contract hash.
+    // Apply the schema first so the signature is at the contract hash.
     driver.db.exec(
       'CREATE TABLE "user" (id INTEGER PRIMARY KEY, email TEXT NOT NULL, UNIQUE (email))',
     );

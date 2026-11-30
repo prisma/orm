@@ -18,7 +18,7 @@ import {
   toPlanContractInfo,
 } from './fixtures/runner-fixtures';
 
-describe('SqliteMigrationRunner marker compare-and-swap', {
+describe('SqliteMigrationRunner signature compare-and-swap', {
   timeout: timeouts.databaseOperation,
 }, () => {
   let testDb: TestDatabase;
@@ -27,7 +27,7 @@ describe('SqliteMigrationRunner marker compare-and-swap', {
     testDb?.cleanup();
   });
 
-  it('names the marker it expected, the marker it found and its destination when the marker moved', async () => {
+  it('names the signature it expected, the signature it found and its destination when the signature moved', async () => {
     testDb = createTestDatabase();
     const { driver } = testDb;
     await bootstrapSqliteControlTables(driver);
@@ -56,8 +56,8 @@ describe('SqliteMigrationRunner marker compare-and-swap', {
       operations: [
         ...(await Promise.all(planned.plan.operations)),
         {
-          id: 'marker.move',
-          label: 'Another writer moves the marker',
+          id: 'signature.move',
+          label: 'Another writer moves the signature',
           operationClass: 'additive',
           target: {
             id: 'sqlite',
@@ -66,13 +66,13 @@ describe('SqliteMigrationRunner marker compare-and-swap', {
           precheck: [],
           execute: [
             {
-              description: 'move the marker',
+              description: 'move the signature',
               sql: "UPDATE _prisma_marker SET core_hash = 'moved' WHERE space = 'app'",
             },
           ],
           postcheck: [
             {
-              description: 'the marker moved',
+              description: 'the signature moved',
               sql: "SELECT EXISTS (SELECT 1 FROM _prisma_marker WHERE space = 'app' AND core_hash = 'moved')",
             },
           ],

@@ -28,7 +28,7 @@ function selectOne(db: ReturnType<typeof sqlite<Contract<SqlStorage>>>) {
 }
 
 describe('sqlite log option', () => {
-  it('receives the signature-verification warning when the database has no marker', async () => {
+  it('receives the signature-verification warning when the database has no contract signature', async () => {
     const log = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
     const db = sqlite({ contract, path: ':memory:', log });
 
@@ -43,7 +43,7 @@ describe('sqlite log option', () => {
     await db.close();
   });
 
-  it('without a log, a query on a database with no marker still succeeds', async () => {
+  it('without a log, a query on a database with no signature still succeeds', async () => {
     const db = sqlite({ contract, path: ':memory:' });
 
     await expect(db.runtime().query(selectOne(db)).toArray()).resolves.toEqual([{ id: 1 }]);

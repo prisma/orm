@@ -82,7 +82,7 @@ async function projectWithExtensionShippingNoMigrations(): Promise<string> {
   return cwd;
 }
 
-describe('a contract space whose marker is outside its migration graph', () => {
+describe('a contract space whose signature is outside its migration graph', () => {
   it('refuses db migrate before applying, sending the extension space to its package', async () => {
     const cwd = await projectWithExtensionOffItsGraph();
 
@@ -150,7 +150,7 @@ describe('a contract space whose marker is outside its migration graph', () => {
     });
   });
 
-  it('lets db migrate run when every space marker is on its graph', async () => {
+  it('lets db migrate run when every space signature is on its graph', async () => {
     const cwd = await projectWithExtensionOffItsGraph();
     mocks.readAllSignatures.mockResolvedValue(
       new Map([
@@ -168,16 +168,16 @@ describe('a contract space whose marker is outside its migration graph', () => {
   });
 
   it.each([
-    { case: 'at its head', marker: EXT_C1 },
-    { case: 'at the head of an older version', marker: UNKNOWN },
+    { case: 'at its head', signature: EXT_C1 },
+    { case: 'at the head of an older version', signature: UNKNOWN },
   ])(
-    'lets db migrate run for an extension with no migrations whose marker is $case',
-    async ({ marker }) => {
+    'lets db migrate run for an extension with no migrations whose signature is $case',
+    async ({ signature }) => {
       const cwd = await projectWithExtensionShippingNoMigrations();
       mocks.readAllSignatures.mockResolvedValue(
         new Map([
           ['app', { storageHash: C1, invariants: [], meta: {} }],
-          ['pgvector', { storageHash: marker, invariants: [], meta: {} }],
+          ['pgvector', { storageHash: signature, invariants: [], meta: {} }],
         ]),
       );
 
@@ -190,7 +190,7 @@ describe('a contract space whose marker is outside its migration graph', () => {
     },
   );
 
-  it('refuses db migrate when every application migration was deleted and the database has a marker', async () => {
+  it('refuses db migrate when every application migration was deleted and the database has a signature', async () => {
     const cwd = await buildProjectWithoutMigrations();
     writeProjectManifest(cwd);
     mocks.readAllSignatures.mockResolvedValue(
@@ -208,7 +208,7 @@ describe('a contract space whose marker is outside its migration graph', () => {
     });
   });
 
-  it("gives the advice the database's config permits, whatever the markers record", async () => {
+  it("gives the advice the database's config permits, whatever the signatures record", async () => {
     const cwd = await buildProjectWithoutMigrations();
     writeProjectManifest(cwd);
     mocks.readAllSignatures.mockResolvedValue(
@@ -226,7 +226,7 @@ describe('a contract space whose marker is outside its migration graph', () => {
     });
   });
 
-  it('refuses db migrate --to @db with a marker outside the graph, printing no db update', async () => {
+  it('refuses db migrate --to @db with a signature outside the graph, printing no db update', async () => {
     const cwd = await buildProject();
     writeProjectManifest(cwd);
     mocks.readAllSignatures.mockResolvedValue(

@@ -86,9 +86,9 @@ import {
   execute,
   ledger,
   ledgerReadShape,
-  marker,
   mergeInvariants,
   NOW,
+  signature,
   sqliteCatalog,
 } from './signature-ledger';
 import type { SqliteContract } from './types';
@@ -150,7 +150,7 @@ type FkAccumulator = {
 
 function errorNoApplicationSignature(): InvariantError {
   return new InvariantError(
-    "The database's policies are recorded in the application space's marker, and this database has none to record them in.",
+    "The database's policies are recorded in the application space's contract signature, and this database has none to record them in.",
   );
 }
 
@@ -158,7 +158,7 @@ export class SqliteControlAdapter implements SqlControlAdapter<'sqlite'> {
   readonly familyId = 'sql' as const;
   readonly targetId = 'sqlite' as const;
   readonly signatureLocation = SQLITE_MARKER_TABLE;
-  readonly databaseConfigLocation = `the application space's marker in ${SQLITE_MARKER_TABLE}`;
+  readonly databaseConfigLocation = `the application space's signature in ${SQLITE_MARKER_TABLE}`;
 
   private readonly codecRegistry: SqliteCodecRegistry;
   private readonly declaredDataTypes: readonly DataType[];
@@ -238,8 +238,8 @@ export class SqliteControlAdapter implements SqlControlAdapter<'sqlite'> {
   }
 
   /**
-   * Reads the contract marker from `_prisma_marker`. Probes `sqlite_master`
-   * first so a fresh database (no marker table) returns `null` instead of a
+   * Reads the contract signature from `_prisma_marker`. Probes `sqlite_master`
+   * first so a fresh database (no signature table) returns `null` instead of a
    * "no such table" error.
    */
   async readSignature(
@@ -261,18 +261,18 @@ export class SqliteControlAdapter implements SqlControlAdapter<'sqlite'> {
     );
   }
 
-  /** SQLite records the database's policies in the application space's marker, under `meta.policies`, so its config is read from that marker. */
+  /** SQLite records the database's policies in the application space's signature, under `meta.policies`, so its config is read from that signature. */
   async readDatabaseConfig(
     driver: SqlControlDriverInstance<'sqlite'>,
   ): Promise<DatabaseConfigRecord> {
-    const marker = await this.readSignature(driver, APP_SPACE_ID);
-    return { policies: marker?.meta[DATABASE_POLICIES_META_KEY] };
+    const signature = await this.readSignature(driver, APP_SPACE_ID);
+    return { policies: signature?.meta[DATABASE_POLICIES_META_KEY] };
   }
 
   /**
    * Reads every row from `_prisma_marker` and returns them keyed by
    * `space`. Mirrors the existence probe in {@link readSignature}: a
-   * fresh database without the marker table returns an empty map.
+   * fresh database without the signature table returns an empty map.
    */
   async readAllSignatures(
     driver: SqlControlDriverInstance<'sqlite'>,
@@ -297,17 +297,17 @@ export class SqliteControlAdapter implements SqlControlAdapter<'sqlite'> {
       return new Map();
     }
 
-    const fetch = marker
+    const fetch = signature
       .select(
-        marker.space,
-        marker.core_hash,
-        marker.profile_hash,
-        marker.contract_json,
-        marker.canonical_version,
-        marker.updated_at,
-        marker.app_tag,
-        marker.meta,
-        marker.invariants,
+        signature.space,
+        signature.core_hash,
+        signature.profile_hash,
+        signature.contract_json,
+        signature.canonical_version,
+        signature.updated_at,
+        signature.app_tag,
+        signature.meta,
+        signature.invariants,
       )
       .build();
     const rawRows = await execute(lower, driver, fetch);
@@ -390,7 +390,7 @@ export class SqliteControlAdapter implements SqlControlAdapter<'sqlite'> {
   }
 
   /**
-   * Stamps the initial marker row for `space` via the shared contract-free DML
+   * Stamps the initial signature row for `space` via the shared contract-free DML
    * builder, lowered through {@link lower} and executed on the driver. See the
    * `SqlControlAdapter.initSignature` contract.
    */
@@ -402,7 +402,7 @@ export class SqliteControlAdapter implements SqlControlAdapter<'sqlite'> {
     await execute(
       (query) => this.lower(query, { contract: undefined }),
       driver,
-      marker
+      signature
         .insert({
           space,
           core_hash: destination.storageHash,
@@ -427,7 +427,7 @@ export class SqliteControlAdapter implements SqlControlAdapter<'sqlite'> {
     await execute(
       (query) => this.lower(query, { contract: undefined }),
       driver,
-      marker
+      signature
         .upsert({
           space,
           core_hash: destination.storageHash,
@@ -439,7 +439,7 @@ export class SqliteControlAdapter implements SqlControlAdapter<'sqlite'> {
           meta: meta ?? {},
           invariants: destination.invariants ?? [],
         })
-        .onConflict(marker.space)
+        .onConflict(signature.space)
         .doUpdate((excluded) => ({
           core_hash: excluded.core_hash,
           profile_hash: excluded.profile_hash,
@@ -455,7 +455,7 @@ export class SqliteControlAdapter implements SqlControlAdapter<'sqlite'> {
   }
 
   /**
-   * Compare-and-swap advance of the marker row for `space`. See the
+   * Compare-and-swap advance of the signature row for `space`. See the
    * `SqlControlAdapter.updateSignature` contract.
    */
   async updateSignature(
@@ -474,7 +474,7 @@ export class SqliteControlAdapter implements SqlControlAdapter<'sqlite'> {
         : mergeInvariants(currentInvariants, destination.invariants);
     const meta = await this.metaWithPolicies(driver, space, destination.databasePolicies);
 
-    const query = marker
+    const query = signature
       .update()
       .set({
         core_hash: destination.storageHash,
@@ -483,15 +483,15 @@ export class SqliteControlAdapter implements SqlControlAdapter<'sqlite'> {
         ...ifDefined('invariants', mergedInvariants),
         ...ifDefined('meta', meta),
       })
-      .where(marker.space.eq(space).and(marker.core_hash.eq(expectedFrom)))
-      .returning(marker.space)
+      .where(signature.space.eq(space).and(signature.core_hash.eq(expectedFrom)))
+      .returning(signature.space)
       .build();
 
     const rows = await execute((q) => this.lower(q, { contract: undefined }), driver, query);
     return rows.length > 0;
   }
 
-  /** SQLite records the database's policies in the application space's marker, so they are set there, keeping the rest of its `meta` and leaving its signature as it is. */
+  /** SQLite records the database's policies in the application space's signature, so they are set there, keeping the rest of its `meta` and leaving its signature as it is. */
   async recordDatabasePolicies(
     driver: SqlControlDriverInstance<'sqlite'>,
     policies: DatabasePolicies,
@@ -501,13 +501,13 @@ export class SqliteControlAdapter implements SqlControlAdapter<'sqlite'> {
     const rows = await execute(
       (query) => this.lower(query, { contract: undefined }),
       driver,
-      marker
+      signature
         .update()
         .set({
           meta: { ...current.meta, [DATABASE_POLICIES_META_KEY]: storedDatabasePolicies(policies) },
         })
-        .where(marker.space.eq(APP_SPACE_ID))
-        .returning(marker.space)
+        .where(signature.space.eq(APP_SPACE_ID))
+        .returning(signature.space)
         .build(),
     );
     if (rows.length === 0) throw errorNoApplicationSignature();
@@ -590,18 +590,18 @@ export class SqliteControlAdapter implements SqlControlAdapter<'sqlite'> {
     const exists = await execute(lower, driver, probe);
     if (exists.length === 0) return { kind: 'no-table' as const };
 
-    const fetch = marker
+    const fetch = signature
       .select(
-        marker.core_hash,
-        marker.profile_hash,
-        marker.contract_json,
-        marker.canonical_version,
-        marker.updated_at,
-        marker.app_tag,
-        marker.meta,
-        marker.invariants,
+        signature.core_hash,
+        signature.profile_hash,
+        signature.contract_json,
+        signature.canonical_version,
+        signature.updated_at,
+        signature.app_tag,
+        signature.meta,
+        signature.invariants,
       )
-      .where(marker.space.eq(space))
+      .where(signature.space.eq(space))
       .build();
     const result = await execute(lower, driver, fetch);
     const row = result[0];

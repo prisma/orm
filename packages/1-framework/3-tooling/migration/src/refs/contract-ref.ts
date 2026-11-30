@@ -38,8 +38,8 @@ export function isLiveSignatureRef(input: string | undefined): boolean {
  * Accepted forms:
  * - `@contract` — the on-disk working contract hash (offline; requires
  *   `ctx.contractHash` to be set)
- * - `@db` — the live database marker. Callers that accept `@db` test
- *   `isLiveSignatureRef(input)` before parsing and resolve it from the marker;
+ * - `@db` — the live database signature. Callers that accept `@db` test
+ *   `isLiveSignatureRef(input)` before parsing and resolve it from the signature;
  *   the `reserved-db` result carries a placeholder hash that must not be used
  * - `@empty` — the empty contract (offline; resolves to
  *   `EMPTY_CONTRACT_HASH`, the origin with no prior storage state)

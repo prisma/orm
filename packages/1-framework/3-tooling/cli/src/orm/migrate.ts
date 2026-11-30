@@ -369,7 +369,7 @@ function migrateTargetOf({ entry, refName }: RequestedTarget): MigrateTarget | u
  * `--to` as a contract the app graph knows. A ref target keeps the invariants
  * the ref declares; a bare hash or `@empty` carries none. An omitted `--to`
  * and `@contract` both target the emitted contract. `@db` is not resolved
- * here: it needs the live marker, which is read only once the connection is
+ * here: it needs the live signature, which is read only once the connection is
  * open.
  */
 function resolveRequestedTarget(
@@ -442,7 +442,8 @@ export function createMigrateCommand(
           placeholder: 'contract',
         }),
         advanceRef: flag.string({
-          brief: 'Advance the named ref, instead of db, to the post-apply marker after success',
+          brief:
+            'Advance the named ref, instead of db, to the post-apply contract signature after success',
           placeholder: 'name',
         }),
         noAdvanceRef: flag.boolean({
@@ -603,8 +604,8 @@ export function createMigrateCommand(
         const prismaSpace = await client.bringPrismaSpaceUpToDate();
         if (prismaSpace?.outcome === 'applied') reportPrismaSpaceApplied(ctx.report);
         const appGraph = aggregate.app.graph();
-        const markers = await client.readAllSignatures();
-        const appSignature = markers.get(aggregate.app.spaceId) ?? null;
+        const signatures = await client.readAllSignatures();
+        const appSignature = signatures.get(aggregate.app.spaceId) ?? null;
 
         const target: RequestedTarget =
           offlineTarget === undefined ? liveSignatureTarget(appSignature) : offlineTarget.value;
@@ -617,7 +618,7 @@ export function createMigrateCommand(
         );
         const planned = await planEverySpace({
           aggregate,
-          markers,
+          signatures,
           appTarget: {
             hash: refEntry?.hash ?? appContract.storage.storageHash,
             invariants: refEntry?.invariants,

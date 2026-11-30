@@ -51,7 +51,7 @@ describe('db migrate --show, a ref that declares policies', () => {
     });
   });
 
-  it("compares the ref with the policies the database's config records, not with the markers", async () => {
+  it("compares the ref with the policies the database's config records, not with the signatures", async () => {
     const cwd = await projectWithProductionRef();
     mocks.readDatabaseConfig.mockResolvedValue({ policies: { change: ['migrate'] } });
 
@@ -66,7 +66,7 @@ describe('db migrate --show, a ref that declares policies', () => {
     });
   });
 
-  it('offers no db sign to adopt a database with no marker whose change policy permits only migrations', async () => {
+  it('offers no db sign to adopt a database with no signature whose change policy permits only migrations', async () => {
     const cwd = await buildProjectWithoutMigrations();
     mocks.readDatabaseConfig.mockResolvedValue({ policies: { change: ['migrate'] } });
 

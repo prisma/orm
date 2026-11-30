@@ -269,7 +269,7 @@ export function describeOrmReads(server: LiveServer): void {
       });
     });
 
-    it('checks the marker the control tables hold, and warns when it is missing or differs', async () => {
+    it('checks the signature the control tables hold, and warns when it is missing or differs', async () => {
       await withSeededDatabase(server, exampleDatabase, async (url, driver) => {
         const { contract } = server.client({ url, verifyMarker: false });
         const warnings = async () => {

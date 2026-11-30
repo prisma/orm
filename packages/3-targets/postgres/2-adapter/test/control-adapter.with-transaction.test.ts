@@ -30,26 +30,26 @@ describe('PostgresControlAdapter.withTransaction', () => {
     const driver = createCapturingDriver();
 
     const result = await adapter.withTransaction(driver, async () => {
-      await driver.query('UPDATE marker');
+      await driver.query('UPDATE signature');
       return 'done';
     });
 
     expect(result).toBe('done');
-    expect(driver.statements).toEqual(['BEGIN', 'UPDATE marker', 'COMMIT']);
+    expect(driver.statements).toEqual(['BEGIN', 'UPDATE signature', 'COMMIT']);
   });
 
   it('rolls back a callback that throws and rethrows its error', async () => {
     const driver = createCapturingDriver();
-    const failure = new Error('marker write failed');
+    const failure = new Error('signature write failed');
 
     await expect(
       adapter.withTransaction(driver, async () => {
-        await driver.query('UPDATE marker');
+        await driver.query('UPDATE signature');
         throw failure;
       }),
     ).rejects.toBe(failure);
 
-    expect(driver.statements).toEqual(['BEGIN', 'UPDATE marker', 'ROLLBACK']);
+    expect(driver.statements).toEqual(['BEGIN', 'UPDATE signature', 'ROLLBACK']);
   });
 
   describe('when ROLLBACK itself fails', () => {
@@ -65,7 +65,7 @@ describe('PostgresControlAdapter.withTransaction', () => {
     };
 
     it('rethrows the error that caused the rollback, with the rollback error as its cause', async () => {
-      const failure = new Error('marker write failed');
+      const failure = new Error('signature write failed');
 
       await expect(
         adapter.withTransaction(failingRollbackDriver, async () => {
@@ -77,7 +77,7 @@ describe('PostgresControlAdapter.withTransaction', () => {
 
     it('keeps the cause the original error already has', async () => {
       const original = new Error('constraint violated');
-      const failure = new Error('marker write failed', { cause: original });
+      const failure = new Error('signature write failed', { cause: original });
 
       await expect(
         adapter.withTransaction(failingRollbackDriver, async () => {
@@ -95,7 +95,7 @@ describe('PostgresControlAdapter.lockSignature', () => {
     createPostgresBuiltinDataTypeLookup(),
   );
 
-  it('takes the one advisory lock of the marker table, whatever the space or contract', async () => {
+  it('takes the one advisory lock of the signature table, whatever the space or contract', async () => {
     const driver = createCapturingDriver();
 
     await adapter.lockSignature(driver);

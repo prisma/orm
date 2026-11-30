@@ -1,6 +1,6 @@
 /**
  * Database policies on MongoDB: a database whose change policy permits only migrations refuses
- * `db update`, its dry run and `db sign`; a database with no marker is still signed; ref writers
+ * `db update`, its dry run and `db sign`; a database with no signature is still signed; ref writers
  * keep what a ref declares; a database with no policies behaves as before; and a run that fails on
  * its second migration leaves the recorded policies as they were.
  */
@@ -102,8 +102,8 @@ withTempDir(({ createTempDir }) => {
         nameInValidator: true,
         retried: 0,
       });
-      const marker = await appSignature(project);
-      expect({ storageHash: marker?.storageHash, meta: marker?.meta }).toEqual({
+      const signature = await appSignature(project);
+      expect({ storageHash: signature?.storageHash, meta: signature?.meta }).toEqual({
         storageHash: unique,
         meta: {
           policies: {

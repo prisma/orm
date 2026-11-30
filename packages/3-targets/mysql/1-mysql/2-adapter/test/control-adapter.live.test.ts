@@ -101,8 +101,8 @@ describe('MysqlControlAdapter against a MySQL server', {
         const updatedAt = (await adapter.readSignature(driver, 'app'))?.updatedAt.getTime() ?? 0;
         const appliedAt = (await adapter.readLedger(driver))[0]?.appliedAt.getTime() ?? 0;
         const within = (time: number) => time >= before && time <= after;
-        expect({ marker: within(updatedAt), ledger: within(appliedAt) }).toEqual({
-          marker: true,
+        expect({ signature: within(updatedAt), ledger: within(appliedAt) }).toEqual({
+          signature: true,
           ledger: true,
         });
       } finally {
@@ -162,7 +162,7 @@ describe('MysqlControlAdapter against a MySQL server', {
       }
     });
   });
-  it('writes markers and ledger entries, and advances a marker only from the hash it holds', async () => {
+  it('writes signatures and ledger entries, and advances a signature only from the hash it holds', async () => {
     await withMysqlDatabase(async ({ url }) => {
       const adapter = createAdapter();
       const driver = await mysqlDriver.create(url);
@@ -201,11 +201,11 @@ describe('MysqlControlAdapter against a MySQL server', {
           operations: [{ id: 'one' }],
         });
 
-        const markers = await adapter.readAllSignatures(driver);
+        const signatures = await adapter.readAllSignatures(driver);
         expect({
           swaps,
-          app: markers.get('app'),
-          ext: markers.get('ext')?.storageHash,
+          app: signatures.get('app'),
+          ext: signatures.get('ext')?.storageHash,
           ledger: await adapter.readLedger(driver, 'app'),
         }).toMatchObject({
           swaps: [false, true],
@@ -221,7 +221,7 @@ describe('MysqlControlAdapter against a MySQL server', {
     });
   });
 
-  it('records database policies in meta, and later marker writes without them leave meta', async () => {
+  it('records database policies in meta, and later signature writes without them leave meta', async () => {
     await withMysqlDatabase(async ({ url }) => {
       const adapter = createAdapter();
       const driver = await mysqlDriver.create(url);
@@ -280,7 +280,7 @@ describe('MysqlControlAdapter against a MySQL server', {
     });
   });
 
-  it('releases the marker lock when the transaction it guards commits or rolls back', async () => {
+  it('releases the signature lock when the transaction it guards commits or rolls back', async () => {
     await withMysqlDatabase(async ({ url }) => {
       const adapter = createAdapter();
       const driver = await mysqlDriver.create(url);

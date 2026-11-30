@@ -93,7 +93,7 @@ async function buildHarness(log: Log): Promise<Harness> {
   };
 }
 
-describe('sqlite runtime verify-marker: missing marker table', {
+describe('sqlite runtime verify-marker: missing signature table', {
   timeout: timeouts.databaseOperation,
 }, () => {
   let harness: Harness | undefined;
@@ -108,7 +108,7 @@ describe('sqlite runtime verify-marker: missing marker table', {
     }
   });
 
-  it('logs warn and proceeds when the marker table is absent', async () => {
+  it('logs warn and proceeds when the signature table is absent', async () => {
     const contractJson = JSON.parse(readFileSync(contractJsonPath, 'utf-8')) as unknown;
     const contract = new SqliteContractSerializer().deserializeContract(contractJson) as Contract;
     const log = { info: vi.fn(), warn: vi.fn(), error: vi.fn() } satisfies Log;
@@ -129,7 +129,7 @@ describe('sqlite runtime verify-marker: missing marker table', {
         profileHash: contract.profileHash ?? null,
       },
       actual: null,
-      message: 'Contract marker not found in database',
+      message: 'Contract signature not found in database',
     });
   });
 });

@@ -169,9 +169,9 @@ describe('prepared statements that stream rows', () => {
 
 describe('aborting a prepared execute', () => {
   /**
-   * Marker verification is the one await between the caller's last chance to
+   * Signature verification is the one await between the caller's last chance to
    * abort and the driver call, so it is where a signal has to be honoured: a
-   * runtime that only checked on entry would verify the marker, notice
+   * runtime that only checked on entry would verify the signature, notice
    * nothing, and execute the statement the caller had already given up on.
    */
   function setupWithSlowSignature() {
@@ -210,7 +210,7 @@ describe('aborting a prepared execute', () => {
     };
   }
 
-  it('raises before reaching the driver when the signal aborts during marker verification', {
+  it('raises before reaching the driver when the signal aborts during signature verification', {
     timeout: timeouts.databaseOperation,
   }, async () => {
     const { runtime, executeCalls, queryCalls, readingSignature, releaseSignature } =

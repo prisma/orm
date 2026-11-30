@@ -94,7 +94,7 @@ describe('converted factories carry typed nextActions', () => {
     const error = errorSignatureRowCorrupt({
       why: 'core_hash must be a string',
       space: 'app',
-      signatureLocation: 'prisma_contract.marker',
+      signatureLocation: 'prisma.signatures',
     });
 
     expect(error.nextActions).toBeUndefined();

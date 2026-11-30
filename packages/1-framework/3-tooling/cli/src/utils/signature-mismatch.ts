@@ -18,7 +18,7 @@ export type SpaceOwner =
     }
   | { readonly kind: 'extension' };
 
-/** A space whose marker names a contract that is not a node of the space's migration graph. */
+/** A space whose signature names a contract that is not a node of the space's migration graph. */
 export interface SignatureOutsideGraph {
   readonly spaceId: string;
   readonly owner: SpaceOwner;
@@ -113,7 +113,7 @@ function historySentence(history: LedgerAfterGraph): string {
   if (migrations.length === 0) {
     return movedWithoutMigration
       ? `${opening} ${MOVED_BY_DB_UPDATE}`
-      : `${opening} its marker was moved without a migration, for example by \`db sign\`.`;
+      : `${opening} its contract signature was moved without a migration, for example by \`db sign\`.`;
   }
   const applied = `${opening} it applied ${migrations.join(', and ')}.`;
   return movedWithoutMigration ? `${applied} After that, ${MOVED_BY_DB_UPDATE}` : applied;
@@ -193,7 +193,7 @@ function extensionAdvice(found: SignatureOutsideGraph): Advice {
 }
 
 /**
- * `MIGRATION.SIGNATURE_MISMATCH`: the database's marker names a contract no migration of the space
+ * `MIGRATION.SIGNATURE_MISMATCH`: the database's signature names a contract no migration of the space
  * starts or ends at. It explains the cause from the ledger and gives the ways back onto the graph,
  * none of which resets the database.
  */
@@ -208,7 +208,7 @@ export function errorSignatureMismatch(found: SignatureOutsideGraph): Actionable
       : history === undefined
         ? CAUSE_UNKNOWN
         : historySentence(history);
-  const why = `The database's marker names ${signatureHash}, which no migration in ${directory} starts or ends at. ${cause}`;
+  const why = `The database's contract signature names ${signatureHash}, which no migration in ${directory} starts or ends at. ${cause}`;
   const advice =
     owner.kind === 'extension' ? extensionAdvice(found) : applicationAdvice(found, owner, history);
   return new ActionableCliError(

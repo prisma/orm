@@ -5,7 +5,7 @@ import {
   type DatabasePolicies,
 } from '@internal/framework-components/control';
 
-/** Why a marker's compare-and-swap failed, read from the marker as it is afterwards. */
+/** Why a signature's compare-and-swap failed, read from the signature as it is afterwards. */
 export type SignatureSwapFailure =
   | { readonly kind: 'storageHashMoved'; readonly found: ContractSignatureRecord | null }
   | { readonly kind: 'policiesMoved'; readonly found: DatabasePolicies }
@@ -14,9 +14,9 @@ export type SignatureSwapFailure =
   | { readonly kind: '%future added value' };
 
 /**
- * Why the swap of a marker expected at `expectedStorageHash`, guarded by `checkedPolicies` when given,
- * failed. `found` is the marker read after the swap; MongoDB records the database's policies in the application space's marker, so they are read from it. When it holds both again, another process
- * changed the marker and changed it back while the swap ran.
+ * Why the swap of a signature expected at `expectedStorageHash`, guarded by `checkedPolicies` when given,
+ * failed. `found` is the signature read after the swap; MongoDB records the database's policies in the application space's signature, so they are read from it. When it holds both again, another process
+ * changed the signature and changed it back while the swap ran.
  */
 export function signatureSwapFailure(
   found: ContractSignatureRecord | null,

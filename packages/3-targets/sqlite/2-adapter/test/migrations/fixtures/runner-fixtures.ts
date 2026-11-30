@@ -245,7 +245,7 @@ export async function expectNoSignatureOrLedgerWrites(driver: SqliteControlDrive
       'SELECT COUNT(*) as cnt FROM _prisma_marker',
     );
     if (signatureCount.rows[0]!.cnt !== 0) {
-      throw new Error(`Expected no marker writes but found ${signatureCount.rows[0]!.cnt} rows`);
+      throw new Error(`Expected no signature writes but found ${signatureCount.rows[0]!.cnt} rows`);
     }
   }
 

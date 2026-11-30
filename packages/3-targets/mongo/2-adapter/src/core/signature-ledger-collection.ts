@@ -1,6 +1,6 @@
 /**
  * Document shape of the `_prisma_migrations` collection, which stores both the
- * per-space contract **markers** (`space` / `storageHash` / … / `invariants`)
+ * per-space contract **signatures** (`space` / `storageHash` / … / `invariants`)
  * and the migration **ledger** entries (`type` / `edgeId` / … / `appliedAt`) —
  * so the shape is their union. Declared once so the contract-free field
  * accessor is typed without threading a contract, codecs, or paths at the call
@@ -8,7 +8,7 @@
  */
 export type SignatureLedgerDocShape = {
   readonly _id: { readonly codecId: 'mongo/string@1'; readonly nullable: false };
-  // Marker fields
+  // Signature fields
   readonly space: { readonly codecId: 'mongo/string@1'; readonly nullable: false };
   readonly storageHash: { readonly codecId: 'mongo/string@1'; readonly nullable: false };
   readonly profileHash: { readonly codecId: 'mongo/string@1'; readonly nullable: false };

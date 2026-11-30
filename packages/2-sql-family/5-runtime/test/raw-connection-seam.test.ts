@@ -316,7 +316,7 @@ describe('acquireRawConnection', () => {
     return { readSignature, finishRead: () => finishRead() };
   }
 
-  it('reads the marker through the driver before it is admitted after close() beneath an open activity', async () => {
+  it('reads the signature through the driver before it is admitted after close() beneath an open activity', async () => {
     const { readSignature, finishRead } = pendingSignatureReader();
     const { runtime, driver, acquireConnectionSpy } = createTestSetup({
       readSignature,
@@ -334,7 +334,7 @@ describe('acquireRawConnection', () => {
     expect(acquireConnectionSpy).toHaveBeenCalledOnce();
   });
 
-  it('keeps close() waiting while the marker read it starts runs', async () => {
+  it('keeps close() waiting while the signature read it starts runs', async () => {
     const { readSignature, finishRead } = pendingSignatureReader();
     const { runtime, driver } = createTestSetup({ readSignature });
 
@@ -676,7 +676,7 @@ describe('queryAgainstQueryable', () => {
     expect(connection.query).toHaveBeenCalledOnce();
   });
 
-  it('reads the contract marker through the driver, not the raw connection a subclass supplies', async () => {
+  it('reads the contract signature through the driver, not the raw connection a subclass supplies', async () => {
     const readSignature = vi.fn<(queryable: SqlQueryable) => Promise<SignatureReadResult>>(
       async () => ({
         kind: 'absent',

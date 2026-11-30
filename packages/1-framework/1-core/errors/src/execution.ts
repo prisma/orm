@@ -11,11 +11,11 @@ import { CliStructuredError } from './control';
 // ============================================================================
 
 /**
- * Contract marker not found in database.
+ * Contract signature not found in database.
  */
 export function errorSignatureMissing(options?: { readonly why?: string }): CliStructuredError {
   return new CliStructuredError('CONTRACT.SIGNATURE_MISSING', 'Database not signed', {
-    why: options?.why ?? 'No database signature (marker) found',
+    why: options?.why ?? 'The database has no contract signature',
     fix: 'Run `{bin} db sign --db <url>` to sign the database',
     nextActions: [
       { kind: 'run-command', label: 'Sign the database', command: '{bin} db sign --db <url>' },
@@ -24,7 +24,7 @@ export function errorSignatureMissing(options?: { readonly why?: string }): CliS
 }
 
 /**
- * Contract hash does not match database marker.
+ * Contract hash does not match the database's contract signature.
  */
 export function errorHashMismatch(options?: {
   readonly why?: string;
@@ -32,7 +32,7 @@ export function errorHashMismatch(options?: {
   readonly actual?: string;
 }): CliStructuredError {
   return new CliStructuredError('CONTRACT.SIGNATURE_MISMATCH', 'Hash mismatch', {
-    why: options?.why ?? 'Contract hash does not match database marker',
+    why: options?.why ?? "Contract hash does not match the database's contract signature",
     fix: 'Migrate database or re-sign if intentional',
     ...(options?.expected !== undefined || options?.actual !== undefined
       ? {
@@ -65,7 +65,7 @@ export function errorTargetMismatch(
 }
 
 /**
- * Marker row exists but column values fail schema validation. It carries no next action: the `db sign` that writes a fresh marker fails the same way until the row is deleted, so the fix, which says to do both, is the advice.
+ * Signature row exists but column values fail schema validation. It carries no next action: the `db sign` that writes a fresh signature fails the same way until the row is deleted, so the fix, which says to do both, is the advice.
  */
 export function errorSignatureRowCorrupt(options: {
   readonly why: string;
@@ -75,10 +75,10 @@ export function errorSignatureRowCorrupt(options: {
 }): CliStructuredError {
   return new CliStructuredError(
     'CONTRACT.SIGNATURE_ROW_CORRUPT',
-    'Marker row is corrupt or incompatible',
+    'Signature row is corrupt or incompatible',
     {
       why: options.why,
-      fix: `The ${options.signatureLocation} row for space "${options.space}" contains invalid data. Where the database's change policy permits reconcile, delete the row, then run \`{bin} db sign --db <url>\` to write a fresh marker; where it does not, report the row to whoever owns the database.`,
+      fix: `The ${options.signatureLocation} row for space "${options.space}" contains invalid data. Where the database's change policy permits reconcile, delete the row, then run \`{bin} db sign --db <url>\` to write a fresh signature; where it does not, report the row to whoever owns the database.`,
       meta: { space: options.space },
       ...ifDefined('cause', options.cause),
     },
@@ -130,7 +130,7 @@ export function errorDatabasePoliciesReadFailed(options: {
 }
 
 /**
- * Driver-level failure while reading the contract marker table.
+ * Driver-level failure while reading the contract signature table.
  */
 export function errorSignatureReadFailed(options: {
   readonly why: string;
@@ -140,10 +140,10 @@ export function errorSignatureReadFailed(options: {
 }): CliStructuredError {
   return new CliStructuredError(
     'CONTRACT.SIGNATURE_READ_FAILED',
-    'Database error while reading contract marker',
+    'Database error while reading contract signature',
     {
       why: options.why,
-      fix: `Could not read marker at ${options.signatureLocation} for space "${options.space}". Verify read permissions, connectivity, and locks, then retry.`,
+      fix: `Could not read the contract signature at ${options.signatureLocation} for space "${options.space}". Verify read permissions, connectivity, and locks, then retry.`,
       meta: { space: options.space },
       ...ifDefined('cause', options.cause),
     },

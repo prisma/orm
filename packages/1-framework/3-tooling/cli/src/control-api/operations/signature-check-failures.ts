@@ -3,7 +3,7 @@ import { InvariantError } from '@internal/utils/invariant-error';
 import { CliStructuredError } from '../../utils/cli-errors';
 import { type CliInvocation, cliCommand } from '../../utils/printed-command';
 
-/** The error `db verify` reports for the marker checks that failed, or `null` when none did. */
+/** The error `db verify` reports for the signature checks that failed, or `null` when none did. */
 export function mapSignatureCheckFailures(
   appSpaceId: string,
   section: {
@@ -26,8 +26,8 @@ export function mapSignatureCheckFailures(
         spaceId,
         remediation:
           spaceId === appSpaceId
-            ? `Run \`${cliCommand(invocation, 'db update')}\` to advance the marker, or roll the database back to the recorded hash.`
-            : `Apply on-disk migrations under \`${migrationsDir}/${spaceId}/\` to advance the marker, or remove the conflicting marker row.`,
+            ? `Run \`${cliCommand(invocation, 'db update')}\` to advance the contract signature, or roll the database back to the recorded hash.`
+            : `Apply on-disk migrations under \`${migrationsDir}/${spaceId}/\` to advance the contract signature, or remove the conflicting signature row.`,
       });
       continue;
     }
@@ -35,18 +35,18 @@ export function mapSignatureCheckFailures(
       violations.push({
         kind: 'invariantsMismatch',
         spaceId,
-        remediation: `Re-apply the migrations under \`${migrationsDir}/${spaceId}/\` so the marker carries invariants: ${result.missing.join(', ')}.`,
+        remediation: `Re-apply the migrations under \`${migrationsDir}/${spaceId}/\` so the contract signature carries invariants: ${result.missing.join(', ')}.`,
       });
       continue;
     }
     const later: '%future added value' = result.kind;
-    throw new InvariantError(`The marker check gave a result of kind "${later}".`);
+    throw new InvariantError(`The signature check gave a result of kind "${later}".`);
   }
   for (const orphan of section.orphanSignatures) {
     violations.push({
       kind: 'orphanSignature',
       spaceId: orphan.spaceId,
-      remediation: `Add the corresponding extension to \`extensions\` in \`prisma.config.ts\`, or delete the orphan marker row for "${orphan.spaceId}".`,
+      remediation: `Add the corresponding extension to \`extensions\` in \`prisma.config.ts\`, or delete the orphan contract signature row for "${orphan.spaceId}".`,
     });
   }
   if (violations.length === 0) return null;
@@ -56,7 +56,7 @@ export function mapSignatureCheckFailures(
       ? 'Contract-space verifier found a violation'
       : `Contract-space verifier found violations (${violations.length})`;
   return new CliStructuredError('MIGRATION.CONTRACT_SPACE_VIOLATION', summary, {
-    why: `The on-disk \`${migrationsDir}/\` directory, the \`extensions\` declaration, and the live database marker rows are not in agreement.\n${lines.join('\n')}`,
+    why: `The on-disk \`${migrationsDir}/\` directory, the \`extensions\` declaration, and the contract signature rows in the database are not in agreement.\n${lines.join('\n')}`,
     fix: violations[0]?.remediation ?? 'Review and reconcile the violations listed above.',
     docsUrl: 'https://pris.ly/contract-spaces',
     meta: { violations },

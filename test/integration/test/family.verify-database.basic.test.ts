@@ -115,7 +115,7 @@ function loadContract(testDir: string): { contract: Contract; contractPath: stri
 }
 
 /**
- * Verifies the database marker against the contract using the family instance.
+ * Verifies the database signature against the contract using the family instance.
  * Creates a driver, family instance, and calls verify() with proper cleanup.
  */
 async function verifyDatabase(options: {
@@ -152,7 +152,7 @@ async function verifyDatabase(options: {
 
 describe('family instance verify - basic', () => {
   it(
-    'verifies database with matching marker via driver',
+    'verifies database with matching signature via driver',
     async () => {
       await withDevDatabase(async ({ connectionString }) => {
         const testDirWithDb = createIntegrationTestDir();
@@ -163,10 +163,10 @@ describe('family instance verify - basic', () => {
           const contractWithDb = await emitContract(testContract, testDirWithDb);
 
           await withClient(connectionString, async (client) => {
-            // Setup marker schema and table
+            // Setup signature schema and table
             await bootstrapPostgresSignTables(client);
 
-            // Write marker matching contract
+            // Write signature matching contract
             await seedTestSignature(client, {
               storageHash: contractWithDb.storage.storageHash,
               profileHash: contractWithDb.profileHash ?? contractWithDb.storage.storageHash,

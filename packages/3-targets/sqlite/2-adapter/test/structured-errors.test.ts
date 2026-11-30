@@ -212,7 +212,7 @@ describe('structured error codes', () => {
     });
   });
 
-  it('CONTRACT.SIGNATURE_ROW_CORRUPT when marker invariants are not valid JSON', () => {
+  it('CONTRACT.SIGNATURE_ROW_CORRUPT when signature invariants are not valid JSON', () => {
     const err = catchError(() => decodeSqliteSignatureRow({ invariants: '{not json' }));
     expect(isStructuredError(err)).toBe(true);
     expect(err).toMatchObject({ code: 'CONTRACT.SIGNATURE_ROW_CORRUPT' });

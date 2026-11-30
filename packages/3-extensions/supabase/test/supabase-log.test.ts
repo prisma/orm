@@ -6,7 +6,7 @@ import { createContract } from '@repo/test-utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 // Only mock the pg boundary. The real postgres driver, adapter, and runtime run
-// over a fake pool client that returns no rows, so no marker is found.
+// over a fake pool client that returns no rows, so no signature is found.
 vi.mock('pg', () => {
   class FakePoolClient {
     query = vi.fn().mockResolvedValue({ rows: [], rowCount: 0 });
@@ -53,7 +53,7 @@ beforeEach(() => {
 });
 
 describe('supabase log option', () => {
-  it('receives the signature-verification warning when the database has no marker', async () => {
+  it('receives the signature-verification warning when the database has no contract signature', async () => {
     const log = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
     const db = await supabase({
       contract,
@@ -90,7 +90,7 @@ describe('supabase log option', () => {
     await db.close();
   });
 
-  it('without a log, a read on a database with no marker still succeeds', async () => {
+  it('without a log, a read on a database with no signature still succeeds', async () => {
     const db = await supabase({
       contract,
       url: 'postgres://localhost/db',

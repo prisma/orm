@@ -18,7 +18,7 @@ import {
   highlightFromEdgeAnnotations,
   indentMigrationGraphTreeBlock,
 } from './migration-graph-space-render';
-import type { MigrationListStylerWithMarkers } from './migration-list-styler';
+import type { MigrationListStylerWithLabels } from './migration-list-styler';
 
 const LABEL_GAP = 2;
 // biome-ignore lint/plugin/no-family-vocabulary: a terminal text column, the narrowest offset the hash column may start at
@@ -29,12 +29,12 @@ const LIST_INDENT = 2;
 interface PaintOptions {
   readonly colorize: boolean;
   readonly glyphMode: GlyphMode;
-  readonly styler?: MigrationListStylerWithMarkers;
+  readonly styler?: MigrationListStylerWithLabels;
   readonly palette?: MigrationGraphPalette;
 }
 
 function paintOverrides(options: PaintOptions): {
-  readonly styler?: MigrationListStylerWithMarkers;
+  readonly styler?: MigrationListStylerWithLabels;
   readonly palette?: MigrationGraphPalette;
 } {
   return {

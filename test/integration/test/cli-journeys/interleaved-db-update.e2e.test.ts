@@ -7,7 +7,7 @@
  * The realistic scenario: user changes contract from C2 to C3, runs `db update`
  * instead of `migration plan`. DB advances to C3. They then run `migration plan`
  * which creates the C2→C3 edge (from graph leaf to current contract). Apply sees
- * marker=C3=destination → noop. The migration exists on disk for other environments.
+ * signature=C3=destination → noop. The migration exists on disk for other environments.
  * Future migrations resume normally.
  */
 
@@ -53,7 +53,7 @@ withTempDir(({ createTempDir }) => {
         expect(apply0.exitCode, '1: apply init').toBe(0);
         expect(
           parseJsonOutput<{ signatureHash: string }>(apply0).signatureHash,
-          '1: marker at C1',
+          '1: signature at C1',
         ).toBe(c1Hash);
 
         // 2. Continue with migrations: C1 → C2 (add phone)
@@ -73,11 +73,11 @@ withTempDir(({ createTempDir }) => {
         expect(apply1.exitCode, '2: apply C2').toBe(0);
         expect(
           parseJsonOutput<{ signatureHash: string }>(apply1).signatureHash,
-          '2: marker at C2',
+          '2: signature at C2',
         ).toBe(c2Hash);
 
         // 3. User changes contract to C3 and runs `db update` instead of `migration plan`
-        //    DB schema + marker advance to C3. Migration graph still has ∅→C1→C2.
+        //    DB schema + signature advance to C3. Migration graph still has ∅→C1→C2.
         swapContract(ctx, 'contract-phone-bio');
         const emit2 = await runContractEmit(ctx);
         expect(emit2.exitCode, '3: emit C3').toBe(0);
@@ -85,7 +85,7 @@ withTempDir(({ createTempDir }) => {
         expect(update.exitCode, '3: db update to C3').toBe(0);
         const c3Hash = parseJsonOutput<{ signature?: { storageHash: string } }>(update).signature
           ?.storageHash;
-        expect(c3Hash, '3: marker set by db update').toBeTruthy();
+        expect(c3Hash, '3: signature set by db update').toBeTruthy();
 
         const verify = await runDbVerify(ctx);
         expect(verify.exitCode, '3: db verify passes').toBe(0);
@@ -105,7 +105,7 @@ withTempDir(({ createTempDir }) => {
         expect(plan2Result.from, '4: from is C2 (graph leaf)').toBe(c2Hash);
         expect(plan2Result.to, '4: to is C3 (current contract)').toBe(c3Hash);
 
-        // 5. Apply is a noop: DB marker already at C3, destination is C3
+        // 5. Apply is a noop: DB signature already at C3, destination is C3
         const apply2 = await runMigrate(ctx, ['--json']);
         expect(apply2.exitCode, '5: apply noop').toBe(0);
         const apply2Result = parseJsonOutput<{
@@ -114,7 +114,7 @@ withTempDir(({ createTempDir }) => {
           summary: string;
         }>(apply2);
         expect(apply2Result.migrationsApplied, '5: 0 applied (already there)').toBe(0);
-        expect(apply2Result.signatureHash, '5: marker still at C3').toBe(c3Hash);
+        expect(apply2Result.signatureHash, '5: signature still at C3').toBe(c3Hash);
 
         // 6. Future migrations resume normally: C3 → C4 (add avatar)
         swapContract(ctx, 'contract-all');
@@ -141,7 +141,7 @@ withTempDir(({ createTempDir }) => {
         }>(apply3);
         expect(apply3Result.ok, '6: ok').toBe(true);
         expect(apply3Result.migrationsApplied, '6: applied 1').toBe(1);
-        expect(apply3Result.signatureHash, '6: marker at C4').toBe(c4Hash);
+        expect(apply3Result.signatureHash, '6: signature at C4').toBe(c4Hash);
 
         // 7. Status clean
         const status = await runMigrationStatus(ctx, ['--json']);

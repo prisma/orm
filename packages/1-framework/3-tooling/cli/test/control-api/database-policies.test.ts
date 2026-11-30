@@ -41,7 +41,7 @@ function check(args: {
       refs: ref === undefined ? {} : { [ref.name]: ref },
       emittedHash: TARGET,
     },
-    markers: new Map([['app', { storageHash: args.signatureHash ?? ORIGIN, invariants: [] }]]),
+    signatures: new Map([['app', { storageHash: args.signatureHash ?? ORIGIN, invariants: [] }]]),
     inForce: args.inForce,
     ref,
     permitPolicyChange: args.permitPolicyChange,
@@ -180,7 +180,7 @@ describe('checkRunPolicies', () => {
     );
   });
 
-  it('refuses db update when the database changes only through migrations, naming the marker', () => {
+  it('refuses db update when the database changes only through migrations, naming the signature', () => {
     const result = check({
       command: 'db update',
       inForce: MIGRATE_ONLY,
@@ -250,7 +250,7 @@ describe('checkRunPolicies', () => {
     });
   });
 
-  it("advises db update to the ref the user named when the marker's policy refuses db migrate", () => {
+  it("advises db update to the ref the user named when the signature's policy refuses db migrate", () => {
     const result = check({
       command: 'db migrate',
       inForce: { ...DEFAULT_DATABASE_POLICIES, change: ['reconcile'] },

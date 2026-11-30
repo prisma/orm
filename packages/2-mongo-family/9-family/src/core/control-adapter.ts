@@ -15,13 +15,13 @@ import type {
 import type { MongoSchemaIR } from '@internal/mongo-schema-ir';
 
 /**
- * Marker / ledger operations the Mongo runner depends on. Every method
+ * Signature / ledger operations the Mongo runner depends on. Every method
  * takes a `space` parameter so each loaded contract space addresses its
- * own marker row independently — see ADR 212 for the per-space
+ * own signature row independently — see ADR 212 for the per-space
  * mechanism.
  */
 export interface SignatureOperations {
-  /** Where the database keeps the contract markers, as messages name it to the user. */
+  /** Where the database keeps the contract signatures, as messages name it to the user. */
   readonly signatureLocation: string;
   /** Where the database records its config, as messages name it to the user. */
   readonly databaseConfigLocation: string;
@@ -75,22 +75,22 @@ export interface MongoRunnerDependencies {
  */
 export interface MongoControlAdapter<TTarget extends string = string>
   extends ControlAdapterInstance<'mongo', TTarget> {
-  /** Where the database keeps the contract markers, as messages name it to the user. */
+  /** Where the database keeps the contract signatures, as messages name it to the user. */
   readonly signatureLocation: string;
 
-  /** Where the database records its config, as messages name it to the user: the application space's marker, in its collection. */
+  /** Where the database records its config, as messages name it to the user: the application space's signature, in its collection. */
   readonly databaseConfigLocation: string;
 
   /**
-   * Reads the database's config. MongoDB records the policies in the application space's marker, under `meta.policies`, so they are written in the same guarded write as that marker; the record is built from it. A database with no application marker records no policies.
+   * Reads the database's config. MongoDB records the policies in the application space's signature, under `meta.policies`, so they are written in the same guarded write as that signature; the record is built from it. A database with no application signature records no policies.
    */
   readDatabaseConfig(
     driver: ControlDriverInstance<'mongo', TTarget>,
   ): Promise<DatabaseConfigRecord>;
 
   /**
-   * Reads the contract marker document for `space`, or returns `null`
-   * if no marker document has been written for that space yet. Each
+   * Reads the contract signature document for `space`, or returns `null`
+   * if no signature document has been written for that space yet. Each
    * space owns one document keyed by `_id: <space>` in the
    * `_prisma_migrations` collection.
    */
@@ -100,17 +100,17 @@ export interface MongoControlAdapter<TTarget extends string = string>
   ): Promise<ContractSignatureRecord | null>;
 
   /**
-   * Reads every marker document (one per contract space) and returns
+   * Reads every signature document (one per contract space) and returns
    * them keyed by `space`. Used by the per-space verifier to detect
-   * marker-vs-on-disk drift and orphan marker rows. Returns an empty
-   * map when no marker documents exist yet.
+   * signature-vs-on-disk drift and orphan signature rows. Returns an empty
+   * map when no signature documents exist yet.
    */
   readAllSignatures(
     driver: ControlDriverInstance<'mongo', TTarget>,
   ): Promise<ReadonlyMap<string, ContractSignatureRecord>>;
 
   /**
-   * Inserts an initial marker document for the given space.
+   * Inserts an initial signature document for the given space.
    */
   initSignature(
     driver: ControlDriverInstance<'mongo', TTarget>,
@@ -119,7 +119,7 @@ export interface MongoControlAdapter<TTarget extends string = string>
   ): Promise<void>;
 
   /**
-   * Atomically updates the marker document for `space` while it holds `expectedFrom` and, when `checkedPolicies` is given, while its `meta.policies` reads as them, however it is stored. Returns `true` when the swap succeeded, `false` when another process changed the marker first.
+   * Atomically updates the signature document for `space` while it holds `expectedFrom` and, when `checkedPolicies` is given, while its `meta.policies` reads as them, however it is stored. Returns `true` when the swap succeeded, `false` when another process changed the signature first.
    */
   updateSignature(
     driver: ControlDriverInstance<'mongo', TTarget>,
@@ -131,7 +131,7 @@ export interface MongoControlAdapter<TTarget extends string = string>
 
   /**
    * Appends a ledger entry for the given space. Ledger entries co-exist
-   * with marker documents in the same collection; their key shape
+   * with signature documents in the same collection; their key shape
    * distinguishes them at read time.
    */
   writeLedgerEntry(

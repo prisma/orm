@@ -66,7 +66,7 @@ function typeOf(path: string): MongoAggExpr {
 
 /**
  * Holds while `path` is missing, or is an object carrying no key outside `keys`: the framework parser
- * rejects any other key, so a marker with one does not hold the checked policies.
+ * rejects any other key, so a signature with one does not hold the checked policies.
  */
 function missingOrObjectOf(path: string, keys: readonly string[]): MongoAggExpr {
   const keysAtPath = MongoAggMap.of(
@@ -101,7 +101,7 @@ function sameStrategies(a: readonly string[], b: readonly string[]): boolean {
 }
 
 /**
- * An aggregation predicate that holds while the marker's `meta.policies` reads as `checkedPolicies`,
+ * An aggregation predicate that holds while the signature's `meta.policies` reads as `checkedPolicies`,
  * however it is stored. It follows the framework parser and its defaults: no key outside
  * {@link DATABASE_POLICIES_KEYS} and {@link DATA_PROTECTION_KEYS}, `change` compared as a set, each
  * data protection setting by value, and an absent setting matching only its default.
@@ -134,19 +134,19 @@ function policiesHoldExpr(checkedPolicies: DatabasePolicies): MongoAggExpr {
 
 /**
  * Mongo control adapter for control-plane operations like introspection
- * and marker-ledger CAS. Implements the family-level `MongoControlAdapter`
- * SPI. Every marker/ledger operation builds a canonical command inline via
+ * and signature-ledger CAS. Implements the family-level `MongoControlAdapter`
+ * SPI. Every signature/ledger operation builds a canonical command inline via
  * the contract-free fluent builder and dispatches it through the family
  * adapter's lowering path (`createMongoAdapter().lower(plan, {})`) onto the
  * Mongo wire transport (`driver.execute(wireCommand)`) — the same route SQL
- * marker/ledger ops take through `adapter.lower()` → `driver.query()`.
+ * signature/ledger ops take through `adapter.lower()` → `driver.query()`.
  */
 export class MongoControlAdapterImpl implements MongoControlAdapter<'mongo'> {
   readonly familyId = 'mongo' as const;
   readonly targetId = 'mongo' as const;
   readonly signatureLocation = MONGO_SIGNATURE_COLLECTION;
   readonly databaseConfigLocation =
-    `the application space's marker in ${MONGO_SIGNATURE_COLLECTION}`;
+    `the application space's signature in ${MONGO_SIGNATURE_COLLECTION}`;
   readonly #adapter: MongoAdapter;
   readonly #signatureLedgerCollection = collection<SignatureLedgerDocShape>(
     SIGNATURE_LEDGER_COLLECTION,
@@ -236,8 +236,8 @@ export class MongoControlAdapterImpl implements MongoControlAdapter<'mongo'> {
   async readDatabaseConfig(
     driver: ControlDriverInstance<'mongo', 'mongo'>,
   ): Promise<DatabaseConfigRecord> {
-    const marker = await this.readSignature(driver, APP_SPACE_ID);
-    return { policies: marker?.meta[DATABASE_POLICIES_META_KEY] };
+    const signature = await this.readSignature(driver, APP_SPACE_ID);
+    return { policies: signature?.meta[DATABASE_POLICIES_META_KEY] };
   }
 
   async readAllSignatures(

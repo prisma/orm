@@ -115,13 +115,13 @@ withTempDir(({ createTempDir }) => {
         const applyFail = await runMigrate(ctx, ['--json']);
         expect(applyFail.exitCode, 'apply fails on duplicate key').toBe(2);
 
-        // Marker stays at the first migration's target hash
-        const marker = await sql(
+        // Signature stays at the first migration's target hash
+        const signature = await sql(
           db.connectionString,
           'SELECT core_hash FROM prisma.signatures WHERE space = $1',
           ['app'],
         );
-        expect(marker.rows[0]?.['core_hash'], 'marker unchanged after failure').toBe(
+        expect(signature.rows[0]?.['core_hash'], 'signature unchanged after failure').toBe(
           firstResult.signatureHash,
         );
 
@@ -139,7 +139,9 @@ withTempDir(({ createTempDir }) => {
           applyResume,
         );
         expect(resumeResult.migrationsApplied, 'applied 1 on resume').toBe(1);
-        expect(resumeResult.signatureHash, 'marker advanced').not.toBe(firstResult.signatureHash);
+        expect(resumeResult.signatureHash, 'signature advanced').not.toBe(
+          firstResult.signatureHash,
+        );
       },
       timeouts.spinUpPpgDev,
     );
@@ -209,13 +211,15 @@ withTempDir(({ createTempDir }) => {
         );
         expect(colsAfter.rows.length, 'email removed after drop').toBe(0);
 
-        // Verify marker updated
-        const marker = await sql(
+        // Verify signature updated
+        const signature = await sql(
           db.connectionString,
           'SELECT core_hash FROM prisma.signatures WHERE space = $1',
           ['app'],
         );
-        expect(marker.rows[0]?.['core_hash'], 'marker matches result').toBe(result.signatureHash);
+        expect(signature.rows[0]?.['core_hash'], 'signature matches result').toBe(
+          result.signatureHash,
+        );
 
         // db verify passes
         const verify = await runDbVerify(ctx);

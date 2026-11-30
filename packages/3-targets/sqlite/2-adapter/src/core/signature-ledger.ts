@@ -16,7 +16,7 @@ import {
 import { structuredError } from '@internal/utils/structured-error';
 import { encodeControlQueryParams } from './control-codecs';
 
-export const marker = sqliteTable('_prisma_marker', {
+export const signature = sqliteTable('_prisma_marker', {
   space: text(),
   core_hash: text(),
   profile_hash: text(),
@@ -104,7 +104,7 @@ export function decodeSqliteSignatureRow(row: unknown): unknown {
     const detail = err instanceof Error ? err.message : String(err);
     throw structuredError(
       'CONTRACT.SIGNATURE_ROW_CORRUPT',
-      `Invalid contract marker row: invariants is not valid JSON: ${detail}`,
+      `Invalid contract signature row: invariants is not valid JSON: ${detail}`,
       { meta: { detail }, cause: err },
     );
   }

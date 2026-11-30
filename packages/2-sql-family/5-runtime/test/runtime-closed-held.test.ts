@@ -19,7 +19,7 @@ function absentSignatureReader() {
 }
 
 describe('a connection held when close() is called', () => {
-  it('keeps working, after the marker was read through the driver, and holds the close until it is released', async () => {
+  it('keeps working, after the signature was read through the driver, and holds the close until it is released', async () => {
     const readSignature = absentSignatureReader();
     const { runtime, driver, connection } = setupWithSignatureReader(readSignature);
     const held = await runtime.connection();
@@ -121,7 +121,7 @@ describe('a runtime-scope query inside a transaction callback after the runtime 
   });
 });
 
-describe('a marker read that fails', () => {
+describe('a signature read that fails', () => {
   it('rejects the call when the database cannot be reached, and is retried by the next query instead of failing every later query', async () => {
     const unreachable = new SqlConnectionError('connect ECONNREFUSED 127.0.0.1:5432');
     const readSignature = vi

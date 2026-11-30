@@ -855,16 +855,16 @@ class PostgresMigrationRunner implements SqlMigrationRunner<PostgresPlanTargetDe
   }
 
   private signatureMatchesDestination(
-    marker: ContractSignatureRecord | null,
+    signature: ContractSignatureRecord | null,
     plan: SqlMigrationRunnerExecuteOptions<PostgresPlanTargetDetails>['plan'],
   ): boolean {
-    if (!marker) {
+    if (!signature) {
       return false;
     }
-    if (marker.storageHash !== plan.destination.storageHash) {
+    if (signature.storageHash !== plan.destination.storageHash) {
       return false;
     }
-    if (plan.destination.profileHash && marker.profileHash !== plan.destination.profileHash) {
+    if (plan.destination.profileHash && signature.profileHash !== plan.destination.profileHash) {
       return false;
     }
     return true;
@@ -922,21 +922,21 @@ class PostgresMigrationRunner implements SqlMigrationRunner<PostgresPlanTargetDe
   }
 
   private ensureSignatureCompatibility(
-    marker: ContractSignatureRecord | null,
+    signature: ContractSignatureRecord | null,
     plan: SqlMigrationRunnerExecuteOptions<PostgresPlanTargetDetails>['plan'],
   ): Result<void, SqlMigrationRunnerFailure> {
     const origin = plan.origin ?? null;
     if (!origin) {
       // No origin assertion on the plan — the caller does not want origin validation.
       // This is the case for `db update`, which introspects the live schema and does not
-      // rely on marker continuity. `db init` handles its own marker checks before the runner.
+      // rely on signature continuity. `db init` handles its own signature checks before the runner.
       return okVoid();
     }
 
-    if (!marker) {
+    if (!signature) {
       return runnerFailure(
         'MIGRATION.SIGNATURE_ORIGIN_MISMATCH',
-        `Missing contract marker: expected origin storage hash ${origin.storageHash}.`,
+        `Missing contract signature: expected origin storage hash ${origin.storageHash}.`,
         {
           meta: {
             expectedOriginStorageHash: origin.storageHash,
@@ -944,25 +944,25 @@ class PostgresMigrationRunner implements SqlMigrationRunner<PostgresPlanTargetDe
         },
       );
     }
-    if (marker.storageHash !== origin.storageHash) {
+    if (signature.storageHash !== origin.storageHash) {
       return runnerFailure(
         'MIGRATION.SIGNATURE_ORIGIN_MISMATCH',
-        `Existing contract marker (${marker.storageHash}) does not match plan origin (${origin.storageHash}).`,
+        `Existing contract signature (${signature.storageHash}) does not match plan origin (${origin.storageHash}).`,
         {
           meta: {
-            signatureStorageHash: marker.storageHash,
+            signatureStorageHash: signature.storageHash,
             expectedOriginStorageHash: origin.storageHash,
           },
         },
       );
     }
-    if (origin.profileHash && marker.profileHash !== origin.profileHash) {
+    if (origin.profileHash && signature.profileHash !== origin.profileHash) {
       return runnerFailure(
         'MIGRATION.SIGNATURE_ORIGIN_MISMATCH',
-        `Existing contract marker profile hash (${marker.profileHash}) does not match plan origin profile hash (${origin.profileHash}).`,
+        `Existing contract signature profile hash (${signature.profileHash}) does not match plan origin profile hash (${origin.profileHash}).`,
         {
           meta: {
-            signatureProfileHash: marker.profileHash,
+            signatureProfileHash: signature.profileHash,
             expectedOriginProfileHash: origin.profileHash,
           },
         },
@@ -1035,7 +1035,7 @@ class PostgresMigrationRunner implements SqlMigrationRunner<PostgresPlanTargetDe
       const found = await this.family.readSignature({ driver, space });
       return runnerFailure(
         'MIGRATION.SIGNATURE_CAS_FAILURE',
-        'Marker was modified by another process during migration execution.',
+        'Signature was modified by another process during migration execution.',
         {
           meta: {
             reason: 'storageHash',

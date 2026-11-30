@@ -68,7 +68,7 @@ describe('the MySQL target descriptor', () => {
 });
 
 describe('control tables', () => {
-  it('creates the marker table for db sign, and the marker and ledger tables for the runner', () => {
+  it('creates the signature table for db sign, and the signature and ledger tables for the runner', () => {
     const tables = (nodes: readonly unknown[]) =>
       nodes.map((node) => (node instanceof MysqlCreateTable ? node.table : undefined));
     expect(tables(buildSignBootstrapQueries())).toEqual(['_prisma_marker']);

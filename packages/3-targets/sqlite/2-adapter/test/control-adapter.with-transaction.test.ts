@@ -57,7 +57,7 @@ describe('SqliteControlAdapter.withTransaction', () => {
   it('rolls back the work of a callback that throws and rethrows its error', async () => {
     const driver = createMemoryDriver();
     await driver.query('CREATE TABLE t (x integer)');
-    const failure = new Error('marker write failed');
+    const failure = new Error('signature write failed');
 
     await expect(
       adapter.withTransaction(driver, async () => {
@@ -87,7 +87,7 @@ describe('SqliteControlAdapter.withTransaction', () => {
     };
 
     it('rethrows the error that caused the rollback, with the rollback error as its cause', async () => {
-      const failure = new Error('marker write failed');
+      const failure = new Error('signature write failed');
 
       await expect(
         adapter.withTransaction(failingRollbackDriver, async () => {
@@ -99,7 +99,7 @@ describe('SqliteControlAdapter.withTransaction', () => {
 
     it('keeps the cause the original error already has', async () => {
       const original = new Error('constraint violated');
-      const failure = new Error('marker write failed', { cause: original });
+      const failure = new Error('signature write failed', { cause: original });
 
       await expect(
         adapter.withTransaction(failingRollbackDriver, async () => {
@@ -111,7 +111,7 @@ describe('SqliteControlAdapter.withTransaction', () => {
   });
 });
 
-describe('SqliteControlAdapter marker lock', () => {
+describe('SqliteControlAdapter signature lock', () => {
   const adapter = createTestSqliteControlAdapter(createSqliteBuiltinCodecLookup());
 
   it('holds the database write lock from the start of the transaction, so the migration runner cannot begin', async () => {

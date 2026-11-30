@@ -855,7 +855,7 @@ describe('db update', () => {
             { label: 'drop relation legacy', status: 'warn' },
             {
               label: [
-                { text: 'marker ', tone: 'muted' },
+                { text: 'signature ', tone: 'muted' },
                 { text: SIGNATURE_HASH, tone: 'identifier' },
               ],
             },
@@ -879,7 +879,7 @@ describe('db update', () => {
 
     expect(rendered).toContain('App space');
     expect(rendered).toMatch(/├─ add column user\.nickname/);
-    expect(rendered).toMatch(new RegExp(`└─ .*marker ${SIGNATURE_HASH}`));
+    expect(rendered).toMatch(new RegExp(`└─ .*signature ${SIGNATURE_HASH}`));
     expect(run.stdout).toBe('');
   });
 

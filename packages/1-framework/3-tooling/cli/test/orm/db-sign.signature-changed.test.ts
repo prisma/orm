@@ -24,7 +24,7 @@ import {
 beforeEach(resetMocks);
 afterEach(cleanupProjectDirs);
 
-describe('db sign when a marker changes while it runs', () => {
+describe('db sign when a signature changes while it runs', () => {
   function appChangedExtensionSigns() {
     mocks.dbSign.mockResolvedValue(
       ok({
@@ -44,13 +44,13 @@ describe('db sign when a marker changes while it runs', () => {
     expect(envelopeOf(run)).toMatchObject({ ok: true, exitCode: 4 });
     expect(run.presented?.data).toEqual({
       ok: false,
-      summary: 'Marker of space "app" changed while db sign ran; signed "pgvector"',
+      summary: 'Signature of space "app" changed while db sign ran; signed "pgvector"',
       spaces: [conflictSpace('app', HASH_A), signedSpace('pgvector', HASH_EXT)],
       advancedRefs: [{ space: 'pgvector', name: 'db', hash: HASH_EXT }],
     });
   });
 
-  it('names schema failures and changed markers together', async () => {
+  it('names schema failures and changed signatures together', async () => {
     const dir = await projectDir();
     mocks.dbSign.mockResolvedValue(
       ok({
@@ -64,7 +64,7 @@ describe('db sign when a marker changes while it runs', () => {
     expect(run.exitCode).toBe(4);
     expect(run.presented?.data).toMatchObject({
       summary:
-        'Database schema does not satisfy contract for space "app"; marker of space "pgvector" changed while db sign ran; signed nothing',
+        'Database schema does not satisfy contract for space "app"; signature of space "pgvector" changed while db sign ran; signed nothing',
       advancedRefs: [],
     });
   });
@@ -79,8 +79,8 @@ describe('db sign when a marker changes while it runs', () => {
       {
         code: 'MIGRATION.SIGNATURE_CAS_FAILURE',
         severity: 'error',
-        summary: 'Marker of space "app" changed while db sign ran',
-        why: `Another process, such as migrate, changed the marker from ${HASH_PREVIOUS} to ${HASH_MOVED} after db sign read it, so db sign did not sign the space.`,
+        summary: 'Signature of space "app" changed while db sign ran',
+        why: `Another process, such as migrate, changed the contract signature from ${HASH_PREVIOUS} to ${HASH_MOVED} after db sign read it, so db sign did not sign the space.`,
         nextActions: [
           {
             kind: 'run-command',
@@ -99,7 +99,7 @@ describe('db sign when a marker changes while it runs', () => {
     ]);
   });
 
-  it('says the marker was changed and changed back when it holds the hash read before', async () => {
+  it('says the signature was changed and changed back when it holds the hash read before', async () => {
     const dir = await projectDir();
     const previous = { storageHash: HASH_PREVIOUS, profileHash: 'profile' };
     mocks.dbSign.mockResolvedValue(
@@ -117,7 +117,7 @@ describe('db sign when a marker changes while it runs', () => {
     expect(diagnosticsOf(run)).toMatchObject([
       {
         code: 'MIGRATION.SIGNATURE_CAS_FAILURE',
-        why: 'Another process changed the marker and changed it back while db sign was writing it, so db sign did not sign the space.',
+        why: 'Another process changed the contract signature and changed it back while db sign was writing it, so db sign did not sign the space.',
         meta: {
           reason: 'signatureChanged',
           expectedStorageHash: HASH_PREVIOUS,
@@ -127,7 +127,7 @@ describe('db sign when a marker changes while it runs', () => {
     ]);
   });
 
-  it('reports a marker whose profile hash alone moved as moved, not changed back', async () => {
+  it('reports a signature whose profile hash alone moved as moved, not changed back', async () => {
     const dir = await projectDir();
     const previous = { storageHash: HASH_PREVIOUS, profileHash: 'profile' };
     mocks.dbSign.mockResolvedValue(
@@ -204,7 +204,7 @@ describe('db sign when a marker changes while it runs', () => {
     ]);
   });
 
-  it('draws the marker it verified and the marker it found under the space', async () => {
+  it('draws the signature it verified and the signature it found under the space', async () => {
     const dir = await projectDir();
     appChangedExtensionSigns();
 
@@ -217,11 +217,11 @@ describe('db sign when a marker changes while it runs', () => {
       kind: 'tree',
       roots: [
         {
-          label: 'app: not signed, its marker changed after the schema was verified',
+          label: 'app: not signed, its contract signature changed after the schema was verified',
           status: 'error',
           children: [
-            { label: `marker when verified: ${HASH_PREVIOUS}`, status: 'error' },
-            { label: `marker now: ${HASH_MOVED}`, status: 'error' },
+            { label: `signature when verified: ${HASH_PREVIOUS}`, status: 'error' },
+            { label: `signature now: ${HASH_MOVED}`, status: 'error' },
           ],
         },
         { status: 'ok' },
@@ -229,12 +229,12 @@ describe('db sign when a marker changes while it runs', () => {
     });
   });
 
-  it('spells the changed-marker exit code in --help', async () => {
+  it('spells the changed-signature exit code in --help', async () => {
     const dir = await projectDir();
 
     const run = await harness(ormConfig()).run(['db', 'sign', '--help'], { cwd: dir });
 
-    expect(`${run.stdout}${run.stderr}`).toContain('or its marker changed while db sign ran');
+    expect(`${run.stdout}${run.stderr}`).toContain('or its signature changed while db sign ran');
   });
 
   it('hands the control client the invocation, so a refusal repeats the --db the user gave', async () => {

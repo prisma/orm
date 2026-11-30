@@ -734,12 +734,12 @@ class SqliteMigrationRunner implements SqlMigrationRunner<SqlitePlanTargetDetail
   }
 
   private signatureMatchesDestination(
-    marker: ContractSignatureRecord | null,
+    signature: ContractSignatureRecord | null,
     plan: SqlMigrationRunnerExecuteOptions<SqlitePlanTargetDetails>['plan'],
   ): boolean {
-    if (!marker) return false;
-    if (marker.storageHash !== plan.destination.storageHash) return false;
-    if (plan.destination.profileHash && marker.profileHash !== plan.destination.profileHash) {
+    if (!signature) return false;
+    if (signature.storageHash !== plan.destination.storageHash) return false;
+    if (plan.destination.profileHash && signature.profileHash !== plan.destination.profileHash) {
       return false;
     }
     return true;
@@ -770,39 +770,39 @@ class SqliteMigrationRunner implements SqlMigrationRunner<SqlitePlanTargetDetail
   }
 
   private ensureSignatureCompatibility(
-    marker: ContractSignatureRecord | null,
+    signature: ContractSignatureRecord | null,
     plan: SqlMigrationRunnerExecuteOptions<SqlitePlanTargetDetails>['plan'],
   ): Result<void, SqlMigrationRunnerFailure> {
     const origin = plan.origin ?? null;
     if (!origin) {
       return okVoid();
     }
-    if (!marker) {
+    if (!signature) {
       return runnerFailure(
         'MIGRATION.SIGNATURE_ORIGIN_MISMATCH',
-        `Missing contract marker: expected origin storage hash ${origin.storageHash}.`,
+        `Missing contract signature: expected origin storage hash ${origin.storageHash}.`,
         { meta: { expectedOriginStorageHash: origin.storageHash } },
       );
     }
-    if (marker.storageHash !== origin.storageHash) {
+    if (signature.storageHash !== origin.storageHash) {
       return runnerFailure(
         'MIGRATION.SIGNATURE_ORIGIN_MISMATCH',
-        `Existing contract marker (${marker.storageHash}) does not match plan origin (${origin.storageHash}).`,
+        `Existing contract signature (${signature.storageHash}) does not match plan origin (${origin.storageHash}).`,
         {
           meta: {
-            signatureStorageHash: marker.storageHash,
+            signatureStorageHash: signature.storageHash,
             expectedOriginStorageHash: origin.storageHash,
           },
         },
       );
     }
-    if (origin.profileHash && marker.profileHash !== origin.profileHash) {
+    if (origin.profileHash && signature.profileHash !== origin.profileHash) {
       return runnerFailure(
         'MIGRATION.SIGNATURE_ORIGIN_MISMATCH',
-        `Existing contract marker profile hash (${marker.profileHash}) does not match plan origin profile hash (${origin.profileHash}).`,
+        `Existing contract signature profile hash (${signature.profileHash}) does not match plan origin profile hash (${origin.profileHash}).`,
         {
           meta: {
-            signatureProfileHash: marker.profileHash,
+            signatureProfileHash: signature.profileHash,
             expectedOriginProfileHash: origin.profileHash,
           },
         },
@@ -879,7 +879,7 @@ class SqliteMigrationRunner implements SqlMigrationRunner<SqlitePlanTargetDetail
       const found = await this.family.readSignature({ driver, space });
       return runnerFailure(
         'MIGRATION.SIGNATURE_CAS_FAILURE',
-        'Marker was modified by another process during migration execution.',
+        'Signature was modified by another process during migration execution.',
         {
           meta: {
             reason: 'storageHash',

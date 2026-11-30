@@ -93,7 +93,7 @@ async function writeBundle(
   });
 }
 
-/** Applied state empty → C1 → C2 with the emitted contract and marker at C2. */
+/** Applied state empty → C1 → C2 with the emitted contract and signature at C2. */
 async function buildAppliedProject(): Promise<string> {
   const cwd = createTestProjectDir('orm-migrate-to');
   tempDirs.push(cwd);

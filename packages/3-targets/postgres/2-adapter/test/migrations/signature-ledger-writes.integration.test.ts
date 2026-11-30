@@ -56,20 +56,20 @@ describe('PostgresControlAdapter signature, policies and ledger writes (end-to-e
     }
   }, testTimeout);
 
-  it('initSignature stamps a readable marker row', { timeout: testTimeout }, async () => {
+  it('initSignature stamps a readable signature row', { timeout: testTimeout }, async () => {
     await adapter.initSignature(driver!, 'app', {
       storageHash: 'core',
       profileHash: 'prof',
       invariants: ['inv-a', 'inv-b'],
     });
 
-    const marker = await adapter.readSignature(driver!, 'app');
-    expect(marker).not.toBeNull();
-    expect(marker!.storageHash).toBe('core');
-    expect(marker!.profileHash).toBe('prof');
-    expect(marker!.invariants).toEqual(['inv-a', 'inv-b']);
-    expect(marker!.updatedAt).toBeInstanceOf(Date);
-    expect(marker!.contractJson).toBeNull();
+    const signature = await adapter.readSignature(driver!, 'app');
+    expect(signature).not.toBeNull();
+    expect(signature!.storageHash).toBe('core');
+    expect(signature!.profileHash).toBe('prof');
+    expect(signature!.invariants).toEqual(['inv-a', 'inv-b']);
+    expect(signature!.updatedAt).toBeInstanceOf(Date);
+    expect(signature!.contractJson).toBeNull();
   });
 
   it('initSignature is idempotent — re-stamping overwrites in place', {
@@ -87,9 +87,9 @@ describe('PostgresControlAdapter signature, policies and ledger writes (end-to-e
 
     const all = await adapter.readAllSignatures(driver!);
     expect([...all.keys()].sort()).toEqual(['_prisma', 'app']);
-    const marker = all.get('app')!;
-    expect(marker.storageHash).toBe('core2');
-    expect(marker.invariants).toEqual(['inv-x']);
+    const signature = all.get('app')!;
+    expect(signature.storageHash).toBe('core2');
+    expect(signature.invariants).toEqual(['inv-x']);
   });
 
   it('updateSignature advances on a matching expectedFrom and writes invariants', {
@@ -107,9 +107,9 @@ describe('PostgresControlAdapter signature, policies and ledger writes (end-to-e
     });
 
     expect(matched).toBe(true);
-    const marker = await adapter.readSignature(driver!, 'app');
-    expect(marker!.storageHash).toBe('next');
-    expect(marker!.invariants).toEqual(['inv-1']);
+    const signature = await adapter.readSignature(driver!, 'app');
+    expect(signature!.storageHash).toBe('next');
+    expect(signature!.invariants).toEqual(['inv-1']);
   });
 
   it('updateSignature accumulate-dedupes invariants across advances', {
@@ -129,8 +129,8 @@ describe('PostgresControlAdapter signature, policies and ledger writes (end-to-e
 
     expect(matched).toBe(true);
     // Union of the seeded {a,b} and the incoming {a,c}, deduped + sorted.
-    const marker = await adapter.readSignature(driver!, 'app');
-    expect(marker!.invariants).toEqual(['inv-a', 'inv-b', 'inv-c']);
+    const signature = await adapter.readSignature(driver!, 'app');
+    expect(signature!.invariants).toEqual(['inv-a', 'inv-b', 'inv-c']);
   });
 
   it('updateSignature returns false (no swap) when expectedFrom does not match', {
@@ -147,8 +147,8 @@ describe('PostgresControlAdapter signature, policies and ledger writes (end-to-e
     });
 
     expect(matched).toBe(false);
-    const marker = await adapter.readSignature(driver!, 'app');
-    expect(marker!.storageHash).toBe('core');
+    const signature = await adapter.readSignature(driver!, 'app');
+    expect(signature!.storageHash).toBe('core');
   });
 
   async function recordedPolicies(): Promise<readonly unknown[]> {

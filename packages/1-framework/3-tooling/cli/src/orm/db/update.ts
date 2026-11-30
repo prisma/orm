@@ -639,7 +639,7 @@ async function migrationPlanIfReachable(
       existingDatabaseOnly: true,
       connectTimeoutMs: SIGNATURE_READ_TIMEOUT_MS,
     });
-    return { kind: 'read', marker: await client.readSignature() } as const;
+    return { kind: 'read', signature: await client.readSignature() } as const;
   };
   const settled = readSignature()
     .catch((error: unknown) => ({ kind: 'failed', cause: causeText(error) }) as const)
@@ -653,11 +653,11 @@ async function migrationPlanIfReachable(
         }
       : read.kind === 'failed'
         ? { kind: 'unknown', reason: `The CLI could not read the database: ${read.cause}` }
-        : databasePositionOf(read.marker?.storageHash);
+        : databasePositionOf(read.signature?.storageHash);
   const sign = cliCommand(invocation, 'db sign');
   if (typeof space !== 'string') {
     return read?.kind === 'read'
-      ? migrationPlanForDatabase(space, read.marker, end, sign)
+      ? migrationPlanForDatabase(space, read.signature, end, sign)
       : migrationPlanArguments(space, position, end, sign);
   }
   return {

@@ -16,7 +16,7 @@ import {
 /**
  * The UNKNOWN_INVARIANT pre-check in `migrate --to` and `migration status
  * --to` — the only invariant-routing refusal reachable without a real
- * database. Marker-subtraction and NO_INVARIANT_PATH live in the journey
+ * database. Signature-subtraction and NO_INVARIANT_PATH live in the journey
  * suite (test/integration cli-journeys).
  */
 
@@ -32,12 +32,12 @@ interface SignatureScript {
 
 function driverConfig(
   project: OfflineProject,
-  marker: SignatureScript = {},
+  signature: SignatureScript = {},
 ): Record<string, unknown> {
-  const markers =
-    marker.hash === undefined
+  const signatures =
+    signature.hash === undefined
       ? new Map()
-      : new Map([['app', { storageHash: marker.hash, invariants: marker.invariants ?? [] }]]);
+      : new Map([['app', { storageHash: signature.hash, invariants: signature.invariants ?? [] }]]);
   const base = offlineConfig({ project });
   return {
     ...base,
@@ -46,8 +46,8 @@ function driverConfig(
       create: () => ({
         deserializeContract: (json: unknown) => json,
         bringPrismaSpaceUpToDate: async () => undefined,
-        readAllSignatures: async () => markers,
-        readDatabaseConfig: async () => configOfAppSignature(markers),
+        readAllSignatures: async () => signatures,
+        readDatabaseConfig: async () => configOfAppSignature(signatures),
         readLedger: async () => [],
       }),
     },
@@ -126,7 +126,7 @@ describe('migrate --to invariant pre-check', () => {
     });
   });
 
-  it('treats a retired invariant already on the marker as known', async () => {
+  it('treats a retired invariant already on the signature as known', async () => {
     const project = await projectWithRef({ refInvariants: ['retired-id'] });
 
     const run = await harness(
@@ -168,7 +168,7 @@ describe('migration status --to invariant pre-check', () => {
     expect(errorCodeOf(run)).toBe('MIGRATION.UNKNOWN_INVARIANT');
   });
 
-  it('does not refuse when the marker already holds the retired invariant', async () => {
+  it('does not refuse when the signature already holds the retired invariant', async () => {
     const project = await projectWithRef({ refInvariants: ['retired-id'] });
 
     const run = await harness(
@@ -179,7 +179,7 @@ describe('migration status --to invariant pre-check', () => {
     expect(JSON.stringify(run.json)).not.toContain('MIGRATION.UNKNOWN_INVARIANT');
   });
 
-  it('does not claim up to date when the marker cannot reach the ref', async () => {
+  it('does not claim up to date when the signature cannot reach the ref', async () => {
     const project = await createOfflineProject({ storageHash: REF_HASH });
     await seedMigrationPackage({
       appMigrationsDir: project.appMigrationsDir,

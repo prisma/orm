@@ -29,7 +29,7 @@ describe('refuseUnknownInvariants', () => {
     ).toBeNull();
   });
 
-  it('returns null when the invariant is only present on the live marker', () => {
+  it('returns null when the invariant is only present on the live signature', () => {
     expect(
       refuseUnknownInvariants({
         graph,
@@ -39,7 +39,7 @@ describe('refuseUnknownInvariants', () => {
     ).toBeNull();
   });
 
-  it('refuses an invariant neither declared nor on the marker with the UNKNOWN_INVARIANT envelope', () => {
+  it('refuses an invariant neither declared nor on the signature with the UNKNOWN_INVARIANT envelope', () => {
     const refusal = refuseUnknownInvariants({
       graph,
       signatureInvariants: [],

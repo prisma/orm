@@ -50,7 +50,7 @@ describe('the control adapter of a target that extends MySQL', () => {
   });
 });
 
-describe('the marker upsert', () => {
+describe('the signature upsert', () => {
   const columns =
     'core_hash = ?, profile_hash = ?, contract_json = NULL, canonical_version = NULL, updated_at = CURRENT_TIMESTAMP(3), app_tag = NULL, invariants = ?';
   const insert =

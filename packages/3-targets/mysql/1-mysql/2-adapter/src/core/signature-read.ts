@@ -7,7 +7,7 @@ import { MARKER_TABLE_NAME } from '@internal/target-mysql/control-tables';
 import { quoteIdentifier } from '@internal/target-mysql/sql-utils';
 import { structuredError } from '@internal/utils/structured-error';
 
-/** What reading the marker needs of a connection: one statement at a time, its rows returned whole. */
+/** What reading the signature needs of a connection: one statement at a time, its rows returned whole. */
 export interface SignatureQuery {
   query<Row = Record<string, unknown>>(
     sql: string,
@@ -35,13 +35,13 @@ export function parseJsonColumn(column: string, text: unknown): unknown {
     const detail = error instanceof Error ? error.message : String(error);
     throw structuredError(
       'CONTRACT.SIGNATURE_ROW_CORRUPT',
-      `Invalid contract marker row: ${column} is not valid JSON: ${detail}`,
+      `Invalid contract signature row: ${column} is not valid JSON: ${detail}`,
       { meta: { detail }, cause: error },
     );
   }
 }
 
-/** A marker row as MySQL's text arrives, in the shape the family's marker parser reads. */
+/** A signature row as MySQL's text arrives, in the shape the family's signature parser reads. */
 export function decodeMysqlSignatureRow(
   row: Readonly<Record<string, unknown>>,
 ): ContractSignatureRecord {
@@ -69,7 +69,7 @@ export async function readSignatureRows(
   return rows;
 }
 
-/** The marker of `space`, or whether the marker table or the space's row is missing. */
+/** The signature of `space`, or whether the signature table or the space's row is missing. */
 export async function readSignatureResult(
   driver: SignatureQuery,
   space: string,

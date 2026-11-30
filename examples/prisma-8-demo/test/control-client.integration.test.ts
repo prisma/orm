@@ -46,7 +46,7 @@ describe('control client integration', () => {
   );
 
   it(
-    'verifies database marker after sign',
+    'verifies database signature after sign',
     async () => {
       await withDevDatabase(async ({ connectionString }) => {
         // Initialize and sign database

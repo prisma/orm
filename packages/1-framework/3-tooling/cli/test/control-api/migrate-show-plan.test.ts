@@ -238,7 +238,7 @@ describe('executeMigrateShowPlan', () => {
       `{bin} migration plan --from ${HASH_B}`,
       '{bin} db migrate',
     ]);
-    expect(result.ok ? undefined : result.failure.fix).not.toContain('no marker');
+    expect(result.ok ? undefined : result.failure.fix).not.toContain('no signature');
   });
 
   it('plans the first migration from @empty as a command when --from names the empty contract and the project has no migrations', async () => {

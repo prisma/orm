@@ -413,7 +413,7 @@ export function errorDuplicateInvariantInEdge(invariantId: string): MigrationToo
     'MIGRATION.DUPLICATE_INVARIANT_IN_EDGE',
     'Duplicate invariantId on a single migration',
     {
-      why: `invariantId "${invariantId}" is declared by more than one dataTransform on the same migration. The marker stores invariants as a set and the routing layer treats them as edge-level, so two ops cannot share a routing identity.`,
+      why: `invariantId "${invariantId}" is declared by more than one dataTransform on the same migration. The contract signature stores invariants as a set and the routing layer treats them as edge-level, so two ops cannot share a routing identity.`,
       fix: 'Rename one of the conflicting dataTransform invariantIds, or drop invariantId on the op that does not need to be routing-visible.',
       meta: { invariantId },
     },

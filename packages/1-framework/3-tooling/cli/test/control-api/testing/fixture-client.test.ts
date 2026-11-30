@@ -65,11 +65,11 @@ describe('createFixtureControlClient', () => {
     });
     expect(dbSign.assertOk().spaces).toMatchObject([{ space: APP_SPACE_ID, status: 'created' }]);
 
-    const marker = await client.readSignature();
-    expect(marker?.storageHash).toBe(FIXTURE_STORAGE_HASH);
+    const signature = await client.readSignature();
+    expect(signature?.storageHash).toBe(FIXTURE_STORAGE_HASH);
 
-    const markers = await client.readAllSignatures();
-    expect(markers.get(APP_SPACE_ID)?.storageHash).toBe(FIXTURE_STORAGE_HASH);
+    const signatures = await client.readAllSignatures();
+    expect(signatures.get(APP_SPACE_ID)?.storageHash).toBe(FIXTURE_STORAGE_HASH);
 
     const ledger = await client.readLedger();
     expect(ledger).toHaveLength(1);

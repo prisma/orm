@@ -142,7 +142,7 @@ describe('the statements MySQL live tests send', () => {
           .include('posts', (posts) => posts.where({ title: 'Beta' }).select('title'))
           .all();
       }),
-      marker: await sends(async () => {
+      signature: await sends(async () => {
         await using db = mysql({ contract, url });
         await db.orm.User.select('id').first({ id: 1 });
       }),

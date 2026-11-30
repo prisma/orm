@@ -94,7 +94,7 @@ function skipRecord(operation: Op): Op {
 }
 
 /**
- * The MySQL migration runner. MySQL commits every DDL statement as it runs, so no transaction can undo an apply: the runner applies one space at a time, checks each operation before and after it runs, verifies the space's schema with the caller's strictness (every space, not only the app space), and only then writes the space's marker and ledger entries, in one transaction. A failure leaves the spaces before it applied, and running the apply again skips what already holds. The whole apply holds the marker lock, which MySQL keeps for the session, so it is released on the same connection when the apply ends.
+ * The MySQL migration runner. MySQL commits every DDL statement as it runs, so no transaction can undo an apply: the runner applies one space at a time, checks each operation before and after it runs, verifies the space's schema with the caller's strictness (every space, not only the app space), and only then writes the space's signature and ledger entries, in one transaction. A failure leaves the spaces before it applied, and running the apply again skips what already holds. The whole apply holds the signature lock, which MySQL keeps for the session, so it is released on the same connection when the apply ends.
  */
 class MysqlMigrationRunner implements SqlMigrationRunner<MysqlPlanTargetDetails> {
   constructor(private readonly family: SqlControlFamilyInstance) {}
@@ -347,7 +347,7 @@ class MysqlMigrationRunner implements SqlMigrationRunner<MysqlPlanTargetDetails>
     return okVoid();
   }
 
-  /** A run that changes only the database's policies records them and signs nothing, in a transaction of its own as the marker write has. */
+  /** A run that changes only the database's policies records them and signs nothing, in a transaction of its own as the signature write has. */
   async #recordPoliciesOnly(
     driver: Driver,
     policies: DatabasePolicies,
@@ -398,7 +398,7 @@ class MysqlMigrationRunner implements SqlMigrationRunner<MysqlPlanTargetDetails>
           const found = await this.family.readSignature({ driver, space: plan.spaceId });
           return runnerFailure(
             'MIGRATION.SIGNATURE_CAS_FAILURE',
-            'Marker was modified by another process during migration execution.',
+            'Signature was modified by another process during migration execution.',
             {
               meta: {
                 reason: 'storageHash',
@@ -502,36 +502,36 @@ class MysqlMigrationRunner implements SqlMigrationRunner<MysqlPlanTargetDetails>
   }
 
   #checkOrigin(
-    marker: ContractSignatureRecord | null,
+    signature: ContractSignatureRecord | null,
     origin: SqlMigrationPlanContractInfo | null,
   ): Checked {
     if (origin === null) return okVoid();
-    if (marker === null) {
+    if (signature === null) {
       return runnerFailure(
         'MIGRATION.SIGNATURE_ORIGIN_MISMATCH',
-        `Missing contract marker: expected origin storage hash ${origin.storageHash}.`,
+        `Missing contract signature: expected origin storage hash ${origin.storageHash}.`,
         { meta: { expectedOriginStorageHash: origin.storageHash } },
       );
     }
-    if (marker.storageHash !== origin.storageHash) {
+    if (signature.storageHash !== origin.storageHash) {
       return runnerFailure(
         'MIGRATION.SIGNATURE_ORIGIN_MISMATCH',
-        `Existing contract marker (${marker.storageHash}) does not match plan origin (${origin.storageHash}).`,
+        `Existing contract signature (${signature.storageHash}) does not match plan origin (${origin.storageHash}).`,
         {
           meta: {
-            signatureStorageHash: marker.storageHash,
+            signatureStorageHash: signature.storageHash,
             expectedOriginStorageHash: origin.storageHash,
           },
         },
       );
     }
-    if (origin.profileHash !== undefined && marker.profileHash !== origin.profileHash) {
+    if (origin.profileHash !== undefined && signature.profileHash !== origin.profileHash) {
       return runnerFailure(
         'MIGRATION.SIGNATURE_ORIGIN_MISMATCH',
-        `Existing contract marker profile hash (${marker.profileHash}) does not match plan origin profile hash (${origin.profileHash}).`,
+        `Existing contract signature profile hash (${signature.profileHash}) does not match plan origin profile hash (${origin.profileHash}).`,
         {
           meta: {
-            signatureProfileHash: marker.profileHash,
+            signatureProfileHash: signature.profileHash,
             expectedOriginProfileHash: origin.profileHash,
           },
         },

@@ -188,7 +188,7 @@ withTempDir(({ createTempDir }) => {
         }>(applyStaging3);
         expect(stagingResult.ok, 'D.08: staging ok').toBe(true);
         expect(stagingResult.migrationsApplied, 'D.08: staging applied 1 merge').toBe(1);
-        expect(stagingResult.signatureHash, 'D.08: staging marker at C5').toBe(c5Hash);
+        expect(stagingResult.signatureHash, 'D.08: staging signature at C5').toBe(c5Hash);
 
         // D.09: apply merge to production DB (C4→C5)
         const applyProd2 = await runMigrate(production, ['--to', 'production', '--json']);
@@ -200,7 +200,7 @@ withTempDir(({ createTempDir }) => {
         }>(applyProd2);
         expect(prodResult.ok, 'D.09: production ok').toBe(true);
         expect(prodResult.migrationsApplied, 'D.09: production applied 1 merge').toBe(1);
-        expect(prodResult.signatureHash, 'D.09: production marker at C5').toBe(c5Hash);
+        expect(prodResult.signatureHash, 'D.09: production signature at C5').toBe(c5Hash);
 
         // D.10: verify status shows distinct paths for each environment
         const statusStaging = await runMigrationStatus(staging, ['--to', 'staging', '--json']);
@@ -241,7 +241,7 @@ withTempDir(({ createTempDir }) => {
           signatureHash: string;
         }>(applyFresh);
         expect(freshResult.ok, 'apply to empty database ok').toBe(true);
-        expect(freshResult.signatureHash, 'empty-database marker at C5').toBe(c5Hash);
+        expect(freshResult.signatureHash, 'empty-database signature at C5').toBe(c5Hash);
         expect(freshResult.migrationsApplied, 'shortest path = 3 steps').toBe(3);
       },
       timeouts.spinUpPpgDev,

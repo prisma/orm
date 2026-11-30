@@ -27,7 +27,7 @@ describe('migration status with reserved contract references', () => {
   it('resolves --to @contract to the emitted contract, the same as no --to', async () => {
     const project = await projectWithOneMigration();
     const db = fakeDatabase({
-      markers: signaturesAt(HASH_HEAD),
+      signatures: signaturesAt(HASH_HEAD),
       ledger: [{ migrationHash: project.migrationHash }],
     });
     const config = driverConfig(project, db);
@@ -52,7 +52,7 @@ describe('migration status with reserved contract references', () => {
     const project = await projectWithOneMigration();
     await addAllExternalSpace(project);
     const db = fakeDatabase({
-      markers: signaturesWithExternalAtHead(HASH_HEAD),
+      signatures: signaturesWithExternalAtHead(HASH_HEAD),
       ledger: [{ migrationHash: project.migrationHash }],
     });
 
@@ -98,10 +98,10 @@ describe('migration status with reserved contract references', () => {
     });
   });
 
-  it('resolves --to @db to the live marker and reports up to date', async () => {
+  it('resolves --to @db to the live signature and reports up to date', async () => {
     const project = await projectWithTwoMigrations();
     const db = fakeDatabase({
-      markers: signaturesAt(HASH_BASE),
+      signatures: signaturesAt(HASH_BASE),
       ledger: [{ migrationHash: project.baseMigrationHash }],
     });
 
@@ -118,10 +118,10 @@ describe('migration status with reserved contract references', () => {
     });
   });
 
-  it('reports the migration pending between the live marker and --to when --from is @db', async () => {
+  it('reports the migration pending between the live signature and --to when --from is @db', async () => {
     const project = await projectWithTwoMigrations();
     const db = fakeDatabase({
-      markers: signaturesAt(HASH_BASE),
+      signatures: signaturesAt(HASH_BASE),
       ledger: [{ migrationHash: project.baseMigrationHash }],
     });
 
@@ -150,7 +150,7 @@ describe('migration status with reserved contract references', () => {
   it('reads the database only for the target when --from is a hash and --to is @db', async () => {
     const project = await projectWithTwoMigrations();
     const db = fakeDatabase({
-      markers: signaturesAt(HASH_HEAD),
+      signatures: signaturesAt(HASH_HEAD),
       ledger: [{ migrationHash: project.baseMigrationHash }],
     });
 
@@ -172,9 +172,9 @@ describe('migration status with reserved contract references', () => {
     });
   });
 
-  it('labels the database marker @db in the tree when --from is a hash and --to is @db', async () => {
+  it('labels the database signature @db in the tree when --from is a hash and --to is @db', async () => {
     const project = await projectWithTwoMigrations();
-    const db = fakeDatabase({ markers: signaturesAt(HASH_BASE) });
+    const db = fakeDatabase({ signatures: signaturesAt(HASH_BASE) });
 
     const run = await harness(driverConfig(project, db)).run(
       ['migration', 'status', '--from', HASH_BASE, '--to', '@db'],
@@ -189,7 +189,7 @@ describe('migration status with reserved contract references', () => {
     expect(dbLines[0]).toContain(HASH_BASE.slice(0, 7));
   });
 
-  it('labels the empty node @db when --to @db reads a database with no marker', async () => {
+  it('labels the empty node @db when --to @db reads a database with no signature', async () => {
     const project = await projectWithTwoMigrations();
     const db = fakeDatabase();
 
@@ -212,7 +212,7 @@ describe('migration status with reserved contract references', () => {
   it('reports no path when --from @contract is ahead of the database named by --to @db', async () => {
     const project = await projectWithTwoMigrations();
     const db = fakeDatabase({
-      markers: signaturesAt(HASH_BASE),
+      signatures: signaturesAt(HASH_BASE),
       ledger: [{ migrationHash: project.baseMigrationHash }],
     });
 
@@ -227,9 +227,9 @@ describe('migration status with reserved contract references', () => {
     });
   });
 
-  it('warns when --to @db reads a marker outside the graph and --from is a hash', async () => {
+  it('warns when --to @db reads a signature outside the graph and --from is a hash', async () => {
     const project = await projectWithTwoMigrations();
-    const db = fakeDatabase({ markers: signaturesAt(HASH_UNKNOWN) });
+    const db = fakeDatabase({ signatures: signaturesAt(HASH_UNKNOWN) });
 
     const run = await harness(driverConfig(project, db)).run(
       ['migration', 'status', '--from', HASH_BASE, '--to', '@db', '--json'],
@@ -241,7 +241,7 @@ describe('migration status with reserved contract references', () => {
       { code: 'MIGRATION.SIGNATURE_NOT_IN_HISTORY', severity: 'warn' },
     ]);
     expect(run.presented?.data).toMatchObject({
-      summary: `Database marker ${HASH_UNKNOWN.slice(0, 12)} is not in the on-disk migration graph`,
+      summary: `The database's contract signature ${HASH_UNKNOWN.slice(0, 12)} is not in the on-disk migration graph`,
     });
   });
 

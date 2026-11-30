@@ -143,7 +143,7 @@ export class SqliteMigrationPlanner
     /**
      * Contract space this plan applies to. Stamped onto the produced
      * {@link TypeScriptRenderableSqliteMigration.spaceId} so the runner keys
-     * the marker row by the right space.
+     * the signature row by the right space.
      */
     readonly spaceId: string;
     /**

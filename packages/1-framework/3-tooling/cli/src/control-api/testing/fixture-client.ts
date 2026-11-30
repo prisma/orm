@@ -113,7 +113,7 @@ function fixtureSignature(): ContractSignatureRecord {
 
 /**
  * Target-neutral defaults for every operation: a healthy database whose
- * marker, ledger, and schema all match the fixture contract.
+ * signature, ledger, and schema all match the fixture contract.
  */
 export function defaultControlClientFixtures(): ControlClientFixtures {
   const contract = { storageHash: FIXTURE_STORAGE_HASH, profileHash: FIXTURE_PROFILE_HASH };

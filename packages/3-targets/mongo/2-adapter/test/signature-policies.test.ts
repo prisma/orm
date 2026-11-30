@@ -30,7 +30,7 @@ beforeAll(async () => {
   });
   client = new MongoClient(replSet.getUri());
   await client.connect();
-  db = client.db('marker_policies_test');
+  db = client.db('signature_policies_test');
   driver = new MongoControlDriver(db, client);
 }, timeouts.spinUpMongoMemoryServer);
 
@@ -44,13 +44,13 @@ beforeEach(async () => {
 });
 
 describe("the database's config", { timeout: timeouts.databaseOperation }, () => {
-  it("names the application space's marker as where the policies are recorded", () => {
+  it("names the application space's signature as where the policies are recorded", () => {
     expect(controlAdapter.databaseConfigLocation).toBe(
-      "the application space's marker in _prisma_migrations",
+      "the application space's signature in _prisma_migrations",
     );
   });
 
-  it("is read from the application space's marker", async () => {
+  it("is read from the application space's signature", async () => {
     await controlAdapter.initSignature(driver, 'app', {
       storageHash: 'a1',
       profileHash: 'p',
@@ -61,14 +61,14 @@ describe("the database's config", { timeout: timeouts.databaseOperation }, () =>
     expect(await controlAdapter.readDatabaseConfig(driver)).toEqual({ policies: MIGRATE_ONLY });
   });
 
-  it('records no policies when there is no application marker', async () => {
+  it('records no policies when there is no application signature', async () => {
     await controlAdapter.initSignature(driver, 'audit', { storageHash: 'b1', profileHash: 'p' });
 
     expect(await controlAdapter.readDatabaseConfig(driver)).toEqual({ policies: undefined });
   });
 });
 
-describe('database policies in the marker', { timeout: timeouts.databaseOperation }, () => {
+describe('database policies in the signature', { timeout: timeouts.databaseOperation }, () => {
   it('initSignature records them in meta.policies', async () => {
     await controlAdapter.initSignature(driver, 'app', {
       storageHash: 'a1',
@@ -94,8 +94,8 @@ describe('database policies in the marker', { timeout: timeouts.databaseOperatio
       invariants: ['inv'],
     });
 
-    const marker = await controlAdapter.readSignature(driver, 'app');
-    expect({ storageHash: marker?.storageHash, meta: marker?.meta }).toEqual({
+    const signature = await controlAdapter.readSignature(driver, 'app');
+    expect({ storageHash: signature?.storageHash, meta: signature?.meta }).toEqual({
       storageHash: 'a2',
       meta: { policies: MIGRATE_ONLY },
     });
@@ -176,7 +176,7 @@ describe('database policies in the marker', { timeout: timeouts.databaseOperatio
         { policies: { change: ['migrate'] } },
         { ...DEFAULT_DATABASE_POLICIES, change: ['migrate'] },
       ],
-    ] as const)('swaps when the marker stores %s', async (_name, meta, held) => {
+    ] as const)('swaps when the signature stores %s', async (_name, meta, held) => {
       expect(await swapWithStored(meta, held)).toBe(true);
     });
 
@@ -204,7 +204,7 @@ describe('database policies in the marker', { timeout: timeouts.databaseOperatio
         { policies: { dataProtection: { extra: 1 } } },
         DEFAULT_DATABASE_POLICIES,
       ],
-    ] as const)('does not swap when the marker stores %s', async (_name, meta, held) => {
+    ] as const)('does not swap when the signature stores %s', async (_name, meta, held) => {
       expect(await swapWithStored(meta, held)).toBe(false);
     });
   });

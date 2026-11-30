@@ -49,7 +49,7 @@ function contractWithModels(storageHash: string, models: readonly string[]): Con
 const origin = contractWithModels(ORIGIN_HASH, ['Profile']);
 const destination = contractWithModels(DESTINATION_HASH, ['User']);
 
-const marker: ContractSignatureRecord = {
+const signature: ContractSignatureRecord = {
   storageHash: ORIGIN_HASH,
   profileHash: '',
   contractJson: null,
@@ -62,8 +62,8 @@ const marker: ContractSignatureRecord = {
 
 const family = {
   familyId: 'sql',
-  readAllSignatures: async () => new Map([['app', marker]]),
-  readDatabaseConfig: async () => configOfAppSignature(new Map([['app', marker]])),
+  readAllSignatures: async () => new Map([['app', signature]]),
+  readDatabaseConfig: async () => configOfAppSignature(new Map([['app', signature]])),
   introspect: async () => ({ tables: {} }),
   deserializeContract: (json: unknown) => json as Contract,
   toOperationPreview: () => ({ statements: [] }),

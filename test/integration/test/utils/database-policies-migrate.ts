@@ -45,7 +45,7 @@ export const DATA_LOSS_PERMITTED_RECORDED = {
   },
 };
 
-/** A database migrated to the base contract, whose marker records `dataLoss: data-loss-permitted`. */
+/** A database migrated to the base contract, whose signature records `dataLoss: data-loss-permitted`. */
 export async function recordedDataLossPermitted(project: PolicyProject): Promise<string> {
   const base = await planTo(project, 'base', 'initial');
   const migrated = await runMigrate(project.ctx);

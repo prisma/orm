@@ -63,7 +63,7 @@ function signatureAt(
   };
 }
 
-/** A client over a family that records every marker read, and a target that carries `contractSpace` when given one. */
+/** A client over a family that records every signature read, and a target that carries `contractSpace` when given one. */
 function clientWith(
   contractSpace: ContractSpace | undefined,
   options: {

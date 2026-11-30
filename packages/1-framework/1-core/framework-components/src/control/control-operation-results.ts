@@ -105,30 +105,30 @@ export interface IntrospectSchemaResult<TSchemaIR> {
   };
 }
 
-/** The two hashes a contract marker holds. */
+/** The two hashes a contract signature holds. */
 export interface SignatureHashes {
   readonly storageHash: string;
   readonly profileHash: string;
 }
 
-/** Whether two markers hold the same hashes, `null` standing for no marker. */
+/** Whether two signatures hold the same hashes, `null` standing for no signature. */
 export function sameSignatureHashes(a: SignatureHashes | null, b: SignatureHashes | null): boolean {
   if (a === null || b === null) return a === b;
   return a.storageHash === b.storageHash && a.profileHash === b.profileHash;
 }
 
-/** A contract space whose marker is to be written with its contract's hashes. */
+/** A contract space whose signature is to be written with its contract's hashes. */
 export interface SpaceToSign {
   readonly space: string;
   readonly contract: Contract;
   /**
-   * The space's marker as the caller read it before verifying the space, or `null` when it had none. The marker is written only while it still holds these hashes.
+   * The space's signature as the caller read it before verifying the space, or `null` when it had none. The signature is written only while it still holds these hashes.
    */
   readonly expected: SignatureHashes | null;
 }
 
 /**
- * A space whose marker now holds its contract's hashes: `created` when it had no marker, `updated` when it held the hashes in `previous`, `unchanged` when it already held the contract's.
+ * A space whose signature now holds its contract's hashes: `created` when it had no signature, `updated` when it held the hashes in `previous`, `unchanged` when it already held the contract's.
  */
 export type SpaceSigned =
   | {
@@ -144,7 +144,7 @@ export type SpaceSigned =
     };
 
 /**
- * A space whose marker did not hold `expected`, the hashes the caller read before it verified the space, when the family came to write it. `found` is what the marker held instead. The marker was left as it was.
+ * A space whose signature did not hold `expected`, the hashes the caller read before it verified the space, when the family came to write it. `found` is what the signature held instead. The signature was left as it was.
  */
 export interface SpaceSignatureHashConflict {
   readonly status: 'conflict';
@@ -156,7 +156,7 @@ export interface SpaceSignatureHashConflict {
 }
 
 /**
- * The application space's marker no longer records the policies the caller checked: another process changed them, or they cannot be read. The family signs no space after it finds this, and leaves the marker as it was.
+ * The application space's signature no longer records the policies the caller checked: another process changed them, or they cannot be read. The family signs no space after it finds this, and leaves the signature as it was.
  */
 export interface SpaceDatabasePoliciesConflict {
   readonly status: 'conflict';
@@ -168,5 +168,5 @@ export interface SpaceDatabasePoliciesConflict {
 
 export type SpaceSignatureConflict = SpaceSignatureHashConflict | SpaceDatabasePoliciesConflict;
 
-/** What signing did to one contract space's marker. */
-export type SpaceSignature = SpaceSigned | SpaceSignatureConflict;
+/** What signing did to one contract space's signature. */
+export type SpaceSignOutcome = SpaceSigned | SpaceSignatureConflict;

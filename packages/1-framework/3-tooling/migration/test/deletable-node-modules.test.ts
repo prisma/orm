@@ -4,7 +4,7 @@
  * Locks in the property that the per-space verifier and runner **read
  * only the user's repo** — on-disk `contract.json` / `contract.d.ts` /
  * `refs/head.json` files under `migrations/<space-id>/` plus the live
- * marker rows. Neither helper imports the extension descriptor module,
+ * signature rows. Neither helper imports the extension descriptor module,
  * so the absence of `node_modules` (or any other path that resolves the
  * descriptor) does not affect verify / apply outcomes.
  *
@@ -16,7 +16,7 @@
  * `test/integration/test/contract-space-fixture/`) — that is the
  * point. The test invents a `'test-contract-space'` space id inline
  * and runs the helpers against on-disk artifacts on disk plus a fake set of
- * marker rows.
+ * signature rows.
  *
  * @see docs/architecture docs/adrs/ADR 212 - Contract spaces.md
  *   — "Pinned per-space artifacts" / verifier reads only the user repo.
@@ -104,7 +104,7 @@ describe('per-space verifier + runner against a project with deleted node_module
     expect(dirs).toEqual([TEST_SPACE_ID]);
   });
 
-  it('verifyContractSpaces returns ok when on-disk artifacts + marker rows match — no descriptor needed', async () => {
+  it('verifyContractSpaces returns ok when on-disk artifacts + signature rows match — no descriptor needed', async () => {
     const spaceContractRaw = await readFile(
       join(contractSnapshotDir(fixture.projectMigrationsDir, TEST_HEAD_HASH), 'contract.json'),
       'utf-8',
@@ -119,7 +119,7 @@ describe('per-space verifier + runner against a project with deleted node_module
 
     const dirs = await listContractSpaceDirectories(fixture.projectMigrationsDir);
     const result = verifyContractSpaces({
-      signatureLocation: 'prisma_contract.marker',
+      signatureLocation: 'prisma.signatures',
       loadedSpaces: new Set(['app', TEST_SPACE_ID]),
       spaceDirsOnDisk: dirs,
       headRefsBySpace: new Map([[TEST_SPACE_ID, headJson]]),
@@ -140,7 +140,7 @@ describe('per-space verifier + runner against a project with deleted node_module
     };
 
     const result = verifyContractSpaces({
-      signatureLocation: 'prisma_contract.marker',
+      signatureLocation: 'prisma.signatures',
       loadedSpaces: new Set(['app', TEST_SPACE_ID]),
       spaceDirsOnDisk: dirs,
       headRefsBySpace: new Map([

@@ -99,7 +99,7 @@ export function usersValidatorChange(properties: Record<string, Record<string, u
 }
 
 /**
- * Starts a MongoDB replica set for the file, empties the database and sets the marker before each
+ * Starts a MongoDB replica set for the file, empties the database and sets the signature before each
  * test, and returns the database and a function that runs operations against it.
  */
 export function useUsersDatabase(dbName: string) {

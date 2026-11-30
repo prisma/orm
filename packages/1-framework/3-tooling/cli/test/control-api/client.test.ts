@@ -651,7 +651,7 @@ describe('ControlClient progress emission', () => {
     ) {
       const { mockDriver, mockAdapter, mockDriverDescriptor } = createMockComponents();
 
-      // Override family instance to return a marker (db update works with or without one)
+      // Override family instance to return a signature (db update works with or without one)
       const mockFamilyInstance = {
         introspect: async () => ({ tables: {} }),
         deserializeContract: (ir: unknown) => ir as Contract,
@@ -839,11 +839,11 @@ describe('ControlClient progress emission', () => {
       });
     });
 
-    it('does not fail when marker is missing', async () => {
+    it('does not fail when signature is missing', async () => {
       const { mockTargetWithMigrations, mockAdapter, mockDriverDescriptor } =
         createMockComponentsWithMigrations();
 
-      // Override to return null marker — db update no longer requires a marker
+      // Override to return null signature — db update no longer requires a signature
       const noSignatureFamilyInstance = {
         introspect: async () => ({ tables: {} }),
         deserializeContract: (ir: unknown) => ir as Contract,
@@ -932,7 +932,7 @@ describe('ControlClient progress emission', () => {
   });
 
   describe('readSignature()', () => {
-    it('returns marker record when marker exists', async () => {
+    it('returns signature record when signature exists', async () => {
       const { mockFamily, mockTarget, mockAdapter, mockDriverDescriptor, mockFamilyInstance } =
         createMockComponents();
 
@@ -956,10 +956,10 @@ describe('ControlClient progress emission', () => {
       });
 
       await client.connect('postgres://test');
-      const marker = await client.readSignature();
+      const signature = await client.readSignature();
       await client.close();
 
-      expect(marker).toEqual(expectedSignature);
+      expect(signature).toEqual(expectedSignature);
     });
   });
 

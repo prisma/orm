@@ -198,25 +198,25 @@ async function readDatabaseState(inputs: {
   }
 }
 
-/** Where a space's status path starts: the marker the database holds, or a contract `--from` names. */
+/** Where a space's status path starts: the signature the database holds, or a contract `--from` names. */
 export type StatusOrigin =
-  | { readonly kind: 'database'; readonly marker: ContractSignatureRecordLike | undefined }
+  | { readonly kind: 'database'; readonly signature: ContractSignatureRecordLike | undefined }
   | { readonly kind: 'offline'; readonly hash: string };
 
 function originHashOf(origin: StatusOrigin | undefined): string {
-  return origin?.kind === 'offline' ? origin.hash : contractHashAtSignature(origin?.marker);
+  return origin?.kind === 'offline' ? origin.hash : contractHashAtSignature(origin?.signature);
 }
 
 function currentContractOf(origin: StatusOrigin | undefined): string | null {
-  return origin?.kind === 'offline' ? origin.hash : (origin?.marker?.storageHash ?? null);
+  return origin?.kind === 'offline' ? origin.hash : (origin?.signature?.storageHash ?? null);
 }
 
 function describeOrigin(origin: StatusOrigin): string {
   if (origin.kind === 'offline') {
     return `the --from contract (${shortDisplayHash(origin.hash)})`;
   }
-  return origin.marker !== undefined
-    ? `the database state (${shortDisplayHash(origin.marker.storageHash)})`
+  return origin.signature !== undefined
+    ? `the database state (${shortDisplayHash(origin.signature.storageHash)})`
     : 'the database state';
 }
 
@@ -304,7 +304,7 @@ export function buildStatusHeadline(args: {
   readonly invocation: CliInvocation | undefined;
 }): string {
   if (args.signatureDiverged && args.signatureHash !== undefined) {
-    return `Database marker ${shortDisplayHash(args.signatureHash)} is not in the on-disk migration graph`;
+    return `The database's contract signature ${shortDisplayHash(args.signatureHash)} is not in the on-disk migration graph`;
   }
   if (args.pendingCount === 0) {
     return 'Up to date';
@@ -412,8 +412,8 @@ export const migrationStatusCommand = defineOrmCommand({
   help: {
     summary: 'Show migration path and pending status',
     description:
-      'Shows which migrations are pending between the database marker and the\n' +
-      'target contract. Reads the database marker by default. --from names the\n' +
+      "Shows which migrations are pending between the database's contract signature and the\n" +
+      "target contract. Reads the database's contract signature by default. --from names the\n" +
       'origin instead and runs offline, unless --from or --to is @db, which reads\n' +
       'the database. Use `migration graph` for topology, `migration log` for\n' +
       'history, and `migration list` for on-disk enumeration.',
@@ -630,18 +630,18 @@ export const migrationStatusCommand = defineOrmCommand({
         }
 
         const origin: StatusOrigin | undefined = liveOrigin
-          ? { kind: 'database', marker: database.signaturesBySpace.get(entry.space) }
+          ? { kind: 'database', signature: database.signaturesBySpace.get(entry.space) }
           : isAppSpace && fromOverrideHash !== undefined
             ? { kind: 'offline', hash: fromOverrideHash }
             : undefined;
         const originHash = originHashOf(origin);
-        /** The plan arguments for the application space; `adopts` says whether its advice may offer `db sign` to adopt a database with no marker, which reads the policies to decide. */
+        /** The plan arguments for the application space; `adopts` says whether its advice may offer `db sign` to adopt a database with no signature, which reads the policies to decide. */
         const appPlanArguments = async (adopts: boolean) => {
           const position: DatabasePosition =
             origin === undefined
               ? { kind: 'unknown', reason: 'migration status read no database to find where it is' }
               : databasePositionOf(
-                  origin.kind === 'offline' ? origin.hash : origin.marker?.storageHash,
+                  origin.kind === 'offline' ? origin.hash : origin.signature?.storageHash,
                 );
           const policies =
             adopts && position.kind === 'unmarked' ? await appPoliciesInForce() : undefined;
@@ -666,7 +666,7 @@ export const migrationStatusCommand = defineOrmCommand({
         }
         const signatureRead = origin?.kind === 'database' || (isAppSpace && liveTarget);
         const readSignature =
-          origin?.kind === 'database' ? origin.marker : signatureRead ? appSignature : undefined;
+          origin?.kind === 'database' ? origin.signature : signatureRead ? appSignature : undefined;
         const signatureDiverged =
           readSignature !== undefined &&
           !isInSpaceHistory(readSignature.storageHash, { graph, headHash: space.headRef?.hash });

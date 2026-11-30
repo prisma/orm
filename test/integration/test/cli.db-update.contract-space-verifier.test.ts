@@ -7,11 +7,11 @@ import { runOnEngine, setupTestDirectoryFromFixtures, withTempDir } from './util
 import { runDbUpdateAllowFailure, setupDbUpdateFixture } from './utils/db-update-test-helpers';
 
 /**
- * Integration coverage for the marker-aware contract-space verifier wired
+ * Integration coverage for the signature-aware contract-space verifier wired
  * into `db update`. Locks two `db update`-level rejection cases:
  *
- * - `db update` rejects when an orphan marker row exists in the database
- *   (a marker for a space that is not declared in `extensions`).
+ * - `db update` rejects when an orphan signature row exists in the database
+ *   (a signature for a space that is not declared in `extensions`).
  * - `db update` rejects when an extension is declared in `extensions`
  *   but no pinned `migrations/<space-id>/` directory exists on disk yet
  *   (`declaredButUnmigrated`).
@@ -23,7 +23,7 @@ import { runDbUpdateAllowFailure, setupDbUpdateFixture } from './utils/db-update
 withTempDir(({ createTempDir }) => {
   describe('db update command - contract-space verifier wiring', () => {
     it(
-      'rejects when an orphan marker row exists for a space not in extensions (AC-13)',
+      'rejects when an orphan signature row exists for a space not in extensions (AC-13)',
       async () => {
         await withDevDatabase(async ({ connectionString }) => {
           await withClient(connectionString, async (client) => {

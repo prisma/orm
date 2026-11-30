@@ -47,7 +47,7 @@ async function updateWith(fieldStatements: readonly StatementText[]) {
   const recording = recordingMigrations();
   const result = update({
     migrationsDir: await migrationsDirWithSnapshot(origin),
-    marker: signatureAt(ORIGIN_HASH),
+    signature: signatureAt(ORIGIN_HASH),
     renames: [],
     fieldStatements,
     destination,
@@ -100,7 +100,7 @@ describe('executeDbUpdate with convert and backfill statements', () => {
       const recording = recordingMigrations();
       const result = update({
         migrationsDir: await migrationsDirWithSnapshot(undefined),
-        marker: signatureAt(ORIGIN_HASH),
+        signature: signatureAt(ORIGIN_HASH),
         renames: [],
         fieldStatements,
         destination,

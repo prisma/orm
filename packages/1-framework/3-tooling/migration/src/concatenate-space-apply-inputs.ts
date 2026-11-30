@@ -13,8 +13,8 @@ import { APP_SPACE_ID } from './space-layout';
  *   space — `<projectRoot>/migrations/<space-id>` (uniform; the app
  *   subspaces under its own `<APP_SPACE_ID>/` directory).
  * - `currentSignatureHash` and `currentSignatureInvariants` are the values
- *   read from the marker row (in `prisma.signatures` on PostgreSQL) keyed by `space = <space-id>`
- *   (T1.1). `null` hash = no marker row yet.
+ *   read from the signature row (in `prisma.signatures` on PostgreSQL) keyed by `space = <space-id>`
+ *   (T1.1). `null` hash = no signature row yet.
  * - `path` is the per-space operation list resolved from
  *   `findPathWithDecision(currentSignature, ref.hash, effectiveRequired)`
  *   per ADR 208, materialised against the on-disk migration packages.
@@ -53,9 +53,9 @@ export interface SpaceApplyInput<TOp> {
  * planner-side and runner-side helpers reject malformed inputs the same
  * way (callers don't need a separate dedup pass).
  *
- * Synchronous, pure, no I/O: callers resolve marker rows and `path`
+ * Synchronous, pure, no I/O: callers resolve signature rows and `path`
  * before invoking this helper. The actual DB application — driving the
- * transaction, committing marker writes, recording the per-space marker
+ * transaction, committing signature writes, recording the per-space signature
  * rows — happens at the SQL-family consumption site (per the
  * helper-location convention from R3).
  */

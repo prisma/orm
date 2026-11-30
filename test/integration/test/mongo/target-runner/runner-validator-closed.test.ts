@@ -253,8 +253,8 @@ describe('MongoMigrationRunner - closed validators', () => {
       db.collection('users').insertOne({ email: 'junk@example.com', undeclared: 'nope' }),
     ).rejects.toThrow();
 
-    const marker = await controlAdapter.readSignature(new MongoControlDriver(db, client), 'app');
-    expect(marker?.storageHash).toBe('dest');
+    const signature = await controlAdapter.readSignature(new MongoControlDriver(db, client), 'app');
+    expect(signature?.storageHash).toBe('dest');
   });
 
   it('validates a closed polymorphic (oneOf) collection against live MongoDB', async () => {

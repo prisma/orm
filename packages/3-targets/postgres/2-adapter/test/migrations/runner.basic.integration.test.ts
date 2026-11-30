@@ -46,7 +46,7 @@ describe('PostgresMigrationRunner - Basic Execution', { concurrent: false }, () 
   }, testTimeout);
 
   describe('when the database is empty', () => {
-    it('applies an additive plan, creating the schema and writing the marker and ledger', {
+    it('applies an additive plan, creating the schema and writing the signature and ledger', {
       timeout: testTimeout,
     }, async () => {
       const planner = postgresTargetDescriptor.createPlanner(controlAdapter);
@@ -113,7 +113,7 @@ describe('PostgresMigrationRunner - Basic Execution', { concurrent: false }, () 
       expect(Array.isArray(ledgerRow.rows[0]?.operations)).toBe(true);
     });
 
-    it('when the database schema already matches the destination contract, executes an empty plan (0 operations) and still upserts the marker and appends a new ledger entry', {
+    it('when the database schema already matches the destination contract, executes an empty plan (0 operations) and still upserts the signature and appends a new ledger entry', {
       timeout: testTimeout,
     }, async () => {
       const planner = postgresTargetDescriptor.createPlanner(controlAdapter);

@@ -9,7 +9,7 @@ import { ifDefined } from '@internal/utils/defined';
 import type { CliStructuredError } from '../../utils/cli-errors';
 import { collectDeclaredInvariants, toStructuralEdge } from '../../utils/command-helpers';
 
-/** Refuses ref invariants neither declared on any graph edge nor present on the live marker. */
+/** Refuses ref invariants neither declared on any graph edge nor present on the live signature. */
 export function refuseUnknownInvariants(args: {
   readonly graph: MigrationGraph;
   readonly signatureInvariants: readonly string[];

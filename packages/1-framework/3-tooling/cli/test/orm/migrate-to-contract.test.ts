@@ -105,7 +105,7 @@ async function writeBundle(
   });
 }
 
-/** Applied state empty → C1 → C2 with the emitted contract and marker at C2. */
+/** Applied state empty → C1 → C2 with the emitted contract and signature at C2. */
 async function buildAppliedProject(): Promise<string> {
   const cwd = createTestProjectDir('orm-migrate-to');
   tempDirs.push(cwd);
@@ -305,7 +305,7 @@ describe('migrate --to reserved references and refs', () => {
     expect(migrateOptions).not.toHaveProperty('ref');
   });
 
-  it('resolves @db to the live marker so there is nothing to run', async () => {
+  it('resolves @db to the live signature so there is nothing to run', async () => {
     const cwd = await buildAppliedProject();
     mocks.readAllSignatures.mockResolvedValue(signatureAt(C1));
     mocks.migrate.mockResolvedValue(
@@ -341,7 +341,7 @@ describe('migrate --to reserved references and refs', () => {
   });
 
   it.each([
-    { to: '@db', reason: 'a database with no marker' },
+    { to: '@db', reason: 'a database with no signature' },
     { to: '@empty', reason: 'the empty contract' },
   ])('passes the empty contract as the target for --to $to ($reason)', async ({ to }) => {
     const cwd = await buildAppliedProject();

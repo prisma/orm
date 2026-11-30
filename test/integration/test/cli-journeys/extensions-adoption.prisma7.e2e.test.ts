@@ -1,5 +1,5 @@
 /**
- * Adopting a database built by Prisma 7 from a schema whose datasource lists `extensions = [vector, pg_trgm]`, with the pgvector pack composed in `prisma.config.ts`. `contract emit` leaves `vector` to the pack and declares `pg_trgm` in the application's contract, and writes the pack's pinned files. `db sign` writes both markers without running a migration, `db verify --strict` is clean, and a fresh database built from `migrations/` alone ends up with both extensions.
+ * Adopting a database built by Prisma 7 from a schema whose datasource lists `extensions = [vector, pg_trgm]`, with the pgvector pack composed in `prisma.config.ts`. `contract emit` leaves `vector` to the pack and declares `pg_trgm` in the application's contract, and writes the pack's pinned files. `db sign` writes both signatures without running a migration, `db verify --strict` is clean, and a fresh database built from `migrations/` alone ends up with both extensions.
  */
 import {
   copyFileSync,

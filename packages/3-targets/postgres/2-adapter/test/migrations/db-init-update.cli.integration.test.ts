@@ -41,7 +41,7 @@ const TEST_INVOCATION = { cwd: process.cwd(), configPath: undefined, dbGiven: fa
  *
  * Locks the CLI-level half of:
  * - rollback — a failure in any space rolls back every space's
- *   writes and preserves pre-execution markers.
+ *   writes and preserves pre-execution signatures.
  * - AM9 (atomic init across spaces).
  * - AM10 (only the bumped extension advances on a follow-up update).
  *
@@ -302,16 +302,16 @@ describe('db init / db update aggregate pipeline (CLI) - postgres', { concurrent
       }
       expect(result.ok).toBe(true);
 
-      const markers = await drv.query<{ space: string; core_hash: string }>(
+      const signatures = await drv.query<{ space: string; core_hash: string }>(
         'select space, core_hash from prisma.signatures order by space',
       );
-      expect(markers.rows.map((r) => r.space).sort()).toEqual(
+      expect(signatures.rows.map((r) => r.space).sort()).toEqual(
         [PRISMA_SPACE_ID, 'app', EXT_SPACE_ID].sort(),
       );
-      expect(markers.rows.find((r) => r.space === 'app')!.core_hash).toBe(
+      expect(signatures.rows.find((r) => r.space === 'app')!.core_hash).toBe(
         appContract.storage.storageHash,
       );
-      expect(markers.rows.find((r) => r.space === EXT_SPACE_ID)!.core_hash).toBe(
+      expect(signatures.rows.find((r) => r.space === EXT_SPACE_ID)!.core_hash).toBe(
         extContractV1.storage.storageHash,
       );
 
@@ -357,7 +357,7 @@ describe('db init / db update aggregate pipeline (CLI) - postgres', { concurrent
 
       // Bump extension to v2: emit the v2 head ref and a follow-on
       // migration package. The graph now has two edges (null→v1, v1→v2);
-      // the marker is at v1 so only the second edge walks.
+      // the signature is at v1 so only the second edge walks.
       await emitContractSpaceArtifacts(baseline.migrationsDir, EXT_SPACE_ID, {
         contract: serializer.serializeContract(extContractV2),
         contractDts: '// placeholder\nexport {};\n',
@@ -409,13 +409,13 @@ describe('db init / db update aggregate pipeline (CLI) - postgres', { concurrent
       }
       expect(updateResult.ok).toBe(true);
 
-      const markers = await drv.query<{ space: string; core_hash: string }>(
+      const signatures = await drv.query<{ space: string; core_hash: string }>(
         'select space, core_hash from prisma.signatures order by space',
       );
-      expect(markers.rows.find((r) => r.space === 'app')!.core_hash).toBe(
+      expect(signatures.rows.find((r) => r.space === 'app')!.core_hash).toBe(
         appContract.storage.storageHash,
       );
-      expect(markers.rows.find((r) => r.space === EXT_SPACE_ID)!.core_hash).toBe(
+      expect(signatures.rows.find((r) => r.space === EXT_SPACE_ID)!.core_hash).toBe(
         extContractV2.storage.storageHash,
       );
 
@@ -428,7 +428,7 @@ describe('db init / db update aggregate pipeline (CLI) - postgres', { concurrent
   );
 
   it(
-    'rolls back ALL spaces and preserves pre-execution markers when any space fails (locks AM4-rollback)',
+    'rolls back ALL spaces and preserves pre-execution signatures when any space fails (locks AM4-rollback)',
     async () => {
       const drv = await freshDriver();
       const tmp = await freshTmpDir('rollback');

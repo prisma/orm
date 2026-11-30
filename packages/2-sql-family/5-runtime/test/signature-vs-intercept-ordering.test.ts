@@ -25,10 +25,10 @@ import { defineTestCodec } from './test-codec';
 import { createTestRuntime as createRuntime, descriptorsFromCodecs } from './utils';
 
 /**
- * Pins the ordering invariant: marker verification runs upstream of `runWithMiddleware`, so the
+ * Pins the ordering invariant: signature verification runs upstream of `runWithMiddleware`, so the
  * CONTRACT.SIGNATURE_MISMATCH warning is emitted before any `intercept.onQuery` handler is invoked.
  *
- * If a future refactor moves marker verification into the orchestrator or after `runWithMiddleware`,
+ * If a future refactor moves signature verification into the orchestrator or after `runWithMiddleware`,
  * this test fails — surfacing the regression that cache middleware could intercept a query before
  * the runtime has checked for schema drift.
  */
@@ -71,7 +71,7 @@ function createStubAdapter(codecs: ReadonlyArray<Codec<string>>) {
       codecs() {
         return codecs;
       },
-      // Stub returns a marker whose `storageHash` does not match the contract's, simulating a database whose schema is out of date relative to the running runtime.
+      // Stub returns a signature whose `storageHash` does not match the contract's, simulating a database whose schema is out of date relative to the running runtime.
       readSignature: async () =>
         ({
           kind: 'present',
@@ -195,8 +195,8 @@ function createPlan(): SqlExecutionPlan {
   };
 }
 
-describe('marker verification runs before intercept.onQuery', () => {
-  it('logs CONTRACT.SIGNATURE_MISMATCH before invoking the interceptor when the marker is stale', async () => {
+describe('signature verification runs before intercept.onQuery', () => {
+  it('logs CONTRACT.SIGNATURE_MISMATCH before invoking the interceptor when the signature is stale', async () => {
     const callOrder: string[] = [];
 
     const log: RuntimeLog = {

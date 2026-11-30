@@ -32,17 +32,17 @@
  *
  *        - all three tables (`audit_event`, `feature_flag`, the app
  *          `User`-equivalent) exist in `public`;
- *        - the marker table has rows for `app`, `audit`, and
+ *        - the signature table has rows for `app`, `audit`, and
  *          `feature-flags`;
- *        - each marker row carries the expected `core_hash` and the
+ *        - each signature row carries the expected `core_hash` and the
  *          expected `applied_invariants`;
  *        - insert + select round-trip works against each table
  *          (proving the apply path actually ran the DDL, not just
- *          updated the marker).
+ *          updated the signature).
  *
  *   4. **Order-independent across `extensions` declaration order
  *      .** Re-running the apply path with the extensions
- *      declared in reverse order produces the same marker hashes —
+ *      declared in reverse order produces the same signature hashes —
  *      cross-space ordering is determined by space id, not by
  *      declaration order.
  *
@@ -262,7 +262,7 @@ describe('multi-extension-monorepo end-to-end (PGlite)', {
     expect(appIdx).toBeGreaterThan(featureFlagsIdx);
   });
 
-  it('mode=apply: three spaces apply atomically; markers + round-trips OK', async () => {
+  it('mode=apply: three spaces apply atomically; signatures + round-trips OK', async () => {
     project = await setupTestProject();
 
     client = createClient(database.connectionString, 'natural');
@@ -280,14 +280,14 @@ describe('multi-extension-monorepo end-to-end (PGlite)', {
     }
 
     await withClient(database.connectionString, async (pg) => {
-      const markers = await pg.query<{
+      const signatures = await pg.query<{
         space: string;
         core_hash: string;
         invariants: readonly string[];
       }>(
         "select space, core_hash, invariants from prisma.signatures where space <> '_prisma' order by space",
       );
-      const signatureBySpace = new Map(markers.rows.map((row) => [row.space, row]));
+      const signatureBySpace = new Map(signatures.rows.map((row) => [row.space, row]));
 
       expect([...signatureBySpace.keys()].sort()).toEqual(
         ['app', AUDIT_SPACE_ID, FEATURE_FLAGS_SPACE_ID].sort(),
@@ -353,7 +353,7 @@ describe('multi-extension-monorepo end-to-end (PGlite)', {
     });
   });
 
-  it('marker hashes are independent of `extensions` declaration order', async () => {
+  it('signature hashes are independent of `extensions` declaration order', async () => {
     project = await setupTestProject();
 
     client = createClient(database.connectionString, 'reverse');
@@ -371,11 +371,11 @@ describe('multi-extension-monorepo end-to-end (PGlite)', {
     }
 
     await withClient(database.connectionString, async (pg) => {
-      const markers = await pg.query<{
+      const signatures = await pg.query<{
         space: string;
         core_hash: string;
       }>("select space, core_hash from prisma.signatures where space <> '_prisma' order by space");
-      const signatureBySpace = new Map(markers.rows.map((row) => [row.space, row]));
+      const signatureBySpace = new Map(signatures.rows.map((row) => [row.space, row]));
 
       expect(signatureBySpace.get(AUDIT_SPACE_ID)?.core_hash).toBe(AUDIT_STORAGE_HASH);
       expect(signatureBySpace.get(FEATURE_FLAGS_SPACE_ID)?.core_hash).toBe(

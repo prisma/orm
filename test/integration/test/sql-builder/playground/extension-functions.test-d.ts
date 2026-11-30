@@ -154,7 +154,7 @@ test('rank and headline options are typed', () => {
   );
 
   db.public.users.select('id').select('snippet', (f, fns) =>
-    // @ts-expect-error startSel is the marker text, not a number
+    // @ts-expect-error startSel is the signature text, not a number
     fns.fullTextHeadline(f.name, fns.websearchToTsquery('alice'), { startSel: 1 }),
   );
 });

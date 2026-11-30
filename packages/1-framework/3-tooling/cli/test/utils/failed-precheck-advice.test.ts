@@ -14,7 +14,7 @@ function failedPrecheck(description: string, planStartsFromSignature: boolean) {
 }
 
 describe('the advice for a check that fails before an operation runs', () => {
-  it('on db migrate without a marker, says the name is taken and points to db sign', () => {
+  it('on db migrate without a signature, says the name is taken and points to db sign', () => {
     const error = migrateError(
       {
         ...runnerFailed,
@@ -25,11 +25,11 @@ describe('the advice for a check that fails before an operation runs', () => {
 
     expect({ why: error.why, fix: error.fix }).toEqual({
       why: 'Before operation index.Item.Item_state_idx runs, it checks: ensure index "Item_state_idx" does not exist. That check failed on this database.',
-      fix: 'The database has no migration marker, so `{bin} db migrate` applies every migration from the first, and the database may already be ahead of this one. If its schema already matches the contract, adopt it instead.',
+      fix: 'The database has no contract signature, so `{bin} db migrate` applies every migration from the first, and the database may already be ahead of this one. If its schema already matches the contract, adopt it instead.',
     });
   });
 
-  it('on db migrate without a marker, offers db sign as a command that is the whole way out, named once', () => {
+  it('on db migrate without a signature, offers db sign as a command that is the whole way out, named once', () => {
     const error = migrateError(
       {
         ...runnerFailed,
@@ -42,13 +42,13 @@ describe('the advice for a check that fails before an operation runs', () => {
       {
         kind: 'run-command',
         label:
-          'The database has no migration marker, so `{bin} db migrate` applies every migration from the first, and the database may already be ahead of this one. If its schema already matches the contract, adopt it instead',
+          'The database has no contract signature, so `{bin} db migrate` applies every migration from the first, and the database may already be ahead of this one. If its schema already matches the contract, adopt it instead',
         command: '{bin} db sign',
       },
     ]);
   });
 
-  it('on db migrate without a marker whose change policy refuses db sign, offers no db sign and says whom to tell', () => {
+  it('on db migrate without a signature whose change policy refuses db sign, offers no db sign and says whom to tell', () => {
     const error = migrateError(
       {
         ...runnerFailed,
@@ -62,12 +62,12 @@ describe('the advice for a check that fails before an operation runs', () => {
       {
         kind: 'user-choice',
         label:
-          "The database has no migration marker, so `{bin} db migrate` applies every migration from the first, and the database may already be ahead of this one. This database's change policy permits only migrations, so `db sign` cannot adopt it: if it is not empty, report it to whoever owns the database",
+          "The database has no contract signature, so `{bin} db migrate` applies every migration from the first, and the database may already be ahead of this one. This database's change policy permits only migrations, so `db sign` cannot adopt it: if it is not empty, report it to whoever owns the database",
       },
     ]);
   });
 
-  it('on db migrate with a marker, says the database drifted from its migration history and points to db verify', () => {
+  it('on db migrate with a signature, says the database drifted from its migration history and points to db verify', () => {
     const error = migrateError(
       {
         ...runnerFailed,

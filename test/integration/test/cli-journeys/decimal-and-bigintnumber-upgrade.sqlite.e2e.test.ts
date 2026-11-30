@@ -162,7 +162,7 @@ withTempDir(({ createTempDir }) => {
         expect(applied.exitCode, `U1.07: migrate: ${applied.stderr}`).toBe(0);
         expect(
           query(ctx.dbPath, `SELECT core_hash FROM "_prisma_marker" WHERE space = 'app'`),
-          'U1.07: the marker',
+          'U1.07: the signature',
         ).toEqual([{ core_hash: readEmittedContractStorageHash(ctx) }]);
         const verifyAfter = await runDbVerify(ctx);
         expect(

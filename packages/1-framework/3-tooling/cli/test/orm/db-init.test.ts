@@ -252,7 +252,7 @@ describe('db init', () => {
             { label: 'drop relation legacy', status: 'warn' },
             {
               label: [
-                { text: 'marker ', tone: 'muted' },
+                { text: 'signature ', tone: 'muted' },
                 { text: SIGNATURE_HASH, tone: 'identifier' },
               ],
             },
@@ -276,7 +276,7 @@ describe('db init', () => {
 
     expect(rendered).toContain('App space');
     expect(rendered).toMatch(/├─ create relation user/);
-    expect(rendered).toMatch(new RegExp(`└─ .*marker ${SIGNATURE_HASH}`));
+    expect(rendered).toMatch(new RegExp(`└─ .*signature ${SIGNATURE_HASH}`));
     expect(run.stdout).toBe('');
   });
 

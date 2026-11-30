@@ -43,7 +43,7 @@ const destination = {
   profileHash: contract.profileHash,
 };
 
-/** A family whose application marker is already at the contract, recording the writes the runner asks of it. */
+/** A family whose application signature is already at the contract, recording the writes the runner asks of it. */
 function familyAtDestination() {
   const writes: string[] = [];
   const family = {

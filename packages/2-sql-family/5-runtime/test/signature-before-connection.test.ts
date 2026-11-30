@@ -23,7 +23,7 @@ import {
   type StubAdapter,
 } from './utils';
 
-const contract = createTestContract({ storageHash: 'marker-before-connection' });
+const contract = createTestContract({ storageHash: 'signature-before-connection' });
 
 class RawConnectionRuntime extends SqlRuntimeBase {
   rawConnection(): Promise<SqlConnection> {
@@ -39,7 +39,7 @@ function setup(options: { readSignature?: ReadSignature; verifyMarker?: false } 
   const readSignature = vi.fn<ReadSignature>(
     options.readSignature ??
       (async () => {
-        calls.push('marker');
+        calls.push('signature');
         return { kind: 'absent' };
       }),
   );
@@ -115,8 +115,8 @@ function afterPendingWork(): Promise<void> {
   return new Promise((settle) => setTimeout(settle, 5));
 }
 
-describe('the contract marker check before a connection is taken', () => {
-  it('reads the marker through the driver before connection() acquires one', async () => {
+describe('the contract signature check before a connection is taken', () => {
+  it('reads the signature through the driver before connection() acquires one', async () => {
     const { runtime, driver, readSignature, calls } = setup();
 
     const connection = await runtime.connection();
@@ -124,29 +124,29 @@ describe('the contract marker check before a connection is taken', () => {
     await connection.release();
 
     expect(readSignature.mock.calls).toEqual([[driver]]);
-    expect(calls).toEqual(['marker', 'acquire', 'connection.execute']);
+    expect(calls).toEqual(['signature', 'acquire', 'connection.execute']);
   });
 
-  it('reads the marker through the driver before a transaction acquires its connection', async () => {
+  it('reads the signature through the driver before a transaction acquires its connection', async () => {
     const { runtime, driver, readSignature, calls } = setup();
 
     await withTransaction(runtime, (tx) => tx.execute(affectedCountPlan()));
 
     expect(readSignature.mock.calls).toEqual([[driver]]);
-    expect(calls).toEqual(['marker', 'acquire', 'transaction.execute']);
+    expect(calls).toEqual(['signature', 'acquire', 'transaction.execute']);
   });
 
-  it("reads the marker through the driver before a subclass's raw connection is acquired", async () => {
+  it("reads the signature through the driver before a subclass's raw connection is acquired", async () => {
     const { runtime, driver, readSignature, calls } = setup();
 
     const raw = await runtime.rawConnection();
     await raw.execute({ sql: 'select 1' });
 
     expect(readSignature.mock.calls).toEqual([[driver]]);
-    expect(calls).toEqual(['marker', 'acquire', 'connection.execute']);
+    expect(calls).toEqual(['signature', 'acquire', 'connection.execute']);
   });
 
-  it('acquires no connection while the marker read is still running', async () => {
+  it('acquires no connection while the signature read is still running', async () => {
     const signatureRead = deferred<SignatureReadResult>();
     const { runtime, acquireConnection } = setup({ readSignature: () => signatureRead.promise });
 
@@ -159,7 +159,7 @@ describe('the contract marker check before a connection is taken', () => {
     expect(acquireConnection).toHaveBeenCalledOnce();
   });
 
-  it('shares one marker read among concurrent first calls of every kind', async () => {
+  it('shares one signature read among concurrent first calls of every kind', async () => {
     const signatureRead = deferred<SignatureReadResult>();
     const { runtime, readSignature, acquireConnection } = setup({
       readSignature: () => signatureRead.promise,
@@ -191,8 +191,8 @@ describe('the contract marker check before a connection is taken', () => {
     expect(readSignature).not.toHaveBeenCalled();
   });
 
-  describe('when the marker read fails', () => {
-    const failure = new Error('simulated marker read failure');
+  describe('when the signature read fails', () => {
+    const failure = new Error('simulated signature read failure');
     const acquiringCalls = [
       [
         'connection()',
@@ -211,7 +211,7 @@ describe('the contract marker check before a connection is taken', () => {
     ] as const;
 
     it.each(acquiringCalls)(
-      'warns, lets %s take its connection, and does not read the marker again',
+      'warns, lets %s take its connection, and does not read the signature again',
       async (_, open) => {
         const readSignature = vi
           .fn<ReadSignature>()
@@ -229,10 +229,10 @@ describe('the contract marker check before a connection is taken', () => {
             {
               code: 'CONTRACT.SIGNATURE_READ_FAILED',
               scope: 'signature-verification',
-              expected: { storageHash: 'marker-before-connection', profileHash: 'testprofile' },
+              expected: { storageHash: 'signature-before-connection', profileHash: 'testprofile' },
               actual: null,
-              message: 'Contract marker could not be read from database',
-              error: { message: 'simulated marker read failure' },
+              message: 'Contract signature could not be read from database',
+              error: { message: 'simulated signature read failure' },
             },
           ],
         ]);
@@ -273,9 +273,12 @@ describe('the contract marker check before a connection is taken', () => {
               {
                 code: 'CONTRACT.SIGNATURE_MISSING',
                 scope: 'signature-verification',
-                expected: { storageHash: 'marker-before-connection', profileHash: 'testprofile' },
+                expected: {
+                  storageHash: 'signature-before-connection',
+                  profileHash: 'testprofile',
+                },
                 actual: null,
-                message: 'Contract marker not found in database',
+                message: 'Contract signature not found in database',
               },
             ],
           ]);

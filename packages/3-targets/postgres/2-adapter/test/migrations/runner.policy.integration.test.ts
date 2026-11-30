@@ -104,7 +104,7 @@ describe('PostgresMigrationRunner - Policy Violations', { concurrent: false }, (
         expect(result.failure.why).toMatch(/additive/i);
       }
 
-      // Verify no marker/ledger writes
+      // Verify no signature/ledger writes
       await expectNoSignatureOrLedgerWrites(driver!);
     });
 
@@ -180,7 +180,7 @@ describe('PostgresMigrationRunner - Policy Violations', { concurrent: false }, (
         });
       }
 
-      // Policy gate runs before any DB write, so neither marker nor
+      // Policy gate runs before any DB write, so neither signature nor
       // ledger should have been touched.
       await expectNoSignatureOrLedgerWrites(driver!);
     });

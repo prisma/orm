@@ -83,7 +83,7 @@ function signatureInsertParams(
   ];
 }
 
-/** Inserts the marker row of `space`; fails when the space already has one. */
+/** Inserts the signature row of `space`; fails when the space already has one. */
 export async function insertSignatureRow(
   driver: Driver,
   space: string,
@@ -92,7 +92,7 @@ export async function insertSignatureRow(
   await driver.query(SIGNATURE_INSERT, signatureInsertParams(space, destination));
 }
 
-/** Writes the marker row of `space`, replacing the row the space already has. Its `meta` is kept, with `policies` set when the destination records them. The update binds its values again instead of naming a row alias, which MariaDB does not accept, or `VALUES()`, which MySQL deprecates. */
+/** Writes the signature row of `space`, replacing the row the space already has. Its `meta` is kept, with `policies` set when the destination records them. The update binds its values again instead of naming a row alias, which MariaDB does not accept, or `VALUES()`, which MySQL deprecates. */
 export async function upsertSignatureRow(
   driver: Driver,
   space: string,
@@ -131,7 +131,7 @@ function invariantsOf(text: unknown): readonly string[] {
 }
 
 /**
- * Sets the database's policies in the application space's marker, keeping the rest of its `meta` and leaving its signature as it is. The row is read and locked with `FOR UPDATE` first, inside the transaction the caller holds.
+ * Sets the database's policies in the application space's signature, keeping the rest of its `meta` and leaving its signature as it is. The row is read and locked with `FOR UPDATE` first, inside the transaction the caller holds.
  */
 export async function recordPoliciesInAppSignature(
   driver: Driver,
@@ -144,7 +144,7 @@ export async function recordPoliciesInAppSignature(
   const [row] = rows;
   if (row === undefined) {
     throw new InvariantError(
-      "The database's policies are recorded in the application space's marker, and this database has none to record them in.",
+      "The database's policies are recorded in the application space's contract signature, and this database has none to record them in.",
     );
   }
   const meta = {
@@ -158,7 +158,7 @@ export async function recordPoliciesInAppSignature(
 }
 
 /**
- * Advances the marker row of `space` from `expectedFrom` to `destination`, and says whether it did. MySQL has no `RETURNING`, so the row is read and locked with `FOR UPDATE` first, inside the transaction the caller holds, and written only when it still holds `expectedFrom`. Supplied invariants are merged with the stored ones; supplied policies replace `meta.policies`.
+ * Advances the signature row of `space` from `expectedFrom` to `destination`, and says whether it did. MySQL has no `RETURNING`, so the row is read and locked with `FOR UPDATE` first, inside the transaction the caller holds, and written only when it still holds `expectedFrom`. Supplied invariants are merged with the stored ones; supplied policies replace `meta.policies`.
  */
 export async function compareAndSwapSignatureRow(
   driver: Driver,

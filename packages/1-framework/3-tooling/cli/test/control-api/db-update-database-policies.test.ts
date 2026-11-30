@@ -56,7 +56,7 @@ function createMockFamilyInstance(overrides?: {
 }) {
   return {
     familyId: 'sql',
-    signatureLocation: 'prisma_contract.marker',
+    signatureLocation: 'prisma.signatures',
     readAllSignatures: overrides?.readAllSignatures ?? (async () => new Map()),
     readDatabaseConfig: async () =>
       overrides?.config ??
@@ -139,7 +139,7 @@ const MIGRATE_ONLY = { policies: { change: ['migrate'] } };
 
 function update(args: {
   readonly mode: 'plan' | 'apply';
-  readonly markers: ReadonlyMap<string, ContractSignatureRecord>;
+  readonly signatures: ReadonlyMap<string, ContractSignatureRecord>;
   readonly config?: DatabaseConfigRecord;
   readonly ref?: NamedRef;
   readonly permitPolicyChange?: boolean;
@@ -150,7 +150,7 @@ function update(args: {
     driver: createMockDriver(),
     adapter: STUB_ADAPTER,
     familyInstance: createMockFamilyInstance({
-      readAllSignatures: async () => args.markers,
+      readAllSignatures: async () => args.signatures,
       ...(args.config === undefined ? {} : { config: args.config }),
     }),
     contract: dummyContract,
@@ -179,7 +179,7 @@ describe('executeDbUpdate, database policies', () => {
       const execute = vi.fn();
       const result = await update({
         mode,
-        markers: new Map([['app', signatureRecord(MIGRATE_ONLY)]]),
+        signatures: new Map([['app', signatureRecord(MIGRATE_ONLY)]]),
         executeSpy: execute,
       });
 
@@ -197,8 +197,8 @@ describe('executeDbUpdate, database policies', () => {
     },
   );
 
-  it('advises no db sign for a database with no marker whose change policy permits only migrations', async () => {
-    const result = await update({ mode: 'plan', markers: new Map(), config: MIGRATE_ONLY });
+  it('advises no db sign for a database with no signature whose change policy permits only migrations', async () => {
+    const result = await update({ mode: 'plan', signatures: new Map(), config: MIGRATE_ONLY });
 
     const envelope = result.ok ? undefined : result.failure.toEnvelope();
     expect(envelope).toMatchObject({
@@ -221,7 +221,7 @@ describe('executeDbUpdate, database policies', () => {
   it('offers db sign when the database permits it and only the ref it is given declares migrations only', async () => {
     const result = await update({
       mode: 'plan',
-      markers: new Map(),
+      signatures: new Map(),
       ref: { name: 'production', hash: 'dummy', invariants: [], policies: { change: ['migrate'] } },
       permitPolicyChange: true,
     });
@@ -232,10 +232,10 @@ describe('executeDbUpdate, database policies', () => {
     expect(envelope?.fix).not.toContain('cannot adopt it');
   });
 
-  it("refuses by the change policy the database's config records, whatever the markers record", async () => {
+  it("refuses by the change policy the database's config records, whatever the signatures record", async () => {
     const result = await update({
       mode: 'plan',
-      markers: new Map([['app', signatureRecord({})]]),
+      signatures: new Map([['app', signatureRecord({})]]),
       config: MIGRATE_ONLY,
     });
 
@@ -248,7 +248,7 @@ describe('executeDbUpdate, database policies', () => {
   it('ends the plan it advises at the ref db update was given', async () => {
     const result = await update({
       mode: 'plan',
-      markers: new Map([['app', signatureRecord(MIGRATE_ONLY, EMPTY_CONTRACT_HASH)]]),
+      signatures: new Map([['app', signatureRecord(MIGRATE_ONLY, EMPTY_CONTRACT_HASH)]]),
       ref: { name: 'dev', hash: 'dummy', invariants: [] },
     });
 
@@ -260,7 +260,7 @@ describe('executeDbUpdate, database policies', () => {
   it('refuses a ref whose policies differ without consent', async () => {
     const result = await update({
       mode: 'plan',
-      markers: new Map(),
+      signatures: new Map(),
       ref: { name: 'dev', hash: 'dummy', invariants: [], policies: { change: ['reconcile'] } },
     });
 
@@ -284,7 +284,7 @@ describe('executeDbUpdate, database policies', () => {
     );
     const result = await update({
       mode: 'apply',
-      markers: new Map(),
+      signatures: new Map(),
       ref: {
         name: 'dev',
         hash: 'dummy',
@@ -330,7 +330,7 @@ describe('executeDbUpdate, database policies', () => {
     );
     const result = await update({
       mode: 'apply',
-      markers: new Map(),
+      signatures: new Map(),
       ref: { name: 'dev', hash: 'dummy', invariants: [], policies: { change: ['reconcile'] } },
       permitPolicyChange: true,
       executeSpy: execute,
@@ -347,7 +347,7 @@ describe('executeDbUpdate, database policies', () => {
         perSpaceResults: [{ space: 'app', value: { operationsPlanned: 1, operationsExecuted: 1 } }],
       }),
     );
-    const result = await update({ mode: 'apply', markers: new Map(), executeSpy: execute });
+    const result = await update({ mode: 'apply', signatures: new Map(), executeSpy: execute });
 
     expect(execute.mock.calls[0]?.[0].perSpaceOptions[0]).not.toHaveProperty('databasePolicies');
     expect(result.ok ? result.value : result.failure).not.toHaveProperty('databasePoliciesUpdated');
@@ -393,7 +393,7 @@ describe('executeDbUpdate, database policies', () => {
     const execute = vi.fn();
     const result = await update({
       mode: 'apply',
-      markers: new Map(),
+      signatures: new Map(),
       permitPolicyChange: true,
       executeSpy: execute,
     });
@@ -419,7 +419,7 @@ describe('executeDbUpdate, database policies', () => {
     );
     const result = await update({
       mode: 'apply',
-      markers: new Map(),
+      signatures: new Map(),
       ref: { name: 'dev', hash: 'dummy', invariants: [] },
       permitPolicyChange: true,
       executeSpy: execute,

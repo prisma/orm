@@ -52,7 +52,7 @@ function createMemoryDriver() {
   };
 }
 
-describe('SqliteControlAdapter marker/ledger write lowering', () => {
+describe('SqliteControlAdapter signature/ledger write lowering', () => {
   const adapter = createTestSqliteControlAdapter(createSqliteBuiltinCodecLookup());
 
   it('insertSignature lowers to a plain insert with DB-side updated_at', async () => {
@@ -162,7 +162,7 @@ describe('SqliteControlAdapter marker/ledger write lowering', () => {
   });
 });
 
-describe('SqliteControlAdapter marker/ledger writes (end-to-end)', () => {
+describe('SqliteControlAdapter signature/ledger writes (end-to-end)', () => {
   const adapter: SqlControlAdapter<'sqlite'> = createTestSqliteControlAdapter(
     createSqliteBuiltinCodecLookup(),
   );
@@ -180,7 +180,7 @@ describe('SqliteControlAdapter marker/ledger writes (end-to-end)', () => {
     }
   }
 
-  it('initSignature stamps a readable marker row, idempotently', async () => {
+  it('initSignature stamps a readable signature row, idempotently', async () => {
     await withDb(async (driver) => {
       await adapter.initSignature(driver, 'app', {
         storageHash: 'core',
@@ -188,11 +188,11 @@ describe('SqliteControlAdapter marker/ledger writes (end-to-end)', () => {
         invariants: ['inv-a', 'inv-b'],
       });
 
-      let marker = await adapter.readSignature(driver, 'app');
-      expect(marker!.storageHash).toBe('core');
-      expect(marker!.invariants).toEqual(['inv-a', 'inv-b']);
-      expect(marker!.contractJson).toBeNull();
-      expect(marker!.meta).toEqual({});
+      let signature = await adapter.readSignature(driver, 'app');
+      expect(signature!.storageHash).toBe('core');
+      expect(signature!.invariants).toEqual(['inv-a', 'inv-b']);
+      expect(signature!.contractJson).toBeNull();
+      expect(signature!.meta).toEqual({});
 
       await adapter.initSignature(driver, 'app', {
         storageHash: 'core2',
@@ -201,9 +201,9 @@ describe('SqliteControlAdapter marker/ledger writes (end-to-end)', () => {
       });
       const all = await adapter.readAllSignatures(driver);
       expect(all.size).toBe(1);
-      marker = await adapter.readSignature(driver, 'app');
-      expect(marker!.storageHash).toBe('core2');
-      expect(marker!.invariants).toEqual(['inv-x']);
+      signature = await adapter.readSignature(driver, 'app');
+      expect(signature!.storageHash).toBe('core2');
+      expect(signature!.invariants).toEqual(['inv-x']);
     });
   });
 
@@ -225,8 +225,8 @@ describe('SqliteControlAdapter marker/ledger writes (end-to-end)', () => {
         invariants: ['inv-a'],
       });
 
-      const marker = await adapter.readSignature(driver, 'app');
-      expect({ storageHash: marker!.storageHash, meta: marker!.meta }).toEqual({
+      const signature = await adapter.readSignature(driver, 'app');
+      expect({ storageHash: signature!.storageHash, meta: signature!.meta }).toEqual({
         storageHash: 'core3',
         meta: { policies: MIGRATE_ONLY },
       });
@@ -273,9 +273,9 @@ describe('SqliteControlAdapter marker/ledger writes (end-to-end)', () => {
         invariants: ['inv-1'],
       });
       expect(matched).toBe(true);
-      const marker = await adapter.readSignature(driver, 'app');
-      expect(marker!.storageHash).toBe('next');
-      expect(marker!.invariants).toEqual(['inv-1']);
+      const signature = await adapter.readSignature(driver, 'app');
+      expect(signature!.storageHash).toBe('next');
+      expect(signature!.invariants).toEqual(['inv-1']);
     });
   });
 
@@ -296,8 +296,8 @@ describe('SqliteControlAdapter marker/ledger writes (end-to-end)', () => {
 
       // Union of the seeded {a,b} and the incoming {a,c}, deduped + sorted.
       // An overwrite would leave only the incoming ['inv-a','inv-c'].
-      const marker = await adapter.readSignature(driver, 'app');
-      expect(marker!.invariants).toEqual(['inv-a', 'inv-b', 'inv-c']);
+      const signature = await adapter.readSignature(driver, 'app');
+      expect(signature!.invariants).toEqual(['inv-a', 'inv-b', 'inv-c']);
     });
   });
 

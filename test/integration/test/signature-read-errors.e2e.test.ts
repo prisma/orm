@@ -11,11 +11,11 @@ import {
 } from './utils/journey-test-helpers';
 
 withTempDir(({ createTempDir }) => {
-  describe('marker read typed errors (PostgreSQL)', () => {
+  describe('signature read typed errors (PostgreSQL)', () => {
     const db = useDevDatabase();
 
     it(
-      'returns CONTRACT.SIGNATURE_ROW_CORRUPT when marker row has invalid invariants',
+      'returns CONTRACT.SIGNATURE_ROW_CORRUPT when signature row has invalid invariants',
       async () => {
         const ctx = setupJourney({
           connectionString: db.connectionString,
@@ -32,7 +32,7 @@ withTempDir(({ createTempDir }) => {
           await client.query(`UPDATE prisma.signatures SET invariants = NULL WHERE space = 'app'`);
         });
 
-        // A corrupt marker row stops the verification from running at all, so
+        // A corrupt signature row stops the verification from running at all, so
         // it errors at exit 2 rather than reporting a finding at exit 4.
         const verifyFail = await runDbVerify(ctx, ['--json', '--no-color']);
         expect(verifyFail.exitCode).toBe(2);
@@ -44,8 +44,8 @@ withTempDir(({ createTempDir }) => {
           ok: false,
           error: {
             code: 'CONTRACT.SIGNATURE_ROW_CORRUPT',
-            summary: 'Marker row is corrupt or incompatible',
-            why: expect.stringContaining('Invalid contract marker row'),
+            summary: 'Signature row is corrupt or incompatible',
+            why: expect.stringContaining('Invalid contract signature row'),
           },
         });
         expect(JSON.stringify(envelope)).toContain('prisma-test db sign --db <url>');

@@ -1,10 +1,10 @@
 import { EMPTY_CONTRACT_HASH } from '../constants';
 
 /**
- * Structural shape the aggregate planner / verifier accept for marker
+ * Structural shape the aggregate planner / verifier accept for signature
  * rows. Mirrors `family.readAllSignatures(...)` outputs across SQL and
  * Mongo families: a `(storageHash, invariants)` pair plus an optional
- * `profileHash` the verifier uses to align the marker with the
+ * `profileHash` the verifier uses to align the signature with the
  * destination contract's profile envelope.
  *
  * Typed structurally so `migration-tools` stays framework-neutral; SQL
@@ -17,7 +17,7 @@ export interface ContractSignatureRecordLike {
   readonly profileHash?: string;
 }
 
-/** The contract hash a database is at: its marker's storage hash, or the empty contract when it has no marker. */
+/** The contract hash a database is at: its signature's storage hash, or the empty contract when it has no signature. */
 export function contractHashAtSignature(
   signature: Pick<ContractSignatureRecordLike, 'storageHash'> | null | undefined,
 ): string {

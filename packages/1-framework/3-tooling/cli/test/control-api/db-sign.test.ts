@@ -3,8 +3,8 @@ import type {
   ControlDriverInstance,
   ControlFamilyInstance,
   DatabaseConfigRecord,
-  SpaceSignature,
   SpaceSigned,
+  SpaceSignOutcome,
   SpaceToSign,
 } from '@internal/framework-components/control';
 import { DEFAULT_DATABASE_POLICIES } from '@internal/framework-components/control';
@@ -54,7 +54,7 @@ const aggregate = createContractSpaceAggregate({
   checkIntegrity: () => [],
 });
 
-function marker(
+function signatureAt(
   storageHash: string,
   invariants: readonly string[] = [],
   meta: Record<string, unknown> = {},
@@ -72,9 +72,11 @@ function marker(
 }
 
 function familySigning(
-  signatures: (spaces: readonly SpaceToSign[]) => SpaceSignature[],
+  outcomes: (spaces: readonly SpaceToSign[]) => SpaceSignOutcome[],
   verifies: (contract: unknown) => boolean = () => true,
-  markers: ReadonlyMap<string, ContractSignatureRecord> = new Map([['app', marker('old-app')]]),
+  signatures: ReadonlyMap<string, ContractSignatureRecord> = new Map([
+    ['app', signatureAt('old-app')],
+  ]),
   config?: DatabaseConfigRecord,
 ) {
   const calls: string[] = [];
@@ -86,11 +88,11 @@ function familySigning(
   >({
     readAllSignatures: async () => {
       calls.push('readAllSignatures');
-      return markers;
+      return signatures;
     },
     readDatabaseConfig: async () => {
       calls.push('readDatabaseConfig');
-      return config ?? configOfAppSignature(markers);
+      return config ?? configOfAppSignature(signatures);
     },
     introspect: async () => {
       calls.push('introspect');
@@ -104,7 +106,7 @@ function familySigning(
       schema: { issues: [] },
       timings: { total: 0 },
     }),
-    signatureLocation: 'prisma_contract.marker',
+    signatureLocation: 'prisma.signatures',
     signSpaces: async ({
       spaces,
       expectedDatabasePolicies,
@@ -115,7 +117,7 @@ function familySigning(
       calls.push('signSpaces');
       signed.push([...spaces]);
       checkedPolicies.push(expectedDatabasePolicies);
-      return signatures(spaces);
+      return outcomes(spaces);
     },
   });
   return { familyInstance, calls, signed, checkedPolicies };
@@ -134,7 +136,7 @@ function signedEverySpace(spaces: readonly SpaceToSign[]): SpaceSigned[] {
 }
 
 describe('signContractSpaces', () => {
-  it('reads every marker before it introspects, and signs each space against the marker it read', async () => {
+  it('reads every signature before it introspects, and signs each space against the signature it read', async () => {
     const family = familySigning(signedEverySpace);
 
     await signContractSpaces({
@@ -202,7 +204,7 @@ describe('signContractSpaces', () => {
     });
   });
 
-  it('reports a space whose marker changed while it ran, beside the spaces it signed', async () => {
+  it('reports a space whose signature changed while it ran, beside the spaces it signed', async () => {
     const family = familySigning((spaces) =>
       signedEverySpace(spaces).map((signature) =>
         signature.space === 'app'
@@ -274,7 +276,7 @@ describe('signContractSpaces', () => {
     const family = familySigning(
       signedEverySpace,
       () => true,
-      new Map([['app', marker('old-app', [], { policies: { change: ['migrate'] } })]]),
+      new Map([['app', signatureAt('old-app', [], { policies: { change: ['migrate'] } })]]),
     );
 
     const result = await signContractSpaces({
@@ -305,13 +307,13 @@ describe('signContractSpaces', () => {
 
   describe('when forced', () => {
     const migrateOnly = { ...DEFAULT_DATABASE_POLICIES, change: ['migrate'] };
-    const markers = new Map([
-      ['app', marker('old-app', [], { policies: { change: ['migrate'] } })],
-      ['pgvector', marker('old-ext')],
+    const signatures = new Map([
+      ['app', signatureAt('old-app', [], { policies: { change: ['migrate'] } })],
+      ['pgvector', signatureAt('old-ext')],
     ]);
 
     it('signs every space of a database whose change policy permits only migrations, and keeps the policies it read', async () => {
-      const family = familySigning(signedEverySpace, () => true, markers);
+      const family = familySigning(signedEverySpace, () => true, signatures);
 
       const result = await signContractSpaces({
         driver,
@@ -337,7 +339,7 @@ describe('signContractSpaces', () => {
     });
 
     it('returns the change policy in force, so advice names only what it permits', async () => {
-      const family = familySigning(signedEverySpace, () => false, markers);
+      const family = familySigning(signedEverySpace, () => false, signatures);
 
       const result = await signContractSpaces({
         driver,
@@ -355,7 +357,7 @@ describe('signContractSpaces', () => {
       const family = familySigning(
         signedEverySpace,
         (contract) => contract !== extContract,
-        markers,
+        signatures,
       );
 
       const result = await signContractSpaces({
@@ -380,7 +382,7 @@ describe('signContractSpaces', () => {
     });
   });
 
-  it('refuses a database with no application marker whose config records a change policy without reconcile', async () => {
+  it('refuses a database with no application signature whose config records a change policy without reconcile', async () => {
     const family = familySigning(signedEverySpace, () => true, new Map(), {
       policies: { change: ['migrate'] },
     });
@@ -414,7 +416,7 @@ describe('signContractSpaces', () => {
     ]);
   });
 
-  it('signs a database with no marker, whatever policies a later run declares', async () => {
+  it('signs a database with no signature, whatever policies a later run declares', async () => {
     const family = familySigning(signedEverySpace, () => true, new Map());
 
     const result = await signContractSpaces({
@@ -447,11 +449,11 @@ describe('signContractSpaces with invariants the head ref requires', () => {
     });
   }
 
-  it('refuses a space whose marker lacks a required invariant, and writes no marker for it', async () => {
+  it('refuses a space whose signature lacks a required invariant, and writes no signature for it', async () => {
     const family = familySigning(
       signedEverySpace,
       () => true,
-      new Map([['pgvector', marker('old-ext')]]),
+      new Map([['pgvector', signatureAt('old-ext')]]),
     );
 
     const result = await signContractSpaces({
@@ -474,7 +476,7 @@ describe('signContractSpaces with invariants the head ref requires', () => {
     });
   });
 
-  it('refuses a space with no marker whose head ref requires an invariant', async () => {
+  it('refuses a space with no signature whose head ref requires an invariant', async () => {
     const family = familySigning(signedEverySpace, () => true, new Map());
 
     const result = await signContractSpaces({
@@ -493,11 +495,11 @@ describe('signContractSpaces with invariants the head ref requires', () => {
     });
   });
 
-  it('signs a space whose marker already records every required invariant', async () => {
+  it('signs a space whose signature already records every required invariant', async () => {
     const family = familySigning(
       signedEverySpace,
       () => true,
-      new Map([['pgvector', marker('old-ext', [INSTALL_VECTOR, 'pgvector:other'])]]),
+      new Map([['pgvector', signatureAt('old-ext', [INSTALL_VECTOR, 'pgvector:other'])]]),
     );
 
     const result = await signContractSpaces({

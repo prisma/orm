@@ -11,7 +11,7 @@ function instanceWithSignatureAtContract() {
   const adapter = {
     familyId: 'sql',
     targetId: 'postgres',
-    signatureLocation: 'stub_marker',
+    signatureLocation: 'stub_signatures',
     async readSignature() {
       return {
         storageHash: FIXTURE_HASH,
@@ -33,7 +33,7 @@ function instanceWithSignatureAtContract() {
 
 const driver = blindCast<SqlControlDriverInstance<string>, 'the stub adapter never uses it'>({});
 
-describe('verify against a database whose marker holds the contract’s hashes', () => {
+describe('verify against a database whose signature holds the contract’s hashes', () => {
   it('reports a target mismatch when the contract is for another target', async () => {
     const result = await instanceWithSignatureAtContract().verify({
       driver,

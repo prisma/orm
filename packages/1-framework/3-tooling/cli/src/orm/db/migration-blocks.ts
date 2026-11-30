@@ -40,7 +40,7 @@ function spaceLabel(space: PerSpaceExecutionEntry): string {
 
 /**
  * One root per contract space, in the schedule order the runner used. A
- * space's post-apply marker is the last child of its own space, so the engine
+ * space's post-apply signature is the last child of its own space, so the engine
  * draws it under the operations it signs.
  */
 function spaceNodes(
@@ -57,7 +57,7 @@ function spaceNodes(
         ? [
             {
               label: [
-                { text: 'marker ', tone: 'muted' as const },
+                { text: 'signature ', tone: 'muted' as const },
                 { text: space.signature.storageHash, tone: 'identifier' as const },
               ],
             },
@@ -320,25 +320,28 @@ function planBlocks(
 }
 
 /**
- * The app-space marker, for a result that carried no per-space breakdown. The
- * label names what the marker covers rather than calling it "the" signature.
+ * The app-space signature, for a result that carried no per-space breakdown. The
+ * label names what the signature covers rather than calling it "the" signature.
  */
 function fallbackSignatureBlocks(result: MigrationCommandResult): readonly Block[] {
-  const marker = result.signature;
-  if (marker === undefined || (result.perSpace !== undefined && result.perSpace.length > 0)) {
+  const signature = result.signature;
+  if (signature === undefined || (result.perSpace !== undefined && result.perSpace.length > 0)) {
     return [];
   }
   return [
     {
       kind: 'fields',
       rows: [
-        { label: 'App-space marker', value: [{ text: marker.storageHash, tone: 'identifier' }] },
-        ...(marker.profileHash === undefined
+        {
+          label: 'App-space contract signature',
+          value: [{ text: signature.storageHash, tone: 'identifier' }],
+        },
+        ...(signature.profileHash === undefined
           ? []
           : [
               {
                 label: 'Profile hash',
-                value: [{ text: marker.profileHash, tone: 'identifier' as const }],
+                value: [{ text: signature.profileHash, tone: 'identifier' as const }],
               },
             ]),
       ],

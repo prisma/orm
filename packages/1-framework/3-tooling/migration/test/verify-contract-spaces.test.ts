@@ -43,7 +43,7 @@ describe('listContractSpaceDirectories', () => {
 
   it('excludes a space-id-shaped directory when it contains migration.json', async () => {
     // The directory name happens to look like a space id, but the
-    // presence of `migration.json` is the structural marker — users may
+    // presence of `migration.json` is the structural signature — users may
     // freely name their migration directories.
     await makeMigrationDir('cipherstash');
 
@@ -122,9 +122,9 @@ describe('verifyContractSpaces', () => {
     invariants: [...head.invariants],
   });
 
-  it("returns ok for today's single-app project (no extensions, no extra dirs, no extra markers)", () => {
+  it("returns ok for today's single-app project (no extensions, no extra dirs, no extra signatures)", () => {
     const result = verifyContractSpaces({
-      signatureLocation: 'prisma_contract.marker',
+      signatureLocation: 'prisma.signatures',
       loadedSpaces: new Set(['app']),
       spaceDirsOnDisk: [],
       headRefsBySpace: new Map(),
@@ -133,9 +133,9 @@ describe('verifyContractSpaces', () => {
     expect(result.ok).toBe(true);
   });
 
-  it('returns ok when loadedSpaces match contract-space dirs and marker rows exactly', () => {
+  it('returns ok when loadedSpaces match contract-space dirs and signature rows exactly', () => {
     const result = verifyContractSpaces({
-      signatureLocation: 'prisma_contract.marker',
+      signatureLocation: 'prisma.signatures',
       loadedSpaces: new Set(['app', 'cipherstash']),
       spaceDirsOnDisk: ['cipherstash'],
       headRefsBySpace: new Map([['cipherstash', cipherstashHead]]),
@@ -146,7 +146,7 @@ describe('verifyContractSpaces', () => {
 
   it('rejects when extensions declares a space without a contract-space dir on disk (declaredButUnmigrated)', () => {
     const result = verifyContractSpaces({
-      signatureLocation: 'prisma_contract.marker',
+      signatureLocation: 'prisma.signatures',
       loadedSpaces: new Set(['app', 'cipherstash']),
       spaceDirsOnDisk: [],
       headRefsBySpace: new Map(),
@@ -163,7 +163,7 @@ describe('verifyContractSpaces', () => {
 
   it('rejects when a contract-space dir on disk is not in extensions (orphanSpaceDir)', () => {
     const result = verifyContractSpaces({
-      signatureLocation: 'prisma_contract.marker',
+      signatureLocation: 'prisma.signatures',
       loadedSpaces: new Set(['app']),
       spaceDirsOnDisk: ['cipherstash'],
       headRefsBySpace: new Map([['cipherstash', cipherstashHead]]),
@@ -178,9 +178,9 @@ describe('verifyContractSpaces', () => {
     });
   });
 
-  it('rejects when a marker row exists for a space not in extensions (orphanSignature)', () => {
+  it('rejects when a signature row exists for a space not in extensions (orphanSignature)', () => {
     const result = verifyContractSpaces({
-      signatureLocation: 'prisma_contract.marker',
+      signatureLocation: 'prisma.signatures',
       loadedSpaces: new Set(['app']),
       spaceDirsOnDisk: [],
       headRefsBySpace: new Map(),
@@ -195,7 +195,7 @@ describe('verifyContractSpaces', () => {
     });
   });
 
-  it('names the marker location the target gives in the orphan marker remediation', () => {
+  it('names the signature location the target gives in the orphan signature remediation', () => {
     const result = verifyContractSpaces({
       signatureLocation: '_prisma_marker',
       loadedSpaces: new Set(['app']),
@@ -210,19 +210,19 @@ describe('verifyContractSpaces', () => {
           kind: 'orphanSignature',
           spaceId: 'cipherstash',
           remediation:
-            "Orphan marker row for space 'cipherstash' (no longer in extensions); remediation: manually delete the row from `_prisma_marker`.",
+            "Orphan contract signature row for space 'cipherstash' (no longer in extensions); remediation: manually delete the row from `_prisma_marker`.",
         },
       ],
     });
   });
 
-  it('rejects when marker hash does not match on-disk head hash for a loaded space (hashMismatch)', () => {
+  it('rejects when signature hash does not match on-disk head hash for a loaded space (hashMismatch)', () => {
     const driftedSignature: SpaceSignatureRecord = {
       hash: '00000000000000000000000000000000000000000000000000000000000000ff',
       invariants: cipherstashHead.invariants,
     };
     const result = verifyContractSpaces({
-      signatureLocation: 'prisma_contract.marker',
+      signatureLocation: 'prisma.signatures',
       loadedSpaces: new Set(['app', 'cipherstash']),
       spaceDirsOnDisk: ['cipherstash'],
       headRefsBySpace: new Map([['cipherstash', cipherstashHead]]),
@@ -240,13 +240,13 @@ describe('verifyContractSpaces', () => {
     );
   });
 
-  it("rejects when marker invariants don't cover on-disk invariants (invariantsMismatch)", () => {
+  it("rejects when signature invariants don't cover on-disk invariants (invariantsMismatch)", () => {
     const partialSignature: SpaceSignatureRecord = {
       hash: cipherstashHead.hash,
       invariants: [],
     };
     const result = verifyContractSpaces({
-      signatureLocation: 'prisma_contract.marker',
+      signatureLocation: 'prisma.signatures',
       loadedSpaces: new Set(['app', 'cipherstash']),
       spaceDirsOnDisk: ['cipherstash'],
       headRefsBySpace: new Map([['cipherstash', cipherstashHead]]),
@@ -264,7 +264,7 @@ describe('verifyContractSpaces', () => {
 
   it('aggregates multiple violations across spaces deterministically (alphabetical by spaceId)', () => {
     const result = verifyContractSpaces({
-      signatureLocation: 'prisma_contract.marker',
+      signatureLocation: 'prisma.signatures',
       loadedSpaces: new Set(['app', 'cipherstash']),
       spaceDirsOnDisk: ['orphan-z', 'orphan-a'],
       headRefsBySpace: new Map([
@@ -272,8 +272,8 @@ describe('verifyContractSpaces', () => {
         ['orphan-z', pgvectorHead],
       ]),
       signatureRowsBySpace: new Map([
-        ['orphan-marker-1', signatureOf(cipherstashHead)],
-        ['orphan-marker-2', signatureOf(pgvectorHead)],
+        ['orphan-signature-1', signatureOf(cipherstashHead)],
+        ['orphan-signature-2', signatureOf(pgvectorHead)],
       ]),
     });
 
@@ -282,8 +282,8 @@ describe('verifyContractSpaces', () => {
     const kindsAndIds = result.violations.map((v) => `${v.kind}:${v.spaceId}`);
     expect(kindsAndIds).toEqual([
       'declaredButUnmigrated:cipherstash',
-      'orphanSignature:orphan-marker-1',
-      'orphanSignature:orphan-marker-2',
+      'orphanSignature:orphan-signature-1',
+      'orphanSignature:orphan-signature-2',
       'orphanSpaceDir:orphan-a',
       'orphanSpaceDir:orphan-z',
     ]);
@@ -295,7 +295,7 @@ describe('verifyContractSpaces', () => {
       invariants: [],
     };
     const result = verifyContractSpaces({
-      signatureLocation: 'prisma_contract.marker',
+      signatureLocation: 'prisma.signatures',
       loadedSpaces: new Set(['app', 'pgvector']),
       spaceDirsOnDisk: ['orphan'],
       headRefsBySpace: new Map([['orphan', cipherstashHead]]),
@@ -313,13 +313,13 @@ describe('verifyContractSpaces', () => {
     }
   });
 
-  it("treats 'app' marker rows as expected (app is always loaded)", () => {
+  it("treats 'app' signature rows as expected (app is always loaded)", () => {
     const appSignature: SpaceSignatureRecord = {
       hash: 'dead',
       invariants: [],
     };
     const result = verifyContractSpaces({
-      signatureLocation: 'prisma_contract.marker',
+      signatureLocation: 'prisma.signatures',
       loadedSpaces: new Set(['app']),
       spaceDirsOnDisk: [],
       headRefsBySpace: new Map(),
