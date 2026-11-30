@@ -3391,5 +3391,14 @@
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "4cc105a3b5b716bd",
     "reason": "It uses RelationModelRefSource, RelationModelSource, RelationState and TargetFieldRefSource, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./family/control",
+    "export": "SqlPslBuildContext",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "4daba7fbaa09635a",
+    "reason": "It uses the set GeneratorFunctionResolution.false.reason, which is now open: a failed resolution may carry a reason a later 8.x release adds, and that member has no `boundCodecIds`, so code that reads `boundCodecIds` after checking `ok` must check `reason` first."
   }
 ]
