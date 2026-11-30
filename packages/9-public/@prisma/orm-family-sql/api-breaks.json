@@ -1,23 +1,5 @@
 [
   {
-    "path": "./builder",
-    "export": "Db",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "513bd82841e25303",
-    "reason": "A column name that several joined tables share must now name its table (prisma/orm#31150). A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection."
-  },
-  {
-    "path": "./builder",
-    "export": "TableProxy",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "bd81dbd6d675294c",
-    "reason": "A column name that several joined tables share must now name its table (prisma/orm#31150). A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection."
-  },
-  {
     "path": "./builder/runtime",
     "export": "Db",
     "test": "type",
