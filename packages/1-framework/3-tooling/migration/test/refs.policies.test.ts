@@ -45,6 +45,24 @@ describe('a ref that declares policies', () => {
     expect(await readRef(refsDir, 'production')).toEqual(PRODUCTION);
   });
 
+  it('reads a version 1 ref file as this release writes it', async () => {
+    await writeFile(
+      join(refsDir, 'production.json'),
+      '{ "formatVersion": 1, "hash": "ab4b37f4e30e5935f5e9dc3b6cffb6fca4827e975950a41dfe30a10ed89f5cc3", "invariants": ["backfill-exit-code"], "policies": { "change": ["migrate"], "dataProtection": { "dataLoss": "data-loss-with-consent", "accessWidening": "access-widening-forbidden" } } }\n',
+    );
+    expect(await readRef(refsDir, 'production')).toEqual({
+      hash: 'ab4b37f4e30e5935f5e9dc3b6cffb6fca4827e975950a41dfe30a10ed89f5cc3',
+      invariants: ['backfill-exit-code'],
+      policies: {
+        change: ['migrate'],
+        dataProtection: {
+          dataLoss: 'data-loss-with-consent',
+          accessWidening: 'access-widening-forbidden',
+        },
+      },
+    });
+  });
+
   it('reads a partial declaration', async () => {
     const entry = { hash: HASH_A, invariants: [], policies: { change: ['migrate'] } };
     await writeFile(
