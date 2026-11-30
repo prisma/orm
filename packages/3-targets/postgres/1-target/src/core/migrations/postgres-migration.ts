@@ -441,31 +441,35 @@ export abstract class PostgresMigration<
   }
 
   /**
-   * Emit a `DELETE` operation that deletes the rows whose `column` holds the stored value `value`, or, given only a table, every row of it. The value is a stored value, as for `replaceStoredValue`, and is passed as a parameter. Foreign keys that reference the rows act as they do for any `DELETE`. The operation is destructive.
+   * Emit a `DELETE` operation that deletes the rows whose `column` holds the stored value `value`. The value is a stored value, as for `replaceStoredValue`, and is passed as a parameter. Foreign keys that reference the rows act as they do for any `DELETE`. The operation is destructive.
    */
-  protected deleteRows(
-    options:
-      | {
-          readonly schema?: string;
-          readonly table: string;
-          readonly column: string;
-          readonly value: string | number;
-          /** The column's codec, as for `replaceStoredValue`. */
-          readonly codecRef?: CodecRef;
-        }
-      | { readonly schema?: string; readonly table: string },
-  ): Promise<SqlMigrationPlanOperation<PostgresPlanTargetDetails>> {
-    const schema = options.schema ?? UNBOUND_NAMESPACE_ID;
-    if (!('column' in options)) {
-      return Promise.resolve(new DeleteEveryRowCall(schema, options.table).toOp());
-    }
+  protected deleteRows(options: {
+    readonly schema?: string;
+    readonly table: string;
+    readonly column: string;
+    readonly value: string | number;
+    /** The column's codec, as for `replaceStoredValue`. */
+    readonly codecRef?: CodecRef;
+  }): Promise<SqlMigrationPlanOperation<PostgresPlanTargetDetails>> {
     return new DeleteRowsCall(
-      schema,
+      options.schema ?? UNBOUND_NAMESPACE_ID,
       options.table,
       options.column,
       options.value,
       this.storedValueCodec('deleteRows', options.codecRef),
     ).toOp();
+  }
+
+  /**
+   * Emit a `DELETE` operation that deletes every row of `table`. Foreign keys that reference the rows act as they do for any `DELETE`. The operation is destructive.
+   */
+  protected deleteEveryRow(options: {
+    readonly schema?: string;
+    readonly table: string;
+  }): Promise<SqlMigrationPlanOperation<PostgresPlanTargetDetails>> {
+    return Promise.resolve(
+      new DeleteEveryRowCall(options.schema ?? UNBOUND_NAMESPACE_ID, options.table).toOp(),
+    );
   }
 
   /**

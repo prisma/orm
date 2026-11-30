@@ -95,7 +95,7 @@ export function sqliteCallSubjects(
   fieldEvents: ReadonlyMap<OpFactoryCall, FieldEventCall>,
   storedValues: ReadonlyMap<OpFactoryCall, StoredValueSubject> = new Map(),
   storedKeys: ReadonlyMap<OpFactoryCall, ValueObjectFieldCoordinate> = new Map(),
-  variantRows: ReadonlyMap<OpFactoryCall, ModelCoordinate> = new Map(),
+  rowDeletions: ReadonlyMap<OpFactoryCall, ModelCoordinate> = new Map(),
   referencingTables: (table: string) => readonly string[] = () => [],
 ): readonly CallSubjects[] {
   const lostColumns = new Set<string>();
@@ -153,7 +153,7 @@ export function sqliteCallSubjects(
         dataLoss: [
           {
             ...lost(tableTarget(call.tableName)),
-            ...ifDefined('model', variantRows.get(call)),
+            ...ifDefined('model', rowDeletions.get(call)),
             ...ifDefined(
               'keepDataAdvice',
               referencing.length === 0 ? undefined : referencedRowsAdvice(referencing),

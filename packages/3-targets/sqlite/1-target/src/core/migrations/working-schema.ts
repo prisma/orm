@@ -11,7 +11,13 @@ import {
   SqlUniqueIR,
 } from '@internal/sql-schema-ir/types';
 import { ifDefined } from '@internal/utils/defined';
-import { type IndexReplacement, RenameColumnCall, type RenameTableCall } from './op-factory-call';
+import {
+  DropColumnCall,
+  type IndexReplacement,
+  RecreateTableCall,
+  RenameColumnCall,
+  type RenameTableCall,
+} from './op-factory-call';
 
 export interface SqliteTableRename {
   readonly from: string;
@@ -228,6 +234,86 @@ export function renameColumnInSqliteSchema(
   }));
 }
 
+export interface SqliteColumnDrop {
+  readonly table: string;
+  readonly column: string;
+}
+
+/**
+ * Whether `column` of `table` is named by its primary key, a unique constraint, a foreign key or an
+ * index, or by a check or index that depends on it: SQLite cannot drop such a column in place.
+ */
+export function columnIsReferenced(table: SqlTableIR, column: string): boolean {
+  return [
+    ...(table.primaryKey === undefined ? [] : [table.primaryKey]),
+    ...table.uniques,
+    ...table.foreignKeys,
+    ...table.indexes,
+    ...(table.checks ?? []),
+  ].some((node) => involvesColumn(table.name, column, node));
+}
+
+function involvesColumn(
+  tableName: string,
+  column: string,
+  node: {
+    readonly columns?: readonly string[] | undefined;
+    readonly dependsOn?: readonly SchemaNodeRef[] | undefined;
+  },
+): boolean {
+  const columnId = `column:${column}`;
+  return (
+    (node.columns ?? []).includes(column) ||
+    (node.dependsOn ?? []).some(
+      (ref) =>
+        ref[1]?.id === tableName &&
+        ref.some(
+          (step) => step.nodeKind === RelationalSchemaNodeKind.column && step.id === columnId,
+        ),
+    )
+  );
+}
+
+/**
+ * The table without one column, and without each primary key, unique constraint, foreign key,
+ * index and check that names it or depends on it.
+ */
+export function tableWithoutColumn(table: SqlTableIR, column: string): SqlTableIR {
+  const kept = <TNode extends Parameters<typeof involvesColumn>[2]>(nodes: readonly TNode[]) =>
+    nodes.filter((node) => !involvesColumn(table.name, column, node));
+  return new SqlTableIR({
+    name: table.name,
+    columns: Object.fromEntries(Object.entries(table.columns).filter(([name]) => name !== column)),
+    ...ifDefined(
+      'primaryKey',
+      table.primaryKey === undefined || involvesColumn(table.name, column, table.primaryKey)
+        ? undefined
+        : table.primaryKey,
+    ),
+    uniques: kept(table.uniques),
+    foreignKeys: kept(table.foreignKeys),
+    indexes: kept(table.indexes),
+    ...ifDefined('checks', table.checks === undefined ? undefined : kept(table.checks)),
+    ...ifDefined('annotations', table.annotations),
+  });
+}
+
+/** The schema with one table's column dropped, as `tableWithoutColumn` drops it. */
+export function dropColumnInSqliteSchema(
+  schema: SqlSchemaIR,
+  dropped: SqliteColumnDrop,
+): SqlSchemaIR {
+  return new SqlSchemaIR({
+    tables: Object.fromEntries(
+      Object.values(schema.tables).map((table) => [
+        table.name,
+        table.name === dropped.table ? tableWithoutColumn(table, dropped.column) : table,
+      ]),
+    ),
+    ...ifDefined('annotations', schema.annotations),
+  });
+}
+
 function replaceIndex(schema: SqlSchemaIR, replacement: IndexReplacement): SqlSchemaIR {
   const { tableName, indexName: oldIndexName } = replacement.drop;
   const newIndexName = replacement.create.indexName;
@@ -252,8 +338,18 @@ function replaceIndex(schema: SqlSchemaIR, replacement: IndexReplacement): SqlSc
  */
 export interface WorkingSchema {
   readonly current: SqlSchemaIR;
-  apply(call: RenameTableCall | RenameColumnCall): void;
+  apply(call: WorkingSchemaCall): void;
 }
+
+/**
+ * A call the working schema applies: a rename, or a drop of one column, in place or by a rebuild of
+ * its table that leaves it out.
+ */
+export type WorkingSchemaCall =
+  | RenameTableCall
+  | RenameColumnCall
+  | DropColumnCall
+  | RecreateTableCall;
 
 /** The working schema of a plan or a migration, starting from `initial`. */
 export function createWorkingSchema(initial: SqlSchemaIR): WorkingSchema {
@@ -271,7 +367,24 @@ class WorkingSchemaImpl implements WorkingSchema {
     return this.#current;
   }
 
-  apply(call: RenameTableCall | RenameColumnCall): void {
+  apply(call: WorkingSchemaCall): void {
+    if (call instanceof DropColumnCall) {
+      this.#current = dropColumnInSqliteSchema(this.#current, {
+        table: call.tableName,
+        column: call.columnName,
+      });
+      return;
+    }
+    if (call instanceof RecreateTableCall) {
+      const kept = new Set(call.contractTable.columns.map(({ name }) => name));
+      this.#current = call.schemaColumnNames
+        .filter((column) => !kept.has(column))
+        .reduce(
+          (schema, column) => dropColumnInSqliteSchema(schema, { table: call.tableName, column }),
+          this.#current,
+        );
+      return;
+    }
     const renamed =
       call instanceof RenameColumnCall
         ? renameColumnInSqliteSchema(this.#current, {

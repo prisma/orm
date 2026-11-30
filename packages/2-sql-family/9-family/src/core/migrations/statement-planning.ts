@@ -45,8 +45,8 @@ import {
   type ColumnChange,
   type ConflictLocation,
   columnChangeText,
-  type FieldTakeover,
   plannedStorageRenames,
+  type ReusedColumn,
   renameRefused,
   StorageRenames,
   storageRenameConflict,
@@ -130,10 +130,18 @@ export interface SingleOperationCall {
 
 /**
  * A call that lowers to its own operation, then each companion's, in that order: a table or column
- * rename, whether a statement plans it or a hand-written migration calls it. A table move has none.
+ * rename, whether a statement plans it or a hand-written migration calls it. A table move and a
+ * column drop have none.
  */
 export interface CallWithCompanions extends SingleOperationCall {
-  readonly companions: readonly SingleOperationCall[];
+  readonly companions?: readonly SingleOperationCall[];
+}
+
+/** A column of a table of the working schema. */
+export interface SchemaColumn {
+  readonly namespaceId: string;
+  readonly table: string;
+  readonly column: string;
 }
 
 /** A namespace renamed: `from` names it in the origin contract and `to` in the destination. */
@@ -188,12 +196,17 @@ export interface StatementPlanningTarget<TCall extends CallWithCompanions> {
   readonly namespaces?: NamespaceStatementTarget<TCall> | undefined;
   /** The call that renames a column, with its companions, computed against the working schema. */
   renameColumnCall(rename: ColumnRename): TCall;
+  /**
+   * The call that drops a column, with the indexes and constraints the database drops with it,
+   * computed against the working schema.
+   */
+  dropColumnCall(column: SchemaColumn): TCall;
   /** Applies a call to the working schema. */
   apply(call: TCall): void;
 }
 
 function operationsOf(call: CallWithCompanions): readonly SingleOperationCall[] {
-  return [call, ...call.companions];
+  return [call, ...(call.companions ?? [])];
 }
 
 /**
@@ -458,31 +471,27 @@ class StatementPlanner<TCall extends CallWithCompanions> {
   }
 
   /**
-   * Moves the column of a field takeover, where the working schema has it, to a name nothing uses:
-   * the diff then drops it, which the plan asks about as the origin fields, and adds the new
-   * fields a column of their own.
+   * Drops the column of removed fields whose column a new field takes, where the working schema
+   * has it: the plan asks about the removed fields, and the diff adds the new field's column as it
+   * adds any new column.
    */
-  planFieldTakeover(takeover: FieldTakeover): Result<readonly number[], SqlPlannerConflict> {
-    const current = this.#current(takeover.origin);
-    const from = this.#currentColumn(takeover.origin, takeover.column);
-    if (!this.#target.tables().hasColumn(current.namespaceId, current.table, from)) return ok([]);
-    const to = this.#storageRenames.deletedColumnName(takeover);
-    const planned = this.#emit(
+  planReusedColumn(reused: ReusedColumn): Result<readonly number[], SqlPlannerConflict> {
+    const current = this.#current(reused.origin);
+    const column = this.#currentColumn(reused.origin, reused.column);
+    if (!this.#target.tables().hasColumn(current.namespaceId, current.table, column)) {
+      return ok([]);
+    }
+    const location = { namespaceId: current.namespaceId, table: current.table, column };
+    return this.#emit(
       {
         statement: undefined,
-        change: `${fieldsText(takeover.fields)} ${takeover.fields.length === 1 ? 'is' : 'are'} removed, and a new field takes column "${takeover.column}"`,
+        change: `${fieldsText(reused.fields)} ${reused.fields.length === 1 ? 'is' : 'are'} removed while a new field is stored in column "${reused.column}"`,
       },
-      `Cannot rename column "${current.table}"."${from}" to "${to}"`,
-      { namespaceId: current.namespaceId, table: current.table, column: from },
-      this.#target.renameColumnCall({
-        namespaceId: current.namespaceId,
-        table: current.table,
-        from,
-        to,
-      }),
+      `Cannot drop column "${current.table}"."${column}"`,
+      location,
+      this.#target.dropColumnCall(location),
+      'dropping the column',
     );
-    if (planned.ok) this.#recordColumn(takeover.origin, takeover.column, to);
-    return planned;
   }
 
   /**
@@ -623,6 +632,7 @@ class StatementPlanner<TCall extends CallWithCompanions> {
     label: string,
     location: ConflictLocation | undefined,
     call: TCall,
+    action = 'the rename',
   ): Result<readonly number[], SqlPlannerConflict> {
     const refused = operationsOf(call)
       .map((operation) => operation.operationClass)
@@ -634,7 +644,7 @@ class StatementPlanner<TCall extends CallWithCompanions> {
           source.statement,
           `${label}: the plan does not allow "${refused}" operations`,
           source.statement === undefined
-            ? `${capitalized(source.change)}, and the rename produces a "${refused}" operation, which this command does not plan: it plans only ${allowed} operations. Make the change with a command that allows "${refused}" operations, such as db update or migration plan.`
+            ? `${capitalized(source.change)}, and ${action} produces a "${refused}" operation, which this command does not plan: it plans only ${allowed} operations. Make the change with a command that allows "${refused}" operations, such as db update or migration plan.`
             : `The rename produces a "${refused}" operation, and this command plans only ${allowed} operations. Leave out this statement, or make the change with a command that allows "${refused}" operations, such as migration plan.`,
           location,
           refused,
@@ -1027,7 +1037,7 @@ export function planStatements<TCall extends CallWithCompanions>(input: {
           planner.recordColumnFound(change, name),
     ),
     ...planned.columns.filter(unstated).map((change) => () => planner.planColumnChange(change)),
-    ...storageRenames.fieldTakeovers().map((takeover) => () => planner.planFieldTakeover(takeover)),
+    ...storageRenames.reusedColumns().map((reused) => () => planner.planReusedColumn(reused)),
   ];
   for (const step of steps) {
     const result = step();

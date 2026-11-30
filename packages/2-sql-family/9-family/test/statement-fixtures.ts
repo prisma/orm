@@ -24,6 +24,7 @@ import type {
   CallWithCompanions,
   NamespaceRename,
   planStatements,
+  SchemaColumn,
   StatementPlanningTarget,
   TableMove,
 } from '../src/core/migrations/statement-planning';
@@ -265,8 +266,17 @@ export function fakeTarget(
       call(`table ${rename.namespaceId}.${rename.from} -> ${rename.to}`),
     renameColumnCall: (rename: ColumnRename) =>
       call(`column ${rename.namespaceId}.${rename.table}.${rename.from} -> ${rename.to}`),
+    dropColumnCall: (dropped: SchemaColumn) => ({
+      text: `drop ${dropped.namespaceId}.${dropped.table}.${dropped.column}`,
+      operationClass: 'destructive',
+    }),
     apply: ({ text }) => {
       const [kind, from, , to] = text.split(' ');
+      if (kind === 'drop' && from !== undefined) {
+        const [namespaceId, table, column] = from.split('.');
+        tables.get(`${namespaceId}.${table}`)?.delete(column ?? '');
+        return;
+      }
       if (kind === 'namespace' && from !== undefined) {
         existingNamespaces?.add(from);
         return;

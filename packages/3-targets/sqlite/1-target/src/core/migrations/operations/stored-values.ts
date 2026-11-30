@@ -165,7 +165,7 @@ export function deleteRows(
 export function deleteEveryRow(tableName: string): Op {
   const table = quoteIdentifier(tableName);
   return {
-    id: `deleteRows.${tableName}`,
+    id: `deleteEveryRow.${tableName}`,
     label: `Delete every row of "${tableName}"`,
     operationClass: 'destructive',
     target: { id: 'sqlite', details: buildTargetDetails('table', tableName) },

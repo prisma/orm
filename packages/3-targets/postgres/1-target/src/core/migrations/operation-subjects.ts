@@ -3,6 +3,7 @@ import {
   type CallSubjects,
   type FieldEventCall,
   fieldEventStorage,
+  modelTable,
   type StoredValueSubject,
   type SubjectStorage,
   storageNameOfOperation,
@@ -16,7 +17,7 @@ import type {
   ValueObjectFieldCoordinate,
 } from '@internal/framework-components/control';
 import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
-import type { SqlStorage } from '@internal/sql-contract/types';
+import type { ReferentialAction, SqlStorage } from '@internal/sql-contract/types';
 import { ifDefined } from '@internal/utils/defined';
 import { DEFAULT_NAMESPACE_ID } from '../namespace-ids';
 import { accessChangesOfIdentities } from './access-changes';
@@ -44,8 +45,79 @@ interface Locator {
   readonly storedValues?: ReadonlyMap<OpFactoryCall, StoredValueSubject>;
   /** The key removals and fills the planner made for value object fields, each with its value object field. */
   readonly storedKeys?: ReadonlyMap<OpFactoryCall, ValueObjectFieldCoordinate>;
-  /** The row deletions the planner made for variants and for removed models whose table a new model takes, each with its model as the origin names it. */
-  readonly variantRows?: ReadonlyMap<OpFactoryCall, ModelCoordinate>;
+  /** The row deletions the planner made for removed variants and for removed models whose table a new model keeps, each with the model whose rows it deletes, as the origin names it. */
+  readonly rowDeletions?: ReadonlyMap<OpFactoryCall, ModelCoordinate>;
+}
+
+interface ReferencingTable {
+  readonly table: string;
+  readonly onDelete: ReferentialAction | undefined;
+}
+
+/**
+ * The tables of the locator's contract whose foreign keys reference `table`, other than the tables
+ * that store `model` itself, whose rows go with it.
+ */
+function referencingTables(
+  locator: Locator,
+  namespaceId: string,
+  table: string,
+  model: ModelCoordinate | undefined,
+): readonly ReferencingTable[] {
+  const own = model === undefined ? undefined : modelTable(locator.contract, model);
+  return Object.entries(locator.contract.storage.namespaces).flatMap(([ownNamespace, namespace]) =>
+    Object.entries(namespace.entries.table ?? {}).flatMap(([name, candidate]) => {
+      if (
+        (ownNamespace === namespaceId && name === table) ||
+        (own !== undefined && own.namespaceId === ownNamespace && own.table === name)
+      ) {
+        return [];
+      }
+      return candidate.foreignKeys
+        .filter(({ target }) => target.namespaceId === namespaceId && target.tableName === table)
+        .map(({ onDelete }) => ({ table: name, onDelete }));
+    }),
+  );
+}
+
+function quotedTables(tables: readonly ReferencingTable[]): string {
+  const names = [...new Set(tables.map(({ table }) => `"${table}"`))];
+  return names.length === 1
+    ? (names[0] ?? '')
+    : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
+}
+
+/**
+ * What deleting rows does to the rows of other tables that reference them, which a Postgres
+ * `DELETE` acts on through each foreign key's `ON DELETE`: none when no other table references them.
+ */
+function referencedRowsAdvice(tables: readonly ReferencingTable[]): string | undefined {
+  const withAction = (actions: readonly (ReferentialAction | undefined)[]) =>
+    tables.filter(({ onDelete }) => actions.includes(onDelete));
+  const cascade = withAction(['cascade']);
+  const setNull = withAction(['setNull']);
+  const setDefault = withAction(['setDefault']);
+  const blocking = withAction(['noAction', 'restrict', undefined]);
+  const effects = [
+    ...(cascade.length === 0
+      ? []
+      : [`deletes the rows of ${quotedTables(cascade)} that reference them`]),
+    ...(setNull.length === 0
+      ? []
+      : [`sets the reference to NULL in the rows of ${quotedTables(setNull)} that reference them`]),
+    ...(setDefault.length === 0
+      ? []
+      : [
+          `sets the reference to its default in the rows of ${quotedTables(setDefault)} that reference them`,
+        ]),
+    ...(blocking.length === 0
+      ? []
+      : [`fails the apply if a row of ${quotedTables(blocking)} references them`]),
+  ];
+  if (effects.length === 0) return undefined;
+  const listed =
+    effects.length === 1 ? effects[0] : `${effects.slice(0, -1).join(', ')} and ${effects.at(-1)}`;
+  return `Deleting these rows also ${listed}, as the foreign keys' ON DELETE says. To keep those rows, change or delete them first.`;
 }
 
 /**
@@ -88,14 +160,30 @@ function rawSqlTarget(locator: Locator, call: RawSqlCall): SubjectStorage {
   return { storageName: storageNameOfOperation(call.op), table: undefined };
 }
 
-function knownTarget(locator: Locator, call: OpFactoryCall): SubjectStorage | undefined {
+function knownTarget(
+  locator: Locator,
+  call: OpFactoryCall,
+): (SubjectStorage & { readonly keepDataAdvice?: string }) | undefined {
   if (call instanceof DropTableCall) {
     return target(locator, call.schemaName, call.tableName, undefined);
   }
   if (call instanceof DeleteRowsCall || call instanceof DeleteEveryRowCall) {
+    const deleted = target(locator, call.schemaName, call.tableName, undefined);
+    const model = locator.rowDeletions?.get(call);
     return {
-      ...target(locator, call.schemaName, call.tableName, undefined),
-      ...ifDefined('model', locator.variantRows?.get(call)),
+      ...deleted,
+      ...ifDefined('model', model),
+      ...ifDefined(
+        'keepDataAdvice',
+        referencedRowsAdvice(
+          referencingTables(
+            locator,
+            storageNamespaceId(locator, call.schemaName),
+            call.tableName,
+            model,
+          ),
+        ),
+      ),
     };
   }
   if (call instanceof DropColumnCall || call instanceof AlterColumnTypeCall) {

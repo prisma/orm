@@ -70,7 +70,12 @@ export {
 } from '../core/migrations/fill-value-check';
 export type { JsonKeyPath, JsonPath, JsonPathStep } from '../core/migrations/json-path';
 export { jsonPathText, keyPathOf, parseJsonPath } from '../core/migrations/json-path';
-export { exactName, type ModelTable, type SameName } from '../core/migrations/model-storage';
+export {
+  exactName,
+  type ModelTable,
+  modelTable,
+  type SameName,
+} from '../core/migrations/model-storage';
 export { storageNameOfOperation } from '../core/migrations/operation-storage-name';
 export type {
   CallSubjects,
@@ -156,6 +161,7 @@ export type {
   NoTable,
   PlannedStatement,
   PlannedStatements,
+  SchemaColumn,
   SingleOperationCall,
   StatementColumn,
   StatementOperations,
@@ -176,7 +182,11 @@ export {
   otherSpaceDeclaring,
   planStatements,
 } from '../core/migrations/statement-planning';
-export { StorageRenames } from '../core/migrations/storage-renames';
+export {
+  type ReusedColumn,
+  type ReusedTable,
+  StorageRenames,
+} from '../core/migrations/storage-renames';
 export {
   type PlannedStoredRewrites,
   planStoredRewrites,

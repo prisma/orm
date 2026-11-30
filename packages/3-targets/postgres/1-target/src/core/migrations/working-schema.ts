@@ -21,6 +21,7 @@ import { PostgresTableSchemaNode } from '../schema-ir/postgres-table-schema-node
 import { PostgresSchemaNodeKind } from '../schema-ir/schema-node-kinds';
 import {
   CreateSchemaCall,
+  DropColumnCall,
   RenameColumnCall,
   RenameConstraintCall,
   RenameIndexCall,
@@ -43,6 +44,7 @@ export interface SchemaTableRename {
 
 export type WorkingSchemaCall =
   | CreateSchemaCall
+  | DropColumnCall
   | RenameSchemaCall
   | SetTableSchemaCall
   | RenameTableCall
@@ -572,6 +574,83 @@ export function renameColumnInPostgresSchema(
   });
 }
 
+/** A column of one live schema's table: `schemaName` is the DDL schema name. */
+export interface SchemaColumnDrop {
+  readonly schemaName: string;
+  readonly table: string;
+  readonly column: string;
+}
+
+/**
+ * The schema without one column, and without what Postgres drops with it: every index, primary
+ * key, unique constraint, foreign key and check of its table that names the column or depends on
+ * it.
+ */
+export function dropColumnInPostgresSchema(
+  schema: PostgresDatabaseSchemaNode,
+  dropped: SchemaColumnDrop,
+): PostgresDatabaseSchemaNode {
+  const { schemaName, table: tableName, column } = dropped;
+  const columnId = `column:${column}`;
+  const dependsOnColumn = (refs: readonly SchemaNodeRef[] | undefined) =>
+    (refs ?? []).some(
+      (ref) =>
+        ref[1]?.id === schemaName &&
+        ref[2]?.id === tableName &&
+        ref.some(
+          (step) => step.nodeKind === RelationalSchemaNodeKind.column && step.id === columnId,
+        ),
+    );
+  const involves = (node: {
+    readonly columns?: readonly string[] | undefined;
+    readonly dependsOn?: readonly SchemaNodeRef[] | undefined;
+  }) => (node.columns ?? []).includes(column) || dependsOnColumn(node.dependsOn);
+  const without = (table: PostgresTableSchemaNode) =>
+    new PostgresTableSchemaNode({
+      name: table.name,
+      columns: Object.fromEntries(
+        Object.entries(table.columns).filter(([name]) => name !== column),
+      ),
+      ...ifDefined(
+        'primaryKey',
+        table.primaryKey === undefined || involves(table.primaryKey) ? undefined : table.primaryKey,
+      ),
+      uniques: table.uniques.filter((unique) => !involves(unique)),
+      foreignKeys: table.foreignKeys.filter((fk) => !involves(fk)),
+      indexes: table.indexes.filter((index) => !involves(index)),
+      ...ifDefined(
+        'checks',
+        table.checks?.filter((check) => !dependsOnColumn(check.dependsOn)),
+      ),
+      ...ifDefined('annotations', table.annotations),
+      policies: table.policies,
+      rlsEnabled: table.rlsEnabled,
+    });
+  return new PostgresDatabaseSchemaNode({
+    namespaces: Object.fromEntries(
+      Object.entries(schema.namespaces).map(([key, namespace]) => [
+        key,
+        namespace.schemaName !== schemaName
+          ? namespace
+          : new PostgresNamespaceSchemaNode({
+              schemaName: namespace.schemaName,
+              nativeEnums: namespace.nativeEnums,
+              tables: Object.fromEntries(
+                Object.entries(namespace.tables).map(([name, table]) => [
+                  name,
+                  table.name === tableName ? without(table) : table,
+                ]),
+              ),
+            }),
+      ]),
+    ),
+    roles: schema.roles,
+    extensions: schema.extensions,
+    existingSchemas: schema.existingSchemas,
+    serverVersionNumber: schema.serverVersionNumber,
+  });
+}
+
 function renamedNaming(previous: { readonly prefix?: string | undefined }, name: string) {
   return previous.prefix === undefined ? namingOf(name, undefined) : namingOfLiveName(name);
 }
@@ -710,6 +789,13 @@ function applied(
       to: call.columnName,
     });
     return call.companions.reduce<PostgresDatabaseSchemaNode>(applied, renamed);
+  }
+  if (call instanceof DropColumnCall) {
+    return dropColumnInPostgresSchema(schema, {
+      schemaName: ddlSchemaOfCallSchema(call.schemaName),
+      table: call.tableName,
+      column: call.columnName,
+    });
   }
   if (call instanceof RenameConstraintCall) return renameConstraint(schema, call);
   if (call instanceof RenameIndexCall) return renameIndex(schema, call);

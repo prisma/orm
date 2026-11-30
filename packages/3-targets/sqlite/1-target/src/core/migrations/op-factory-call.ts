@@ -1425,7 +1425,7 @@ export class DeleteRowsCall extends SqliteOpFactoryCallNode {
 
 /** Deletes every row of a table. */
 export class DeleteEveryRowCall extends SqliteOpFactoryCallNode {
-  readonly factoryName = 'deleteRows' as const;
+  readonly factoryName = 'deleteEveryRow' as const;
   readonly operationClass = 'destructive' as const;
   readonly tableName: string;
   readonly label: string;
@@ -1442,7 +1442,7 @@ export class DeleteEveryRowCall extends SqliteOpFactoryCallNode {
   }
 
   renderTypeScript(): string {
-    return `this.deleteRows({ table: ${jsonToTsSource(this.tableName)} })`;
+    return `this.deleteEveryRow({ table: ${jsonToTsSource(this.tableName)} })`;
   }
 
   override importRequirements(): readonly ImportRequirement[] {

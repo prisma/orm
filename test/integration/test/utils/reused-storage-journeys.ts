@@ -89,7 +89,7 @@ const accounts = (journey: StoredNameJourney) =>
   rows(journey, 'SELECT id, name FROM "accounts" ORDER BY id');
 
 /** Model `Account` removed and model `Person` added in its table, with the same fields. */
-export async function modelTakeoverJourney(
+export async function reusedTableJourney(
   journey: StoredNameJourney,
   answer: 'rename' | 'delete',
 ): Promise<void> {
@@ -119,7 +119,7 @@ export async function modelTakeoverJourney(
 }
 
 /** The same change, where `Person` also adds a column, so the storage changes. */
-export async function modelTakeoverWithNewColumnJourney(
+export async function reusedTableWithNewColumnJourney(
   journey: StoredNameJourney,
   answer: 'rename' | 'delete',
   addColumn: PlannedOperation,
@@ -146,6 +146,50 @@ export async function modelTakeoverWithNewColumnJourney(
   await expectSettled(journey, 'M2.06');
 }
 
+const referencedContract = (name: string) => `// use prisma-8
+
+model ${name} {
+  id     Int     @id
+  name   String
+  orders Order[]
+  @@map("accounts")
+}
+
+model Order {
+  id        Int @id
+  accountId Int @map("account_id")
+  account   ${name} @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  @@map("orders")
+}
+`;
+
+/**
+ * `Account` removed and `Person` added in its table, where `Order` references the table with `ON DELETE CASCADE`: the question says that deleting the rows deletes the orders that reference them too, and `--delete` does.
+ */
+export async function reusedReferencedTableJourney(journey: StoredNameJourney): Promise<void> {
+  await start(
+    journey,
+    referencedContract('Account'),
+    `${ACCOUNT_SEED}; INSERT INTO "orders" (id, account_id) VALUES (10, 1), (11, 2)`,
+    'M3.01',
+  );
+  await emit(journey, referencedContract('Person'), 'M3.02');
+  const error = await refusal(journey, [], 'M3.03');
+  expect([error.code, flagsOf(error), error.why], 'M3.03: asked about Account').toEqual([
+    'CLI.CONSENT_REQUIRED',
+    MODEL_FLAGS,
+    `Delete every row of "accounts" would lose the data of model "Account". Deleting these rows also deletes the rows of "orders" that reference them, as the foreign keys' ON DELETE says. To keep those rows, change or delete them first.`,
+  ]);
+  expect(await planAndApply(journey, ['--delete', 'Account'], 'M3.04')).toEqual([
+    { label: 'Delete every row of "accounts"', operationClass: 'destructive' },
+  ]);
+  expect(
+    [await accounts(journey), await rows(journey, 'SELECT id FROM "orders" ORDER BY id')],
+    'M3.05: the cascade deleted the orders too',
+  ).toEqual([[], []]);
+  await expectSettled(journey, 'M3.06');
+}
+
 const fieldContract = (field: string) => `// use prisma-8
 
 model User {
@@ -156,7 +200,7 @@ model User {
 `;
 
 /** Field `User.nick` removed and field `User.alias` added in its column. */
-export async function fieldTakeoverJourney(
+export async function reusedColumnJourney(
   journey: StoredNameJourney,
   answer: 'rename' | 'delete',
   deleteOperations: readonly PlannedOperation[],
@@ -216,7 +260,7 @@ model Task {
 `;
 
 /** `Status.CANCELLED = "cancelled"` removed and `Status.VOIDED = "cancelled"` added. */
-export async function enumTakeoverJourney(
+export async function reusedStoredValueJourney(
   journey: StoredNameJourney,
   answer: 'rename' | 'delete',
   typeLine: string,
@@ -312,7 +356,7 @@ model Member {
 }
 
 /** A required column: `--delete` of the removed member stops the apply at its check while rows hold the value. */
-export async function requiredEnumTakeoverJourney(
+export async function requiredReusedStoredValueJourney(
   journey: StoredNameJourney,
   typeLine: string,
 ): Promise<void> {
@@ -326,11 +370,20 @@ export async function requiredEnumTakeoverJourney(
   );
   await emit(journey, contract('  OPEN = "open"\n  VOIDED = "cancelled"\n'), 'E2.02');
   const result = await run(journey, ['--delete', 'Status.CANCELLED']);
-  expect(result.exitCode, 'E2.03: the apply stops').not.toBe(0);
-  expect(JSON.stringify(engineError(result)), 'E2.03: the advice names the rename').toContain(
-    '--rename',
-  );
-  expect(await rows(journey, 'SELECT id, status FROM "task" ORDER BY id')).toEqual([
+  const error = engineError(result);
+  expect(
+    [error?.code, (error?.nextActions ?? []).map(({ label }) => label)],
+    'E2.03: the apply stops at its check, and the advice names the rename',
+  ).toEqual([
+    'MIGRATION.PRECHECK_FAILED',
+    expect.arrayContaining([
+      `To keep that data under a new enum value, add a member to enum "Status" in the contract source, run \`prisma-test contract emit\`, then run \`prisma-test db update --rename 'Status.CANCELLED:Status.<new member>'\``,
+    ]),
+  ]);
+  expect(
+    await rows(journey, 'SELECT id, status FROM "task" ORDER BY id'),
+    'E2.04: the rows are unchanged',
+  ).toEqual([
     { id: 1, status: 'open' },
     { id: 2, status: 'cancelled' },
   ]);

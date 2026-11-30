@@ -57,10 +57,10 @@ describe('deleteRows', () => {
   });
 });
 
-describe('deleteRows with only a table', () => {
+describe('deleteEveryRow', () => {
   it('deletes every row of the table, and checks afterwards that it has none', async () => {
     expect(await new DeleteEveryRowCall('app', 'accounts').toOp()).toEqual({
-      id: 'deleteRows.accounts',
+      id: 'deleteEveryRow.accounts',
       label: 'Delete every row of "accounts"',
       operationClass: 'destructive',
       target: { id: 'postgres', details: { schema: 'app', objectType: 'table', name: 'accounts' } },
@@ -86,7 +86,7 @@ describe('deleteRows with only a table', () => {
     const call = new DeleteEveryRowCall(UNBOUND_NAMESPACE_ID, 'accounts');
     expect([call.label, call.renderTypeScript(), call.importRequirements()]).toEqual([
       'Delete every row of "accounts"',
-      'this.deleteRows({ table: "accounts" })',
+      'this.deleteEveryRow({ table: "accounts" })',
       [],
     ]);
   });

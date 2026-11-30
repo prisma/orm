@@ -153,7 +153,7 @@ export function deleteRows(
 export function deleteEveryRow(schemaName: string, tableName: string): Op {
   const table = qualifyTableName(schemaName, tableName);
   return {
-    id: `deleteRows.${tableName}`,
+    id: `deleteEveryRow.${tableName}`,
     label: `Delete every row of "${tableName}"`,
     operationClass: 'destructive',
     target: targetDetails('table', tableName, schemaName),

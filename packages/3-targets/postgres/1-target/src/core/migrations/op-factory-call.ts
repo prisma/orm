@@ -2656,7 +2656,7 @@ export class DeleteRowsCall extends PostgresOpFactoryCallNode {
 
 /** Deletes every row of a table. */
 export class DeleteEveryRowCall extends PostgresOpFactoryCallNode {
-  readonly factoryName = 'deleteRows' as const;
+  readonly factoryName = 'deleteEveryRow' as const;
   readonly operationClass = 'destructive' as const;
   readonly schemaName: string;
   readonly tableName: string;
@@ -2675,7 +2675,7 @@ export class DeleteEveryRowCall extends PostgresOpFactoryCallNode {
   }
 
   renderTypeScript(): string {
-    return `this.deleteRows({ ${tableCallLocation(this.schemaName, this.tableName).join(', ')} })`;
+    return `this.deleteEveryRow({ ${tableCallLocation(this.schemaName, this.tableName).join(', ')} })`;
   }
 
   override importRequirements(): readonly ImportRequirement[] {

@@ -37,7 +37,6 @@ import type {
   MigrationPlanWithAuthoringSurface,
   MigrationScaffoldContext,
   MigrationTemporaryValue,
-  ModelCoordinate,
   PlanOrigin,
   ResolvedMigrationStatement,
   SchemaDiffIssue,
@@ -393,25 +392,16 @@ export class PostgresMigrationPlanner implements MigrationPlanner<'sql', 'postgr
         ? schemaIssues
         : schemaIssues.filter((issue) => !renameConsumed.has(issue));
 
-    const workingTables = postgresSchemaTables(schema, options.contract);
-    const takeoverRows = new Map<PostgresOpFactoryCall, ModelCoordinate>(
-      (statements.value.storageRenames?.modelTakeovers() ?? [])
-        .filter(({ namespaceId, table }) => workingTables.hasTable(namespaceId, table))
-        .map(({ model, namespaceId, table }): [PostgresOpFactoryCall, ModelCoordinate] => [
-          new DeleteEveryRowCall(emissionSchemaForNamespace(options.contract, namespaceId), table),
-          model,
-        ]),
-    );
-
     const codecHooks = extractCodecControlHooks(options.frameworkComponents);
     const types = sqlTypeLookupsOf(options.frameworkComponents);
     const storedRewrites = planStoredRewrites<PostgresOpFactoryCall, RemoveStoredValueCall>({
       statements: options.statements,
       fromContract: options.fromContract,
       contract: options.contract,
-      tables: workingTables,
+      tables: postgresSchemaTables(schema, options.contract),
       types,
       policy: options.policy,
+      storageRenames: statements.value.storageRenames,
       calls: {
         storedKeyCalls: (rewrites) => postgresStoredKeyCalls(rewrites, options.contract),
         storedKeyFillCalls: (fills) => postgresStoredKeyFillCalls(fills, options.contract),
@@ -419,6 +409,8 @@ export class PostgresMigrationPlanner implements MigrationPlanner<'sql', 'postgr
           postgresStoredValueCalls(rewrites, options.contract, types.codecLookup),
         variantRowCalls: (rewrites) =>
           postgresVariantRowCalls(rewrites, options.contract, types.codecLookup),
+        reusedTableCall: ({ namespaceId, table }) =>
+          new DeleteEveryRowCall(emissionSchemaForNamespace(options.contract, namespaceId), table),
         storedValueClasses: postgresStoredValueCallClasses,
       },
     });
@@ -595,7 +587,7 @@ export class PostgresMigrationPlanner implements MigrationPlanner<'sql', 'postgr
     };
     const calls = [
       ...statements.value.calls,
-      ...takeoverRows.keys(),
+      ...storedRewrites.value.reusedTableCalls,
       ...renamePartition.kept.filter(beforeStructural),
       ...ordered.structural,
       ...renamePartition.kept.filter((call) => !beforeStructural(call)),
@@ -645,7 +637,7 @@ export class PostgresMigrationPlanner implements MigrationPlanner<'sql', 'postgr
           fieldEvents: new Map(fieldEventCalls.map((fieldEvent) => [fieldEvent.call, fieldEvent])),
           storedValues: storedRewrites.value.storedValues,
           storedKeys: storedRewrites.value.storedKeys,
-          variantRows: new Map([...storedRewrites.value.variantRows, ...takeoverRows]),
+          rowDeletions: storedRewrites.value.rowDeletions,
         }),
         {
           fromContract: options.fromContract,
@@ -962,6 +954,12 @@ export class PostgresMigrationPlanner implements MigrationPlanner<'sql', 'postgr
             rename,
             frameworkComponents: options.frameworkComponents,
           }),
+        dropColumnCall: ({ namespaceId, table, column }) =>
+          new DropColumnCall(
+            emissionSchemaForNamespace(options.contract, namespaceId),
+            table,
+            column,
+          ),
         apply: (call) => working.apply(call),
       },
     });
@@ -1097,6 +1095,7 @@ function dropRemovedSchemasStrategy(schemaNames: readonly string[]): CallMigrati
 type StatementCall =
   | RenameTableCall
   | RenameColumnCall
+  | DropColumnCall
   | CreateSchemaCall
   | SetTableSchemaCall
   | RenameSchemaCall;

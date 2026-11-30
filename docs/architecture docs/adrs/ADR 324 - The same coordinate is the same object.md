@@ -69,7 +69,7 @@ An origin object that nothing pairs is removed, even when a new object of the de
 - `--rename Account:Person` pairs the two, and the data is kept.
 - `--delete Account` lets the data go, and the new object starts empty.
 
-On SQL, deleting a model deletes every row of its table before the rest of the plan. Deleting a field moves its column to a name nothing uses, which the plan then drops, and the new field gets a column of its own. Deleting an enum member removes its stored value. The question offers the one new model, field or member as the rename target.
+On SQL, deleting a model deletes every row of its table before the rest of the plan. Deleting a field drops its column, and the new field gets a column of its own. Deleting an enum member removes its stored value. The question offers the one new model, field or member as the rename target.
 
 ## Storage is renamed only when all of it moves
 

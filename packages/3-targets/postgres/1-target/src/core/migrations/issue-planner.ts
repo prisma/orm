@@ -210,6 +210,7 @@ function classifyCall(call: PostgresOpFactoryCall): CallCategory {
     case 'removeStoredKey':
     case 'fillStoredKey':
     case 'deleteRows':
+    case 'deleteEveryRow':
     case 'alterColumnType':
     case 'setNotNull':
     case 'dropNotNull':

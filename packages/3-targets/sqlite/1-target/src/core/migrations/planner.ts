@@ -30,7 +30,6 @@ import type {
   MigrationPlanner,
   MigrationScaffoldContext,
   MigrationTemporaryValue,
-  ModelCoordinate,
   PlanOrigin,
   ResolvedMigrationStatement,
   SchemaDiffIssue,
@@ -51,12 +50,13 @@ import {
   conflictForDisallowedCall,
   issueNode,
   planIssues,
+  tableSpecFromNode,
 } from './issue-planner';
 import {
   DeleteEveryRowCall,
+  DropColumnCall,
+  RecreateTableCall,
   type RemoveStoredValueCall,
-  type RenameColumnCall,
-  type RenameTableCall,
   type SqliteOpFactoryCall,
 } from './op-factory-call';
 import { sqliteCallSubjects } from './operation-subjects';
@@ -81,7 +81,12 @@ import {
   sqliteTableRenameByHand,
   sqliteTableRenameCall,
 } from './table-rename-calls';
-import { createWorkingSchema } from './working-schema';
+import {
+  columnIsReferenced,
+  createWorkingSchema,
+  tableWithoutColumn,
+  type WorkingSchemaCall,
+} from './working-schema';
 
 export function createSqliteMigrationPlanner(
   lowerer: ExecuteRequestLowerer,
@@ -226,15 +231,6 @@ export class SqliteMigrationPlanner
     if (defaultedBackfill !== undefined) {
       return plannerFailure([defaultedBackfill]);
     }
-    const workingTables = sqliteSchemaTables(statements.value.schema);
-    const takeoverRows = new Map<SqliteOpFactoryCall, ModelCoordinate>(
-      (statements.value.storageRenames?.modelTakeovers() ?? [])
-        .filter(({ namespaceId, table }) => workingTables.hasTable(namespaceId, table))
-        .map(({ model, table }): [SqliteOpFactoryCall, ModelCoordinate] => [
-          new DeleteEveryRowCall(table),
-          model,
-        ]),
-    );
     const codecHooks = extractCodecControlHooks(options.frameworkComponents);
     const types = sqlTypeLookupsOf(options.frameworkComponents);
     const { codecLookup } = types;
@@ -242,14 +238,16 @@ export class SqliteMigrationPlanner
       statements: options.statements,
       fromContract: options.fromContract,
       contract: options.contract,
-      tables: workingTables,
+      tables: sqliteSchemaTables(statements.value.schema),
       types,
       policy: options.policy,
+      storageRenames: statements.value.storageRenames,
       calls: {
         storedKeyCalls: sqliteStoredKeyCalls,
         storedKeyFillCalls: (fills) => sqliteStoredKeyFillCalls(fills),
         storedValueCalls: (rewrites) => sqliteStoredValueCalls(rewrites, codecLookup),
         variantRowCalls: (rewrites) => sqliteVariantRowCalls(rewrites, codecLookup),
+        reusedTableCall: ({ table }) => new DeleteEveryRowCall(table),
         storedValueClasses: sqliteStoredValueCallClasses,
       },
     });
@@ -307,7 +305,7 @@ export class SqliteMigrationPlanner
     // as structural ops, no `RawSqlCall` wrap.
     const calls = [
       ...statements.value.calls,
-      ...takeoverRows.keys(),
+      ...storedRewrites.value.reusedTableCalls,
       ...replacedIndexes.calls,
       ...result.value.calls,
       ...storedRewrites.value.calls,
@@ -345,7 +343,7 @@ export class SqliteMigrationPlanner
           new Map(fieldEventCalls.map((fieldEvent) => [fieldEvent.call, fieldEvent])),
           storedRewrites.value.storedValues,
           storedRewrites.value.storedKeys,
-          new Map([...storedRewrites.value.variantRows, ...takeoverRows]),
+          storedRewrites.value.rowDeletions,
           (table) => tablesReferencing(options.contract, table),
         ),
         {
@@ -368,11 +366,11 @@ export class SqliteMigrationPlanner
   private planStatements(
     options: SqlMigrationPlannerPlanOptions,
   ): Result<
-    PlannedStatements<RenameTableCall | RenameColumnCall> & { readonly schema: SqlSchemaIR },
+    PlannedStatements<WorkingSchemaCall> & { readonly schema: SqlSchemaIR },
     SqlPlannerConflict
   > {
     const working = createWorkingSchema(sqliteActualSchema(options.schema));
-    const planned = planStatements<RenameTableCall | RenameColumnCall>({
+    const planned = planStatements<WorkingSchemaCall>({
       statements: options.statements.filter(isRenameStatement),
       fromContract: options.fromContract,
       contract: options.contract,
@@ -393,6 +391,7 @@ export class SqliteMigrationPlanner
             rename,
             frameworkComponents: options.frameworkComponents,
           }),
+        dropColumnCall: ({ table, column }) => sqliteDropColumnCall(working.current, table, column),
         apply: (call) => working.apply(call),
       },
     });
@@ -516,6 +515,32 @@ function retainUnownedExtras(
 }
 
 /** The tables of `contract` with a foreign key to `table`. */
+/**
+ * The call that drops `column` of `table` in the working schema: in place when nothing else of the
+ * table names it, otherwise a rebuild of the table without it and without what names it, since
+ * SQLite cannot drop such a column in place.
+ */
+function sqliteDropColumnCall(
+  schema: SqlSchemaIR,
+  tableName: string,
+  column: string,
+): DropColumnCall | RecreateTableCall {
+  const table = schema.tables[tableName];
+  if (table === undefined || !columnIsReferenced(table, column)) {
+    return new DropColumnCall(tableName, column);
+  }
+  const rebuilt = tableWithoutColumn(table, column);
+  return new RecreateTableCall({
+    tableName,
+    contractTable: tableSpecFromNode(rebuilt),
+    schemaColumnNames: Object.keys(table.columns),
+    indexes: rebuilt.indexes.map((index) => ({ name: index.name, columns: index.columns ?? [] })),
+    summary: `Recreates table ${tableName} without column ${column}`,
+    postchecks: [],
+    operationClass: 'destructive',
+  });
+}
+
 function tablesReferencing(
   contract: SqlMigrationPlannerPlanOptions['contract'],
   table: string,

@@ -1,0 +1,249 @@
+import { asNamespaceId } from '@internal/contract/types';
+import { createDataTypeLookup } from '@internal/framework-components/codec';
+import type {
+  MigrationOperationClass,
+  OpFactoryCall,
+} from '@internal/framework-components/control';
+import { describe, expect, it } from 'vitest';
+import { planStatements } from '../src/core/migrations/statement-planning';
+import type { ReusedTable } from '../src/core/migrations/storage-renames';
+import { planStoredRewrites } from '../src/core/migrations/stored-rewrites';
+import { testCodecLookup } from './enum-entity-fixtures';
+import {
+  ALL_CLASSES,
+  contractOf,
+  fakeTarget,
+  planned,
+  rejection,
+  renameField,
+  renameModel,
+} from './statement-fixtures';
+
+const app = asNamespaceId('app');
+
+function plan(
+  origin: ReturnType<typeof contractOf>,
+  destination: ReturnType<typeof contractOf>,
+  target: ReturnType<typeof fakeTarget>,
+  statements: Parameters<typeof planStatements>[0]['statements'] = [],
+  policy: Parameters<typeof planStatements>[0]['policy'] = ALL_CLASSES,
+) {
+  return planStatements({
+    policy,
+    statements,
+    fromContract: origin,
+    contract: destination,
+    target,
+  });
+}
+
+describe('planStatements, a new field stored in the column of a field the change removes', () => {
+  const origin = contractOf({ User: { table: 'users', fields: { id: 'id', nick: 'n' } } });
+  const destination = contractOf({ User: { table: 'users', fields: { id: 'id', alias: 'n' } } });
+
+  it('drops the column, so the diff adds the new field a column of its own', () => {
+    const result = plan(
+      origin,
+      destination,
+      fakeTarget(['app.users'], { 'app.users': ['id', 'n'] }),
+    );
+    expect(planned(result)).toEqual({
+      calls: ['drop app.users.n'],
+      tableRenames: [],
+      columnRenames: [],
+      alreadyRenamedTables: [],
+      plannedStatements: [],
+    });
+    expect(
+      result.ok && result.value.origins.originColumn({ namespaceId: 'app', table: 'users' }, 'n'),
+    ).toBe('n');
+  });
+
+  it('plans nothing for it when a rename statement pairs the two fields', () => {
+    const statement = renameField('User', 'nick', 'alias');
+    expect(
+      planned(
+        plan(origin, destination, fakeTarget(['app.users'], { 'app.users': ['id', 'n'] }), [
+          statement,
+        ]),
+      ),
+    ).toEqual({
+      calls: [],
+      tableRenames: [],
+      columnRenames: [],
+      alreadyRenamedTables: [],
+      plannedStatements: [{ statement, operations: { kind: 'planned', operationIndexes: [] } }],
+    });
+  });
+
+  it('plans nothing for a column the database does not have', () => {
+    expect(
+      planned(plan(origin, destination, fakeTarget(['app.users'], { 'app.users': ['id'] }))).calls,
+    ).toEqual([]);
+  });
+
+  it('plans nothing when the destination stores no new field in the column', () => {
+    expect(
+      planned(
+        plan(
+          origin,
+          contractOf({ User: { table: 'users', fields: { id: 'id' } } }),
+          fakeTarget(['app.users'], { 'app.users': ['id', 'n'] }),
+        ),
+      ).calls,
+    ).toEqual([]);
+  });
+
+  it('refuses the drop when the command does not plan destructive operations', () => {
+    expect(
+      rejection(
+        plan(origin, destination, fakeTarget(['app.users'], { 'app.users': ['id', 'n'] }), [], {
+          allowedOperationClasses: ['additive', 'widening'],
+        }),
+      ),
+    ).toMatchObject({
+      summary: 'Cannot drop column "users"."n": the plan does not allow "destructive" operations',
+      why: 'Field "app.User.nick" is removed while a new field is stored in column "n", and dropping the column produces a "destructive" operation, which this command does not plan: it plans only "additive", "widening" operations. Make the change with a command that allows "destructive" operations, such as db update or migration plan.',
+    });
+  });
+});
+
+describe('StorageRenames.reusedTables', () => {
+  function reused(
+    origin: ReturnType<typeof contractOf>,
+    destination: ReturnType<typeof contractOf>,
+    statements: Parameters<typeof planStatements>[0]['statements'] = [],
+  ) {
+    const result = plan(origin, destination, fakeTarget(['app.accounts']), statements);
+    if (!result.ok) throw new Error(result.failure.summary);
+    return result.value.storageRenames?.reusedTables();
+  }
+
+  it('lists a removed model whose table the destination keeps for a new model', () => {
+    expect(
+      reused(
+        contractOf({ Account: { table: 'accounts', fields: { id: 'id' } } }),
+        contractOf({ Person: { table: 'accounts', fields: { id: 'id' } } }),
+      ),
+    ).toEqual([
+      { model: { namespaceId: app, model: 'Account' }, namespaceId: 'app', table: 'accounts' },
+    ]);
+  });
+
+  it('lists none when a rename statement pairs the two models', () => {
+    expect(
+      reused(
+        contractOf({ Account: { table: 'accounts', fields: { id: 'id' } } }),
+        contractOf({ Person: { table: 'accounts', fields: { id: 'id' } } }),
+        [renameModel('Account', 'Person')],
+      ),
+    ).toEqual([]);
+  });
+
+  it('lists none when the destination stores no model in the table', () => {
+    expect(
+      reused(
+        contractOf({ Account: { table: 'accounts', fields: { id: 'id' } } }),
+        contractOf({ Person: { table: 'people', fields: { id: 'id' } } }),
+      ),
+    ).toEqual([]);
+  });
+
+  it('lists none when a model that keeps its name is stored in the table too', () => {
+    expect(
+      reused(
+        contractOf({
+          Task: { table: 'accounts', fields: { id: 'id', type: 'type' } },
+          Bug: { table: 'accounts', base: 'Task', fields: { id: 'id' } },
+        }),
+        contractOf({
+          Task: { table: 'accounts', fields: { id: 'id', type: 'type' } },
+          Defect: { table: 'accounts', base: 'Task', fields: { id: 'id' } },
+        }),
+      ),
+    ).toEqual([]);
+  });
+
+  it('lists a removed variant stored in a table of its own, before a removed root model', () => {
+    expect(
+      reused(
+        contractOf({
+          Task: { table: 'tasks', fields: { id: 'id', type: 'type' } },
+          Bug: { table: 'bugs', base: 'Task', fields: { id: 'id', severity: 'severity' } },
+        }),
+        contractOf({
+          Job: { table: 'tasks', fields: { id: 'id', type: 'type' } },
+          Defect: { table: 'bugs', fields: { id: 'id', severity: 'severity' } },
+        }),
+      ),
+    ).toEqual([
+      { model: { namespaceId: app, model: 'Bug' }, namespaceId: 'app', table: 'bugs' },
+      { model: { namespaceId: app, model: 'Task' }, namespaceId: 'app', table: 'tasks' },
+    ]);
+  });
+});
+
+describe('planStoredRewrites, a removed model whose table a new model keeps', () => {
+  const origin = contractOf({ Account: { table: 'accounts', fields: { id: 'id' } } });
+  const destination = contractOf({ Person: { table: 'accounts', fields: { id: 'id' } } });
+
+  function rewrites(
+    allowedOperationClasses: readonly MigrationOperationClass[],
+    tables: readonly string[] = ['app.accounts'],
+  ) {
+    const target = fakeTarget(tables);
+    const statements = plan(origin, destination, target);
+    if (!statements.ok) throw new Error(statements.failure.summary);
+    return planStoredRewrites({
+      statements: [],
+      fromContract: origin,
+      contract: destination,
+      tables: target.tables(),
+      types: { codecLookup: testCodecLookup, dataTypeLookup: createDataTypeLookup([]) },
+      policy: { allowedOperationClasses },
+      storageRenames: statements.value.storageRenames,
+      calls: {
+        storedKeyCalls: () => new Map(),
+        storedKeyFillCalls: () => new Map(),
+        storedValueCalls: () => new Map(),
+        variantRowCalls: () => new Map(),
+        reusedTableCall: (table: ReusedTable) =>
+          ({
+            factoryName: 'deleteEveryRow',
+            operationClass: 'destructive',
+            label: `Delete every row of "${table.table}"`,
+          }) as unknown as OpFactoryCall,
+        storedValueClasses: {
+          isRemoval: (_call): _call is OpFactoryCall => false,
+          replacementOf: (removal) => removal,
+        },
+      },
+    });
+  }
+
+  it('deletes every row of the table, apart from the other stored rewrites, for the removed model', () => {
+    const result = rewrites(['additive', 'widening', 'destructive']).assertOk();
+    expect([
+      result.calls,
+      result.reusedTableCalls.map(({ label }) => label),
+      [...result.rowDeletions.values()],
+    ]).toEqual([[], ['Delete every row of "accounts"'], [{ namespaceId: app, model: 'Account' }]]);
+  });
+
+  it('plans nothing for a table the database does not have', () => {
+    expect(
+      rewrites(['additive', 'widening', 'destructive'], ['app.people']).assertOk().reusedTableCalls,
+    ).toEqual([]);
+  });
+
+  it('refuses the deletion when the command does not plan destructive operations', () => {
+    expect(rewrites(['additive', 'widening']).assertNotOk()).toEqual({
+      kind: 'unsupportedOperation',
+      summary:
+        'Cannot delete the rows of model "app.Account": the plan does not allow "destructive" operations',
+      why: 'Model "app.Account" is removed, and new model "app.Person" is stored in its table "accounts", so the plan deletes its rows first, which is a "destructive" operation, and this command plans only "additive", "widening" operations. Make the change with a command that allows "destructive" operations, such as db update or migration plan.',
+      refusedOperationClass: 'destructive',
+      location: { namespaceId: 'app', entityKind: 'table', entityName: 'accounts' },
+    });
+  });
+});

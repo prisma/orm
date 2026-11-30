@@ -33,11 +33,15 @@ function plan(
     tables: allTables(),
     types,
     policy: { allowedOperationClasses: ['additive', 'widening', 'destructive'] },
+    storageRenames: undefined,
     calls: {
       storedKeyCalls: (rewrites) => new Map(rewrites.map((r) => [callOf('key', r), r])),
       storedKeyFillCalls: (fills) => new Map(fills.map((f) => [callOf('fill', f), f])),
       storedValueCalls: (rewrites) => new Map(rewrites.map((r) => [callOf('value', r), r])),
       variantRowCalls: (rewrites) => new Map(rewrites.map((r) => [callOf('variant', r), r])),
+      reusedTableCall: () => {
+        throw new Error('no table is reused');
+      },
       storedValueClasses: {
         isRemoval: (_call): _call is OpFactoryCall => false,
         replacementOf: (removal) => removal,
@@ -66,7 +70,7 @@ describe('planStoredRewrites', () => {
       result.calls.length,
       result.operationIndexes([other, ...result.calls], statement),
       call === undefined ? undefined : result.storedKeys.get(call),
-      result.variantRows.size,
+      result.rowDeletions.size,
       result.removedVariants,
     ]).toEqual([1, [1], field('GeoPoint', 'lat'), 0, []]);
   });
