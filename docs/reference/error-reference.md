@@ -2035,6 +2035,10 @@ Migration planning (typically during `db init`/`db update`) failed because of co
 
 `migration plan` raises it, as a conflict of kind `nothingToCreate`, when the planner produces no operations for a first migration: the contract describes nothing to create. If the database needs something the contract does not describe, run `prisma migration new` and write the operations in `migration.ts` by hand. `migration new` writes a migration only to the emitted contract, so with `--to` the message says to emit the target first. When there is an earlier contract, a plan with no operations is not refused: `migration plan` writes the migration with no operations and names the storage entities that changed, and `db migrate` applies it by moving the marker.
 
+### MIGRATION.PLAN_ANSWER_INVALID
+
+A program called the control API's `dbUpdate` or `executeMigrationPlanCommand` with an `answerQuestions` callback, and the answers it returned do not fit the questions it was asked: it gave more or fewer answers than questions, left a question unanswered without an answer that plans again (a `rename` or `convert`), answered with a verb the question does not list in its `verbs`, or gave text the question's `validate` rejects. Nothing is applied. Return one answer per question, in order, each with a verb from the question's `verbs` and text its `validate` accepts, or throw from the callback to refuse. Payload: `questions` (the subjects asked about) and `answers` when the count or an open answer is wrong; otherwise `question` (the subject), `verbs` and `answer`.
+
 ### MIGRATION.PLAN_NOT_ARRAY
 
 An authored migration's `operations` getter returned something other than an array. Fix the migration class so `operations` returns an array of operations. Payload: `dir`, `actualValue` (when known).
@@ -2205,6 +2209,10 @@ A reference parsed, but as the wrong kind for the argument position, e.g. a migr
 ### MIGRATION.SAME_SOURCE_AND_TARGET
 
 A migration's `from` and `to` hashes are identical and it declares no data-transform operations, a pure no-op self-edge, which is only allowed when the migration runs at least one `dataTransform`. Change the contract, add a dataTransform, or delete the migration. Payload: `dirName`, `hash`.
+
+### MIGRATION.SCAFFOLD_RUNTIME_UNKNOWN
+
+A program called `shebangLineFor` from `@prisma/orm-toolchain/migration-tools` with a runtime it writes no shebang for. It writes one for `node`, `bun` and `deno`. Pass one of those, or the value `detectScaffoldRuntime()` returns. Payload: `runtime`.
 
 ### MIGRATION.SCHEMA_VERIFY_FAILED
 

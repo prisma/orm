@@ -87,6 +87,18 @@ export function errorDirectoryExists(dir: string): MigrationToolsError {
   });
 }
 
+export function errorScaffoldRuntimeUnknown(runtime: string): MigrationToolsError {
+  return new MigrationToolsError(
+    'MIGRATION.SCAFFOLD_RUNTIME_UNKNOWN',
+    `No shebang for the runtime "${runtime}"`,
+    {
+      why: `A migration file can start with a shebang for node, bun or deno, and "${runtime}" is none of them.`,
+      fix: 'Pass "node", "bun" or "deno", or the runtime detectScaffoldRuntime() returns.',
+      meta: { runtime },
+    },
+  );
+}
+
 export function errorMissingFile(file: string, dir: string): MigrationToolsError {
   return new MigrationToolsError('MIGRATION.FILE_MISSING', `Missing ${file}`, {
     why: `Expected "${file}" in "${dir}" but the file does not exist.`,

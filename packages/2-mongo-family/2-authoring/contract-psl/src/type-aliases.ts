@@ -45,7 +45,7 @@ import {
 } from '@internal/psl-parser/interpret';
 import type { FieldAttributeAst, PslSources } from '@internal/psl-parser/syntax';
 import { ifDefined } from '@internal/utils/defined';
-import { isInvariantError } from '@internal/utils/invariant-error';
+import { InvariantError, isInvariantError } from '@internal/utils/invariant-error';
 import type { DeprecatedTypeNameWarner } from './deprecated-type-names';
 import { unloweredAttributeHint } from './mongo-attribute-specs';
 
@@ -234,7 +234,12 @@ function aliasType(
     });
     return type === undefined ? undefined : { type, valueSet: undefined };
   }
-  if (base.symbol.keyword !== 'enum') {
+  if (base.kind !== 'block') {
+    const later: '%future added value' = base.kind;
+    throw new InvariantError(`Type alias "${symbol.name}" has a base of kind "${later}".`);
+  }
+  const block = base.symbol;
+  if (block.keyword !== 'enum') {
     input.diagnostics.push({
       code: 'PSL_UNSUPPORTED_NAMED_TYPE_BASE',
       message: `Type alias "${symbol.name}" references unsupported base type "${alias.baseName}"`,
@@ -242,7 +247,7 @@ function aliasType(
     });
     return undefined;
   }
-  const codecId = input.codecIdByEnumName.get(base.symbol.name);
+  const codecId = input.codecIdByEnumName.get(block.name);
   if (codecId === undefined || alias.baseResolution.kind !== 'block') return undefined;
   return {
     type: { kind: 'scalar', codecId },
@@ -250,7 +255,7 @@ function aliasType(
       plane: 'domain',
       entityKind: 'enum',
       namespaceId: alias.baseResolution.namespace.id,
-      entityName: base.symbol.name,
+      entityName: block.name,
     },
   };
 }

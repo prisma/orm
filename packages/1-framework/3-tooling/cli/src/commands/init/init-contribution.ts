@@ -9,7 +9,8 @@ import type { TsExpression } from '@internal/ts-render';
  */
 export type ContractEntryInput =
   | { readonly kind: 'starter'; readonly mode: ContractSourceFormat; readonly path: string }
-  | { readonly kind: 'prisma7-schema'; readonly path: string };
+  | { readonly kind: 'prisma7-schema'; readonly path: string }
+  | { readonly kind: '%future added value'; readonly path: string };
 
 /** The exports of the contribution's `configModule`, loaded as the project resolves it. */
 export type ConfigModuleExports = Readonly<Record<string, unknown>>;

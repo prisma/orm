@@ -16,7 +16,10 @@ export interface RenderContractDtsSuccess {
   readonly contractDts: string;
 }
 
-export type RenderContractDtsFailureCode = 'CONTRACT_VALIDATION_FAILED' | 'RENDER_FAILED';
+export type RenderContractDtsFailureCode =
+  | 'CONTRACT_VALIDATION_FAILED'
+  | 'RENDER_FAILED'
+  | (string & {});
 
 export interface RenderContractDtsFailure {
   readonly code: RenderContractDtsFailureCode;

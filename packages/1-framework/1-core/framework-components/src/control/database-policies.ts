@@ -22,9 +22,9 @@ export const ACCESS_WIDENING_LEVELS = [
 ] as const;
 
 /** How a database may change: through migrations (`migrate`), through `db update` (`reconcile`), or both. */
-export type ChangeStrategy = (typeof CHANGE_STRATEGIES)[number];
-export type DataLossLevel = (typeof DATA_LOSS_LEVELS)[number];
-export type AccessWideningLevel = (typeof ACCESS_WIDENING_LEVELS)[number];
+export type ChangeStrategy = (typeof CHANGE_STRATEGIES)[number] | (string & {});
+export type DataLossLevel = (typeof DATA_LOSS_LEVELS)[number] | (string & {});
+export type AccessWideningLevel = (typeof ACCESS_WIDENING_LEVELS)[number] | (string & {});
 
 /** The policies in force on a database, every setting filled. */
 export interface DatabasePolicies {
