@@ -37,14 +37,19 @@ export function capitalized(text: string): string {
  */
 const EMIT_STEP = 'run contract emit';
 
-/** `change`, made in the contract source, then emitted: "X in the contract source, run contract emit". */
-export function contractSourceChange(change: string): string {
-  return `${change} in the contract source, ${EMIT_STEP}`;
+/** `change`, which does not say where it is made: "X in the contract source, run contract emit". */
+export function changeInContractSource(change: string): string {
+  return thenEmit(`${change} in the contract source`);
 }
 
-/** `change`, which itself says where in the contract source it is made, then emitted. */
-export function emittedContractChange(change: string): string {
+/** `change`, which itself says it is made in the contract source, then the emit step: "X, run contract emit". */
+export function thenEmit(change: string): string {
   return `${change}, ${EMIT_STEP}`;
+}
+
+/** A later change of the contract source, after an earlier one was emitted: "X, run contract emit again". */
+export function thenEmitAgain(change: string): string {
+  return `${change}, ${EMIT_STEP} again`;
 }
 
 /**
@@ -56,5 +61,5 @@ export function emittedContractChange(change: string): string {
 export function twoPlansText(first: string, then: string, withStatements = false): string {
   const repeated = withStatements ? ' with the same statements' : '';
   const leftOut = withStatements ? ' without them' : '';
-  return `Make the change in two plans: first ${emittedContractChange(first)}, and plan and apply that${repeated}; then ${then}, ${EMIT_STEP} again, and plan again${leftOut}.`;
+  return `Make the change in two plans: first ${thenEmit(first)}, and plan and apply that${repeated}; then ${thenEmitAgain(then)}, and plan again${leftOut}.`;
 }

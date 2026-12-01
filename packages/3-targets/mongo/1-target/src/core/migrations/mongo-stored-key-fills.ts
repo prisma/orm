@@ -36,7 +36,7 @@ import { unrewritableKeyReason } from './migration-factories';
 import { collectionControlPolicy } from './mongo-control-policy';
 import { temporaryValueOf } from './mongo-field-fills';
 import { modelCoordinates } from './mongo-model-coordinates';
-import { contractSourceChange } from './mongo-plan-text';
+import { changeInContractSource } from './mongo-plan-text';
 import { type ArrivalOf, type PlannedRewrite, rewriteRefusals } from './mongo-rewrite-refusals';
 import { modelAt } from './mongo-statement-planning';
 import { rewriteCollectionOf } from './mongo-stored-key-planning';
@@ -261,7 +261,7 @@ function refused(
     return {
       kind: 'fieldFillRefused',
       summary: `Cannot fill ${fieldText(required, contracts.contract)}: ${reason}`,
-      why: why(`${contractSourceChange('make the field optional')}, then run this command again`),
+      why: why(`${changeInContractSource('make the field optional')}, then run this command again`),
     };
   }
   return {

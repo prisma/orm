@@ -304,7 +304,7 @@ describe('a primary key moved off a column the same plan drops', () => {
 const dbUpdateAdvice =
   'With db update, drop that foreign key yourself, run db update, then add the foreign key back if you still want it.';
 const declaredDbUpdateAdvice =
-  'With db update, drop that foreign key yourself and leave it out of the contract source, run contract emit and db update, then add the foreign key back to both if you still want it, run contract emit, and run db update again.';
+  'With db update, drop that foreign key yourself and leave it out of the contract source, run contract emit, then run db update. Then add the foreign key back to both if you still want it, run contract emit again, and run db update again.';
 const migrationNewAdvice =
   'write the change as its own migration with prisma migration new, dropping that foreign key before the key change and adding it back after it.';
 

@@ -3,7 +3,6 @@ import {
   appliedStatementsInOrder,
   backfillOfDefaultedField,
   detectTableNameCaseChanges,
-  emittedContractChange,
   extractCodecControlHooks,
   fieldStatementColumns,
   type MigrationOperationPolicy,
@@ -23,6 +22,7 @@ import {
   sqlTypeLookupsOf,
   subjectsOfCalls,
   type TargetRefusal,
+  thenEmit,
 } from '@internal/family-sql/control';
 import type { ExecuteRequestLowerer } from '@internal/family-sql/control-adapter';
 import type { TargetBoundComponentDescriptor } from '@internal/framework-components/components';
@@ -1248,7 +1248,7 @@ function extensionsDeclaredByPacks(
             (name): SqlPlannerConflict => ({
               kind: 'unsupportedOperation',
               summary: `Extension "${name}" is declared in namespace "${namespace.id}" by this contract, and an extension pack declares it in namespace "${UNBOUND_PSL_NAMESPACE_NAME}".`,
-              why: `${emittedContractChange('Remove this declaration from the contract source')}, then run this command again; the pack installs the extension.`,
+              why: `${thenEmit('Remove this declaration from the contract source')}, then run this command again; the pack installs the extension.`,
             }),
           ),
   );

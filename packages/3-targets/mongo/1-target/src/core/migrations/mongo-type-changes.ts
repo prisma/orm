@@ -23,7 +23,7 @@ import { castsFrom, isConvertTarget } from './bson-convert';
 import { type CastFieldOptions, unrewritableFieldNameReason } from './migration-factories';
 import { collectionControlPolicy } from './mongo-control-policy';
 import { modelCoordinates } from './mongo-model-coordinates';
-import { emittedContractChange } from './mongo-plan-text';
+import { thenEmit } from './mongo-plan-text';
 import {
   destinationFieldOf,
   destinationModelOf,
@@ -270,7 +270,7 @@ export function unrewritableTypeChangeRefusals(
       {
         kind: 'typeChangeRefused',
         summary: `Cannot change the type of field "${fieldText(change, contract)}" in collection "${change.collection}": its stored name ${JSON.stringify(change.field)} cannot be rewritten: ${reason}`,
-        why: `A cast or a conversion would have to rewrite the field. ${emittedContractChange('Keep its type in the contract source, or store it there under a name without "." that does not start with "$"')}, then run this command again.`,
+        why: `A cast or a conversion would have to rewrite the field. ${thenEmit('Keep its type in the contract source, or store it there under a name without "." that does not start with "$"')}, then run this command again.`,
       },
     ];
   });

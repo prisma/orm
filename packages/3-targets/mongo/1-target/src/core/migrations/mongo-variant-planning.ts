@@ -28,11 +28,12 @@ import { type DocumentMove, documentMoveOf, type MovingModel } from './mongo-doc
 import { documentCollectionOf, modelCoordinates, sameModel } from './mongo-model-coordinates';
 import {
   capitalized,
-  contractSourceChange,
+  changeInContractSource,
   documentMovesText,
-  emittedContractChange,
   joinedList,
   modelNamesText,
+  thenEmit,
+  thenEmitAgain,
   twoContractChangesText,
 } from './mongo-plan-text';
 import {
@@ -294,7 +295,7 @@ function collectionRefusal(
     change,
     label,
     `collection "${change.collection}" is a time-series collection`,
-    `${TIME_SERIES_UPDATES}, so the plan does not rewrite or delete the documents of a variant there. ${contractSourceChange('Keep the variant and its discriminator value')}, then run this command again.`,
+    `${TIME_SERIES_UPDATES}, so the plan does not rewrite or delete the documents of a variant there. ${changeInContractSource('Keep the variant and its discriminator value')}, then run this command again.`,
   );
 }
 
@@ -317,11 +318,11 @@ function variantRoute(
     moves.map((move) => `${modelNamesText(namesOf(move))} to collection ${quoted(move.to)}`),
   );
   const sameTarget = `Write that first contract as this one with ${variantText(change.model)} kept, so its plan changes ${moves.length === 1 ? `collection ${quoted(moves[0]?.to ?? '')}` : 'those collections'} as this plan does, which the steps below expect.`;
-  const firstMove = `First ${emittedContractChange(`move ${destinations}, keep ${variantText(change.model)} as it is`)}, and plan that with migration plan. ${sameTarget}\n\n${documentMovesText(moves)}\n\nUnder db update, first stop writes to collection ${quoted(change.collection)}, then move the documents of ${modelNamesText(moving)} out of it by hand, then apply that change, and allow writes again only once it is applied: a document of ${modelNamesText(moving)} written there after the copy would not be moved. Applied before the move, the change can stop at the new validator of collection ${quoted(change.collection)}, which need not accept those documents.`;
+  const firstMove = `First ${thenEmit(`move ${destinations}, keep ${variantText(change.model)} as it is`)}, and plan that with migration plan. ${sameTarget}\n\n${documentMovesText(moves)}\n\nUnder db update, first stop writes to collection ${quoted(change.collection)}, then move the documents of ${modelNamesText(moving)} out of it by hand, then apply that change, and allow writes again only once it is applied: a document of ${modelNamesText(moving)} written there after the copy would not be moved. Applied before the move, the change can stop at the new validator of collection ${quoted(change.collection)}, which need not accept those documents.`;
   if (staying.length === 0) {
-    return `A model that moves out of collection ${quoted(change.collection)} leaves its documents in it, so make the change in two plans. ${firstMove}\n\nThen ${emittedContractChange(`make the change to ${variantText(change.model)}`)} again, and plan again. Or ${contractSourceChange(keep)}, then run this command again.`;
+    return `A model that moves out of collection ${quoted(change.collection)} leaves its documents in it, so make the change in two plans. ${firstMove}\n\nThen ${thenEmitAgain(`make the change to ${variantText(change.model)}`)}, and plan again. Or ${changeInContractSource(keep)}, then run this command again.`;
   }
-  const stayAdvice = `To change only the documents of ${variantText(change.model)}, ${change.statement === undefined ? `move the models to separate collections, or ${contractSourceChange(keep)}, then run this command again` : SEPARATE_THE_MODELS}.`;
+  const stayAdvice = `To change only the documents of ${variantText(change.model)}, ${change.statement === undefined ? `move the models to separate collections, or ${changeInContractSource(keep)}, then run this command again` : SEPARATE_THE_MODELS}.`;
   return moving.length === 0
     ? stayAdvice
     : `${stayAdvice} ${capitalized(modelNamesText(moving))} also ${moving.length === 1 ? 'moves' : 'move'} out of collection ${quoted(change.collection)} but ${moving.length === 1 ? 'leaves its' : 'leave their'} documents in it, so that move goes in a plan of its own before this change. ${firstMove}`;

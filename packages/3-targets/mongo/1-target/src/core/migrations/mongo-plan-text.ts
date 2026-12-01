@@ -353,14 +353,19 @@ export function documentMovesText(moves: readonly DocumentMove[]): string {
  */
 const EMIT_STEP = 'run contract emit';
 
-/** `change`, made in the contract source, then emitted: "X in the contract source, run contract emit". */
-export function contractSourceChange(change: string): string {
-  return `${change} in the contract source, ${EMIT_STEP}`;
+/** `change`, which does not say where it is made: "X in the contract source, run contract emit". */
+export function changeInContractSource(change: string): string {
+  return thenEmit(`${change} in the contract source`);
 }
 
-/** `change`, which itself says where in the contract source it is made, then emitted. */
-export function emittedContractChange(change: string): string {
+/** `change`, which itself says it is made in the contract source, then the emit step: "X, run contract emit". */
+export function thenEmit(change: string): string {
   return `${change}, ${EMIT_STEP}`;
+}
+
+/** A later change of the contract source, after an earlier one was emitted: "X, run contract emit again". */
+export function thenEmitAgain(change: string): string {
+  return `${change}, ${EMIT_STEP} again`;
 }
 
 /**
@@ -382,7 +387,7 @@ export function twoPlansText(
   const leftOut =
     statements === undefined ? '' : ` without ${statements === 'statement' ? 'it' : 'them'}`;
   const achieves = firstDoes === undefined ? '' : `, ${firstDoes}`;
-  return `Make the change in two plans: first ${emittedContractChange(first)}, and plan and apply that${repeated}${achieves}; then ${then}, ${EMIT_STEP} again, and plan again${leftOut}.`;
+  return `Make the change in two plans: first ${thenEmit(first)}, and plan and apply that${repeated}${achieves}; then ${thenEmitAgain(then)}, and plan again${leftOut}.`;
 }
 
 /**
@@ -390,5 +395,5 @@ export function twoPlansText(
  * a migration or by `db update`: `first` frees what the change needs, and `then` makes it.
  */
 export function twoContractChangesText(first: string, then: string): string {
-  return `Make the change as two changes to the contract source, and apply the first, by a migration or by db update, before you make the second: first ${emittedContractChange(first)}, and apply that; then ${then}, ${EMIT_STEP} again, and apply that.`;
+  return `Make the change as two changes to the contract source, and apply the first, by a migration or by db update, before you make the second: first ${thenEmit(first)}, and apply that; then ${thenEmitAgain(then)}, and apply that.`;
 }

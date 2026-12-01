@@ -32,7 +32,7 @@ import { notOk, ok, type Result } from '@internal/utils/result';
 import { unrewritableKeyReason } from './migration-factories';
 import { collectionControlOf, collectionControlPolicy } from './mongo-control-policy';
 import { modelCoordinates, sameModel } from './mongo-model-coordinates';
-import { contractSourceChange } from './mongo-plan-text';
+import { changeInContractSource } from './mongo-plan-text';
 import { fieldRenamesConflict } from './mongo-rename-conflicts';
 import {
   type ArrivalOf,
@@ -213,7 +213,7 @@ function embeddedModelChanges(
 
 /** A change of the contract source that leaves the key as the origin has it, then the run again. */
 function keptInContract(keep: string): string {
-  return `${contractSourceChange(keep)}, then run this command again`;
+  return `${changeInContractSource(keep)}, then run this command again`;
 }
 
 /** The field a key change is about, as a refusal names it. */
