@@ -1,5 +1,5 @@
 /**
- * An application that exports a contract written with `defineContract`, or a row read through an emitted contract, and builds with `declaration: true` needs TypeScript to name every type the contract's inferred type mentions. TypeScript names a type only through a module specifier that works from the application, such as an entrypoint the file imports that re-exports the type. Under pnpm's isolated layout the platform packages a facade names as peers are reached from the facade through `.pnpm/…` paths, so a type only they export cannot be named (TS2742), although the application lists them. Each source here imports only facade and extension entrypoints, as an outside application does, and is compiled inside a project that installed the packed packages the way ADR 329 says an application lists them.
+ * An application that exports a contract written with `defineContract`, a row read through an emitted contract, or a value taken from an open set of values (ADR 341), and builds with `declaration: true` needs TypeScript to name every type the contract's inferred type mentions. TypeScript names a type only through a module specifier that works from the application, such as an entrypoint the file imports that re-exports the type. Under pnpm's isolated layout the platform packages a facade names as peers are reached from the facade through `.pnpm/…` paths, so a type only they export cannot be named (TS2742), although the application lists them. Each source here imports only facade and extension entrypoints, as an outside application does, and is compiled inside a project that installed the packed packages the way ADR 329 says an application lists them.
  */
 import { execFileSync } from 'node:child_process';
 import {
@@ -153,7 +153,7 @@ function declarationErrors(applicationSourcesDir: string, source: string): reado
   ];
 }
 
-describe('declaration emit of an exported contract, or of rows read through one, in an application that installed the published packages', () => {
+describe('declaration emit of an exported contract, of rows read through one, or of values taken from an open set of values, in an application that installed the published packages', () => {
   let scratch: string;
   let applicationSourcesDir: string;
   let listed: { readonly packages: readonly string[]; readonly registry: Record<string, string> };
@@ -197,6 +197,9 @@ describe('declaration emit of an exported contract, or of rows read through one,
       'mixed.ts',
       'mongo.ts',
       'mysql.ts',
+      'open-set-column-default.ts',
+      'open-set-geometry.ts',
+      'open-set-inline-strings.ts',
       'pgvector.ts',
       'plain.ts',
       'postgis-emitted-row.ts',
