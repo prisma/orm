@@ -76,7 +76,7 @@ PR #341's existing runner continues to use `query` throughout (it opens `BEGIN E
 PR #341's runner wraps the entire migration in `BEGIN EXCLUSIVE … COMMIT` with interactive reads inside. D1's import API is not interactive — you submit a SQL file and poll for outcome. The lifecycle restructures into four phases:
 
 0. **Prisma's own tables**: apply the `_prisma` contract space first, in an import of its own, as every command that changes a database does, so the reads below find the signatures in `prisma_signatures` and not in a release candidate's `_prisma_marker`.
-1. **Pre-phase reads** (via `driver.query`): introspect current schema, read the contract signature, compute which operations to skip based on their postchecks, verify origin-hash compatibility. Non-atomic reads. If any check aborts the migration, no state has changed.
+1. **Pre-phase reads** (via `driver.query`): introspect current schema, read the contract signature, compute which operations to skip based on their postchecks, verify origin-hash compatibility. Non-atomic reads. If any check aborts the migration, nothing after phase 0 has changed; phase 0 commits on its own, so a release candidate's tables stay upgraded.
 2. **Apply script** (via `driver.applyScript`): construct a single SQL script containing, in order —
    - `PRAGMA foreign_keys = OFF;`
    - Each non-skipped operation's DDL, including recreate-table operations for tables with incoming CASCADE FKs
