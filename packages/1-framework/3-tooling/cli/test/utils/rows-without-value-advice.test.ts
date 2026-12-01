@@ -32,8 +32,8 @@ describe('the advice for rows a required field has no value for', () => {
     );
   });
 
-  it('on db update --to, re-runs db update to the emitted contract after the contract source change, and says so', () => {
-    const fix = (reason: 'nullValues' | 'newField') =>
+  it('on db update --to a ref, re-runs db update to the emitted contract after the contract source change, and says what becomes of the ref', () => {
+    const fix = (reason: 'nullValues' | 'newField', refToAdvance: string | undefined) =>
       dbUpdateError(
         {
           ...runnerFailed,
@@ -41,11 +41,28 @@ describe('the advice for rows a required field has no value for', () => {
           rowsWithoutValue: [{ field: 'Item.note', reason, rows: 3, discriminator: false }],
           planFrom: DATABASE,
         },
-        { ...FROM_PROJECT, rerunArgs: ['--to', 'production', '--advance-ref', 'production'] },
+        {
+          ...FROM_PROJECT,
+          rerunArgs:
+            refToAdvance === undefined
+              ? ['--to', 'production']
+              : ['--to', 'production', '--advance-ref', refToAdvance],
+          targetRef: 'production',
+          ...(refToAdvance === undefined ? {} : { refToAdvance }),
+        },
       ).nextActions?.find(({ kind }) => kind === 'edit-file')?.label;
-    expect([fix('nullValues'), fix('newField')]).toEqual([
-      'Keep the field optional: make it optional in the contract source again, run `{bin} contract emit`, and run `{bin} db update --advance-ref production` again, which goes to the emitted contract and not to the one `--to production` names',
-      'Make the field optional in the contract source, run `{bin} contract emit`, and run `{bin} db update --advance-ref production` again, which goes to the emitted contract and not to the one `--to production` names',
+    const advances =
+      'which goes to the emitted contract and not to the one `production` names, and then moves `production` to the emitted contract';
+    const keeps =
+      "which goes to the emitted contract and not to the one `production` names; `production` keeps naming the contract the run was going to, so if it should name the emitted contract, run `{bin} migration ref set production <contract>` with the emitted contract's hash";
+    expect([
+      fix('nullValues', 'production'),
+      fix('newField', 'production'),
+      fix('nullValues', undefined),
+    ]).toEqual([
+      `Keep the field optional: make it optional in the contract source again, run \`{bin} contract emit\`, and run \`{bin} db update --advance-ref production\` again, ${advances}`,
+      `Make the field optional in the contract source, run \`{bin} contract emit\`, and run \`{bin} db update --advance-ref production\` again, ${advances}`,
+      `Keep the field optional: make it optional in the contract source again, run \`{bin} contract emit\`, and run \`{bin} db update\` again, ${keeps}`,
     ]);
   });
 

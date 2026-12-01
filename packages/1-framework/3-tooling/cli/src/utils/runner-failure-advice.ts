@@ -26,7 +26,6 @@ import {
   dbMigrateToEmitted,
   dbUpdateRerun,
   dbUpdateToEmitted,
-  givenTo,
   type PrintedPlan,
   printedPath,
   printedPlan,
@@ -127,12 +126,14 @@ function refAfterApply(
  * needed, but the failed run may have undone migrations before the failed one, so the database
  * still applies to the emitted contract.
  */
+const TO_EMITTED_CONTRACT = {
+  contract: 'the emitted contract',
+  named: 'the emitted contract',
+  hash: "the emitted contract's hash",
+} as const;
+
 function applyWithoutNewMigration(invocation: CliInvocation): string {
-  const ref = refAfterApply(invocation, {
-    contract: 'the emitted contract',
-    named: 'the emitted contract',
-    hash: "the emitted contract's hash",
-  });
+  const ref = refAfterApply(invocation, TO_EMITTED_CONTRACT);
   const apply = `run ${quoted(dbMigrateToEmitted(invocation))}, which applies the migrations the database still lacks`;
   return ref === undefined ? apply : `${apply}. It ${ref}`;
 }
@@ -222,8 +223,8 @@ export function dbUpdateRowsWithoutValueAdvice(
               ),
             ];
   const [first] = reports;
-  const to = givenTo(invocation);
-  const updateAgain = `${emitStep(invocation)}, and run ${quoted(dbUpdateToEmitted(invocation))} again${to === undefined ? '' : `, which goes to the emitted contract and not to the one \`--to ${to}\` names`}`;
+  const ref = refAfterApply(invocation, TO_EMITTED_CONTRACT);
+  const updateAgain = `${emitStep(invocation)}, and run ${quoted(dbUpdateToEmitted(invocation))} again${ref === undefined ? '' : `, which ${ref}`}`;
   if (first?.reason === 'nullValues') {
     const keep = optionalFields([first], 'the field');
     return [

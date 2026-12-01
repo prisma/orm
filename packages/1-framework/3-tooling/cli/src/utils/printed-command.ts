@@ -105,13 +105,6 @@ export function dbUpdateToEmitted(invocation: CliInvocation): string {
   ]);
 }
 
-/** The `--to` the run was given, as it was written, when it was given one. */
-export function givenTo(invocation: CliInvocation): string | undefined {
-  const given = invocation.rerunArgs ?? [];
-  const at = given.indexOf('--to');
-  return at === -1 ? undefined : given[at + 1];
-}
-
 function flagsToEmitted(invocation: CliInvocation): readonly string[] {
   const given = invocation.rerunArgs ?? [];
   return given.filter(
