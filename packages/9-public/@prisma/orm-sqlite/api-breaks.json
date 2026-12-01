@@ -1746,6 +1746,15 @@
     "reason": "Removed: the ORM client returned by orm() holds only the contract's namespaces or models. `fragment` is a member of the facade's client, `db.fragment(...)`, so a namespace or model named `fragment` no longer hides it."
   },
   {
+    "path": "./orm-client",
+    "export": "FunctionCondition",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "It now takes the contract’s codec types, as `FunctionCondition<CodecTypes>`, so a use without type arguments no longer compiles."
+  },
+  {
     "path": "./relational-core/ast",
     "export": "CapabilityRequirement",
     "test": "exists",
@@ -1762,5 +1771,14 @@
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "e3b0c44298fc1c14",
     "reason": "A contract's required capabilities, and the capabilities a target, adapter or driver declares, are now a sorted list of keys such as `db.returning`, not flags grouped by provider; `lockStrengthCapabilities` and `lockOptionCapabilities` give a key, and the helpers that converted between the two forms (`capabilitiesFromKeys`, `capabilityKeysOf`, `mergeCapabilityMatrices`, `missingCapability`, `postgresRequiredCapabilities`) are removed."
+  },
+  {
+    "path": "./builder/types",
+    "export": "BooleanCodecType",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "It now takes the contract’s codec types, as `BooleanCodecType<CodecTypes>`, so a use without type arguments no longer compiles."
   }
 ]
