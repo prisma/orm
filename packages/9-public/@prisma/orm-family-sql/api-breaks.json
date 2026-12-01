@@ -1355,7 +1355,7 @@
     "test": "constructor",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "5c267bc4fad2fe7f",
+    "fingerprint": "ce2445c2dc7c7e99",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It uses AccessWideningLevel, ChangeStrategy, ColumnDefault, ContractFieldType, DataLossLevel and IncludeCombineBranch, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -1364,7 +1364,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "5c267bc4fad2fe7f",
+    "fingerprint": "ce2445c2dc7c7e99",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It uses AccessWideningLevel, ChangeStrategy, ColumnDefault, ContractFieldType, DataLossLevel and IncludeCombineBranch, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -1373,7 +1373,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "5c267bc4fad2fe7f",
+    "fingerprint": "ce2445c2dc7c7e99",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It uses AccessWideningLevel, ChangeStrategy, ColumnDefault, ContractFieldType, DataLossLevel and IncludeCombineBranch, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -2111,8 +2111,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "29bd9ea1f3faeb3b",
-    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It also uses IncludeCombineBranch, which now carries a catch-all member. Its required capabilities, and the capabilities components declare, are now a sorted list of keys such as `db.returning`."
+    "fingerprint": "13a8ca77f1e5cc11",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It also uses IncludeCombineBranch, which now carries a catch-all member. Its required capabilities, and the capabilities components declare, are now a sorted list of keys such as `db.returning`. `updateAll` and `updateAndCount` also take a callback and have a second type parameter, so a call that passes one explicit type argument no longer compiles, and in an ORM callback an `fns` comparison of a field with a plain value now takes the field's input type."
   },
   {
     "path": "./orm-client",
@@ -2120,8 +2120,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "29bd9ea1f3faeb3b",
-    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It also uses IncludeCombineBranch, which now carries a catch-all member. Its required capabilities, and the capabilities components declare, are now a sorted list of keys such as `db.returning`."
+    "fingerprint": "13a8ca77f1e5cc11",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It also uses IncludeCombineBranch, which now carries a catch-all member. Its required capabilities, and the capabilities components declare, are now a sorted list of keys such as `db.returning`. `updateAll` and `updateAndCount` also take a callback and have a second type parameter, so a call that passes one explicit type argument no longer compiles, and in an ORM callback an `fns` comparison of a field with a plain value now takes the field's input type."
   },
   {
     "path": "./orm-client",
@@ -2183,7 +2183,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "aacf7ef0dc44605b",
+    "fingerprint": "b38251cab58713c4",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It also uses IncludeCombineBranch, which now carries a catch-all member. Its required capabilities, and the capabilities components declare, are now a sorted list of keys such as `db.returning`."
   },
   {
@@ -2201,7 +2201,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "aacf7ef0dc44605b",
+    "fingerprint": "b38251cab58713c4",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It also uses IncludeCombineBranch, which now carries a catch-all member. Its required capabilities, and the capabilities components declare, are now a sorted list of keys such as `db.returning`."
   },
   {
@@ -2228,7 +2228,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "9ad543c7b41db0b9",
+    "fingerprint": "f22b7f90265206e9",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. Its required capabilities, and the capabilities components declare, are now a sorted list of keys such as `db.returning`."
   },
   {
@@ -2237,7 +2237,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "4959e9dd5d1f4a3c",
+    "fingerprint": "778886141d2dda92",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It also uses IncludeCombineBranch, which now carries a catch-all member. It also changes because `fragment` moved from the ORM client to the facade's client (ADR 342). Its required capabilities, and the capabilities components declare, are now a sorted list of keys such as `db.returning`."
   },
   {
