@@ -83,7 +83,7 @@ type ParamsSchemaDeclaration<Params extends DataTypeParams> = {
   readonly paramKeys: DataTypeParamKeysOf<Params>;
 };
 
-/** A data type's parameter schema, a Standard Schema of its parameters from any library, with the keys it declares; or neither, for a type without parameters. Parameters narrower than {@link DataTypeParams}, including any that name their keys, come only with a schema, since nothing else checks them. */
+/** A data type's parameter schema, a Standard Schema of its parameters from any library, with the keys it declares; or neither, when the parameters name no keys and narrow no values ({@link DataTypeParams}, `{}` or `Record<never, never>`). Any other parameters, given as a type argument or inferred from a hook, come only with a schema, since nothing else checks them. A hook generic over its parameters, or typed `DataTypeParams & {…}`, is not caught, and still needs one. */
 export type DataTypeParamsDeclaration<Params extends DataTypeParams = DataTypeParams> = [
   NamedKeysOf<Params>,
 ] extends [never]

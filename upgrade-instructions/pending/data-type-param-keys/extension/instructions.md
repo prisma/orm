@@ -2,12 +2,12 @@
 changes:
   - id: data-type-param-keys
     summary: |
-      A data type with a parameter schema now declares its parameters beside it as `paramKeys`, each one `'required'` or `'optional'`, in `sqlDataType(...)` from `@prisma/orm-family-sql/contract/data-type`, `mongoDataType(...)` from `@prisma/orm-family-mongo/contract/data-type` and `dataType(...)` from `@prisma/orm-framework/components/codec`. A declaration with `params` and no `paramKeys` no longer type-checks, and fails at run time with an `InvariantError`. A declaration without `params` whose `normalize`, `catalogParams` or `render` takes parameters with named keys no longer type-checks either: it must declare `params`. `params` is now typed as a Standard Schema (`StandardSchemaV1` from `@standard-schema/spec`), so a schema built by any copy of arktype is accepted without a cast and its refusals are honoured. A type constructor may map an argument only onto a key the data type's `paramKeys` declares.
+      A data type with a parameter schema now declares its parameters beside it as `paramKeys`, each one `'required'` or `'optional'`, in `sqlDataType(...)` from `@prisma/orm-family-sql/contract/data-type`, `mongoDataType(...)` from `@prisma/orm-family-mongo/contract/data-type` and `dataType(...)` from `@prisma/orm-framework/components/codec`. A declaration with `params` and no `paramKeys` no longer type-checks, and fails at run time with an `InvariantError`. A declaration without `params` must now have parameters that name no keys and narrow no values: the broad `DataTypeParams`, `{}` or `Record<never, never>`. So a declaration without `params` whose hooks are typed with other parameters, taken by `normalize`, `catalogParams` or `render` or returned by `fromReported`, or given as a type argument, no longer type-checks either: it must declare `params`. `params` is now typed as a Standard Schema (`StandardSchemaV1` from `@standard-schema/spec`), so a schema built by any copy of arktype is accepted without a cast and its refusals are honoured. A type constructor may map an argument only onto a key the data type's `paramKeys` declares.
     detection:
       glob: "**/*.{ts,mts,cts}"
       matches:
-        - '(?:sqlDataType|mongoDataType|(?<![\w$.])dataType)\s*(?:<[^>]*>)?\s*\([\s\S]*?\bparams\s*[:,}]'
-        - '(?:sqlDataType|mongoDataType|(?<![\w$.])dataType)\s*(?:<[^>]*>)?\s*\([\s\S]*?\b(?:normalize|catalogParams|render)\s*(?::\s*)?\(\s*[\w$]+\s*:'
+        - '(?<![\w$]|[\w$)\]]\.)(?:sqlDataType|mongoDataType|dataType)\s*(?:<[\s\S]*?>)?\s*\([\s\S]*?\bparams\s*[:,}]'
+        - '(?<![\w$]|[\w$)\]]\.)(?:sqlDataType|mongoDataType|dataType)\s*(?:<[\s\S]*?>)?\s*\([\s\S]*?\b(?:normalize|catalogParams|render|fromReported)\b'
   - id: data-type-schema-key-helpers-removed
     summary: |
       `objectSchemaKeys`, `requiredSchemaKeys` and `schemaKeysAllowing` are no longer exported by `@prisma/orm-framework/components` and `@prisma/orm-framework/components/codec`. Read a data type's parameters from its `paramKeys` instead, or call `requiredParamKeys(type)`. `DataType.params` is a Standard Schema: check parameters with `dataTypeParamsProblem(type, params)` or `params['~standard'].validate(value)`, not by calling it.
@@ -24,14 +24,14 @@ changes:
       matches:
         - '\.params\s*(?:\?\.|\.)\s*(?:and|or|merge|pipe|narrow|infer|inferIn|inferOut|json|expression|allows|assert|keyof|omit|pick|partial|describe|configure|onUndeclaredKey|onDeepUndeclaredKey|toJsonSchema|brand|satisfying)(?![\w$])'
         - '\bextends\s+(?:Sql|Mongo)?DataTypeSpec(?![\w$])'
-        - '\b(?:Sql|Mongo)?DataTypeSpec<\s*[A-Z][\w$]*\s*>'
+        - '\{[^{}]*\.\.\.\s*([\w$]+)\s*\}\s*[=:][\s\S]*?(?<![\w$]|[\w$)\]]\.)(?:sqlDataType|mongoDataType|dataType)\s*(?:<[\s\S]*?>)?\s*\(\s*[^,()]+,\s*\1\s*,?\s*\)'
 ---
 
 # Data types declare their parameter keys
 
 ## `data-type-param-keys`
 
-Add `paramKeys` beside every `params` in a data type declaration. List each key of the parameter schema, in the schema's order, as `'required'` when the schema requires it and `'optional'` when the schema lets it be absent. In an arktype schema an optional key is written with a trailing `?`, such as `'srid?'`; another library marks it its own way. Leave out arktype's `'+'` key, which is not a parameter. For a schema of a union, list every key any member lists, as `'required'` only when every member requires it. A declaration without `params` needs no change, unless its hooks take narrowed parameters (see below).
+Add `paramKeys` beside every `params` in a data type declaration. List each key of the parameter schema, in the schema's order, as `'required'` when the schema requires it and `'optional'` when the schema lets it be absent. In an arktype schema an optional key is written with a trailing `?`, such as `'srid?'`; another library marks it its own way. Leave out arktype's `'+'` key, which is not a parameter. For a schema of a union, list every key any member lists, as `'required'` only when every member requires it. A declaration without `params` needs no change, unless its parameters name keys or narrow their values (see below).
 
 When `params` names a schema declared as a constant, such as `geometryParams`, declare its keys once, right after that constant's statement, as a constant named after it with `Params` replaced by `ParamKeys`, written `as const satisfies DataTypeParamKeysOf<typeof geometryParams.infer>`, and write `paramKeys` on the line after `params`. Import `DataTypeParamKeysOf` as a type from `@prisma/orm-framework/components/codec`, in the file's existing import from that module when it has one. For a schema that is not built with arktype, write `DataTypeParamKeysOf<StandardSchemaV1.InferInput<typeof geometryParams>>`.
 
@@ -60,7 +60,7 @@ export const geometry = sqlDataType('acme/geometry', {
 
 When `params` is written inline, write the keys inline on the next line: `paramKeys: { srid: 'optional' },`. The compiler checks `paramKeys` against the schema, inline or through `satisfies`: a missing key, an extra key, or `'optional'` for a required key is a type error. A constant without `satisfies` is not checked for an extra key.
 
-A declaration without `params` whose `normalize`, `catalogParams` or `render` takes parameters with named keys, such as `normalize: (params: { readonly length?: number }) => …`, no longer type-checks, because nothing checks those parameters before the hook reads them. Add a schema of those parameters as `params`, with its `paramKeys`. A hook that takes the parameters without naming their keys needs no change.
+A declaration without `params` must have parameters that name no keys and narrow no values: the broad `DataTypeParams` (or `SqlTypeParams`), `{}` or `Record<never, never>`. The compiler checks this on the parameter type, so a declaration without `params` no longer type-checks when `normalize`, `catalogParams` or `render` is typed to take other parameters, such as `normalize: (params: { readonly length?: number }) => …` or `(params: Readonly<Record<string, number>>) => …`, when `fromReported` returns parameters with named keys, or when the call gives such parameters as a type argument. Nothing checks those parameters before the hooks read them. Add a schema of those parameters as `params`, with its `paramKeys`. A hook whose parameters are not annotated, or are typed as the broad parameters, needs no change. The compiler does not catch a hook that is generic over its parameters, such as `<P extends { readonly length?: number }>(params: P) => …`, or one typed `DataTypeParams & { readonly length?: number }`: such a declaration still compiles without `params`, but its hook reads parameters nothing has checked, so give it a schema too. A file this change's detection matches can also declare a hook that needs no change, or call a function named `render` or `normalize` that is not a hook; leave those alone.
 
 Remove any cast that made a schema from another copy of arktype fit `params`, such as `as unknown as Type<…>`. The cast is no longer needed, and parameters that schema refuses are now refused with `CONTRACT.TYPE_PARAMS_INVALID`.
 
@@ -169,7 +169,7 @@ type Params = typeof acmeTextParams.infer;
 const ok = dataTypeParamsProblem(acmeText, params) === undefined;
 ```
 
-`DataTypeSpec`, `SqlDataTypeSpec` and `MongoDataTypeSpec` now depend on their parameter type: parameters with named keys need `params` and `paramKeys`, and the broad parameters take both or neither. An interface that extends one of them with no type argument, or with a type parameter, no longer compiles. Make it a type alias of an intersection:
+`DataTypeSpec`, `SqlDataTypeSpec` and `MongoDataTypeSpec` now depend on their parameter type: parameters that name keys or narrow their values need `params` and `paramKeys`, and parameters that do neither take both or neither. An interface that extends one of them with no type argument, or with a type parameter, no longer compiles. Make it a type alias of an intersection:
 
 ```ts
 // before
@@ -200,6 +200,6 @@ export function acmeDataType<P extends SqlTypeParams>(id: string, spec: AcmeData
 }
 ```
 
-If one of the function's own fields has the same name as a field of the spec, build the spec to pass with spread instead, as `sqlDataType(id, { ...spec, read })`. This change's detection also matches a spec type over concrete parameters, such as `SqlDataTypeSpec<AcmeParams>`; change only functions whose spec type takes the function's own type parameter. `SqlTypeParams` is exported by `@prisma/orm-family-sql/contract/data-type`.
+If one of the function's own fields has the same name as a field of the spec, build the spec to pass with spread instead, as `sqlDataType(id, { ...spec, read })`. This change's detection matches a rest-destructured copy passed to one of the three functions; change it only when the destructured value is a data type spec. `SqlTypeParams` is exported by `@prisma/orm-family-sql/contract/data-type`.
 
 A file this change's detection matches can also read `.params` of something that is not a data type, such as a route; change only reads of a data type's `params`.
