@@ -34,13 +34,12 @@ it('declares a list parameter as a list expression of its element codec', () => 
   expect(params.ids.buildAst()).toMatchObject({
     codec: { codecId: 'pg/int8@1', many: true },
     nullable: false,
-    elementNullable: false,
   });
   expect(params.tags.buildAst()).toMatchObject({
     codec: { codecId: 'pg/text@1', many: true },
     nullable: true,
-    elementNullable: true,
   });
+  expect(params.tags.returnType).toMatchObject({ many: true, elementNullable: true });
 });
 
 it('declares a list from many alone, with elements that may not be null unless it says so', () => {

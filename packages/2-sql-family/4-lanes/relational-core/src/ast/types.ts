@@ -684,24 +684,17 @@ export class PreparedParamRef extends Expression {
   readonly name: string;
   readonly codec: CodecRef;
   readonly nullable: boolean;
-  readonly elementNullable: boolean;
 
-  constructor(name: string, codec: CodecRef, nullable = false, elementNullable = false) {
+  constructor(name: string, codec: CodecRef, nullable = false) {
     super();
     this.name = name;
     this.codec = frozenCodecRef(codec);
     this.nullable = nullable;
-    this.elementNullable = elementNullable;
     this.freeze();
   }
 
-  static of(
-    name: string,
-    codec: CodecRef,
-    nullable = false,
-    elementNullable = false,
-  ): PreparedParamRef {
-    return new PreparedParamRef(name, codec, nullable, elementNullable);
+  static of(name: string, codec: CodecRef, nullable = false): PreparedParamRef {
+    return new PreparedParamRef(name, codec, nullable);
   }
 
   override accept<R>(visitor: ExprVisitor<R>): R {
@@ -1349,15 +1342,6 @@ export class BinaryExpr extends Expression {
     return new BinaryExpr('notIn', left, right);
   }
 
-  /** Whether this is `in` or `notIn` with one expression holding the whole list on the right, such as a list parameter or a list column, rather than a fixed list or a subquery. */
-  isListExpressionMembership(): boolean {
-    return (
-      (this.op === 'in' || this.op === 'notIn') &&
-      this.right.kind !== 'list' &&
-      this.right.kind !== 'subquery'
-    );
-  }
-
   override accept<R>(visitor: ExprVisitor<R>): R {
     return visitor.binary(this);
   }
@@ -1376,6 +1360,15 @@ export class BinaryExpr extends Expression {
       () => foldComparable(this.right, folder),
     ]);
   }
+}
+
+/** Whether `expr` is `in` or `notIn` with one expression holding the whole list on the right, such as a list parameter or a list column, rather than a fixed list or a subquery. */
+export function isListExpressionMembership(expr: BinaryExpr): boolean {
+  return (
+    (expr.op === 'in' || expr.op === 'notIn') &&
+    expr.right.kind !== 'list' &&
+    expr.right.kind !== 'subquery'
+  );
 }
 
 export class AndExpr extends Expression {

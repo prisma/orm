@@ -27,10 +27,11 @@ import {
   type SqlTransactionOptions,
   type WhereArg,
 } from '@internal/sql-relational-core/ast';
-import type {
-  CodecExpression,
-  Expression,
-  RawSqlInterpolation,
+import {
+  type CodecExpression,
+  type Expression,
+  isExpression,
+  type RawSqlInterpolation,
 } from '@internal/sql-relational-core/expression';
 import type { BooleanCodecType, BuiltinFunctions } from '@internal/sql-relational-core/functions';
 import type {
@@ -477,6 +478,14 @@ function scalarComparisonMethod(op: BinaryOp) {
   }) satisfies MethodFactory;
 }
 
+function holdsNullElements(value: unknown): boolean {
+  return (
+    isExpression(value) &&
+    'elementNullable' in value.returnType &&
+    value.returnType.elementNullable === true
+  );
+}
+
 function listComparisonMethod(op: BinaryOp) {
   return ((left, codec) => (values: unknown) => {
     const list = predicateExpression(values);
@@ -492,6 +501,13 @@ function listComparisonMethod(op: BinaryOp) {
       throw ormError(
         'ORM.FILTER_UNSUPPORTED',
         `ORM ${op} on a list field does not take a list expression; it compares the whole list with each value of a fixed list`,
+        { meta: { op } },
+      );
+    }
+    if (holdsNullElements(values)) {
+      throw ormError(
+        'ORM.FILTER_UNSUPPORTED',
+        `ORM ${op} does not take a list parameter whose elements may be null: a null element makes notIn exclude every row`,
         { meta: { op } },
       );
     }

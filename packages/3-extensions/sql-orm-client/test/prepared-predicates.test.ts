@@ -295,12 +295,7 @@ describe('structured nullable prepared comparisons', () => {
       nullable: N,
       elementNullable: E,
     ): Expression<{ codecId: 'pg/int4@1'; nullable: N; many: true; elementNullable: E }> => {
-      const ast = PreparedParamRef.of(
-        name,
-        { codecId: 'pg/int4@1', many: true },
-        nullable,
-        elementNullable,
-      );
+      const ast = PreparedParamRef.of(name, { codecId: 'pg/int4@1', many: true }, nullable);
       return {
         returnType: { codecId: 'pg/int4@1', nullable, many: true, elementNullable },
         buildAst: () => ast,
@@ -325,6 +320,19 @@ describe('structured nullable prepared comparisons', () => {
         expect.objectContaining({ code: 'ORM.FILTER_UNSUPPORTED' }),
       );
     });
+
+    it.each(['eq', 'neq', 'gt', 'lt', 'gte', 'lte', 'like'] as const)(
+      'refuses a list parameter in %s with ORM.FILTER_UNSUPPORTED',
+      (op) => {
+        const comparison = COMPARISON_METHODS_META[op].create(column, { codecId: 'pg/int4@1' });
+        expect(() => comparison(ids)).toThrow(
+          expect.objectContaining({
+            code: 'ORM.FILTER_UNSUPPORTED',
+            meta: { parameter: 'ids', op },
+          }),
+        );
+      },
+    );
 
     it('refuses a list field on the left with ORM.FILTER_UNSUPPORTED', () => {
       const comparison = COMPARISON_METHODS_META.notIn.create(ColumnRef.of('tags', 'ids'), {

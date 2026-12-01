@@ -27,15 +27,17 @@ function normalizeSpec(spec: ParamSpec): NormalizedSpec {
   };
 }
 
-function returnTypeOf({ codec, nullable, elementNullable }: NormalizedSpec): ScopeField {
+type BindSiteReturnType = ScopeField & { readonly elementNullable?: boolean };
+
+function returnTypeOf({ codec, nullable, elementNullable }: NormalizedSpec): BindSiteReturnType {
   if (codec.many !== true) return { codecId: codec.codecId, nullable };
   return { codecId: codec.codecId, nullable, many: true, elementNullable };
 }
 
-class BindSiteExpression implements Expression<ScopeField> {
-  readonly returnType: ScopeField;
+class BindSiteExpression implements Expression<BindSiteReturnType> {
+  readonly returnType: BindSiteReturnType;
   readonly #ast: AstExpression;
-  constructor(ref: PreparedParamRef, returnType: ScopeField) {
+  constructor(ref: PreparedParamRef, returnType: BindSiteReturnType) {
     this.#ast = ref;
     this.returnType = returnType;
   }
@@ -48,8 +50,7 @@ export function buildBindSiteParams<D extends Declaration>(declaration: D): Bind
   const params: Record<string, Expression<ScopeField>> = {};
   for (const [name, spec] of Object.entries(declaration)) {
     const normalized = normalizeSpec(spec);
-    const { codec, nullable, elementNullable } = normalized;
-    const ref = PreparedParamRef.of(name, codec, nullable, elementNullable);
+    const ref = PreparedParamRef.of(name, normalized.codec, normalized.nullable);
     params[name] = new BindSiteExpression(ref, returnTypeOf(normalized));
   }
   return blindCast<

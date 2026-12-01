@@ -27,6 +27,7 @@ import {
   type FunctionCallExpr,
   type InsertAst,
   type InsertValue,
+  isListExpressionMembership,
   type JoinAst,
   type JoinOnExpr,
   type JsonArrayAggExpr,
@@ -583,7 +584,7 @@ function renderBinary(expr: BinaryExpr, contract: PostgresContract, pim: ParamIn
       return 'TRUE';
     }
   }
-  if (expr.isListExpressionMembership()) {
+  if (isListExpressionMembership(expr)) {
     return renderListOperandMembership(expr, contract, pim);
   }
 

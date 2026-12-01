@@ -7,10 +7,17 @@ export function predicateComparison(
   right: AnyExpression,
 ): BinaryExpr {
   if (right.kind === 'prepared-param-ref' && right.codec.many === true) {
-    if (right.nullable || right.elementNullable) {
+    if (op !== 'in' && op !== 'notIn') {
       throw ormError(
         'ORM.FILTER_UNSUPPORTED',
-        `ORM ${op} does not take list parameter "${right.name}", which ${right.nullable ? 'may be null' : 'may hold null elements'}: a null makes the comparison exclude every row`,
+        `ORM ${op} compares one value and does not take list parameter "${right.name}"; a list parameter is the right operand of in and notIn only`,
+        { meta: { parameter: right.name, op } },
+      );
+    }
+    if (right.nullable) {
+      throw ormError(
+        'ORM.FILTER_UNSUPPORTED',
+        `ORM ${op} does not take list parameter "${right.name}", which may be null: a null list makes the comparison match no row`,
         { meta: { parameter: right.name } },
       );
     }

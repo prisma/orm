@@ -41,7 +41,11 @@ import type {
   UpdateAst,
   WindowFuncExpr,
 } from '@internal/sql-relational-core/ast';
-import { collectOrderedParamRefs, isDdlNode } from '@internal/sql-relational-core/ast';
+import {
+  collectOrderedParamRefs,
+  isDdlNode,
+  isListExpressionMembership,
+} from '@internal/sql-relational-core/ast';
 import type { RawCodecInferer } from '@internal/sql-relational-core/expression';
 import type { SqliteCodecDescriptorRegistry } from '@internal/target-sqlite/codec-descriptor';
 import type { SqliteCodecRegistry } from '@internal/target-sqlite/codecs';
@@ -578,7 +582,7 @@ function renderBinary(expr: BinaryExpr, ctx: SqliteRenderContext): string {
       return 'TRUE';
     }
   }
-  if (expr.isListExpressionMembership()) {
+  if (isListExpressionMembership(expr)) {
     throw structuredError(
       'RUNTIME.AST_UNSUPPORTED',
       'SQLite has no arrays, so `in` and `notIn` take a fixed list of values or a subquery, not a list expression such as a list parameter',

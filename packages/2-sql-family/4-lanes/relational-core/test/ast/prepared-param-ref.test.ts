@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   BinaryExpr,
   ColumnRef,
+  isListExpressionMembership,
   ListExpression,
   PreparedParamRef,
   SelectAst,
@@ -33,35 +34,25 @@ describe('PreparedParamRef declaration metadata', () => {
     expect(clone).toEqual(nullable);
     expect(clone).not.toBe(nullable);
   });
-
-  it("carries whether a list parameter's elements may be null", () => {
-    const codec = { codecId: 'test/value@1', many: true };
-    expect(PreparedParamRef.of('values', codec, false, true)).toMatchObject({
-      codec: { codecId: 'test/value@1', many: true },
-      nullable: false,
-      elementNullable: true,
-    });
-    expect(PreparedParamRef.of('value', { codecId: 'test/value@1' }).elementNullable).toBe(false);
-  });
 });
 
-describe('BinaryExpr.isListExpressionMembership', () => {
+describe('isListExpressionMembership', () => {
   const column = ColumnRef.of('items', 'value');
   const ids = PreparedParamRef.of('ids', { codecId: 'test/value@1', many: true });
 
   it('holds for in and notIn with a list expression on the right', () => {
     expect([
-      BinaryExpr.in(column, ids).isListExpressionMembership(),
-      BinaryExpr.notIn(column, ColumnRef.of('items', 'values')).isListExpressionMembership(),
+      isListExpressionMembership(BinaryExpr.in(column, ids)),
+      isListExpressionMembership(BinaryExpr.notIn(column, ColumnRef.of('items', 'values'))),
     ]).toEqual([true, true]);
   });
 
   it('does not hold for a fixed list, a subquery or another operator', () => {
     const subquery = SubqueryExpr.of(SelectAst.from(TableSource.named('items')));
     expect([
-      BinaryExpr.in(column, ListExpression.of([ids])).isListExpressionMembership(),
-      BinaryExpr.in(column, subquery).isListExpressionMembership(),
-      BinaryExpr.eq(column, ids).isListExpressionMembership(),
+      isListExpressionMembership(BinaryExpr.in(column, ListExpression.of([ids]))),
+      isListExpressionMembership(BinaryExpr.in(column, subquery)),
+      isListExpressionMembership(BinaryExpr.eq(column, ids)),
     ]).toEqual([false, false, false]);
   });
 });

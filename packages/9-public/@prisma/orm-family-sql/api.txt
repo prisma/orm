@@ -457,7 +457,7 @@
 (not exported) type BuiltStorageTableColumns<Definition, ModelName extends ModelNames<Definition>> = { readonly [FieldName in keyof BuiltModelColumnMappings<Definition, ModelName> & string as BuiltModelColumnMappings<Definition, ModelName>[FieldName]['column']]: ModelStorageColumn<Definition, ModelName, FieldName>; }
 (not exported) type BuiltStorageTables<Definition, Ns extends string> = { readonly [ModelName in ModelsInNamespace<Definition, Ns> as BuiltModelTableName<Definition, ModelName>]: { readonly columns: BuiltStorageTableColumns<Definition, ModelName>; readonly uniques: ReadonlyArray<BuiltUnique<Definition, ModelName>>; readonly indexes: ReadonlyArray<BuiltIndex<Definition, ModelName>>; readonly foreignKeys: ReadonlyArray<{ readonly source: { readonly namespaceId: NamespaceId; readonly tableName: string; readonly columns: readonly string[]; }; readonly target: { readonly namespaceId: NamespaceId; readonly spaceId?: string; readonly tableName: string; readonly columns: readonly string[]; }; readonly name?: string; readonly onDelete?: ReferentialAction; readonly onUpdate?: ReferentialAction; readonly index?: ForeignKeyIndex; }>; } & (ModelIdFieldNames<Definition, ModelName> extends readonly string[] ? { readonly primaryKey: { readonly columns: FieldNamesToColumnNames<Definition, ModelName, ModelIdFieldNames<Definition, ModelName>>; readonly name?: ModelIdName<Definition, ModelName>; }; } : Record<never, never>); }
 (not exported) type BuiltUnique<Definition, ModelName extends ModelNames<Definition>> = AttributeUnique<Definition, ModelName> | InlineUnique<Definition, ModelName>
-(not exported) type BuiltinFunctions<CT extends Record<string, { readonly input: unknown; }>> = { eq: <CodecId extends string, Input = CodecInput_2<CodecId, CT>>(a: ComparisonOperand<CodecId, boolean, Input> | null, b: ComparisonOperand<CodecId, boolean, Input> | null) => Expression<BooleanCodecType>; ne: <CodecId extends string, N extends boolean, Input = CodecInput_2<CodecId, CT>>(a: ComparisonOperand<CodecId, N, Input> | null, b: ComparisonOperand<CodecId, N, Input> | null) => Expression<BooleanCodecType>; gt: Comparison<CT>; gte: Comparison<CT>; lt: Comparison<CT>; lte: Comparison<CT>; and: (...ands: CodecExpression<'pg/bool@1', boolean, CT>[]) => Expression<BooleanCodecType>; or: (...ors: CodecExpression<'pg/bool@1', boolean, CT>[]) => Expression<BooleanCodecType>; exists: (subquery: Subquery<Record<string, ScopeField>>) => Expression<BooleanCodecType>; notExists: (subquery: Subquery<Record<string, ScopeField>>) => Expression<BooleanCodecType>; in: MembershipTest<CT>; notIn: MembershipTest<CT>; readonly raw: RawSqlTag; }
+(not exported) type BuiltinFunctions<CT extends Record<string, { readonly input: unknown; }>> = { eq: Equality<CT>; ne: Inequality<CT>; gt: Comparison<CT>; gte: Comparison<CT>; lt: Comparison<CT>; lte: Comparison<CT>; and: (...ands: CodecExpression<'pg/bool@1', boolean, CT>[]) => Expression<BooleanCodecType>; or: (...ors: CodecExpression<'pg/bool@1', boolean, CT>[]) => Expression<BooleanCodecType>; exists: (subquery: Subquery<Record<string, ScopeField>>) => Expression<BooleanCodecType>; notExists: (subquery: Subquery<Record<string, ScopeField>>) => Expression<BooleanCodecType>; in: MembershipTest<CT>; notIn: MembershipTest<CT>; readonly raw: RawSqlTag; }
 (not exported) type ByCodecRows<Operation> = Operation extends { readonly byCodec: infer Rows; } ? Rows : never
 (not exported) type CapabilitiesBase = Record<string, Record<string, boolean>>
 (not exported) type CapabilitiesNotProvided<Capabilities, AdapterCapabilities, DriverCapabilities> = IsAny<Capabilities> extends true ? never : Exclude<EnabledFlagNames<ConnectionOf<Capabilities>>, EnabledFlagNames<AdapterCapabilities> | EnabledFlagNames<DriverCapabilities>>
@@ -579,6 +579,7 @@
 (not exported) type EnumHandleOf<State> = State extends { readonly enumHandle?: infer EnumHandle; } ? string extends EnumHandle ? never : Extract<EnumHandle, EnumTypeHandle> : never
 (not exported) type EnumHandleValueSets<Enums> = { readonly [K in keyof Enums as HandleName<Enums[K]>]: { readonly kind: 'valueSet'; readonly values: Enums[K] extends EnumTypeHandle<string, infer Values> ? { readonly [I in keyof Values]: StoredEnumValue_2<Values[I]>; } : never; }; }
 (not exported) type EnumValueUnion<FieldState> = [FieldEnumHandleOf<FieldState>] extends [EnumTypeHandle<string, infer Values>] ? readonly unknown[] extends Values ? never : Values[number] : never
+(not exported) type Equality<CT extends Record<string, { readonly input: unknown; }>> = { <CodecId extends string, Input = CodecInput_2<CodecId, CT>>(a: ComparisonOperand<CodecId, boolean, Input> | null, b: ComparisonOperand<CodecId, boolean, Input> | null): Expression<BooleanCodecType>; } & ListEquality<CT>
 (not exported) type ExactCodecIds<Descriptors> = Descriptors extends { readonly input: { readonly kind: 'codec'; readonly codecId: infer CodecId extends string; }; } ? CodecId : never
 (not exported) type ExactOverloads<Descriptors, CodecId> = Descriptors extends { readonly input: { readonly kind: 'codec'; readonly codecId: infer Claimed; }; } ? CodecId extends Claimed ? Descriptors : never : never
 (not exported) type ExactRecord<T> = T extends Record<string, unknown> ? string extends keyof T ? Record<string, never> : T : Record<string, never>
@@ -699,6 +700,7 @@
 (not exported) type IndexTypeMap_2 = Record<string, { readonly options: unknown; }>
 (not exported) type IndexTypeOf<I> = I extends { readonly type: infer Type extends string; } ? Type : undefined
 (not exported) type IndexesNamed<I, Key> = I extends unknown ? AuthoredIndexName<I> extends Key ? I : never : never
+(not exported) type Inequality<CT extends Record<string, { readonly input: unknown; }>> = { <CodecId extends string, N extends boolean, Input = CodecInput_2<CodecId, CT>>(a: ComparisonOperand<CodecId, N, Input> | null, b: ComparisonOperand<CodecId, N, Input> | null): Expression<BooleanCodecType>; } & ListEquality<CT>
 (not exported) type InferRootRow<TContract extends Contract<SqlStorage>, ModelName extends string, NsId extends string = never> = VariantRow<TContract, ModelName, NsId>
 (not exported) type InlineIdFieldName<Definition, ModelName extends ModelNames<Definition>> = { [FieldName in ModelFieldNames<Definition, ModelName>]: [FieldInlineIdSpecOf<ModelFieldState<Definition, ModelName, FieldName>>] extends [never] ? never : FieldName; }[ModelFieldNames<Definition, ModelName>]
 (not exported) type InlineIdFieldNames<Definition, ModelName extends ModelNames<Definition>> = [InlineIdFieldName<Definition, ModelName>] extends [never] ? undefined : readonly [InlineIdFieldName<Definition, ModelName>]
@@ -736,6 +738,7 @@
 (not exported) type LazyRelationModelName<ModelName extends string = string> = { readonly kind: 'lazyRelationModelName'; readonly source: 'lazyToken'; readonly resolve: () => ModelName; }
 (not exported) type LengthParams = { readonly length?: number; }
 (not exported) type ListDecoder = (wireValue: unknown, decodeElement: (value: unknown) => Promise<unknown>) => Promise<readonly unknown[]> | readonly unknown[]
+(not exported) type ListEquality<CT extends Record<string, { readonly input: unknown; }>> = <CodecId extends string, Input = ReadonlyArray<CodecInput_2<CodecId, CT> | null>>(a: Expression<{ codecId: CodecId; nullable: boolean; many: true; input?: Input; }>, b: Expression<{ codecId: NoInfer<CodecId>; nullable: boolean; many: true; }> | NoInfer<Input> | null) => Expression<BooleanCodecType>
 (not exported) type ListParameterOperand<CodecId extends string> = Expression<{ codecId: CodecId; nullable: false; many: true; elementNullable: false; }>
 (not exported) type LiteralEnums<E extends Record<string, EnumTypeHandle>> = string extends keyof E ? Record<never, never> : E
 (not exported) type LiteralNamesInMoreThanOneSource<NamesBySource> = { readonly [Source in keyof NamesBySource]: NamesBySource[Source] & NamesBySource[Exclude<keyof NamesBySource, Source>]; }[keyof NamesBySource]
@@ -1114,7 +1117,7 @@
 ./builder/types: type RawTagFor<C extends TableProxyContract> = ContractRawTag<ExtractCodecTypes<C>>
 ./builder/types: type ResolveRow<Row extends Record<string, ScopeField>, CodecTypes extends Record<string, { readonly output: unknown; }>, PreResolved extends Record<string, unknown> = Record<string, never>> = Expand<{ -readonly [K in keyof Row]: string extends keyof PreResolved ? ResolveField<Row[K], CodecTypes> : K extends keyof PreResolved ? ApplyNullable<NonNullable<PreResolved[K & keyof PreResolved]>, Row[K]> : ResolveField<Row[K], CodecTypes>; }>
 ./builder/types: type Scope = { topLevel: ScopeTable; namespaces: Record<string, ScopeTable>; }
-./builder/types: type ScopeField = { codecId: string; nullable: boolean; many?: boolean; elementNullable?: boolean; codec?: CodecRef; input?: unknown; }
+./builder/types: type ScopeField = { codecId: string; nullable: boolean; many?: boolean; codec?: CodecRef; input?: unknown; }
 ./builder/types: type Subquery<RowType extends Record<string, ScopeField>> = { [SubqueryMarker]: RowType; buildAst(): SelectAst; getRowFields(): Record<string, ScopeField>; }
 ./builder/types: type TableInAnyNamespace<C extends TableProxyContract, Name extends string> = { [NSId in keyof C['storage']['namespaces']]: Name extends keyof TablesInNamespace<C['storage']['namespaces'][NSId]> ? TablesInNamespace<C['storage']['namespaces'][NSId]>[Name] : never; }[keyof C['storage']['namespaces']]
 ./builder/types: type TableNamesAcrossNamespaces<C extends TableProxyContract> = { [NSId in keyof C['storage']['namespaces']]: keyof TablesInNamespace<C['storage']['namespaces'][NSId]> & string; }[keyof C['storage']['namespaces']]
@@ -3293,7 +3296,6 @@
 ./relational-core/ast: class BinaryExpr, readonly required property right: AnyExpression
 ./relational-core/ast: class BinaryExpr, required method accept<R>(visitor: ExprVisitor<R>): R
 ./relational-core/ast: class BinaryExpr, required method fold<T>(folder: ExpressionFolder<T>): T
-./relational-core/ast: class BinaryExpr, required method isListExpressionMembership(): boolean
 ./relational-core/ast: class BinaryExpr, required method rewrite(rewriter: ExpressionRewriter): AnyExpression
 ./relational-core/ast: class BinaryExpr, static required method eq(left: AnyExpression, right: AnyExpression): BinaryExpr
 ./relational-core/ast: class BinaryExpr, static required method gt(left: AnyExpression, right: AnyExpression): BinaryExpr
@@ -3604,16 +3606,15 @@
 ./relational-core/ast: class ParamRef, required method rewrite(rewriter: ExpressionRewriter): AnyExpression
 ./relational-core/ast: class ParamRef, static required method of(value: unknown, options?: { name?: string; codec?: CodecRef; }): ParamRef
 ./relational-core/ast: class PreparedParamRef extends Expression_2
-./relational-core/ast: class PreparedParamRef, constructor(name: string, codec: CodecRef, nullable?: boolean, elementNullable?: boolean)
+./relational-core/ast: class PreparedParamRef, constructor(name: string, codec: CodecRef, nullable?: boolean)
 ./relational-core/ast: class PreparedParamRef, readonly required property codec: CodecRef
-./relational-core/ast: class PreparedParamRef, readonly required property elementNullable: boolean
 ./relational-core/ast: class PreparedParamRef, readonly required property kind: "prepared-param-ref"
 ./relational-core/ast: class PreparedParamRef, readonly required property name: string
 ./relational-core/ast: class PreparedParamRef, readonly required property nullable: boolean
 ./relational-core/ast: class PreparedParamRef, required method accept<R>(visitor: ExprVisitor<R>): R
 ./relational-core/ast: class PreparedParamRef, required method fold<T>(folder: ExpressionFolder<T>): T
 ./relational-core/ast: class PreparedParamRef, required method rewrite(rewriter: ExpressionRewriter): AnyExpression
-./relational-core/ast: class PreparedParamRef, static required method of(name: string, codec: CodecRef, nullable?: boolean, elementNullable?: boolean): PreparedParamRef
+./relational-core/ast: class PreparedParamRef, static required method of(name: string, codec: CodecRef, nullable?: boolean): PreparedParamRef
 ./relational-core/ast: class PrimaryKeyConstraint
 ./relational-core/ast: class PrimaryKeyConstraint, constructor(options: { readonly columns: readonly string[]; readonly name?: string; })
 ./relational-core/ast: class PrimaryKeyConstraint, readonly required property columns: ReadonlyArray<string>
@@ -3842,6 +3843,7 @@
 ./relational-core/ast: function isAggregateFn(name: string): name is AggregateFn
 ./relational-core/ast: function isAggregateProjection(item: ProjectionItem): boolean
 ./relational-core/ast: function isDdlNode(value: unknown): value is DdlNode
+./relational-core/ast: function isListExpressionMembership(expr: BinaryExpr): boolean
 ./relational-core/ast: function isOrderByDirection(value: unknown): value is Direction
 ./relational-core/ast: function isOrderByNulls(value: unknown): value is OrderByNulls
 ./relational-core/ast: function isQueryAst(value: unknown): value is AnyQueryAst
@@ -4229,7 +4231,7 @@
 ./relational-core/expression: type RawSqlTag = (strings: TemplateStringsArray, ...values: RawSqlInterpolation[]) => RawSqlBuilder
 ./relational-core/expression: type RowReturningStatement<RowType extends Record<string, ScopeField>> = { readonly [RowReturningStatementMarker]?: RowType; buildAst(): DeleteAst | InsertAst | UpdateAst; }
 ./relational-core/expression: type ScalarListExpression<CodecId extends string, Nullable extends boolean> = Expression<{ codecId: CodecId; nullable: Nullable; many: true; }>
-./relational-core/expression: type ScopeField = { codecId: string; nullable: boolean; many?: boolean; elementNullable?: boolean; codec?: CodecRef; input?: unknown; }
+./relational-core/expression: type ScopeField = { codecId: string; nullable: boolean; many?: boolean; codec?: CodecRef; input?: unknown; }
 ./relational-core/expression: type StorageColumnScopeField<Column extends { readonly codecId: string; readonly nullable: boolean; }, Input = never> = { codecId: Column['codecId']; nullable: Column['nullable']; } & (Column extends { readonly many: true | { readonly elementNullable: boolean; }; } ? { many: true; } : Record<never, never>) & ([Input] extends [never] ? Record<never, never> : { input?: Input; })
 ./relational-core/expression: type TraitExpression<Traits extends readonly string[], Nullable extends boolean, CT extends Record<string, { readonly input: unknown; }>> = CodecExpression<CodecIdsWithTrait<CT, Traits>, Nullable, CT>
 ./relational-core/index-reference: function createIndexReferences(input: IndexReferencesInput): Readonly<Record<string, IndexReference>>
@@ -4335,7 +4337,6 @@
 ./relational-core: class BinaryExpr, readonly required property right: AnyExpression
 ./relational-core: class BinaryExpr, required method accept<R>(visitor: ExprVisitor<R>): R
 ./relational-core: class BinaryExpr, required method fold<T>(folder: ExpressionFolder<T>): T
-./relational-core: class BinaryExpr, required method isListExpressionMembership(): boolean
 ./relational-core: class BinaryExpr, required method rewrite(rewriter: ExpressionRewriter): AnyExpression
 ./relational-core: class BinaryExpr, static required method eq(left: AnyExpression, right: AnyExpression): BinaryExpr
 ./relational-core: class BinaryExpr, static required method gt(left: AnyExpression, right: AnyExpression): BinaryExpr
@@ -4651,16 +4652,15 @@
 ./relational-core: class ParamRef, required method rewrite(rewriter: ExpressionRewriter): AnyExpression
 ./relational-core: class ParamRef, static required method of(value: unknown, options?: { name?: string; codec?: CodecRef; }): ParamRef
 ./relational-core: class PreparedParamRef extends Expression_2
-./relational-core: class PreparedParamRef, constructor(name: string, codec: CodecRef, nullable?: boolean, elementNullable?: boolean)
+./relational-core: class PreparedParamRef, constructor(name: string, codec: CodecRef, nullable?: boolean)
 ./relational-core: class PreparedParamRef, readonly required property codec: CodecRef
-./relational-core: class PreparedParamRef, readonly required property elementNullable: boolean
 ./relational-core: class PreparedParamRef, readonly required property kind: "prepared-param-ref"
 ./relational-core: class PreparedParamRef, readonly required property name: string
 ./relational-core: class PreparedParamRef, readonly required property nullable: boolean
 ./relational-core: class PreparedParamRef, required method accept<R>(visitor: ExprVisitor<R>): R
 ./relational-core: class PreparedParamRef, required method fold<T>(folder: ExpressionFolder<T>): T
 ./relational-core: class PreparedParamRef, required method rewrite(rewriter: ExpressionRewriter): AnyExpression
-./relational-core: class PreparedParamRef, static required method of(name: string, codec: CodecRef, nullable?: boolean, elementNullable?: boolean): PreparedParamRef
+./relational-core: class PreparedParamRef, static required method of(name: string, codec: CodecRef, nullable?: boolean): PreparedParamRef
 ./relational-core: class PrimaryKeyConstraint
 ./relational-core: class PrimaryKeyConstraint, constructor(options: { readonly columns: readonly string[]; readonly name?: string; })
 ./relational-core: class PrimaryKeyConstraint, readonly required property columns: ReadonlyArray<string>
@@ -4897,6 +4897,7 @@
 ./relational-core: function isAggregateProjection(item: ProjectionItem): boolean
 ./relational-core: function isDdlNode(value: unknown): value is DdlNode
 ./relational-core: function isExpression(value: unknown): value is Expression<ScopeField>
+./relational-core: function isListExpressionMembership(expr: BinaryExpr): boolean
 ./relational-core: function isOrderByDirection(value: unknown): value is Direction
 ./relational-core: function isOrderByNulls(value: unknown): value is OrderByNulls
 ./relational-core: function isQueryAst(value: unknown): value is AnyQueryAst
@@ -5213,7 +5214,7 @@
 ./relational-core: type ResolvedSqlAggregate = AggregateResultNullability & { readonly operation: string; readonly output: CodecRef; readonly lower: SqlAggregateLowering | undefined; }
 ./relational-core: type RowReturningStatement<RowType extends Record<string, ScopeField>> = { readonly [RowReturningStatementMarker]?: RowType; buildAst(): DeleteAst | InsertAst | UpdateAst; }
 ./relational-core: type ScalarListExpression<CodecId extends string, Nullable extends boolean> = Expression<{ codecId: CodecId; nullable: Nullable; many: true; }>
-./relational-core: type ScopeField = { codecId: string; nullable: boolean; many?: boolean; elementNullable?: boolean; codec?: CodecRef; input?: unknown; }
+./relational-core: type ScopeField = { codecId: string; nullable: boolean; many?: boolean; codec?: CodecRef; input?: unknown; }
 ./relational-core: type SqlDriverState = 'closed' | 'connected' | 'unbound'
 ./relational-core: type SqlOrmPlan<Row = unknown> = SqlExecutionPlan<Row> | SqlQueryPlan<Row>
 ./relational-core: type SqlPlan<Row = unknown> = SqlExecutionPlan<Row>

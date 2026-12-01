@@ -218,7 +218,6 @@ describe('runtime.prepare', () => {
           kind: 'prepared-param-ref',
           codec: { codecId: 'pg/int4@1', many: true },
           nullable: false,
-          elementNullable: true,
         },
       ]);
     });

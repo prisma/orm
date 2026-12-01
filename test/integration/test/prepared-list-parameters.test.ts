@@ -342,4 +342,27 @@ describe('a prepared list parameter on PostgreSQL', () => {
     },
     timeouts.spinUpPpgDev,
   );
+
+  it(
+    'compares a list column with an array in eq and ne',
+    async () => {
+      await withCompanies(async (db) => {
+        const runtime = await db.connect();
+        const equal = db.sql.public.company
+          .select('id')
+          .where((f, fns) => fns.eq(f.tags, ['red', 'blue']))
+          .build();
+        const unequal = db.sql.public.company
+          .select('id')
+          .where((f, fns) => fns.ne(f.tags, ['green']))
+          .orderBy('id')
+          .build();
+
+        expect(db.toSql(equal).sql).toContain('WHERE "company"."tags" = $1::text[]');
+        expect(await runtime.query(equal)).toEqual([{ id: 1n }]);
+        expect(await runtime.query(unequal)).toEqual([{ id: 1n }, { id: beyondDoublePrecision }]);
+      });
+    },
+    timeouts.spinUpPpgDev,
+  );
 });

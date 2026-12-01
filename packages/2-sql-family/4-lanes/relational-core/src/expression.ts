@@ -31,8 +31,6 @@ export type ScopeField = {
    * assignable to a scalar `CodecExpression` slot).
    */
   many?: boolean;
-  /** For a list field, whether its elements may be `null`. */
-  elementNullable?: boolean;
   /**
    * Optional {@link CodecRef} derived from contract storage at scope construction time. Builder paths that mint column-bound `ParamRef` / `ProjectionItem` nodes stamp this slot onto the AST so encode/decode dispatch resolves through `contractCodecs.forCodecRef`. Leave `undefined` when the scope was built without contract storage (rare — tests, ad-hoc scopes).
    */

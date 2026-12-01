@@ -108,3 +108,27 @@ test('a storage column whose contract entry has many is a list scope field', () 
   }>();
   expectTypeOf<StorageColumnScopeField<Column<false>>>().not.toHaveProperty('many');
 });
+
+test('eq and ne compare a list with a list of the same element codec or an array', () => {
+  expectTypeOf(fns.eq(f.tags, ['a', 'b'])).toEqualTypeOf<BoolExpr>();
+  expectTypeOf(fns.eq(f.tags, f.tags)).toEqualTypeOf<BoolExpr>();
+  expectTypeOf(fns.ne(f.tags, p.names)).toEqualTypeOf<BoolExpr>();
+  expectTypeOf(fns.eq(f.tags, null)).toEqualTypeOf<BoolExpr>();
+  expectTypeOf(fns.eq(f.id, 1)).toEqualTypeOf<BoolExpr>();
+});
+
+test('eq and ne refuse a list compared with one value or with a list of another codec', () => {
+  // @ts-expect-error -- a list column compared with one text value
+  fns.eq(f.tags, 'a');
+  // @ts-expect-error -- an array of numbers for a text list
+  fns.eq(f.tags, [1]);
+  // @ts-expect-error -- an int4 list compared with a text list column
+  fns.ne(f.tags, p.ids);
+  // @ts-expect-error -- a scalar column compared with a list column
+  fns.eq(f.name, f.tags);
+});
+
+test('ordered comparisons refuse a list', () => {
+  // @ts-expect-error -- lists have no ordered comparison
+  fns.gt(f.tags, ['a']);
+});

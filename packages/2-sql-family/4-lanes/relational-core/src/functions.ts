@@ -84,15 +84,40 @@ type MembershipTest<CT extends Record<string, { readonly input: unknown }>> = {
   ): Expression<BooleanCodecType>;
 };
 
+/** Equality of two lists of one element codec: a list expression compared with another, or with an array of the element's input type. */
+type ListEquality<CT extends Record<string, { readonly input: unknown }>> = <
+  CodecId extends string,
+  Input = ReadonlyArray<CodecInput<CodecId, CT> | null>,
+>(
+  a: Expression<{ codecId: CodecId; nullable: boolean; many: true; input?: Input }>,
+  b:
+    | Expression<{ codecId: NoInfer<CodecId>; nullable: boolean; many: true }>
+    | NoInfer<Input>
+    | null,
+) => Expression<BooleanCodecType>;
+
+type Equality<CT extends Record<string, { readonly input: unknown }>> = (<
+  CodecId extends string,
+  Input = CodecInput<CodecId, CT>,
+>(
+  a: ComparisonOperand<CodecId, boolean, Input> | null,
+  b: ComparisonOperand<CodecId, boolean, Input> | null,
+) => Expression<BooleanCodecType>) &
+  ListEquality<CT>;
+
+type Inequality<CT extends Record<string, { readonly input: unknown }>> = (<
+  CodecId extends string,
+  N extends boolean,
+  Input = CodecInput<CodecId, CT>,
+>(
+  a: ComparisonOperand<CodecId, N, Input> | null,
+  b: ComparisonOperand<CodecId, N, Input> | null,
+) => Expression<BooleanCodecType>) &
+  ListEquality<CT>;
+
 export type BuiltinFunctions<CT extends Record<string, { readonly input: unknown }>> = {
-  eq: <CodecId extends string, Input = CodecInput<CodecId, CT>>(
-    a: ComparisonOperand<CodecId, boolean, Input> | null,
-    b: ComparisonOperand<CodecId, boolean, Input> | null,
-  ) => Expression<BooleanCodecType>;
-  ne: <CodecId extends string, N extends boolean, Input = CodecInput<CodecId, CT>>(
-    a: ComparisonOperand<CodecId, N, Input> | null,
-    b: ComparisonOperand<CodecId, N, Input> | null,
-  ) => Expression<BooleanCodecType>;
+  eq: Equality<CT>;
+  ne: Inequality<CT>;
   gt: Comparison<CT>;
   gte: Comparison<CT>;
   lt: Comparison<CT>;
