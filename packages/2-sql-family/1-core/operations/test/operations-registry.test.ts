@@ -50,24 +50,56 @@ describe('SqlOperationRegistry', () => {
     ]);
   });
 
-  it.each([...reservedQueryOperationNames])("refuses an extension's operation named %s", (name) => {
+  const targetOperationNames = [
+    'fullTextHeadline',
+    'fullTextMatches',
+    'fullTextRank',
+    'ilike',
+    'phrasetoTsquery',
+    'plaintoTsquery',
+    'toTsquery',
+    'websearchToTsquery',
+  ];
+  const builtinNames = [...reservedQueryOperationNames].filter(
+    (name) => !targetOperationNames.includes(name),
+  );
+
+  it.each(builtinNames)(
+    'refuses an operation named %s from any package, the target included',
+    (name) => {
+      for (const packId of ['acme', 'postgres']) {
+        expect(() => createSqlOperationRegistry().register(name, descriptor(), packId)).toThrow(
+          expect.objectContaining({
+            code: 'CONTRACT.PACK_CONTRIBUTION_INVALID',
+            message: `Package "${packId}" provides the query operation "${name}", which is the name of a built-in function, field method or aggregate. Rename the operation in "${packId}"; an extension avoids this by giving its operations a prefix of its own.`,
+            meta: { operation: name, packIds: [packId] },
+          }),
+        );
+      }
+    },
+  );
+
+  it.each(targetOperationNames)(
+    "refuses an extension's operation named %s, a target operation of 8.0",
+    (name) => {
+      const registry = createSqlOperationRegistry();
+      registry.register(name, descriptor(), 'acme');
+
+      expect(() => registry.settle([], 'postgres')).toThrow(
+        expect.objectContaining({
+          code: 'CONTRACT.PACK_CONTRIBUTION_INVALID',
+          message: `Package "acme" provides the query operation "${name}", which is the name of a query operation a SQL target has in 8.0. An extension must not provide an operation its target provides, so these names are kept for the targets: rename the operation in "acme"; an extension avoids this by giving its operations a prefix of its own.`,
+          meta: { operation: name, packIds: ['acme'] },
+        }),
+      );
+    },
+  );
+
+  it.each(targetOperationNames)("keeps the target's own operation named %s", (name) => {
     const registry = createSqlOperationRegistry();
-    registry.register(name, descriptor(), 'acme');
+    registry.register(name, descriptor({ self: { traits: ['textual'] } }), 'postgres');
 
-    expect(() => registry.settle([], 'postgres')).toThrow(
-      expect.objectContaining({
-        code: 'CONTRACT.PACK_CONTRIBUTION_INVALID',
-        message: `Package "acme" provides the query operation "${name}", which is the name of a built-in function, field method, aggregate or target operation. Rename the operation in "acme"; an extension avoids this by giving its operations a prefix of its own.`,
-        meta: { operation: name, packIds: ['acme'] },
-      }),
-    );
-  });
-
-  it("keeps the target's own operation of a reserved name", () => {
-    const registry = createSqlOperationRegistry();
-    registry.register('ilike', descriptor({ self: { traits: ['textual'] } }), 'postgres');
-
-    expect(registry.settle([], 'postgres').byName.get('ilike')).toHaveLength(1);
+    expect(registry.settle([], 'postgres').byName.get(name)).toHaveLength(1);
   });
 
   it.each(['__proto__', 'constructor', 'toString', 'valueOf', 'hasOwnProperty', 'then'])(

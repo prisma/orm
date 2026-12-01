@@ -287,7 +287,7 @@ function operationForFirstArgument(
 /**
  * The function surface for a contract: the built-in functions, and each registered query operation's implementation under its name.
  *
- * An operation wins over a built-in function of its name; the registry refuses the names the built-in functions have in 8.0. When several packages provide an operation with one name, each call chooses as `operationForFirstArgument` describes.
+ * An operation wins over a built-in function of its name; the registry refuses, from every package, the names the built-in functions have in 8.0. When several packages provide an operation with one name, each call chooses as `operationForFirstArgument` describes.
  */
 export function createFunctions<QC extends FunctionsContext>(
   operations: SqlQueryOperations,

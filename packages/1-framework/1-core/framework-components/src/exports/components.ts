@@ -18,11 +18,9 @@ export {
 export type {
   AggregateCodecTraits,
   AggregateOverloadAmbiguity,
-  AggregateOverloadClash,
   AggregateOverloadDuplicate,
   SettledAggregateOperation,
   SettledAggregateOverloads,
-  SettledAggregateOverloadsByComponent,
 } from '../shared/aggregate-overloads';
 export { settleAggregateOverloads } from '../shared/aggregate-overloads';
 export type { CapabilityMatrix } from '../shared/capabilities';

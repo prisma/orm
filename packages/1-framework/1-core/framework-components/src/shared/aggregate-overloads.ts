@@ -41,23 +41,10 @@ export interface AggregateOverloadDuplicate<TDescriptor extends AggregateDescrip
   readonly second: TDescriptor;
 }
 
-/** A codec that overloads of one operation from two components both reach, by an exact codec, a trait or any input. */
-export interface AggregateOverloadClash {
-  readonly operation: string;
-  readonly codecId: string;
-  readonly contributedBy: readonly [string, string];
-}
-
 export interface SettledAggregateOverloads<TDescriptor extends AggregateDescriptor> {
   readonly operations: ReadonlyMap<string, SettledAggregateOperation<TDescriptor>>;
   readonly ambiguities: readonly AggregateOverloadAmbiguity[];
   readonly duplicates: readonly AggregateOverloadDuplicate<TDescriptor>[];
-}
-
-/** Settled overloads, with the codecs overloads of one operation from two components reach. */
-export interface SettledAggregateOverloadsByComponent<TDescriptor extends AggregateDescriptor>
-  extends SettledAggregateOverloads<TDescriptor> {
-  readonly clashes: readonly AggregateOverloadClash[];
 }
 
 interface MutableOperation<TDescriptor extends AggregateDescriptor> {
@@ -75,23 +62,11 @@ interface MutableOperation<TDescriptor extends AggregateDescriptor> {
  * The input-agnostic overload is left unexpanded: it answers whatever the other two rungs do not, so materializing it per codec would say the same thing once per codec.
  *
  * A second claim on one `(operation, input)` key is reported as a duplicate and does not unseat the first; both production callers reject duplicates before settling, so the report guards a consumer that calls this directly.
- *
- * Given `contributedBy`, settling also reports each codec that overloads of one operation from two components reach. The order of specificity holds within one component only: across components, a later exact overload would otherwise silently take a codec from another component's overload.
  */
 export function settleAggregateOverloads<TDescriptor extends AggregateDescriptor>(
   descriptors: readonly TDescriptor[],
   codecs: Iterable<AggregateCodecTraits>,
-): SettledAggregateOverloads<TDescriptor>;
-export function settleAggregateOverloads<TDescriptor extends AggregateDescriptor>(
-  descriptors: readonly TDescriptor[],
-  codecs: Iterable<AggregateCodecTraits>,
-  contributedBy: (descriptor: TDescriptor) => string,
-): SettledAggregateOverloadsByComponent<TDescriptor>;
-export function settleAggregateOverloads<TDescriptor extends AggregateDescriptor>(
-  descriptors: readonly TDescriptor[],
-  codecs: Iterable<AggregateCodecTraits>,
-  contributedBy?: (descriptor: TDescriptor) => string,
-): SettledAggregateOverloads<TDescriptor> | SettledAggregateOverloadsByComponent<TDescriptor> {
+): SettledAggregateOverloads<TDescriptor> {
   const byOperation = new Map<string, MutableOperation<TDescriptor>>();
   const firstClaims = new Map<string, TDescriptor>();
   const duplicates: AggregateOverloadDuplicate<TDescriptor>[] = [];
@@ -158,44 +133,5 @@ export function settleAggregateOverloads<TDescriptor extends AggregateDescriptor
     });
   }
 
-  if (contributedBy === undefined) return { operations, ambiguities, duplicates };
-  return {
-    operations,
-    ambiguities,
-    duplicates,
-    clashes: clashesAcrossComponents(descriptors, codecList, contributedBy),
-  };
-}
-
-function reaches(descriptor: AggregateDescriptor, codec: AggregateCodecTraits): boolean {
-  switch (descriptor.input.kind) {
-    case 'any':
-      return true;
-    case 'codec':
-      return descriptor.input.codecId === codec.codecId;
-    case 'trait':
-      return codec.traits.includes(descriptor.input.trait);
-    default:
-      return false;
-  }
-}
-
-function clashesAcrossComponents<TDescriptor extends AggregateDescriptor>(
-  descriptors: readonly TDescriptor[],
-  codecs: readonly AggregateCodecTraits[],
-  contributedBy: (descriptor: TDescriptor) => string,
-): AggregateOverloadClash[] {
-  const clashes: AggregateOverloadClash[] = [];
-  for (const operation of new Set(descriptors.map((descriptor) => descriptor.operation))) {
-    const ofOperation = descriptors.filter((descriptor) => descriptor.operation === operation);
-    for (const codec of codecs) {
-      const [first, second] = new Set(
-        ofOperation.filter((descriptor) => reaches(descriptor, codec)).map(contributedBy),
-      );
-      if (first !== undefined && second !== undefined) {
-        clashes.push({ operation, codecId: codec.codecId, contributedBy: [first, second] });
-      }
-    }
-  }
-  return clashes;
+  return { operations, ambiguities, duplicates };
 }

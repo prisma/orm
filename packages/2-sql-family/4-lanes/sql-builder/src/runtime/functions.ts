@@ -110,7 +110,7 @@ function createAggregateOnlyFunctions(
 /**
  * The functions of an aggregate position: the query operations and built-in functions, and an aggregate method for each operation the registry contributes.
  *
- * A query operation wins over an aggregate of its name. Start-up refuses an operation named like an aggregate a target has in 8.0 (`reservedQueryOperationNames`) and an operation beside an extension's aggregate of its name, so this decides only for an aggregate a target adds after 8.0, which gives way to an extension's operation that already has the name (ADR 342).
+ * A query operation wins over an aggregate of its name. Start-up refuses, from every package, an operation named like an aggregate a target has in 8.0 (`reservedQueryOperationNames`), and an operation beside an extension's aggregate of its name, so this decides only for an aggregate a target adds after 8.0, which gives way to an extension's operation that already has the name (ADR 342).
  */
 export function createAggregateFunctions<QC extends QueryContext>(
   operations: SqlQueryOperations,

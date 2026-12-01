@@ -71,25 +71,59 @@ export function settleSqlQueryOperations(
     }
   }
 
-  const aggregatePackIds = new Map<AggregateDescriptor, string>();
-  for (const { component, packId } of packages) {
-    for (const descriptor of component.types?.aggregateDescriptors ?? []) {
-      if (isAggregateDescriptor(descriptor)) aggregatePackIds.set(descriptor, packId);
-    }
-  }
-  const [clash] = settleAggregateOverloads(
-    [...aggregatePackIds.keys()],
-    codecList,
-    (descriptor) => aggregatePackIds.get(descriptor) ?? target.id,
-  ).clashes;
-  if (clash !== undefined) {
-    const [first, second] = clash.contributedBy;
-    throw structuredError(
-      'CONTRACT.PACK_CONTRIBUTION_INVALID',
-      `Packages "${first}" and "${second}" both provide the aggregate operation "${clash.operation}" for codec "${clash.codecId}". A codec can have an operation's overloads from only one package. ${RENAME_ADVICE}`,
-      { meta: { operation: clash.operation, codecId: clash.codecId, packIds: [first, second] } },
-    );
-  }
+  refuseAggregateOverloadsFromTwoPackages(packages, codecList);
 
   return settled;
+}
+
+/** The codecs each aggregate operation of one package reaches: those its exact and trait overloads settle to, every codec when it has an input-agnostic overload, and those two of its trait overloads both claim. */
+function codecsReachedByOperation(
+  descriptors: readonly AggregateDescriptor[],
+  codecs: readonly AggregateCodecTraits[],
+): ReadonlyMap<string, ReadonlySet<string>> {
+  const settled = settleAggregateOverloads(descriptors, codecs);
+  const reached = new Map<string, Set<string>>();
+  for (const [operation, overloads] of settled.operations) {
+    reached.set(
+      operation,
+      new Set(
+        overloads.anyInput === undefined
+          ? overloads.byCodecId.keys()
+          : codecs.map(({ codecId }) => codecId),
+      ),
+    );
+  }
+  for (const { operation, codecId } of settled.ambiguities) {
+    reached.get(operation)?.add(codecId);
+  }
+  return reached;
+}
+
+/** Refuses overloads of one aggregate operation from two packages that reach one codec. Within one package the order of specificity decides; across packages a later exact overload would otherwise silently take a codec from another package's overload. */
+function refuseAggregateOverloadsFromTwoPackages(
+  packages: readonly { readonly component: SqlStackComponent; readonly packId: string }[],
+  codecs: readonly AggregateCodecTraits[],
+): void {
+  const byPackage = new Map<string, AggregateDescriptor[]>();
+  for (const { component, packId } of packages) {
+    const valid = (component.types?.aggregateDescriptors ?? []).filter(isAggregateDescriptor);
+    byPackage.set(packId, [...(byPackage.get(packId) ?? []), ...valid]);
+  }
+  const owners = new Map<string, string>();
+  for (const [packId, descriptors] of byPackage) {
+    for (const [operation, codecIds] of codecsReachedByOperation(descriptors, codecs)) {
+      for (const codecId of codecIds) {
+        const key = `${operation}\u0000${codecId}`;
+        const owner = owners.get(key);
+        if (owner !== undefined && owner !== packId) {
+          throw structuredError(
+            'CONTRACT.PACK_CONTRIBUTION_INVALID',
+            `Packages "${owner}" and "${packId}" both provide the aggregate operation "${operation}" for codec "${codecId}". A codec can have an operation's overloads from only one package. ${RENAME_ADVICE}`,
+            { meta: { operation, codecId, packIds: [owner, packId] } },
+          );
+        }
+        owners.set(key, packId);
+      }
+    }
+  }
 }
