@@ -12,6 +12,9 @@ import {
   type ContractColumn,
   checkSqlDefaultText,
   contractColumns,
+  errorPrismaTablesFromEarlierRelease,
+  errorPrismaTablesMissing,
+  prismaTablesFromEarlierRelease,
   type ReadColumnDefault,
   readColumnDefault,
 } from '@internal/family-sql/control';
@@ -44,7 +47,6 @@ import type {
   ContractCodecRegistry,
   ContractSignatureReadResult,
   DdlColumn,
-  DdlNode,
   DdlTableConstraint,
   FunctionColumnDefault,
   LiteralColumnDefault,
@@ -68,7 +70,12 @@ import type {
 } from '@internal/sql-schema-ir/types';
 import { RelationalSchemaNodeKind, SqlSchemaIR, SqlTableIR } from '@internal/sql-schema-ir/types';
 import { type SqliteCodecRegistry, sqliteNowExpressionFor } from '@internal/target-sqlite/codecs';
-import { PRISMA_TABLE_NAMES, RESERVED_TABLE_NAMES } from '@internal/target-sqlite/contract-free';
+import {
+  PRISMA_TABLE_NAMES,
+  PRISMA_TABLES_LOCATIONS,
+  RELEASE_CANDIDATE_TABLE_NAMES,
+  RESERVED_TABLE_NAMES,
+} from '@internal/target-sqlite/contract-free';
 import type { SqliteCreateTable, SqliteDdlNode } from '@internal/target-sqlite/ddl';
 import { readSqliteDefault } from '@internal/target-sqlite/default-normalizer';
 import { escapeLiteral, quoteIdentifier } from '@internal/target-sqlite/sql-utils';
@@ -78,11 +85,6 @@ import { isStructuredError, structuredError } from '@internal/utils/structured-e
 import { renderLoweredSql } from './adapter';
 import { encodeControlQueryParams } from './control-codecs';
 import { coerceLedgerAppliedAt, operationCountFromStored } from './ledger-decode';
-import {
-  errorPrismaTablesFromEarlierRelease,
-  errorPrismaTablesMissing,
-  prismaTablesFromEarlierRelease,
-} from './prisma-tables-state';
 import {
   CONFIG_ROW_ID,
   config,
@@ -103,6 +105,13 @@ const SQLITE_SIGNATURES_TABLE = PRISMA_TABLE_NAMES.signatures;
 const SQLITE_LEDGER_TABLE = PRISMA_TABLE_NAMES.ledger;
 /** Where messages say the policies are recorded: named as a table, so nobody reads it as the project's `prisma.config.ts`. */
 const SQLITE_DATABASE_CONFIG_LOCATION = `the table ${PRISMA_TABLE_NAMES.config}`;
+
+/** Whether the release candidates' table `_prisma_marker` is present, which says an earlier release left Prisma's own tables. */
+function releaseCandidateMarkerExists(
+  driver: SqlControlDriverInstance<'sqlite'>,
+): () => Promise<boolean> {
+  return () => tableExists(driver, RELEASE_CANDIDATE_TABLE_NAMES.signaturesAndPolicies);
+}
 
 type SqliteLedgerRow = {
   readonly space: string;
@@ -185,16 +194,6 @@ export class SqliteControlAdapter implements SqlControlAdapter<'sqlite'> {
     this.declaredDataTypes = declaredDataTypes;
   }
 
-  /** None: the first migration of the target's `_prisma` contract space creates the tables. */
-  bootstrapControlTableQueries(): readonly DdlNode[] {
-    return [];
-  }
-
-  /** None: the first migration of the target's `_prisma` contract space creates the tables. */
-  bootstrapSignQueries(): readonly DdlNode[] {
-    return [];
-  }
-
   /**
    * Lower a SQL query AST into a SQLite-flavored `{ sql, params }` payload.
    *
@@ -263,7 +262,8 @@ export class SqliteControlAdapter implements SqlControlAdapter<'sqlite'> {
     space: string,
   ): Promise<ContractSignatureRecord | null> {
     const result = await this.readSignatureDiscriminated(driver, space);
-    if (result.kind === 'earlier-release') throw errorPrismaTablesFromEarlierRelease();
+    if (result.kind === 'earlier-release')
+      throw errorPrismaTablesFromEarlierRelease(PRISMA_TABLES_LOCATIONS);
     return result.kind === 'present' ? result.record : null;
   }
 
@@ -301,8 +301,8 @@ export class SqliteControlAdapter implements SqlControlAdapter<'sqlite'> {
   ): Promise<DatabaseConfigRecord> {
     const lower = (query: AnyQueryAst) => this.lower(query, { contract: undefined });
     if (!(await tableExists(driver, PRISMA_TABLE_NAMES.config))) {
-      if (await prismaTablesFromEarlierRelease(driver, undefined)) {
-        throw errorPrismaTablesFromEarlierRelease();
+      if (await prismaTablesFromEarlierRelease(undefined, releaseCandidateMarkerExists(driver))) {
+        throw errorPrismaTablesFromEarlierRelease(PRISMA_TABLES_LOCATIONS);
       }
       return { policies: undefined };
     }
@@ -328,8 +328,8 @@ export class SqliteControlAdapter implements SqlControlAdapter<'sqlite'> {
   ): Promise<ReadonlyMap<string, ContractSignatureRecord>> {
     const lower = (query: AnyQueryAst) => this.lower(query, { contract: undefined });
     if (!(await tableExists(driver, PRISMA_TABLE_NAMES.signatures))) {
-      if (await prismaTablesFromEarlierRelease(driver, undefined)) {
-        throw errorPrismaTablesFromEarlierRelease();
+      if (await prismaTablesFromEarlierRelease(undefined, releaseCandidateMarkerExists(driver))) {
+        throw errorPrismaTablesFromEarlierRelease(PRISMA_TABLES_LOCATIONS);
       }
       return new Map();
     }
@@ -381,8 +381,8 @@ export class SqliteControlAdapter implements SqlControlAdapter<'sqlite'> {
   ): Promise<readonly LedgerEntryRecord[]> {
     const lower = (query: AnyQueryAst) => this.lower(query, { contract: undefined });
     if (!(await tableExists(driver, PRISMA_TABLE_NAMES.ledger))) {
-      if (await prismaTablesFromEarlierRelease(driver, space)) {
-        throw errorPrismaTablesFromEarlierRelease();
+      if (await prismaTablesFromEarlierRelease(space, releaseCandidateMarkerExists(driver))) {
+        throw errorPrismaTablesFromEarlierRelease(PRISMA_TABLES_LOCATIONS);
       }
       return [];
     }
@@ -423,7 +423,11 @@ export class SqliteControlAdapter implements SqlControlAdapter<'sqlite'> {
   ): Promise<void> {
     const lower = (query: AnyQueryAst) => this.lower(query, { contract: undefined });
     if (!(await tableExists(driver, PRISMA_TABLE_NAMES.signatures))) {
-      throw errorPrismaTablesMissing([PRISMA_TABLE_NAMES.signatures], this.signatureLocation);
+      throw errorPrismaTablesMissing({
+        missing: [PRISMA_TABLE_NAMES.signatures],
+        locations: PRISMA_TABLES_LOCATIONS,
+        signatureLocation: this.signatureLocation,
+      });
     }
     await execute(
       lower,
@@ -579,7 +583,7 @@ export class SqliteControlAdapter implements SqlControlAdapter<'sqlite'> {
   private async readSignatureResult(driver: SqlControlDriverInstance<'sqlite'>, space: string) {
     const lower = (query: AnyQueryAst) => this.lower(query, { contract: undefined });
     if (!(await tableExists(driver, PRISMA_TABLE_NAMES.signatures))) {
-      return (await prismaTablesFromEarlierRelease(driver, space))
+      return (await prismaTablesFromEarlierRelease(space, releaseCandidateMarkerExists(driver)))
         ? { kind: 'earlier-release' as const }
         : { kind: 'no-table' as const };
     }

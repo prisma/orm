@@ -1,16 +1,26 @@
 import type { Contract } from '@internal/contract/types';
 import { type SqlControlTargetDescriptor, sqlTypeLookupsOf } from '@internal/family-sql/control';
 import type { SqlControlAdapter } from '@internal/family-sql/control-adapter';
-import type {
-  ControlTargetInstance,
-  MigrationPlanner,
-  MigrationRunner,
+import {
+  type ControlTargetInstance,
+  type MigrationPlanner,
+  type MigrationRunner,
+  PRISMA_SPACE_ID,
 } from '@internal/framework-components/control';
+import { contractSpaceFromJson } from '@internal/migration-tools/spaces';
 import { SqlStorage } from '@internal/sql-contract/types';
 import { relationalNodeEntityKind, relationalNodeGranularity } from '@internal/sql-schema-ir/types';
 import { setFallbackTemporal } from '@internal/type-implementations/temporal';
 import { blindCast } from '@internal/utils/casts';
 import { Temporal as fallbackTemporal } from 'temporal-polyfill/full/implementation';
+import createTablesMetadata from '../../../migrations/20261201T1800_create_prisma_tables/migration.json' with {
+  type: 'json',
+};
+import createTablesOps from '../../../migrations/20261201T1800_create_prisma_tables/ops.json' with {
+  type: 'json',
+};
+import headRef from '../../../migrations/refs/head.json' with { type: 'json' };
+import contractJson from '../../contract.json' with { type: 'json' };
 import { mysqlTargetDescriptorMeta } from '../descriptor-meta';
 import { mysqlError } from '../errors';
 import { MysqlContractSerializer } from '../mysql-contract-serializer';
@@ -21,6 +31,20 @@ import type { MysqlPlanTargetDetails } from './planner-target-details';
 import { readMysqlOperations } from './read-operations';
 import { createMysqlMigrationRunner } from './runner';
 
+/** The contract space of Prisma's own tables, which MySQL's and MariaDB's descriptors both carry: MariaDB stores them in the same tables, created by the same statements. */
+const prismaTablesSpace = contractSpaceFromJson<Contract<SqlStorage>>({
+  spaceId: PRISMA_SPACE_ID,
+  contractJson,
+  migrations: [
+    {
+      dirName: '20261201T1800_create_prisma_tables',
+      metadata: createTablesMetadata,
+      ops: createTablesOps,
+    },
+  ],
+  headRef,
+});
+
 function isSqlContract(contract: Contract | null): contract is Contract<SqlStorage> | null {
   return contract === null || contract.storage instanceof SqlStorage;
 }
@@ -28,6 +52,7 @@ function isSqlContract(contract: Contract | null): contract is Contract<SqlStora
 /** The keys of the control target that MySQL builds itself, which a target that extends MySQL does not supply. */
 type ControlTargetKeysMysqlBuilds =
   | 'contractSerializer'
+  | 'contractSpace'
   | 'schemaVerifier'
   | 'diffSchema'
   | 'classifySubjectGranularity'
@@ -56,6 +81,7 @@ export function createMysqlControlTargetDescriptor<TargetId extends string = 'my
   return {
     ...descriptorMeta,
     contractSerializer: new MysqlContractSerializer(),
+    contractSpace: prismaTablesSpace,
     schemaVerifier: new MysqlSchemaVerifier(),
     diffSchema: diffMysqlSchema,
     classifySubjectGranularity: relationalNodeGranularity,

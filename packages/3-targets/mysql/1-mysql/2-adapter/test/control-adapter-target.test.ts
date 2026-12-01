@@ -51,10 +51,10 @@ describe('the control adapter of a target that extends MySQL', () => {
 });
 
 describe('the signature upsert', () => {
-  const columns =
-    'core_hash = ?, profile_hash = ?, contract_json = NULL, canonical_version = NULL, updated_at = CURRENT_TIMESTAMP(3), app_tag = NULL, invariants = ?';
   const insert =
-    'INSERT INTO `_prisma_marker` (space, core_hash, profile_hash, contract_json, canonical_version, updated_at, app_tag, meta, invariants) VALUES (?, ?, ?, NULL, NULL, CURRENT_TIMESTAMP(3), NULL, ?, ?)';
+    'INSERT INTO `prisma_signatures` (space, core_hash, profile_hash, invariants, signed_at) VALUES (?, ?, ?, ?, CURRENT_TIMESTAMP(3))';
+  const update =
+    'core_hash = ?, profile_hash = ?, invariants = ?, signed_at = CURRENT_TIMESTAMP(3)';
 
   function recordUpsert() {
     const calls: { sql: string; params: readonly unknown[] }[] = [];
@@ -65,7 +65,7 @@ describe('the signature upsert', () => {
     return { calls, driver };
   }
 
-  it('binds its values a second time for the update, naming no row alias, and keeps the stored meta, so MySQL and MariaDB both run it', async () => {
+  it('binds its values a second time for the update, naming no row alias, so MySQL and MariaDB both run it, and records no policies the destination does not record', async () => {
     const { calls, driver } = recordUpsert();
     await createAdapter().initSignature(driver, 'app', {
       storageHash: 'sha256:a',
@@ -74,13 +74,13 @@ describe('the signature upsert', () => {
     });
     expect(calls).toEqual([
       {
-        sql: `${insert} ON DUPLICATE KEY UPDATE ${columns}`,
-        params: ['app', 'sha256:a', 'sha256:p', '{}', '["inv"]', 'sha256:a', 'sha256:p', '["inv"]'],
+        sql: `${insert} ON DUPLICATE KEY UPDATE ${update}`,
+        params: ['app', 'sha256:a', 'sha256:p', '["inv"]', 'sha256:a', 'sha256:p', '["inv"]'],
       },
     ]);
   });
 
-  it('sets only the policies in the stored meta when the destination records them', async () => {
+  it('records the policies in prisma_config when the destination records them', async () => {
     const { calls, driver } = recordUpsert();
     await createAdapter().initSignature(driver, 'app', {
       storageHash: 'sha256:a',
@@ -97,18 +97,12 @@ describe('the signature upsert', () => {
       '{"change":["migrate"],"dataProtection":{"dataLoss":"data-loss-forbidden","accessWidening":"access-widening-with-consent"}}';
     expect(calls).toEqual([
       {
-        sql: `${insert} ON DUPLICATE KEY UPDATE ${columns}, meta = JSON_SET(meta, '$.policies', JSON_EXTRACT(?, '$'))`,
-        params: [
-          'app',
-          'sha256:a',
-          'sha256:p',
-          `{"policies":${policies}}`,
-          '[]',
-          'sha256:a',
-          'sha256:p',
-          '[]',
-          policies,
-        ],
+        sql: `${insert} ON DUPLICATE KEY UPDATE ${update}`,
+        params: ['app', 'sha256:a', 'sha256:p', '[]', 'sha256:a', 'sha256:p', '[]'],
+      },
+      {
+        sql: 'INSERT INTO `prisma_config` (id, policies) VALUES (?, ?) ON DUPLICATE KEY UPDATE policies = ?',
+        params: [1, policies, policies],
       },
     ]);
   });

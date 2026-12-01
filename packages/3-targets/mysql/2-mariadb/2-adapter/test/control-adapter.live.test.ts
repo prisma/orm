@@ -1,5 +1,5 @@
 import mariadbDriver from '@internal/driver-mariadb/control';
-import sql from '@internal/family-sql/control';
+import sql, { type SqlMigrationPlanOperation } from '@internal/family-sql/control';
 import type { SqlControlAdapter } from '@internal/family-sql/control-adapter';
 import { createControlStack } from '@internal/framework-components/control';
 import type { SqlControlDriverInstance } from '@internal/sql-contract/types';
@@ -28,12 +28,12 @@ function connect(url: string): Promise<SqlControlDriverInstance<'mariadb'>> {
   return mariadbDriver.create(url, { sessionSettings: mariadbTarget.sessionSettings ?? {} });
 }
 
-async function bootstrap(
-  adapter: SqlControlAdapter<'mariadb'>,
-  driver: SqlControlDriverInstance<'mariadb'>,
-): Promise<void> {
-  for (const node of adapter.bootstrapControlTableQueries()) {
-    await driver.query((await adapter.lowerToExecuteRequest(node)).sql);
+/** Creates Prisma's own tables with the statements the first migration of MariaDB's `_prisma` space creates them with, the MySQL target's. */
+async function createPrismaTables(driver: SqlControlDriverInstance<'mariadb'>): Promise<void> {
+  const [migration] = mariadbTarget.contractSpace?.migrations ?? [];
+  const operations = (migration?.ops ?? []) as readonly SqlMigrationPlanOperation<unknown>[];
+  for (const operation of operations.filter(({ id }) => id.startsWith('_prisma.create-table.'))) {
+    for (const step of operation.execute) await driver.query(step.sql);
   }
 }
 
@@ -77,24 +77,21 @@ describe('the MariaDB control adapter against a MariaDB server', {
     }, SERVER);
   });
 
-  it('creates the control tables, reads them back, and leaves them out of introspection', async () => {
+  it("creates Prisma's own tables with the MySQL target's statements, reads them back, and leaves them out of introspection", async () => {
     await withMysqlDatabase(async ({ url }) => {
       const adapter = createAdapter();
       const driver = await connect(url);
       try {
         expect(await adapter.readSignature(driver, 'app')).toBeNull();
-        for (const node of adapter.bootstrapControlTableQueries()) {
-          const { sql: ddl } = await adapter.lowerToExecuteRequest(node);
-          await driver.query(ddl);
-          await driver.query(ddl);
-        }
+        await createPrismaTables(driver);
+        await createPrismaTables(driver);
         expect(await adapter.readSignature(driver, 'app')).toBeNull();
         await driver.query(
-          'INSERT INTO `_prisma_marker` (core_hash, profile_hash, invariants) VALUES (?, ?, ?)',
-          ['sha256:core', 'sha256:profile', '["inv"]'],
+          'INSERT INTO `prisma_signatures` (space, core_hash, profile_hash, invariants) VALUES (?, ?, ?, ?)',
+          ['app', 'sha256:core', 'sha256:profile', '["inv"]'],
         );
         await driver.query(
-          'INSERT INTO `_prisma_ledger` (space, migration_name, migration_hash, destination_core_hash, operations) VALUES (?, ?, ?, ?, ?)',
+          'INSERT INTO `prisma_ledger` (space, migration_name, migration_hash, destination_core_hash, operations) VALUES (?, ?, ?, ?, ?)',
           ['app', 'init', 'sha256:m', 'sha256:core', '[{}]'],
         );
         expect({
@@ -146,7 +143,7 @@ describe('the MariaDB control adapter against a MariaDB server', {
       const adapter = createAdapter();
       const driver = await connect(url);
       try {
-        await bootstrap(adapter, driver);
+        await createPrismaTables(driver);
         await adapter.insertSignature(driver, 'ext', {
           storageHash: 'sha256:e1',
           profileHash: 'p',

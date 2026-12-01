@@ -1,0 +1,489 @@
+import type { SqlMigrationPlanOperation } from '@internal/family-sql/control';
+import type { SqlControlDriverInstance } from '@internal/sql-contract/types';
+import { timeouts } from '@repo/test-utils';
+import { withMysqlDatabase } from '@repo/test-utils/mysql-database';
+import { describe, expect, it } from 'vitest';
+import type { LiveTargetId } from '#live-types';
+import type { LiveServer } from '../live-server';
+
+type Driver = SqlControlDriverInstance<LiveTargetId>;
+
+const MIGRATE_ONLY = {
+  change: ['migrate'],
+  dataProtection: {
+    dataLoss: 'data-loss-forbidden',
+    accessWidening: 'access-widening-with-consent',
+  },
+};
+
+/** The tables the release candidates of Prisma 8 created on MySQL and MariaDB, from `8.0.0-rc.20` to `8.0.0-rc.25`, as the statements they ran, copied as text so nothing here depends on today's code. */
+export const RELEASE_CANDIDATE_TABLES = [
+  `CREATE TABLE IF NOT EXISTS \`_prisma_marker\` (
+  \`space\` varchar(191) NOT NULL DEFAULT 'app' PRIMARY KEY,
+  \`core_hash\` varchar(191) NOT NULL,
+  \`profile_hash\` varchar(191) NOT NULL,
+  \`contract_json\` longtext,
+  \`canonical_version\` int,
+  \`updated_at\` datetime(3) NOT NULL DEFAULT (CURRENT_TIMESTAMP(3)),
+  \`app_tag\` text,
+  \`meta\` text NOT NULL DEFAULT ('{}'),
+  \`invariants\` text NOT NULL DEFAULT ('[]')
+)`,
+  `CREATE TABLE IF NOT EXISTS \`_prisma_ledger\` (
+  \`id\` bigint NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  \`created_at\` datetime(3) NOT NULL DEFAULT (CURRENT_TIMESTAMP(3)),
+  \`space\` varchar(191) NOT NULL,
+  \`migration_name\` text NOT NULL,
+  \`migration_hash\` varchar(191) NOT NULL,
+  \`origin_core_hash\` varchar(191),
+  \`origin_profile_hash\` varchar(191),
+  \`destination_core_hash\` varchar(191) NOT NULL,
+  \`destination_profile_hash\` varchar(191),
+  \`contract_json_before\` longtext,
+  \`contract_json_after\` longtext,
+  \`operations\` longtext NOT NULL
+)`,
+] as const;
+
+async function rows(driver: Driver, sql: string): Promise<readonly Record<string, unknown>[]> {
+  return (await driver.query<Record<string, unknown>>(sql)).rows;
+}
+
+/** Text in code point order, as the tests expect it, whatever order the server's collation gives. */
+function sorted<T>(items: readonly T[], key: (item: T) => string): readonly T[] {
+  return [...items].sort((a, b) => {
+    const [x, y] = [key(a), key(b)];
+    if (/^\d+$/.test(x) && /^\d+$/.test(y)) return Number(x) - Number(y);
+    return x < y ? -1 : x > y ? 1 : 0;
+  });
+}
+
+async function tables(driver: Driver): Promise<readonly string[]> {
+  const names = (
+    await rows(
+      driver,
+      'SELECT TABLE_NAME AS name FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() ORDER BY TABLE_NAME',
+    )
+  ).map((row) => String(row['name']));
+  return sorted(names, (name) => name);
+}
+
+/** What the database holds, every row of every table read through raw SQL, so a test can tell whether a run changed anything. */
+async function contents(driver: Driver) {
+  const names = await tables(driver);
+  const read = async (table: string) =>
+    names.includes(table)
+      ? sorted(await rows(driver, `SELECT * FROM \`${table}\``), (row) =>
+          String(Object.values(row)[0]),
+        )
+      : undefined;
+  return {
+    tables: names,
+    signatures: await read('prisma_signatures'),
+    config: await read('prisma_config'),
+    ledger: await read('prisma_ledger'),
+    all: await Promise.all(names.map(read)),
+  };
+}
+
+/** The release candidates' tables, as a database they signed and migrated: the application's row with its policies, an extension's row, and a ledger row for each. */
+async function createReleaseCandidateTables(
+  driver: Driver,
+  appMeta: string = JSON.stringify({ policies: MIGRATE_ONLY }),
+): Promise<void> {
+  for (const statement of RELEASE_CANDIDATE_TABLES) await driver.query(statement);
+  await driver.query(
+    "INSERT INTO `_prisma_marker` (space, core_hash, profile_hash, updated_at, meta, invariants) VALUES ('app', 'app-core', 'app-profile', '2026-11-01 10:00:00.123', ?, '[\"app-inv\"]')",
+    [appMeta],
+  );
+  await driver.query(
+    "INSERT INTO `_prisma_marker` (space, core_hash, profile_hash, updated_at) VALUES ('ext', 'ext-core', 'ext-profile', '2026-11-01 09:00:00.000')",
+  );
+  await driver.query(
+    "INSERT INTO `_prisma_ledger` (id, created_at, space, migration_name, migration_hash, origin_core_hash, destination_core_hash, operations) VALUES (3, '2026-11-01 09:00:00.000', 'ext', '001_ext', 'ext-mig', NULL, 'ext-core', '[]'), (7, '2026-11-01 10:00:00.123', 'app', '001_app', 'app-mig', NULL, 'app-core', '[{\"id\":\"op\"}]')",
+  );
+}
+
+/**
+ * The `_prisma` contract space of MySQL's target, which MariaDB's carries too, applied to a database of each server: Prisma's own tables `prisma_signatures`, `prisma_config` and `prisma_ledger`, created on a fresh database and moved from the release candidates' `_prisma_marker` and `_prisma_ledger` on one they set up.
+ */
+export function describePrismaTablesSpace(server: LiveServer): void {
+  const headHash = server.prismaSpace.headRef.hash;
+  const firstMigration = server.prismaSpace.migrations[0]?.dirName;
+
+  async function withDatabase(fn: (driver: Driver) => Promise<void>): Promise<void> {
+    await withMysqlDatabase(async ({ url }) => {
+      const driver = await server.controlDriver.create(url);
+      try {
+        await fn(driver);
+      } finally {
+        await driver.close();
+      }
+    }, server.urlVariable);
+  }
+
+  async function stopsChangingNothing(driver: Driver) {
+    const before = await contents(driver);
+    const result = await server.applyPrismaSpace(driver);
+    return {
+      failure: result.ok ? undefined : result.failure,
+      unchanged: JSON.stringify(await contents(driver)) === JSON.stringify(before),
+    };
+  }
+
+  describe(`the _prisma contract space on ${server.displayName}`, {
+    timeout: timeouts.databaseOperation,
+  }, () => {
+    it('creates prisma_signatures, prisma_config and prisma_ledger and its own rows on a fresh database', async () => {
+      await withDatabase(async (driver) => {
+        const result = await server.applyPrismaSpace(driver);
+
+        expect({
+          outcome: result.ok && result.value.outcome,
+          tables: await tables(driver),
+          signatures: await rows(
+            driver,
+            'SELECT space, core_hash, invariants FROM prisma_signatures',
+          ),
+          config: await rows(driver, 'SELECT policies FROM prisma_config'),
+          ledger: await rows(driver, 'SELECT space, migration_name FROM prisma_ledger'),
+        }).toEqual({
+          outcome: 'applied',
+          tables: ['prisma_config', 'prisma_ledger', 'prisma_signatures'],
+          signatures: [{ space: '_prisma', core_hash: headHash, invariants: '[]' }],
+          config: [],
+          ledger: [{ space: '_prisma', migration_name: firstMigration }],
+        });
+      });
+    });
+
+    it('changes nothing when it runs again', async () => {
+      await withDatabase(async (driver) => {
+        (await server.applyPrismaSpace(driver)).assertOk();
+        const before = await contents(driver);
+
+        const again = await server.applyPrismaSpace(driver);
+
+        expect({
+          outcome: again.ok && again.value.outcome,
+          contents: await contents(driver),
+        }).toEqual({ outcome: 'atHead', contents: before });
+      });
+    });
+
+    it("moves a release candidate's rows into Prisma's tables, keeping each ledger row's id, and drops the release candidate's tables", async () => {
+      await withDatabase(async (driver) => {
+        await createReleaseCandidateTables(driver);
+
+        const result = await server.applyPrismaSpace(driver);
+        const after = await contents(driver);
+
+        expect({
+          outcome: result.ok && result.value.outcome,
+          tables: after.tables,
+          signatures: after.signatures,
+          policies: after.config?.map((row) => JSON.parse(String(row['policies']))),
+          ledger: after.ledger?.map(({ id, space, migration_name, operations }) => ({
+            id,
+            space,
+            migration_name,
+            operations: JSON.parse(String(operations)),
+          })),
+        }).toEqual({
+          outcome: 'applied',
+          tables: ['prisma_config', 'prisma_ledger', 'prisma_signatures'],
+          signatures: [
+            {
+              space: '_prisma',
+              core_hash: headHash,
+              profile_hash: expect.any(String),
+              invariants: '[]',
+              signed_at: expect.any(String),
+            },
+            {
+              space: 'app',
+              core_hash: 'app-core',
+              profile_hash: 'app-profile',
+              invariants: '["app-inv"]',
+              signed_at: '2026-11-01 10:00:00.123',
+            },
+            {
+              space: 'ext',
+              core_hash: 'ext-core',
+              profile_hash: 'ext-profile',
+              invariants: '[]',
+              signed_at: '2026-11-01 09:00:00.000',
+            },
+          ],
+          policies: [MIGRATE_ONLY],
+          ledger: [
+            { id: '3', space: 'ext', migration_name: '001_ext', operations: [] },
+            { id: '7', space: 'app', migration_name: '001_app', operations: [{ id: 'op' }] },
+            {
+              id: '8',
+              space: '_prisma',
+              migration_name: firstMigration,
+              operations: expect.any(Array),
+            },
+          ],
+        });
+      });
+    });
+
+    it('changes nothing when it runs again on a database it brought up to date', async () => {
+      await withDatabase(async (driver) => {
+        await createReleaseCandidateTables(driver);
+        (await server.applyPrismaSpace(driver)).assertOk();
+        const before = await contents(driver);
+
+        const again = await server.applyPrismaSpace(driver);
+
+        expect({
+          outcome: again.ok && again.value.outcome,
+          contents: await contents(driver),
+        }).toEqual({ outcome: 'atHead', contents: before });
+      });
+    });
+
+    it('finishes a move that an earlier run stopped part way, copying no row twice', async () => {
+      await withDatabase(async (driver) => {
+        await createReleaseCandidateTables(driver);
+        const [migration] = server.prismaSpace.migrations;
+        const operations = (migration?.ops ?? []) as readonly SqlMigrationPlanOperation<unknown>[];
+        const createTables = operations.filter((op) => op.id.startsWith('_prisma.create-table.'));
+        for (const op of createTables) {
+          for (const step of op.execute) await driver.query(step.sql);
+        }
+        await driver.query(
+          "INSERT INTO prisma_signatures (space, core_hash, profile_hash, invariants, signed_at) SELECT space, core_hash, profile_hash, invariants, updated_at FROM _prisma_marker WHERE space = 'app'",
+        );
+        await driver.query(
+          'INSERT INTO prisma_ledger (id, created_at, space, migration_name, migration_hash, origin_core_hash, origin_profile_hash, destination_core_hash, destination_profile_hash, operations) SELECT id, created_at, space, migration_name, migration_hash, origin_core_hash, origin_profile_hash, destination_core_hash, destination_profile_hash, operations FROM _prisma_ledger WHERE id = 3',
+        );
+
+        const result = await server.applyPrismaSpace(driver);
+        const after = await contents(driver);
+
+        expect({
+          outcome: result.ok && result.value.outcome,
+          tables: after.tables,
+          spaces: after.signatures?.map((row) => row['space']),
+          policies: after.config?.length,
+          ledger: after.ledger?.map((row) => [row['id'], row['space']]),
+        }).toEqual({
+          outcome: 'applied',
+          tables: ['prisma_config', 'prisma_ledger', 'prisma_signatures'],
+          spaces: ['_prisma', 'app', 'ext'],
+          policies: 1,
+          ledger: [
+            ['3', 'ext'],
+            ['7', 'app'],
+            ['8', '_prisma'],
+          ],
+        });
+      });
+    });
+
+    it.each([
+      ['records none', JSON.stringify({ note: 'kept nowhere' }), []],
+      ['are stored as JSON null', JSON.stringify({ policies: null }), ['null']],
+      [
+        'are in a meta that is not JSON, copied as it is so they read as unreadable',
+        'not json',
+        ['not json'],
+      ],
+    ])(
+      "moves policies as they are when the application's row %s",
+      async (_name, appMeta, policies) => {
+        await withDatabase(async (driver) => {
+          await createReleaseCandidateTables(driver, appMeta);
+
+          (await server.applyPrismaSpace(driver)).assertOk();
+
+          expect(
+            (await rows(driver, 'SELECT policies FROM prisma_config')).map(
+              (row) => row['policies'],
+            ),
+          ).toEqual(policies);
+        });
+      },
+    );
+
+    it("runs on tables a later release of Prisma 8 widened, taking them as Prisma's", async () => {
+      await withDatabase(async (driver) => {
+        (await server.applyPrismaSpace(driver)).assertOk();
+        await driver.query('ALTER TABLE prisma_signatures ADD COLUMN later text');
+        await driver.query('ALTER TABLE prisma_config ADD COLUMN later text');
+        await driver.query("DELETE FROM prisma_signatures WHERE space = '_prisma'");
+
+        const result = await server.applyPrismaSpace(driver);
+
+        expect(result.ok && result.value.outcome).toBe('applied');
+      });
+    });
+
+    it("runs on a release candidate's database whose view only names a longer name containing the table's", async () => {
+      await withDatabase(async (driver) => {
+        await createReleaseCandidateTables(driver);
+        await driver.query('CREATE TABLE my_prisma_marker_log (id int)');
+        await driver.query(
+          'CREATE VIEW my_prisma_marker_view AS SELECT id FROM my_prisma_marker_log',
+        );
+
+        const result = await server.applyPrismaSpace(driver);
+
+        expect(result.ok && result.value.outcome).toBe('applied');
+      });
+    });
+
+    it("leaves Prisma 7's _prisma_migrations and a project's own table of another letter case alone", async () => {
+      await withDatabase(async (driver) => {
+        await driver.query('CREATE TABLE _prisma_migrations (id varchar(36) PRIMARY KEY)');
+        await driver.query("INSERT INTO _prisma_migrations VALUES ('prisma-7')");
+        const caseSensitive =
+          (await rows(driver, 'SELECT @@lower_case_table_names AS value'))[0]?.['value'] === '0';
+        if (caseSensitive) await driver.query('CREATE TABLE PRISMA_CONFIG (owner text)');
+
+        const result = await server.applyPrismaSpace(driver);
+
+        expect({
+          outcome: result.ok && result.value.outcome,
+          prisma7: await rows(driver, 'SELECT id FROM _prisma_migrations'),
+          tables: (await tables(driver)).filter((table) => table !== 'PRISMA_CONFIG'),
+        }).toEqual({
+          outcome: 'applied',
+          prisma7: [{ id: 'prisma-7' }],
+          tables: ['_prisma_migrations', 'prisma_config', 'prisma_ledger', 'prisma_signatures'],
+        });
+      });
+    });
+
+    describe('stops, changing nothing,', () => {
+      it.each([
+        [
+          "on a project's own table named prisma_config",
+          ['CREATE TABLE prisma_config (owner text)'],
+          'Table "prisma_config" has column `owner`, which Prisma did not create and does not keep.',
+          [{ kind: 'table column', name: '`prisma_config`.`owner`' }],
+        ],
+        [
+          'on a view named prisma_ledger',
+          ['CREATE TABLE source (id int)', 'CREATE VIEW prisma_ledger AS SELECT id FROM source'],
+          'Table "prisma_ledger" cannot be created while view `prisma_ledger` has its name.',
+          [{ kind: 'view', name: '`prisma_ledger`' }],
+        ],
+      ] as const)('%s, naming it', async (_name, statements, message, blockingObjects) => {
+        await withDatabase(async (driver) => {
+          for (const statement of statements) await driver.query(statement);
+
+          const { failure, unchanged } = await stopsChangingNothing(driver);
+
+          expect({
+            code: failure?.code,
+            message: failure?.message,
+            blockingObjects: failure?.meta['blockingObjects'],
+            unchanged,
+          }).toEqual({
+            code: 'MIGRATION.PRECHECK_FAILED',
+            message,
+            blockingObjects,
+            unchanged: true,
+          });
+        });
+      });
+
+      it("on a project's own table named prisma_ledger whose columns have Prisma's names but other types", async () => {
+        await withDatabase(async (driver) => {
+          await driver.query(
+            'CREATE TABLE prisma_ledger (id int PRIMARY KEY, created_at datetime(3) NOT NULL, space varchar(191) NOT NULL, migration_name text NOT NULL, migration_hash varchar(191) NOT NULL, origin_core_hash varchar(191), origin_profile_hash varchar(191), destination_core_hash varchar(191) NOT NULL, destination_profile_hash varchar(191), operations longtext NOT NULL)',
+          );
+
+          const { failure, unchanged } = await stopsChangingNothing(driver);
+
+          expect({
+            code: failure?.code,
+            check: failure?.meta['failedCheck'],
+            unchanged,
+          }).toMatchObject({
+            code: 'MIGRATION.PRECHECK_FAILED',
+            check: {
+              operationId: '_prisma.check-columns.prisma_ledger',
+              description: expect.stringContaining(
+                'must have column "id" of type bigint, NOT NULL',
+              ),
+            },
+            unchanged: true,
+          });
+        });
+      });
+
+      it.each([
+        [
+          'a column a project added',
+          'ALTER TABLE _prisma_marker ADD COLUMN note text',
+          'Table "_prisma_marker" has column `note`, which Prisma did not create and does not keep.',
+        ],
+        [
+          'a generated column a project added',
+          'ALTER TABLE _prisma_ledger ADD COLUMN size int AS (LENGTH(operations)) VIRTUAL',
+          'Table "_prisma_ledger" has column `size`, which Prisma did not create and does not keep.',
+        ],
+        [
+          'a view over it',
+          'CREATE VIEW marker_view AS SELECT space FROM _prisma_marker',
+          'Table "_prisma_marker" cannot be dropped while view `marker_view` depends on it.',
+        ],
+        [
+          'a trigger on it',
+          'CREATE TRIGGER ledger_audit BEFORE INSERT ON _prisma_ledger FOR EACH ROW SET NEW.space = NEW.space',
+          'Table "_prisma_ledger" cannot be dropped while trigger `ledger_audit` depends on it.',
+        ],
+        [
+          "another table's foreign key to it",
+          'CREATE TABLE ledger_note (ledger_id bigint, CONSTRAINT ledger_note_fk FOREIGN KEY (ledger_id) REFERENCES _prisma_ledger (id))',
+          'Table "_prisma_ledger" cannot be dropped while table `ledger_note` depends on it.',
+        ],
+      ])("on a release candidate's table with %s, naming it", async (_name, statement, message) => {
+        await withDatabase(async (driver) => {
+          await createReleaseCandidateTables(driver);
+          await driver.query(statement);
+
+          const { failure, unchanged } = await stopsChangingNothing(driver);
+
+          expect({ code: failure?.code, message: failure?.message, unchanged }).toEqual({
+            code: 'MIGRATION.PRECHECK_FAILED',
+            message,
+            unchanged: true,
+          });
+        });
+      });
+
+      it.each([
+        [
+          'a _prisma_marker in another form',
+          'ALTER TABLE _prisma_marker MODIFY COLUMN meta varchar(191) NOT NULL',
+          '_prisma.check-release-candidate-columns._prisma_marker',
+        ],
+        [
+          'a _prisma_ledger whose primary key is id with another column',
+          'ALTER TABLE _prisma_ledger DROP PRIMARY KEY, ADD PRIMARY KEY (id, space)',
+          '_prisma.check-release-candidate-tables',
+        ],
+      ])('on %s', async (_name, statement, operationId) => {
+        await withDatabase(async (driver) => {
+          await createReleaseCandidateTables(driver);
+          await driver.query(statement);
+
+          const { failure, unchanged } = await stopsChangingNothing(driver);
+
+          expect({
+            code: failure?.code,
+            operationId: (failure?.meta['failedCheck'] as { operationId?: string } | undefined)
+              ?.operationId,
+            unchanged,
+          }).toEqual({ code: 'MIGRATION.PRECHECK_FAILED', operationId, unchanged: true });
+        });
+      });
+    });
+  });
+}

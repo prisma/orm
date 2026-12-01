@@ -5,7 +5,11 @@ import sql, {
   createMigrationPlan,
   type SqlControlFamilyInstance,
 } from '@internal/family-sql/control';
-import type { MigrationPlan, MigrationRunnerResult } from '@internal/framework-components/control';
+import {
+  isPrismaSpace,
+  type MigrationPlan,
+  type MigrationRunnerResult,
+} from '@internal/framework-components/control';
 import { buildFabricatedMigrationEdge } from '@internal/migration-tools/aggregate';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import mysql, { type MysqlPlanTargetDetails } from '@internal/target-mysql/control';
@@ -25,7 +29,13 @@ import {
   contractWithScalarTypes,
   contractWithUnindexedForeignKey,
 } from './contracts';
-import { controlStack, createAdapter, EVERY_CLASS, operationSql } from './planner-harness';
+import {
+  applyPrismaSpace,
+  controlStack,
+  createAdapter,
+  EVERY_CLASS,
+  operationSql,
+} from './planner-harness';
 
 /** A plan for `contract` whose one operation fails when it runs, before it changes anything. */
 function failingPlan(contract: Contract<SqlStorage>): MigrationPlan {
@@ -67,7 +77,9 @@ async function withDriver<T>(
 ): Promise<T> {
   const driver = await mysqlDriver.create(url);
   try {
-    return await fn(driver, sql.create(controlStack));
+    const family = sql.create(controlStack);
+    await applyPrismaSpace(driver, family);
+    return await fn(driver, family);
   } finally {
     await driver.close();
   }
@@ -148,10 +160,13 @@ function apply(
   });
 }
 
+/** The signature of each space but the `_prisma` space, which every test brings up to date first. */
 async function signatureHashes(family: SqlControlFamilyInstance, driver: MysqlControlDriver) {
   const signatures = await family.readAllSignatures({ driver });
   return Object.fromEntries(
-    [...signatures].map(([space, signature]) => [space, signature.storageHash]),
+    [...signatures]
+      .filter(([space]) => !isPrismaSpace(space))
+      .map(([space, signature]) => [space, signature.storageHash]),
   );
 }
 
@@ -367,7 +382,7 @@ describe('migrating a MySQL database', { timeout: timeouts.databaseOperation }, 
     },
   );
 
-  it('signs a database made by hand, creating the signature table first', async () => {
+  it("signs a database made by hand, once the _prisma space has created Prisma's own tables", async () => {
     await withMysqlDatabase(({ url }) =>
       withDriver(url, async (driver, family) => {
         for (const statement of exampleTablesDdl) await driver.query(statement);

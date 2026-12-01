@@ -7,6 +7,7 @@
   "sideEffects": false,
   "scripts": {
     "build": "tsdown",
+    "emit:prisma-tables": "prisma contract emit --config prisma-tables.config.ts",
     "test": "vitest run --passWithNoTests",
     "typecheck": "tsc --project tsconfig.json --noEmit",
     "lint": "biome check . --error-on-warnings",
@@ -28,7 +29,10 @@
     "@internal/utils": "workspace:8.0.0-rc.25"
   },
   "devDependencies": {
+    "@internal/cli": "workspace:8.0.0-rc.25",
     "@internal/driver-mysql": "workspace:8.0.0-rc.25",
+    "@internal/sql-contract-psl": "workspace:8.0.0-rc.25",
+    "@prisma/cli-engine": "0.10.4",
     "@repo/test-utils": "workspace:8.0.0-rc.25",
     "@repo/tsconfig": "workspace:8.0.0-rc.25",
     "@repo/tsdown": "workspace:8.0.0-rc.25",

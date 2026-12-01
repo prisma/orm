@@ -1,5 +1,5 @@
 import type { SqlControlDriverInstance } from '@internal/sql-contract/types';
-import { CONTROL_TABLE_NAMES } from '@internal/target-mysql/control-tables';
+import { isReservedTableName } from '@internal/target-mysql/contract-free';
 import type {
   MysqlCatalogRows,
   MysqlColumnRow,
@@ -63,13 +63,13 @@ export const MYSQL_CATALOG_QUERIES: MysqlCatalogQueries = {
   foreignKeys: FOREIGN_KEYS,
 };
 
-/** Reads the catalog rows of the connection's database, leaving out the runner's control tables. */
+/** Reads the catalog rows of the connection's database, leaving out Prisma's own tables, which belong to the `_prisma` contract space, not to the contract being introspected, in any letter case. */
 export async function readMysqlCatalog(
   driver: SqlControlDriverInstance<string>,
   queries: MysqlCatalogQueries = MYSQL_CATALOG_QUERIES,
 ): Promise<MysqlCatalogRows> {
   const keep = <Row extends { readonly table_name: string }>(rows: readonly Row[]) =>
-    rows.filter((row) => !CONTROL_TABLE_NAMES.has(row.table_name));
+    rows.filter((row) => !isReservedTableName(row.table_name));
   const tables = await driver.query<{ table_name: string }>(queries.tables);
   const columns = await driver.query<MysqlColumnRow>(queries.columns);
   const indexes = await driver.query<MysqlIndexRow>(queries.indexes);

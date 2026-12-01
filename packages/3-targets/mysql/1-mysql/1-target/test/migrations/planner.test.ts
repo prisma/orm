@@ -249,16 +249,19 @@ describe('MysqlMigrationPlanner', () => {
     });
   });
 
-  it('never drops the signature and ledger tables', async () => {
+  it("never drops Prisma's own tables, or the release candidates', in any letter case", async () => {
+    const table = (name: string) => ({
+      name,
+      columns: {},
+      foreignKeys: [],
+      uniques: [],
+      indexes: [],
+    });
     const withControlTables = new SqlSchemaIR({
       tables: {
-        _prisma_marker: {
-          name: '_prisma_marker',
-          columns: {},
-          foreignKeys: [],
-          uniques: [],
-          indexes: [],
-        },
+        prisma_signatures: table('prisma_signatures'),
+        Prisma_Config: table('Prisma_Config'),
+        _prisma_marker: table('_prisma_marker'),
       },
     });
     expect(await sqlOf(plan(null, contractOf('to', {}), { schema: withControlTables }))).toEqual(

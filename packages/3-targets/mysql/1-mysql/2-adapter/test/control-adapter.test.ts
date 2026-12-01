@@ -27,12 +27,8 @@ const signatureRow = {
   space: 'app',
   core_hash: 'sha256:core',
   profile_hash: 'sha256:profile',
-  contract_json: null,
-  canonical_version: '1',
-  updated_at: '2024-01-02 03:04:05.678',
-  app_tag: null,
-  meta: '{}',
   invariants: '["b","a"]',
+  signed_at: '2024-01-02 03:04:05.678',
 };
 
 const ledgerRow = {
@@ -74,7 +70,7 @@ describe('MysqlControlAdapter', () => {
   });
 
   it('names its signature table', () => {
-    expect(createAdapter().signatureLocation).toBe('_prisma_marker');
+    expect(createAdapter().signatureLocation).toBe('prisma_signatures');
   });
 
   it('reads no signature from a database without the signature table', async () => {
@@ -87,12 +83,12 @@ describe('MysqlControlAdapter', () => {
 
   it('reads a signature row as MySQL sends it', async () => {
     const adapter = createAdapter();
-    const driver = catalogDriver(['_prisma_marker'], [signatureRow]);
+    const driver = catalogDriver(['prisma_signatures'], [signatureRow]);
     const expected = {
       storageHash: 'sha256:core',
       profileHash: 'sha256:profile',
       contractJson: null,
-      canonicalVersion: 1,
+      canonicalVersion: null,
       updatedAt: new Date('2024-01-02T03:04:05.678Z'),
       appTag: null,
       meta: {},
@@ -101,64 +97,121 @@ describe('MysqlControlAdapter', () => {
     expect(await adapter.readSignature(driver, 'app')).toEqual(expected);
     expect(await adapter.readAllSignatures(driver)).toEqual(new Map([['app', expected]]));
     expect(driver.statements.at(-1)).toBe(
-      'SELECT space, core_hash, profile_hash, contract_json, canonical_version, updated_at, app_tag, meta, invariants FROM `_prisma_marker`',
+      'SELECT `space`, `core_hash`, `profile_hash`, `invariants`, `signed_at` FROM `prisma_signatures`',
     );
   });
 
-  it("names the application space's signature as where the policies are recorded", () => {
-    expect(createAdapter().databaseConfigLocation).toBe(
-      "the application space's contract signature in _prisma_marker",
+  it("reads the _prisma space's own row through the columns every release of Prisma 8 reads it through", async () => {
+    const driver = recordingDriver((sql) => {
+      if (sql.includes('information_schema.TABLES')) return [{ TABLE_NAME: 'prisma_signatures' }];
+      if (sql.includes('information_schema.COLUMNS')) {
+        return ['space', 'core_hash', 'profile_hash', 'invariants'].map((name) => ({ name }));
+      }
+      return [{ space: '_prisma', core_hash: 'h', profile_hash: 'p', invariants: '[]' }];
+    });
+    expect(await createAdapter().readSignature(driver, '_prisma')).toMatchObject({
+      storageHash: 'h',
+      invariants: [],
+    });
+    expect(driver.statements.at(-1)).toBe(
+      'SELECT `space`, `core_hash`, `profile_hash`, `invariants` FROM `prisma_signatures` WHERE `space` = ?',
     );
   });
 
-  it("reads the policies from the application space's signature", async () => {
-    const driver = catalogDriver(
-      ['_prisma_marker'],
-      [{ ...signatureRow, meta: '{"policies":{"change":["migrate"]}}' }],
-    );
+  it("reads no _prisma row from a prisma_signatures that lacks a column every release reads it through, so the space's first migration runs and names the table", async () => {
+    const driver = recordingDriver((sql) => {
+      if (sql.includes('information_schema.TABLES')) return [{ TABLE_NAME: 'prisma_signatures' }];
+      if (sql.includes('information_schema.COLUMNS')) return [{ name: 'space' }];
+      return [{ space: '_prisma' }];
+    });
+    expect(await createAdapter().readSignature(driver, '_prisma')).toBeNull();
+  });
+
+  it('says the tables are behind when a release candidate of Prisma 8 left them, for every read but that of the _prisma space', async () => {
+    const adapter = createAdapter();
+    const driver = catalogDriver(['_prisma_marker', '_prisma_ledger'], []);
+    const behind = { code: 'CONTRACT.PRISMA_SPACE_BEHIND' };
+    await expect(adapter.readSignature(driver, 'app')).rejects.toMatchObject(behind);
+    await expect(adapter.readAllSignatures(driver)).rejects.toMatchObject(behind);
+    await expect(adapter.readLedger(driver, 'app')).rejects.toMatchObject(behind);
+    await expect(adapter.readDatabaseConfig(driver)).rejects.toMatchObject(behind);
+    expect({
+      signature: await adapter.readSignature(driver, '_prisma'),
+      ledger: await adapter.readLedger(driver, '_prisma'),
+    }).toEqual({ signature: null, ledger: [] });
+  });
+
+  it('names prisma_config as where the policies are recorded', () => {
+    expect(createAdapter().databaseConfigLocation).toBe('the table prisma_config');
+  });
+
+  it('reads the policies from prisma_config, whatever prisma_signatures holds', async () => {
+    const driver = catalogDriver(['prisma_config'], [{ policies: '{"change":["migrate"]}' }]);
     expect(await createAdapter().readDatabaseConfig(driver)).toEqual({
       policies: { change: ['migrate'] },
     });
+    expect(driver.statements.at(-1)).toBe('SELECT policies FROM `prisma_config` WHERE id = ?');
   });
 
-  it('records no policies when there is no application signature', async () => {
-    expect(await createAdapter().readDatabaseConfig(catalogDriver([], []))).toEqual({
-      policies: undefined,
+  it('reads policies that are not JSON as the text they are, which the framework reports as unreadable', async () => {
+    const driver = catalogDriver(['prisma_config'], [{ policies: 'not json' }]);
+    expect(await createAdapter().readDatabaseConfig(driver)).toEqual({ policies: 'not json' });
+  });
+
+  it('records no policies when prisma_config is missing or has no row', async () => {
+    expect({
+      missing: await createAdapter().readDatabaseConfig(catalogDriver([], [])),
+      empty: await createAdapter().readDatabaseConfig(catalogDriver(['prisma_config'], [])),
+    }).toEqual({ missing: { policies: undefined }, empty: { policies: undefined } });
+  });
+
+  it('fails closed, naming prisma_config, when the policies cannot be read', async () => {
+    const driver = recordingDriver((sql) => {
+      if (sql.includes('information_schema.TABLES')) return [{ TABLE_NAME: 'prisma_config' }];
+      throw new Error("SELECT command denied to user 'app'@'%' for table 'prisma_config'");
+    });
+    await expect(createAdapter().readDatabaseConfig(driver)).rejects.toMatchObject({
+      code: 'CONTRACT.DATABASE_POLICIES_READ_FAILED',
     });
   });
 
-  it("records the policies in the application space's signature, keeping its other meta", async () => {
+  it('records the policies as the one row of prisma_config', async () => {
     const params: (readonly unknown[])[] = [];
-    const driver = recordingDriver((sql, sent) => {
+    const driver = recordingDriver((_sql, sent) => {
       params.push(sent);
-      return sql.startsWith('SELECT meta') ? [{ meta: '{"note":"kept"}' }] : [];
+      return [];
     });
 
     await createAdapter().recordDatabasePolicies(driver, DEFAULT_DATABASE_POLICIES);
 
-    expect(driver.statements.at(-1)).toBe('UPDATE `_prisma_marker` SET meta = ? WHERE space = ?');
-    expect(params.at(-1)).toEqual([
-      JSON.stringify({ note: 'kept', policies: storedDatabasePolicies(DEFAULT_DATABASE_POLICIES) }),
-      'app',
-    ]);
+    const stored = JSON.stringify(storedDatabasePolicies(DEFAULT_DATABASE_POLICIES));
+    expect({ statements: driver.statements, params }).toEqual({
+      statements: [
+        'INSERT INTO `prisma_config` (id, policies) VALUES (?, ?) ON DUPLICATE KEY UPDATE policies = ?',
+      ],
+      params: [[1, stored, stored]],
+    });
   });
 
-  it('refuses to record the policies, writing nothing, when there is no application signature', async () => {
-    const driver = recordingDriver(() => []);
-
+  it('refuses to insert a signature before prisma_signatures exists, naming the command that creates it', async () => {
+    const driver = catalogDriver([], []);
     await expect(
-      createAdapter().recordDatabasePolicies(driver, DEFAULT_DATABASE_POLICIES),
-    ).rejects.toThrow('this database has none to record them in');
-    expect(driver.statements.some((sql) => sql.startsWith('UPDATE'))).toBe(false);
+      createAdapter().insertSignature(driver, 'app', { storageHash: 'h', profileHash: 'p' }),
+    ).rejects.toMatchObject({
+      code: 'MIGRATION.PRISMA_TABLES_MISSING',
+      message:
+        "Prisma's own tables are missing from this database: prisma_signatures does not exist.",
+    });
+    expect(driver.statements.some((sql) => sql.startsWith('INSERT'))).toBe(false);
   });
 
   it('refuses a signature row whose invariants are not JSON', async () => {
-    const driver = catalogDriver(['_prisma_marker'], [{ ...signatureRow, invariants: '[' }]);
+    const driver = catalogDriver(['prisma_signatures'], [{ ...signatureRow, invariants: '[' }]);
     await expect(createAdapter().readSignature(driver, 'app')).rejects.toThrow(/corrupt/);
   });
 
   it('reads the ledger in the order it was written', async () => {
-    const driver = catalogDriver(['_prisma_ledger'], [ledgerRow]);
+    const driver = catalogDriver(['prisma_ledger'], [ledgerRow]);
     expect(await createAdapter().readLedger(driver, 'app')).toEqual([
       {
         space: 'app',
@@ -203,7 +256,6 @@ describe('MysqlControlAdapter', () => {
       sql.startsWith('SELECT GET_LOCK') ? [{ acquired: '1' }] : [],
     );
     const held = await adapter.holdSignatureLock(driver, async () => {
-      await driver.query('CREATE TABLE IF NOT EXISTS signature');
       return adapter.withTransaction(driver, async () => 'signed');
     });
     await expect(
@@ -216,7 +268,6 @@ describe('MysqlControlAdapter', () => {
       held: 'signed',
       statements: [
         'SELECT GET_LOCK',
-        'CREATE TABLE IF NOT EXISTS signature',
         'START TRANSACTION',
         'COMMIT',
         'SELECT RELEASE_LOCK',
@@ -260,9 +311,9 @@ describe('MysqlControlAdapter', () => {
     expect(await adapter.updateSignature(driver, 'app', 'sha256:other', destination)).toBe(false);
     expect(await adapter.updateSignature(driver, 'app', 'sha256:old', destination)).toBe(true);
     expect(driver.statements).toEqual([
-      'SELECT core_hash, meta, invariants FROM `_prisma_marker` WHERE space = ? FOR UPDATE',
-      'SELECT core_hash, meta, invariants FROM `_prisma_marker` WHERE space = ? FOR UPDATE',
-      'UPDATE `_prisma_marker` SET core_hash = ?, profile_hash = ?, updated_at = CURRENT_TIMESTAMP(3), invariants = ? WHERE space = ? AND core_hash = ?',
+      'SELECT core_hash, invariants FROM `prisma_signatures` WHERE space = ? FOR UPDATE',
+      'SELECT core_hash, invariants FROM `prisma_signatures` WHERE space = ? FOR UPDATE',
+      'UPDATE `prisma_signatures` SET core_hash = ?, profile_hash = ?, signed_at = CURRENT_TIMESTAMP(3), invariants = ? WHERE space = ? AND core_hash = ?',
     ]);
   });
 
@@ -308,10 +359,5 @@ describe('MysqlControlAdapter', () => {
     expect((await adapter.lowerToExecuteRequest(new CreateTableFromAnotherCopy())).sql).toBe(
       'CREATE TABLE `Copied` (\n  `id` int\n)',
     );
-  });
-
-  it('bootstraps the signature table for db sign', () => {
-    expect(createAdapter().bootstrapSignQueries()).toHaveLength(1);
-    expect(createAdapter().bootstrapControlTableQueries()).toHaveLength(2);
   });
 });

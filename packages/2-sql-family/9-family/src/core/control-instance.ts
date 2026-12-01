@@ -342,8 +342,6 @@ export interface SqlControlFamilyInstance
     };
   }): Promise<void>;
 
-  bootstrapControlTableQueries(): readonly DdlNode[];
-
   toOperationPreview(operations: readonly MigrationPlanOperation[]): OperationPreview;
 
   storageNameOf(operation: MigrationPlanOperation): string;
@@ -761,19 +759,10 @@ export function createSqlFamilyInstance<TTargetId extends string>(
     spaces: readonly SpaceToSign[],
     expectedDatabasePolicies: DatabasePolicies | undefined,
   ): Promise<readonly SpaceSignOutcome[]> => {
-    const [first] = spaces;
-    if (first === undefined) {
+    if (spaces.length === 0) {
       return [];
     }
     const controlAdapter = getControlAdapter();
-    const createSignatureTable = async () => {
-      for (const query of controlAdapter.bootstrapSignQueries()) {
-        const lowered = await controlAdapter.lowerToExecuteRequest(query, {
-          contract: first.contract,
-        });
-        await driver.query(lowered.sql, lowered.params);
-      }
-    };
     const writeSignatures = async (): Promise<readonly SpaceSignOutcome[]> => {
       if (expectedDatabasePolicies !== undefined) {
         const conflict = await databasePoliciesConflict(
@@ -792,14 +781,12 @@ export function createSqlFamilyInstance<TTargetId extends string>(
     if (controlAdapter.holdSignatureLock === undefined) {
       return controlAdapter.withTransaction(driver, async () => {
         await controlAdapter.lockSignature(driver);
-        await createSignatureTable();
         return writeSignatures();
       });
     }
-    return controlAdapter.holdSignatureLock(driver, async () => {
-      await createSignatureTable();
-      return controlAdapter.withTransaction(driver, writeSignatures);
-    });
+    return controlAdapter.holdSignatureLock(driver, () =>
+      controlAdapter.withTransaction(driver, writeSignatures),
+    );
   };
 
   return {
@@ -1116,10 +1103,6 @@ export function createSqlFamilyInstance<TTargetId extends string>(
       context: LowererContext<unknown>,
     ): Promise<SqlExecuteRequest> {
       return getControlAdapter().lowerToExecuteRequest(ast, context);
-    },
-
-    bootstrapControlTableQueries(): readonly DdlNode[] {
-      return getControlAdapter().bootstrapControlTableQueries();
     },
 
     toOperationPreview(operations: readonly MigrationPlanOperation[]): OperationPreview {

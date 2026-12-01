@@ -19,7 +19,7 @@ import {
 } from '@internal/sql-schema-ir/types';
 import { blindCast } from '@internal/utils/casts';
 import { notOk, ok, type Result } from '@internal/utils/result';
-import { CONTROL_TABLE_NAMES } from '../control-tables';
+import { isReservedTableName } from '../prisma-tables';
 import {
   columnDefaultOf,
   ddlColumnFromNode,
@@ -151,7 +151,7 @@ function mapTableIssue(issue: SchemaDiffIssue): Mapped {
     }
     case 'not-expected': {
       const table = actualNode<SqlTableIR>(issue);
-      return ok(CONTROL_TABLE_NAMES.has(table.name) ? [] : [new DropTableCall(table.name)]);
+      return ok(isReservedTableName(table.name) ? [] : [new DropTableCall(table.name)]);
     }
     default:
       return notOk(notYetSupported('unsupportedOperation', 'Changing a table', issue));

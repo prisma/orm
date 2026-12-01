@@ -19,7 +19,11 @@ interface Scenario {
   readonly holds?: (sql: string) => boolean;
   readonly casWins?: boolean;
   readonly verifies?: boolean;
+  /** Prisma's own tables the database has; all three unless given. */
+  readonly prismaTables?: readonly string[];
 }
+
+const PRISMA_TABLES = ['prisma_signatures', 'prisma_config', 'prisma_ledger'];
 
 function op(overrides: Partial<Op> = {}): Op {
   return {
@@ -42,6 +46,9 @@ function setup(scenario: Scenario) {
     async query(sql: string) {
       events.push(sql.split('(')[0] ?? sql);
       if (sql.startsWith('SELECT GET_LOCK')) return { rows: [{ acquired: '1' }] };
+      if (sql.includes('information_schema.TABLES')) {
+        return { rows: (scenario.prismaTables ?? PRISMA_TABLES).map((name) => ({ name })) };
+      }
       return { rows: [{ result: scenario.holds?.(sql) === false ? '0' : '1' }] };
     },
     async close() {},
@@ -51,10 +58,7 @@ function setup(scenario: Scenario) {
       ? null
       : { storageHash: ORIGIN, profileHash: 'p', invariants: [], ...scenario.signature };
   const family = {
-    bootstrapControlTableQueries: () => [{}],
-    async lowerAst() {
-      return { sql: 'CREATE TABLE IF NOT EXISTS control', params: [] };
-    },
+    signatureLocation: 'prisma_signatures',
     async readSignature() {
       return signature;
     },
@@ -90,24 +94,33 @@ function run(
     readonly classes?: readonly ('additive' | 'destructive')[];
     readonly contractHash?: string;
     readonly executionChecks?: { readonly idempotencyChecks?: boolean };
+    readonly spaceId?: string;
+    readonly tables?: readonly string[];
   } = {},
 ) {
   const { events, driver, family } = setup(scenario);
   const operations = plan.operations ?? [op()];
   const migrationPlan = createMigrationPlan<MysqlPlanTargetDetails>({
     targetId: 'mysql',
-    spaceId: 'app',
+    spaceId: plan.spaceId ?? 'app',
     origin: plan.origin ?? null,
     destination: plan.destination ?? { storageHash: DEST },
     operations,
     providedInvariants: plan.providedInvariants ?? [],
   });
   const options = {
-    space: 'app',
+    space: plan.spaceId ?? 'app',
     plan: migrationPlan,
     driver,
     destinationContract: {
-      storage: { storageHash: plan.contractHash ?? DEST },
+      storage: {
+        storageHash: plan.contractHash ?? DEST,
+        namespaces: {
+          __unbound__: {
+            entries: { table: Object.fromEntries((plan.tables ?? []).map((t) => [t, {}])) },
+          },
+        },
+      },
       profileHash: 'p',
     } as never,
     policy: { allowedOperationClasses: plan.classes ?? ['additive'] },
@@ -230,6 +243,38 @@ describe('the MySQL migration runner, refusing an apply', () => {
     });
   });
 
+  it.each([
+    [['prisma_config', 'prisma_ledger'], 'prisma_signatures does not exist'],
+    [[], 'prisma_signatures, prisma_config and prisma_ledger do not exist'],
+  ] as const)(
+    "refuses to apply the application's space before Prisma's own tables exist, naming those missing: %j",
+    async (prismaTables, named) => {
+      const applied = run({ prismaTables });
+      const result = await applied.execute();
+      expect({
+        failure: result.ok
+          ? undefined
+          : { code: result.failure.code, databaseUnchanged: result.failure.meta.databaseUnchanged },
+        message: result.ok ? undefined : result.failure.message.endsWith(`${named}.`),
+        ran: applied.events.includes('EXEC'),
+      }).toEqual({
+        failure: { code: 'MIGRATION.PRISMA_TABLES_MISSING', databaseUnchanged: true },
+        message: true,
+        ran: false,
+      });
+    },
+  );
+
+  it.each(['prisma_config', 'Prisma_Ledger', '_prisma_marker'])(
+    'refuses a space other than _prisma whose contract declares the table %s, reserved for Prisma',
+    async (table) => {
+      await expect(run({}, { tables: ['User', table] }).execute()).rejects.toMatchObject({
+        code: 'MIGRATION.CONTRACT_SPACE_VIOLATION',
+        meta: { space: 'app', table },
+      });
+    },
+  );
+
   it('refuses a space that is not the plan’s', async () => {
     await expect(run({}).mismatched()).rejects.toMatchObject({
       code: 'MIGRATION.CONTRACT_SPACE_VIOLATION',
@@ -262,6 +307,18 @@ describe('the MySQL migration runner, applying', () => {
     expect(
       applied.events.filter((event) => /Signature|Ledger|TRANSACTION|COMMIT/.test(event)),
     ).toEqual(['START TRANSACTION', 'updateSignature', 'writeLedgerEntry', 'COMMIT']);
+  });
+
+  it("applies the _prisma space without Prisma's own tables, and does not check its schema, whose tables introspection hides", async () => {
+    const applied = run(
+      { prismaTables: [], verifies: false },
+      { spaceId: '_prisma', tables: PRISMA_TABLES },
+    );
+    const result = await applied.execute();
+    expect({ ok: result.ok, signed: applied.events.includes('initSignature') }).toEqual({
+      ok: true,
+      signed: true,
+    });
   });
 
   it('applies nothing for no spaces', async () => {

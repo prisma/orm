@@ -22,6 +22,11 @@ function recorder(options: RecorderOptions = {}) {
     familyId: 'sql',
     targetId: 'mysql',
     async query(sql: string) {
+      if (sql.includes('information_schema.TABLES')) {
+        return {
+          rows: ['prisma_signatures', 'prisma_config', 'prisma_ledger'].map((name) => ({ name })),
+        };
+      }
       const name = sql.startsWith('SELECT GET_LOCK')
         ? 'GET_LOCK'
         : sql.startsWith('SELECT RELEASE_LOCK')
@@ -42,7 +47,6 @@ function recorder(options: RecorderOptions = {}) {
     async close() {},
   } as unknown as SqlControlDriverInstance<'mysql'>;
   const family = {
-    bootstrapControlTableQueries: () => [],
     async readSignature() {
       events.push('readSignature');
       const thrown = options.throwOn?.('readSignature');
@@ -99,7 +103,7 @@ function run(recorded: ReturnType<typeof recorder>, spaces: readonly string[]) {
       space,
       plan: planFor(space),
       driver: recorded.driver,
-      destinationContract: { storage: { storageHash: HASH } } as never,
+      destinationContract: { storage: { storageHash: HASH, namespaces: {} } } as never,
       policy: { allowedOperationClasses: ['additive'] },
       frameworkComponents: [],
       migrationEdges: [
@@ -307,7 +311,7 @@ describe('the MySQL migration runner, when something throws', () => {
       space,
       plan,
       driver: recorded.driver,
-      destinationContract: { storage: { storageHash: HASH } } as never,
+      destinationContract: { storage: { storageHash: HASH, namespaces: {} } } as never,
       policy: { allowedOperationClasses: ['additive' as const] },
       frameworkComponents: [],
       migrationEdges: [],
@@ -368,7 +372,7 @@ describe('the MySQL migration runner, when something throws', () => {
       space,
       plan,
       driver: recorded.driver,
-      destinationContract: { storage: { storageHash: HASH } } as never,
+      destinationContract: { storage: { storageHash: HASH, namespaces: {} } } as never,
       policy: { allowedOperationClasses: ['additive' as const] },
       frameworkComponents: [],
       migrationEdges: [],
