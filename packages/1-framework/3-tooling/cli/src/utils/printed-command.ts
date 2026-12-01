@@ -178,7 +178,7 @@ export function afterRunToEmitted(
             ? `\`${ref}\` would still name the contract ${stoppedRun} was going to`
             : `\`${ref}\` still names the contract ${stoppedRun} was going to`,
           refMovesBy === 'advanceRef'
-            ? `To also point it at the emitted contract, add \`--advance-ref ${ref}\` to that run`
+            ? `To also point it at the emitted contract, ${advanceRefStep(invocation, ref)}`
             : `To point it at the emitted contract, run \`${refSet}\` with the emitted contract's hash`,
         ];
   const policies =
@@ -194,6 +194,20 @@ export function afterRunToEmitted(
 }
 
 /** `text` followed by `sentences`, each its own sentence; the result has no final period. */
+/** How to make the run to the emitted contract advance `ref`, given the advance-ref flags it repeats. */
+function advanceRefStep(invocation: CliInvocation, ref: string): string {
+  const args = invocation.rerunArgs ?? [];
+  const wanted = `\`--advance-ref ${shellQuoted(ref)}\``;
+  if (args.includes('--no-advance-ref')) {
+    return `replace \`--no-advance-ref\` with ${wanted} in that run`;
+  }
+  const given = args.indexOf('--advance-ref');
+  const other = given === -1 ? undefined : args[given + 1];
+  return other === undefined
+    ? `add ${wanted} to that run`
+    : `replace \`--advance-ref ${other}\` with ${wanted} in that run`;
+}
+
 export function withSentences(text: string, sentences: readonly string[]): string {
   return [text, ...sentences].join('. ');
 }
@@ -613,6 +627,22 @@ export function planAction(label: string, plan: PrintedPlan): NextAction {
 
 /** A plan argument that names where a plan starts or ends, written as flags. */
 type WrittenPlanArgument = Exclude<MigrationPlanArgument, { readonly kind: 'ambiguous' | 'none' }>;
+
+/**
+ * The `migration new` that writes a migration starting at `from`, for code a user wrote by hand,
+ * named `name`. Where advice cannot name a start, it prints {@link CONTRACT_PLACEHOLDER}.
+ */
+export function printedNewMigration(
+  invocation: CliInvocation | undefined,
+  from: MigrationPlanArgument,
+  name: string,
+): string {
+  const fromWords =
+    from.kind === 'ambiguous' || from.kind === 'none'
+      ? ['--from', CONTRACT_PLACEHOLDER]
+      : argumentWords('--from', from);
+  return cliCommand(invocation, 'migration new', [...fromWords, '--name', name]);
+}
 
 function argumentWords(flag: string, argument: WrittenPlanArgument): readonly string[] {
   switch (argument.kind) {

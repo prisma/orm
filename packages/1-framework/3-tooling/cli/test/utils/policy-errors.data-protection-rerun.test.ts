@@ -67,6 +67,23 @@ describe('errorDataProtectionForbids, the re-run to the emitted contract', () =>
       ]);
     });
 
+    it('says to replace an advance-ref flag the run repeats, rather than add a second one', () => {
+      expect([
+        fix('db update', 'dataLoss', 'database', {
+          ...toProduction,
+          rerunArgs: ['--to', 'production', '--no-advance-ref'],
+        }),
+        fix('db update', 'dataLoss', 'database', {
+          ...toProduction,
+          rerunArgs: ['--to', 'production', '--advance-ref', 'staging'],
+          refToAdvance: 'staging',
+        }),
+      ]).toEqual([
+        `${lossForbidden} If a model or field was only renamed, state the rename with --rename <old>:<new>. Otherwise put back in the contract source what these operations remove; then run \`{bin} contract emit\`; then run \`{bin} db update --no-advance-ref --db <url>\`. That run goes to the emitted contract, not to the one \`production\` names. \`production\` still names the contract the refused run was going to. To also point it at the emitted contract, replace \`--no-advance-ref\` with \`--advance-ref production\` in that run.`,
+        `${lossForbidden} If a model or field was only renamed, state the rename with --rename <old>:<new>. Otherwise put back in the contract source what these operations remove; then run \`{bin} contract emit\`; then run \`{bin} db update --advance-ref staging --db <url>\`. That run goes to the emitted contract, not to the one \`production\` names. \`production\` still names the contract the refused run was going to. To also point it at the emitted contract, replace \`--advance-ref staging\` with \`--advance-ref production\` in that run.`,
+      ]);
+    });
+
     it("refused by the database's own policy with --to a migration, runs to the emitted contract and offers no ref set", () => {
       expect(
         fix('db update', 'dataLoss', 'database', {
