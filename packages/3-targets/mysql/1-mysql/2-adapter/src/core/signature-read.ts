@@ -98,14 +98,16 @@ export function decodeMysqlSignatureRow(
   });
 }
 
-/** The rows of `prisma_signatures`, of `space` or of every space, or `undefined` when the table does not exist. */
+/**
+ * The rows of `prisma_signatures`, of `space` or of every space, or `undefined` when the table does not exist. The rows of every space, which include the Prisma space's, and the Prisma space's own row are read through {@link PRISMA_SPACE_SIGNATURE_COLUMNS} only, so a later major that changes `signed_at` does not break the read; their records carry the read's time as `updatedAt`.
+ */
 export async function readSignatureRows(
   driver: ContractSignatureQuery,
   space: string | undefined,
 ): Promise<readonly Readonly<Record<string, unknown>>[] | undefined> {
   if (!(await tableExists(driver, PRISMA_TABLE_NAMES.signatures))) return undefined;
   const columns =
-    space !== undefined && isPrismaSpace(space)
+    space === undefined || isPrismaSpace(space)
       ? PRISMA_SPACE_SIGNATURE_COLUMNS
       : SIGNATURE_COLUMNS;
   const select = `SELECT ${columns.map(quoteIdentifier).join(', ')} FROM ${quoteIdentifier(PRISMA_TABLE_NAMES.signatures)}`;

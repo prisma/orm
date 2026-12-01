@@ -95,9 +95,29 @@ describe('MysqlControlAdapter', () => {
       invariants: ['b', 'a'],
     };
     expect(await adapter.readSignature(driver, 'app')).toEqual(expected);
-    expect(await adapter.readAllSignatures(driver)).toEqual(new Map([['app', expected]]));
     expect(driver.statements.at(-1)).toBe(
-      'SELECT `space`, `core_hash`, `profile_hash`, `invariants`, `signed_at` FROM `prisma_signatures`',
+      'SELECT `space`, `core_hash`, `profile_hash`, `invariants`, `signed_at` FROM `prisma_signatures` WHERE `space` = ?',
+    );
+  });
+
+  it('reads every space through the columns every release of Prisma 8 reads, so a later major that changes signed_at does not break it', async () => {
+    const adapter = createAdapter();
+    const { signed_at: _signedAt, ...row } = signatureRow;
+    const driver = catalogDriver(['prisma_signatures'], [row]);
+    expect(await adapter.readAllSignatures(driver)).toEqual(
+      new Map([
+        [
+          'app',
+          expect.objectContaining({
+            storageHash: 'sha256:core',
+            profileHash: 'sha256:profile',
+            invariants: ['b', 'a'],
+          }),
+        ],
+      ]),
+    );
+    expect(driver.statements.at(-1)).toBe(
+      'SELECT `space`, `core_hash`, `profile_hash`, `invariants` FROM `prisma_signatures`',
     );
   });
 
