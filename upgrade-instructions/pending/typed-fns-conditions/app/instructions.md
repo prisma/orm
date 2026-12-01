@@ -24,6 +24,13 @@ changes:
   - id: projected-condition-reads-as-boolean
     summary: |
       On MySQL, MariaDB and SQLite a condition selected as a column reads as a boolean, or `null` when its value is NULL, where it read as the text `'1'` or `'0'` on MySQL and MariaDB and as the number `1` or `0` on SQLite; on every target its row type is `boolean` without `null` when no operand is nullable.
+  - id: functions-builders-no-longer-published
+    summary: |
+      `createFunctions` and `createAggregateFunctions` are no longer published; a callback of the query builder receives the functions they built as its `fns` argument, and a callback of the ORM receives the ORM's functions, built from `createFunctions`.
+    detection:
+      glob: "**/*.{ts,tsx,mts,cts}"
+      matches:
+        - '\bcreate(?:Aggregate)?Functions\b'
 ---
 
 # Conditions from `fns` carry the contract's boolean codec
@@ -56,3 +63,16 @@ On MySQL, MariaDB and SQLite, a condition selected as a column, such as `select(
 On Postgres the value does not change.
 
 On every target, the row type of a selected condition is `boolean` without `null` when none of its operands is nullable. A type annotation that spells `boolean | null` for such a column still compiles; narrow it to `boolean` where the code no longer needs to handle `null`.
+
+## `functions-builders-no-longer-published`
+
+`@prisma/orm-family-sql/builder/runtime` no longer exports `createFunctions` and `createAggregateFunctions`, and no other published path exports them. They built the functions that a callback of the query builder receives as its `fns` argument, and the ORM builds the `fns` of its callbacks from `createFunctions`, so code that called them takes `fns` from such a callback instead:
+
+```ts
+// The query builder: the second argument of an expression callback, such as where, select, a join's on, orderBy, groupBy, having or the set of an update.
+db.sql.public.user.select('id').where((f, fns) => fns.eq(f.id, 1));
+// The ORM: the fns member of the second argument of a where or orderBy callback.
+db.orm.public.User.where((user, { fns }) => fns.eq(user.id, 1));
+```
+
+Code that called them to build a condition outside a query, such as in a test, builds a query with the query builder instead and reads the condition from the plan's syntax tree, such as the `where` of `db.sql.public.user.select('id').where((f, fns) => fns.eq(f.id, 1)).build().ast` after checking that its `kind` is `'select'`. That is a syntax-tree node, not the expression `createFunctions` returned.
