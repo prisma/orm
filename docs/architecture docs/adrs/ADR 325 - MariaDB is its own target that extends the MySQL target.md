@@ -103,9 +103,9 @@ MariaDB's metadata is MySQL's, spread, with its own `targetId`, `id` and `displa
 | Difference | MySQL 8.4 | MariaDB 10.11 | Where it lives |
 | --- | --- | --- | --- |
 | Upsert syntax | Declares the proposed row `AS new` and reads `` `new`.`column` `` | Has no row alias; reads `VALUES(column)` | `proposedRow()` in `MariadbSqlRenderer` |
-| `RETURNING` | None | On `INSERT` and `DELETE`, not `UPDATE` | Neither adapter provides `db.returning` (MariaDB's list sets it false, MySQL's leaves it out), because the capability covers every statement kind. `returningRefusal()` says why on each. |
-| Outer reference inside a derived table | Resolved | Not resolved | MariaDB's adapter declares `db.outerReferencesInDerivedTables` false |
-| An oversized JSON array aggregate | Fails | Cut short, with only a warning | MariaDB's adapter declares `db.jsonAggWithoutTruncation` false |
+| `RETURNING` | None | On `INSERT` and `DELETE`, not `UPDATE` | Neither adapter's list has `db.returning`, because the capability covers every statement kind. `returningRefusal()` says why on each. |
+| Outer reference inside a derived table | Resolved | Not resolved | MariaDB's adapter leaves `db.outerReferencesInDerivedTables` out of its list |
+| An oversized JSON array aggregate | Fails | Cut short, with only a warning | MariaDB's adapter leaves `db.jsonAggWithoutTruncation` out of its list |
 | Ordered JSON arrays for includes | Built with `GROUP_CONCAT` and an optimizer hint | Not built: MariaDB reads the hint as a comment and lacks the JSON cast | `orderedJsonArrayRefusal()` in `MariadbSqlRenderer` |
 | An update or delete whose filter or values read the table it writes | Refused by the server (error 1093); the only form it accepts copies and locks the whole table, so concurrent writes can deadlock | Runs | `writtenTableReadRefusal()`: MySQL's renderer refuses the statement with `RUNTIME.AST_UNSUPPORTED`; MariaDB's returns `undefined` and writes it |
 | CHECK violation error number | 3819 | 4025 | `checkViolationErrors` passed to the driver factories; both are reported as SQLSTATE 23514 |

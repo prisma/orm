@@ -7,7 +7,7 @@ The SQL DSL and optional ORM produce a dialect-agnostic relational AST. Relation
 ## Decision
 
 Introduce an Adapter SPI responsible for lowering the relational AST into concrete SQL and params for a target:
-- Capabilities are explicit flags a contract requires (e.g., `db.lateral`, `db.jsonAgg`); the query builders read the contract's list to decide which methods exist and which strategy to use, and the adapter renders the tree it is given
+- Capabilities are keys a contract lists as required (e.g., `db.lateral`, `db.jsonAgg`); the query builders read the contract's list to decide which methods exist and which strategy to use, and the adapter renders the tree it is given
 - Adapters must provide deterministic output given the same inputs and adapter version
 - Golden SQL tests are mandatory for adapter changes to guarantee stability
 
@@ -32,7 +32,7 @@ Introduce an Adapter SPI responsible for lowering the relational AST into concre
 export interface AdapterProfile {
   target: 'postgres' | 'mysql' | 'sqlite'
   version: string
-  capabilities: Record<string, unknown> // what the adapter provides; empty on PostgreSQL
+  capabilities: readonly string[] // keys such as `db.returning`; empty on PostgreSQL
   lower(query: QueryAST, ctx: LoweringContext): LoweringResult
   explain?(sql: string, params: unknown[], ctx: ExplainContext): Promise<ExplainResult>
 }

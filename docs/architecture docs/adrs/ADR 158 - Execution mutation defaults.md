@@ -136,9 +136,7 @@ The database's contract signature verifies only what the database must satisfy:
   "profileHash": "<requiredCapabilities>",
   "contractHash": "<root>",
 
-  "requiredCapabilities": {
-    "db": { "returning": true }
-  },
+  "requiredCapabilities": ["db.returning"],
 
   "storage": {
     "tables": {

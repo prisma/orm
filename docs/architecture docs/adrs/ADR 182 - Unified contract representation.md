@@ -11,7 +11,7 @@ interface Contract<Storage extends StorageBase, ModelStorage> {
   readonly roots: Record<string, string>;
   readonly models: Record<string, ContractModel<ModelStorage>>;
   readonly storage: Storage;                                     // ← family-controlled
-  readonly requiredCapabilities: Record<string, Record<string, boolean>>;
+  readonly requiredCapabilities: readonly string[];
   readonly extensions?: Record<string, unknown>;
 }
 

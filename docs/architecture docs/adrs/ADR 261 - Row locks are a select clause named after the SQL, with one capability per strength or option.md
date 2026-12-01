@@ -129,17 +129,17 @@ Which capabilities each strength and option needs is declared once, in [`relatio
 
 ```ts
 export const lockStrengthCapabilities = {
-  forUpdate: { db: { forUpdate: true } },
-  forNoKeyUpdate: { db: { forNoKeyUpdate: true } },
-  forShare: { db: { forShare: true } },
-  forKeyShare: { db: { forKeyShare: true } },
-} as const satisfies Record<LockStrength, CapabilityRequirement>;
+  forUpdate: 'db.forUpdate',
+  forNoKeyUpdate: 'db.forNoKeyUpdate',
+  forShare: 'db.forShare',
+  forKeyShare: 'db.forKeyShare',
+} as const satisfies Record<LockStrength, string>;
 
 export const lockOptionCapabilities = {
-  of: { db: { lockOf: true } },
-  nowait: { db: { lockNowait: true } },
-  skipLocked: { db: { lockSkipLocked: true } },
-} as const satisfies Record<'of' | LockWaitPolicy, CapabilityRequirement>;
+  of: 'db.lockOf',
+  nowait: 'db.lockNowait',
+  skipLocked: 'db.lockSkipLocked',
+} as const satisfies Record<'of' | LockWaitPolicy, string>;
 ```
 
 ### Why seven capabilities

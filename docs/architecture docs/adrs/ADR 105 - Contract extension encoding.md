@@ -30,7 +30,7 @@ All references use a common, structured addressing scheme, not free-form strings
   "coreHash": "…",
   "profileHash": "…",
   "tables": { /* core storage */ },
-  "requiredCapabilities": { "db": { /* … */ }, "conn": { /* … */ } },
+  "requiredCapabilities": ["conn.…", "db.…"],
   "extensions": {
     "<ns>": {
       "version": "x.y.z",

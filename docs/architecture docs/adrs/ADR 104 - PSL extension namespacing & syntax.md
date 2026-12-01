@@ -115,9 +115,7 @@ model Place {
       "indexes": [{ "table": "place", "fields": ["geom"], "method": "gist" }]
     }
   },
-  "requiredCapabilities": {
-    "db": { "lateral": true, "jsonAgg": true }
-  }
+  "requiredCapabilities": ["db.jsonAgg", "db.lateral"]
 }
 ```
 
