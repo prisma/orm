@@ -59,7 +59,6 @@ const EXCLUDED_DIRECTORIES = new Set([
   'tests',
   '__tests__',
   'fixtures',
-  'recordings',
   'templates',
   // A migration's source is a frozen record of the SQL it ran, which names the space as text.
   'migrations',
