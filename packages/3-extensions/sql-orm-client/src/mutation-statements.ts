@@ -17,6 +17,7 @@ import {
   UpdateAst,
 } from '@internal/sql-relational-core/ast';
 import { codecRefForStorageColumn } from '@internal/sql-relational-core/codec-descriptor-registry';
+import { isExpression } from '@internal/sql-relational-core/expression';
 import { ifDefined } from '@internal/utils/defined';
 import { InvariantError } from '@internal/utils/invariant-error';
 import { getColumnsReadOnTable, resolvePrimaryKeyColumns } from './collection-contract';
@@ -25,7 +26,6 @@ import { ormError } from './orm-errors';
 import { buildPrimaryKeyJoinOn } from './query-plan-source';
 import { storageTableForContract } from './storage-resolution';
 import type { AliasedTable } from './table-scope';
-import { UpdateExpression } from './update-expression';
 import { paramRefForStorageColumn } from './where-binding';
 import { combineWhereExprs } from './where-utils';
 
@@ -343,7 +343,7 @@ export function updateAst(
   const set = Object.fromEntries(
     Object.entries(assignments).map(([column, param]): [string, AnyExpression] => {
       const value = setValues[column];
-      return [column, value instanceof UpdateExpression ? value.ast() : param];
+      return [column, isExpression(value) ? value.buildAst() : param];
     }),
   );
   return UpdateAst.table(root.tableSource(contract)).withSet(set).withWhere(where);

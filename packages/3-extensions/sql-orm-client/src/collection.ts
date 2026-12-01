@@ -201,7 +201,6 @@ import {
   type WhereCallbackResult,
   type WithNsId,
 } from './types';
-import { withMarkedExpressions } from './update-expression';
 import { paramRefForStorageColumn } from './where-binding';
 import { normalizeWhereArg } from './where-interop';
 import { assertBulkWriteIgnoresNothing, assertRelationUpdateIgnoresNothing } from './write-guards';
@@ -2525,17 +2524,15 @@ export class CollectionBase<
       return data;
     }
     const tables = withScopeCopy(this.state.tables);
-    return withMarkedExpressions(
-      data(
-        createModelAccessor<TContract, ModelName, State['variantValue'], State['nsId']>(
-          this.ctx.context,
-          this.namespaceId,
-          this.modelName,
-          tables,
-          this.state.variantValue,
-        ),
-        this.#callbackTools(tables),
+    return data(
+      createModelAccessor<TContract, ModelName, State['variantValue'], State['nsId']>(
+        this.ctx.context,
+        this.namespaceId,
+        this.modelName,
+        tables,
+        this.state.variantValue,
       ),
+      this.#callbackTools(tables),
     );
   }
 

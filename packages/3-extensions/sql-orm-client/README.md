@@ -144,7 +144,7 @@ The assignments are sent in the order the callback returns them, followed by the
 
 Each database evaluates the assignments by its own rules. `({ title: p.slug, slug: p.title })` swaps the two columns on Postgres and SQLite, which read the values the row had before the update. MySQL and MariaDB, with their default settings, evaluate `SET` from left to right, so `slug` receives the value just written to `title`, and both columns end with the old value of `slug`. On them, put an assignment that reads a column before the assignment that changes that column; two columns cannot be swapped there with two column copies.
 
-The model's fields and the results of `fns` are expressions. A returned expression becomes SQL; every other value is bound as a parameter. Pass an expression through the callback form only: the object form's type refuses one, and the object form never renders a value as SQL. A value in the returned object can be:
+The model's fields and the results of `fns` are expressions. A returned expression becomes SQL; every other value is bound as a parameter. Pass an expression through the callback form: the object form's type refuses one. A value in the returned object can be:
 
 - a plain value, such as `'Draft'`;
 - another field of the model with the same codec, such as `p.title`;

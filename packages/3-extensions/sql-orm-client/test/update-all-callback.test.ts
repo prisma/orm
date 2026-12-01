@@ -151,23 +151,3 @@ describe('updateAll and updateAndCount with a callback', () => {
     ).toThrow(fieldUnknown('User', 'nope'));
   });
 });
-
-describe('updateAll with an object', () => {
-  it('binds a value that has a buildAst method as a parameter', async () => {
-    const { collection, runtime } = createReturningCollectionFor('User');
-    const address = { buildAst: () => ({ kind: 'column-ref' }) };
-    runtime.setNextResults([[{ id: 1 }]]);
-
-    await collection
-      .where({ id: 1 })
-      .select('id')
-      .updateAll({ address } as unknown as Record<string, never>);
-
-    expect(statements(runtime, baseContract)).toEqual([
-      {
-        sql: 'UPDATE "public"."users" SET "address" = $1::jsonb WHERE "users"."id" = $2 RETURNING "users"."id"',
-        params: [address, 1],
-      },
-    ]);
-  });
-});
