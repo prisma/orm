@@ -262,7 +262,7 @@ export function useStatementsDatabase(dbName: string) {
             destinationStorageHash: to.storage.storageHash,
             operationCount: operations.length,
           }),
-          ...(options.dirName === undefined ? {} : { dirName: options.dirName }),
+          ...dirNameOf(options.dirName, operations),
         },
       ],
       destinationContract: to,
@@ -311,4 +311,18 @@ export function useStatementsDatabase(dbName: string) {
     furtherPlanLabels,
     documents,
   };
+}
+
+/**
+ * The migration directory to run `operations` from: the one given, or, for operations with a
+ * dataTransform, which only a migration.ts on disk holds, an application migration's.
+ */
+function dirNameOf(
+  dirName: string | undefined,
+  operations: readonly AnyMongoMigrationOperation[],
+): { readonly dirName?: string } {
+  if (dirName !== undefined) return { dirName };
+  return operations.some((operation) => operation.operationClass === 'data')
+    ? { dirName: '20261201T0000_change' }
+    : {};
 }
