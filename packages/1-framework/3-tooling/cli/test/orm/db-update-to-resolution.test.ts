@@ -441,31 +441,38 @@ describe('db update --to bundle resolution', () => {
     expect(JSON.stringify(envelope)).not.toContain('secret');
   });
 
-  it.each([
-    {
-      statement: ['--rename', 'Account:Person'],
-      applied: {
-        verb: 'rename',
-        statement: { kind: 'rename', subject: { kind: 'model', from: 'Account', to: 'Person' } },
-        operationIndexes: [],
-        description: 'rename model "Account" to "Person"',
-      },
-      repeat: '',
-    },
-    {
-      statement: ['--delete', 'Account'],
-      applied: {
-        verb: 'delete',
-        statement: { kind: 'delete', subject: { kind: 'model', model: 'Account' } },
-        operationIndexes: [0],
-        description: 'delete model "Account"',
-      },
-      repeat:
-        ' Its --delete deletes again whatever is stored by then where the deleted data was, so run it before anything writes there.',
-    },
-  ])(
-    'says an answer at an unchanged storage was not recorded, and to repeat the same statements, when the snapshot cannot be replaced: $statement',
-    async ({ statement, applied, repeat }) => {
+  it.each(
+    [0o555, 0o000].flatMap((mode) =>
+      [
+        {
+          statement: ['--rename', 'Account:Person'],
+          applied: {
+            verb: 'rename',
+            statement: {
+              kind: 'rename',
+              subject: { kind: 'model', from: 'Account', to: 'Person' },
+            },
+            operationIndexes: [],
+            description: 'rename model "Account" to "Person"',
+          },
+          repeat: '',
+        },
+        {
+          statement: ['--delete', 'Account'],
+          applied: {
+            verb: 'delete',
+            statement: { kind: 'delete', subject: { kind: 'model', model: 'Account' } },
+            operationIndexes: [0],
+            description: 'delete model "Account"',
+          },
+          repeat:
+            ' Its --delete deletes again whatever is stored by then where the deleted data was, so run it before anything writes there.',
+        },
+      ].map((testCase) => ({ ...testCase, mode })),
+    ),
+  )(
+    'says an answer at an unchanged storage was not recorded, and to repeat the same statements, when the snapshot cannot be replaced: $statement, store mode $mode',
+    async ({ statement, applied, repeat, mode }) => {
       const { cwd } = await setupFixture();
       const stale = {
         storage: { storageHash: HASH_A },
@@ -487,7 +494,7 @@ describe('db update --to bundle resolution', () => {
         applied.verb === 'delete' ? askingToDeleteAccount(result) : async () => result,
       );
       const snapshotsDir = join(cwd, 'migrations', 'snapshots');
-      await chmod(snapshotsDir, 0o555);
+      await chmod(snapshotsDir, mode);
 
       const run = await harness(cwd)
         .run(['db', 'update', '--no-advance-ref', ...statement, '--json'], { cwd })

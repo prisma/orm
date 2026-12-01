@@ -250,7 +250,7 @@ describe.each([
     expect(JSON.stringify(envelopeOf(settled.json))).not.toContain('"why"');
   });
 
-  it('plans a dry run, and warns after an apply, when the snapshot store cannot be read', async () => {
+  it('plans a dry run, and after an apply warns that neither the snapshot nor the ref was written, when the snapshot store cannot be read', async () => {
     const snapshotsDir = join(projectDir, 'migrations', 'snapshots');
     await mkdir(snapshotsDir, { recursive: true });
     await chmod(snapshotsDir, 0o000);
@@ -264,9 +264,15 @@ describe.each([
       plannedAdvanceRef: { name: 'db', hash: DEST_HASH },
     });
     expect(applied.exitCode).toBe(0);
+    expect(JSON.stringify(applied.events)).not.toContain('Kept the contract snapshot');
     expect(envelopeOf(applied.json)).toMatchObject({
       ok: true,
       diagnostics: [
+        {
+          code: 'MIGRATION.CONTRACT_SNAPSHOT_NOT_WRITTEN',
+          why: expect.stringContaining(snapshotsDir),
+          meta: { hash: SIGNATURE_HASH, causeCode: 'EACCES' },
+        },
         {
           code: 'MIGRATION.REF_NOT_WRITTEN',
           why: expect.stringContaining(snapshotsDir),

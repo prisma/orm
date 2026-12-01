@@ -195,7 +195,9 @@ export function unreadableSnapshotWarning(snapshot: UnreadableSnapshot): string 
  * database at the storage can lose a question by it: when the store has none, when this run planned
  * from it and answered every question that plan asked, or when the offline plan from it to the
  * contract asks none and changes nothing. It runs after the database changed, so when it cannot
- * tell, or cannot read the snapshot, it keeps the snapshot and warns rather than failing the command.
+ * tell, or the snapshot exists and cannot be read, it keeps the snapshot and warns rather than
+ * failing the command. A store the file system will not read throws, since it cannot tell whether
+ * an entry exists; the caller reports the snapshot as not written.
  */
 export async function recordStorageContract(args: {
   readonly config: PrismaConfig;
@@ -239,20 +241,26 @@ async function judgeStoredContract(
   },
   contractJson: unknown,
 ): Promise<Judgement> {
+  let stored: StoredContract;
   try {
-    const stored = await readStoredContract({
+    stored = await readStoredContract({
       migrationsDir: args.migrationsDir,
       hash: args.hash,
       deserializeContract: (json) =>
         args.config.family.create(createControlStack(args.config)).deserializeContract(json),
       ...ifDefined('verifySnapshotContent', snapshotVerifierFor(args.config)),
     });
-    if (stored.kind === 'absent') return { kind: 'replace' };
-    if (stored.kind === 'unreadable') {
-      return { kind: 'kept', warning: unreadableSnapshotWarning(stored) };
-    }
-    if (canonicalJson(stored.json) === canonicalJson(contractJson)) return { kind: 'unchanged' };
-    if (args.answered) return { kind: 'replace' };
+  } catch (error) {
+    if (!isStructuredError(error)) throw error;
+    return { kind: 'kept', warning: cannotTellWarning(reasonOf(error)) };
+  }
+  if (stored.kind === 'absent') return { kind: 'replace' };
+  if (stored.kind === 'unreadable') {
+    return { kind: 'kept', warning: unreadableSnapshotWarning(stored) };
+  }
+  if (canonicalJson(stored.json) === canonicalJson(contractJson)) return { kind: 'unchanged' };
+  if (args.answered) return { kind: 'replace' };
+  try {
     const asks = await offlinePlanAsks(
       args.config,
       args.migrationsDir,
