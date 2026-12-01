@@ -177,7 +177,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "8d1a0680c4ef5904",
-    "reason": "A data type's `params` is now any Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a data type with `params` declares its parameters beside it as `paramKeys`; `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
+    "reason": "A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
   },
   {
     "path": "./target/descriptor-meta-runtime",
@@ -186,6 +186,6 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "8d1a0680c4ef5904",
-    "reason": "A data type's `params` is now any Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a data type with `params` declares its parameters beside it as `paramKeys`; `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
+    "reason": "A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
   }
 ]

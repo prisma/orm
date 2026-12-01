@@ -181,6 +181,7 @@
 (not exported) type IncludedRelations<M, Spec> = Extract<(Spec extends { readonly '+': infer Keep; } ? Keep : never) | keyof Spec, RelationNamesOf<M> & keyof M>
 (not exported) type InputClosedWhenEmpty<Side extends ValueTypeSide, T> = Side extends 'input' ? ClosedWhenEmpty<T> : T
 (not exported) type KeptScalars<M, Spec, Narrow extends boolean> = Narrow extends true ? Spec extends { readonly '+': infer Keep; } ? Pick<Scalars<M>, Extract<Keep, keyof Scalars<M>>> : never : Spec extends { readonly '-': infer Drop extends PropertyKey; } ? Omit<Scalars<M>, Drop> : Scalars<M>
+(not exported) type KeysOfAnyMember<Params> = Params extends unknown ? keyof Params & string : never
 (not exported) type Listed<Base, Many> = [Many] extends [{ readonly elementNullable: infer ElementNullable; }] ? ReadonlyArray<(ElementNullable extends true ? null : never) | Base> : Base
 (not exported) type Lookup<T, Key> = Key extends keyof T ? T[Key] : never
 (not exported) type MemberNames<Members> = { readonly [I in keyof Members]: Members[I] extends EnumMemberEntry ? Members[I]['name'] : never; }
@@ -198,6 +199,8 @@
 (not exported) type NonEmptyTypeParams<TypeParams> = TypeParams extends Record<string, unknown> ? keyof TypeParams extends never ? undefined : TypeParams : undefined
 (not exported) type NullableFlag<Entry> = Entry extends { readonly nullable: true; } ? true : false
 (not exported) type OptionalMarker = SignatureOptionalArgument
+(not exported) type ParamKindIn<Params, K extends string> = Params extends unknown ? K extends keyof Params ? Partial<Pick<Params, K>> extends Pick<Params, K> ? 'optional' : 'required' : 'optional' : never
+(not exported) type ParamsSchemaDeclaration<Params extends DataTypeParams> = { readonly params: StandardSchemaV1<Params>; readonly paramKeys: DataTypeParamKeysOf<Params>; }
 (not exported) type PlainCodecType<CodecTypes, CodecId, Side extends ValueTypeSide> = CodecId extends keyof CodecTypes ? CodecTypes[CodecId] extends { readonly [S in Side]: infer Plain; } ? Plain : unknown : unknown
 (not exported) type PlusNames<M, Spec> = '-' extends keyof Spec ? RelationNamesOf<M> : RelationNamesOf<M> | ScalarNamesOf<M>
 (not exported) type PlusNamesAScalar<M, Spec> = Spec extends { readonly '+': infer Keep; } ? [Extract<Keep, ScalarNamesOf<M>>] extends [never] ? false : true : false
@@ -726,10 +729,10 @@
 ./components/codec: type ColumnTypeDescriptor<TCodecId extends string = string> = { readonly codecId: TCodecId; readonly typeParams?: Record<string, unknown> | undefined; readonly valueSet?: ValueSetRef; readonly entityRef?: EntityRef; }
 ./components/codec: type DataTypeId = string & { readonly __dataTypeId: 'DataTypeId'; }
 ./components/codec: type DataTypeParamKeys = Readonly<Record<string, DataTypeParamKind>>
-./components/codec: type DataTypeParamKeysOf<Params> = string extends keyof Params ? DataTypeParamKeys : { readonly [K in keyof Params & string]-?: Partial<Pick<Params, K>> extends Pick<Params, K> ? 'optional' : 'required'; }
+./components/codec: type DataTypeParamKeysOf<Params> = string extends KeysOfAnyMember<Params> ? DataTypeParamKeys : { readonly [K in KeysOfAnyMember<Params>]: 'optional' extends ParamKindIn<Params, K> ? 'optional' : 'required'; }
 ./components/codec: type DataTypeParamKind = 'optional' | 'required'
 ./components/codec: type DataTypeParams = Readonly<Record<string, unknown>>
-./components/codec: type DataTypeParamsDeclaration<Params extends DataTypeParams = DataTypeParams> = { readonly params: StandardSchemaV1<Params>; readonly paramKeys: DataTypeParamKeysOf<Params>; } | { readonly params?: undefined; readonly paramKeys?: undefined; }
+./components/codec: type DataTypeParamsDeclaration<Params extends DataTypeParams = DataTypeParams> = DataTypeParams extends Params ? ParamsSchemaDeclaration<Params> | { readonly params?: undefined; readonly paramKeys?: undefined; } : ParamsSchemaDeclaration<Params>
 ./components/codec: type DataTypeReader = (json: JsonValue, params: DataTypeParams) => JsonValue
 ./components/codec: type DataTypeSpec<Params extends DataTypeParams = DataTypeParams> = { readonly casts?: Readonly<Record<string, Cast>>; readonly listCast?: { readonly of: readonly string[]; readonly cast: ListCast['cast']; }; readonly read: DataTypeReader; readonly spell?: DataTypeSpelling; readonly equalityKey?: (json: JsonValue) => string; normalize?(params: Params): Params; } & DataTypeParamsDeclaration<Params>
 ./components/codec: type DataTypeSpelling = (json: JsonValue, params: DataTypeParams) => JsonValue
@@ -3629,10 +3632,10 @@
 ./components: type DataLossLevel = (string & {}) | (typeof DATA_LOSS_LEVELS)[number]
 ./components: type DataTypeId = string & { readonly __dataTypeId: 'DataTypeId'; }
 ./components: type DataTypeParamKeys = Readonly<Record<string, DataTypeParamKind>>
-./components: type DataTypeParamKeysOf<Params> = string extends keyof Params ? DataTypeParamKeys : { readonly [K in keyof Params & string]-?: Partial<Pick<Params, K>> extends Pick<Params, K> ? 'optional' : 'required'; }
+./components: type DataTypeParamKeysOf<Params> = string extends KeysOfAnyMember<Params> ? DataTypeParamKeys : { readonly [K in KeysOfAnyMember<Params>]: 'optional' extends ParamKindIn<Params, K> ? 'optional' : 'required'; }
 ./components: type DataTypeParamKind = 'optional' | 'required'
 ./components: type DataTypeParams = Readonly<Record<string, unknown>>
-./components: type DataTypeParamsDeclaration<Params extends DataTypeParams = DataTypeParams> = { readonly params: StandardSchemaV1<Params>; readonly paramKeys: DataTypeParamKeysOf<Params>; } | { readonly params?: undefined; readonly paramKeys?: undefined; }
+./components: type DataTypeParamsDeclaration<Params extends DataTypeParams = DataTypeParams> = DataTypeParams extends Params ? ParamsSchemaDeclaration<Params> | { readonly params?: undefined; readonly paramKeys?: undefined; } : ParamsSchemaDeclaration<Params>
 ./components: type DataTypeReader = (json: JsonValue, params: DataTypeParams) => JsonValue
 ./components: type DataTypeSpec<Params extends DataTypeParams = DataTypeParams> = { readonly casts?: Readonly<Record<string, Cast>>; readonly listCast?: { readonly of: readonly string[]; readonly cast: ListCast['cast']; }; readonly read: DataTypeReader; readonly spell?: DataTypeSpelling; readonly equalityKey?: (json: JsonValue) => string; normalize?(params: Params): Params; } & DataTypeParamsDeclaration<Params>
 ./components: type DataTypeSpelling = (json: JsonValue, params: DataTypeParams) => JsonValue
