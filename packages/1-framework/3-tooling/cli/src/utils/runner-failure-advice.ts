@@ -123,7 +123,7 @@ function refAfterApply(
 }
 
 /**
- * After a plan that replaces the failed migration prints `No changes detected`: no new migration is
+ * After a plan that replaces the failed migration writes no migration: no new migration is
  * needed, but the failed run may have undone migrations before the failed one, so the database
  * still applies to the emitted contract.
  */
@@ -765,7 +765,7 @@ function keepOptional(
   const plan = replacingPlan(failedMigration, []);
   if (plan.kind === 'none') return undefined;
   return editFileAction(
-    `Keep ${fields} optional: make ${pronoun} optional in the contract source again, ${emitStep(invocation)}, delete \`${failedMigration.directory}\` (copy any code you wrote in its migration.ts first), and plan it again with ${quotedPlan(plan)}, ${OTHER_STATEMENTS}. If it prints \`No changes detected\`, the failed migration made no other change, so no new migration is needed: ${applyWithoutNewMigration(invocation)}. Otherwise put back any code you copied, ${RUN_PLANNED_FILE}, and apply it with ${applyToEmitted(invocation)}`,
+    `Keep ${fields} optional: make ${pronoun} optional in the contract source again, ${emitStep(invocation)}, delete \`${failedMigration.directory}\` (copy any code you wrote in its migration.ts first), and plan it again with ${quotedPlan(plan)}, ${OTHER_STATEMENTS}. If it writes no migration, which it says with \`No changes detected\` or \`No changes to plan\`, no new migration is needed: ${applyWithoutNewMigration(invocation)}. Otherwise put back any code you copied, ${RUN_PLANNED_FILE}, and apply it with ${applyToEmitted(invocation)}`,
   );
 }
 
