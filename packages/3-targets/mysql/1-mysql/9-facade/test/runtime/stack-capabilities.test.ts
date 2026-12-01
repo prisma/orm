@@ -14,7 +14,7 @@ describe('mysql() checks its stack against the contract when its runtime is crea
     db.runtime();
     await db.close();
 
-    expect(contract.requiredCapabilities['conn']).toEqual({ interactiveTransactions: true });
+    expect(contract.requiredCapabilities).toContain('conn.interactiveTransactions');
     expect(
       log.warn.mock.calls.filter(([entry]) => entry?.code === 'CONTRACT.CAPABILITIES_NOT_PROVIDED'),
     ).toEqual([]);

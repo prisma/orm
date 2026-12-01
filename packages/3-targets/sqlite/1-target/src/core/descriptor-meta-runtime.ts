@@ -21,7 +21,7 @@ const sqliteTargetDescriptorMetaRuntimeBase = {
   targetId: 'sqlite',
   id: 'sqlite',
   version: '0.0.1',
-  capabilities: {},
+  capabilities: [],
   dataTypes: sqliteDataTypes,
 } as const;
 

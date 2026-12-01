@@ -71,7 +71,7 @@ describe('a SQLite rebuild whose change the table-level postchecks miss', {
   }
 
   async function migrate(origin: Contract<SqlStorage>, destination: Contract<SqlStorage>) {
-    testDb = createTestDatabase();
+    testDb = await createTestDatabase();
     await execute(plan(null, origin), origin);
     return execute(plan(origin, destination), destination);
   }
@@ -118,7 +118,7 @@ describe('a SQLite rebuild whose change the table-level postchecks miss', {
     origin: Contract<SqlStorage>,
     destination: Contract<SqlStorage>,
   ) {
-    testDb = createTestDatabase();
+    testDb = await createTestDatabase();
     testDb.driver.db.exec(createTableSql);
     return execute(plan(origin, destination, null), destination);
   }

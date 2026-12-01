@@ -122,7 +122,7 @@ export function contractOf(
     }),
     roots: {},
     domain: applicationDomainOf({ models: {} }),
-    requiredCapabilities: {},
+    requiredCapabilities: [],
     extensions: {},
     meta: {},
   };

@@ -40,7 +40,7 @@ function interpret(
     dataTypes: { entries: dataTypes, lookup, dataTypeOfCodec: () => undefined },
     composedExtensionContracts: new Map(),
     createNamespace: createTestSqlNamespace,
-    requiredCapabilities: { db: { scalarList: true } },
+    requiredCapabilities: ['db.scalarList'],
     controlMutationDefaults: createBuiltinLikeControlMutationDefaults(),
     codecLookup,
   });

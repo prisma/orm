@@ -66,12 +66,12 @@ describe('an application and an extension with hashes under the old rules', () =
     );
     expect(run.stdout).toContain(
       'Profile hashes (old -> new):\n' +
-        '  251b3ce23f6c9f561892e7c1af9d2cc941a13d64ba1aa7226b90036b09568cc3 -> e9f7d6f93fc72335323ff9f24f34aa6f21aabcc3ceec6ac4848a3a5e8322b3d5\n' +
-        '  3916f444a8a17ad749191acf9e08dad97d1a327b88c2f1d45d12f240296aa8b2 -> 4b5aa3379720510e7f612b54282f9afc2c808018d58516a55e5abdaa473012b3\n' +
-        '  3916f444a8a17ad749191acf9e08dad97d1a327b88c2f1d45d12f240296aa8b2 -> 79d15bb0c4823f7cd389ebd5908da31801ee7e0bded9550941d83da5fc6a771c\n' +
-        '  3916f444a8a17ad749191acf9e08dad97d1a327b88c2f1d45d12f240296aa8b2 -> a4195611ac77243f496320afeb7ffb1d68c0e2b546161368047d499a124c2cff\n' +
-        '  3916f444a8a17ad749191acf9e08dad97d1a327b88c2f1d45d12f240296aa8b2 -> d2787d1f9cb55d58e8eda782e0886c89a839f99db4da0c77340d396f3ce65e2c\n' +
-        '  3916f444a8a17ad749191acf9e08dad97d1a327b88c2f1d45d12f240296aa8b2 -> e9f7d6f93fc72335323ff9f24f34aa6f21aabcc3ceec6ac4848a3a5e8322b3d5\n',
+        '  251b3ce23f6c9f561892e7c1af9d2cc941a13d64ba1aa7226b90036b09568cc3 -> 67feb08173c52ded68d78fc12ab21d028c4bb9a0b90d162f518e67a8bad4c589\n' +
+        '  3916f444a8a17ad749191acf9e08dad97d1a327b88c2f1d45d12f240296aa8b2 -> 16d150e74372e3cf7b4a7f9529b3d447f58d14ff782342b443a20ac064fa1432\n' +
+        '  3916f444a8a17ad749191acf9e08dad97d1a327b88c2f1d45d12f240296aa8b2 -> 275f3d977a08ec4af99e1511c6bd8f5952dd7067415aec786bf57ac960917f43\n' +
+        '  3916f444a8a17ad749191acf9e08dad97d1a327b88c2f1d45d12f240296aa8b2 -> 67feb08173c52ded68d78fc12ab21d028c4bb9a0b90d162f518e67a8bad4c589\n' +
+        '  3916f444a8a17ad749191acf9e08dad97d1a327b88c2f1d45d12f240296aa8b2 -> 9e77b9f412244baf315b3552e8e508e59a2faa55202cb6f97ab50aa63a22fec5\n' +
+        '  3916f444a8a17ad749191acf9e08dad97d1a327b88c2f1d45d12f240296aa8b2 -> c4ea7b464fbd380028d4fdb59a4b20f2d09a0b475b609fa7185c67e75ddfe650\n',
     );
   });
 
@@ -100,7 +100,7 @@ describe('the capabilities of a contract stored before this release', () => {
   const run = runScript(root);
   const after = readTree(root);
 
-  it('become requiredCapabilities, each key prefixed by who provides it, without the keys nothing reads', () => {
+  it('become requiredCapabilities, a sorted list of keys, each prefixed by who provides it, without the keys nothing reads', () => {
     const contract = JSON.parse(after[POSTGRES_CONTRACT] ?? '{}');
     expect({
       status: run.status,
@@ -109,29 +109,27 @@ describe('the capabilities of a contract stored before this release', () => {
     }).toEqual({
       status: 0,
       capabilities: false,
-      required: {
-        db: {
-          checkConstraint: true,
-          defaultInInsert: true,
-          distinctOn: true,
-          forKeyShare: true,
-          forNoKeyUpdate: true,
-          forShare: true,
-          forUpdate: true,
-          insertOnConflictSkip: true,
-          insertOnConflictTarget: true,
-          insertOnConflictWithoutTarget: true,
-          jsonAgg: true,
-          jsonAggWithoutTruncation: true,
-          lateral: true,
-          lockNowait: true,
-          lockOf: true,
-          lockSkipLocked: true,
-          outerReferencesInDerivedTables: true,
-          returning: true,
-          scalarList: true,
-        },
-      },
+      required: [
+        'db.checkConstraint',
+        'db.defaultInInsert',
+        'db.distinctOn',
+        'db.forKeyShare',
+        'db.forNoKeyUpdate',
+        'db.forShare',
+        'db.forUpdate',
+        'db.insertOnConflictSkip',
+        'db.insertOnConflictTarget',
+        'db.insertOnConflictWithoutTarget',
+        'db.jsonAgg',
+        'db.jsonAggWithoutTruncation',
+        'db.lateral',
+        'db.lockNowait',
+        'db.lockOf',
+        'db.lockSkipLocked',
+        'db.outerReferencesInDerivedTables',
+        'db.returning',
+        'db.scalarList',
+      ],
     });
   });
 
@@ -139,13 +137,15 @@ describe('the capabilities of a contract stored before this release', () => {
     const dts = after[POSTGRES_CONTRACT.replace('.json', '.d.ts')] ?? '';
     expect({
       capabilities: dts.includes('\n  readonly capabilities:'),
-      required: dts.includes('readonly requiredCapabilities: {\n    readonly db: {'),
+      required: dts.includes(
+        "readonly requiredCapabilities: readonly (\n    | 'db.checkConstraint'",
+      ),
     }).toEqual({ capabilities: false, required: true });
   });
 
   it('are listed in the report', () => {
     expect(run.stdout).toContain(
-      `Contracts whose "capabilities" became "requiredCapabilities", each key prefixed by who provides it: \`db.\` for the database, \`conn.\` for the connection. A contract no longer lists the capabilities nothing reads:\n`,
+      `Contracts whose capabilities became "requiredCapabilities", a sorted list of keys, each prefixed by who provides it: \`db.\` for the database, \`conn.\` for the connection. A contract no longer lists the capabilities nothing reads:\n`,
     );
     expect(run.stdout).toContain(`  ${POSTGRES_CONTRACT}\n`);
   });
@@ -492,14 +492,14 @@ describe("an application's copy of an extension's migrations, which has no snaps
 describe("an application whose snapshot store already holds the extension's contract at its new hash, written by `prisma contract emit`", () => {
   const OLD = 'e4ab7d4329212a72d8e440fd7bf95a03e5c861e1d304dce1025b0fcaa1910d15';
   const NEW = 'ef0dfdfe01e7b138787218693f30ecd01f3152890ea31a60c5b2d92b7b3f48dd';
-  const PROFILE = '79d15bb0c4823f7cd389ebd5908da31801ee7e0bded9550941d83da5fc6a771c';
+  const PROFILE = '275f3d977a08ec4af99e1511c6bd8f5952dd7067415aec786bf57ac960917f43';
   const PROFILE_WITHOUT_NEWER_CAPABILITIES =
-    '4b5aa3379720510e7f612b54282f9afc2c808018d58516a55e5abdaa473012b3';
+    '16d150e74372e3cf7b4a7f9529b3d447f58d14ff782342b443a20ac064fa1432';
   const withoutNewerCapabilities = (text: string) =>
     text
-      .replace('"insertOnConflictTarget":true,', '')
-      .replace('"jsonAgg":true,"jsonAggWithoutTruncation":true,', '')
-      .replace('"outerReferencesInDerivedTables":true,', '')
+      .replace('"db.insertOnConflictTarget",', '')
+      .replace('"db.jsonAgg","db.jsonAggWithoutTruncation",', '')
+      .replace('"db.outerReferencesInDerivedTables",', '')
       .replace(PROFILE, PROFILE_WITHOUT_NEWER_CAPABILITIES);
   const withProfileWithoutNewerCapabilities = (text: string) =>
     text.replace(PROFILE, PROFILE_WITHOUT_NEWER_CAPABILITIES);
@@ -601,7 +601,7 @@ describe('a snapshot directory with the new name whose contract gives another st
 });
 
 describe('a contract listing a capability that is off', () => {
-  it('gets the profile hash this release computes, which leaves the capability out', () => {
+  it('gets the profile hash this release computes, and leaves the capability out of the list', () => {
     const root = copyFixture('before', 'postgres-app');
     const contract = 'src/prisma/contract.json';
     editFile(root, contract, (text) =>
@@ -618,7 +618,7 @@ describe('a contract listing a capability that is off', () => {
         requiredCapabilities: upgraded.requiredCapabilities,
       }),
     });
-    expect(upgraded.requiredCapabilities.db.aaOff).toBe(false);
+    expect(upgraded.requiredCapabilities).not.toContain('db.aaOff');
   });
 });
 

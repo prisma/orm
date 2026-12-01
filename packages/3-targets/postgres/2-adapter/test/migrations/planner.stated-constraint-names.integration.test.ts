@@ -86,7 +86,7 @@ function buildContract(names: Names): Contract<SqlStorage> {
     }),
     roots: {},
     domain: applicationDomainOf({ models: {} }),
-    requiredCapabilities: {},
+    requiredCapabilities: [],
     extensions: {},
     meta: {},
   };

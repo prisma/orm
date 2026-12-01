@@ -134,7 +134,7 @@ To compute a storage hash:
 6. Print it with `JSON.stringify(value, null, 2)`. The indent is part of the rule.
 7. Take the SHA-256 of that text as UTF-8, in lowercase hexadecimal.
 
-The profile hash follows steps 4 to 7 with `requiredCapabilities` in place of `storage`, leaving out each capability flag that is off; the execution hash does the same with `execution`, after removing its own `executionHash`. A hash is always computed from the sections, never from a file's bytes.
+The profile hash follows steps 4 to 7 with `requiredCapabilities` in place of `storage`, the list of keys sorted and without duplicates; the execution hash does the same with `execution`, after removing its own `executionHash`. A hash is always computed from the sections, never from a file's bytes.
 
 `normalizeStorage` receives each namespace's `kind` when the contract is written, and not when the hash is computed, so it must not depend on `kind`. It must not change its input, and applying it to its own output must change nothing, because it runs again on the parsed file whenever the hash is checked. A target uses its family's function.
 

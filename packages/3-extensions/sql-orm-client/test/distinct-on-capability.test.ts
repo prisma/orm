@@ -12,7 +12,7 @@ import { createMockRuntime, emptyTableState, getTestContext, withCapabilities } 
 // error carrying `ORM.CAPABILITY_MISSING`.
 describe('distinctOn() capability gate', () => {
   it('is gated out at compile time and throws ORM.CAPABILITY_MISSING at runtime without db.distinctOn', () => {
-    const contract = withCapabilities(baseContract, { db: { defaultInInsert: true } });
+    const contract = withCapabilities(baseContract, ['db.defaultInInsert']);
     const context = { ...getTestContext(), contract };
     const runtime = createMockRuntime();
     const collection = new Collection({ runtime, context }, 'Post', {
@@ -26,13 +26,8 @@ describe('distinctOn() capability gate', () => {
     );
   });
 
-  // A generic capability scan across every group would pass this: the
-  // contract does declare a truthy `distinctOn`, just under `projection`
-  // instead of `postgres`. The gate has to check the `postgres` group
-  // specifically, matching the type-level narrowing on
-  // `{ db: { distinctOn: true } }`.
-  it('rejects a contract that declares distinctOn under a group other than postgres', () => {
-    const contract = withCapabilities(baseContract, { projection: { distinctOn: true } });
+  it('rejects a contract that declares distinctOn under a provider other than db', () => {
+    const contract = withCapabilities(baseContract, ['conn.distinctOn']);
     const context = { ...getTestContext(), contract };
     const runtime = createMockRuntime();
     const collection = new Collection({ runtime, context }, 'Post', {
@@ -55,7 +50,7 @@ describe('distinctOn() capability gate', () => {
   // capability has to be enforced again where the state is actually
   // consumed and lowered to `withDistinctOn`.
   it('throws when a hand-built state carries distinctOn on a contract without db.distinctOn', () => {
-    const contract = withCapabilities(baseContract, { db: { defaultInInsert: true } });
+    const contract = withCapabilities(baseContract, ['db.defaultInInsert']);
     const context = { ...getTestContext(), contract };
     const runtime = createMockRuntime();
     const collection = new Collection({ runtime, context }, 'Post', {
@@ -77,7 +72,7 @@ describe('distinctOn() capability gate', () => {
   // `compileSelectWithIncludes` instead — a different function, with its own
   // path into `state.distinctOn` via the shared `buildSelectAst` helper.
   it('throws when a root state carrying distinctOn also carries an include', async () => {
-    const contract = withCapabilities(baseContract, { db: { defaultInInsert: true } });
+    const contract = withCapabilities(baseContract, ['db.defaultInInsert']);
     const context = { ...getTestContext(), contract };
     const runtime = createMockRuntime();
     const userCollection = new Collection({ runtime, context }, 'User', {
@@ -104,7 +99,7 @@ describe('distinctOn() capability gate', () => {
   // refinement can return an unrelated, hand-built collection whose own
   // state carries `distinctOn`.
   it('throws when an include() refinement returns an unrelated collection whose state carries distinctOn', async () => {
-    const contract = withCapabilities(baseContract, { db: { defaultInInsert: true } });
+    const contract = withCapabilities(baseContract, ['db.defaultInInsert']);
     const context = { ...getTestContext(), contract };
     const runtime = createMockRuntime();
     const unrelated = new Collection({ runtime, context }, 'Post', {
@@ -132,7 +127,7 @@ describe('distinctOn() capability gate', () => {
   // captures `this.state` into the resulting `IncludeScalar` with no gate
   // in between.
   it('throws when an include-scalar reducer captures a state carrying distinctOn', async () => {
-    const contract = withCapabilities(baseContract, { db: { defaultInInsert: true } });
+    const contract = withCapabilities(baseContract, ['db.defaultInInsert']);
     const context = { ...getTestContext(), contract };
     const runtime = createMockRuntime();
     const scalarSource = new Collection({ runtime, context }, 'Post', {

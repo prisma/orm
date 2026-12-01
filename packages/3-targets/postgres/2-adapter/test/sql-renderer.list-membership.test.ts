@@ -34,7 +34,7 @@ const contract = new SqlContractSerializer().deserializeContract({
   targetFamily: 'sql',
   profileHash: 'sha256:list-membership-test',
   roots: {},
-  requiredCapabilities: {},
+  requiredCapabilities: [],
   extensions: {},
   meta: {},
   storage: {

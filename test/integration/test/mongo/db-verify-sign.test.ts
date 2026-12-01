@@ -62,7 +62,7 @@ const baseContract: MongoContract = {
     },
     storageHash: coreHash('verify-test'),
   },
-  requiredCapabilities: {},
+  requiredCapabilities: [],
   extensions: {},
   profileHash: profileHash('verify-test'),
   meta: {},

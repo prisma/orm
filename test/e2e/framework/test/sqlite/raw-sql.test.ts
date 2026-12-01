@@ -41,20 +41,16 @@ async function buildHarness(middleware?: readonly SqlMiddleware[]): Promise<Harn
   const rawDb = new DatabaseSync(dbPath);
   rawDb.exec('PRAGMA foreign_keys = ON');
   rawDb.exec(`
-    CREATE TABLE _prisma_marker (
-      space TEXT NOT NULL PRIMARY KEY DEFAULT 'app',
+    CREATE TABLE prisma_signatures (
+      space TEXT NOT NULL PRIMARY KEY,
       core_hash TEXT NOT NULL,
       profile_hash TEXT NOT NULL,
-      contract_json TEXT,
-      canonical_version INTEGER,
-      updated_at TEXT NOT NULL DEFAULT (datetime('now')),
-      app_tag TEXT,
-      meta TEXT NOT NULL DEFAULT '{}',
-      invariants TEXT NOT NULL DEFAULT '[]'
+      invariants TEXT NOT NULL DEFAULT '[]',
+      signed_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
     )
   `);
   rawDb
-    .prepare('INSERT INTO _prisma_marker (space, core_hash, profile_hash) VALUES (?, ?, ?)')
+    .prepare('INSERT INTO prisma_signatures (space, core_hash, profile_hash) VALUES (?, ?, ?)')
     .run('app', contract.storage.storageHash, contract.profileHash ?? contract.storage.storageHash);
   rawDb.exec(`
     CREATE TABLE posts (

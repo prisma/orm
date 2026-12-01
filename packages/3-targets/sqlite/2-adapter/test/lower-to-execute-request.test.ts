@@ -253,13 +253,13 @@ describe('SqliteControlAdapter.lowerToExecuteRequest — codec routing + DDL sha
 
   it('renders IF NOT EXISTS with quoted identifiers (bootstrap control-table shape)', async () => {
     const ast = new SqliteCreateTable({
-      table: '_prisma_marker',
+      table: 'prisma_signatures',
       ifNotExists: true,
       columns: [col('space', 'TEXT', { notNull: true, primaryKey: true })],
     });
     const result = await adapter.lowerToExecuteRequest(ast, ctx);
     expect(result.sql).toBe(
-      'CREATE TABLE IF NOT EXISTS "_prisma_marker" (\n  "space" TEXT NOT NULL PRIMARY KEY\n)',
+      'CREATE TABLE IF NOT EXISTS "prisma_signatures" (\n  "space" TEXT NOT NULL PRIMARY KEY\n)',
     );
     expect(result.params).toEqual([]);
   });

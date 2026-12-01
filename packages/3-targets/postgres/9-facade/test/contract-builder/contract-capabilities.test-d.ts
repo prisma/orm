@@ -15,17 +15,20 @@ const User = model('User', {
 
 test('a list spread from the version’s and the driver’s keeps each capability in the type', () => {
   const contract = defineContract({ requiredCapabilities: [...postgres18, ...postgresDriver] });
-  expectTypeOf(contract.requiredCapabilities.conn.interactiveTransactions).toEqualTypeOf<true>();
-  expectTypeOf(contract.requiredCapabilities.db.returning).toEqualTypeOf<true>();
-  expectTypeOf(contract.requiredCapabilities.db.forNoKeyUpdate).toEqualTypeOf<true>();
-  expectTypeOf(contract.requiredCapabilities.db).not.toHaveProperty('orderBy');
+  expectTypeOf(contract.requiredCapabilities).toEqualTypeOf<
+    readonly string[] & readonly ((typeof postgres18)[number] | (typeof postgresDriver)[number])[]
+  >();
+  type Keys = (typeof contract.requiredCapabilities)[number];
+  expectTypeOf<'conn.interactiveTransactions'>().toExtend<Keys>();
+  expectTypeOf<'db.returning'>().toExtend<Keys>();
+  expectTypeOf<'db.forNoKeyUpdate'>().toExtend<Keys>();
+  expectTypeOf<'db.orderBy'>().not.toExtend<Keys>();
 });
 
 test('the list is the type, so a feature it leaves out is not offered', () => {
-  expectTypeOf(
-    defineContract({ requiredCapabilities: ['conn.pipelining'] }).requiredCapabilities.conn
-      .pipelining,
-  ).toEqualTypeOf<true>();
+  expectTypeOf<
+    ReturnType<typeof defineContract<readonly ['conn.pipelining']>>['requiredCapabilities']
+  >().toEqualTypeOf<readonly string[] & readonly 'conn.pipelining'[]>();
   const contract = defineContract({
     requiredCapabilities: postgres18.filter((capability) => capability !== 'db.forNoKeyUpdate'),
     models: { User },
@@ -40,8 +43,9 @@ test('a list filtered by a comparison leaves what it filters out of the type too
   const contract = defineContract({
     requiredCapabilities: postgres18.filter((capability) => capability !== 'db.returning'),
   });
-  expectTypeOf(contract.requiredCapabilities.db).not.toHaveProperty('returning');
-  expectTypeOf(contract.requiredCapabilities.db.lateral).toEqualTypeOf<true>();
+  type Keys = (typeof contract.requiredCapabilities)[number];
+  expectTypeOf<'db.returning'>().not.toExtend<Keys>();
+  expectTypeOf<'db.lateral'>().toExtend<Keys>();
 });
 
 test('a list typed as RequiredCapabilities names no capability in the type, and the client is still created', () => {
@@ -50,10 +54,11 @@ test('a list typed as RequiredCapabilities names no capability in the type, and 
   postgres({ contract, url: 'postgres://localhost/db' });
 });
 
-test('the list may be left out, as a release candidate wrote it, and its entries are capability keys', () => {
+test('the list may be left out, as a release candidate wrote it, and its entries are strings', () => {
   defineContract({});
-  // @ts-expect-error a capability is a key with a namespace
   defineContract({ requiredCapabilities: ['returning'] });
+  // @ts-expect-error a capability is a key, a string
+  defineContract({ requiredCapabilities: [42] });
   // @ts-expect-error the database version is not an option
   defineContract({ databaseVersion: 18 });
   // @ts-expect-error the capability sets option is gone

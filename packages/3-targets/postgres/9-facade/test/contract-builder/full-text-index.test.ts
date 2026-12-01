@@ -106,7 +106,7 @@ function pslIndexes() {
       controlMutationDefaults: { defaultFunctionRegistry: new Map(), generatorDescriptors: [] },
       generatorFunctions: EMPTY_GENERATOR_FUNCTIONS,
       resolvedInputs: [],
-      capabilities: {},
+      capabilities: [],
     },
   });
   const result = withSeedDiagnostics(

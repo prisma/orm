@@ -209,7 +209,7 @@ describe('runtime.prepare', () => {
 
     it('is one slot whose reference carries the element codec as a list', async () => {
       const { runtime } = createSetup({
-        contract: createTestContract({ requiredCapabilities: { db: { scalarList: true } } }),
+        contract: createTestContract({ requiredCapabilities: ['db.scalarList'] }),
       });
       const ps = await runtime.prepare(ids, buildInIdsPlan);
       expect(ps.slots).toEqual([{ kind: 'bind', name: 'ids' }]);

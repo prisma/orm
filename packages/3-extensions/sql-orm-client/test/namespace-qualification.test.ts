@@ -40,7 +40,7 @@ const publicPostgresContract = {
   targetFamily: 'sql',
   profileHash: 'test-profile',
   roots: {},
-  requiredCapabilities: { db: { returning: true } },
+  requiredCapabilities: ['db.returning'],
   extensions: {},
   meta: {},
   storage: new SqlStorage({
@@ -129,7 +129,7 @@ describe('ORM namespace qualification', () => {
       targetFamily: 'sql',
       profileHash: 'test-profile',
       roots: {},
-      requiredCapabilities: {},
+      requiredCapabilities: [],
       extensions: {},
       meta: {},
       storage: new SqlStorage({

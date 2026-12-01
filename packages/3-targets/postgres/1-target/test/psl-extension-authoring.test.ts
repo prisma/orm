@@ -41,7 +41,7 @@ const postgresTarget = {
   targetId: 'postgres' as const,
   id: 'postgres',
   version: '0.0.1',
-  capabilities: {},
+  capabilities: [],
   defaultNamespaceId: 'public',
 };
 
@@ -73,7 +73,7 @@ function interpret(
         dataTypeOfCodec: () => undefined,
       },
       resolvedInputs: [],
-      capabilities: {},
+      capabilities: [],
     },
   });
   return withSeedDiagnostics(

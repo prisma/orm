@@ -29,7 +29,7 @@ type PostScope = Scope & {
 
 type QC = QueryContext & {
   codecTypes: CT;
-  capabilities: Record<string, Record<string, boolean>>;
+  capabilities: readonly string[];
   queryOperationTypes: Record<string, never>;
   resolvedColumnOutputTypes: Record<string, never>;
 };

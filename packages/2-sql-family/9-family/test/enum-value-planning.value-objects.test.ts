@@ -163,7 +163,7 @@ function contractWith(options: {
       },
     },
     roots: {},
-    requiredCapabilities: {},
+    requiredCapabilities: [],
     extensions: {},
     meta: {},
   };

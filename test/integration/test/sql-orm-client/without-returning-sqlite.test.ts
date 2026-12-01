@@ -46,14 +46,11 @@ interface Harness {
   readonly statements: string[];
 }
 
-const {
-  returning: _returning,
-  insertOnConflictTarget: _target,
-  ...databaseCapabilities
-} = sqliteAdapterCapabilities.db;
 const adapterWithoutReturning = {
   ...sqliteAdapter,
-  capabilities: { ...sqliteAdapterCapabilities, db: databaseCapabilities },
+  capabilities: sqliteAdapterCapabilities.filter(
+    (capability) => capability !== 'db.returning' && capability !== 'db.insertOnConflictTarget',
+  ),
 };
 
 async function withDatabase(

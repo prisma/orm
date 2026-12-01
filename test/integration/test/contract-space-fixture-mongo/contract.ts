@@ -81,7 +81,7 @@ export const mongoTestContractSpaceContract: MongoContract = {
       },
     },
   },
-  requiredCapabilities: {},
+  requiredCapabilities: [],
   extensions: {},
   meta: {},
   profileHash: profileHash('synthetic-mongo-test-contract-space-profile-v1'),

@@ -16,7 +16,7 @@ export function assertListParametersAvailable(
     .filter(([, spec]) => typeof spec !== 'string' && spec.many !== undefined)
     .map(([name]) => name);
   if (lists.length === 0) return;
-  if (contract.requiredCapabilities[DATABASE]?.['scalarList'] === true) return;
+  if (contract.requiredCapabilities.includes(SCALAR_LIST)) return;
   throw structuredError(
     'ORM.CAPABILITY_MISSING',
     capabilityUnavailableMessage(

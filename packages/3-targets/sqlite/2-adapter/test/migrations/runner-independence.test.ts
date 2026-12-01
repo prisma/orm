@@ -84,7 +84,7 @@ function buildAppContract(version: 1 | 2): Contract<SqlStorage> {
     }),
     roots: {},
     domain: applicationDomainOf({ models: {} }),
-    requiredCapabilities: {},
+    requiredCapabilities: [],
     extensions: {},
     meta: {},
   };
@@ -145,7 +145,7 @@ describe('migration apply runner independence from the contract snapshot store -
   });
 
   it('applies a two-migration chain via the real reader + runner, surviving deletion of migrations/snapshots/', async () => {
-    testDb = createTestDatabase();
+    testDb = await createTestDatabase();
     const { driver } = testDb;
 
     tmpRoot = mkdtempSync(join(tmpdir(), 'prisma-sqlite-runner-independence-'));
@@ -286,7 +286,7 @@ describe('migration apply runner independence from the contract snapshot store -
     expect(result2.value.perSpaceResults[0]?.value).toMatchObject({ operationsExecuted: 1 });
 
     const signatureRow = await driver.query<{ core_hash: string }>(
-      'SELECT core_hash FROM _prisma_marker WHERE space = ?',
+      'SELECT core_hash FROM prisma_signatures WHERE space = ?',
       ['app'],
     );
     expect(signatureRow.rows[0]?.core_hash).toBe(STORAGE_HASH_C2);

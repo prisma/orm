@@ -29,7 +29,7 @@ type ContractOverrides<TStorage extends StorageBase = StorageBase> = {
   /** Value objects, written to `entries.valueObject` of the storage's unbound namespace. */
   valueObjects?: Record<string, ContractValueObject>;
   enum?: Record<string, ContractEnum>;
-  requiredCapabilities?: Record<string, Record<string, boolean>>;
+  requiredCapabilities?: readonly string[];
   extensions?: Record<string, unknown>;
   execution?: Omit<ExecutionSection, 'executionHash'>;
   profileHash?: ProfileHashBase<string>;
@@ -81,7 +81,7 @@ export function createContract<TStorage extends StorageBase = StorageBase>(
 ): Contract<TStorage> {
   const target = overrides.target ?? 'postgres';
   const targetFamily = overrides.targetFamily ?? 'sql';
-  const requiredCapabilities = overrides.requiredCapabilities ?? {};
+  const requiredCapabilities = overrides.requiredCapabilities ?? [];
 
   const rawStorage = withValueObjects(
     overrides.storage ?? DEFAULT_FRAMEWORK_STORAGE,

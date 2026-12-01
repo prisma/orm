@@ -1,6 +1,6 @@
 import type { LedgerEntryRecord } from '@internal/contract/types';
 import { INIT_ADDITIVE_POLICY } from '@internal/family-sql/control';
-import { APP_SPACE_ID } from '@internal/framework-components/control';
+import { APP_SPACE_ID, PRISMA_SPACE_ID } from '@internal/framework-components/control';
 import {
   type AggregateMigrationEdgeRef,
   buildFabricatedMigrationEdge,
@@ -30,8 +30,6 @@ interface LedgerRow {
   readonly migration_hash: string;
   readonly origin_core_hash: string | null;
   readonly destination_core_hash: string;
-  readonly contract_json_before: string | null;
-  readonly contract_json_after: string | null;
   readonly operations: string;
   readonly created_at: string;
 }
@@ -55,17 +53,10 @@ async function readLedgerRows(driver: TestDatabase['driver']): Promise<LedgerRow
   return (
     await driver.query<LedgerRow>(
       `SELECT space, migration_name, migration_hash, origin_core_hash, destination_core_hash,
-        contract_json_before, contract_json_after, operations, created_at
-       FROM _prisma_ledger ORDER BY id`,
+        operations, created_at
+       FROM prisma_ledger WHERE space <> '_prisma' ORDER BY id`,
     )
   ).rows;
-}
-
-function parseNullableJsonColumn(value: string | null): unknown {
-  if (value === null) {
-    return null;
-  }
-  return JSON.parse(value) as unknown;
 }
 
 describe('SqliteMigrationRunner - per-edge ledger', { timeout: timeouts.databaseOperation }, () => {
@@ -76,13 +67,13 @@ describe('SqliteMigrationRunner - per-edge ledger', { timeout: timeouts.database
   });
 
   it('readLedger returns an empty array when the ledger table does not exist', async () => {
-    testDb = createTestDatabase();
+    testDb = await createTestDatabase();
     const ledger = await ledgerAdapter.readLedger(testDb.driver, LEDGER_TEST_SPACE_ID);
     expect(ledger).toEqual([]);
   });
 
   it('writes one ledger row for a single-edge apply with space, name, hash, from/to, and that edge ops', async () => {
-    testDb = createTestDatabase();
+    testDb = await createTestDatabase();
     const { driver } = testDb;
     const runner = sqliteTargetDescriptor.createRunner(familyInstance);
     const destHash = contract.storage.storageHash;
@@ -143,8 +134,6 @@ describe('SqliteMigrationRunner - per-edge ledger', { timeout: timeouts.database
     const ops = JSON.parse(rows[0]!.operations) as Array<{ id: string }>;
     expect(ops).toHaveLength(1);
     expect(ops[0]?.id).toBe('edge.single.op');
-    expect(parseNullableJsonColumn(rows[0]!.contract_json_before)).toBeNull();
-    expect(parseNullableJsonColumn(rows[0]!.contract_json_after)).toBeNull();
 
     const ledger = await ledgerAdapter.readLedger(driver, LEDGER_TEST_SPACE_ID);
     expectReadLedger(ledger, [
@@ -163,7 +152,7 @@ describe('SqliteMigrationRunner - per-edge ledger', { timeout: timeouts.database
   });
 
   it('throws when migrationEdges operationCount sum does not match plan.operations length', async () => {
-    testDb = createTestDatabase();
+    testDb = await createTestDatabase();
     const { driver } = testDb;
     const runner = sqliteTargetDescriptor.createRunner(familyInstance);
     const destHash = contract.storage.storageHash;
@@ -214,8 +203,8 @@ describe('SqliteMigrationRunner - per-edge ledger', { timeout: timeouts.database
     ).rejects.toThrow(/does not match sum of migrationEdges operationCount/);
   });
 
-  it('writes N ledger rows in walk order for multi-edge apply with ops and contract_json on endpoints only', async () => {
-    testDb = createTestDatabase();
+  it('writes N ledger rows in walk order for multi-edge apply with ops', async () => {
+    testDb = await createTestDatabase();
     const { driver } = testDb;
     const runner = sqliteTargetDescriptor.createRunner(familyInstance);
     const hashA = 'ledger-mid-a';
@@ -344,13 +333,6 @@ describe('SqliteMigrationRunner - per-edge ledger', { timeout: timeouts.database
     );
     expect(opIds).toEqual(['edge.a', 'edge.b1', 'edge.b2', 'edge.c']);
 
-    expect(parseNullableJsonColumn(rows[0]!.contract_json_before)).toBeNull();
-    expect(parseNullableJsonColumn(rows[0]!.contract_json_after)).toBeNull();
-    expect(parseNullableJsonColumn(rows[1]!.contract_json_before)).toBeNull();
-    expect(parseNullableJsonColumn(rows[1]!.contract_json_after)).toBeNull();
-    expect(parseNullableJsonColumn(rows[2]!.contract_json_before)).toBeNull();
-    expect(parseNullableJsonColumn(rows[2]!.contract_json_after)).toBeNull();
-
     const ledger = await ledgerAdapter.readLedger(driver, LEDGER_TEST_SPACE_ID);
     expectReadLedger(ledger, [
       {
@@ -381,7 +363,7 @@ describe('SqliteMigrationRunner - per-edge ledger', { timeout: timeouts.database
   });
 
   it('writes one synthesised ledger row with space for synth apply with a single synth edge', async () => {
-    testDb = createTestDatabase();
+    testDb = await createTestDatabase();
     const { driver } = testDb;
     const planner = sqliteTargetDescriptor.createPlanner(controlAdapter);
     const runner = sqliteTargetDescriptor.createRunner(familyInstance);
@@ -446,7 +428,7 @@ describe('SqliteMigrationRunner - per-edge ledger', { timeout: timeouts.database
   });
 
   it('returns rows for every space when space is omitted', async () => {
-    testDb = createTestDatabase();
+    testDb = await createTestDatabase();
     const { driver } = testDb;
     const runner = sqliteTargetDescriptor.createRunner(familyInstance);
     const destHash = contract.storage.storageHash;
@@ -496,26 +478,27 @@ describe('SqliteMigrationRunner - per-edge ledger', { timeout: timeouts.database
     if (!result.ok) throw new Error(formatRunnerFailure(result.failure));
 
     await driver.query(
-      `INSERT INTO _prisma_ledger (
+      `INSERT INTO prisma_ledger (
          space, migration_name, migration_hash, origin_core_hash, destination_core_hash,
-         contract_json_before, contract_json_after, operations, created_at
-       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         operations, created_at
+       ) VALUES (?, ?, ?, ?, ?, ?, ?)`,
       [
         'audit',
         '002_audit',
         'audit-mig',
         EMPTY_CONTRACT_HASH,
         'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
-        null,
-        null,
         '[]',
         new Date().toISOString(),
       ],
     );
 
     const all = await ledgerAdapter.readLedger(driver);
-    expect(all).toHaveLength(2);
-    expect(all.map((entry) => entry.space)).toEqual([LEDGER_TEST_SPACE_ID, 'audit']);
+    expect(all.map((entry) => entry.space)).toEqual([
+      PRISMA_SPACE_ID,
+      LEDGER_TEST_SPACE_ID,
+      'audit',
+    ]);
     expect(await ledgerAdapter.readLedger(driver, LEDGER_TEST_SPACE_ID)).toHaveLength(1);
   });
 });

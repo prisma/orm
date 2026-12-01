@@ -59,7 +59,7 @@ export class Update extends StatementNode<Inputs> {
   }
 
   override checkIfCanRun(graph: Graph, id: NodeId, context: ExecutionContext): void {
-    if (hasContractCapability(context.contract, 'returning')) {
+    if (hasContractCapability(context.contract, 'db.returning')) {
       return;
     }
     const action = `${this.owner.operation}()`;

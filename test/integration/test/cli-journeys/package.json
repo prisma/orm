@@ -13,6 +13,7 @@
     "@prisma/orm-postgres": "workspace:8.0.0-rc.25",
     "@prisma/orm-target-mongo": "workspace:8.0.0-rc.25",
     "@prisma/orm-target-postgres": "workspace:8.0.0-rc.25",
+    "@prisma/orm-target-sqlite": "workspace:8.0.0-rc.25",
     "@prisma/orm-toolchain": "workspace:8.0.0-rc.25"
   }
 }

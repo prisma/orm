@@ -64,7 +64,7 @@ const postgresDriverDescriptor: ControlDriverDescriptor<'sql', 'postgres', Postg
   {
     ...postgresDriverDescriptorMeta,
     // The control driver migrates the database, so it declares none; a contract requires capabilities only through the author's `requiredCapabilities` list.
-    capabilities: {},
+    capabilities: [],
     async create(
       url: string,
       options?: ControlDriverConnectOptions,

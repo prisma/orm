@@ -255,7 +255,7 @@ model Item {
       generatorFunctions: EMPTY_GENERATOR_FUNCTIONS,
       dataTypes: mongoDataTypeSupport,
       resolvedInputs: [],
-      capabilities: {},
+      capabilities: [],
     };
     const { symbolTable, diagnostics: symbolTableDiagnostics } = buildSymbolTable({
       defaultNamespaceId: '__unbound__',
@@ -1284,7 +1284,7 @@ model Item {
       `);
 
       expect(ir.extensions).toEqual({});
-      expect(ir.requiredCapabilities).toEqual({});
+      expect(ir.requiredCapabilities).toEqual([]);
       expect(ir.meta).toEqual({});
     });
   });
@@ -1641,7 +1641,7 @@ model Item {
           },
         }),
         extensions: {},
-        requiredCapabilities: {},
+        requiredCapabilities: [],
         meta: {},
       });
     });

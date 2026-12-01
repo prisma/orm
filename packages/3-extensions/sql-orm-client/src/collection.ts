@@ -5,6 +5,7 @@ import type {
   OperationKind,
 } from '@internal/framework-components/runtime';
 import { AsyncIterableResult, createMetaBuilder } from '@internal/framework-components/runtime';
+import type { HasCapabilities } from '@internal/sql-contract/capability-providers';
 import type { ExtractCodecTypes, SqlStorage } from '@internal/sql-contract/types';
 import {
   BinaryExpr,
@@ -217,12 +218,13 @@ type OrderBySelector<
   tools: ModelCallbackTools<TContract, ModelName, NsId>,
 ) => OrderByItem;
 
-type LockMethodArgs<
-  Capabilities,
-  Strength extends LockStrength,
-> = Capabilities extends LockStrengthCapabilities[Strength] & LockOptionCapabilities['of']
-  ? [options?: LockWaitOptions<Capabilities>]
-  : never;
+type LockMethodArgs<Capabilities, Strength extends LockStrength> =
+  HasCapabilities<
+    Capabilities,
+    LockStrengthCapabilities[Strength] | LockOptionCapabilities['of']
+  > extends true
+    ? [options?: LockWaitOptions<Capabilities>]
+    : never;
 
 function isToWhereExprInput(value: unknown): value is ToWhereExpr {
   return (
@@ -1407,7 +1409,7 @@ export class CollectionBase<
     Self extends HasOrderBy & WithoutUniqueFilter<Self>,
   >(
     this: Self,
-    ...fields: TContract['requiredCapabilities'] extends { db: { distinctOn: true } }
+    ...fields: HasCapabilities<TContract['requiredCapabilities'], 'db.distinctOn'> extends true
       ? Fields
       : never
   ): Self;
@@ -1419,7 +1421,7 @@ export class CollectionBase<
     Self extends HasOrderBy,
   >(
     this: Self & HasNoUniqueFilter,
-    ...fields: TContract['requiredCapabilities'] extends { db: { distinctOn: true } }
+    ...fields: HasCapabilities<TContract['requiredCapabilities'], 'db.distinctOn'> extends true
       ? Fields
       : never
   ): Self;
@@ -1429,7 +1431,7 @@ export class CollectionBase<
       ...(keyof DefaultModelRow<TContract, ModelName, State['nsId']> & string)[],
     ],
   >(
-    ...fields: TContract['requiredCapabilities'] extends { db: { distinctOn: true } }
+    ...fields: HasCapabilities<TContract['requiredCapabilities'], 'db.distinctOn'> extends true
       ? Fields
       : never
   ): this {

@@ -80,7 +80,7 @@ function userContract(age: AgeType): Contract<SqlStorage> {
         },
       },
     }),
-    requiredCapabilities: {},
+    requiredCapabilities: [],
     extensions: {},
     meta: {},
   };
@@ -132,7 +132,7 @@ describe('a SQLite type change the rebuild copies', { timeout: timeouts.database
   }
 
   async function retype(from: AgeType, to: AgeType, values: readonly string[]) {
-    testDb = createTestDatabase();
+    testDb = await createTestDatabase();
     const origin = userContract(from);
     expect((await execute(plan(null, origin), origin)).ok).toBe(true);
     for (const [index, value] of values.entries()) {

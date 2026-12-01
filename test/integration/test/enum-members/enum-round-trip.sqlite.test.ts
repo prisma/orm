@@ -16,6 +16,7 @@ import sqliteTargetControl from '@internal/target-sqlite/control';
 import { SqliteContractSerializer } from '@internal/target-sqlite/runtime';
 import { join } from 'pathe';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { createSqlitePrismaTables } from '../sqlite-bootstrap';
 import { enumNameOf, tableNameOf } from './enum-name-of';
 import { literalOf } from './literal-of';
 import { sameValue } from './same-value';
@@ -128,6 +129,7 @@ async function pushContract(path: string): Promise<void> {
     if (planResult.kind !== 'success') {
       throw new Error(`Contract push planning failed: ${JSON.stringify(planResult)}`);
     }
+    await createSqlitePrismaTables(driver);
     const applied = await sqliteTargetControl.createRunner(controlFamily).execute({
       driver,
       perSpaceOptions: [
