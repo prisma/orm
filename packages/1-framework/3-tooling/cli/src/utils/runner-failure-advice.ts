@@ -26,6 +26,7 @@ import {
   dbMigrateRerun,
   dbMigrateToEmitted,
   dbUpdateRerun,
+  migrationPlanStatements,
   type PrintedPlan,
   printedPath,
   printedPlan,
@@ -175,7 +176,7 @@ export function dbUpdateRowsWithoutValueAdvice(
 ): RunnerAdvice {
   const backfills = backfillFlags(reports);
   const flags = distinct([...(invocation.statementArgs ?? []), ...backfills]);
-  const plan = printedWayToTarget(invocation, migrationPlan, flags);
+  const plan = printedWayToTarget(invocation, migrationPlan, migrationPlanStatements(flags));
   const planned =
     backfills.length === 0
       ? []
@@ -327,7 +328,11 @@ export function dbUpdateRowsHoldingValueAdvice(
   const rename = chooseAction(
     `${newMember(reports, invocation)}, then run ${quoted(cliCommand(invocation, 'db update', [...others, ...renameFlags(reports)]))}`,
   );
-  const plan = printedWayToTarget(invocation, migrationPlan, [...others, ...deletes]);
+  const plan = printedWayToTarget(
+    invocation,
+    migrationPlan,
+    migrationPlanStatements([...others, ...deletes]),
+  );
   if (plan.kind === 'on-disk') return [rename, chooseAction(plan.text)];
   if (plan.kind === 'none' || plan.kind === 'at-target') {
     return [
@@ -429,7 +434,11 @@ export function dbUpdateRowsFailingCheckAdvice(
   const { replacedCheck } = report;
   if (replacedCheck === undefined) return [fixRowsFirst(report, update)];
   const cannotKeep = `${quoted(cliCommand(invocation, 'db update'))} cannot keep this data`;
-  const plan = printedWayToTarget(invocation, migrationPlan, invocation.statementArgs ?? []);
+  const plan = printedWayToTarget(
+    invocation,
+    migrationPlan,
+    migrationPlanStatements(invocation.statementArgs ?? []),
+  );
   if (plan.kind === 'on-disk') return [chooseAction(`${cannotKeep}. ${plan.text}`)];
   if (plan.kind === 'none' || plan.kind === 'at-target') {
     return [

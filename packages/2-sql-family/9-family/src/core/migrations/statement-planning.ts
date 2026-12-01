@@ -16,7 +16,7 @@ import {
   type SchemaOwnership,
 } from '@internal/framework-components/control';
 import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
-import type { SqlStorage } from '@internal/sql-contract/types';
+import type { ForeignKey, ReferentialAction, SqlStorage } from '@internal/sql-contract/types';
 import { InvariantError } from '@internal/utils/invariant-error';
 import { notOk, ok, type Result } from '@internal/utils/result';
 import type { FutureCase } from '@internal/utils/types';
@@ -707,13 +707,14 @@ class StatementPlanner<TCall extends StatementPlanningCall> {
     const dependents = this.#target.columnDependents(location);
     const notCreatedAgain = dependents.objects.flatMap((dependent) => {
       if (dependent.effect !== 'dropped' && dependent.effect !== 'lost') return [];
-      const { object, table } = dependent;
+      const { table } = dependent;
+      const object = `${dependent.object} on table "${tableText(table, location.namespaceId)}"`;
       if (dependent.effect === 'lost') {
         return [
           {
             object,
             lost: true,
-            uses: `${object} of table "${tableText(table, location.namespaceId)}" would be dropped with it, and your contract does not create it again`,
+            uses: `${object} would be dropped with it, and your contract does not create it again`,
           },
         ];
       }
@@ -724,7 +725,7 @@ class StatementPlanner<TCall extends StatementPlanningCall> {
             {
               object,
               lost: false,
-              uses: `${object} of table "${tableText(table, location.namespaceId)}" uses it, and ${why}`,
+              uses: `${object} uses it, and ${why}`,
             },
           ];
     });
@@ -872,8 +873,8 @@ class StatementPlanner<TCall extends StatementPlanningCall> {
           own !== undefined
             ? own.why
             : source.statement === undefined
-              ? `${capitalized(source.change)}, and the rename produces a "${refused}" operation, which this command does not plan: it plans only ${allowed} operations. Make the change with a command that allows "${refused}" operations, such as db update or migration plan.`
-              : `The rename produces a "${refused}" operation, and this command plans only ${allowed} operations. Leave out this statement, or make the change with a command that allows "${refused}" operations, such as migration plan.`,
+              ? `${capitalized(source.change)}, and the rename produces a "${refused}" operation, which this command does not plan: it plans only ${allowed} operations. Make the change with a command that allows "${refused}" operations, such as ${COMMANDS_ALLOWING_EVERY_CHANGE}.`
+              : `The rename produces a "${refused}" operation, and this command plans only ${allowed} operations. Leave out this statement, or make the change with a command that allows "${refused}" operations, such as \`migration plan\`.`,
           location,
           refused,
         ),
@@ -1234,6 +1235,9 @@ function keyedColumnRefused(
                 {
                   table: otherNamespaceId === namespaceId ? name : `${otherNamespaceId}.${name}`,
                   column: source,
+                  onUpdate: (
+                    appliedForeignKey(contract, otherNamespaceId, name, foreignKey) ?? foreignKey
+                  ).onUpdate,
                 },
               ]
             : [];
@@ -1260,13 +1264,76 @@ function keyedColumnRefused(
   const change =
     referencing.length === 0
       ? `change the values in column ${column} yourself`
-      : `make two changes yourself: give column ${column} its new values, and set ${referringColumns} to the new value of the row ${referencing.length === 1 ? 'it refers' : 'each refers'} to`;
+      : newKeyValuesRoute(column, referencing);
   return renameRefused(
     undefined,
     `Cannot drop column "${location.table}"."${location.column}": ${roles.join(', and ')}`,
     `${reusedColumnLead(names, reused.column)} Deleting the values of ${names.removed} would drop the column and add it again empty. ${capitalized(keeps.join(', and '))}, so column ${column} cannot be dropped. To keep the values for ${names.added}, pass ${rename}. To give ${names.added} its own values, pass that rename, then, ${APPLIED_DATABASES}, ${change}.`,
     location,
   );
+}
+
+/**
+ * The foreign key of `contract` that has the source and target of `foreignKey`: the key the database
+ * has once the change is applied, whose update action decides how its rows follow new key values.
+ */
+function appliedForeignKey(
+  contract: Contract<SqlStorage>,
+  namespaceId: string,
+  table: string,
+  foreignKey: ForeignKey,
+): ForeignKey | undefined {
+  const sameColumns = (left: readonly string[], right: readonly string[]) =>
+    left.length === right.length && left.every((column, index) => column === right[index]);
+  return contract.storage.namespaces[namespaceId]?.entries.table?.[table]?.foreignKeys.find(
+    (candidate) =>
+      sameColumns(candidate.source.columns, foreignKey.source.columns) &&
+      candidate.target.namespaceId === foreignKey.target.namespaceId &&
+      candidate.target.tableName === foreignKey.target.tableName &&
+      sameColumns(candidate.target.columns, foreignKey.target.columns),
+  );
+}
+
+/**
+ * How to give a key column new values by hand while foreign keys refer to it. A foreign key that
+ * cascades on update carries the new values to its column. Any other stops the change, or, set to
+ * set null or a default, overwrites the references, so it is dropped first and added again after.
+ */
+function newKeyValuesRoute(
+  column: string,
+  referencing: readonly {
+    readonly table: string;
+    readonly column: string;
+    readonly onUpdate: ReferentialAction | undefined;
+  }[],
+): string {
+  const referring = (each: { readonly table: string; readonly column: string }) =>
+    `column "${each.column}" of table "${each.table}"`;
+  const cascading = referencing.filter(({ onUpdate }) => onUpdate === 'cascade');
+  const blocking = referencing.filter(({ onUpdate }) => onUpdate !== 'cascade');
+  const overwriting = blocking.filter(
+    ({ onUpdate }) => onUpdate === 'setNull' || onUpdate === 'setDefault',
+  );
+  const one = (list: readonly unknown[], singular: string, plural: string) =>
+    list.length === 1 ? singular : plural;
+  const carried =
+    cascading.length === 0
+      ? []
+      : [
+          `the foreign ${one(cascading, 'key', 'keys')} of ${joinedList(cascading.map(referring))} ${one(cascading, 'cascades', 'cascade')} the new values to ${one(cascading, 'that column', 'those columns')}`,
+        ];
+  if (blocking.length === 0) {
+    return [`give column ${column} its new values yourself`, ...carried].join('; ');
+  }
+  const columns = joinedList(blocking.map(({ column: source }) => `column "${source}"`));
+  return [
+    `make these changes yourself, in this order: drop the foreign ${one(blocking, 'key', 'keys')} of ${joinedList(blocking.map(referring))}, give column ${column} its new values, set ${columns} to the new value of the row ${one(blocking, 'it', 'each')} referred to, and add ${one(blocking, 'that foreign key', 'those foreign keys')} again. ${
+      overwriting.length === 0
+        ? `While ${one(blocking, 'that foreign key is', 'those foreign keys are')} in place, ${one(blocking, 'it stops', 'they stop')} either value change`
+        : `Left in place, ${one(blocking, 'that foreign key', 'those foreign keys')} would ${overwriting.length === blocking.length ? '' : 'stop the changes or '}overwrite the references when column ${column} changes`
+    }`,
+    ...carried.map((sentence) => capitalized(sentence)),
+  ].join('. ');
 }
 
 /**

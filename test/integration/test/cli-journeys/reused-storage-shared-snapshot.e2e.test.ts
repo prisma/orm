@@ -47,7 +47,7 @@ const ACCOUNT_ROWS = [
   { id: 2, name: 'bob' },
 ];
 const KEPT =
-  "the previous version of your contract that db update compares your contract with. Your change needs nothing in the database's structure to change, and the comparison raises questions this run did not answer. The next db update against a database whose structure already matches your contract asks them, and its answers count for all such databases, so run it against one that still holds the data the questions are about.";
+  'an earlier version of your contract that describes the same database structure, which db update compares your contract with. The comparison raises questions this run did not answer. The next db update against a database whose structure matches your contract asks them, and its answers count for all such databases, so run it against one that still holds the data the questions are about.';
 const SHARED_SNAPSHOT_NOTE =
   "Your change needs nothing in the database's structure to change, so the databases whose structure already matches your contract share one answer: db update records the first answer and will not ask this question on any of them again. So answer while connected to a database that still holds the data this question is about.";
 
@@ -154,7 +154,7 @@ withTempDir(({ createTempDir }) => {
         const events = JSON.stringify(initialised.events);
         expect(events, 'P1.03: says it kept the snapshot').toContain(KEPT);
         expect(events, 'P1.03: names the snapshot folder').toMatch(
-          /This run kept the contract snapshot in \S*migrations\/snapshots\/[0-9a-f]{64}\/, the previous version of your contract/,
+          /This run kept the contract snapshot in \S*migrations\/snapshots\/[0-9a-f]{64}\/, an earlier version of your contract/,
         );
 
         await expectAsksAboutAccount(journey, first.connectionString, 'P1.04');

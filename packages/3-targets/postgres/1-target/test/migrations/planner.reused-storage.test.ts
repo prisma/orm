@@ -984,7 +984,7 @@ describe('Postgres planner, a new field stored in the column of a field the chan
         const to = contractOf('to', { ...toUsers, ...postsWith(control) });
         expectRefused(
           planResult(from, to),
-          `Cannot drop column "users"."n": row-level security policy "posts_read" of table "posts" uses it, and table "posts" is set to @@control(${control})`,
+          `Cannot drop column "users"."n": row-level security policy "posts_read" on table "posts" uses it, and table "posts" is set to @@control(${control})`,
         );
         expect(await labelsOf(plan(from, to, [nickToAlias]))).toEqual([]);
       },
@@ -996,18 +996,16 @@ describe('Postgres planner, a new field stored in the column of a field the chan
         {
           kind: 'policy',
           name: 'audit_read',
-          table: 'ext.audit',
-          policyOn: { schemaName: 'ext', table: 'audit' },
+          ownerTable: { schemaName: 'ext', table: 'audit' },
         },
-        'row-level security policy "audit_read" of table "ext.audit" uses it, and the contract does not declare table "ext.audit"',
+        'row-level security policy "audit_read" on table "ext.audit" uses it, and the contract does not declare table "ext.audit"',
       ],
       [
         'no table, such as a view, read from the database',
         {
           kind: 'view',
           name: 'reporting.user_names',
-          table: undefined,
-          policyOn: undefined,
+          ownerTable: undefined,
         },
         'view "reporting.user_names" uses it and would stop the drop',
       ],
@@ -1016,8 +1014,7 @@ describe('Postgres planner, a new field stored in the column of a field the chan
         {
           kind: 'table constraint',
           name: 'posts_author_n_fkey',
-          table: 'ext.posts',
-          policyOn: undefined,
+          ownerTable: { schemaName: 'ext', table: 'posts' },
         },
         'constraint "posts_author_n_fkey" on table "ext.posts" uses it and would stop the drop',
       ],
@@ -1048,8 +1045,7 @@ describe('Postgres planner, a new field stored in the column of a field the chan
               column: 'n',
               kind: 'policy',
               name: 'posts_read',
-              table: 'public.posts',
-              policyOn: { schemaName: 'public', table: 'posts' },
+              ownerTable: { schemaName: 'public', table: 'posts' },
             },
           ],
         ),
@@ -1058,10 +1054,10 @@ describe('Postgres planner, a new field stored in the column of a field the chan
       const result = planResult(from, to, [], start);
       expectRefused(
         result,
-        'Cannot drop column "users"."n": row-level security policy "posts_read" of table "posts" uses it, and the database does not show that table to the role db update connects as, so "posts_read" would stop the drop',
+        'Cannot drop column "users"."n": row-level security policy "posts_read" on table "posts" uses it, and the database does not show that table to the role db update connects as, so "posts_read" would stop the drop',
       );
       expect(result.kind === 'failure' ? result.conflicts[0]?.why : undefined).toBe(
-        'Your contract removes field "User.nick" and adds field "User.alias", stored in the same column, "n". Deleting the values of "User.nick" would drop column "n". Row-level security policy "posts_read" of table "posts" uses it, and the database does not show that table to the role db update connects as, so dropping the column would fail. Drop or change "posts_read" first. To keep the values of column "n" for "User.alias", pass `--rename User.nick:User.alias`. To give "User.alias" its own values, pass that rename, then, in each database you run it against, change the values of column "n" yourself.',
+        'Your contract removes field "User.nick" and adds field "User.alias", stored in the same column, "n". Deleting the values of "User.nick" would drop column "n". Row-level security policy "posts_read" on table "posts" uses it, and the database does not show that table to the role db update connects as, so dropping the column would fail. Drop or change "posts_read" first. To keep the values of column "n" for "User.alias", pass `--rename User.nick:User.alias`. To give "User.alias" its own values, pass that rename, then, in each database you run it against, change the values of column "n" yourself.',
       );
     });
 
@@ -1077,8 +1073,7 @@ describe('Postgres planner, a new field stored in the column of a field the chan
               column: 'n',
               kind: 'table constraint',
               name: 'posts_author_n_fkey',
-              table: 'ext.posts',
-              policyOn: undefined,
+              ownerTable: { schemaName: 'ext', table: 'posts' },
             },
           ],
         ),
@@ -1100,7 +1095,7 @@ describe('Postgres planner, a new field stored in the column of a field the chan
       };
       expectRefused(
         planResult(from, to, [], start),
-        'Cannot drop column "users"."n": row-level security policy "posts_read" of table "posts" uses it, and an extension declares table "posts"',
+        'Cannot drop column "users"."n": row-level security policy "posts_read" on table "posts" uses it, and an extension declares table "posts"',
       );
       expect(await labelsOf(plan(from, to, [nickToAlias], start))).toEqual([]);
     });

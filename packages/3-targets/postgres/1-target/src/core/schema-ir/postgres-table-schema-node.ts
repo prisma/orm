@@ -29,10 +29,12 @@ export interface PostgresColumnDependent {
   readonly kind: string;
   /** The object's name as a user types it to drop or change it: its own name for an object that belongs to a table, such as `users_n_trg`, else its schema-qualified name, such as `ext.user_names`. */
   readonly name: string;
-  /** The schema-qualified table an object that belongs to a table is on, such as `public.users`; `undefined` for any other object. */
-  readonly table: string | undefined;
-  /** The DDL schema and table a policy is on; `undefined` for any other object. */
-  readonly policyOn: { readonly schemaName: string; readonly table: string } | undefined;
+  /**
+   * The table the dependent object itself is on, for an object that belongs to a table, such as a
+   * foreign key of `ext.posts` into this column or a policy of it; `undefined` for any other object,
+   * such as a view. Not the table of `column`, which is the table that lists this dependent.
+   */
+  readonly ownerTable: { readonly schemaName: string; readonly table: string } | undefined;
 }
 
 export interface PostgresTableSchemaNodeInput extends SqlTableIRInput {

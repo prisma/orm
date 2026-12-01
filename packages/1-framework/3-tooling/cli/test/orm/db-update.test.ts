@@ -9,7 +9,7 @@ import { contractSnapshotDir } from '@internal/migration-tools/contract-snapshot
 import { notOk, ok } from '@internal/utils/result';
 import { docsUrlFor, structuredError } from '@internal/utils/structured-error';
 import type { EngineEvent, StreamEvent } from '@prisma/cli-engine';
-import { join } from 'pathe';
+import { join, relative } from 'pathe';
 import stripAnsi from 'strip-ansi';
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { runnerFailureFacts } from '../../src/control-api/operations/run-migration';
@@ -1511,12 +1511,21 @@ describe('db update', () => {
           join(contractSnapshotDir(migrationsDir, SIGNATURE_HASH), 'contract.json'),
           'utf-8',
         );
-        expect([
-          stored.includes('"Account"'),
-          JSON.stringify(run.events).includes(
-            'and the comparison raises questions this run did not answer.',
-          ),
-        ]).toEqual([kept, kept]);
+        expect(stored.includes('"Account"')).toBe(kept);
+        const warnings = run.events.filter(
+          (event) => event.kind === 'message' && event.text.startsWith('This run kept'),
+        );
+        expect(warnings).toEqual(
+          kept
+            ? [
+                {
+                  kind: 'message',
+                  severity: 'warn',
+                  text: `This run kept the contract snapshot in ${relative(process.cwd(), contractSnapshotDir(migrationsDir, SIGNATURE_HASH))}/, an earlier version of your contract that describes the same database structure, which db update compares your contract with. The comparison raises questions this run did not answer. The next db update against a database whose structure matches your contract asks them, and its answers count for all such databases, so run it against one that still holds the data the questions are about.`,
+                },
+              ]
+            : [],
+        );
       },
     );
 

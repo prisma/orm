@@ -691,16 +691,20 @@ type NewInItsPlace =
   | { readonly kind: 'enumValue'; readonly value: EnumValueCoordinate };
 
 /**
- * The one new object of the destination stored where a removed subject was: a root model in its
- * table, a field of its model in its column, or an enum value with its stored value. None when no
- * new object, or more than one, is.
+ * The one new object of the destination stored where a removed subject was: a root model in the
+ * table of a removed root model, or of a removed variant whose base has no new variant, a field of
+ * its model in its column, or an enum value with its stored value. None when no new object, or more
+ * than one, is.
  */
 function newInItsPlace(
   subject: MigrationSubject,
   contracts: StatementContracts & { readonly destination: ContractWithDomain },
 ): NewInItsPlace | undefined {
   if (subject.kind === 'model') {
-    if (domainModel(contracts.origin, subject.namespaceId, subject.model)?.base !== undefined) {
+    if (
+      domainModel(contracts.origin, subject.namespaceId, subject.model)?.base !== undefined &&
+      !variantWithNoVariantToRenameTo(subject, contracts)
+    ) {
       return undefined;
     }
     const [only, ...rest] = newRootModelsStoredAs(subject, contracts, modelsRenamedTo(contracts));
@@ -841,7 +845,7 @@ function newFieldDeleting(added: FieldCoordinate, contracts: DataLossContracts):
   if (backfilled) {
     return `Deleting deletes them, and "${text}" gets the values you write for its backfill in migration.ts.`;
   }
-  return `Deleting deletes them. "${text}" is required, so each row takes its default, if the field has one every row can hold. If not, and "${model}" has rows, the migration stops before changing anything.`;
+  return `Deleting deletes them. "${text}" is required, so each row takes its default, if the field has one that every row can hold. If not, and "${model}" has rows, the migration stops before changing anything.`;
 }
 
 /** A temporary value as the target writes it, in words: an empty string or list for `''` and `'{}'`, else the value itself. */
@@ -904,17 +908,19 @@ function reusedPlace(
   subject: MigrationSubject,
   contracts: DataLossContracts,
 ): ReusedPlace | undefined {
-  const variant = reusedVariantPlace(subject, contracts);
-  if (variant !== undefined) return variant;
   const added = newInItsPlace(subject, contracts);
   if (added === undefined || !isContractSubject(subject)) return undefined;
   const addedName = newInItsPlaceText(added, contracts.destination);
   if (added.kind === 'model' && subject.kind === 'model') {
     const removed = modelStatementText(contracts.origin, subject);
+    const base = domainModel(contracts.origin, subject.namespaceId, subject.model)?.base;
     return {
       added: addedName,
-      lead: modelReusedLead(removed, addedName),
-      renamingKeeps: `Renaming keeps them as rows of "${addedName}".`,
+      lead: `Your contract removes model "${removed}" and adds model "${addedName}", stored in the same place as "${removed}", so the rows of "${removed}" are still there.`,
+      renamingKeeps:
+        base === undefined
+          ? `Renaming keeps them as rows of "${addedName}".`
+          : `"${removed}" is a variant of "${modelStatementText(contracts.origin, { namespaceId: asNamespaceId(base.namespace), model: base.model })}" and "${addedName}" is not, so a rename cannot keep them as rows of "${addedName}".`,
       deleting: `Deleting deletes them, so "${addedName}" starts empty.`,
     };
   }
@@ -936,39 +942,6 @@ function reusedPlace(
     lead: `Your contract removes enum value "${enumValueStatementText(contracts.origin, subject)}" and adds enum value "${addedName}" with the same stored value, ${stored.value}.`,
     renamingKeeps: `Renaming makes the rows that hold ${stored.value} read as "${addedName}".`,
     deleting: enumValueDeleting(stored),
-  };
-}
-
-function modelReusedLead(removed: string, added: string): string {
-  return `Your contract removes model "${removed}" and adds model "${added}", stored in the same place as "${removed}", so the rows of "${removed}" are still there.`;
-}
-
-/**
- * A removed variant whose base has no new variant, when one new root model is stored where it was:
- * no rename keeps its rows, since a rename leaves them in the base's table, where a model that is
- * not a variant has none.
- */
-function reusedVariantPlace(
-  subject: MigrationSubject,
-  contracts: DataLossContracts,
-): ReusedPlace | undefined {
-  if (subject.kind !== 'model' || !variantWithNoVariantToRenameTo(subject, contracts)) {
-    return undefined;
-  }
-  const base = domainModel(contracts.origin, subject.namespaceId, subject.model)?.base;
-  const [only, ...rest] = newRootModelsStoredAs(subject, contracts, modelsRenamedTo(contracts));
-  if (base === undefined || only === undefined || rest.length > 0) return undefined;
-  const removed = modelStatementText(contracts.origin, subject);
-  const added = modelStatementText(contracts.destination, only);
-  const baseName = modelStatementText(contracts.origin, {
-    namespaceId: asNamespaceId(base.namespace),
-    model: base.model,
-  });
-  return {
-    added,
-    lead: modelReusedLead(removed, added),
-    renamingKeeps: `"${removed}" is a variant of "${baseName}" and "${added}" is not, so a rename cannot keep them as rows of "${added}".`,
-    deleting: `Deleting deletes them, so "${added}" starts empty.`,
   };
 }
 

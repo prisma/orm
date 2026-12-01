@@ -232,7 +232,7 @@ describe('SQLite reused column that a view or trigger names', {
       [
         'create trigger "users_audit" after insert on users begin insert into logs values (new.email); end',
       ],
-      'trigger "users_audit" of table "users" would be dropped with it, and your contract does not create it again',
+      'trigger "users_audit" on table "users" would be dropped with it, and your contract does not create it again',
     ],
   ])(
     'refuses to drop the column when %s, and plans the rename it offers',

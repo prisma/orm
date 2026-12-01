@@ -12,7 +12,7 @@ import { ok } from '@internal/utils/result';
 import { join } from 'pathe';
 import stripAnsi from 'strip-ansi';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { ControlClient } from '../../src/control-api/types';
+import type { ControlClient, DbUpdateOptions } from '../../src/control-api/types';
 import { BIN_GROUPS, createBinCommands } from '../../src/orm/cli';
 import {
   askingToDelete,
@@ -668,6 +668,91 @@ describe('db update --to bundle resolution', () => {
       ).not.toHaveProperty('meta');
     },
   );
+
+  it('says that several answers at an unchanged storage were not recorded, and what each --delete of the command that records them also deletes', async () => {
+    const { cwd } = await setupFixture();
+    await writeContractSnapshot(join(cwd, 'migrations'), HASH_A, {
+      contractJson: {
+        storage: { storageHash: HASH_A },
+        formatVersion: 1,
+        target: 'postgres',
+        targetFamily: 'sql',
+        meta: { contract: 'earlier' },
+      },
+      contractDts: 'export type Contract = unknown;\n',
+    });
+    const result = ok({
+      ...updatedAt(HASH_A).value,
+      originStorageHash: HASH_A,
+      appliedStatements: [
+        {
+          verb: 'delete',
+          statement: { kind: 'delete', subject: { kind: 'model', model: 'Account' } },
+          operationIndexes: [0],
+          description: 'delete model "Account"',
+        },
+        {
+          verb: 'delete',
+          statement: { kind: 'delete', subject: { kind: 'field', model: 'User', field: 'nick' } },
+          operationIndexes: [1],
+          description: 'delete field "User.nick"',
+        },
+      ],
+      deletedSubjects: [
+        { subject: { kind: 'model', model: 'Account' }, text: 'Account', added: 'Person' },
+        {
+          subject: { kind: 'field', model: 'User', field: 'nick' },
+          text: 'User.nick',
+          added: 'User.alias',
+          addedOptional: true,
+        },
+      ],
+    });
+    mocks.dbUpdate.mockImplementation(async (options: DbUpdateOptions) => {
+      if (options.mode === 'apply') {
+        await options.answerQuestions(
+          ['Account', 'User.nick'].map((subject) => ({
+            question: `Deleting deletes the data of "${subject}".`,
+            subject,
+            verbs: ['delete'],
+            forms: {},
+            validate: (_verb: string, text: string) =>
+              text === subject ? undefined : `Write ${subject}.`,
+          })),
+        );
+      }
+      return result;
+    });
+    const snapshotsDir = join(cwd, 'migrations', 'snapshots');
+    await chmod(snapshotsDir, 0o555);
+
+    const run = await harness(cwd)
+      .run(
+        [
+          'db',
+          'update',
+          '--no-advance-ref',
+          '--delete',
+          'Account',
+          '--delete',
+          'User.nick',
+          '--json',
+        ],
+        { cwd },
+      )
+      .finally(() => chmod(snapshotsDir, 0o755));
+
+    expect(run.exitCode).toBe(0);
+    const [diagnostic] = (
+      run.json.at(-1) as unknown as { envelope: { diagnostics: { code: string; why: string }[] } }
+    ).envelope.diagnostics;
+    expect(diagnostic?.code).toBe('MIGRATION.CONTRACT_SNAPSHOT_NOT_WRITTEN');
+    const why = diagnostic?.why ?? '';
+    expect(why).toMatch(/^Could not write it: EACCES/);
+    expect(why.slice(why.indexOf("This run's"))).toBe(
+      'This run\'s answers (delete the rows of model "Account" and delete the values of field "User.nick") are therefore not recorded, and the next db update against one of the databases whose structure already matches your contract asks again. The command below gives the same answers. Its --delete Account also deletes rows of "Person" the app has written since this run. Its --delete User.nick also deletes values of "User.alias" the app has written since this run. So run it before the app writes more.',
+    );
+  });
 
   it('gives the ref warning the command that records the answer when neither the snapshot nor the ref can be written', async () => {
     const { cwd } = await setupFixture();

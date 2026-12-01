@@ -426,7 +426,7 @@ ${kind}model User {
 };
 
 const DEFAULT_OR_STOP =
-  'Deleting deletes them. "User.alias" is required, so each row takes its default, if the field has one every row can hold. If not, and "User" has rows, the migration stops before changing anything.';
+  'Deleting deletes them. "User.alias" is required, so each row takes its default, if the field has one that every row can hold. If not, and "User" has rows, the migration stops before changing anything.';
 
 /**
  * Required field `User.nick` removed and required `User.alias` added in its column, on a table
@@ -848,7 +848,7 @@ export async function reusedKeyColumnJourney(journey: StoredNameJourney): Promis
     'MIGRATION.PLANNING_FAILED',
     'Cannot drop column "users"."id": it is the primary key of table "users", and column "author_id" of table "posts" refers to it',
     [
-      'Your contract removes field "User.id" and adds field "User.userId", stored in the same column, "id". Deleting the values of "User.id" would drop the column and add it again empty. "id" is the primary key of table "users", and column "author_id" of table "posts" refers to it, so column "id" cannot be dropped. To keep the values for "User.userId", pass `--rename User.id:User.userId`. To give "User.userId" its own values, pass that rename, then, in each database you run it against, make two changes yourself: give column "id" its new values, and set column "author_id" of table "posts" to the new value of the row it refers to.',
+      'Your contract removes field "User.id" and adds field "User.userId", stored in the same column, "id". Deleting the values of "User.id" would drop the column and add it again empty. "id" is the primary key of table "users", and column "author_id" of table "posts" refers to it, so column "id" cannot be dropped. To keep the values for "User.userId", pass `--rename User.id:User.userId`. To give "User.userId" its own values, pass that rename, then, in each database you run it against, make these changes yourself, in this order: drop the foreign key of column "author_id" of table "posts", give column "id" its new values, set column "author_id" to the new value of the row it referred to, and add that foreign key again. While that foreign key is in place, it stops either value change.',
     ],
   ]);
   expect(await applySameStorage(journey, ['--rename', 'User.id:User.userId'], 'K1.04')).toEqual([]);

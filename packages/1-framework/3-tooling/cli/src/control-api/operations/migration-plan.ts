@@ -1437,8 +1437,9 @@ function lowerFirst(text: string): string {
 /**
  * The refusal of a plan between two contracts of the same storage that changes data with no
  * question the command can ask, or that has operations left once the questions are answered. No
- * known contract reaches it: it is a defensive check, so that such a plan is refused with a route
- * rather than written as a migration `db migrate` refuses. The route is `sameStorageDelete`'s: the
+ * known contract reaches it: even renaming a key of a value object changes the storage hash, since
+ * a value object is a storage entity. It is a defensive check, so that such a plan is refused with
+ * a route rather than written as a migration `db migrate` refuses. The route is `sameStorageDelete`'s: the
  * change by hand in each database, then `db update` once to record it.
  */
 function sameStorageRefusal(

@@ -1,5 +1,12 @@
+import { asNamespaceId } from '@internal/contract/types';
+import {
+  type MigrationSubjectJson,
+  migrationSubjectKey,
+} from '@internal/framework-components/control';
+import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import { ifDefined } from '@internal/utils/defined';
-import { isInvariantError } from '@internal/utils/invariant-error';
+import { InvariantError, isInvariantError } from '@internal/utils/invariant-error';
+import type { FutureCase } from '@internal/utils/types';
 import type { Diagnostic } from '@prisma/cli-engine/protocol';
 import {
   contractSnapshotFile,
@@ -10,7 +17,6 @@ import {
 import type { AppliedStatementReport } from '../../control-api/statements/report-applied-statements';
 import type { DeletedSubject } from '../../control-api/types';
 import { andList } from '../../utils/and-list';
-import { CONTRACT_SNAPSHOT_IS } from '../../utils/cli-errors';
 import { runCommandAction } from '../../utils/next-actions';
 import { deletedDataText, deletesWrittenSince } from './deleted-data';
 
@@ -65,7 +71,7 @@ function notWritten(
   const deletes = deletesWrittenSince(answer?.deleted ?? []);
   const why =
     answer === undefined
-      ? `Could not write it: ${reason}. The next db update needs this snapshot, ${CONTRACT_SNAPSHOT_IS}, for example to know what a --rename renames.`
+      ? `Could not write it: ${reason}. The next db update needs the contract snapshot of this run's contract, for example to know what a --rename renames.`
       : `Could not write it: ${reason}. This run's ${answer.applied.length === 1 ? 'answer' : 'answers'} (${andList(answer.applied.map((applied) => answerText(applied, answer.deleted)))}) ${answer.applied.length === 1 ? 'is' : 'are'} therefore not recorded, and the next db update against one of ${MATCHING_DATABASES} asks again. The command below gives the same ${answer.applied.length === 1 ? 'answer' : 'answers'}.${deletes === undefined ? '' : ` ${deletes}`}`;
   return {
     kind: 'not-written',
@@ -97,7 +103,28 @@ function notWritten(
 /** An applied statement as the warning quotes it: a `--delete` names what it deleted, as every message about that answer does. */
 function answerText(applied: AppliedStatementReport, deleted: readonly DeletedSubject[]): string {
   if (applied.verb !== 'delete' || !('subject' in applied.statement)) return applied.description;
-  const key = JSON.stringify(applied.statement.subject);
-  const match = deleted.find(({ subject }) => JSON.stringify(subject) === key);
+  const key = subjectKey(applied.statement.subject);
+  const match = deleted.find(({ subject }) => subjectKey(subject) === key);
   return match === undefined ? applied.description : `delete ${deletedDataText(match)}`;
+}
+
+/** The key `migrationSubjectKey` gives the subject a JSON subject writes, whose unbound namespace is left out. */
+function subjectKey(subject: MigrationSubjectJson): string {
+  const unbound = asNamespaceId(UNBOUND_NAMESPACE_ID);
+  switch (subject.kind) {
+    case 'model':
+      return migrationSubjectKey({ ...subject, namespaceId: subject.namespaceId ?? unbound });
+    case 'field':
+      return migrationSubjectKey({ ...subject, namespaceId: subject.namespaceId ?? unbound });
+    case 'enumValue':
+      return migrationSubjectKey({ ...subject, namespaceId: subject.namespaceId ?? unbound });
+    case 'valueObjectField':
+      return migrationSubjectKey({ ...subject, namespaceId: subject.namespaceId ?? unbound });
+    case 'storage':
+      return migrationSubjectKey(subject);
+    default: {
+      const later: FutureCase = subject.kind;
+      throw new InvariantError(`db update applied a statement of the subject kind "${later}".`);
+    }
+  }
 }

@@ -1009,15 +1009,16 @@ export class PostgresMigrationPlanner implements MigrationPlanner<'sql', 'postgr
             object: `row-level security policy "${name}"`,
             name,
             effect: 'blocking',
-            reason: `of table "${on.schemaName === ddlSchemaOf(namespaceId) ? on.table : `${on.schemaName}.${on.table}`}" uses it, and the database does not show that table to the role db update connects as`,
+            reason: `on table "${on.schemaName === ddlSchemaOf(namespaceId) ? on.table : `${on.schemaName}.${on.table}`}" uses it, and the database does not show that table to the role db update connects as`,
           });
           const unshown = first.unshown.map((dependent) => {
-            if (dependent.policyOn === undefined) {
+            const { ownerTable } = dependent;
+            if (ownerTable === undefined || dependent.kind !== 'policy') {
               return {
                 object:
-                  dependent.table === undefined
+                  ownerTable === undefined
                     ? `${dependent.kind} "${dependent.name}"`
-                    : `${dependent.kind.replace(/^table /, '')} "${dependent.name}" on table "${dependent.table}"`,
+                    : `${dependent.kind.replace(/^table /, '')} "${dependent.name}" on table "${ownerTable.schemaName}.${ownerTable.table}"`,
                 name: dependent.name,
                 effect: 'blocking' as const,
               };
@@ -1025,12 +1026,12 @@ export class PostgresMigrationPlanner implements MigrationPlanner<'sql', 'postgr
             const declared =
               tableAt(
                 options.contract.storage,
-                namespaceIdOfDdlSchema(options.contract, dependent.policyOn.schemaName),
-                dependent.policyOn.table,
+                namespaceIdOfDdlSchema(options.contract, ownerTable.schemaName),
+                ownerTable.table,
               ) !== undefined;
             return declared
-              ? hiddenPolicy(dependent.name, dependent.policyOn)
-              : policy(dependent.name, dependent.policyOn);
+              ? hiddenPolicy(dependent.name, ownerTable)
+              : policy(dependent.name, ownerTable);
           });
           return {
             objects: [

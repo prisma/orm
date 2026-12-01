@@ -1479,8 +1479,7 @@
 ./target/types: interface PostgresColumnDependent, readonly required property column: string
 ./target/types: interface PostgresColumnDependent, readonly required property kind: string
 ./target/types: interface PostgresColumnDependent, readonly required property name: string
-./target/types: interface PostgresColumnDependent, readonly required property policyOn: undefined | { readonly schemaName: string; readonly table: string; }
-./target/types: interface PostgresColumnDependent, readonly required property table: string | undefined
+./target/types: interface PostgresColumnDependent, readonly required property ownerTable: undefined | { readonly schemaName: string; readonly table: string; }
 ./target/types: interface PostgresDatabaseSchemaNodeInput
 ./target/types: interface PostgresDatabaseSchemaNodeInput, readonly required property existingSchemas: readonly string[]
 ./target/types: interface PostgresDatabaseSchemaNodeInput, readonly required property extensions: readonly PostgresExtensionSchemaNode[] | undefined

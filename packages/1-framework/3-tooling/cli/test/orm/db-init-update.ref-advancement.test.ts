@@ -410,7 +410,7 @@ describe.each([
             ),
           ),
           why: expect.stringMatching(
-            /EACCES.*\. The next db update needs this snapshot, the previous version of your contract that db update compares your contract with, for example to know what a --rename renames\.$/,
+            /EACCES.*\. The next db update needs the contract snapshot of this run's contract, for example to know what a --rename renames\.$/,
           ),
           nextActions: [
             {

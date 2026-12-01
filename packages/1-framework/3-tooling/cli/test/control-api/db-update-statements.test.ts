@@ -18,7 +18,7 @@ import {
 } from './db-update-statement-fixtures';
 
 const REF_COST =
-  'loses the snapshot: a ref, or migration plan --from, that names the contract in it would then find nothing.';
+  'loses the snapshot: a ref, or migration plan --from, that names the contract in it would then find nothing, and db update could not tell when your contract removes a model, field or enum value and adds a new one in the same place.';
 
 const DELETING_COSTS = new RegExp(
   `^Deleting the folder \\S+, by that fix or by hand, ${escaped(REF_COST)}$`,
@@ -137,10 +137,10 @@ describe('executeDbUpdate with statements', () => {
         });
         expect(result.ok ? undefined : result.failure).toMatchObject({
           code: 'MIGRATION.CONTRACT_SNAPSHOT_UNREADABLE',
-          message: 'Cannot update the database: its contract snapshot cannot be read',
+          message: `Cannot update the database: the contract snapshot in ${relative(process.cwd(), contractSnapshotDir(migrationsDir, ORIGIN_HASH))}/ cannot be read`,
           why: expect.stringMatching(
             new RegExp(
-              `^The contract snapshot \\S+, the previous version of your contract that db update compares your contract with, cannot be read: .*${escaped(reason)}.*\\. ${escaped(WITHOUT_SNAPSHOT)}$`,
+              `^The contract snapshot \\S+, an earlier version of your contract that db update compares your contract with, cannot be read: .*${escaped(reason)}.*\\. ${escaped(WITHOUT_SNAPSHOT)}$`,
             ),
           ),
           fix: expect.stringMatching(
@@ -191,7 +191,7 @@ describe('executeDbUpdate with statements', () => {
       code: 'MIGRATION.CONTRACT_SNAPSHOT_UNREADABLE',
       why: expect.stringContaining('its content recomputes to'),
       fix: expect.stringMatching(
-        /^If the project was upgraded from an earlier release of Prisma 8, follow the app upgrade instructions .* Deleting the folder \S+, by that fix or by hand, loses the snapshot: a ref, or migration plan --from, that names the contract in it would then find nothing\.$/,
+        /^If the project was upgraded from an earlier release of Prisma 8, follow the app upgrade instructions .* Deleting the folder \S+, by that fix or by hand, loses the snapshot: a ref, or migration plan --from, that names the contract in it would then find nothing, and db update could not tell when your contract removes a model, field or enum value and adds a new one in the same place\.$/,
       ),
     });
     expect(failure?.nextActions?.[0]).toMatchObject({

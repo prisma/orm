@@ -1011,15 +1011,15 @@ export interface UnreadableSnapshot {
 }
 
 /** What the contract snapshot is, said wherever a message names one. */
-export const CONTRACT_SNAPSHOT_IS =
-  'the previous version of your contract that db update compares your contract with';
+const CONTRACT_SNAPSHOT_IS =
+  'an earlier version of your contract that db update compares your contract with';
 
 /** What `db update` cannot do without the contract snapshot it compares your contract with. */
 export const WITHOUT_SNAPSHOT =
   'Without a readable snapshot, db update cannot tell when your contract removes a model, field or enum value and adds a new one in the same place. It would not ask what to do with the data already there, and the app would read that data as belonging to the new one.';
 
 const LOSES_SNAPSHOT =
-  'loses the snapshot: a ref, or migration plan --from, that names the contract in it would then find nothing.';
+  'loses the snapshot: a ref, or migration plan --from, that names the contract in it would then find nothing, and db update could not tell when your contract removes a model, field or enum value and adds a new one in the same place.';
 
 function deletingTheFolder(snapshot: UnreadableSnapshot): string {
   return `Deleting the folder ${snapshot.directory}, by that fix or by hand, ${LOSES_SNAPSHOT}`;
@@ -1039,7 +1039,7 @@ export function unreadableSnapshotAdvice(snapshot: UnreadableSnapshot): string {
   if (snapshot.remedy !== undefined) {
     return `${snapshot.remedy.fix} ${deletingTheFolder(snapshot)}`;
   }
-  return `Restore it from version control, then run the command again. ${ifNoGoodCopy(snapshot)}`;
+  return `Restore it from version control, then run db update so it compares your contract with the restored snapshot. ${ifNoGoodCopy(snapshot)}`;
 }
 
 /**
@@ -1050,7 +1050,7 @@ export function unreadableSnapshotAdvice(snapshot: UnreadableSnapshot): string {
 export function errorContractSnapshotUnreadable(snapshot: UnreadableSnapshot): ActionableCliError {
   return new ActionableCliError(
     'MIGRATION.CONTRACT_SNAPSHOT_UNREADABLE',
-    'Cannot update the database: its contract snapshot cannot be read',
+    `Cannot update the database: the contract snapshot in ${snapshot.directory}/ cannot be read`,
     {
       why: `The contract snapshot ${snapshot.path}, ${CONTRACT_SNAPSHOT_IS}, cannot be read: ${snapshot.reason}. ${WITHOUT_SNAPSHOT}`,
       fix: unreadableSnapshotAdvice(snapshot),

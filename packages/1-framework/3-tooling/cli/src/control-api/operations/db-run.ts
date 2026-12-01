@@ -84,6 +84,7 @@ import {
   resolveStatements,
   type StatementOrigin,
 } from '../statements/resolve-statements';
+import { statementFlag } from '../statements/statement-flag';
 import { isPlannedStatement, type StatementText } from '../statements/statement-text';
 import { reportTemporaryValues, type TemporaryValueReport } from '../statements/temporary-values';
 import type {
@@ -683,7 +684,16 @@ export async function executeRun<TFamilyId extends string, TTargetId extends str
         ? dbInitRunnerFailureError(applied.failure, facts, options.invocation)
         : dbUpdateRunnerFailureError(applied.failure, facts, {
             migrationPlan,
-            invocation: options.invocation,
+            invocation: {
+              ...options.invocation,
+              statementArgs: [
+                ...new Set(
+                  [...plannedTexts, ...consented].map(({ verb, text }) =>
+                    statementFlag({ verb, text }),
+                  ),
+                ),
+              ],
+            },
           }),
     );
   }

@@ -216,7 +216,7 @@ describe('recordStorageContract when the stored contract exists but cannot be re
       expect(warning).toContain(advice);
       const folder = relative(process.cwd(), directory());
       const refCost =
-        'loses the snapshot: a ref, or migration plan --from, that names the contract in it would then find nothing.';
+        'loses the snapshot: a ref, or migration plan --from, that names the contract in it would then find nothing, and db update could not tell when your contract removes a model, field or enum value and adds a new one in the same place.';
       const cost = remedied
         ? `Deleting the folder ${folder}, by that fix or by hand, ${refCost}`
         : `If no good copy exists, delete the folder ${folder}. That ${refCost}`;
@@ -246,7 +246,7 @@ describe('recordStorageContract when the stored contract asks', () => {
       "Your change needs nothing in the database's structure to change, so the databases whose structure already matches your contract share one answer: db update records the first answer and will not ask this question on any of them again. So answer while connected to a database that still holds the data this question is about.",
     );
     expect(recorded.ok && recorded.value.kind === 'kept' ? recorded.value.warning : '').toBe(
-      `This run kept the contract snapshot in ${relative(process.cwd(), contractSnapshotDir(migrationsDir, HASH))}/, the previous version of your contract that db update compares your contract with. Your change needs nothing in the database's structure to change, and the comparison raises questions this run did not answer. The next db update against a database whose structure already matches your contract asks them, and its answers count for all such databases, so run it against one that still holds the data the questions are about.`,
+      `This run kept the contract snapshot in ${relative(process.cwd(), contractSnapshotDir(migrationsDir, HASH))}/, an earlier version of your contract that describes the same database structure, which db update compares your contract with. The comparison raises questions this run did not answer. The next db update against a database whose structure matches your contract asks them, and its answers count for all such databases, so run it against one that still holds the data the questions are about.`,
     );
   });
 });

@@ -773,7 +773,7 @@ describe('db init', () => {
       expect(run.events).toContainEqual({
         kind: 'message',
         severity: 'warn',
-        text: `This run kept the contract snapshot in ${contractSnapshotFolder(migrationsDir, SIGNATURE_HASH)}, the previous version of your contract that db update compares your contract with. Your change needs nothing in the database's structure to change, and the comparison raises questions this run did not answer. The next db update against a database whose structure already matches your contract asks them, and its answers count for all such databases, so run it against one that still holds the data the questions are about.`,
+        text: `This run kept the contract snapshot in ${contractSnapshotFolder(migrationsDir, SIGNATURE_HASH)}, an earlier version of your contract that describes the same database structure, which db update compares your contract with. The comparison raises questions this run did not answer. The next db update against a database whose structure matches your contract asks them, and its answers count for all such databases, so run it against one that still holds the data the questions are about.`,
       });
     });
 
@@ -803,7 +803,7 @@ describe('db init', () => {
       expect(run.events).toContainEqual({
         kind: 'message',
         severity: 'warn',
-        text: `This run kept the contract snapshot in ${contractSnapshotFolder(migrationsDir, SIGNATURE_HASH)}, the previous version of your contract that db update compares your contract with. Your change needs nothing in the database's structure to change, and this run could not tell whether the comparison raises questions: the planner fell over. If it does, the next db update against a database whose structure already matches your contract asks them, and its answers count for all such databases, so run it against one that still holds the data the questions are about.`,
+        text: `This run kept the contract snapshot in ${contractSnapshotFolder(migrationsDir, SIGNATURE_HASH)}, an earlier version of your contract that describes the same database structure, which db update compares your contract with. This run could not tell whether the comparison raises questions: the planner fell over. If it does, the next db update against a database whose structure matches your contract asks them, and its answers count for all such databases, so run it against one that still holds the data the questions are about.`,
       });
     });
 

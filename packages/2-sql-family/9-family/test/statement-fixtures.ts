@@ -46,6 +46,7 @@ export interface ModelSpec {
     readonly namespace?: string;
     readonly table: string;
     readonly references: readonly string[];
+    readonly onUpdate?: 'noAction' | 'restrict' | 'cascade' | 'setNull' | 'setDefault';
   }[];
 }
 
@@ -142,6 +143,9 @@ export function contractOf(models: Record<string, ModelSpec>): Contract<SqlStora
                             tableName: foreignKey.table,
                             columns: foreignKey.references,
                           },
+                          ...(foreignKey.onUpdate === undefined
+                            ? {}
+                            : { onUpdate: foreignKey.onUpdate }),
                         })),
                       ),
                       ...(primaryKey === undefined ? {} : { primaryKey: { columns: primaryKey } }),

@@ -106,7 +106,7 @@ export async function reusedKeyColumnRouteJourney(journey: StoredNameJourney): P
     (error.nextActions ?? []).map(({ label }) => label).join('\n'),
     'K2.03: the route',
   ).toContain(
-    'To give "User.userId" its own values, pass that rename, then, in each database you run it against, make two changes yourself: give column "id" its new values, and set column "author_id" of table "posts" to the new value of the row it refers to.',
+    'To give "User.userId" its own values, pass that rename, then, in each database you run it against, make these changes yourself, in this order: drop the foreign key of column "author_id" of table "posts", give column "id" its new values, set column "author_id" to the new value of the row it referred to, and add that foreign key again. While that foreign key is in place, it stops either value change.',
   );
   if (journey.command === 'db update') {
     await planAndApply(journey, ['--rename', 'User.id:User.userId'], 'K2.04');
@@ -118,16 +118,25 @@ export async function reusedKeyColumnRouteJourney(journey: StoredNameJourney): P
       'K2.04: the same storage, so no migration',
     ).toBe(true);
   }
+  const [foreignKey] = await rows(
+    journey,
+    `SELECT conname AS name, pg_get_constraintdef(oid) AS definition FROM pg_constraint WHERE conrelid = '"posts"'::regclass AND contype = 'f'`,
+  );
+  const { name, definition } = foreignKey as { name: string; definition: string };
+  await expect(
+    execute(journey, `UPDATE "users" SET id = 2 WHERE id = 1`),
+    'K2.05: the foreign key stops the first value change on its own',
+  ).rejects.toThrow();
   await execute(
     journey,
-    `INSERT INTO "users" (id, name) VALUES (2, 'ada'); UPDATE "posts" SET author_id = 2 WHERE author_id = 1; DELETE FROM "users" WHERE id = 1`,
+    `ALTER TABLE "posts" DROP CONSTRAINT "${name}"; UPDATE "users" SET id = 2 WHERE id = 1; UPDATE "posts" SET author_id = 2 WHERE author_id = 1; ALTER TABLE "posts" ADD CONSTRAINT "${name}" ${definition}`,
   );
   expect(
     [
       await rows(journey, 'SELECT id, name FROM "users" ORDER BY id'),
       await rows(journey, 'SELECT id, author_id FROM "posts" ORDER BY id'),
     ],
-    'K2.05: the new values, and the references to them',
+    'K2.06: the new values, and the references to them',
   ).toEqual([[{ id: 2, name: 'ada' }], [{ id: 10, author_id: 2 }]]);
-  await expectSettled(journey, 'K2.06');
+  await expectSettled(journey, 'K2.07');
 }

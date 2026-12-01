@@ -3,6 +3,7 @@ import type { MigrationSubject } from '@internal/framework-components/control';
 import { describe, expect, it } from 'vitest';
 import { SHARED_SNAPSHOT_ANSWER } from '../../../src/control-api/operations/storage-contract';
 import {
+  addedText,
   consentDescription,
   dataLossQuestion,
   enumValueByHand,
@@ -402,7 +403,7 @@ describe('dataLossQuestion for storage a new object takes', () => {
 
     it('says a required field with no temporary value takes its default where every row can hold it, or stops the migration if the model has rows', () => {
       expect(asked(alias(false)).question).toBe(
-        `${lead} Deleting deletes them. "User.alias" is required, so each row takes its default, if the field has one every row can hold. If not, and "User" has rows, the migration stops before changing anything.`,
+        `${lead} Deleting deletes them. "User.alias" is required, so each row takes its default, if the field has one that every row can hold. If not, and "User" has rows, the migration stops before changing anything.`,
       );
     });
 
@@ -558,23 +559,23 @@ describe('dataLossQuestion for storage a new object takes', () => {
     });
   });
 
-  it('offers no rename for a removed variant whose base has no new variant', () => {
-    const question = dataLossQuestion(
-      loss({ kind: 'model', namespaceId: app, model: 'Bug' }),
-      contractsOf(
-        contractOf({
-          app: {
-            models: {
-              Task: { fields: ['type'], discriminator: 'type', variants: { bug: 'Bug' } },
-              Bug: { base: 'Task', storage: { table: 'bug' } },
-            },
+  it('offers no rename for a removed variant whose base has no new variant, and names the new model in its place as a delete does', () => {
+    const bug = { kind: 'model', namespaceId: app, model: 'Bug' } as const;
+    const contracts = contractsOf(
+      contractOf({
+        app: {
+          models: {
+            Task: { fields: ['type'], discriminator: 'type', variants: { bug: 'Bug' } },
+            Bug: { base: 'Task', storage: { table: 'bug' } },
           },
-        }),
-        contractOf({
-          app: { models: { Task: { fields: ['type'] }, Defect: { storage: { table: 'bug' } } } },
-        }),
-      ),
+        },
+      }),
+      contractOf({
+        app: { models: { Task: { fields: ['type'] }, Defect: { storage: { table: 'bug' } } } },
+      }),
     );
+    const question = dataLossQuestion(loss(bug), contracts);
+    expect(addedText(bug, contracts)).toBe('Defect');
     expect([question.verbs, question.question]).toEqual([
       ['delete'],
       'Your contract removes model "Bug" and adds model "Defect", stored in the same place as "Bug", so the rows of "Bug" are still there. "Bug" is a variant of "Task" and "Defect" is not, so a rename cannot keep them as rows of "Defect". Deleting deletes them, so "Defect" starts empty.',

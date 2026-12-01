@@ -201,7 +201,7 @@ describe('planStatements, a new field stored in a key column of a field the chan
       ),
     ).toMatchObject({
       summary: 'Cannot drop column "users"."id": column "author_id" of table "posts" refers to it',
-      why: `Your contract removes field "User.id" and adds field "User.userId", stored in the same column, "id". Deleting the values of "User.id" would drop the column and add it again empty. Column "author_id" of table "posts" refers to column "id", so column "id" cannot be dropped. To keep the values for "User.userId", pass \`--rename User.id:User.userId\`. ${route('make two changes yourself: give column "id" its new values, and set column "author_id" of table "posts" to the new value of the row it refers to')}`,
+      why: `Your contract removes field "User.id" and adds field "User.userId", stored in the same column, "id". Deleting the values of "User.id" would drop the column and add it again empty. Column "author_id" of table "posts" refers to column "id", so column "id" cannot be dropped. To keep the values for "User.userId", pass \`--rename User.id:User.userId\`. ${route('make these changes yourself, in this order: drop the foreign key of column "author_id" of table "posts", give column "id" its new values, set column "author_id" to the new value of the row it referred to, and add that foreign key again. While that foreign key is in place, it stops either value change')}`,
     });
   });
 
@@ -234,9 +234,50 @@ describe('planStatements, a new field stored in a key column of a field the chan
     ).toMatchObject({
       summary:
         'Cannot drop column "users"."id": it is the primary key of table "users", and column "author_id" of table "posts" refers to it',
-      why: `Your contract removes field "User.id" and adds field "User.userId", stored in the same column, "id". Deleting the values of "User.id" would drop the column and add it again empty. "id" is the primary key of table "users", and column "author_id" of table "posts" refers to it, so column "id" cannot be dropped. To keep the values for "User.userId", pass \`--rename User.id:User.userId\`. ${route('make two changes yourself: give column "id" its new values, and set column "author_id" of table "posts" to the new value of the row it refers to')}`,
+      why: `Your contract removes field "User.id" and adds field "User.userId", stored in the same column, "id". Deleting the values of "User.id" would drop the column and add it again empty. "id" is the primary key of table "users", and column "author_id" of table "posts" refers to it, so column "id" cannot be dropped. To keep the values for "User.userId", pass \`--rename User.id:User.userId\`. ${route('make these changes yourself, in this order: drop the foreign key of column "author_id" of table "posts", give column "id" its new values, set column "author_id" to the new value of the row it referred to, and add that foreign key again. While that foreign key is in place, it stops either value change')}`,
     });
   });
+
+  it.each([
+    {
+      onUpdate: 'cascade' as const,
+      change:
+        'give column "id" its new values yourself; the foreign key of column "author_id" of table "posts" cascades the new values to that column',
+    },
+    {
+      onUpdate: 'setNull' as const,
+      change:
+        'make these changes yourself, in this order: drop the foreign key of column "author_id" of table "posts", give column "id" its new values, set column "author_id" to the new value of the row it referred to, and add that foreign key again. Left in place, that foreign key would overwrite the references when column "id" changes',
+    },
+    {
+      onUpdate: 'restrict' as const,
+      change:
+        'make these changes yourself, in this order: drop the foreign key of column "author_id" of table "posts", give column "id" its new values, set column "author_id" to the new value of the row it referred to, and add that foreign key again. While that foreign key is in place, it stops either value change',
+    },
+  ])(
+    'gives the by-hand change for a referencing foreign key set to $onUpdate on update',
+    ({ onUpdate, change }) => {
+      const post = {
+        table: 'posts',
+        fields: { authorId: 'author_id' },
+        foreignKeys: [{ columns: ['author_id'], table: 'users', references: ['id'], onUpdate }],
+      };
+      expect(
+        rejection(
+          plan(
+            contractOf({ User: { table: 'users', fields: { id: 'id' } }, Post: post }),
+            contractOf({ User: { table: 'users', fields: { userId: 'id' } }, Post: post }),
+            fakeTarget(['app.users', 'app.posts'], {
+              'app.users': ['id'],
+              'app.posts': ['author_id'],
+            }),
+          ),
+        ).why,
+      ).toBe(
+        `Your contract removes field "User.id" and adds field "User.userId", stored in the same column, "id". Deleting the values of "User.id" would drop the column and add it again empty. Column "author_id" of table "posts" refers to column "id", so column "id" cannot be dropped. To keep the values for "User.userId", pass \`--rename User.id:User.userId\`. ${route(change)}`,
+      );
+    },
+  );
 
   it('finds a foreign key of a table in another namespace that references the column', () => {
     expect(
@@ -340,8 +381,8 @@ describe('planStatements, a new field stored in a column that objects of the dat
       [auditPolicy],
       true,
       undefined,
-      'row-level security policy "audit_read" of table "audit" uses it, and table "audit" is set to @@control(observed)',
-      'Dropping column "n" means dropping row-level security policy "audit_read" first, and your contract does not create it again.',
+      'row-level security policy "audit_read" on table "audit" uses it, and table "audit" is set to @@control(observed)',
+      'Dropping column "n" means dropping row-level security policy "audit_read" on table "audit" first, and your contract does not create it again.',
     ],
     [
       'on a table no contract declares',
@@ -349,8 +390,8 @@ describe('planStatements, a new field stored in a column that objects of the dat
       [auditPolicy],
       true,
       undefined,
-      'row-level security policy "audit_read" of table "audit" uses it, and the contract does not declare table "audit"',
-      'Dropping column "n" means dropping row-level security policy "audit_read" first, and your contract does not create it again.',
+      'row-level security policy "audit_read" on table "audit" uses it, and the contract does not declare table "audit"',
+      'Dropping column "n" means dropping row-level security policy "audit_read" on table "audit" first, and your contract does not create it again.',
     ],
     [
       'on a table another contract space declares',
@@ -358,8 +399,8 @@ describe('planStatements, a new field stored in a column that objects of the dat
       [auditPolicy],
       true,
       otherSpace(true),
-      'row-level security policy "audit_read" of table "audit" uses it, and an extension declares table "audit"',
-      'Dropping column "n" means dropping row-level security policy "audit_read" first, and your contract does not create it again.',
+      'row-level security policy "audit_read" on table "audit" uses it, and an extension declares table "audit"',
+      'Dropping column "n" means dropping row-level security policy "audit_read" on table "audit" first, and your contract does not create it again.',
     ],
     [
       'in another namespace',
@@ -367,8 +408,8 @@ describe('planStatements, a new field stored in a column that objects of the dat
       [{ ...auditPolicy, table: { namespaceId: 'ext', table: 'audit' } }],
       true,
       undefined,
-      'row-level security policy "audit_read" of table "ext.audit" uses it, and the contract does not declare table "ext.audit"',
-      'Dropping column "n" means dropping row-level security policy "audit_read" first, and your contract does not create it again.',
+      'row-level security policy "audit_read" on table "ext.audit" uses it, and the contract does not declare table "ext.audit"',
+      'Dropping column "n" means dropping row-level security policy "audit_read" on table "ext.audit" first, and your contract does not create it again.',
     ],
     [
       'that belongs to no table',
@@ -392,8 +433,8 @@ describe('planStatements, a new field stored in a column that objects of the dat
       ],
       true,
       undefined,
-      'row-level security policy "audit_read" of table "audit" uses it, and the contract does not declare table "audit"; table constraint "posts_author_n_fkey on app.posts" uses it and would stop the drop',
-      'Dropping column "n" means dropping row-level security policy "audit_read" first, and your contract does not create it again. Table constraint "posts_author_n_fkey on app.posts" uses column "n", so dropping the column would fail. Drop or change "posts_author_n_fkey" first.',
+      'row-level security policy "audit_read" on table "audit" uses it, and the contract does not declare table "audit"; table constraint "posts_author_n_fkey on app.posts" uses it and would stop the drop',
+      'Dropping column "n" means dropping row-level security policy "audit_read" on table "audit" first, and your contract does not create it again. Table constraint "posts_author_n_fkey on app.posts" uses column "n", so dropping the column would fail. Drop or change "posts_author_n_fkey" first.',
     ],
   ])(
     'refuses the drop when an object %s uses the column, and plans the rename it offers',
@@ -425,15 +466,15 @@ describe('planStatements, a new field stored in a column that objects of the dat
       rejection(planWith(undefined, { objects: [trigger], complete: true }, undefined)),
     ).toMatchObject({
       summary:
-        'Cannot drop column "users"."n": trigger "users_audit" of table "users" would be dropped with it, and your contract does not create it again',
-      why: `${lead} Dropping column "n" also drops trigger "users_audit", and your contract does not create it again. ${routes}`,
+        'Cannot drop column "users"."n": trigger "users_audit" on table "users" would be dropped with it, and your contract does not create it again',
+      why: `${lead} Dropping column "n" also drops trigger "users_audit" on table "users", and your contract does not create it again. ${routes}`,
     });
     expect(
       rejection(planWith(undefined, { objects: [trigger, blocking], complete: true }, undefined)),
     ).toMatchObject({
       summary:
-        'Cannot drop column "users"."n": trigger "users_audit" of table "users" would be dropped with it, and your contract does not create it again; view "user_names" uses it and would stop the drop',
-      why: `${lead} Dropping column "n" also drops trigger "users_audit", and your contract does not create it again. View "user_names" uses column "n", so dropping the column would fail. Drop or change "user_names" first. ${routes}`,
+        'Cannot drop column "users"."n": trigger "users_audit" on table "users" would be dropped with it, and your contract does not create it again; view "user_names" uses it and would stop the drop',
+      why: `${lead} Dropping column "n" also drops trigger "users_audit" on table "users", and your contract does not create it again. View "user_names" uses column "n", so dropping the column would fail. Drop or change "user_names" first. ${routes}`,
     });
     expect(
       planned(

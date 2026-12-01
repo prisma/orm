@@ -11,6 +11,7 @@ import {
   noSignatureReplayText,
 } from '../control-api/operations/plan-arguments';
 import { shellQuoted } from '../control-api/statements/statement-flag';
+import { migrationPlanStatementVerbs } from '../orm/statement-verbs';
 import { chooseAction, runCommandAction } from './next-actions';
 
 /**
@@ -112,6 +113,14 @@ export function dbUpdateApplyCommand(
   const given = invocation?.rerunArgs ?? [];
   const target = given.includes('--to') || to.kind === 'none' ? [] : argumentWords('--to', to);
   return cliCommand(invocation, 'db migrate', [...target, ...given]);
+}
+
+/** The statements of a run that `migration plan` takes, as flags: it has no `--allow`. */
+export function migrationPlanStatements(flags: readonly string[]): readonly string[] {
+  return flags.filter((flag) => {
+    const verb = /^--(\w+)[ =]/.exec(flag)?.[1];
+    return verb === undefined || Object.hasOwn(migrationPlanStatementVerbs, verb);
+  });
 }
 
 /** The `db update` the user ran, with the flags they gave and `statements`, by default the run's own. */

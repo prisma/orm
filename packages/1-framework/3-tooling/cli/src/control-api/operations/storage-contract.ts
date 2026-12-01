@@ -17,7 +17,6 @@ import { isStructuredError } from '@internal/utils/structured-error';
 import { join, relative } from 'pathe';
 import {
   type CliStructuredError,
-  CONTRACT_SNAPSHOT_IS,
   type UnreadableSnapshot,
   unreadableSnapshotAdvice,
   WITHOUT_SNAPSHOT,
@@ -194,19 +193,22 @@ export function contractSnapshotFolder(migrationsDir: string, hash: string): str
   return `${relative(process.cwd(), contractSnapshotDir(migrationsDir, hash))}/`;
 }
 
+const KEPT_SNAPSHOT_IS =
+  'an earlier version of your contract that describes the same database structure, which db update compares your contract with';
+
 function keptSnapshot(folder: string): string {
-  return `This run kept the contract snapshot in ${folder}, ${CONTRACT_SNAPSHOT_IS}.`;
+  return `This run kept the contract snapshot in ${folder}, ${KEPT_SNAPSHOT_IS}.`;
 }
 
 const NEXT_RUN_ASKS =
-  'db update against a database whose structure already matches your contract asks them, and its answers count for all such databases, so run it against one that still holds the data the questions are about.';
+  'db update against a database whose structure matches your contract asks them, and its answers count for all such databases, so run it against one that still holds the data the questions are about.';
 
 export function keptSnapshotWarning(folder: string): string {
-  return `${keptSnapshot(folder)} ${STRUCTURE_UNCHANGED}, and the comparison raises questions this run did not answer. The next ${NEXT_RUN_ASKS}`;
+  return `${keptSnapshot(folder)} The comparison raises questions this run did not answer. The next ${NEXT_RUN_ASKS}`;
 }
 
 function cannotTellWarning(folder: string, reason: string): string {
-  return `${keptSnapshot(folder)} ${STRUCTURE_UNCHANGED}, and this run could not tell whether the comparison raises questions: ${reason}. If it does, the next ${NEXT_RUN_ASKS}`;
+  return `${keptSnapshot(folder)} This run could not tell whether the comparison raises questions: ${reason}. If it does, the next ${NEXT_RUN_ASKS}`;
 }
 
 type Judgement =

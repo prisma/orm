@@ -2,7 +2,12 @@ import type { KeepDataEdit } from '@internal/framework-components/control';
 import type { MigrationPlanArguments } from '../control-api/operations/plan-arguments';
 import type { KeepDataAdvice, KeepDataEditAdvice } from '../control-api/statements/plan-questions';
 import { statementFlag } from '../control-api/statements/statement-flag';
-import { type CliInvocation, printedWayToTarget, quotedPlan } from './printed-command';
+import {
+  type CliInvocation,
+  migrationPlanStatements,
+  printedWayToTarget,
+  quotedPlan,
+} from './printed-command';
 import { runWrittenFile } from './runner-failure-advice';
 
 function editsText(edits: readonly KeepDataEdit[]): string {
@@ -55,10 +60,14 @@ export function dbUpdateKeepDataEditAdvice(
       return { lead, ways: [] };
     }
     const deletes = edited.map(({ text }) => statementFlag({ verb: 'delete', text }));
-    const plan = printedWayToTarget(invocation, migrationPlan, [
-      ...otherStatements(invocation, [subject.text]).filter((flag) => !deletes.includes(flag)),
-      ...deletes,
-    ]);
+    const plan = printedWayToTarget(
+      invocation,
+      migrationPlan,
+      migrationPlanStatements([
+        ...otherStatements(invocation, [subject.text]).filter((flag) => !deletes.includes(flag)),
+        ...deletes,
+      ]),
+    );
     if (plan.kind === 'on-disk') {
       return {
         lead,

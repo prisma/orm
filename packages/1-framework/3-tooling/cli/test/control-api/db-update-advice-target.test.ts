@@ -280,6 +280,35 @@ describe('db update --to <ref> with no migration on disk that leads there', () =
     expect(advice).toContain(APPLY);
   });
 
+  it('plans the backfill with the delete answered at the prompt, after a required field stops the apply', async () => {
+    const { result, asked } = await runToProduction({
+      mode: 'apply',
+      migrationToRef: false,
+      planner: planned([{ ...LOSSES[1], keepDataEdit: undefined } as unknown as MigrationDataLoss]),
+      runner: notOk(
+        migrationRunnerFailure('MIGRATION.EXECUTION_FAILED', 'Rows have no value', {
+          meta: {
+            failingSpace: 'app',
+            databaseUnchanged: true,
+            rowsWithoutValue: [
+              {
+                field: { kind: 'field', namespaceId: app, model: 'Place', field: 'location' },
+                reason: 'newField',
+                rows: 3,
+                operationIndex: 0,
+              },
+            ],
+          },
+        }),
+      ),
+    });
+
+    expect(asked.map(({ subject }) => subject)).toEqual(['Status.OLD']);
+    expect(adviceOf(result)).toContain(
+      '`{bin} migration plan --from db --to production --delete Status.OLD --backfill Place.location`',
+    );
+  });
+
   it('hands the plan to the ref to a dry run and an apply, for the temporary-value note', async () => {
     const runs = await Promise.all(
       (['plan', 'apply'] as const).map((mode) => runToProduction({ mode, migrationToRef: false })),
