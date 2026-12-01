@@ -139,7 +139,6 @@ const SQLITE_FOREIGN_KEY_CHECKS_OFF_BY_HAND: ForeignKeyChecksOffByHand = {
  * `mapNodeIssueToCall` handles them uniformly alongside user-declared
  * indexes — no separate expansion step in the planner.
  */
-
 export class SqliteMigrationPlanner
   implements SqlMigrationPlanner<SqlitePlanTargetDetails>, MigrationPlanner<'sql', 'sqlite'>
 {

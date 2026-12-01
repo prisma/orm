@@ -1282,10 +1282,7 @@ function keyedColumnRefused(
               table: otherNamespaceId === namespaceId ? name : `${otherNamespaceId}.${name}`,
               column: source,
               renamed: {
-                table:
-                  renamed.namespaceId === location.namespaceId
-                    ? renamed.table
-                    : `${renamed.namespaceId}.${renamed.table}`,
+                table: tableText(renamed, location.namespaceId),
                 column: current.column(origin, source),
               },
               applied: appliedForeignKey(contract, origin, foreignKey, current),

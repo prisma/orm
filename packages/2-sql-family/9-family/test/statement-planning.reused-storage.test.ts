@@ -443,6 +443,61 @@ describe('planStatements, a new field stored in a key column of a field the chan
     );
   });
 
+  it('finds the foreign key for the by-hand change when the change renames the table of the column it references', () => {
+    const post = (table: string) => ({
+      table: 'posts',
+      fields: { authorId: 'author_id' },
+      foreignKeys: [{ columns: ['author_id'], table, references: ['id'] }],
+    });
+    expect(
+      rejection(
+        plan(
+          contractOf({ User: { table: 'users', fields: { id: 'id' } }, Post: post('users') }),
+          contractOf({
+            User: { table: 'accounts', fields: { userId: 'id' } },
+            Post: post('accounts'),
+          }),
+          fakeTarget(['app.users', 'app.posts'], {
+            'app.users': ['id'],
+            'app.posts': ['author_id'],
+          }),
+        ),
+      ).why,
+    ).toBe(
+      `Your contract removes field "User.id" and adds field "User.userId", stored in the same column, "id". Deleting the values of "User.id" would drop the column and add it again empty. Column "author_id" of table "posts" refers to column "id", so column "id" cannot be dropped. To keep the values for "User.userId", pass \`--rename User.id:User.userId\`. ${route(`make these changes yourself, in this order: drop the foreign key of ${POSTS}, give column "id" its new values, set ${POSTS} to the new value of the row it referred to, and add that foreign key again. While that foreign key is in place, it stops either value change`)}`,
+    );
+  });
+
+  it('finds the foreign key for the by-hand change when the change renames the namespace of the column it references', () => {
+    const user = (namespace: string, field: string) => ({
+      table: 'users',
+      namespace,
+      fields: { [field]: 'id' },
+    });
+    const post = (namespace: string) => ({
+      table: 'posts',
+      namespace: 'blog',
+      fields: { authorId: 'author_id' },
+      foreignKeys: [{ columns: ['author_id'], namespace, table: 'users', references: ['id'] }],
+    });
+    const BLOG = 'column "author_id" of table "blog.posts"';
+    expect(
+      rejection(
+        plan(
+          contractOf({ User: user('app', 'id'), Post: post('app') }),
+          contractOf({ User: user('main', 'userId'), Post: post('main') }),
+          fakeTarget(['app.users', 'blog.posts'], {
+            'app.users': ['id'],
+            'blog.posts': ['author_id'],
+          }),
+          [renameNamespace('app', 'main')],
+        ),
+      ).why,
+    ).toBe(
+      `Your contract removes field "app.User.id" and adds field "main.User.userId", stored in the same column, "id". Deleting the values of "app.User.id" would drop the column and add it again empty. Column "author_id" of table "blog.posts" refers to column "id", so column "id" cannot be dropped. To keep the values for "main.User.userId", pass \`--rename app.User.id:main.User.userId\`. To give "main.User.userId" its own values, pass that rename, then, in each database you run it against, make these changes yourself, in this order: drop the foreign key of ${BLOG}, give column "id" its new values, set ${BLOG} to the new value of the row it referred to, and add that foreign key again. While that foreign key is in place, it stops either value change.`,
+    );
+  });
+
   it('finds a foreign key of a table in another namespace that references the column', () => {
     expect(
       rejection(
