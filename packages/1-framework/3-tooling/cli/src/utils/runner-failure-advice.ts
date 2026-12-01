@@ -102,8 +102,8 @@ function applyToEmitted(invocation: CliInvocation): string {
 }
 
 /**
- * What the `db migrate` that goes to the emitted contract does to the ref the run's `--to` named,
- * after it says where it goes; undefined when the run named no ref.
+ * What the `db migrate` or `db update` that goes to the emitted contract does to the ref the run's
+ * `--to` named, after it says where it goes; undefined when the run named no ref.
  */
 function refAfterApply(
   invocation: CliInvocation,
@@ -121,17 +121,17 @@ function refAfterApply(
   return `${goes}; \`${ref}\` keeps naming the contract the run was going to, so if it should name ${destination.named}, run ${refSet} with ${destination.hash}`;
 }
 
-/**
- * After a plan that replaces the failed migration writes no migration: no new migration is
- * needed, but the failed run may have undone migrations before the failed one, so the database
- * still applies to the emitted contract.
- */
 const TO_EMITTED_CONTRACT = {
   contract: 'the emitted contract',
   named: 'the emitted contract',
   hash: "the emitted contract's hash",
 } as const;
 
+/**
+ * After a plan that replaces the failed migration writes no migration: no new migration is
+ * needed, but the failed run may have undone migrations before the failed one, so the database
+ * still applies to the emitted contract.
+ */
 function applyWithoutNewMigration(invocation: CliInvocation): string {
   const ref = refAfterApply(invocation, TO_EMITTED_CONTRACT);
   const apply = `run ${quoted(dbMigrateToEmitted(invocation))}, which applies the migrations the database still lacks`;
