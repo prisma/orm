@@ -290,4 +290,34 @@ describe('MongoMigrationPlanner, a boolean enum swap the plan cannot give a hand
       },
     ]);
   });
+
+  it('refuses a value change under a stored name MongoDB cannot rewrite, and gives the ways that work', () => {
+    const dotted = (seed: string, members: Readonly<Record<string, unknown>>) =>
+      users(seed, members, {
+        models: {
+          User: {
+            collection: 'users',
+            fields: ['_id', 'status'],
+            types: { status: { ...STATUS, nullable: true } },
+            storedAs: { status: 'st.atus' },
+          },
+        },
+      });
+    expect(
+      refused(
+        plan({
+          from: dotted('from', { ACTIVE: 'active', ARCHIVED: 'archived' }),
+          to: dotted('to', { ACTIVE: 'active', ARCHIVED: 'old' }),
+          schema: live,
+        }),
+      ),
+    ).toEqual([
+      {
+        kind: 'unsupportedOperation',
+        summary:
+          'Cannot change the stored value of enum value "Status.ARCHIVED" from "archived" to "old": the stored name "st.atus" cannot be rewritten',
+        why: 'MongoDB reads a name containing "." as a path into embedded documents, so the plan cannot rewrite the value there. Rewrite it in the database yourself, or give the enum value its stored value "archived" again in the contract source; then run `prisma contract emit`; then run the command again.',
+      },
+    ]);
+  });
 });
