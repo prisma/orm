@@ -28,6 +28,7 @@ import {
   dbUpdateRerun,
   dbUpdateToEmitted,
   type PrintedPlan,
+  printedNewMigration,
   printedPath,
   printedPlan,
   printedWayToTarget,
@@ -776,7 +777,7 @@ function keepOptional(
   const apply = quoted(dbMigrateToEmitted(invocation));
   return editFileAction(
     withSentences(
-      `To keep ${fields} optional, make ${pronoun} optional again in the contract source; then ${emitStep(invocation)}; then ${copyCode(failedMigration.directory)}; then delete \`${failedMigration.directory}\`; then plan the migration again with ${quotedPlan(plan)}, ${OTHER_STATEMENTS}. If that plan writes a migration, ${ADD_COPIED_CODE}; then ${RUN_PLANNED_FILE}. Then run ${apply}, which also applies any migration the failed run left unapplied`,
+      `To keep ${fields} optional, make ${pronoun} optional again in the contract source; then ${emitStep(invocation)}; then ${copyCode(failedMigration.directory)}; then delete \`${failedMigration.directory}\`; then plan the migration again with ${quotedPlan(plan)}, ${OTHER_STATEMENTS}. If that plan writes a migration, ${ADD_COPIED_CODE}; then ${RUN_PLANNED_FILE}. If it writes none (it prints \`No changes detected\` or \`No changes to plan\`) and you copied code, write a migration for that code with ${quoted(printedNewMigration(invocation, failedMigration.replanFrom, failedMigration.name))}; then add the code to the migration.ts it writes; then run that migration.ts with the \`node\` command \`migration new\` prints. Then run ${apply}, which also applies any migration the failed run left unapplied`,
       afterFailedRun(invocation),
     ),
   );
