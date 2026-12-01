@@ -65,7 +65,7 @@ export type BooleanCodecType<CT, N extends boolean = boolean> = {
 - `createFunctions(operations, rawCodecInferer, booleanCodecId)` gains a third parameter, `booleanCodecId: string`: the id of the stack's codec with the `boolean` trait. `createAggregateFunctions` gains the same parameter after its registry. Neither function is published any more (operator decision of 2026-12-01, see Open questions).
 - Every built-in condition is built with `returnType.codecId` set to it.
 - A stack must register a codec with the `boolean` trait. When none does, the lookup fails with an invariant error, so `sql()` and the ORM's callbacks fail on such a stack whether or not a condition is built. There is no public error code for it (operator decision of 2026-12-01).
-- One function in `relational-core` finds the id in a `CodecDescriptorRegistry` (`values()`, first descriptor whose `traits` include `boolean`). `sql()` calls it once and stores the result on `BuilderContext`; the ORM's `createOrmFunctions` calls it with `context.codecDescriptors`.
+- One function in `relational-core`, `booleanCodecIdOf`, takes an execution context and finds the id in its `CodecDescriptorRegistry` (`values()`, first descriptor whose `traits` include `boolean`). It returns the id typed as `BooleanCodecId` of the context's contract; the one cast for that is inside it (operator decision of 2026-12-01). `sql()` calls it once and stores the result on `BuilderContext`; the ORM's `createOrmFunctions` calls it for each callback, creates `fns` with the contract's types, and calls the query builder's `and` and `or` with checked operand types.
 - The id cannot come from `RawCodecInferer.inferCodec(true)`: the SQLite adapter returns `sqlite/integer@1` for a boolean.
 
 ### A projected condition on MySQL and SQLite
@@ -97,7 +97,7 @@ All in `@prisma/orm-family-sql`. Each is named in the pull request's `## API cha
 |---|---|
 | `BooleanCodecType` (`./builder/types`) | gains the parameters `<CT, N>`; a use without type arguments stops compiling |
 | `BooleanCodecId` (`./relational-core/expression`, `./relational-core`) | new: the id of the codec with the `boolean` trait in the given codec types |
-| `booleanCodecIdOf` (`./relational-core/query-lane-context`, `./relational-core`) | new: the id of the codec with the `boolean` trait in a codec descriptor registry |
+| `booleanCodecIdOf` (`./relational-core/query-lane-context`, `./relational-core`) | new: the id of the codec with the `boolean` trait in an execution context's codec descriptor registry, typed as the boolean codec id of the context's contract |
 | `isExpressionNode` (`./relational-core/ast`, `./relational-core`) | new: recognises any syntax-tree expression node by its `kind` |
 | `createFunctions`, `createAggregateFunctions` (`./builder/runtime`) | no longer published |
 | `BuiltinFunctions`, `Functions`, `AggregateFunctions`, `OrmFunctions`, `OrmFunctionsOf` | each condition's return type names the contract's boolean codec and a computed nullability |
