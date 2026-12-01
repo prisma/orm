@@ -663,7 +663,7 @@ import { pgInt2, pgInt4, pgInt8, pgNumeric } from '@internal/target-postgres/dat
 
 export const pgvectorVector = sqlDataType('pgvector/vector', {
   params: pgvectorVectorParams,
-  paramKeys: { length: 'required' },
+  paramKeys: { length: 'optional' },
   texts: [{ text: 'vector({length})', written: true, catalog: true }],
   read: readVector,
   listCast: {
