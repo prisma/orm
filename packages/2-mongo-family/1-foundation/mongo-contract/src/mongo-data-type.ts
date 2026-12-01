@@ -44,9 +44,9 @@ export function mongoDataType<Params extends DataTypeParams = DataTypeParams>(
   id: string,
   spec: MongoDataTypeSpec<Params>,
 ): MongoDataType {
-  const { bsonTypes, temporaryValue, ...frameworkSpec } = spec;
+  const { bsonTypes, temporaryValue } = spec;
   return {
-    ...dataType(id, frameworkSpec),
+    ...dataType(id, spec),
     mongo: { bsonTypes: [...bsonTypes], ...ifDefined('temporaryValue', temporaryValue) },
   };
 }
