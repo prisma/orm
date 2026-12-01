@@ -15,7 +15,7 @@ describe('capabilityKeysProvidedBy', () => {
 });
 
 describe('HasCapabilities', () => {
-  type Required = readonly ['db.lateral', 'db.returning'];
+  type Required = readonly ('db.lateral' | 'db.returning')[];
 
   it('is true when the list holds every required key', () => {
     expectTypeOf<HasCapabilities<Required, 'db.returning'>>().toEqualTypeOf<true>();
@@ -27,7 +27,13 @@ describe('HasCapabilities', () => {
     expectTypeOf<
       HasCapabilities<Required, 'db.returning' | 'db.forUpdate'>
     >().toEqualTypeOf<false>();
-    expectTypeOf<HasCapabilities<readonly [], 'db.returning'>>().toEqualTypeOf<false>();
+    expectTypeOf<HasCapabilities<readonly never[], 'db.returning'>>().toEqualTypeOf<false>();
+  });
+
+  it('reads a hand-written tuple of keys as the list of those keys', () => {
+    type Tuple = readonly ['db.lateral', 'db.returning'];
+    expectTypeOf<HasCapabilities<Tuple, 'db.returning'>>().toEqualTypeOf<true>();
+    expectTypeOf<HasCapabilities<Tuple, 'db.forUpdate'>>().toEqualTypeOf<false>();
   });
 
   it('reads the keys of a list typed both as strings and as its literal keys', () => {

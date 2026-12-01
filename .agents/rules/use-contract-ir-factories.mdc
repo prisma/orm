@@ -28,7 +28,7 @@ const ir: ContractIR = {
   relations: {},
   storage: { tables: {} },
   extensions: {},
-  requiredCapabilities: {},
+  requiredCapabilities: [],
   meta: {},
   sources: {},
 };

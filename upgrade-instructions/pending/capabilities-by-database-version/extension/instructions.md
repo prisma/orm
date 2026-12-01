@@ -89,7 +89,7 @@ A capability set, such as `{ db: { returning: true } }`, is refused as not a lis
 
 > requiredCapabilities in defineContract is not a list. State the capabilities your contract requires as a list of capability keys.
 
-An entry that is not a string is refused by name. Any string is accepted as a key, but only a `db.` key is checked against the database and only a `conn.` key against the connection, so a key in the form a release candidate's `contract.json` used, such as `sql.returning`, is required by nothing that checks it. Write it with its provider's prefix, `db.returning`. An entry that is not a string is refused, for example:
+Any string is accepted as a key, but only a `db.` key is checked against the database and only a `conn.` key against the connection, so a key in the form a release candidate's `contract.json` used, such as `sql.returning`, is required by nothing that checks it. Write it with its provider's prefix, `db.returning`. An entry that is not a string is refused, for example:
 
 > requiredCapabilities in defineContract lists 42, which is not a capability key. A capability key is a string, such as `db.returning`.
 
@@ -247,7 +247,7 @@ A contract stores what it requires as `requiredCapabilities`, a sorted list of k
 
 > `transaction()` is unavailable: your contract declares no dependency on `conn.interactiveTransactions`. To enable it, add `conn.interactiveTransactions` to your contract's required capabilities.
 
-Extension code that runs transactions through an application's client should check the flag in `contract.requiredCapabilities.conn.interactiveTransactions` before it calls `transaction()`, or call `interactiveTransactionsAvailable(contract)` from `@prisma/orm-family-sql/runtime`, as `@prisma/orm-better-auth` does for its `transaction` option.
+Extension code that runs transactions through an application's client should check that `contract.requiredCapabilities.includes('conn.interactiveTransactions')` before it calls `transaction()`, or call `interactiveTransactionsAvailable(contract)` from `@prisma/orm-family-sql/runtime`, as `@prisma/orm-better-auth` does for its `transaction` option.
 
 A package that adds a SQL target answers what a database lacks of the contract's `db.` keys through `databaseCapabilitiesNotProvided` on its control target descriptor (`SqlControlTargetDescriptor`), which returns a `DatabaseCapabilitiesNotProvided` value from `@prisma/orm-framework/components/control`: the database's name and at least one finding. The SQL family renders it with the framework's text function, and the CLI prints that text. It is optional, and the PostgreSQL target is the model.
 

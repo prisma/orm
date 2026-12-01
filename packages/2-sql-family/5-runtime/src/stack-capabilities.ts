@@ -22,7 +22,19 @@ import type { RuntimeExecutionOptions } from './sql-runtime';
 
 interface ConnectionProviders {
   readonly adapter: { readonly id: string; readonly capabilities?: readonly string[] | undefined };
-  readonly driver: { readonly capabilities?: readonly string[] | undefined };
+  readonly driver: {
+    readonly id?: string;
+    readonly familyId?: string;
+    readonly targetId?: string;
+    readonly capabilities?: readonly string[] | undefined;
+  };
+}
+
+/** A descriptor has an id; a driver instance does not, so it is named by its family and target. */
+function driverName(driver: ConnectionProviders['driver']): string {
+  if (driver.id !== undefined) return driver.id;
+  if (driver.familyId === undefined || driver.targetId === undefined) return 'driver';
+  return `${driver.familyId} ${driver.targetId} driver`;
 }
 
 /** The connection capabilities `contract` requires, as `conn.flag`, that neither the adapter nor the driver provides. */
@@ -32,7 +44,10 @@ export function capabilitiesNotProvided(
 ): readonly string[] {
   const provided = new Set([
     ...capabilityKeysDeclaredBy(providers.adapter),
-    ...capabilityKeysDeclaredBy({ id: 'driver', capabilities: providers.driver.capabilities }),
+    ...capabilityKeysDeclaredBy({
+      id: driverName(providers.driver),
+      capabilities: providers.driver.capabilities,
+    }),
   ]);
   return capabilityKeysProvidedBy(contract.requiredCapabilities, CONNECTION).filter(
     (key) => !provided.has(key),

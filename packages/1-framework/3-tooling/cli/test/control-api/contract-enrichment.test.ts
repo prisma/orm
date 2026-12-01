@@ -104,7 +104,12 @@ describe('enrichContract', () => {
     });
 
     expect(() => enrichContract(makeIR(), [adapter])).toThrow(
-      'The component "postgres" declares capabilities that are not a list of capability keys',
+      expect.objectContaining({
+        code: 'CONTRACT.PACK_CONTRIBUTION_INVALID',
+        message: expect.stringContaining(
+          'The component "postgres" declares capabilities that are not a list of capability keys',
+        ),
+      }),
     );
   });
 

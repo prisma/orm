@@ -48,7 +48,11 @@ describe('capabilityKeysDeclaredBy', () => {
         capabilities: capabilities as unknown as readonly string[],
       }),
     ).toThrow(
-      `The component "outside-driver" declares capabilities that are not a list of capability keys, such as ['db.returning']. Capabilities are declared as a list of keys from this release on; update the component.`,
+      expect.objectContaining({
+        code: 'CONTRACT.PACK_CONTRIBUTION_INVALID',
+        message: `The component "outside-driver" declares capabilities that are not a list of capability keys, such as ['db.returning']. Capabilities are declared as a list of keys from this release on; update the component.`,
+        meta: { packId: 'outside-driver', reason: 'capabilities-not-a-list' },
+      }),
     );
   });
 });

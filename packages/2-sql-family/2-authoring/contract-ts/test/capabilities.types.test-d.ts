@@ -27,7 +27,8 @@ type Capabilities = SqlContractResult<{
 }>['requiredCapabilities'];
 
 test('the keys of the target, the adapter and the definition, and none an extension declares', () => {
-  expectTypeOf<Capabilities[number]>().toEqualTypeOf<
-    'db.fromTarget' | 'db.shared' | 'db.fromAdapter' | 'conn.fromDefinition'
+  expectTypeOf<Capabilities>().toEqualTypeOf<
+    readonly string[] &
+      readonly ('db.fromTarget' | 'db.shared' | 'db.fromAdapter' | 'conn.fromDefinition')[]
   >();
 });

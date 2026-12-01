@@ -130,7 +130,7 @@ A capability set, such as `{ db: { returning: true } }`, is refused as not a lis
 
 > requiredCapabilities in defineContract is not a list. State the capabilities your contract requires as a list of capability keys.
 
-An entry that is not a string is refused by name. Any string is accepted as a key, but only a `db.` key is checked against the database and only a `conn.` key against the connection, so a key in the form a release candidate's `contract.json` used, such as `sql.returning`, is required by nothing that checks it. Write it with its provider's prefix, `db.returning`. An entry that is not a string is refused, for example:
+Any string is accepted as a key, but only a `db.` key is checked against the database and only a `conn.` key against the connection, so a key in the form a release candidate's `contract.json` used, such as `sql.returning`, is required by nothing that checks it. Write it with its provider's prefix, `db.returning`. An entry that is not a string is refused, for example:
 
 > requiredCapabilities in defineContract lists 42, which is not a capability key. A capability key is a string, such as `db.returning`.
 
@@ -269,7 +269,7 @@ A contract stores what it requires as `requiredCapabilities`, the list of keys, 
 
 The client used to add the capabilities of its target, adapter and driver to the contract's. It no longer does: it offers exactly what the contract lists. An emitted contract already lists what it needs. A contract built by hand, for example a JSON object written in a test, must list every capability the code uses in `requiredCapabilities`. Take the keys from a contract emitted with the same list. A key whose prefix is neither `db.` nor `conn.` is read as written, and no check selects it.
 
-Code that reads a contract's capabilities reads `contract.requiredCapabilities`: `contract.capabilities.sql.returning` becomes `contract.requiredCapabilities.db.returning`, and `contract.capabilities.postgres.distinctOn` becomes `contract.requiredCapabilities.db.distinctOn`.
+Code that reads a contract's capabilities reads `contract.requiredCapabilities`: `contract.capabilities.sql.returning` becomes `contract.requiredCapabilities.includes('db.returning')`, and `contract.capabilities.postgres.distinctOn` becomes `contract.requiredCapabilities.includes('db.distinctOn')`.
 
 ## `postgres-signing-refuses-servers-older-than-15`
 

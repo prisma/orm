@@ -7,8 +7,14 @@ type WithCapabilities<Capabilities> = Omit<Contract, 'requiredCapabilities'> & {
 };
 
 declare const db: Db<Contract>;
-declare const noCapabilities: Db<WithCapabilities<readonly []>>;
+declare const noCapabilities: Db<WithCapabilities<readonly never[]>>;
 declare const unknownCapabilities: Db<WithCapabilities<readonly string[]>>;
+
+test('an emitted contract types its list as an array of the union of its keys, as the TypeScript builder does', () => {
+  type Required = Contract['requiredCapabilities'];
+  expectTypeOf<Required>().toEqualTypeOf<readonly string[] & readonly Required[number][]>();
+  expectTypeOf<'db.distinctOn' | 'conn.interactiveTransactions'>().toExtend<Required[number]>();
+});
 
 const row = [{ id: 1, name: 'Ada', email: 'ada@example.com' }];
 
@@ -23,6 +29,8 @@ test('each gated method is a function on a contract that lists its key', () => {
 });
 
 test('each gated method is never on a contract that lists no capability', () => {
+  expectTypeOf(noCapabilities.public.users.select).toBeFunction();
+  expectTypeOf(noCapabilities.public.users.select('id').where).toBeFunction();
   expectTypeOf(noCapabilities.public.users.select('id').distinctOn).toBeNever();
   expectTypeOf(noCapabilities.public.users.select('id').groupBy('id').distinctOn).toBeNever();
   expectTypeOf(noCapabilities.public.users.insert(row).returning).toBeNever();
@@ -33,6 +41,8 @@ test('each gated method is never on a contract that lists no capability', () => 
 });
 
 test('each gated method is never on a contract whose list of keys the type does not know', () => {
+  expectTypeOf(unknownCapabilities.public.users.select).toBeFunction();
+  expectTypeOf(unknownCapabilities.public.users.select('id').where).toBeFunction();
   expectTypeOf(unknownCapabilities.public.users.select('id').distinctOn).toBeNever();
   expectTypeOf(unknownCapabilities.public.users.insert(row).returning).toBeNever();
   expectTypeOf(unknownCapabilities.public.users.lateralJoin).toBeNever();

@@ -669,6 +669,8 @@ A type constructor whose argument is not a value argument, such as `{ kind: 'num
 
 A component whose `authoring` has a `field` key is refused with this code by the control stack and the TypeScript builders. The key held field presets, which Prisma 8 removed: `Component "<id>" contributes authoring.field, which Prisma 8 removed with field presets. Contribute a type alias (kind: 'typeAlias') or a type constructor in authoring.type.` Move each preset into `authoring.type`: a preset that stored a column and generated values becomes a type alias, as the targets' `temporal.CreatedAt` is, and one that took arguments becomes a type constructor.
 
+A target, adapter or driver whose `capabilities` is not a list of capability keys, such as one written for a development build that grouped them by provider (`{ db: { returning: true } }`), is refused with this code by `contract emit`, the control stack, the TypeScript builders and client creation: `The component "<id>" declares capabilities that are not a list of capability keys, such as ['db.returning']. Capabilities are declared as a list of keys from this release on; update the component.` Client creation names a driver that has no id by its family and target, such as `sql postgres driver`. Payload: `packId`, `reason: 'capabilities-not-a-list'`.
+
 ### CONTRACT.PACK_FAMILY_MISMATCH
 
 A pack passed to `defineContract` belongs to the wrong family: a non-SQL pack in a SQL contract (or non-Mongo in a Mongo contract), a target pack whose family disagrees with the contract's, or an extension pack from another family. Payload: `packId`, `packFamilyId`, `contractFamilyId`.

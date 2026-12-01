@@ -59,7 +59,7 @@ test('a database capability no PostgreSQL version provides is no type error: the
 // The facade's own driver provides interactive transactions, so this stack stands for one whose driver does not, such as a driver over HTTP.
 interface StackOverHttp {
   readonly adapter: typeof postgresAdapter;
-  readonly driver: { readonly capabilities: readonly [] };
+  readonly driver: { readonly capabilities: readonly never[] };
 }
 
 const notProvidedByTheStack =
@@ -76,8 +76,8 @@ test('with a driver that lacks interactive transactions, a contract that require
 
 test("the database's capabilities are left to signing, so no adapter or driver need provide them", () => {
   interface DatabaseOnly {
-    readonly adapter: { readonly capabilities: readonly [] };
-    readonly driver: { readonly capabilities: readonly [] };
+    readonly adapter: { readonly capabilities: readonly never[] };
+    readonly driver: { readonly capabilities: readonly never[] };
   }
   expectTypeOf<
     StackProvides<typeof withoutInteractiveTransactions, DatabaseOnly>

@@ -15,6 +15,9 @@ const User = model('User', {
 
 test('a list spread from the version’s and the driver’s keeps each capability in the type', () => {
   const contract = defineContract({ requiredCapabilities: [...postgres18, ...postgresDriver] });
+  expectTypeOf(contract.requiredCapabilities).toEqualTypeOf<
+    readonly string[] & readonly ((typeof postgres18)[number] | (typeof postgresDriver)[number])[]
+  >();
   type Keys = (typeof contract.requiredCapabilities)[number];
   expectTypeOf<'conn.interactiveTransactions'>().toExtend<Keys>();
   expectTypeOf<'db.returning'>().toExtend<Keys>();
@@ -24,8 +27,8 @@ test('a list spread from the version’s and the driver’s keeps each capabilit
 
 test('the list is the type, so a feature it leaves out is not offered', () => {
   expectTypeOf<
-    ReturnType<typeof defineContract<readonly ['conn.pipelining']>>['requiredCapabilities'][number]
-  >().toEqualTypeOf<'conn.pipelining'>();
+    ReturnType<typeof defineContract<readonly ['conn.pipelining']>>['requiredCapabilities']
+  >().toEqualTypeOf<readonly string[] & readonly 'conn.pipelining'[]>();
   const contract = defineContract({
     requiredCapabilities: postgres18.filter((capability) => capability !== 'db.forNoKeyUpdate'),
     models: { User },

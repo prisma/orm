@@ -904,17 +904,23 @@ function closingBrace(text: string, open: number): number | undefined {
 /** The width `prisma contract emit` formats `contract.d.ts` to. */
 const DTS_PRINT_WIDTH = 100;
 
-/** `required` as `contract.d.ts` writes the type of the list: an array of the union of its keys, on one line when the member fits the print width and otherwise one key to a line, laid out with `layout`'s line ending and indentation step. */
+/** `required` as `contract.d.ts` writes the type of the list, an array of the union of its keys, laid out as prettier lays it out at the print width: on one line when the member fits; otherwise the union on one line inside the parentheses when that fits; otherwise one key to a line. `layout` gives the line ending and indentation step. */
 function unionArrayType(required: readonly string[], layout: Layout, indentation: string): string {
   const keys = required.map((key) => `'${key.replaceAll("'", "\\'")}'`);
   if (keys.length === 0) return 'readonly never[]';
   const [only] = keys;
   if (keys.length === 1 && only !== undefined) return `readonly ${only}[]`;
-  const oneLine = `readonly (${keys.join(' | ')})[]`;
+  const union = keys.join(' | ');
+  const oneLine = `readonly (${union})[]`;
   const member = `${indentation}readonly requiredCapabilities: ${oneLine};`;
   if (member.length <= DTS_PRINT_WIDTH) return oneLine;
   const { newline, step } = layout;
-  return `readonly (${newline}${keys.map((key) => `${indentation}${step}| ${key}`).join(newline)}${newline}${indentation})[]`;
+  const unionLine = `${indentation}${step}${union}`;
+  const lines =
+    unionLine.length <= DTS_PRINT_WIDTH
+      ? unionLine
+      : keys.map((key) => `${indentation}${step}| ${key}`).join(newline);
+  return `readonly (${newline}${lines}${newline}${indentation})[]`;
 }
 
 /** The `contract.d.ts` text with the contract's `capabilities` type, or a development build's grouped `requiredCapabilities` type, the one just before its `extensions` (or, in an older file, `extensionPacks`), replaced by `requiredCapabilities`, the array of the union of `required`'s keys. A file where that type is not found, such as one already in the list form, is returned as it is: its contract type stays valid, and `prisma contract emit` writes it again. */

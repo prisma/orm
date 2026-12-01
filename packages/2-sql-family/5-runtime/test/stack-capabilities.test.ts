@@ -91,7 +91,7 @@ describe('capabilitiesNotProvided', () => {
     ]);
   });
 
-  it('refuses a driver that declares its capabilities grouped by provider, as a development build did, naming it', () => {
+  it('refuses a driver that declares its capabilities grouped by provider, as a development build did, naming it by its id', () => {
     const contract = contractRequiring(['conn.interactiveTransactions']);
     const stack = stackDeclaring({
       driver: { conn: { interactiveTransactions: true } } as unknown as Capabilities,
@@ -99,9 +99,28 @@ describe('capabilitiesNotProvided', () => {
 
     expect(() => capabilitiesNotProvided(contract, stack)).toThrow(
       expect.objectContaining({
-        name: 'InvariantError',
+        code: 'CONTRACT.PACK_CONTRIBUTION_INVALID',
         message: expect.stringContaining(
-          'The component "driver" declares capabilities that are not a list of capability keys',
+          'The component "test-driver" declares capabilities that are not a list of capability keys',
+        ),
+      }),
+    );
+  });
+
+  it('names a driver instance that has no id by its family and target', () => {
+    const contract = contractRequiring(['conn.interactiveTransactions']);
+    const stack = stackDeclaring({});
+    const driver = {
+      familyId: 'sql',
+      targetId: 'postgres',
+      capabilities: { conn: { interactiveTransactions: true } } as unknown as Capabilities,
+    };
+
+    expect(() => capabilitiesNotProvided(contract, { adapter: stack.adapter, driver })).toThrow(
+      expect.objectContaining({
+        code: 'CONTRACT.PACK_CONTRIBUTION_INVALID',
+        message: expect.stringContaining(
+          'The component "sql postgres driver" declares capabilities that are not a list of capability keys',
         ),
       }),
     );

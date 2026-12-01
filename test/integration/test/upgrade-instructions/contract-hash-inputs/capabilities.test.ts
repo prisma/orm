@@ -253,9 +253,7 @@ describe('a contract a development build wrote, with its required capabilities g
         'export type Contract = {',
         "  readonly target: 'postgres';",
         '  readonly requiredCapabilities: readonly (',
-        "    | 'conn.interactiveTransactions'",
-        "    | 'db.lateral'",
-        "    | 'db.returning'",
+        "    'conn.interactiveTransactions' | 'db.lateral' | 'db.returning'",
         '  )[];',
         '  readonly extensions: {};',
         '};',
@@ -267,6 +265,90 @@ describe('a contract a development build wrote, with its required capabilities g
   it('changes nothing on a second run', () => {
     expect(runScript(root).status).toBe(0);
     expect(JSON.parse(readFileSync(join(root, 'contract.json'), 'utf8'))).toEqual(contract);
+  });
+});
+
+describe('the contract.d.ts type of a grouped list, laid out as prisma contract emit lays it out', () => {
+  function rewrittenDts(grouped: Matrix): string {
+    const root = emptyWorkDir();
+    const listed = JSON.parse(contractOfTarget('postgres', {}, keysOf(grouped)));
+    const { capabilities: _capabilities, ...withoutCapabilities } = listed;
+    writeFileSync(
+      join(root, 'contract.json'),
+      JSON.stringify(
+        {
+          ...withoutCapabilities,
+          requiredCapabilities: grouped,
+          profileHash: computeProfileHashOfGroups(grouped),
+        },
+        null,
+        2,
+      ),
+    );
+    writeFileSync(
+      join(root, 'contract.d.ts'),
+      'export type Contract = {\n  readonly requiredCapabilities: { readonly db: {} };\n  readonly extensions: {};\n};\n',
+    );
+    const run = runScript(root);
+    expect({ status: run.status, stderr: run.stderr }).toEqual({ status: 0, stderr: '' });
+    return readFileSync(join(root, 'contract.d.ts'), 'utf8');
+  }
+
+  function dtsWith(...typeLines: readonly string[]): string {
+    return ['export type Contract = {', ...typeLines, '  readonly extensions: {};', '};', ''].join(
+      '\n',
+    );
+  }
+
+  it('writes one key as an array of that key', () => {
+    expect(rewrittenDts({ db: { returning: true } })).toBe(
+      dtsWith("  readonly requiredCapabilities: readonly 'db.returning'[];"),
+    );
+  });
+
+  it('writes a few keys that do not fit beside the name on one line inside the parentheses', () => {
+    expect(
+      rewrittenDts({
+        db: { distinctOn: true, jsonAgg: true, lateral: true, returning: true },
+        conn: { interactiveTransactions: true },
+      }),
+    ).toBe(
+      dtsWith(
+        '  readonly requiredCapabilities: readonly (',
+        "    'conn.interactiveTransactions' | 'db.distinctOn' | 'db.jsonAgg' | 'db.lateral' | 'db.returning'",
+        '  )[];',
+      ),
+    );
+  });
+
+  it('writes many keys one to a line', () => {
+    expect(
+      rewrittenDts({
+        db: {
+          checkConstraint: true,
+          distinctOn: true,
+          jsonAgg: true,
+          lateral: true,
+          limit: true,
+          orderBy: true,
+          returning: true,
+        },
+        conn: { interactiveTransactions: true },
+      }),
+    ).toBe(
+      dtsWith(
+        '  readonly requiredCapabilities: readonly (',
+        "    | 'conn.interactiveTransactions'",
+        "    | 'db.checkConstraint'",
+        "    | 'db.distinctOn'",
+        "    | 'db.jsonAgg'",
+        "    | 'db.lateral'",
+        "    | 'db.limit'",
+        "    | 'db.orderBy'",
+        "    | 'db.returning'",
+        '  )[];',
+      ),
+    );
   });
 });
 
