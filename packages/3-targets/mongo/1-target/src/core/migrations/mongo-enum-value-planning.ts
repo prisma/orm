@@ -34,7 +34,7 @@ import { notOk, ok, type Result } from '@internal/utils/result';
 import { type StoredValue, unrewritableKeyReason } from './migration-factories';
 import { collectionControlPolicy } from './mongo-control-policy';
 import { modelCoordinates } from './mongo-model-coordinates';
-import { joinedList, ONE_AT_A_TIME } from './mongo-plan-text';
+import { joinedList, ONE_AT_A_TIME, twoPlansText } from './mongo-plan-text';
 import { inTwoSteps } from './mongo-rewrite-overlaps';
 import { type ArrivalOf, type PlannedRewrite, rewriteRefusals } from './mongo-rewrite-refusals';
 import { renameRefused } from './mongo-storage-renames';
@@ -522,7 +522,7 @@ function movesTwoPlans(
       ? [`give ${memberText(enums, move.enumValue)} the stored value ${valueText(move.to)}`]
       : [],
   );
-  return `Make the change in two plans: first ${first.join('; ')}; and plan and apply that; then ${second.join('; ')}; and plan again.`;
+  return twoPlansText(first.join('; '), second.join('; '));
 }
 
 /** Members that keep their names and move stored values in a cycle, or along a chain, which MongoDB cannot rewrite in one migration. */
@@ -560,7 +560,7 @@ function memberMergingRefusal(
   return renameRefused(
     undefined,
     `${changeText(enums, move)}: the origin enum stores ${valueText(move.to)} as enum value ${holderText}`,
-    `A changed stored value is rewritten in every document that holds it, so the documents of ${member} would hold ${valueText(move.to)} as the documents of ${holderText} do, and their data would merge. Make the change in two plans: first remove enum value ${holderText}, and plan and apply that; then give ${member} the stored value ${valueText(move.to)}, and plan again. The first plan asks about the documents that hold ${valueText(move.to)}. If you answer it with --delete ${holderFlag}, a required field cannot lose its value: before that plan applies, delete those documents in the database, or set them to ${valueText(move.from)} there to merge their data with the data of ${member} on purpose.`,
+    `A changed stored value is rewritten in every document that holds it, so the documents of ${member} would hold ${valueText(move.to)} as the documents of ${holderText} do, and their data would merge. ${twoPlansText(`remove enum value ${holderText}`, `give ${member} the stored value ${valueText(move.to)}`)} The first plan asks about the documents that hold ${valueText(move.to)}. If you answer it with --delete ${holderFlag}, a required field cannot lose its value: before that plan applies, delete those documents in the database, or set them to ${valueText(move.from)} there to merge their data with the data of ${member} on purpose.`,
   );
 }
 

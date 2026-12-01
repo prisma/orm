@@ -66,7 +66,7 @@ const THROUGH_SWAP = usersPsl('  ACTIVE = "prisma_swap_1"\n  ARCHIVED = "prisma_
 const SWAP_REFUSAL = {
   summary:
     'Cannot change the stored values of enum "Status": enum values "Status.ACTIVE" and "Status.ARCHIVED" move stored values in a cycle, "active" to "archived" and "archived" to "active", and a rewrite of one would overwrite the other before it is read',
-  why: 'The plan rewrites a changed stored value in every document that holds it, one value at a time, so when values trade places, whichever is rewritten first overwrites the other before it is read. Make the change in two plans: first give "Status.ACTIVE" a stored value no member stores, such as "prisma_swap_1"; give "Status.ARCHIVED" a stored value no member stores, such as "prisma_swap_2"; and plan and apply that; then give "Status.ACTIVE" the stored value "archived"; give "Status.ARCHIVED" the stored value "active"; and plan again.',
+  why: 'The plan rewrites a changed stored value in every document that holds it, one value at a time, so when values trade places, whichever is rewritten first overwrites the other before it is read. Make the change in two plans: first give "Status.ACTIVE" a stored value no member stores, such as "prisma_swap_1"; give "Status.ARCHIVED" a stored value no member stores, such as "prisma_swap_2", run contract emit, and plan and apply that; then give "Status.ACTIVE" the stored value "archived"; give "Status.ARCHIVED" the stored value "active", run contract emit again, and plan again.',
 };
 
 const SWAPPED_DOCUMENTS: readonly Document[] = [
@@ -486,7 +486,7 @@ describe('Journeys (MongoDB): enum value statements', {
       planningFailure({
         summary:
           'Cannot change the stored value of enum value "Status.ACTIVE" from "active" to "archived": the origin enum stores "archived" as enum value "Status.ARCHIVED"',
-        why: 'A changed stored value is rewritten in every document that holds it, so the documents of "Status.ACTIVE" would hold "archived" as the documents of "Status.ARCHIVED" do, and their data would merge. Make the change in two plans: first remove enum value "Status.ARCHIVED", and plan and apply that; then give "Status.ACTIVE" the stored value "archived", and plan again. The first plan asks about the documents that hold "archived". If you answer it with --delete Status.ARCHIVED, a required field cannot lose its value: before that plan applies, delete those documents in the database, or set them to "active" there to merge their data with the data of "Status.ACTIVE" on purpose.',
+        why: 'A changed stored value is rewritten in every document that holds it, so the documents of "Status.ACTIVE" would hold "archived" as the documents of "Status.ARCHIVED" do, and their data would merge. Make the change in two plans: first remove enum value "Status.ARCHIVED", run contract emit, and plan and apply that; then give "Status.ACTIVE" the stored value "archived", run contract emit again, and plan again. The first plan asks about the documents that hold "archived". If you answer it with --delete Status.ARCHIVED, a required field cannot lose its value: before that plan applies, delete those documents in the database, or set them to "active" there to merge their data with the data of "Status.ACTIVE" on purpose.',
       }),
     );
 

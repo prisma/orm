@@ -346,3 +346,25 @@ export function documentMovesText(moves: readonly DocumentMove[]): string {
     stopText(moves),
   ].join('\n\n');
 }
+
+/**
+ * A change made in two plans, each after its own change of the contract source: `first` frees what
+ * the change needs, and `then` makes it. Each plan reads the emitted contract, so each step runs
+ * `contract emit` before it plans. `statements` names the statements the first plan repeats and the
+ * second leaves out; `firstDoes` says what applying the first plan achieves.
+ */
+export function twoPlansText(
+  first: string,
+  then: string,
+  options: {
+    readonly statements?: 'statement' | 'statements' | undefined;
+    readonly firstDoes?: string | undefined;
+  } = {},
+): string {
+  const { statements, firstDoes } = options;
+  const repeated = statements === undefined ? '' : ` with the same ${statements}`;
+  const leftOut =
+    statements === undefined ? '' : ` without ${statements === 'statement' ? 'it' : 'them'}`;
+  const achieves = firstDoes === undefined ? '' : `, ${firstDoes}`;
+  return `Make the change in two plans: first ${first}, run contract emit, and plan and apply that${repeated}${achieves}; then ${then}, run contract emit again, and plan again${leftOut}.`;
+}

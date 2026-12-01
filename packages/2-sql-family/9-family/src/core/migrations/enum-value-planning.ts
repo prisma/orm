@@ -22,7 +22,7 @@ import { structuredError } from '@internal/utils/structured-error';
 import { buildColumnCodecRef } from './contract-to-schema-ir';
 import { jsonPathText } from './json-path';
 import { isSqlModelStorage, tableControlPolicy } from './model-storage';
-import { joinedList } from './plan-text';
+import { joinedList, twoPlansText } from './plan-text';
 import type { SchemaTables } from './schema-tables';
 import type { SqlPlannerConflict } from './types';
 import { type UnlistedValueObjectPlace, valueObjectPlaces } from './value-object-field-planning';
@@ -352,7 +352,11 @@ function cycleTwoPlans(
     ),
   );
   const member = `"${destinationMemberText(enums, first)}"`;
-  return `Make the change in two plans: first give ${member} a stored value no member stores, such as ${enums.text(swap)}, and give ${others}, and plan and apply that${withStatements ? ' with the same statements' : ''}; then give ${member} the stored value ${enums.text(first.to)}, and plan again${withStatements ? ' without them' : ''}.`;
+  return twoPlansText(
+    `give ${member} a stored value no member stores, such as ${enums.text(swap)}, and give ${others}`,
+    `give ${member} the stored value ${enums.text(first.to)}`,
+    { statements: withStatements ? 'statements' : undefined },
+  );
 }
 
 function cycleRefusal(
@@ -391,7 +395,7 @@ function changeMergingRefusal(
   return {
     kind: 'unsupportedOperation',
     summary: `${changeText(enums, change)}: the origin enum stores ${toText} as enum value "${holderText}"`,
-    why: `A changed stored value is rewritten in every row that holds it, so the rows of "${member}" would hold ${toText} as the rows of "${holderText}" do, and their data would merge. Make the change in two plans: first remove enum value "${holderText}", and plan and apply that; then give "${member}" the stored value ${toText}, and plan again. The first plan asks about the rows that hold ${toText}. If you answer it with --delete ${holderText}, a column that takes no NULL cannot keep those rows: before that plan applies, delete them in the database, or set them to ${fromText} there to merge their data with the data of "${member}" on purpose.`,
+    why: `A changed stored value is rewritten in every row that holds it, so the rows of "${member}" would hold ${toText} as the rows of "${holderText}" do, and their data would merge. ${twoPlansText(`remove enum value "${holderText}"`, `give "${member}" the stored value ${toText}`)} The first plan asks about the rows that hold ${toText}. If you answer it with --delete ${holderText}, a column that takes no NULL cannot keep those rows: before that plan applies, delete them in the database, or set them to ${fromText} there to merge their data with the data of "${member}" on purpose.`,
   };
 }
 

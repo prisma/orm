@@ -23,7 +23,7 @@ describe('MongoMigrationPlanner, enum values that keep their names and trade or 
         kind: 'unsupportedOperation',
         summary:
           'Cannot change the stored values of enum "Status": enum values "Status.ACTIVE" and "Status.ARCHIVED" move stored values in a cycle, "active" to "archived" and "archived" to "active", and a rewrite of one would overwrite the other before it is read',
-        why: 'The plan rewrites a changed stored value in every document that holds it, one value at a time, so when values trade places, whichever is rewritten first overwrites the other before it is read. Make the change in two plans: first give "Status.ACTIVE" a stored value no member stores, such as "prisma_swap_1"; give "Status.ARCHIVED" a stored value no member stores, such as "prisma_swap_2"; and plan and apply that; then give "Status.ACTIVE" the stored value "archived"; give "Status.ARCHIVED" the stored value "active"; and plan again.',
+        why: 'The plan rewrites a changed stored value in every document that holds it, one value at a time, so when values trade places, whichever is rewritten first overwrites the other before it is read. Make the change in two plans: first give "Status.ACTIVE" a stored value no member stores, such as "prisma_swap_1"; give "Status.ARCHIVED" a stored value no member stores, such as "prisma_swap_2", run contract emit, and plan and apply that; then give "Status.ACTIVE" the stored value "archived"; give "Status.ARCHIVED" the stored value "active", run contract emit again, and plan again.',
       },
     ]);
   });
@@ -37,7 +37,7 @@ describe('MongoMigrationPlanner, enum values that keep their names and trade or 
       }),
     );
     expect(refusal?.why).toContain(
-      'first give "Status.A" a stored value no member stores, such as "0"; give "Status.B" a stored value no member stores, such as "1";',
+      'first give "Status.A" a stored value no member stores, such as "0"; give "Status.B" a stored value no member stores, such as "1", run contract emit, and plan and apply that;',
     );
   });
 
@@ -50,7 +50,7 @@ describe('MongoMigrationPlanner, enum values that keep their names and trade or 
       }),
     );
     expect(refusal?.why).toContain(
-      'first give "Status.A" a stored value no member stores, such as "0"; give "Status.B" a stored value no member stores, such as "2";',
+      'first give "Status.A" a stored value no member stores, such as "0"; give "Status.B" a stored value no member stores, such as "2", run contract emit, and plan and apply that;',
     );
   });
 
@@ -67,7 +67,7 @@ describe('MongoMigrationPlanner, enum values that keep their names and trade or 
       }),
     );
     expect(refusal?.why).toContain(
-      'first give "Status.A" a stored value no member stores, such as 0; give "Status.B" a stored value no member stores, such as 2;',
+      'first give "Status.A" a stored value no member stores, such as 0; give "Status.B" a stored value no member stores, such as 2, run contract emit, and plan and apply that;',
     );
   });
 
@@ -85,7 +85,7 @@ describe('MongoMigrationPlanner, enum values that keep their names and trade or 
         kind: 'unsupportedOperation',
         summary:
           'Cannot change the stored values of enum "Status": enum values "Status.A" and "Status.B" move stored values along a chain, "a" to "b" and "b" to "c", and a rewrite of one would write a value another still has to read',
-        why: 'MongoDB applies a migration\'s operations one at a time, without a transaction, and knows that an operation already ran only from the documents. A rewrite of a value that another rewrite of the same migration writes would act on what that one wrote when the migration runs again after a later operation stops. Make the change in two plans: first give "Status.A" a stored value no member stores, such as "prisma_swap_1"; give "Status.B" the stored value "c"; and plan and apply that; then give "Status.A" the stored value "b"; and plan again.',
+        why: 'MongoDB applies a migration\'s operations one at a time, without a transaction, and knows that an operation already ran only from the documents. A rewrite of a value that another rewrite of the same migration writes would act on what that one wrote when the migration runs again after a later operation stops. Make the change in two plans: first give "Status.A" a stored value no member stores, such as "prisma_swap_1"; give "Status.B" the stored value "c", run contract emit, and plan and apply that; then give "Status.A" the stored value "b", run contract emit again, and plan again.',
       },
     ]);
   });
@@ -104,7 +104,7 @@ describe('MongoMigrationPlanner, enum values that keep their names and trade or 
         kind: 'unsupportedOperation',
         summary:
           'Cannot change the stored value of enum value "Status.A" from "a" to "x": the origin enum stores "x" as enum value "Status.X"',
-        why: 'A changed stored value is rewritten in every document that holds it, so the documents of "Status.A" would hold "x" as the documents of "Status.X" do, and their data would merge. Make the change in two plans: first remove enum value "Status.X", and plan and apply that; then give "Status.A" the stored value "x", and plan again. The first plan asks about the documents that hold "x". If you answer it with --delete Status.X, a required field cannot lose its value: before that plan applies, delete those documents in the database, or set them to "a" there to merge their data with the data of "Status.A" on purpose.',
+        why: 'A changed stored value is rewritten in every document that holds it, so the documents of "Status.A" would hold "x" as the documents of "Status.X" do, and their data would merge. Make the change in two plans: first remove enum value "Status.X", run contract emit, and plan and apply that; then give "Status.A" the stored value "x", run contract emit again, and plan again. The first plan asks about the documents that hold "x". If you answer it with --delete Status.X, a required field cannot lose its value: before that plan applies, delete those documents in the database, or set them to "a" there to merge their data with the data of "Status.A" on purpose.',
       },
     ]);
   });

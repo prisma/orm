@@ -23,6 +23,7 @@ import {
   joinedList,
   modelsText,
   ONE_AT_A_TIME,
+  twoPlansText,
 } from './mongo-plan-text';
 import {
   type CollectionChange,
@@ -138,7 +139,12 @@ function temporaryNamesRoute(
 ): string {
   const give = (name: (move: RouteMove) => string) =>
     joinedList(moves.map((move) => `${move.objects} the ${nounWithMap(noun)} "${name(move)}"`));
-  return `Make the change in two plans: first give ${give(({ through }) => through)}, ${noun}s neither contract uses, and plan and apply that${withStatements ? ' with the same statements' : ''}; then give ${give(({ to }) => to)}, and plan again${withStatements ? ' without them' : ''}. If ${databaseHolds(noun)} one of those names, pick another.`;
+  const route = twoPlansText(
+    `give ${give(({ through }) => through)}, ${noun}s neither contract uses`,
+    `give ${give(({ to }) => to)}`,
+    { statements: withStatements ? 'statements' : undefined },
+  );
+  return `${route} If ${databaseHolds(noun)} one of those names, pick another.`;
 }
 
 /**
@@ -298,7 +304,7 @@ function collectionRenameConflict(
     return renameRefused(
       undefined,
       `${label}: the schema being planned from already has a collection "${to}"`,
-      `${text}, and the schema being planned from already has collection "${to}"${holders.length === 0 ? '' : `, the collection of ${modelsText(holders)}`}. ${mergedText(holders, to, contracts)}Without the rename the plan would read the ${misread(to)}. Make the change in two plans: first ${freeName('collection', to, { text: modelsText(holders), count: holders.length }, unused(used, to))}, and plan and apply that; then make this change and plan again.`,
+      `${text}, and the schema being planned from already has collection "${to}"${holders.length === 0 ? '' : `, the collection of ${modelsText(holders)}`}. ${mergedText(holders, to, contracts)}Without the rename the plan would read the ${misread(to)}. ${twoPlansText(freeName('collection', to, { text: modelsText(holders), count: holders.length }, unused(used, to)), 'make this change')}`,
     );
   }
   const takes = others.find((other) => hasStatement(other) && other.to === from);
@@ -344,7 +350,7 @@ export function freedNameReusedConflict(
   return renameRefused(
     statement,
     `${label}: the destination ${holding}, the name the rename frees`,
-    `${text}, and the destination ${holding}. ${ONE_AT_A_TIME} A collection rename runs again only while its old collection exists and its new one does not. Once collection "${from}" exists again, a migration that stopped after the rename cannot be run again to finish it. Make the change in two plans: first rename collection "${from}" to "${to}" and leave collection "${from}" out of the contract, and plan and apply that${statement === undefined ? '' : ' with the same statement'}; then add what the destination stores in collection "${from}", and plan again${statement === undefined ? '' : ' without it'}.`,
+    `${text}, and the destination ${holding}. ${ONE_AT_A_TIME} A collection rename runs again only while its old collection exists and its new one does not. Once collection "${from}" exists again, a migration that stopped after the rename cannot be run again to finish it. ${twoPlansText(`rename collection "${from}" to "${to}" and leave collection "${from}" out of the contract`, `add what the destination stores in collection "${from}"`, { statements: statement === undefined ? undefined : 'statement' })}`,
   );
 }
 
@@ -585,7 +591,7 @@ function fieldRenameConflict(
     return renameRefused(
       undefined,
       `${label}: ${holding} already hold ${noun} "${change.to}"`,
-      `${text}, and ${holding} already hold ${noun} "${change.to}", the stored name of ${holdersText(holders)}. Without the rename the plan would read the ${misread(change.to)}. ${relationHolders.length > 0 ? `Removing ${holdersText(relationHolders)} does not free the name: it plans nothing, and its key stays in the documents. Keep the stored name "${change.from}" of ${moving} in the contract.` : removedModels.length > 0 ? `Make the change in two plans: first keep ${modelsText(removedModels)} and ${freeName(routeNoun(change.nameKind), change.to, { text: holdersText(holders), count: holders.length }, unused(used, change.to))}, and plan and apply that, which frees the name in the documents; then make this change and plan again. Removing ${modelsText(removedModels)} does not free the name: it plans nothing, and ${removedModels.length === 1 ? 'its' : 'their'} key stays in the documents. Or keep the stored name "${change.from}" of ${moving} in the contract.` : `Make the change in two plans: first ${freeName(routeNoun(change.nameKind), change.to, { text: holdersText(holders), count: holders.length }, unused(used, change.to))}, and plan and apply that; then make this change and plan again.`}`,
+      `${text}, and ${holding} already hold ${noun} "${change.to}", the stored name of ${holdersText(holders)}. Without the rename the plan would read the ${misread(change.to)}. ${relationHolders.length > 0 ? `Removing ${holdersText(relationHolders)} does not free the name: it plans nothing, and its key stays in the documents. Keep the stored name "${change.from}" of ${moving} in the contract.` : removedModels.length > 0 ? `${twoPlansText(`keep ${modelsText(removedModels)} and ${freeName(routeNoun(change.nameKind), change.to, { text: holdersText(holders), count: holders.length }, unused(used, change.to))}`, 'make this change', { firstDoes: 'which frees the name in the documents' })} Removing ${modelsText(removedModels)} does not free the name: it plans nothing, and ${removedModels.length === 1 ? 'its' : 'their'} key stays in the documents. Or keep the stored name "${change.from}" of ${moving} in the contract.` : twoPlansText(freeName(routeNoun(change.nameKind), change.to, { text: holdersText(holders), count: holders.length }, unused(used, change.to)), 'make this change')}`,
     );
   }
   const takes = others.find(
