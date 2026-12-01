@@ -477,6 +477,7 @@ function renameTargetExistsRefusal(
   op: MongoMigrationPlanOperation,
   failed: MongoMigrationCheck,
   before: Ran,
+  inMigration: boolean,
 ): MongoMigrationRunnerResult | undefined {
   const rename = op.execute.find(
     (step) => step.command instanceof RenameCollectionCommand,
@@ -485,11 +486,18 @@ function renameTargetExistsRefusal(
     return undefined;
   }
   const { collection: from, to } = rename;
+  const drop = rerunText(
+    `If ${to} holds nothing you need, drop it, then run the command again`,
+    before,
+  );
+  const why = inMigration
+    ? `${drop} If an earlier operation of the same migration created ${to}, as a createIndex on ${to} does, in its migration.ts ${byHandRenamePlacement(from, to)}, run node on that migration.ts, and then drop ${to} and run the command again. If ${to} is a temporary name that a refused rename suggested, you can instead delete this migration, give the model another temporary name that the database does not have, and plan again.`
+    : `${drop} If ${to} is a temporary name that a refused rename suggested, you can instead give the model another temporary name that the database does not have in the contract source, run contract emit, and run the command again.`;
   return runnerFailure(
     'MIGRATION.PRECHECK_FAILED',
     `Operation ${op.id} stopped: collection ${to} already exists, so collection ${from} cannot be renamed to it`,
     {
-      why: `${rerunText(`If ${to} holds nothing you need, drop it, then run the command again`, before)} If an earlier operation of the same migration created ${to}, as a createIndex on ${to} does, in its migration.ts ${byHandRenamePlacement(from, to)}, run node on that migration.ts, and then drop ${to} and run the command again. If ${to} is a temporary name that a refused rename suggested, you can instead delete this migration, give the model another temporary name that the database does not have, and plan again.`,
+      why,
       meta: { operationId: op.id },
     },
   );
@@ -508,8 +516,16 @@ function failedCreateOf(
     : undefined;
 }
 
-function createOptionsText(create: CreateCollectionCommand): string {
-  return `the options the createCollection call of this migration's migration.ts sets, ${create.validator === undefined ? 'and no validator, since that call sets none' : 'its validator among them'}`;
+function createOptionsText(create: CreateCollectionCommand, inMigration: boolean): string {
+  const validator =
+    create.validator !== undefined
+      ? 'its validator among them'
+      : inMigration
+        ? 'and no validator, since that call sets none'
+        : 'and no validator, since the contract gives it none';
+  return inMigration
+    ? `the options the createCollection call of this migration's migration.ts sets, ${validator}`
+    : `the options the contract gives it, ${validator}`;
 }
 
 /**
@@ -521,10 +537,13 @@ function createTargetExistsRefusal(
   op: MongoMigrationPlanOperation,
   failed: MongoMigrationCheck,
   before: Ran,
+  inMigration: boolean,
 ): MongoMigrationRunnerResult | undefined {
   const create = failedCreateOf(op, failed);
   if (create === undefined || op.postcheck.length === 0) return undefined;
   const name = create.collection;
+  const creator = inMigration ? 'this migration' : 'this run';
+  const options = createOptionsText(create, inMigration);
   const drop = rerunText(
     `If ${name} holds nothing you need, drop it, then run the command again`,
     before,
@@ -534,16 +553,16 @@ function createTargetExistsRefusal(
       'MIGRATION.PRECHECK_FAILED',
       `Operation ${op.id} stopped: collection ${name} already exists`,
       {
-        why: `The runner did not compare the options of collection ${name} with those this migration creates it with, since postchecks or idempotency checks are turned off. ${drop} Otherwise run the command again with postchecks and idempotency checks on: only they skip the creation, and they skip it if ${name} has ${createOptionsText(create)}. If it does not, give it those options first.`,
+        why: `The runner did not compare the options of collection ${name} with those ${creator} creates it with, since postchecks or idempotency checks are turned off. ${drop} Otherwise run the command again with postchecks and idempotency checks on: only they skip the creation, and they skip it if ${name} has ${options}. If it does not, give it those options first.`,
         meta: { operationId: op.id },
       },
     );
   }
   return runnerFailure(
     'MIGRATION.PRECHECK_FAILED',
-    `Operation ${op.id} stopped: collection ${name} already exists without the options this migration creates it with`,
+    `Operation ${op.id} stopped: collection ${name} already exists without the options ${creator} creates it with`,
     {
-      why: `${drop} Otherwise give it ${createOptionsText(create)}, and run the command again: the creation is then skipped.`,
+      why: `${drop} Otherwise give it ${options}, and run the command again: the creation is then skipped.`,
       meta: { operationId: op.id },
     },
   );
@@ -632,7 +651,7 @@ function uncheckedCreateTargetExistsRefusal(
   migration: MigrationOfOperation,
 ): MongoMigrationRunnerResult {
   const name = create.collection;
-  const skipped = `the creation is then skipped if ${name} has ${createOptionsText(create)}`;
+  const skipped = `the creation is then skipped if ${name} has ${createOptionsText(create, true)}`;
   const emittedAgain =
     migration.space === APP_SPACE_ID
       ? `If no other database has applied this migration, run its migration.ts with node, which writes its ops.json again with the after-check and changes the migration's hash, then run the command again${before.skips ? `: ${skipped}.` : ` with postchecks and idempotency checks on, since only they skip it: ${skipped}.`}`
@@ -2045,9 +2064,11 @@ export class MongoMigrationRunner {
           );
           if (failing !== undefined) {
             const failedCheck = failedCheckOf(operation.id, 'precheck', failing);
+            const inMigration =
+              migrationDirNameAt(options.migrationEdges, operationIndex) !== undefined;
             return (
-              renameTargetExistsRefusal(operation, failing, ran(operationIndex)) ??
-              createTargetExistsRefusal(operation, failing, ran(operationIndex)) ??
+              renameTargetExistsRefusal(operation, failing, ran(operationIndex), inMigration) ??
+              createTargetExistsRefusal(operation, failing, ran(operationIndex), inMigration) ??
               uncheckedCreateRefusal(operation, failing, ran(operationIndex), options, {
                 space,
                 operationIndex,
@@ -2056,13 +2077,7 @@ export class MongoMigrationRunner {
                 operation,
                 failing,
                 options.destinationContract,
-                {
-                  operationIndex,
-                  plan: operations,
-                  skips,
-                  inMigration:
-                    migrationDirNameAt(options.migrationEdges, operationIndex) !== undefined,
-                },
+                { operationIndex, plan: operations, skips, inMigration },
               )) ??
               runnerFailure(
                 'MIGRATION.PRECHECK_FAILED',

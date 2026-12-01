@@ -263,6 +263,16 @@ export function synthEdges(plan: MigrationPlan): readonly AggregateMigrationEdge
   ];
 }
 
+/** Runs `ops` as the operations of the migration in directory `dirName`, as `db migrate` applies one on disk. */
+export function executeInMigration(
+  harness: Harness,
+  ops: readonly AnyMongoMigrationOperation[],
+  dirName: string,
+  executionChecks?: MigrationRunnerExecutionChecks,
+) {
+  return execute(harness, ops, executionChecks, undefined, dirName);
+}
+
 export interface Harness {
   readonly runner: MongoMigrationRunner;
   readonly driver: StubMongoDriver;
@@ -339,11 +349,14 @@ export async function execute(
   ops: readonly AnyMongoMigrationOperation[],
   executionChecks?: MigrationRunnerExecutionChecks,
   callbacks?: MongoMigrationRunnerExecuteOptions['callbacks'],
+  dirName?: string,
 ) {
   const plan = makePlan(ops);
   return harness.runner.execute({
     plan,
-    migrationEdges: synthEdges(plan),
+    migrationEdges: synthEdges(plan).map((edge) =>
+      dirName === undefined ? edge : { ...edge, dirName },
+    ),
     destinationContract: makeContract('dest'),
     policy: ALL_POLICY,
     frameworkComponents: [],

@@ -239,6 +239,7 @@ export function useStatementsDatabase(dbName: string) {
       readonly policy?: MigrationOperationPolicy;
       readonly callbacks?: MigrationRunnerCallbacks;
       readonly client?: MongoClient;
+      readonly dirName?: string;
     } = {},
   ) {
     const client = options.client ?? connected();
@@ -255,11 +256,14 @@ export function useStatementsDatabase(dbName: string) {
     ).execute({
       plan,
       migrationEdges: [
-        buildFabricatedMigrationEdge({
-          currentSignatureStorageHash: from.storage.storageHash,
-          destinationStorageHash: to.storage.storageHash,
-          operationCount: operations.length,
-        }),
+        {
+          ...buildFabricatedMigrationEdge({
+            currentSignatureStorageHash: from.storage.storageHash,
+            destinationStorageHash: to.storage.storageHash,
+            operationCount: operations.length,
+          }),
+          ...(options.dirName === undefined ? {} : { dirName: options.dirName }),
+        },
       ],
       destinationContract: to,
       policy: options.policy ?? policy,

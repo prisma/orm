@@ -5,6 +5,7 @@ import { createCollection } from '../src/core/migrations/migration-factories';
 import {
   ALL_POLICY,
   execute,
+  executeInMigration,
   failureFields,
   makeContract,
   makeHarness,
@@ -54,11 +55,12 @@ describe('MongoMigrationRunner, a create whose collection already exists', () =>
     const harness = makeHarness();
     harness.inspectionExecutor.collections = [{ name: 'orders' }];
 
-    const result = await execute(harness, [createCollection('orders')], {
-      prechecks: true,
-      postchecks: false,
-      idempotencyChecks: false,
-    });
+    const result = await executeInMigration(
+      harness,
+      [createCollection('orders')],
+      '20261127T0000_orders',
+      { prechecks: true, postchecks: false, idempotencyChecks: false },
+    );
 
     expect(failureFields(result.assertNotOk())).toEqual({
       code: 'MIGRATION.PRECHECK_FAILED',
@@ -72,13 +74,43 @@ describe('MongoMigrationRunner, a create whose collection already exists', () =>
     const harness = makeHarness();
     harness.inspectionExecutor.collections = [{ name: 'orders' }];
 
-    const result = await execute(harness, [
-      createCollection('orders', { validator: { $jsonSchema: { bsonType: 'object' } } }),
-    ]);
+    const result = await executeInMigration(
+      harness,
+      [createCollection('orders', { validator: { $jsonSchema: { bsonType: 'object' } } })],
+      '20261127T0000_orders',
+    );
 
     expect(failureFields(result.assertNotOk()).why).toBe(
       "If orders holds nothing you need, drop it, then run the command again; operations that already ran are skipped. Otherwise give it the options the createCollection call of this migration's migration.ts sets, its validator among them, and run the command again: the creation is then skipped. The failed apply changed nothing.",
     );
+  });
+
+  it('names the contract, not a migration.ts, when db update made the create, which writes none', async () => {
+    const harness = makeHarness();
+    harness.inspectionExecutor.collections = [{ name: 'orders' }];
+
+    const checked = await execute(harness, [createCollection('orders')]);
+    const unchecked = await execute(harness, [createCollection('orders')], {
+      prechecks: true,
+      postchecks: false,
+      idempotencyChecks: false,
+    });
+
+    expect([checked.assertNotOk(), unchecked.assertNotOk()].map(failureFields)).toEqual([
+      {
+        code: 'MIGRATION.PRECHECK_FAILED',
+        message:
+          'Operation collection.orders.create stopped: collection orders already exists without the options this run creates it with',
+        why: 'If orders holds nothing you need, drop it, then run the command again; operations that already ran are skipped. Otherwise give it the options the contract gives it, and no validator, since the contract gives it none, and run the command again: the creation is then skipped. The failed apply changed nothing.',
+        meta: { operationId: 'collection.orders.create', databaseUnchanged: true },
+      },
+      {
+        code: 'MIGRATION.PRECHECK_FAILED',
+        message: 'Operation collection.orders.create stopped: collection orders already exists',
+        why: 'The runner did not compare the options of collection orders with those this run creates it with, since postchecks or idempotency checks are turned off. If orders holds nothing you need, drop it, then run the command again. With postchecks or idempotency checks turned off, a run skips no operation, so each operation that already ran runs again. Otherwise run the command again with postchecks and idempotency checks on: only they skip the creation, and they skip it if orders has the options the contract gives it, and no validator, since the contract gives it none. If it does not, give it those options first. The failed apply changed nothing.',
+        meta: { operationId: 'collection.orders.create', databaseUnchanged: true },
+      },
+    ]);
   });
 
   it('says the runner cannot tell who made the collection when the create has no after-check, and gives the three ways on', async () => {
