@@ -168,3 +168,12 @@ Checked against GitHub (prisma/orm, prisma/prisma-cli, prisma/composer, prisma/w
 - **Stream 6, row 14.** Outside contributor pull request prisma/orm#31265 (5-second lock wait limit when none is configured), opened 2026-11-29, review required. The design is in issue prisma/orm#31182.
 - **Stream 6, row 18.** Started 2026-11-29 by laozi-26, so in progress.
 - **Totals.** Stream 6's line said 10 Must; the table has 12 (rows 16 and 18 were missed).
+
+## Refresh of 2026-12-01, 03:00 UTC (neville-41)
+
+The earlier refresh's header said 2026-12-01, 20:30 UTC; it ran on 2026-11-30 at 20:30 UTC.
+
+- Stream 5 row 10: prisma/orm#31291 (in CI, `db init` and `db update` leave the development database's ref file alone) merged 2026-12-01 at 02:42 UTC. The entries whose fix is outside prisma/orm are still not started, so the row stays in progress.
+- Stream 6 row 10: Will requested changes on prisma/orm#31269 at 02:14 UTC and it is a draft again.
+- Unchanged: prisma/orm#31299 in review; #31296 and #31295 drafts; #31265 waiting for review; #30535 approved and not merged. No release since `8.0.0-rc.25`; the dev tag is `8.0.1-dev.29`.
+- Stream 7 was updated by khan-87 since the earlier refresh (row 7 done, totals 42 of 61). prisma/orm#31312 (TML-3978: a role that may not read Prisma's tables is told the grant it needs) is open after row 7 was marked done; left to khan-87.

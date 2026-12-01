@@ -1,6 +1,6 @@
 # Handover: Prisma 8 GA planning
 
-Written 2026-10-20 by brigid-15. It replaces any earlier handover. Read it, then [for-agents.md](for-agents.md), then [plan.md](plan.md).
+Written 2026-10-20 by brigid-15; state brought up to date on 2026-12-01 by neville-41. It replaces any earlier handover. Read it, then [for-agents.md](for-agents.md), then [plan.md](plan.md).
 
 ## What this work is
 
@@ -10,28 +10,27 @@ The plan lives in `planning/` on the branch `planning/prisma-8-ga` in prisma/orm
 
 The typical requests from Will, and what each one means:
 
-- **"refresh the plan"**: check every row against GitHub (prisma/orm, prisma/composer, prisma/prisma-cli, and prisma/web for docs) and Linear. Update plan.md and evidence.md, recount the readiness table, commit and push.
+- **"refresh the plan"**: check every row against GitHub (prisma/orm, prisma/composer, prisma/prisma-cli, and prisma/web for docs) and Linear. The repository moved from prisma/prisma to prisma/orm; searches must name `repo:prisma/orm`. Update plan.md and evidence.md, recount the readiness table, commit and push.
 - **"what's the next highest priority for me"**: name the top unstarted Must row in Will's streams (1, 2 and 5, plus his named exceptions). Never name in-flight work or reviews. Check all three repos before calling a row unstarted.
 - **A decision or a note from Will or Serhii**: write it into decisions.md, and change plan.md if the order or a row changes. Then commit and push in the same turn.
 - **A presentation or summary for the team**: see "Team deck" below.
 
-## State on 2026-10-20
+## State on 2026-12-01
 
-GA readiness is 15 of 36 Must projects done (42%). 13 are in progress and 8 are not started. Since 2026-10-16, Will's rule is that **a project that has started is Must**, whatever it was placed as before.
+GA readiness is 42 of 61 Must projects done (69%). 13 are in progress and 6 are not started. Since 2026-10-16, Will's rule is that **a project that has started is Must**, whatever it was placed as before. The plan's "How far from GA" table has the count for each stream.
 
-| Stream | Done |
-| --- | --- |
-| 1 Foundations and breaking changes | 3 of 8 |
-| 2 Upgrade path from Prisma 7 | 1 of 7 |
-| 3 Editor and tools | 2 of 5 |
-| 4 Query features | 8 of 11 |
-| 5 Docs and the new user's first hour | 1 of 5 |
+Since 2026-12-01 the session holding this work is the coordinator of the whole plan, not only its record keeper (neville-41). Stream 7 (compatibility policy) and [rollout-8.0.md](rollout-8.0.md) are kept current by that stream's lead, khan-87; its handover is [handover-thucydides-56.md](handover-thucydides-56.md). Leave stream 7 rows and the totals for stream 7 to khan-87, and only check that they agree with GitHub.
 
-Last refresh: 2026-10-20 afternoon, by icarus-42. Open at that time: prisma/orm#30535 (file watching) and prisma/orm#30495 (skill data transforms), both approved and not merged. In review: prisma/orm#30774 (Prisma 7 planner gaps), prisma/orm#30789 (client surfaces slice 3), prisma/orm#30788 (Prisma 7 `Unsupported` reader), prisma/orm#30790 (enum members, part of TML-3389) and prisma/orm#30734 (nested writes, Serhii). Check them all first.
+The latest release is `8.0.0-rc.25` (2026-11-23). The next release candidate is the first to carry the stored-files work, the capabilities rename and Prisma's own tables (rollout part 0).
 
-The next unstarted row for Will is the **early MySQL attempt** (stream 1, row 3). No PR, ticket or recent branch exists for it; the only MySQL branches are Prisma 7 adapter work from June 2025. After it come stream 2's upgrade guide rewrite (TML-3540), the codecs (TML-3270) and the enum membership check on adoption.
+Open at the last refresh, to check first:
 
-Open item: stream 6 row 1, removing the `unbound` / `__unbound__` namespace alias, is Serhii's proposal (prisma/orm#30751, approved, not merged) and is "Not decided". Raise it with Will only if he asks about it.
+- prisma/orm#31299, expressions in updates, slice 4 (Serhii, breaking): in review. Slice 1, prisma/orm#31296, is a draft.
+- prisma/orm#31269, capability documentation clean-up (heathcliff-78): Will requested changes on 2026-12-01; draft again.
+- prisma/orm#31265, an outside contributor's limit on how long a migration waits for a table lock: overlaps stream 6 row 14 and needs checking against the design in prisma/orm#31182.
+- prisma/orm#30535, VS Code file watching: approved since October, not merged.
+- prisma/orm#31295, migration statements follow-up: draft. That project's close-out is still not done.
+- Stream 6 row 5, database change policies: every slice merged, including Composer's prisma/composer#463, which is not in a Composer release. The close-out is left.
 
 ## Mistakes made in this work, and the rule each one taught
 
