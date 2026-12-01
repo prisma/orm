@@ -4,7 +4,7 @@
 
 Five slices. Slices 1 to 3 build the new repository. Slice 4 and slice 5 land here, and slice 5, the removal, went first (see the spec, "The removal comes first").
 
-**Status (2026-11-30):** slices 1, 4 and 5 done (prisma/orm#31254 merged); slices 2 and 3 are on the new repository's `main` with CI green; prisma/orm#31261, #31258, #31260 and #31266 merged; prisma/orm#31262 (the upgrade skill) merged. prisma/orm#31283 exports the types an extension's type names, so a contract using an extension index type passes declaration emit under pnpm. The new repository's settings are set up, apart from team access and the DCO app. prisma/orm-extension-paradedb#5 moves it to the ORM development build `8.0.1-dev.15`. The release-day change and the first publish wait for ORM release 8.0. See `handover.md`.
+**Status (2026-11-30):** slices 1, 4 and 5 done (prisma/orm#31254 merged); slices 2 and 3 are on the new repository's `main` with CI green; prisma/orm#31261, #31258, #31260 and #31266 merged; prisma/orm#31262 (the upgrade skill) merged. prisma/orm#31283 exports the types an extension's type names, so a contract using an extension index type passes declaration emit under pnpm. The new repository's settings, team access, DCO check and npm trusted publisher are set up; nothing there waits on Will until the first release. prisma/orm-extension-paradedb#5 and #6 (both merged) moved it to the ORM development build `8.0.1-dev.18`, where its nightly job against the ORM's newest `dev` packages passes. The release-day change and the first publish wait for ORM release 8.0. See `handover.md`.
 
 ```text
 4 test-only pack (here) ──► 5 removal here (done first)
@@ -13,7 +13,7 @@ Five slices. Slices 1 to 3 build the new repository. Slice 4 and slice 5 land he
 
 ## Things only Will can do
 
-These are listed once here and asked for at the slice that needs them.
+These are listed once here and asked for at the slice that needs them. All but the first real publish were done by 2026-11-30.
 
 - Slice 1: create `prisma/orm-extension-paradedb` (public) if the bot cannot, and give the bot push access and `@prisma/ORM-TS-Maintain` admin.
 - Slice 2: turn on branch protection for `main` with the required checks, the DCO app, auto-merge and squash merges.
@@ -54,7 +54,7 @@ These are listed once here and asked for at the slice that needs them.
 - **Tests that move here from this repository**, because they test ParadeDB rather than the framework. Each is copied here in this slice and deleted there in slice 5: `paradedb-bm25-narrowing.test.ts`; the ParadeDB case of `fns-parity.test-d.ts`; the declaration-emit case (`sources/paradedb.ts`, and ParadeDB in `sources/mixed.ts`); the PSL print round trip of the package's and the demo's contracts; the check of the contract's types module (now: `contract.d.ts` typechecks against `@prisma/orm-postgres/contract-types` without `skipLibCheck`); and the `db sign` / `db migrate` journey for `pg_search`, here against the real ParadeDB image rather than PGlite.
 - **The space id `paradedb` is a promise to applications:** it names their `migrations/paradedb/` folder. A test pins it. (The ORM's Prisma 7 binding no longer refers to it, since prisma/orm#31251.)
 - **Checks that keep "only what npm has" true:** a lint that refuses `@internal/*` and `@repo/*` imports anywhere; a manifest check that every `@prisma/orm-*` peer is exact (until 8.0) and matches its development dependency; a check that each `overrides` entry for the `prisma` CLI equals the peer version, and fails once it is redundant.
-- **Deep entrypoints.** `DEVELOPING.md` lists every `@prisma/orm-*` subpath the package imports, so the export-reduction work in this repository can see what an outside extension relies on (several, such as `@prisma/orm-framework/utils/internal-error`, may be renamed before GA). The list goes to that work at the same time (see [deferred.md](deferred.md)).
+- **Deep entrypoints.** `DEVELOPING.md` lists every `@prisma/orm-*` subpath the package imports, so the export-reduction work in this repository can see what an outside extension relies on (prisma/orm#31276 has since renamed `@prisma/orm-framework/utils/internal-error` to `utils/invariant-error` and removed two paths the tests used). The list goes to that work at the same time (see [deferred.md](deferred.md)).
 - **Coverage:** Vitest coverage with a threshold in the package's own `vitest.config.ts` (the copied `coverage.config.json` was deleted in slice 1).
 - **Database tests.** The demo's `bm25.integration.test.ts` and a new package-level test that applies the extension's migrations to an empty database, run against a `paradedb/paradedb` image pinned by digest, as a service container. With no database they fail with a message that says `docker compose up`; they never skip.
 - **Contract and migration check.** Re-emit the contract space and the demo's contract, regenerate migrations, and fail on any diff (this repository's `fixtures:check` for one package).
@@ -67,7 +67,7 @@ These are listed once here and asked for at the slice that needs them.
 
 **After this slice:** the new repository can publish, proven by a dry run, and a scheduled run tells it when the ORM's `main` breaks it.
 
-- **`publish.yml`.** Runs on a push to `main` that changes the package's `version`, and by hand with `dry-run` on by default. npm trusted publishing (`id-token: write`, no token), `--provenance`, tag `latest`, a git tag `v<version>` and a GitHub release with the changelog section. Refuses to publish when the version is already on npm, when the changelog has no section for it, or when the tarball check fails.
+- **`publish.yml`.** Runs on a push to `main` that changes the package's `version`, and by hand with `dry-run` on by default. Since prisma/orm-extension-paradedb#7 it also runs as a dry run on a pull request that raises the version, and `main` holds `0.0.0-unreleased`, which is never released, until the first release's pull request raises it, so no release needs a run started by hand. npm trusted publishing (`id-token: write`, no token), `--provenance`, tag `latest`, a git tag `v<version>` and a GitHub release with the changelog section. Refuses to publish when the version is already on npm, when the changelog has no section for it, or when the tarball check fails.
 - **Versioning.** The package's own `version` in `package.json`, raised by hand in the pull request that should release, with `8.0.1-ea.0` first (see the spec). It follows ADR 330's convention for packages outside this repository.
 - **Publish guards:** refuse a manifest whose `@prisma/orm-*` entries name a `-dev.` version, and refuse while any `overrides` entry for the `prisma` CLI is present.
 - **The CLI's version for an extension author.** Done in this repository's `prisma-8` skill (prisma/orm#31262): the extension and application flows say how to choose the `prisma` CLI's version.
