@@ -94,4 +94,36 @@ describe('runtime readSignature through the Postgres runtime driver', () => {
     },
     timeouts.spinUpPpgDev,
   );
+
+  it(
+    'tells a role that may not read prisma.signatures that it lacks the grant, not that the database is unsigned',
+    async () => {
+      const database = await createDevDatabase();
+      const driver = await createDriver(database.connectionString);
+      cleanups.push(async () => {
+        await driver.close();
+        await database.close();
+      });
+      await createPrismaTables(driver);
+      await driver.query(
+        `insert into prisma.signatures (space, core_hash, profile_hash, invariants)
+         values ('app', 'core', 'profile', '{}'::text[])`,
+      );
+      await driver.query('create role no_signatures_reader nologin');
+      await driver.query('grant usage on schema prisma to no_signatures_reader');
+      await driver.query('set role no_signatures_reader');
+      const queryable: SqlQueryable = {
+        execute: async () => ({ affectedRows: 0 }),
+        async *query<Row>(request: { sql: string; params?: readonly unknown[] }) {
+          yield* (await driver.query<Row>(request.sql, request.params ?? [])).rows;
+        },
+      };
+
+      await expect(createPostgresAdapter().profile.readSignature(queryable)).rejects.toMatchObject({
+        code: 'CONTRACT.SIGNATURE_READ_FAILED',
+        fix: 'Grant the role that runs this command SELECT on the table prisma.signatures, or run the command as a role that has it.',
+      });
+    },
+    timeouts.spinUpPpgDev,
+  );
 });

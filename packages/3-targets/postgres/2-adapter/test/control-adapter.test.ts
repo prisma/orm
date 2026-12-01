@@ -1994,9 +1994,7 @@ describe('PostgresControlAdapter', () => {
         createPostgresBuiltinCodecLookup(),
         createPostgresBuiltinDataTypeLookup(),
       );
-      const driver = createMockDriver([
-        { match: includes('"information_schema"."tables"'), rows: [] },
-      ]);
+      const driver = createMockDriver([{ match: includes('c.relkind'), rows: [] }]);
       await expect(adapter.readSignature(driver, 'app')).resolves.toBeNull();
     });
 
@@ -2007,8 +2005,8 @@ describe('PostgresControlAdapter', () => {
       );
       const driver = createMockDriver([
         {
-          match: includes('"information_schema"."tables"'),
-          rows: [{ table_schema: 'prisma' }],
+          match: includes('c.relkind'),
+          rows: [{ '?column?': 1 }],
         },
         { match: includes('"prisma"."signatures"'), rows: [] },
       ]);
@@ -2022,8 +2020,8 @@ describe('PostgresControlAdapter', () => {
       );
       const driver = createMockDriver([
         {
-          match: includes('"information_schema"."tables"'),
-          rows: [{ table_schema: 'prisma' }],
+          match: includes('c.relkind'),
+          rows: [{ '?column?': 1 }],
         },
         {
           match: includes('"prisma"."signatures"'),
@@ -2053,8 +2051,8 @@ describe('PostgresControlAdapter', () => {
       );
       const driver = createMockDriver([
         {
-          match: includes('"information_schema"."tables"'),
-          rows: [{ table_schema: 'prisma' }],
+          match: includes('c.relkind'),
+          rows: [{ '?column?': 1 }],
         },
         {
           match: includes('"prisma"."signatures"'),
@@ -2081,8 +2079,8 @@ describe('PostgresControlAdapter', () => {
       );
       const driver = createMockDriver([
         {
-          match: includes('"information_schema"."tables"'),
-          rows: [{ table_schema: 'prisma' }],
+          match: includes('c.relkind'),
+          rows: [{ '?column?': 1 }],
         },
         {
           match: includes('"prisma"."signatures"'),
@@ -2118,8 +2116,8 @@ describe('PostgresControlAdapter', () => {
         familyId: 'sql',
         targetId: 'postgres',
         query: async <Row = Record<string, unknown>>(sql: string) => {
-          if (sql.includes('"information_schema"."tables"')) {
-            return { rows: [{ table_schema: 'prisma' }] as unknown as Row[] };
+          if (sql.includes('c.relkind')) {
+            return { rows: [{ '?column?': 1 }] as unknown as Row[] };
           }
           throw new Error('permission denied for table signature');
         },
@@ -2156,8 +2154,8 @@ describe('PostgresControlAdapter', () => {
         familyId: 'sql',
         targetId: 'postgres',
         query: async <Row = Record<string, unknown>>(sql: string) => {
-          if (sql.includes('"information_schema"."tables"')) {
-            return { rows: [{ table_schema: 'prisma' }] as unknown as Row[] };
+          if (sql.includes('c.relkind')) {
+            return { rows: [{ '?column?': 1 }] as unknown as Row[] };
           }
           throw new SqlQueryError(message, { sqlState: '42501' });
         },
@@ -2188,7 +2186,7 @@ describe('PostgresControlAdapter', () => {
         createPostgresBuiltinDataTypeLookup(),
       );
       const driver = createMockDriver([
-        { match: includes('"information_schema"."tables"'), rows: [{ '?column?': 1 }] },
+        { match: includes('c.relkind'), rows: [{ '?column?': 1 }] },
         {
           match: includes('"prisma"."signatures"'),
           rows: [
@@ -2213,7 +2211,7 @@ describe('PostgresControlAdapter', () => {
         createPostgresBuiltinDataTypeLookup(),
       );
       const driver = createMockDriver([
-        { match: includes('"information_schema"."tables"'), rows: [{ '?column?': 1 }] },
+        { match: includes('c.relkind'), rows: [{ '?column?': 1 }] },
         {
           match: includes('"prisma"."signatures"'),
           rows: [
@@ -2258,8 +2256,8 @@ describe('PostgresControlAdapter', () => {
         targetId: 'postgres',
         query: async <Row = Record<string, unknown>>(sql: string) => {
           statements.push(sql);
-          if (sql.includes('"information_schema"')) {
-            return { rows: [{ table_schema: 'prisma' }] as unknown as Row[] };
+          if (sql.includes('c.relkind')) {
+            return { rows: [{ '?column?': 1 }] as unknown as Row[] };
           }
           if (sql.includes('"prisma"."signatures"')) {
             return { rows: rows as unknown as Row[] };
@@ -2334,10 +2332,10 @@ describe('PostgresControlAdapter', () => {
               rows: [options.access ?? { readable: true, filtered: false }] as unknown as Row[],
             };
           }
-          if (sql.includes('"information_schema"."tables"')) {
+          if (sql.includes('c.relkind')) {
             return {
               rows: (options.earlierRelease === true
-                ? [{ table_schema: 'prisma_contract' }]
+                ? [{ '?column?': 1 }]
                 : []) as unknown as Row[],
             };
           }
@@ -2475,8 +2473,8 @@ describe('PostgresControlAdapter', () => {
               })) as unknown as Row[],
             };
           }
-          if (sql.includes('"information_schema"')) {
-            return { rows: [{ table_schema: 'prisma' }] as unknown as Row[] };
+          if (sql.includes('c.relkind')) {
+            return { rows: [{ '?column?': 1 }] as unknown as Row[] };
           }
           return {
             rows: [
@@ -2505,12 +2503,12 @@ describe('PostgresControlAdapter', () => {
         own: 'abc',
         all: 'abc',
         ownStatements: [
-          expect.stringContaining('"information_schema"."tables"'),
+          expect.stringContaining('c.relkind'),
           expect.stringContaining('pg_catalog.pg_attribute'),
           'SELECT "signatures"."core_hash" AS "core_hash", "signatures"."profile_hash" AS "profile_hash", "signatures"."invariants" AS "invariants" FROM "prisma"."signatures" WHERE "signatures"."space" = $1',
         ],
         allStatements: [
-          expect.stringContaining('"information_schema"."tables"'),
+          expect.stringContaining('c.relkind'),
           'SELECT "signatures"."space" AS "space", "signatures"."core_hash" AS "core_hash", "signatures"."profile_hash" AS "profile_hash", "signatures"."invariants" AS "invariants" FROM "prisma"."signatures"',
         ],
       });
