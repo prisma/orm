@@ -14,7 +14,7 @@ Eight slices, one pull request each, in this order. PostgreSQL comes first becau
 | 2. PostgreSQL: split the marker into signatures and configuration | Merged into slice 1's branch by [prisma/orm#31242](https://github.com/prisma/orm/pull/31242), and into `main` with it |
 | 3. Commands read the policies from the database's configuration | Merged in [prisma/orm#31287](https://github.com/prisma/orm/pull/31287). Spec: [slices/3-policies-path/spec.md](slices/3-policies-path/spec.md) |
 | 4. Rename the concept from "marker" to "signature" | Merged in [prisma/orm#31297](https://github.com/prisma/orm/pull/31297). Spec: [slices/4-signature-rename/spec.md](slices/4-signature-rename/spec.md) |
-| 5. SQLite, MySQL, MariaDB and MongoDB | SQLite merged (pull request number to fill in). MySQL and MariaDB, then MongoDB, not started. Spec: [slices/5-other-targets/spec.md](slices/5-other-targets/spec.md) |
+| 5. SQLite, MySQL, MariaDB and MongoDB | SQLite merged in [prisma/orm#31317](https://github.com/prisma/orm/pull/31317). MySQL and MariaDB, then MongoDB, not started. Spec: [slices/5-other-targets/spec.md](slices/5-other-targets/spec.md) |
 | 6. Prisma Studio reads the new names | Done: [prisma/studio#1615](https://github.com/prisma/studio/pull/1615) reads `prisma`, released in Studio 0.37.0. Console (`prisma/pdp-control-plane`) still moves to that release |
 | 7. Decide whether PostgreSQL's contract table becomes a documented feature | Not started |
 | 8. Where an extension pack's extension is installed | Not started. Design with the operator first |
