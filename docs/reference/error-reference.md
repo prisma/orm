@@ -746,7 +746,7 @@ A CLI or control operation could not read the contract signature, because of con
 - On PostgreSQL, a refused read names the table and the grant the role needs: `USAGE` on the schema `prisma`, `SELECT` on the table, or both. A role with no privilege at all gets this error, never a report that the database is unsigned or has no migrations.
 - A failed read of the database's policies is `CONTRACT.DATABASE_POLICIES_READ_FAILED` on PostgreSQL, which keeps them in `prisma.config`. SQLite, MySQL, MariaDB and MongoDB keep them in the signature, so there it is this code.
 - An error in the `DRIVER` namespace, such as `DRIVER.NOT_CONNECTED`, is raised as itself.
-- The SQL runtime never raises it. If its signature check before its first query (the default `verifyContractSignature`) fails, it logs this code as a warning with `expected`, `actual: null` and `error`, the call proceeds, and it does not check again. If the check cannot reach the database, it logs nothing: the call fails with the driver error and the next call checks again.
+- The SQL runtime never raises it. If its signature check before its first query (the default `verifyContractSignature`) fails for a reason other than a corrupt row, which logs `CONTRACT.SIGNATURE_ROW_CORRUPT`, it logs this code as a warning with `expected`, `actual: null` and `error`, the call proceeds, and it does not check again. If the check cannot reach the database, it logs nothing: the call fails with the driver error and the next call checks again.
 
 ### CONTRACT.SIGNATURE_ROW_CORRUPT
 
