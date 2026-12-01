@@ -170,8 +170,10 @@ function placeholderSummary(
   return `Planned ${planned} with placeholder(s) — edit migration.ts, then run ${commands} to self-emit`;
 }
 
-/** The invocation the plan's printed commands repeat: `migration plan` takes no `--db`. */
-/** The command line advice repeats: the run's `--to` as given, and the ref it resolved to once known. */
+/**
+ * The command line the plan's printed commands repeat: `migration plan` takes no `--db`; the run's
+ * `--to` as given, and the ref it resolved to once known.
+ */
 function invocationOf(options: MigrationPlanOptions, toRef?: NamedRef): CliInvocation {
   return {
     ...cliInvocation(
