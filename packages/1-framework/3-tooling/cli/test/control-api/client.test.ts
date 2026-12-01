@@ -995,6 +995,33 @@ describe('ControlClient progress emission', () => {
 
       expect(entries).toEqual([{ ...entry, space: 'app' }]);
     });
+
+    it('returns its own ledger entries when asked for it by name', async () => {
+      const { mockFamily, mockTarget, mockAdapter, mockDriverDescriptor, mockFamilyInstance } =
+        createMockComponents();
+      const entry = {
+        space: PRISMA_SPACE_ID,
+        migrationName: '20261126T1200_create_prisma_tables',
+        migrationHash: 'mig',
+        from: null,
+        to: 'dest',
+        appliedAt: new Date('2026-12-02T00:00:00.000Z'),
+        operationCount: 1,
+      };
+      mockFamilyInstance.readLedger = async () => [entry];
+      const client = createControlClient({
+        family: mockFamily,
+        target: mockTarget,
+        adapter: mockAdapter,
+        driver: mockDriverDescriptor,
+      });
+
+      await client.connect('postgres://test');
+      const entries = await client.readLedger(PRISMA_SPACE_ID);
+      await client.close();
+
+      expect(entries).toEqual([entry]);
+    });
   });
 
   describe('readSignature()', () => {
