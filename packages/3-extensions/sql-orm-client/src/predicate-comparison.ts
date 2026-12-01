@@ -6,6 +6,16 @@ export function predicateComparison(
   left: AnyExpression,
   right: AnyExpression,
 ): BinaryExpr {
+  if (right.kind === 'prepared-param-ref' && right.codec.many === true) {
+    if (right.nullable || right.elementNullable) {
+      throw ormError(
+        'ORM.FILTER_UNSUPPORTED',
+        `ORM ${op} does not take list parameter "${right.name}", which ${right.nullable ? 'may be null' : 'may hold null elements'}: a null makes the comparison exclude every row`,
+        { meta: { parameter: right.name } },
+      );
+    }
+    return new BinaryExpr(op, left, right);
+  }
   const operands = right.kind === 'list' ? [left, ...right.values] : [left, right];
   const nullable = operands.find(
     (operand) => operand.kind === 'prepared-param-ref' && operand.nullable,

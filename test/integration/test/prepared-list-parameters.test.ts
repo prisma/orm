@@ -4,28 +4,42 @@ import {
   model,
   postgres18,
   postgresDriver,
+  rel,
 } from '@internal/postgres/contract-builder';
 import postgres from '@internal/postgres/runtime';
 import { Client } from 'pg';
 import { describe, expect, it } from 'vitest';
 import { timeouts, withPushedContractRuntime } from './sql-orm-client/integration-helpers';
 
+const Company = model('Company', {
+  fields: {
+    id: field.column({ codecId: 'pg/int8@1' }).id(),
+    name: field.column({ codecId: 'pg/text@1' }),
+    code: field.column({ codecId: 'pg/char@1', typeParams: { length: 3 } } as const),
+    flags: field.column({ codecId: 'pg/bit@1', typeParams: { length: 3 } } as const),
+    codes: field
+      .column({ codecId: 'pg/char@1', typeParams: { length: 3 } } as const)
+      .many()
+      .optional(),
+    tags: field.column({ codecId: 'pg/text@1' }).many().optional(),
+  },
+}).sql({ table: 'company' });
+
+const Employee = model('Employee', {
+  fields: {
+    id: field.column({ codecId: 'pg/int8@1' }).id(),
+    companyId: field.column({ codecId: 'pg/int8@1' }),
+  },
+  relations: {
+    company: rel.belongsTo(Company, { from: 'companyId', to: 'id' }).sql({ fk: {} }),
+  },
+}).sql({ table: 'employee' });
+
 const contract = defineContract({
   requiredCapabilities: [...postgres18, ...postgresDriver],
   models: {
-    Company: model('Company', {
-      fields: {
-        id: field.column({ codecId: 'pg/int8@1' }).id(),
-        name: field.column({ codecId: 'pg/text@1' }),
-        code: field.column({ codecId: 'pg/char@1', typeParams: { length: 3 } } as const),
-        flags: field.column({ codecId: 'pg/bit@1', typeParams: { length: 3 } } as const),
-        codes: field
-          .column({ codecId: 'pg/char@1', typeParams: { length: 3 } } as const)
-          .many()
-          .optional(),
-        tags: field.column({ codecId: 'pg/text@1' }).many().optional(),
-      },
-    }).sql({ table: 'company' }),
+    Company: Company.relations({ employees: rel.hasMany(Employee, { by: 'companyId' }) }),
+    Employee,
   },
 });
 
@@ -43,6 +57,10 @@ async function withCompanies(
           (1, 'Acme', 'abc', B'101', '{red,blue}'),
           (2, 'Globex', 'de', B'011', '{green}'),
           ($1, 'Initech', 'xyz', B'110', '{}')`,
+        [beyondDoublePrecision.toString()],
+      );
+      await client.query(
+        'insert into employee (id, "companyId") values (10, 1), (20, 2), (30, $1)',
         [beyondDoublePrecision.toString()],
       );
     } finally {
@@ -261,6 +279,65 @@ describe('a prepared list parameter on PostgreSQL', () => {
             .build(),
         );
         expect(stored).toEqual([{ codes: '{abc,"de "}' }]);
+      });
+    },
+    timeouts.spinUpPpgDev,
+  );
+
+  it(
+    'filters ORM rows with in and notIn through prepared.all and prepared.first, from one statement each',
+    async () => {
+      await withCompanies(async (db, statements) => {
+        const runtime = await db.connect();
+        const all = await db.prepare({ ids: intList }, (p) =>
+          db.orm.public.Company.where((c) => c.id.in(p.ids))
+            .orderBy((c) => c.id.asc())
+            .select('id')
+            .prepared.all(),
+        );
+        const first = await db.prepare({ ids: intList }, (p) =>
+          db.orm.public.Company.where((c) => c.id.notIn(p.ids))
+            .orderBy((c) => c.id.asc())
+            .select('id')
+            .prepared.first(),
+        );
+
+        expect(await all.query(runtime, { ids: [] })).toEqual([]);
+        expect(await all.query(runtime, { ids: [2n] })).toEqual([{ id: 2n }]);
+        expect(await all.query(runtime, { ids: [1n, beyondDoublePrecision, 7n] })).toEqual([
+          { id: 1n },
+          { id: beyondDoublePrecision },
+        ]);
+        expect(await first.query(runtime, { ids: [] })).toEqual({ id: 1n });
+        expect(await first.query(runtime, { ids: [1n] })).toEqual({ id: 2n });
+        expect(await first.query(runtime, { ids: [1n, 2n, beyondDoublePrecision] })).toBeNull();
+        expect(new Set(statements).size).toBe(2);
+        expect([...new Set(statements)]).toEqual([
+          expect.stringContaining('= ANY($1::int8[])'),
+          expect.stringContaining('<> ALL($1::int8[])'),
+        ]);
+      });
+    },
+    timeouts.spinUpPpgDev,
+  );
+
+  it(
+    'filters ORM rows by a list parameter inside a relation filter',
+    async () => {
+      await withCompanies(async (db) => {
+        const runtime = await db.connect();
+        const withEmployees = await db.prepare({ ids: intList }, (p) =>
+          db.orm.public.Company.where((c) => c.employees.some((e) => e.id.in(p.ids)))
+            .orderBy((c) => c.id.asc())
+            .select('id')
+            .prepared.all(),
+        );
+
+        expect(await withEmployees.query(runtime, { ids: [20n, 30n] })).toEqual([
+          { id: 2n },
+          { id: beyondDoublePrecision },
+        ]);
+        expect(await withEmployees.query(runtime, { ids: [] })).toEqual([]);
       });
     },
     timeouts.spinUpPpgDev,

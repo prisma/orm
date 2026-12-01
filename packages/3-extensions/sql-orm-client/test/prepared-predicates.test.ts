@@ -289,6 +289,62 @@ describe('structured nullable prepared comparisons', () => {
     const comparison = COMPARISON_METHODS_META[op].create(column, { codecId: 'pg/int4@1' });
     expect(() => comparison([id, optional])).toThrow(/nullable prepared parameter/i);
   });
+  describe('a list parameter', () => {
+    const list = <N extends boolean, E extends boolean>(
+      name: string,
+      nullable: N,
+      elementNullable: E,
+    ): Expression<{ codecId: 'pg/int4@1'; nullable: N; many: true; elementNullable: E }> => {
+      const ast = PreparedParamRef.of(
+        name,
+        { codecId: 'pg/int4@1', many: true },
+        nullable,
+        elementNullable,
+      );
+      return {
+        returnType: { codecId: 'pg/int4@1', nullable, many: true, elementNullable },
+        buildAst: () => ast,
+      };
+    };
+    const ids = list('ids', false, false);
+
+    it.each([
+      ['in', BinaryExpr.in],
+      ['notIn', BinaryExpr.notIn],
+    ] as const)('is the right operand of %s', (op, build) => {
+      const comparison = COMPARISON_METHODS_META[op].create(column, { codecId: 'pg/int4@1' });
+      expect(comparison(ids)).toEqual(build(column, ids.buildAst()));
+    });
+
+    it.each([
+      ['a list that may be null', list('maybeIds', true, false)],
+      ['a list whose elements may be null', list('idsWithNulls', false, true)],
+    ])('refuses %s with ORM.FILTER_UNSUPPORTED', (_case, parameter) => {
+      const comparison = COMPARISON_METHODS_META.in.create(column, { codecId: 'pg/int4@1' });
+      expect(() => comparison(parameter)).toThrow(
+        expect.objectContaining({ code: 'ORM.FILTER_UNSUPPORTED' }),
+      );
+    });
+
+    it('refuses a list field on the left with ORM.FILTER_UNSUPPORTED', () => {
+      const comparison = COMPARISON_METHODS_META.notIn.create(ColumnRef.of('tags', 'ids'), {
+        codecId: 'pg/int4@1',
+        many: true,
+      });
+      expect(() => comparison(ids)).toThrow(
+        expect.objectContaining({ code: 'ORM.FILTER_UNSUPPORTED' }),
+      );
+    });
+
+    it('reaches a relation filter as one slot', () => {
+      const { collection } = createCollectionFor('User');
+      const description = collection
+        .where((user) => user.posts.some((post) => post.id.in(ids)))
+        .select('id')
+        .prepared.all();
+      expect(collectOrderedParamRefs(description.plan.ast)).toEqual([ids.buildAst()]);
+    });
+  });
   it('creates null-safe shorthand equality before binding', () => {
     expect(
       shorthandToWhereExpr(
