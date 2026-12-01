@@ -134,7 +134,7 @@ export type DataTypeSpec<Params extends DataTypeParams = DataTypeParams> = {
   readonly spell?: DataTypeSpelling;
   /** See {@link DataType.equalityKey}. */
   readonly equalityKey?: (json: JsonValue) => string;
-  /** The one form of parameters that mean the same type, such as `numeric(10)` and `numeric(10,0)`; a value stores its parameters in it. A type whose parameters have one form only declares none. */
+  /** The one form of parameters that mean the same type, such as `numeric(10)` and `numeric(10,0)`; a value stores its parameters in it. It is called only with parameters `params` accepts; a value keeps other parameters as written, so the error that refuses them names what was written. A type whose parameters have one form only declares none. */
   normalize?(params: Params): Params;
 } & DataTypeParamsDeclaration<Params>;
 
@@ -230,13 +230,18 @@ function isParamsOf<Params extends DataTypeParams>(
   schema: StandardSchemaV1<Params> | undefined,
   params: DataTypeParams,
 ): params is Params {
-  return (
-    schema === undefined ||
-    contributedSchemaIssues(schema, params, {
-      description: `The parameter schema of data type ${id}`,
-      meta: { dataType: id },
-    }) === undefined
-  );
+  return schema === undefined || paramsIssues(id, schema, params) === undefined;
+}
+
+function paramsIssues(
+  id: DataTypeId,
+  schema: StandardSchemaV1,
+  params: Readonly<Record<string, unknown>>,
+): readonly StandardSchemaV1.Issue[] | undefined {
+  return contributedSchemaIssues(schema, params, {
+    description: `The parameter schema of data type ${id}`,
+    meta: { dataType: id },
+  });
 }
 
 function checkParamsDeclaration(
@@ -291,10 +296,7 @@ export function dataTypeParamsProblem(
   params: Readonly<Record<string, unknown>>,
 ): DataTypeParamsProblem | undefined {
   if (type.params === undefined) return undefined;
-  const issues = contributedSchemaIssues(type.params, params, {
-    description: `The parameter schema of data type ${type.id}`,
-    meta: { dataType: type.id },
-  });
+  const issues = paramsIssues(type.id, type.params, params);
   if (issues === undefined) return undefined;
   return {
     dataType: type.id,

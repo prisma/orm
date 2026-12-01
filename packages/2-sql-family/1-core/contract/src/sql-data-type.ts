@@ -18,9 +18,9 @@ import type {
 } from '@internal/framework-components/codec';
 import {
   assertDataTypeParams,
-  contributedSchemaIssues,
   dataType,
   dataTypeParams,
+  dataTypeParamsProblem,
 } from '@internal/framework-components/codec';
 import { canonicalizeJson } from '@internal/framework-components/utils';
 import type { ReportedSqlType } from '@internal/sql-schema-ir/types';
@@ -216,18 +216,11 @@ function checkStoredAs<Params extends SqlTypeParams>(
 
 const identity = <Params>(params: Params): Params => params;
 
-function isParamsOf<Params extends SqlTypeParams>(
-  id: string,
-  schema: StandardSchemaV1<Params> | undefined,
+function acceptsParams<Params extends SqlTypeParams>(
+  type: SqlDataType<Params>,
   params: SqlTypeParams,
 ): params is Params {
-  return (
-    schema === undefined ||
-    contributedSchemaIssues(schema, params, {
-      description: `The parameter schema of data type ${id}`,
-      meta: { dataType: id },
-    }) === undefined
-  );
+  return dataTypeParamsProblem(type, params) === undefined;
 }
 
 function checkNormalFormsWritten<Params extends SqlTypeParams>(type: SqlDataType<Params>): void {
@@ -244,7 +237,7 @@ function checkNormalFormsWritten<Params extends SqlTypeParams>(type: SqlDataType
     ),
   ];
   for (const probe of probes) {
-    if (!isParamsOf(type.id, type.params, probe)) continue;
+    if (!acceptsParams(type, probe)) continue;
     const normalKeys = presentKeys(type.sql.normalize(probe));
     if (!written.has([...normalKeys].sort().join(','))) {
       refuseDeclaration(
@@ -262,7 +255,7 @@ export function sqlDataType<Params extends SqlTypeParams = SqlTypeParams>(
 ): SqlDataType<Params> {
   const declaredNormalize = spec.normalize ?? identity;
   const normalize = (params: Params): Params =>
-    isParamsOf(id, spec.params, params) ? declaredNormalize(params) : params;
+    acceptsParams(type, params) ? declaredNormalize(params) : params;
   const { params: _untypedParams, paramKeys: _untypedParamKeys, ...declared } = dataType(id, spec);
   const texts = spec.texts ?? [];
   const paramKeys = Object.keys(spec.paramKeys ?? {});
@@ -275,7 +268,7 @@ export function sqlDataType<Params extends SqlTypeParams = SqlTypeParams>(
     declaredCatalogParams === undefined
       ? normalize
       : (params: Params): Params =>
-          isParamsOf(id, spec.params, params) ? declaredCatalogParams(params) : params;
+          acceptsParams(type, params) ? declaredCatalogParams(params) : params;
   const type: SqlDataType<Params> = {
     ...declared,
     ...ifDefined('params', spec.params),
@@ -712,6 +705,6 @@ export function resolveWrittenSqlTypes(
 }
 
 function resolvedWith(type: SqlDataType, params: SqlTypeParams): ResolvedSqlType | undefined {
-  if (!isParamsOf(type.id, type.params, params)) return undefined;
+  if (!acceptsParams(type, params)) return undefined;
   return { dataType: type, typeParams: type.sql.normalize(params) };
 }
