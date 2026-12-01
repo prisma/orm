@@ -53,7 +53,7 @@ const rows = await byEmail.query(db.runtime(), { emails: ['ada@example.com', 'gr
 // WHERE "user"."email" = ANY($1::text[])
 ```
 
-The right operand of `fns.in` / `fns.notIn` can be any list expression of the left operand's codec: a list parameter, or a list column (`fns.in(p.tag, f.tags)`). List parameters need the database to have arrays (`db.scalarList`), so only PostgreSQL has them.
+The right operand of `fns.in` / `fns.notIn` can be any list expression of the left operand's codec: a list parameter, or a list column, as in `fns.in(p.tag, f.tags)` with `p.tag` a scalar parameter declared `{ tag: 'pg/text@1' }`. A list parameter needs `db.scalarList` in the contract's required capabilities, so only PostgreSQL has them. The [PostgreSQL client README](../../packages/3-targets/postgres/9-facade/README.md#prepared-sql-and-orm-rows) gives the rules, including the ORM form `user.id.in(params.ids)`.
 
 ## Type Inference with `ResultType`
 

@@ -61,7 +61,7 @@ db.orm.public.User.where((u) => u.email.eq('alice@example.com'));
 db.orm.public.User.where({ kind: 'admin' });
 ```
 
-Operators on the field proxy include `.eq`, `.neq`, `.lt`, `.lte`, `.gt`, `.gte`, `.like`, `.ilike`, `.in([...])`, `.isNull()`, `.isNotNull()`. Extensions add target-specific operators on extension-typed columns (`pgvector`'s `.cosineDistance(...)`, `postgis`'s `.within(...)` / `.intersectsBbox(...)` / `.distanceSphere(...)`).
+Operators on the field proxy include `.eq`, `.neq`, `.lt`, `.lte`, `.gt`, `.gte`, `.like`, `.ilike`, `.in([...])` (or a prepared list parameter, see *Prepared `in` with a list parameter*), `.isNull()`, `.isNotNull()`. Extensions add target-specific operators on extension-typed columns (`pgvector`'s `.cosineDistance(...)`, `postgis`'s `.within(...)` / `.intersectsBbox(...)` / `.distanceSphere(...)`).
 
 **Full-text search** is built into the Postgres target, on any text column: `.fullTextMatches(q)` is the predicate, `.fullTextRank(q)` scores a row so you can order by relevance, and `.fullTextHeadline(q)` returns the text with `<b>` around the matches. The argument `q` is a `tsquery`, built with a helper from `@prisma/orm-postgres/target/full-text`. A bare string is a type error, because Postgres would read it as `tsquery` syntax without lowercasing or stemming it. Pick the helper by where the text comes from:
 
@@ -560,7 +560,7 @@ The `.where(...)` callback receives `(fields, fns)` — `fields` is the field pr
 
 ### Prepared `in` with a list parameter
 
-A prepared statement (see *Prepared statements* in [`queries.md`](./queries.md)) can take a whole list as one parameter. Declare it with `many: { elementNullable }`; the value is an array, and one statement serves every list length. Use it for "rows whose id is in this list" instead of a fixed list of placeholders, which fixes the length in the SQL.
+A prepared statement (see *Prepared statements* in [`queries.md`](./queries.md)) can take a whole list as one parameter. The example assumes the demo schema's `char(36)` ids (`type.Char(36)`); use your id column's codec. Declare it with `many: { elementNullable }`; the value is an array, and one statement serves every list length. Use it for "rows whose id is in this list" instead of a fixed list of placeholders, which fixes the length in the SQL.
 
 ```typescript
 const ids = { codecId: 'pg/char@1', typeParams: { length: 36 }, many: { elementNullable: false } } as const;
@@ -579,9 +579,9 @@ const rows = await postsByUser.query(db.runtime(), { ids: userIds });
 ```
 
 - It renders `= ANY($1::bpchar[])` for `in` and `<> ALL(...)` for `notIn`, with the same results as `IN` / `NOT IN`; an empty array matches no row for `in` and every row for `notIn`.
-- The SQL builder also takes a list column on the right: `fns.in(p.tag, f.tags)`.
-- The ORM takes a list parameter only on a scalar field, and only when neither the list nor its elements may be null (`nullable` absent or `false`, `elementNullable: false`); anything else is a compile error and, at run time, `ORM.FILTER_UNSUPPORTED`.
-- A list parameter needs `db.scalarList` in the contract's required capabilities (`postgres18` includes it); without it `prepare` throws `ORM.CAPABILITY_MISSING`. SQLite, MySQL and MariaDB have no list parameters.
+- The SQL builder also takes a list column on the right: `fns.in(p.tag, f.tags)`, with `p.tag` a scalar parameter declared `{ tag: 'pg/text@1' }`. The left operand must be an expression (a column or a parameter), not a plain value.
+- The ORM takes a list parameter only on a scalar field, and only when neither the list nor its elements may be null (`nullable` absent or `false`, `elementNullable: false`); anything else is a compile error. At run time a nullable or element-nullable list parameter, one on a list field and one in a comparison other than `in` / `notIn` fail with `ORM.FILTER_UNSUPPORTED`; the codec match is checked by the types only.
+- A list parameter needs `db.scalarList` in the contract's required capabilities (`postgres15` to `postgres18` all include it); without it `prepare` throws `ORM.CAPABILITY_MISSING`. SQLite, MySQL and MariaDB have no list parameters.
 - Passing a value that is not an array fails when the statement runs, with `RUNTIME.ENCODE_FAILED`.
 
 ### `INSERT` / `UPDATE` / `DELETE` with `RETURNING`

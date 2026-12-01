@@ -83,7 +83,7 @@ The `db` proxy returned by `sql({ context })` is unchanged. It still maps top-le
 
 ### `prepare(declaration, callback)`
 
-`declaration` is a name-keyed object whose values are codec-id strings drawn from the codec registry. The long form `{ codecId, nullable: true }` is used when nullability differs from the default. The codec-id position is statically typed against the registry, so the editor autocompletes it and unknown ids fail to compile.
+`declaration` is a name-keyed object whose values are codec-id strings drawn from the codec registry. The long form `{ codecId, typeParams?, nullable?, many? }` is used when the codec takes type parameters, when nullability differs from the default, or for a parameter that holds a list (`many`, see [List parameters](#list-parameters)). The codec-id position is statically typed against the registry, so the editor autocompletes it and unknown ids fail to compile.
 
 `Params` for `.query(target, params)` is derived by looking each declared entry's codec up in the registry and using its `TInput` mapping, threading nullability through.
 
@@ -95,7 +95,7 @@ If a name in `declaration` isn't referenced by the callback's plan, `prepare` th
 
 ### List parameters
 
-On PostgreSQL one parameter can hold a whole list, so a membership test is one statement whatever the list's length, and the server plans it once:
+On PostgreSQL one parameter can hold a whole list, so a membership test is one statement whatever the list's length. `db` here is the PostgreSQL client:
 
 ```ts
 const byIds = await db.prepare(
@@ -110,27 +110,44 @@ const byIdsOrm = await db.prepare(
 );
 ```
 
-A fixed list of parameters (`fns.in(f.id, [p.a, p.b])`) fixes the list's length in the SQL text, so each length needs its own statement. A list parameter removes that limit.
+A fixed list of parameters (`fns.in(f.id, [p.a, p.b])`) fixes the list's length in the SQL text, so each length needs its own statement. A list parameter gives one SQL text for every length, which the server parses once per connection. The cost is in planning: a generic plan for `= ANY($1)` cannot use the list's length or values the way a plan for a literal `IN (…)` list can.
 
 **Declaration.** A long-form entry takes `many: { elementNullable }`, the shape a list column has in the contract and a list field has in `db.fragment`. A list is the element's codec with `many` set, not a codec of its own, as [ADR 254](<./ADR 254 - Data types and casts.md>) describes for list columns, so the declaration says so the same way. `nullable` keeps its meaning: the whole list may be `null`. `typeParams` apply to the element. There is no shorthand.
 
-**Value type.** The parameter takes `ReadonlyArray<Input>` of the element codec's input type, with `null` elements when `elementNullable` is `true`, and `null` itself when `nullable` is `true`.
+**Value type.** The parameter takes `ReadonlyArray<Input>` of the element codec's input type, with `null` elements when `elementNullable` is `true`, and `null` itself when `nullable` is `true`. Only the declaration is checked against these types; the values are checked when they are encoded (see Encoding below).
 
-**Bind-site type and AST.** `p.ids` is `Expression<{ codecId; nullable; many: true; elementNullable }>`. Every scalar position is typed `many?: never`, so a list parameter cannot stand where one value goes, and a scalar parameter cannot stand where a list goes. The node is the ordinary `PreparedParamRef`: its codec reference carries `many: true` and the node carries `elementNullable`. No new node kind is needed, because encoding and rendering already read `many` from the codec reference.
+**Bind-site type and AST.** `p.ids` is `Expression<{ codecId; nullable; many: true; elementNullable }>`. Every scalar position is typed `many?: never`, so a list parameter cannot stand where one value goes, and a scalar parameter cannot stand where a list goes. The node is the ordinary `PreparedParamRef`, whose codec reference carries `many: true`. No new node kind or field is needed: encoding and rendering already read `many` from the codec reference, and element nullability matters only to the ORM, which reads it from the bind-site expression's type before building the node. Leaving the AST classes unchanged keeps them compatible with code written against the last release, since every exported type that mentions an expression mentions them.
 
-**The `in` and `notIn` list form.** In the SQL builder, `fns.in(expr, list)` and `fns.notIn(expr, list)` take any list expression of the left operand's codec on the right: a list parameter, or a list column, as in `fns.in(p.tag, f.tags)`, which is the same SQL. The left operand must be a single value; a list on the left is a compile error in every form of `in`. Element nullability is not restricted, as the fixed-list form already accepts `null` items. In the ORM, `in` and `notIn` on a scalar field also take a list parameter of the field's codec whose `nullable` and `elementNullable` are both `false`: a `null` in the list makes `NOT IN` exclude every row, which is why the ORM already refuses nullable prepared items in a fixed list. A list field does not take a list parameter, because its `in` compares whole lists. The ORM refuses at run time, with `ORM.FILTER_UNSUPPORTED`, a list parameter that may be null or hold nulls, and one compared with a list field. The ORM's shorthand `where({ … })` is equality only and has no list form.
+**The SQL builder's `in` and `notIn`.**
 
-**PostgreSQL rendering.** A list expression on the right of `in` renders as `left = ANY(right)`, and of `notIn` as `left <> ALL(right)`. These give the same result as `IN` and `NOT IN` with the same elements, nulls included, and an empty array gives `false` and `true`, as an empty fixed list does. A row value on the left with a list expression on the right has no such rewrite and is refused with `RUNTIME.AST_UNSUPPORTED`.
+- The right operand may be a fixed list, a subquery, or any list expression of the left operand's codec: a list parameter, or a list column. `fns.in(p.tag, f.tags)`, with `p.tag` a scalar parameter declared `{ tag: 'pg/text@1' }`, renders `$1 = ANY("company"."tags")`. The left operand is always an expression, a column or a parameter; a list column on the right needs no list parameter.
+- The left operand must be a single value. A list on the left is a compile error in every form.
+- Elements may be `null`, as items of a fixed list may.
+- A `null` list makes both `in` and `notIn` match no row, as `x = ANY(NULL)` and `x <> ALL(NULL)` are both unknown.
 
-**Casts.** A list parameter is cast to its element's base name followed by `[]`, such as `$1::int8[]`. The base names of `character` and `bit` mean a length of one, so `$1::character[]` would cut every element to its first character; the PostgreSQL adapter casts these to `bpchar` and `varbit`, which carry no length, in every position where it writes a cast, list or not. `money` keeps its read-as cast (`$1::numeric[]::money[]`), and a type whose name is its catalog text, such as an enum, keeps no cast.
+**The ORM's `in` and `notIn`.**
 
-**Capability.** A list parameter needs the database to have arrays, which is the fact `db.scalarList` states. `prepare` refuses a declaration with `many` when the contract does not require `db.scalarList`, with `ORM.CAPABILITY_MISSING`, before the callback runs. This is SQL-family code reading a capability, not a target check. Only PostgreSQL provides `db.scalarList`, so SQLite, MySQL and MariaDB refuse list parameters in every position, raw SQL included. Their renderers also refuse a list expression on the right of `in` or `notIn` with `RUNTIME.AST_UNSUPPORTED`, so no plan built by hand renders `IN ?`.
+- On a scalar field they take, besides an array, a list parameter of the field's codec whose `nullable` and `elementNullable` are both `false`.
+- Both bans have the same reason: a `null` element makes `NOT IN` exclude every row, which is why the ORM already refuses a nullable prepared item in a fixed list, and a `null` list makes the filter match nothing. A list field does not take a list parameter, because its `in` compares whole lists.
+- The types refuse a list parameter of another codec, a nullable or element-nullable one, one on a list field, and one in any other comparison. The codec match is checked by the types only. At run time the ORM refuses, with `ORM.FILTER_UNSUPPORTED`, a nullable or element-nullable list parameter, one compared with a list field, and one in any comparison other than `in` and `notIn`.
+- The ORM's shorthand `where({ … })` is equality only and has no list form.
+
+**PostgreSQL rendering.** A list expression on the right of `in` renders as `left = ANY(right)`, and of `notIn` as `left <> ALL(right)`. These give the same result as `IN` and `NOT IN` with the same elements, nulls included, and an empty array gives `false` and `true`, as an empty fixed list does. A row value is a tuple of columns on the left, as in `(a, b) IN (SELECT …)`; PostgreSQL has no `= ANY` form for it, so the renderer refuses it with `RUNTIME.AST_UNSUPPORTED`. The builders cannot produce one, so only an AST written by hand reaches that refusal, at run time.
+
+**Casts.** A parameter's cast names its data type's base name, the type name without its parameters, such as `character` for `character(36)`:
+
+- A list parameter is cast to the base name followed by `[]`, such as `$1::int8[]`.
+- The base names `character` and `bit` mean a length of one, so `$1::character[]` would cut every element to its first character. The PostgreSQL adapter casts these types to `bpchar` and `varbit`, which carry no length. The rule applies to every cast the adapter writes, including a single-value parameter in a projection.
+- `money` is read as `numeric` first and then converted (`$1::numeric[]::money[]`), so the session's currency format never changes the value.
+- A raw column, whose type the contract holds only as the text the database reports, gets no cast, and PostgreSQL reads the value with that type's own input function.
+
+**Capability.** A list parameter needs the database to have arrays, which is the fact `db.scalarList` states. `prepare` refuses a declaration with `many` when the contract does not require `db.scalarList`, before the callback runs, so the gate names the capability rather than a target. The error is `ORM.CAPABILITY_MISSING`, the code the SQL builder already raises for a method whose capability the contract does not require, in both lanes. Only PostgreSQL provides `db.scalarList`, so SQLite, MySQL and MariaDB refuse list parameters in every position, raw SQL included. Their renderers also refuse a list expression on the right of `in` or `notIn` with `RUNTIME.AST_UNSUPPORTED`; without that, an AST written by hand would render `IN ?`, which those databases cannot run.
 
 **Encoding.** The SQL runtime encodes a parameter whose codec reference has `many` one element at a time, and refuses a value that is not an array with `RUNTIME.ENCODE_FAILED` when the statement runs. A `null` element is sent as `null`, as a `null` given to a non-nullable scalar parameter is; the types are the check for both.
 
-**Raw SQL.** A list parameter interpolated into raw SQL is bound the same way, as one array with its cast (`= ANY($1::int8[])`), with no extra code in the raw lane.
+**Raw SQL.** A list parameter interpolated into raw SQL is bound as one array with its cast. ``db.raw.sql`SELECT name FROM company WHERE id = ANY(${p.ids})` `` renders `SELECT name FROM company WHERE id = ANY($1::int8[])`.
 
-**Middleware.** A list parameter is one parameter, so its entry in the `beforeEncode` parameter mutator (`params.entries()`) holds one value, the array. The entry's `codecId` names the element codec, and the entry does not say the value is a list; a middleware that rewrites values by codec must check for an array itself. Parameters bound to list columns already have that limit, and the entry shape is not changed for prepared lists alone.
+**Middleware.** A list parameter is one parameter, so its entry in the parameter mutator that `beforeEncode` receives (`params.entries()`, see [ADR 271](<./ADR 271 - The runtime middleware observes a tree of activities, each started, ended and finalized.md>)) holds one value, the array. The entry's `codecId` names the element codec, and the entry does not say the value is a list; a middleware that rewrites values by codec must check for an array itself. Parameters bound to list columns already have that limit, and the entry shape is not changed for prepared lists alone.
 
 ### `.query(target, params, options?)` takes an explicit target
 
@@ -150,7 +167,7 @@ The async return reflects an existing constraint, not a new one. `beforeCompile`
 
 ### Capability gating
 
-`prepare` is available on every SQL target with no contract capability flag. Lowering reuse is universal — every adapter's `lower()` is pure work that can be cached. The server-side reuse benefit is opportunistic: the driver may or may not deliver it, and may be told not to via the per-driver opt-out described below. Gating `prepare` on a capability would force users to inspect the contract before deciding whether to call a method whose API is identical regardless. The call is exposed unconditionally; the driver decides what to do underneath.
+`prepare` is available on every SQL target with no contract capability flag. One kind of declaration is gated: a parameter declared with `many` needs `db.scalarList` (see [List parameters](#list-parameters)). Lowering reuse is universal — every adapter's `lower()` is pure work that can be cached. The server-side reuse benefit is opportunistic: the driver may or may not deliver it, and may be told not to via the per-driver opt-out described below. Gating `prepare` on a capability would force users to inspect the contract before deciding whether to call a method whose API is identical regardless. The call is exposed unconditionally; the driver decides what to do underneath.
 
 ## Driver SPI
 
@@ -242,8 +259,8 @@ The following are deliberate exclusions, not omissions:
 - **Pre-warming server-side preparation at pool init.** The first `.query()` per connection pays the preparation cost. Pre-warming would require the framework to know the full set of `PreparedStatement`s ahead of time; the user-owned-handle model puts that knowledge on the user.
 - **Observability surface for prepared-statement execution.** Tracing, metrics, counters, structured logs — drivers may add their own; the framework does not standardise one.
 - **List parameters on MongoDB.** A MongoDB declaration has no list form; [ADR 318](<./ADR 318 - MongoDB prepared statements.md>) records it.
-- **List parameters outside `in` and `notIn`.** Equality with a list column and writing a list column from a list parameter are not offered; scalar positions refuse a list parameter at compile time.
-- **One array parameter for an ad-hoc `in(array)`.** An ad-hoc `in` binds one parameter per value, so each length gives its own SQL text; binding the array as one parameter would give one text for every length, and is not done.
+- **List parameters in writes.** In the SQL builder and the ORM, a list parameter is not offered as the value written to a list column. The SQL builder's `eq` and `ne` compare a list column with any list expression, a list parameter included; the ORM offers no list comparison. Raw SQL takes a list parameter in any position.
+- **One array parameter for an ad-hoc `in(array)`.** An ad-hoc `in` binds one parameter per value, so each length gives its own SQL text. Each such call already has its own values and is not reused, so one text gains it little, while changing it would change the SQL every application sends and logs.
 
 ## Alternatives considered
 
@@ -258,6 +275,10 @@ The following are deliberate exclusions, not omissions:
 **E. Allocate the driver handle at `prepare` time.** Rejected. Forces driver I/O into a method whose contract is "no I/O", and mints handles for connections the statement may never reach. Lazy allocation on the first query matches the lifetime of the underlying server-side state and keeps `prepare` cheap, I/O-free, and idempotent.
 
 **F. Mandate a single stale-detection policy across drivers.** Rejected. The detection signal is target-specific; the framework's job is to pin the contract (clear, allocate, retry once, surface), not to legislate a detection mechanism a target may not be able to provide. Symmetric policy at the contract level, asymmetric policy at the trigger level (see [design principle #4](#design-principles)).
+
+**G. A list codec, such as `pg/int8[]`.** Rejected. A list in a contract is the element's codec with `many`, as [ADR 254](<./ADR 254 - Data types and casts.md>) records, and a second way to name a list would need its own encoding and casts. `in` would still need a form that takes one list operand.
+
+**H. Expand a list parameter to one placeholder per element when it runs.** Rejected. The SQL text would differ for each length, so one prepared statement could not serve every length, which is the point of a list parameter.
 
 ## References
 
