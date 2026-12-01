@@ -360,7 +360,7 @@ The deterministic hash over the sorted list of capability keys in a contract's `
 
 ### Execution Hash
 
-The deterministic hash over a contract's `execution` section: the defaults the client applies when it writes rows, such as an `id` it generates. It is recorded only in files, never in a database, and nothing compares it apart from the fixed-hash test. See [ADR 332](architecture%20docs/adrs/ADR%20332%20-%20A%20hash%20covers%20what%20a%20contract%20means%2C%20by%20rules%20that%20do%20not%20change%20within%20a%20major.md).
+The deterministic hash over a contract's `execution` section: the defaults the client applies when it writes rows, such as an `id` it generates. It is recorded only in files, never in a database, and nothing compares it at run time; a repository test only checks that the rules for computing it do not change within a major version. See [ADR 332](architecture%20docs/adrs/ADR%20332%20-%20A%20hash%20covers%20what%20a%20contract%20means%2C%20by%20rules%20that%20do%20not%20change%20within%20a%20major.md).
 
 ### Migration Hash
 

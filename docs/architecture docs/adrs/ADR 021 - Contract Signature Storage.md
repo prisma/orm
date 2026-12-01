@@ -110,7 +110,7 @@ Prisma 8 does not convert a signature of the singleton shape: the project keeps 
 - `CONTRACT.SIGNATURE_MISMATCH` when DB core_hash and the contract's storage hash differ, or the contract has a profileHash and DB profile_hash differs from it (run `prisma db sign` if the contract's required capabilities changed on purpose)
 
 ### Behavior
-- A missing or mismatched contract signature only makes the runtime warn, in every mode ([ADR 333](ADR%20333%20-%20The%20runtime's%20contract%20signature%20check%20only%20warns.md)); a signature read that fails because the database cannot be reached throws that connection error, and the next execution reads the signature again; `prisma db verify` fails on a missing signature or a mismatch
+- A missing or mismatched contract signature makes the runtime warn, in every mode ([ADR 333](ADR%20333%20-%20The%20runtime's%20contract%20signature%20check%20only%20warns.md)). `prisma db verify` fails on either
 - `prisma db verify`'s failures say what to run: `prisma db sign`, or a migration when the database differs from the contract
 
 ### Minor drift tolerances

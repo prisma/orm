@@ -66,9 +66,9 @@ Every extension op serialized in a migration edge must follow this shape:
 - `pre` and `post` use the per-family check vocabulary ([ADR 028](ADR%20028%20-%20Migration%20Structure%20&%20Operations.md) for SQL, [ADR 188](ADR%20188%20-%20MongoDB%20migration%20operation%20model.md) for Mongo)
 - `idempotency` and `requiresTx` follow ADR 038 and ADR 037
 
-### Database version
+### Required capabilities
 
-- Before applying, the PostgreSQL runner checks that the database's version provides the contract's `db.` capabilities (`MIGRATION.DATABASE_CAPABILITIES_NOT_PROVIDED`, [ADR 335](ADR%20335%20-%20A%20contract%20lists%20the%20capabilities%20it%20requires.md))
+- Before applying, the migration runner checks that the database provides the contract's `db.` capabilities ([ADR 335](ADR%20335%20-%20A%20contract%20lists%20the%20capabilities%20it%20requires.md))
 
 ### Deterministic naming
 

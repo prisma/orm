@@ -192,7 +192,7 @@ export interface FamilyDescriptor<TFamilyId extends string> extends ComponentDes
  *
  * A "target" represents a specific database or data store within a family (e.g., Postgres, MySQL, MongoDB). Targets define:
  * - Native type mappings (e.g., Postgres int4 → TypeScript number)
- * - The capabilities the database provides, where the target declares them
+ * - Capabilities the database provides (e.g., `db.returning`, `db.lateral`), when the target is the component that declares them
  *
  * Targets are bound to a family and provide the target-specific implementation details that adapters and drivers use.
  *

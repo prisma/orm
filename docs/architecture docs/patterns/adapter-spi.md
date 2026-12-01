@@ -65,7 +65,7 @@ Framework code that needs target-specific behaviour calls a method on the `Adapt
 
 ## Related patterns
 
-- [Capability gating](./capability-gating.md) — query code reads the capabilities the contract requires, not the adapter. The client checks the contract's `conn.` keys against what its adapter (`profile.capabilities`) and its driver provide; on PostgreSQL the adapter provides nothing and the driver provides `conn.interactiveTransactions`.
+- [Capability gating](./capability-gating.md) — query code reads the capabilities the contract requires, not the adapter. The client checks the contract's `conn.` capabilities against what its adapter and driver provide.
 - [SPI at the lowest consuming layer](./spi-at-lowest-consuming-layer.md) — the adapter is itself an SPI, with a stronger naming convention. The general SPI pattern's layering rules apply.
 - [Interface + factory function](./interface-plus-factory.md) — the `Adapter` is exposed as an interface + factory; the two patterns compose.
 

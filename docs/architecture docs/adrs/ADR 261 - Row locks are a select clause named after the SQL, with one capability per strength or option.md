@@ -123,7 +123,7 @@ Each lock strength and each option has its own boolean capability:
 
 All seven are database capabilities, under `db.`, because the database decides whether it can take the lock.
 
-The PostgreSQL target's list of what each version provides ([`server-version.ts`](../../../packages/3-targets/postgres/1-target/src/core/server-version.ts)) includes them, the author spreads a version's list into `requiredCapabilities`, and the contract records them. The typed SQL builder and the ORM client read them from the contract to decide which methods and options exist.
+A target lists them among the capabilities a database provides, and the contract lists the ones it requires. The typed SQL builder and the ORM client read the contract's list to decide which methods and options exist.
 
 Which capabilities each strength and option needs is declared once, in [`relational-core/src/ast/locking.ts`](../../../packages/2-sql-family/4-lanes/relational-core/src/ast/locking.ts). The typed SQL builder, the ORM client and the Postgres renderer all read it:
 
@@ -168,8 +168,6 @@ With these capabilities, each database would provide:
 | Oracle | `db.forUpdate`, `db.lockNowait`, `db.lockSkipLocked` |
 | SQL Server | the five other than `db.forNoKeyUpdate` and `db.forKeyShare` |
 | CockroachDB | all seven |
-
-The MySQL and MariaDB targets do not support row locks yet: their lists provide none of these, and their renderer refuses a lock.
 
 Some differences in the survey are about meaning, not syntax, and capabilities do not record them:
 
@@ -291,7 +289,7 @@ The `meta.conflict` values form one union, `LockConflict`, declared in `relation
 
 **For target and adapter authors**
 
-- A target provides exactly the locking capabilities it can render: in each version's list on PostgreSQL, in its adapter's fixed list on MySQL, MariaDB and SQLite.
+- A target provides exactly the locking capabilities it can render, in the capability lists it publishes.
 - Its renderer must either render every `LockingClause` it receives or refuse it with `RUNTIME.AST_UNSUPPORTED`. Dropping the clause is never correct.
 
 **For code that builds or rewrites a `SelectAst` or an ORM `CollectionState`**

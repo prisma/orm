@@ -405,8 +405,8 @@ const db_b = connect({
 - Can re-run initialization
 
 **If baseline migration fails:**
-- Postgres and SQLite: the migration transaction rolls back (atomic per ADR 037), and the database reverts to its previous state
-- MongoDB: no transaction covers DDL, so earlier operations stay applied; the next run passes over them
+- Where the database runs DDL in a transaction, the migration transaction rolls back (ADR 037) and the database returns to its previous state
+- Where it does not, such as on MongoDB or MySQL, the operations that ran stay applied
 - Signature not written (only written after successful apply)
 
 **If adoption abandoned:**

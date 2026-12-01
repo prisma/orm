@@ -32,7 +32,7 @@ Introduce an Adapter SPI responsible for lowering the relational AST into concre
 export interface AdapterProfile {
   target: 'postgres' | 'mysql' | 'sqlite'
   version: string
-  capabilities: readonly string[] // keys such as `db.returning`; empty on PostgreSQL
+  capabilities: readonly string[] // capability keys this adapter provides, such as `db.returning`
   lower(query: QueryAST, ctx: LoweringContext): LoweringResult
   explain?(sql: string, params: unknown[], ctx: ExplainContext): Promise<ExplainResult>
 }
@@ -54,7 +54,7 @@ export interface LoweringResult {
 ```
 
 ## Capability flags
-- Capabilities are yes-or-no facts a contract requires, such as `db.lateral`, `db.jsonAgg`, `db.returning` and `db.distinctOn` ([ADR 335](ADR%20335%20-%20A%20contract%20lists%20the%20capabilities%20it%20requires.md)). The query builders read them from `contract.requiredCapabilities`; the PostgreSQL adapter reads only the lock capabilities, to refuse a lock the contract does not require
+- Capabilities are yes-or-no facts a contract requires, such as `db.lateral`, `db.jsonAgg`, `db.returning` and `db.distinctOn` ([ADR 335](ADR%20335%20-%20A%20contract%20lists%20the%20capabilities%20it%20requires.md)). The query builders read them from the contract to decide which methods exist and how to write a query. An adapter may also read them, to refuse SQL the contract does not allow, such as a row lock whose capability the contract does not require
 - The client checks the contract's `conn.` capabilities against the adapter's `capabilities` and the driver's
 - Lanes and higher layers must branch on capabilities rather than probing the dialect at runtime
 - A feature that needs a capability the contract does not require is refused, as a type error where the types can see it, otherwise with `ORM.CAPABILITY_MISSING`
@@ -110,7 +110,7 @@ When the contract does not require a capability a traversal needs, the query cli
 ## Versioning policy
 - An adapter is published inside its target package and has that package's version ([ADR 330](ADR%20330%20-%20A%20maturity%20level%20is%20written%20in%20a%20package's%20version%20and%20an%20API's%20name.md))
 - A change to the SQL an adapter produces that changes what a user's query does or returns is a breaking change. In a GA package it waits for the next major version, or it ships as a new API beside the old behaviour. The text of the SQL itself is a detail that may change in any release
-- A new capability ships in a minor release only with a new database version's list; existing lists do not change within a major version ([ADR 335](ADR%20335%20-%20A%20contract%20lists%20the%20capabilities%20it%20requires.md))
+- A new capability ships in a minor release only as part of a new list, such as the list for a newly supported database version. A published list does not change within a major version ([ADR 335](ADR%20335%20-%20A%20contract%20lists%20the%20capabilities%20it%20requires.md))
 - A bug fix may change SQL. There is no feature flag to put such a fix behind
 
 ## Testing strategy
@@ -122,7 +122,7 @@ When the contract does not require a capability a traversal needs, the query cli
 ## Tooling and dev ergonomics
 - Provide a CLI to regenerate and compare golden outputs for a set of AST fixtures
 - Offer a diff viewer that highlights semantic vs cosmetic changes to help reviewers
-- Surface each database version's capability list in docs and runtime diagnostics
+- Surface each published capability list in docs and runtime diagnostics
 
 ## Alternatives considered
 

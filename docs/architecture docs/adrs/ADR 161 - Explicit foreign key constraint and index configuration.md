@@ -221,7 +221,7 @@ For backward compatibility with older contract.json files, normalization fills m
 
 ### 8. Capabilities
 
-No capability changes how foreign keys are planned today. The MySQL, MariaDB and SQLite adapters list `db.foreignKeys`, which nothing reads; PostgreSQL does not list it.
+No capability changes how foreign keys are planned.
 
 ## Consequences
 
@@ -248,7 +248,7 @@ No capability changes how foreign keys are planned today. The MySQL, MariaDB and
 - Postgres-first implementation and tests.
 
 **v2 (deferred):**
-- Behaviour for a target without foreign keys: a `db.` capability in that target's list, read by the planner. Deferred until such a target is supported.
+- A target without foreign keys: its capability list would say so with a `db.` capability, and the planner would read it. Deferred until such a target is supported.
 
 **Out of scope:**
 - Runtime emulated referential integrity.

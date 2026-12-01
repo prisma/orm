@@ -43,7 +43,7 @@ function withSingleQueryCapabilities(contract: TestContract) {
   ]);
 }
 
-/** A contract that lists, as an emitted contract does, the three capabilities the one-query include needs. */
+/** A contract with the capabilities an emitted contract lists, including the three the one-query include needs: `db.jsonAgg`, `db.jsonAggWithoutTruncation` and `db.outerReferencesInDerivedTables`. */
 function withEmittedSqlCapabilities(contract: TestContract) {
   return withCapabilities(contract, [
     'db.jsonAgg',

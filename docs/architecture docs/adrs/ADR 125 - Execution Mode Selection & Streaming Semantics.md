@@ -111,7 +111,7 @@ FETCH 256 FROM cursor_xyz;  -- get first 256 rows, estimate total
 
 ## Adapter streaming support (not built)
 
-No adapter declares the properties below, and the runtime does not read them or choose between buffering and streaming. Today the PostgreSQL driver reads rows through a server-side cursor, in batches of 100 unless `cursor.batchSize` says otherwise, and buffers them when the driver's `cursor: { disabled: true }` option is set. The `postgres()` and `postgresServerless()` clients buffer when their `cursor` option is left out, and stream through a cursor when it is given. The properties below would belong to the adapter; they are not capabilities a contract requires:
+No adapter declares the properties below, and the runtime does not read them or choose between buffering and streaming: the driver's own options decide whether rows stream (ADR 124). The properties below would belong to the adapter; they are not capabilities a contract requires:
 
 - `canExplain`: EXPLAIN with cost estimates available
 - `canServerCursor`: server-side cursor support

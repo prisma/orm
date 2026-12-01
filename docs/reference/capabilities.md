@@ -21,7 +21,7 @@ On PostgreSQL, each capability is declared by the component that knows the fact:
 | Target | What the database provides, by version | `db.lateral` on PostgreSQL 15 to 18 |
 | Driver | What the connection provides | `conn.interactiveTransactions` |
 
-No PostgreSQL capability is declared by the adapter, and extension packs declare none. On MySQL, MariaDB and SQLite, the adapter declares a fixed list that emit writes into every contract, the target and the driver declare none, and the client's runtime still checks the contract's `conn.` keys against the adapter and driver, which cannot fail because the contract's list is the adapter's own, and there is no compile-time check yet. MongoDB's components declare none (see [MySQL, MariaDB, SQLite and MongoDB](#mysql-mariadb-sqlite-and-mongodb)).
+No PostgreSQL capability is declared by the adapter, and extension packs declare none. On MySQL, MariaDB and SQLite, the adapter declares a fixed list that emit writes into every contract, and the target and the driver declare none. The client's runtime still checks the contract's `conn.` keys against the adapter and the driver. That check cannot fail, because the contract's list is the adapter's own list. There is no compile-time check yet. MongoDB's components declare none (see [MySQL, MariaDB, SQLite and MongoDB](#mysql-mariadb-sqlite-and-mongodb)).
 
 A key's prefix says who must provide it: `db.` the database, `conn.` the connection. Signing checks the `db.` keys and the client checks the `conn.` keys. Every SQL target uses the same two prefixes. They only select what each check compares: any string is a capability key, and a key with another prefix is stored like any other and no check selects it.
 
@@ -137,7 +137,7 @@ Extensions declare no capabilities, and the extension descriptor has no field fo
 - A capability has no maturity level of its own. It has the level of the package that publishes it ([ADR 330](../architecture%20docs/adrs/ADR%20330%20-%20A%20maturity%20level%20is%20written%20in%20a%20package's%20version%20and%20an%20API's%20name.md)).
 - There are no feature flags. A capability that is not ready ships in a package below Generally Available, or under a name that starts with its level, such as `preview_`.
 - A capability key is immutable once published. Changing what a published key means requires a new key. The prefixes changed once, before 8.0: the release candidates wrote `sql.` and `postgres.` keys, which said whose vocabulary a key came from, not who provides it. The one-time `contract-hash-inputs` upgrade script rewrites them.
-- A supported version's list does not change within a major version, because a change would alter what every contract that spreads it requires and its profile hash. A new capability arrives in a minor release only with a new version's list on PostgreSQL.
+- A published list, whether a database version's, a driver's or an adapter's, does not change within a major version. A change would alter what every contract built from that list requires, and so its profile hash. A new capability arrives in a minor release only in a new list, such as the list for a newly supported PostgreSQL version.
 
 ## References
 

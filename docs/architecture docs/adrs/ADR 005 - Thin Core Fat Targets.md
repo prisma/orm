@@ -33,7 +33,7 @@ Adopt a thin core, fat targets architecture:
 
 - Scalar codecs and type mappings (e.g., int4 → number, jsonb → unknown)
 - Storage constructs and constraints (tables, indexes, FK for SQL; collections, indexes for Mongo)
-- Capability flags (e.g., `db.lateral`, `db.jsonAgg`, `conn.interactiveTransactions`)
+- Capability flags (e.g., lateral joins, JSON aggregation, concurrent index builds)
 - Lowerers from lane ASTs to executable statements or opsets
 - Migration operation executors and phased strategies per engine
 - Preflight analyzers and advisors tailored to the target
@@ -68,7 +68,7 @@ Adopt a thin core, fat targets architecture:
 - Contract conformance suite per target
 - Golden tests for AST → SQL lowering and plan hashing
 - Migration executor suite for transactional, phased, and failure scenarios
-- Capability lists published per database version (PostgreSQL) or per adapter (MySQL, MariaDB, SQLite), unchanged within a major version
+- Capability lists published by targets, adapters and drivers, unchanged within a major version
 
 ## Alternatives considered
 

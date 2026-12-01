@@ -2,14 +2,14 @@
 
 ## At a glance
 
-A query returns one kind of result, which you can read row by row or await whole. With a PostgreSQL client:
+A query returns one kind of result, which you can read row by row or await whole:
 
 ```ts
-for await (const user of db.orm.public.User.all()) {
+for await (const user of db.orm.User.all()) {
   // one row at a time
 }
 
-const users = await db.orm.public.User.all(); // every row
+const users = await db.orm.User.all(); // every row
 ```
 
 ## Decision
@@ -17,16 +17,16 @@ const users = await db.orm.public.User.all(); // every row
 Every call that can return many rows returns an `AsyncIterableResult<Row>`, which is both an `AsyncIterable<Row>` and a `PromiseLike<Row[]>`:
 
 - Loop over it with `for await` to read one row at a time, or await it (or call `toArray()`) to get every row.
-- It can be looped over once. A second loop, or a loop after an await (or an await after a loop), fails with `RUNTIME.ITERATOR_CONSUMED` and says what to do instead. Awaiting it again, or calling `toArray()` again, returns the same array.
+- It can be looped over once. A second loop, or a loop after an await (or an await after a loop), fails with an error that says what to do instead. Awaiting it again returns the same array.
 - There is no separate streaming API and no choice of mode at the call: the same call serves a small lookup and a large export.
 
-`query()` on the SQL and MongoDB runtimes returns it, and so do ORM calls that can return many rows, such as `all()`, `createAll()`, `updateAll()` and `deleteAll()`. ORM calls that return at most one row, such as `first()` and `create()`, return a promise of that row. A statement whose rows are not wanted runs through `execute()`, which resolves `{ affectedRows }`, and the ORM's `…AndCount()` calls resolve a count.
+The runtime of every family returns it, and so do ORM calls that can return many rows, such as `all()`. A call that returns at most one row, such as `first()`, returns a promise of that row, and a call that reports only how many rows it changed resolves that count.
 
-How rows arrive is the driver's business, not the runtime's. The `postgres()` and `postgresServerless()` clients read every row before yielding the first, unless they are given a `cursor` option. With `cursor: {}` they read through a server-side cursor in batches of 100 rows (`cursor: { batchSize }` changes this), so a loop holds one batch in memory at a time. The PostgreSQL driver itself streams by default and takes `cursor: { disabled: true }`, which the clients pass when no `cursor` is given. The runtime does not choose between buffering and streaming.
+How rows arrive is the driver's business, not the runtime's. A driver may read every row before yielding the first, or read through a server-side cursor in batches, so that a loop holds one batch in memory at a time. The driver's own options choose; the runtime does not choose between buffering and streaming.
 
 ## Why
 
-Most data layers return a complete array, `Promise<Row[]>`, and add a separate streaming API later. Everything built on the array, from result mapping to middleware, then assumes every row is in memory, and the streaming path becomes a second surface with its own gaps. One result type that is both iterable and awaitable keeps one surface for every lane, and lets a large read stream, once the client is built with a `cursor` option, without the caller choosing a different API.
+Most data layers return a complete array, `Promise<Row[]>`, and add a separate streaming API later. Everything built on the array, from result mapping to middleware, then assumes every row is in memory, and the streaming path becomes a second surface with its own gaps. One result type that is both iterable and awaitable keeps one surface for every lane, and lets a large read stream, when the driver is set to stream, without the caller choosing a different API.
 
 ## Consequences
 
