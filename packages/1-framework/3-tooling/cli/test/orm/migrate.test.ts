@@ -747,6 +747,18 @@ describe('migrate', () => {
       },
     );
 
+    it('tells the client the --to it was given as written, and no ref when it names none', async () => {
+      const cwd = await buildProject();
+
+      await harness(ormConfig(cwd)).run(['db', 'migrate', '--to', '@empty', '--json'], { cwd });
+
+      const invocation = mocks.migrate.mock.calls[0]?.[0].invocation;
+      expect({
+        targetArgument: invocation?.targetArgument,
+        targetRef: invocation?.targetRef,
+      }).toEqual({ targetArgument: '@empty', targetRef: undefined });
+    });
+
     it('tells the client the run advances no ref when the CI variable is set', async () => {
       const cwd = await buildProject();
 

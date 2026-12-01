@@ -26,6 +26,8 @@ export interface CliInvocation {
   readonly rerunArgs?: readonly string[];
   /** The run's statements, as flags, which another command that plans the same change repeats. */
   readonly statementArgs?: readonly string[];
+  /** The run's `--to` as the user wrote it: a ref, a contract hash, or a migration's directory or name. */
+  readonly targetArgument?: string;
   /** The ref the run's `--to` named, when it named one. */
   readonly targetRef?: string;
   /** The ref the run advances once it has applied, when it advances one. */

@@ -528,6 +528,7 @@ describe('db update --to bundle resolution', () => {
         options.permitPolicyChange,
         options.invocation.rerunArgs,
         options.invocation.targetRef,
+        options.invocation.targetArgument,
       ]),
     ).toEqual([
       [
@@ -535,12 +536,14 @@ describe('db update --to bundle resolution', () => {
         undefined,
         ['--to', 'production'],
         'production',
+        'production',
       ],
-      [undefined, undefined, ['--to', dirNext], undefined],
+      [undefined, undefined, ['--to', dirNext], undefined, dirNext],
       [
         { name: 'production', hash: HASH_B, invariants: [], policies },
         true,
         ['--to', 'production', '--permit-policy-change'],
+        'production',
         'production',
       ],
     ]);

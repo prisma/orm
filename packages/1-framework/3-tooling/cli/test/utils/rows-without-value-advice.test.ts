@@ -211,6 +211,40 @@ describe('the advice for rows a required field has no value for', () => {
     ]);
   });
 
+  it('when --to named a migration and not a ref, says the re-run goes to the emitted contract and not to that --to, on db update and db migrate', () => {
+    const toMigration = {
+      ...FROM_PROJECT,
+      rerunArgs: ['--to', '20261012T1200_note'],
+      targetArgument: '20261012T1200_note',
+    };
+    const notThatTo = 'and not to the one `--to 20261012T1200_note` names';
+    const update = dbUpdateError(
+      {
+        ...runnerFailed,
+        conflicts: undefined,
+        rowsWithoutValue: [
+          { field: 'Item.note', reason: 'newField', rows: 3, discriminator: false },
+        ],
+        planFrom: DATABASE,
+      },
+      toMigration,
+    ).nextActions?.find(({ kind }) => kind === 'edit-file')?.label;
+    const migrate = migrateError(
+      {
+        ...runnerFailed,
+        rowsWithoutValue: [
+          { field: 'Item.note', reason: 'nullValues', rows: 3, discriminator: false },
+        ],
+        failedMigration,
+      },
+      toMigration,
+    ).nextActions?.at(-1)?.label;
+    expect([update, migrate]).toEqual([
+      `Make the field optional in the contract source, run \`{bin} contract emit\`, and run \`{bin} db update\` again, which goes to the emitted contract ${notThatTo}`,
+      `Keep the field optional: make it optional in the contract source again, run \`{bin} contract emit\`, delete \`migrations/app/20261012T1200_note\` (copy any code you wrote in its migration.ts first), and plan it again with \`{bin} migration plan --from ${FROM} --name note\`, adding any other statements you planned it with. If it writes no migration, which it says with \`No changes detected\` or \`No changes to plan\`, no new migration is needed: run \`{bin} db migrate\`, which applies the migrations the database still lacks. It goes to the emitted contract ${notThatTo}. Otherwise put back any code you copied, run that migration.ts with the \`node\` command \`migration plan\` prints, and apply it with \`{bin} db migrate\`, which goes to the new migration's contract ${notThatTo}`,
+    ]);
+  });
+
   it('on db migrate, gives each way out its own next action', () => {
     const error = migrateError(
       {

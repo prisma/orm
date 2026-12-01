@@ -513,6 +513,7 @@ export function createDbUpdateCommand(
             ...cliInvocation(ctx, args.flags.db),
             rerunArgs: rerunFlags(args.flags),
             statementArgs,
+            ...ifDefined('targetArgument', args.flags.to),
             ...ifDefined('targetRef', destination?.ref?.name),
             ...ifDefined('refToAdvance', decision.kind === 'advance' ? decision.name : undefined),
           },

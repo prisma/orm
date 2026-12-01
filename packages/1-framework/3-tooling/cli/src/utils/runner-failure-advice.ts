@@ -102,15 +102,20 @@ function applyToEmitted(invocation: CliInvocation): string {
 }
 
 /**
- * What the `db migrate` or `db update` that goes to the emitted contract does to the ref the run's
- * `--to` named, after it says where it goes; undefined when the run named no ref.
+ * Where the `db migrate` or `db update` that goes to the emitted contract goes instead of the run's
+ * `--to`, and what it does to the ref that `--to` named; undefined when the run had no `--to`.
  */
 function refAfterApply(
   invocation: CliInvocation,
   destination: { readonly contract: string; readonly named: string; readonly hash: string },
 ): string | undefined {
   const ref = invocation.targetRef;
-  if (ref === undefined) return undefined;
+  if (ref === undefined) {
+    const given = invocation.targetArgument;
+    return given === undefined
+      ? undefined
+      : `goes to ${destination.contract} and not to the one \`--to ${shellQuoted(given)}\` names`;
+  }
   const goes = `goes to ${destination.contract} and not to the one \`${ref}\` names`;
   if (invocation.refToAdvance === ref) {
     return `${goes}, and then moves \`${ref}\` to ${destination.contract}`;
