@@ -1,6 +1,10 @@
 import type { FutureCase } from '@internal/utils/types';
 import { describe, expect, it } from 'vitest';
 import { databaseCapabilitiesNotProvidedText } from '../src/control/database-capabilities-not-provided';
+import {
+  describeMigrationStatement,
+  migrationStatementJson,
+} from '../src/control/migration-statements';
 import { describeDiscriminatorRefusal } from '../src/shared/discriminator-rule';
 import { enumMemberProblemDiagnostic } from '../src/shared/enum-block-members';
 import { type DataTypeSupport, describeRefusal } from '../src/shared/written-value';
@@ -13,6 +17,8 @@ const SPAN = {
 };
 
 const LATER_ONE = { kind: LATER } as const;
+
+const CONTRACT = { domain: { namespaces: {} }, storage: { namespaces: {} } };
 
 describe('defaults over sets a later release may add to', () => {
   it('treats a cast-rule refusal its own release cannot produce as a bug', () => {
@@ -49,5 +55,25 @@ describe('defaults over sets a later release may add to', () => {
         memberSpans: {},
       }),
     ).toThrow('An enum member problem of kind "later" has no wording.');
+  });
+
+  it('treats a migration statement of a kind its own release cannot produce as a bug', () => {
+    const statement = { kind: LATER, entity: 'field' } as const;
+    expect(() => migrationStatementJson(statement)).toThrow(
+      'A migration statement has the kind "later" and the entity "field".',
+    );
+    expect(() => describeMigrationStatement(statement, CONTRACT, CONTRACT)).toThrow(
+      'A migration statement has the kind "later" and the entity "field".',
+    );
+  });
+
+  it('treats a convert statement about an entity its own release cannot produce as a bug', () => {
+    const statement = { kind: 'convert', entity: LATER } as const;
+    expect(() => migrationStatementJson(statement)).toThrow(
+      'A migration statement has the kind "convert" and the entity "later".',
+    );
+    expect(() => describeMigrationStatement(statement, CONTRACT, CONTRACT)).toThrow(
+      'A migration statement has the kind "convert" and the entity "later".',
+    );
   });
 });

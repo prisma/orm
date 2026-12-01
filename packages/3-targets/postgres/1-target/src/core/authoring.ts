@@ -734,12 +734,7 @@ type PslFullTextIndexProblem = Exclude<
 function isPslFullTextIndexProblem(
   problem: FullTextIndexProblem,
 ): problem is PslFullTextIndexProblem {
-  return (
-    problem.kind === 'too-many-groups' ||
-    problem.kind === 'empty-group' ||
-    problem.kind === 'duplicate-field' ||
-    problem.kind === 'not-text'
-  );
+  return Object.hasOwn(FULL_TEXT_INDEX_PROBLEM_CODES, problem.kind);
 }
 
 const FULL_TEXT_INDEX_PROBLEM_CODES: Record<

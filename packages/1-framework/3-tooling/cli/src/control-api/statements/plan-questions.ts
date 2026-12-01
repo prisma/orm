@@ -344,13 +344,15 @@ function laterSubject(subject: { readonly kind: FutureCase }): InvariantError {
 /** A subject that names a model, a field, an enum value or a value object field of a contract. */
 type ContractSubject = Exclude<MigrationSubject, { readonly kind: 'storage' | FutureCase }>;
 
+const CONTRACT_SUBJECT_KINDS = {
+  model: true,
+  field: true,
+  enumValue: true,
+  valueObjectField: true,
+} as const satisfies Record<ContractSubject['kind'], true>;
+
 function isContractSubject(subject: MigrationSubject): subject is ContractSubject {
-  return (
-    subject.kind === 'model' ||
-    subject.kind === 'field' ||
-    subject.kind === 'enumValue' ||
-    subject.kind === 'valueObjectField'
-  );
+  return Object.hasOwn(CONTRACT_SUBJECT_KINDS, subject.kind);
 }
 
 /**
@@ -454,13 +456,18 @@ export function originSnapshotRecovery(invocation: CliInvocation | undefined): s
 
 function sameCoordinate(statement: ResolvedMigrationStatement, subject: MigrationSubject): boolean {
   if (statement.kind !== 'rename' || !isContractSubject(subject)) return false;
-  if (
-    statement.entity !== 'model' &&
-    statement.entity !== 'field' &&
-    statement.entity !== 'enumValue' &&
-    statement.entity !== 'valueObjectField'
-  )
-    return false;
+  switch (statement.entity) {
+    case 'model':
+    case 'field':
+    case 'enumValue':
+    case 'valueObjectField':
+      break;
+    case 'namespace':
+      return false;
+    default:
+      statement.entity satisfies FutureCase;
+      return false;
+  }
   if (statement.entity === 'valueObjectField' || subject.kind === 'valueObjectField') {
     return (
       statement.entity === 'valueObjectField' &&
