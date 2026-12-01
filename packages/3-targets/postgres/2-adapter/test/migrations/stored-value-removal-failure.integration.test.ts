@@ -15,6 +15,7 @@ import {
 } from '@internal/framework-components/control';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import { buildBoundContract, enumType, member } from '@internal/sql-contract-ts/contract-builder';
+import { SqlQueryError } from '@internal/sql-errors';
 import { createPostgresBuiltinCodecLookup } from '@internal/target-postgres/codecs';
 import { postgresDataTypes } from '@internal/target-postgres/data-types';
 import postgresPack from '@internal/target-postgres/pack';
@@ -160,5 +161,45 @@ describe('Postgres runner, rows that hold a removed stored value', { concurrent:
         'this.removeStoredValue({ schema: "public", table: "Member", column: "role", value: "guest", codecRef: { codecId: "pg/text@1" }, enumValue: { namespaceId: "public", enum: "Role", member: "GUEST" } })',
       ],
     });
+  });
+
+  it('reports a lock timeout while counting rows holding a removed value', {
+    timeout: testTimeout,
+  }, async () => {
+    const from = rolesContract({ USER: 'user', GUEST: 'guest' });
+    const to = rolesContract({ USER: 'user' });
+    const created = await run(await plan(null, from), from);
+    if (!created.ok) throw new Error(created.failure.message);
+
+    await driver.query(`insert into "User" (id, role) values ('1', 'guest')`);
+    const removal = await plan(from, to);
+    const underlyingDriver = driver;
+    let countAttempted = false;
+
+    driver = Object.create(underlyingDriver, {
+      query: {
+        value: async (sql: string, params?: readonly unknown[]) => {
+          if (sql.startsWith('SELECT COUNT(*)::int AS rows FROM ')) {
+            countAttempted = true;
+            throw new SqlQueryError('canceling statement due to lock timeout', {
+              sqlState: '55P03',
+            });
+          }
+          return underlyingDriver.query(sql, params);
+        },
+      },
+    });
+
+    const executed = await run(removal, to);
+
+    expect(countAttempted).toBe(true);
+    expect(executed.ok).toBe(false);
+    const failure = executed.assertNotOk();
+    expect(failure.code).toBe('MIGRATION.LOCK_TIMEOUT');
+    expect(failure.meta).toMatchObject({
+      sqlState: '55P03',
+      databaseUnchanged: true,
+    });
+    expect(failure.why).toMatch(/retry the migration/i);
   });
 });

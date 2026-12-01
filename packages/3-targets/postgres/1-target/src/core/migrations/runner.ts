@@ -683,7 +683,7 @@ class PostgresMigrationRunner implements SqlMigrationRunner<PostgresPlanTargetDe
    * marks the check, then those of every other removal of its migration whose check fails. A count
    * of the failed check that fails leaves the failure without it.
    */
-  private rowsHoldingValue(
+  private async rowsHoldingValue(
     driver: SqlMigrationRunnerExecuteOptions<PostgresPlanTargetDetails>['driver'],
     step: SqlMigrationPlanOperationStep,
     operation: SqlMigrationPlanOperation<PostgresPlanTargetDetails>,
@@ -698,17 +698,25 @@ class PostgresMigrationRunner implements SqlMigrationRunner<PostgresPlanTargetDe
       }
       return schema;
     };
-    return rowsHoldingValueFailure({
+    let lockTimeout: SqlQueryError | undefined;
+    const result = await rowsHoldingValueFailure({
       failed: { operation, operationIndex: plan.operationIndex, check: step, mark },
       others: removalsOfMigration(plan.operations, plan.edges, plan.operationIndex),
       checkFails: async ({ check }) =>
         !this.stepResultIsTrue((await driver.query(check.sql, check.params ?? [])).rows),
       count: async ({ operation: counted, mark: { table, column, storedValue, path } }) => {
         const holding = holdingStoredValue(column, storedValue, path);
-        const rows = await driver.query<{ rows: number }>(
-          `SELECT COUNT(*)::int AS rows FROM ${qualifyTableName(schemaOf(counted), table)} WHERE ${holding.condition}`,
-          holding.params,
-        );
+        const rows = await driver
+          .query<{ rows: number }>(
+            `SELECT COUNT(*)::int AS rows FROM ${qualifyTableName(schemaOf(counted), table)} WHERE ${holding.condition}`,
+            holding.params,
+          )
+          .catch((error: unknown) => {
+            if (SqlQueryError.is(error) && error.sqlState === LOCK_NOT_AVAILABLE) {
+              lockTimeout = error;
+            }
+            throw error;
+          });
         return rows.rows[0]?.rows ?? 0;
       },
       keepDataEdit: ({ operation: kept, mark: keptMark }) =>
@@ -718,6 +726,8 @@ class PostgresMigrationRunner implements SqlMigrationRunner<PostgresPlanTargetDe
           postgresStoredValueCallClasses,
         ),
     });
+    if (lockTimeout !== undefined) throw lockTimeout;
+    return result;
   }
 
   /**
