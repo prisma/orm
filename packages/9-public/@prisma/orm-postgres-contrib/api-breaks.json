@@ -25,5 +25,32 @@
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "404626c2c5bf8783",
     "reason": "It uses ColumnDefault, ContractFieldType, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./citext/column-types",
+    "export": "citextColumn",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "192cea70ccdbf97a",
+    "reason": "A data type's `params` is now any Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a data type with `params` declares its parameters beside it as `paramKeys`; `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
+  },
+  {
+    "path": "./citext/pack",
+    "export": "default",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "d89c636b5e26d7fb",
+    "reason": "A data type's `params` is now any Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a data type with `params` declares its parameters beside it as `paramKeys`; `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
+  },
+  {
+    "path": "./citext/runtime",
+    "export": "citextCodecRegistry",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "c683234def6de7fd",
+    "reason": "A data type's `params` is now any Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a data type with `params` declares its parameters beside it as `paramKeys`; `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
   }
 ]

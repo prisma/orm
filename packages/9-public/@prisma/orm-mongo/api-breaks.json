@@ -1600,5 +1600,14 @@
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "e3b0c44298fc1c14",
     "reason": "`SpaceMarkerRecord` is renamed `SpaceSignatureRecord` because the contract marker is now called the contract signature, after the command that writes it, `db sign`."
+  },
+  {
+    "path": "./static",
+    "export": "MongoStaticContext",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "b9b931eafb9188aa",
+    "reason": "A data type's `params` is now any Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a data type with `params` declares its parameters beside it as `paramKeys`; `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
   }
 ]
