@@ -198,6 +198,18 @@ describe('a cast of a char or bit parameter names its type without a length', ()
     expect(render(ast)).toBe('INSERT INTO "item" ("codes") VALUES ($1::bpchar[])');
   });
 
+  it('casts a native enum list to its type name followed by []', () => {
+    const statuses = PreparedParamRef.of('statuses', {
+      codecId: 'pg/enum@1',
+      typeParams: { typeName: 'user_role' },
+      many: true,
+    });
+
+    expect(render(selectWhere(BinaryExpr.in(ColumnRef.of('item', 'code'), statuses)))).toBe(
+      'SELECT "item"."id" AS "id" FROM "item" WHERE "item"."code" = ANY($1::"user_role"[])',
+    );
+  });
+
   it('keeps the read-as cast of a money list', () => {
     expect(render(selectWhere(BinaryExpr.in(id, list('pg/money@1'))))).toBe(
       'SELECT "item"."id" AS "id" FROM "item" WHERE "item"."id" = ANY($1::numeric[]::money[])',

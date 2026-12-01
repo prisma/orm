@@ -327,7 +327,7 @@ await usersById.query(db.runtime(), { ids: [1, 2, 3] }); // WHERE "users"."id" =
 - The SQL builder's `fns.eq` and `fns.ne` compare a list column with a list parameter, another list of the same element type, or an array: `fns.eq(f.tags, params.tags)`.
 - The ORM takes a list parameter only on a scalar field, and only when neither the list nor its elements may be null; otherwise it refuses with `ORM.FILTER_UNSUPPORTED`.
 - A value that is neither an array nor `null` fails when the statement runs, with `RUNTIME.ENCODE_FAILED`. `null` is not checked at run time, as for a single-value parameter: it binds SQL `NULL` and matches no row.
-- A list of enum values names the enum's database type in `typeParams`, as the column does: `{ codecId: 'pg/enum@1', typeParams: { typeName: 'user_role' }, many: { elementNullable: false } }` renders `= ANY($1::"user_role"[])`.
+- A list of values of a native enum column (`pg/enum@1`) names the enum's database type in `typeParams`, as the column does: for a native enum type `user_role`, `{ codecId: 'pg/enum@1', typeParams: { typeName: 'user_role' }, many: { elementNullable: false } }` renders `= ANY($1::"user_role"[])`. An enum stored as text uses its text codec, such as `pg/text@1`.
 - A list parameter needs `db.scalarList` in the contract's `requiredCapabilities` (every list from `postgres15` to `postgres18` includes it); without it `prepare` throws `ORM.CAPABILITY_MISSING`.
 - A list parameter gives one SQL text for every length. When a list's length or values matter to the query plan, for example when one value is far more common than the others, a literal `IN` list may plan better.
 
