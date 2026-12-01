@@ -48,7 +48,7 @@ type ComparedSections =
   | 'targetFamily'
   | 'meta'
   | 'defaultControlPolicy'
-  | 'capabilities'
+  | 'requiredCapabilities'
   | 'execution'
   | 'storage'
   | 'domain'
@@ -126,18 +126,14 @@ describe('every section of a defineContract contract equals the emitted one, or 
     >().toBeNever();
   });
 
-  test('enabled capabilities', () => {
-    type Enabled<Capabilities> = {
-      readonly [Namespace in keyof Capabilities]: {
-        readonly [Flag in keyof Capabilities[Namespace] as Capabilities[Namespace][Flag] extends true
-          ? Flag
-          : never]: true;
-      };
-    };
+  test('required capabilities', () => {
+    type Keys<Capabilities> = Capabilities extends readonly unknown[]
+      ? Capabilities[number]
+      : never;
     type Differences = {
       [F in keyof Fixtures]: SameType<
-        Enabled<Built<F>['capabilities']>,
-        Enabled<Emitted<F>['capabilities']>,
+        Keys<Built<F>['requiredCapabilities']>,
+        Keys<Emitted<F>['requiredCapabilities']>,
         2
       > extends true
         ? never

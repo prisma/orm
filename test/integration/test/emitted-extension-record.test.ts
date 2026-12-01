@@ -5,11 +5,7 @@ import postgresDriverDescriptor from '@internal/driver-postgres/control';
 import pgvector from '@internal/extension-pgvector/control';
 import sql from '@internal/family-sql/control';
 import { createControlStack } from '@internal/framework-components/control';
-import {
-  postgres18,
-  postgresContractCapabilities,
-  postgresDriver,
-} from '@internal/postgres/config';
+import { postgres18, postgresDriver } from '@internal/postgres/config';
 import { normalizeSqlStorage } from '@internal/sql-contract/normal-form';
 import { sqlEmission } from '@internal/sql-contract-emitter';
 import { prismaContract } from '@internal/sql-contract-psl/provider';
@@ -50,7 +46,7 @@ describe('the record an emitted contract keeps of an extension', () => {
     );
     process.chdir(testDir);
     const loaded = await prismaContract('./schema.prisma', {
-      capabilities: postgresContractCapabilities([...postgres18, ...postgresDriver]),
+      requiredCapabilities: [...postgres18, ...postgresDriver],
       target: postgresPackRef,
       createNamespace: postgresCreateNamespace,
     }).source.load({

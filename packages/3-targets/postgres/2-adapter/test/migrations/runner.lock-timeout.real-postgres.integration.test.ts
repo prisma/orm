@@ -7,6 +7,7 @@ import {
   contract,
   createDriver,
   createMigrationPlan,
+  createPrismaTables,
   familyInstance,
   frameworkComponents,
   type PostgresControlDriver,
@@ -28,6 +29,7 @@ describe.runIf(connectionString !== undefined)(
     beforeAll(async () => {
       runnerDriver = await createDriver(connectionString!);
       blockerDriver = await createDriver(connectionString!);
+      await createPrismaTables(runnerDriver);
       await runnerDriver.query(`CREATE TABLE public."${tableName}" (id integer)`);
     }, testTimeout);
 

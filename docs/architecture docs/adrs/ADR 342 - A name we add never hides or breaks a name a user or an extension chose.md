@@ -1,0 +1,104 @@
+# ADR 342 — A name we add never hides or breaks a name a user or an extension chose
+
+## At a glance
+
+```ts
+// A contract on PostgreSQL with a schema named "fragment".
+db.orm.fragment.Invoice;          // the user's schema: db.orm holds only the contract's names
+db.fragment(fields, body);        // our query-fragment builder lives on the client itself
+
+// An extension contributes an aggregate operation named "median".
+// A later 8.x release adds a collection method of the same name.
+await db.orm.public.Sensor.include('readings', (readings) => readings.median('value'));
+// still the extension's operation, and orm() does not throw
+```
+
+Two rules keep a later release from changing what a user or an extension already wrote:
+
+1. **Keep the two kinds of name apart where we can.** `db` holds only names we choose. `db.orm` (a contract's namespaces, or its models on a database with one namespace), `db.sql` and `db.enums` hold only names from the contract.
+2. **Where a space is shared, the name already written wins.** A collection's members are one such space: our builder methods sit beside the aggregate operations that packages contribute. When we add a member there, an extension's operation that already has the name keeps it, and ours is not reachable on that client.
+
+Two cases fall outside these rules, and the sections below state each plainly: a member of a user's own collection class can stop compiling when we add a member with its name and a different type, and when a target adds an operation or a `using` method whose name an extension already contributes for the same codec or model, the application stops at start-up until the extension renames it.
+
+## Why
+
+From 8.0.0 an application upgrades to any later 8.x release with no code changes ([ADR 341](ADR%20341%20-%20A%20set%20of%20values%20that%20may%20grow%20is%20open%2C%20and%20its%20type%20says%20so.md) covers the same promise for sets of values). Adding a name can break code without removing anything, in two ways:
+
+- **Our name hides theirs, or theirs hides ours.** If a user's schema and our method share `db.orm`, whichever wins, the other is unreachable. The user's name winning means our method disappears for that application; our name winning means a release changes what `db.orm.fragment` meant in code already written.
+- **Our name makes theirs fail.** If the client refuses an extension's name that matches one of ours, then adding a name refuses an extension that worked.
+
+Our name never takes precedence in a space we share. If it did, adding it would change the meaning of code already written, which is what the policy forbids.
+
+## What follows
+
+### `fragment` is a member of the client
+
+`db.fragment(fields, body)` builds a query fragment for any model that has the declared fields ([ADR 259](ADR%20259%20-%20Query%20fragments%20are%20functions.md)). It lives on the facade's client, not on `db.orm`, so `db.orm` holds only the contract's names. It needs no database connection, so it is one of the client's static members: it is on the long-lived client, on the serverless client and each of its connections, on a transaction's `tx`, on the clients that have no database driver (`postgresStatic`, `sqliteStatic`, `mysqlStatic`, `mariadbStatic`), and on Supabase's role-bound clients and the `supabase` member of its service-role client. The per-model form, `db.orm.public.Post.fragment(body)`, stays on the collection.
+
+This follows decisions already made: [ADR 210](ADR%20210%20-%20Prepared%20Statements%20-%20Author%20Surface%20and%20Driver%20SPI.md) puts `prepare` on the facade and keeps the SQL builder's object "pristine for user-defined names"; [ADR 247](ADR%20247%20-%20Whole-query%20raw%20SQL%20is%20the%20fragment%20mechanism%20at%20statement%20position.md) puts the raw SQL tag on `db.raw` beside the namespace map; and [ADR 238](ADR%20238%20-%20Always-qualified%20builder%20surface%20with%20per-facade%20default-namespace%20projection.md) makes navigation the builder's job and conveniences the facade's.
+
+### An extension's aggregate operation keeps its name
+
+An aggregate operation a package contributes appears as a reducer on the collection, beside our builder methods ([ADR 020](ADR%20020%20-%20Result%20Typing%20Rules.md)). `orm()` refuses an operation, with `ORM.AGGREGATE_OPERATION_RESERVED`, in two cases only:
+
+- Its name is a member a collection has in 8.0. Those names are a fixed list in the source, `reservedCollectionMemberNames`. Until 8.0.0 is released, a new collection member goes on that list, and a test fails when a member is missing from it. After 8.0.0 the list cannot gain a name, because that would refuse extensions that already use it. The test's message says so. The first member added after 8.0.0 changes both tests of the list, the run-time test and the type test, so that member is not required on it.
+- Its name is a member every JavaScript object inherits, such as `valueOf` or `toString`. A reducer with such a name would change how the collection converts to a string or a primitive.
+
+An operation named like a member we add after 8.0 is installed and wins on that client's collections, as a custom collection class's own member wins over a reducer. Our new member is then not reachable on those collections. The compatibility policy says that where a built-in name and a user's name meet, "there is a way to refer to each"; this is an exception to it, and a deliberate one. The two other choices are worse: refusing the operation stops an application that worked, and letting our member win changes what the application's code does. Losing a method the application never called costs it nothing until it wants that method, and then the extension can rename its operation.
+
+No such member exists yet, so nothing in the code or the types describes one. What we know now about the first one:
+
+- It must be a method on the class, not a field. The installer leaves alone any name the collection already owns when it is built, so a new field would keep its name and silently stop an extension's reducer from being installed, while the types promise the reducer.
+- Our own code calls its implementation directly, not through a collection, so an extension's reducer under that name cannot change what our code does.
+  For example, if a later release adds `median` to collections:
+
+  ```ts
+  class CollectionBase {
+    median(field: string) { return this.#median(field); } // public: an extension's `median` reducer may take its place
+    #median(field: string) { /* … */ }                     // our own code calls this
+  }
+  ```
+
+- How its type gives way to the reducer's signature is decided when it is added. One cost is already clear: if the collection's type gives that name to the reducer wherever an operation has it, a user's collection class that declares a member with that name may stop compiling even when the types match, which is wider than the case the next section accepts.
+
+We did not move contributed operations under `using`, the member [ADR 272](ADR%20272%20-%20Packages%20contribute%20collection%20methods%20computed%20from%20a%20model.md) gives contributed collection methods. That would keep the spaces apart completely, but it changes where every extension's users call its operations, and the fixed list removes the harm without that change.
+
+### A user's collection class
+
+A collection class an application registers keeps every member it declares. No reducer is installed over a method it declares. A field it declares is assigned after the base constructor has installed reducers, so the field replaces any reducer of its name. A member we add later to the base class does not replace the user's member either, because the user's class overrides it. If the user's member has the same name as one we add later and a different type, their class stops compiling. The compatibility policy accepts exactly this case for code that implements our interfaces: "an implementation that already has a member with the new member's name and a different type stops compiling. We accept this, as Rust does." A new member cannot avoid every name a user may already have chosen, and a compile error at the upgrade is better than a silent change.
+
+### Registries our packages and extensions both add to
+
+Three registries take contributions from our own packages and from extensions: query operations (field methods such as `user.email.ilike(…)` and `fromPost.embedding.cosineDistance(…)`, also called as `fns.<name>(…)`), aggregate operations, and the methods under a collection's `using`. Today the query operation registry refuses two operations with one name, whatever they apply to; the aggregate registry refuses two contributions with one operation name for one input; and two `using` methods with one name for one model are refused.
+
+**What we decided, and what is built.** Query operations are to be keyed by their name and what they apply to, not by name alone. An operation declares what it applies to in its `self`: one codec, or every codec that carries some traits, or list fields; an operation with no `self` is only reachable as `fns.<name>` and stays keyed by name. Two operations with one name on different codecs are then both kept, as `eq` makes sense on many types: a later release of the Postgres package can add a `distance` for number columns beside an extension's `distance` for its own codec, and `fns.<name>` chooses by the codec of its first argument. This is not built yet. Today the registry is keyed by name alone, so any two operations with one name are refused; the change keys the registry, and the contract's emitted types, by codec as well, and it must merge before 8.0.0, because generated `contract.d.ts` files and the published registry types carry the name-only shape. Aggregate operations are already keyed by operation and input codec or trait.
+
+**What will be refused.** With that change, two contributions from different packages with one name for one codec are refused at start-up, and never resolved by letting one win. That includes an operation a target attaches by a trait: the Postgres package attaches `ilike` to every codec with the `textual` trait, so an extension's own `ilike` on its own textual codec is refused. Within one package, an exact claim may still shadow the same package's trait claim, as the Postgres package's `min` and `max` claim `varchar` exactly over the `textual` trait ([aggregate descriptor guide](../../reference/aggregate-descriptor-guide.md)); across packages that becomes a refusal, where today the exact claim silently wins. The names of built-in functions and comparison methods are refused too: an extension's operation named `eq` or `and` is refused, where today it silently replaces the built-in field method or is silently replaced by the built-in function. These refusals are part of the same change, and must merge before 8.0.0 with it, because each one stops an extension that works today. Two `using` methods with one name for one model are already refused, as [ADR 272](ADR%20272%20-%20Packages%20contribute%20collection%20methods%20computed%20from%20a%20model.md) decides.
+
+**What this changes in earlier decisions.** [ADR 113](ADR%20113%20-%20Extension%20function%20%26%20operator%20registry.md) identifies an operation by its package's namespace and its name, such as `pgvector.fn.distance`; the call sites have never used that namespace, and this decision keeps bare names at the call site and adds the codec to the key instead. [ADR 214](ADR%20214%20-%20Extension%20operator%20surface%20namespaced%20replacement%20operators.md) relies on the registry being flat and keyed by name, so that "there is no API to bind a name twice"; after this change one name may be bound once per codec, and ADR 214's rule that an extension must not rebind a built-in operator's name holds per codec, through the refusals above. ADR 214's statement that built-in names are protected by construction is not true today for `fns`, whose built-in functions are not in the registry; the refusal of built-in names makes it true.
+
+**An accepted exception to the second rule above.** An extension must not provide an operation, or a `using` method, that its target provides. If a later release of a target adds an operation, on its own codecs or on a trait it defines, whose name an extension already uses for a codec the target's operation reaches, or adds a `using` method whose name an extension already gives one model, the application stops at start-up until the extension renames its own. We accept that: the target stays free to add operations to the types it defines, and the clash is reported at once, at start-up, not as a silent change in what a query does. An extension avoids it by giving its names a prefix of its own, as ADR 214 asks of replacement operators such as `cipherstashEq`.
+
+### Where a space must stay shared
+
+A contract source's type names are one: a schema's own `model Ulid` means that model, and the built-in type is written `sql.Ulid` ([ADR 310](ADR%20310%20-%20Each%20generated%20identifier%20has%20a%20type%20alias%20for%20its%20column.md)). The same rule holds there: the name the schema declares wins, and ours has a qualified spelling.
+
+## Consequences
+
+- A name we add to `db` cannot hide a schema, model, table or enum.
+- A method we add to collections may be unreachable in an application whose extensions already use its name. That is the cost of not breaking them.
+- Until 8.0.0, adding a member to a collection shows up in review, because the test asks for it on the reserved list.
+- An extension whose operation or `using` method has the name of one its target later adds for the same codec or model must rename it before the application starts again.
+- Until query operations are keyed by codec as well as name, any two operations with one name are refused, on any codecs; that change must merge before 8.0.0.
+- With it, extension authors meet new refusals: an operation named like a built-in function or field method, such as `eq` or `and`, and an exact aggregate claim from one package on a codec that another package's trait claim already covers, where today the exact claim silently wins.
+- An aggregate operation named like a member every object inherits, which was skipped without an error before, is now refused.
+
+## Alternatives considered
+
+- **Our name wins.** Rejected: a release would change what code already written refers to.
+- **Refuse a clash between a collection member and a contributed aggregate operation at start-up.** Rejected: adding a member would make a working application throw.
+- **Let an extension's operation win over a target's on the extension's own codec.** Rejected: an extension could then silently replace an operation such as `ilike` on its type, which ADR 214 forbids.
+- **Keep a fixed list of each target's operation names at 8.0, so that only names added later give way to an extension.** Rejected: it protects extensions that reuse their target's operation names, at the cost of a list in every target that must never change.
+- **Call operations by their package's namespace, as ADR 113's identities are written** (`pgvector.fn.distance`). Rejected: no two packages could clash, but every call site of every operation would change, and the codec in the key separates the clashes that matter without that.
+- **Prefix our own names**, as Prisma 6's client did with `$transaction`. Rejected: `db` already holds only our names, so a prefix there protects nothing, and inside `db.orm` it only makes a clash less likely.
+- **Move contributed aggregate operations under `using`.** Rejected: it changes every extension's call sites, and the fixed list is enough to keep additions from breaking anyone.

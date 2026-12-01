@@ -48,11 +48,12 @@ A generated `contract.d.ts` imports every framework, family and target type it n
 
 | Namespace | Forwards |
 | --- | --- |
-| `/contract`, `/contract/*` | `@prisma/orm-framework/contract` |
-| `/components`, `/components/*` | `@prisma/orm-framework/components` |
-| `/family-contract`, `/family-contract/*` | `@prisma/orm-family-mongo/contract` |
-| `/target/*` | `@prisma/orm-target-mongo/target` |
-| `/adapter`, `/adapter/*` | `@prisma/orm-target-mongo/adapter` |
+| `/components/runtime`, `/contract/types` | the same paths of `@prisma/orm-framework` |
+| `/family-contract` | `@prisma/orm-family-mongo/contract` |
+| `/family-runtime` | `@prisma/orm-family-mongo/runtime` |
+| `/family/control`, `/orm`, `/query-ast/execution`, `/query-builder`, `/value` | the same paths of `@prisma/orm-family-mongo` |
+| `/migration-tools/aggregate`, `/migration-tools/hash`, `/migration-tools/io`, `/migration-tools/spaces`, `/vite-plugin-contract-emit` | the same paths of `@prisma/orm-toolchain` |
+| `/target/codec-ids`, `/target/codec-types`, `/target/migration`, `/target/runtime` | the same paths of `@prisma/orm-target-mongo` |
 
 These forward; they do not copy. `@prisma/orm-mongo/contract/types` and `@prisma/orm-framework/contract/types` are the same module, so a value made through either is recognised by both, and `instanceof` checks hold across the boundary.
 

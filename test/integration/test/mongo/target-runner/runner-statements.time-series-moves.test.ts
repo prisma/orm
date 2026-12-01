@@ -81,7 +81,7 @@ async function routeAround(): Promise<{
     .db()
     .collection('events')
     .insertMany([{ name: 'launch' }, { at, value: 1 }, { at, value: 2 }]);
-  await live.initMarker(from);
+  await live.initSignature(from);
   const refused = await planFor([
     {
       kind: 'rename',
@@ -573,7 +573,7 @@ describe('MongoMigrationPlanner and runner - a move of two groups of models into
         .db()
         .collection('events')
         .insertMany([{ name: 'launch' }, { at, value: 1 }, { at, probe: 'p1' }]);
-      await live.initMarker(groupsFrom);
+      await live.initSignature(groupsFrom);
       const planned = await new MongoMigrationPlanner().plan({
         contract: groupsTo,
         schema: await introspectSchema(live.db()),
@@ -654,7 +654,7 @@ describe('MongoMigrationPlanner and runner - the copy of the time-series rename 
           { at, value: 1 },
           { at, value: 2 },
         ]);
-      await live.initMarker(fromReadings);
+      await live.initSignature(fromReadings);
       const planned = await new MongoMigrationPlanner().plan({
         contract: to,
         schema: await introspectSchema(live.db()),
@@ -767,7 +767,7 @@ describe('MongoMigrationRunner - a move into a time-series collection with anoth
     });
     await db.collection('events').insertMany([{ ...sample }, { ...capitalSample }, { ...other }]);
     const contracts = collations(source, target);
-    await live.initMarker(contracts.from);
+    await live.initSignature(contracts.from);
     return contracts;
   };
   const projected = async (name: string) =>

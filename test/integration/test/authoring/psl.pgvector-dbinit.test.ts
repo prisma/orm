@@ -7,11 +7,7 @@ import sql from '@internal/family-sql/control';
 import { createControlStack } from '@internal/framework-components/control';
 import { materialiseMigrationPackage } from '@internal/migration-tools/io';
 import { emitContractSpaceArtifacts } from '@internal/migration-tools/spaces';
-import {
-  postgres18,
-  postgresContractCapabilities,
-  postgresDriver,
-} from '@internal/postgres/config';
+import { postgres18, postgresDriver } from '@internal/postgres/config';
 import { normalizeSqlStorage } from '@internal/sql-contract/normal-form';
 import { sqlEmission } from '@internal/sql-contract-emitter';
 import { prismaContract } from '@internal/sql-contract-psl/provider';
@@ -84,7 +80,7 @@ describe(
 
       process.chdir(testDir);
       const contractConfig = prismaContract('./schema.prisma', {
-        capabilities: postgresContractCapabilities([...postgres18, ...postgresDriver]),
+        requiredCapabilities: [...postgres18, ...postgresDriver],
         target: postgresPackRef,
         createNamespace: postgresCreateNamespace,
       });

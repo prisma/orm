@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import type { PrismaConfig } from '@internal/config/config-types';
-import { convertContractDocument } from '@internal/contract/internal/format-version';
+import { convertContractDocument } from '@internal/contract/format-version';
 import { ifDefined } from '@internal/utils/defined';
 import type { CliStructuredError, Result } from '@prisma/cli-engine/protocol';
 import { notOk, ok } from '@prisma/cli-engine/protocol';
@@ -151,4 +151,12 @@ export async function prepareMigrationRun(inputs: {
     migrationsDir: migrationsDirFor(config),
     refsDir: appRefsDirFor(config),
   });
+}
+
+/** The storage hash a contract's JSON names, when it names one. */
+export function storageHashOf(contractJson: Record<string, unknown>): string | undefined {
+  const storage = contractJson['storage'];
+  if (typeof storage !== 'object' || storage === null) return undefined;
+  const hash = 'storageHash' in storage ? storage.storageHash : undefined;
+  return typeof hash === 'string' ? hash : undefined;
 }

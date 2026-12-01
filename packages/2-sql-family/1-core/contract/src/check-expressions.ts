@@ -143,8 +143,8 @@ function resolveFieldType(
   const { field } = member;
   const { type } = field;
   invariant(
-    type.kind !== 'union' && field.dict !== true,
-    'a SQL value object member is never a union or a dictionary',
+    (type.kind === 'scalar' || type.kind === 'valueObject') && field.dict !== true,
+    'a SQL value object member is a scalar or a value object, never a dictionary',
   );
   if (type.kind === 'scalar') {
     return {

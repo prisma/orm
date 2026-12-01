@@ -79,8 +79,8 @@
     }
   },
   "extensions": {},
-  "capabilities": {},
-  "profileHash": "be1da7152135ca4cbcc69f76a71813fab4e880555dd85a0c63abf2f74875ebef",
+  "requiredCapabilities": [],
+  "profileHash": "67feb08173c52ded68d78fc12ab21d028c4bb9a0b90d162f518e67a8bad4c589",
   "meta": {},
   "storage": {
     "storageHash": "7d5482941cbdc56870afe05300fe5fe98a9ac954a5a2d39c5a89b235c0e3dee4",

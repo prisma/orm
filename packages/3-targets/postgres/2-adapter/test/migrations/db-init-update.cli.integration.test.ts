@@ -4,7 +4,10 @@ import { join } from 'node:path';
 import { executeDbInit, executeDbUpdate } from '@internal/cli/control-api';
 import { type Contract, coreHash, profileHash } from '@internal/contract/types';
 import type { SqlControlExtensionDescriptor } from '@internal/family-sql/control';
-import type { MigrationPlanOperation } from '@internal/framework-components/control';
+import {
+  type MigrationPlanOperation,
+  PRISMA_SPACE_ID,
+} from '@internal/framework-components/control';
 import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import { computeMigrationHash } from '@internal/migration-tools/hash';
 import { materialiseMigrationPackage } from '@internal/migration-tools/io';
@@ -38,7 +41,7 @@ const TEST_INVOCATION = { cwd: process.cwd(), configPath: undefined, dbGiven: fa
  *
  * Locks the CLI-level half of:
  * - rollback — a failure in any space rolls back every space's
- *   writes and preserves pre-execution markers.
+ *   writes and preserves pre-execution signatures.
  * - AM9 (atomic init across spaces).
  * - AM10 (only the bumped extension advances on a follow-up update).
  *
@@ -89,7 +92,7 @@ function buildExtensionContract(version: 1 | 2): Contract<SqlStorage> {
     }),
     roots: {},
     domain: applicationDomainOf({ models: {} }),
-    capabilities: {},
+    requiredCapabilities: [],
     extensions: {},
     meta: {},
   };
@@ -245,11 +248,8 @@ describe('db init / db update aggregate pipeline (CLI) - postgres', { concurrent
   }, testTimeout);
 
   async function freshDriver(): Promise<PostgresControlDriver> {
-    if (driver) {
-      await resetDatabase(driver);
-      return driver;
-    }
-    driver = await createDriver(database.connectionString);
+    driver ??= await createDriver(database.connectionString);
+    await resetDatabase(driver);
     return driver;
   }
 
@@ -302,14 +302,16 @@ describe('db init / db update aggregate pipeline (CLI) - postgres', { concurrent
       }
       expect(result.ok).toBe(true);
 
-      const markers = await drv.query<{ space: string; core_hash: string }>(
-        'select space, core_hash from prisma_contract.marker order by space',
+      const signatures = await drv.query<{ space: string; core_hash: string }>(
+        'select space, core_hash from prisma.signatures order by space',
       );
-      expect(markers.rows.map((r) => r.space).sort()).toEqual(['app', EXT_SPACE_ID].sort());
-      expect(markers.rows.find((r) => r.space === 'app')!.core_hash).toBe(
+      expect(signatures.rows.map((r) => r.space).sort()).toEqual(
+        [PRISMA_SPACE_ID, 'app', EXT_SPACE_ID].sort(),
+      );
+      expect(signatures.rows.find((r) => r.space === 'app')!.core_hash).toBe(
         appContract.storage.storageHash,
       );
-      expect(markers.rows.find((r) => r.space === EXT_SPACE_ID)!.core_hash).toBe(
+      expect(signatures.rows.find((r) => r.space === EXT_SPACE_ID)!.core_hash).toBe(
         extContractV1.storage.storageHash,
       );
 
@@ -355,7 +357,7 @@ describe('db init / db update aggregate pipeline (CLI) - postgres', { concurrent
 
       // Bump extension to v2: emit the v2 head ref and a follow-on
       // migration package. The graph now has two edges (null→v1, v1→v2);
-      // the marker is at v1 so only the second edge walks.
+      // the signature is at v1 so only the second edge walks.
       await emitContractSpaceArtifacts(baseline.migrationsDir, EXT_SPACE_ID, {
         contract: serializer.serializeContract(extContractV2),
         contractDts: '// placeholder\nexport {};\n',
@@ -407,13 +409,13 @@ describe('db init / db update aggregate pipeline (CLI) - postgres', { concurrent
       }
       expect(updateResult.ok).toBe(true);
 
-      const markers = await drv.query<{ space: string; core_hash: string }>(
-        'select space, core_hash from prisma_contract.marker order by space',
+      const signatures = await drv.query<{ space: string; core_hash: string }>(
+        'select space, core_hash from prisma.signatures order by space',
       );
-      expect(markers.rows.find((r) => r.space === 'app')!.core_hash).toBe(
+      expect(signatures.rows.find((r) => r.space === 'app')!.core_hash).toBe(
         appContract.storage.storageHash,
       );
-      expect(markers.rows.find((r) => r.space === EXT_SPACE_ID)!.core_hash).toBe(
+      expect(signatures.rows.find((r) => r.space === EXT_SPACE_ID)!.core_hash).toBe(
         extContractV2.storage.storageHash,
       );
 
@@ -426,7 +428,7 @@ describe('db init / db update aggregate pipeline (CLI) - postgres', { concurrent
   );
 
   it(
-    'rolls back ALL spaces and preserves pre-execution markers when any space fails (locks AM4-rollback)',
+    'rolls back ALL spaces and preserves pre-execution signatures when any space fails (locks AM4-rollback)',
     async () => {
       const drv = await freshDriver();
       const tmp = await freshTmpDir('rollback');
@@ -452,11 +454,11 @@ describe('db init / db update aggregate pipeline (CLI) - postgres', { concurrent
       });
       expect(initResult.ok).toBe(true);
 
-      const markersBefore = await drv.query<{ space: string; core_hash: string }>(
-        'select space, core_hash from prisma_contract.marker order by space',
+      const signaturesBefore = await drv.query<{ space: string; core_hash: string }>(
+        'select space, core_hash from prisma.signatures order by space',
       );
-      const appHashBefore = markersBefore.rows.find((r) => r.space === 'app')!.core_hash;
-      const extHashBefore = markersBefore.rows.find((r) => r.space === EXT_SPACE_ID)!.core_hash;
+      const appHashBefore = signaturesBefore.rows.find((r) => r.space === 'app')!.core_hash;
+      const extHashBefore = signaturesBefore.rows.find((r) => r.space === EXT_SPACE_ID)!.core_hash;
 
       // Bump extension to v2 with a failing op.
       await emitContractSpaceArtifacts(baseline.migrationsDir, EXT_SPACE_ID, {
@@ -509,11 +511,11 @@ describe('db init / db update aggregate pipeline (CLI) - postgres', { concurrent
       expect(updateResult.failure.code).toBe('MIGRATION.EXECUTION_FAILED');
       expect(updateResult.failure.meta).toMatchObject({ failingSpace: EXT_SPACE_ID });
 
-      const markersAfter = await drv.query<{ space: string; core_hash: string }>(
-        'select space, core_hash from prisma_contract.marker order by space',
+      const signaturesAfter = await drv.query<{ space: string; core_hash: string }>(
+        'select space, core_hash from prisma.signatures order by space',
       );
-      expect(markersAfter.rows.find((r) => r.space === 'app')!.core_hash).toBe(appHashBefore);
-      expect(markersAfter.rows.find((r) => r.space === EXT_SPACE_ID)!.core_hash).toBe(
+      expect(signaturesAfter.rows.find((r) => r.space === 'app')!.core_hash).toBe(appHashBefore);
+      expect(signaturesAfter.rows.find((r) => r.space === EXT_SPACE_ID)!.core_hash).toBe(
         extHashBefore,
       );
     },

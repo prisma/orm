@@ -36,10 +36,10 @@ describe('prisma7Schema', () => {
     });
     const contract = JSON.parse(await readFile(join(dir, 'contract.json'), 'utf-8'));
 
-    expect(contract.capabilities).toEqual({
+    expect(contract.requiredCapabilities).toEqual([
+      'conn.interactiveTransactions',
       ...postgresCapabilitiesByVersion[18],
-      sql: { ...postgresCapabilitiesByVersion[18].sql, interactiveTransactions: true },
-    });
+    ]);
     const line = `contract: prisma7Schema(\n  ${JSON.stringify(schemaPath)},\n  { requiredCapabilities: [...postgres18, ...postgresDriver] },\n)`;
     const imports = "import { postgres18, postgresDriver } from '@internal/postgres/config';";
     expect(result.sourceWarnings).toEqual([
@@ -71,13 +71,12 @@ describe('prisma7Schema', () => {
     await executeContractEmit({ config, cwd: dir, outputPath: dir });
     const contract = JSON.parse(await readFile(join(dir, 'contract.json'), 'utf-8'));
 
-    expect({ target: config.target.capabilities, contract: contract.capabilities }).toEqual({
-      target: {},
-      contract: {
-        ...postgresCapabilitiesByVersion[17],
-        sql: { ...postgresCapabilitiesByVersion[17].sql, interactiveTransactions: true },
+    expect({ target: config.target.capabilities, contract: contract.requiredCapabilities }).toEqual(
+      {
+        target: [],
+        contract: ['conn.interactiveTransactions', ...postgresCapabilitiesByVersion[17]],
       },
-    });
+    );
   });
 });
 
@@ -101,19 +100,18 @@ describe('prisma7Contract given to defineConfig with no capabilities, as a relea
     });
     const contract = JSON.parse(await readFile(join(dir, 'contract.json'), 'utf-8'));
 
-    expect({ capabilities: contract.capabilities, warnings: result.sourceWarnings }).toEqual({
-      capabilities: {
-        ...postgresCapabilitiesByVersion[18],
-        sql: { ...postgresCapabilitiesByVersion[18].sql, interactiveTransactions: true },
-      },
+    expect({
+      capabilities: contract.requiredCapabilities,
+      warnings: result.sourceWarnings,
+    }).toEqual({
+      capabilities: ['conn.interactiveTransactions', ...postgresCapabilitiesByVersion[18]],
       warnings: [
         expect.objectContaining({
           code: 'CONTRACT.REQUIRED_CAPABILITIES_NOT_LISTED',
           sourceId: schemaPath,
           data: {
-            line: 'capabilities: postgresContractCapabilities([...postgres18, ...postgresDriver])',
-            imports:
-              "import { postgres18, postgresContractCapabilities, postgresDriver } from '@internal/postgres/config';",
+            line: 'requiredCapabilities: [...postgres18, ...postgresDriver]',
+            imports: "import { postgres18, postgresDriver } from '@internal/postgres/config';",
           },
         }),
       ],

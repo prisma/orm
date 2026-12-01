@@ -58,7 +58,7 @@ import {
   UpdateOneCommand,
 } from '@internal/mongo-query-ast/execution';
 import { ifDefined } from '@internal/utils/defined';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { createFieldAccessor, type Expression, type FieldAccessor } from './field-accessor';
 import {
   createLookupFrom,
@@ -935,7 +935,7 @@ function deconstructFindAndModifyChain(
   }
   const first = matchFilters[0];
   if (first === undefined) {
-    throw new InternalError('Unreachable: matchFilters.length > 0 but first is undefined');
+    throw new InvariantError('Unreachable: matchFilters.length > 0 but first is undefined');
   }
   const filter: MongoFilterExpr = matchFilters.length === 1 ? first : MongoAndExpr.of(matchFilters);
 
@@ -998,7 +998,7 @@ function deconstructUpdateChain(stages: ReadonlyArray<MongoPipelineStage>): Deco
 
   const first = matchFilters[0];
   if (first === undefined) {
-    throw new InternalError('Unreachable: matchFilters.length > 0 but first is undefined');
+    throw new InvariantError('Unreachable: matchFilters.length > 0 but first is undefined');
   }
   const filter: MongoFilterExpr = matchFilters.length === 1 ? first : MongoAndExpr.of(matchFilters);
 

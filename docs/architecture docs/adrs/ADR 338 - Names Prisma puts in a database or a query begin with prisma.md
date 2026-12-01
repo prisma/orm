@@ -1,0 +1,71 @@
+# ADR 338 — Names Prisma puts in a database or a query begin with `prisma`
+
+**Status:** Proposed
+**Date:** 2026-11-26
+**Domain:** Adapters & Targets, Migration System
+
+## At a glance
+
+A PostgreSQL database that Prisma 8 manages has one schema that is not the user's:
+
+```text
+postgres=# \dn
+   Name   |  Owner
+----------+----------
+ prisma   | app
+ public   | app
+```
+
+Everything Prisma keeps for itself is inside it: `prisma.signatures`, `prisma.config`, `prisma.ledger` and `prisma.contract`. On a database without schemas the same things are tables named `prisma_signatures`, `prisma_config` and `prisma_ledger`, beside the user's own. A user who finds one of these knows from the name that Prisma maintains it.
+
+## Decision
+
+Anything a target stores in a user's database for Prisma, and any name Prisma invents inside a query, begins with `prisma`: a schema is named `prisma`, and any other object is named `prisma_<what it is>`. That covers a table, a schema, a collection, an enum, a role, a temporary name used while a migration runs, and a column alias in a generated query. The spelling is the same on every target, so a team that uses more than one database, the documentation, the error messages and Prisma Studio all meet one set of names.
+
+The name says whose the object is. It does not say "do not look": the record of which contract a database was signed with is worth a user's reading. Prisma changes these objects through its own migrations, so a user does not edit them by hand.
+
+A target chooses its own names under this rule, because the target also writes the queries against them. The framework fixes one name only, the id of the contract space for Prisma's own tables, which is `_prisma` on every target ([ADR 339](ADR%20339%20-%20Each%20target%20has%20a%20contract%20space%20for%20Prisma%27s%20own%20tables.md)). That id is not a database object: it is the value of a `space` column and a name in messages, so the rule for database names does not apply to it. It begins with an underscore so that it cannot equal any extension's space name, which must begin with a letter.
+
+Lock names are outside the rule. `prisma_8.contract.marker` on PostgreSQL and `prisma_marker_<hash>` on MySQL are not objects in a namespace the user shares, and an earlier release that is still running during a deploy must take the same lock.
+
+## Why
+
+These names share a namespace with the user's own. The rule has to make two things true: the user can tell Prisma's objects from theirs, and a collision with a user's object cannot do harm.
+
+The tool's own name does the first. It is how most tools name theirs: Django's `django_migrations`, Knex's `knex_migrations`, Flyway's `flyway_schema_history`, Kysely's `kysely_migration`, Alembic's `alembic_version`, Drizzle's schema `drizzle` on PostgreSQL. A leading underscore would add only "private", which is the wrong message for tables users are told to read, and it would make the names differ from the convention users meet everywhere else.
+
+The second is a property of the migrations, not of the name. A user's own schema named `prisma`, or table named `prisma_config`, is unlikely but possible. Prisma refuses to share its namespace with a user's objects:
+
+- The first migration of Prisma's own tables on each target checks what it finds before it adopts it. On PostgreSQL, a schema `prisma` counts as Prisma's once it has Prisma's `signatures` table, with the columns every release reads; until then, a schema `prisma` that holds anything besides the tables the first migration creates stops the command. The message names each object, read from the catalogue so a role's privileges cannot hide one, and nothing changes. An empty `prisma` on which the migrating role may create objects (`USAGE` and `CREATE`) is used as it is.
+- A user's contract may not place a PostgreSQL namespace in the schema `prisma` or `prisma_contract`: planning it, and applying a migration to it, are refused. (`db sign` and `db verify` do not check this; for either to accept such a contract, the project would already have created its own tables inside Prisma's schema by hand.)
+
+So a collision costs the user one rename of their object, never data.
+
+Prisma's own tables need nothing from the user for any role or search path. Prisma's SQL names their schema, so they work the same for a connection whose role is named `prisma`, although PostgreSQL's default search path, `"$user", public`, puts the schema `prisma` first for that role once it exists.
+
+The rule has to be settled before `8.0.0`. A name in a user's database cannot change within a major version without a migration of that database, and the compatibility policy allows Prisma's own tables only additions within a major.
+
+## The names of the release candidates
+
+The release candidates of Prisma 8 are published and keep the names they had. A database one of them set up is moved to these names by the first command of `8.0.0` that changes it ([ADR 339](ADR%20339%20-%20Each%20target%20has%20a%20contract%20space%20for%20Prisma%27s%20own%20tables.md)).
+
+| Where | Release candidates | From `8.0.0` |
+| --- | --- | --- |
+| PostgreSQL schema | `prisma_contract`, holding `marker`, `ledger`, `contract` | `prisma`, holding `signatures`, `config`, `ledger`, `contract` |
+| SQLite and MySQL tables | `_prisma_marker`, `_prisma_ledger` | `prisma_signatures`, `prisma_config`, `prisma_ledger` |
+| MongoDB collection | `_prisma_migrations` | `prisma_signatures`, `prisma_config`, `prisma_ledger` |
+| Temporary names while a migration swaps enum values or storage names | `prisma_swap`, `prisma_swap_<name>` | unchanged; nothing is stored |
+| Column aliases in queries the ORM client generates | `__prisma_distinct_rn`, `__prisma_page_rn`, `__prisma_aggregate`, `__prisma_parent_key_…`, `__prisma_polymorphic_discriminator`, `__prisma_combine__…` | `prisma_…`; they are never stored and never seen by a user |
+
+PostgreSQL and SQLite follow this table today. MySQL, MariaDB, MongoDB and the query aliases move in later changes of the same project; this section says so until they have.
+
+## Prisma 7's `_prisma_migrations` table
+
+A user who moves a database from Prisma 7 may still have its `_prisma_migrations` table. Prisma 8 does not own it: the PostgreSQL adapter treats it as another tool's bookkeeping and leaves it alone when it reads a schema, unless the user's contract declares it ([ADR 267](ADR%20267%20-%20A%20table%20may%20hold%20columns%20its%20model%20does%20not%20map.md)). No name under this rule is `_prisma_migrations`, so the two never meet.
+
+## Alternatives considered
+
+- **A leading underscore: `_prisma` as the schema, `_prisma_` as the table prefix.** Prisma 7 used it, and it is a common sign for "internal". Rejected: the tool's name already says whose the objects are, the underscore adds only "private" to tables users are told to read, and it departs from the convention most tools follow. Its one gain, a lower chance of a collision, matters little when a collision stops safely.
+- **The schema without an underscore on PostgreSQL, the prefix with one elsewhere**, so the underscore appears only where Prisma's tables sit beside the user's. Rejected: two spellings for the same things across targets, in every document, message and tool that names them.
+- **Two underscores.** Rejected: it adds nothing once the rule is stated.
+- **Relying on the rule that a contract space's name begins with a letter** to keep the space id out of the user's repository. Rejected as an argument for any database name: that is a check on names, and a structural property must not depend on a check on names.

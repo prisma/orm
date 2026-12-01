@@ -12,6 +12,7 @@ import {
   castUnchanged,
   type DataType,
   type DataTypeId,
+  type DataTypeParamKeysOf,
   type DataTypeParams,
   type DataTypeReader,
   type DataTypeSpelling,
@@ -105,6 +106,11 @@ export const mysqlDecimalParams = arktype({
     message: `scale must be at most the precision: a scale of ${params.scale} is more than a precision of ${params.precision}. Write a scale of at most ${params.precision}, such as ${Math.min(2, params.precision)}, or a precision of at least ${params.scale}.${unwrittenScale}`,
   });
 });
+
+const mysqlDecimalParamKeys = {
+  precision: 'optional',
+  scale: 'optional',
+} as const satisfies DataTypeParamKeysOf<typeof mysqlDecimalParams.infer>;
 
 type DecimalParams = typeof mysqlDecimalParams.infer;
 
@@ -212,6 +218,7 @@ export function mysqlDecimalText(text: string): string {
  */
 export const mysqlDecimal = sqlDataType('mysql/decimal', {
   params: mysqlDecimalParams,
+  paramKeys: mysqlDecimalParamKeys,
   texts: [
     { text: 'decimal', written: true },
     { text: 'decimal({precision})', written: true },
@@ -287,8 +294,13 @@ export const mysqlVarcharParams = arktype({
   length: 'number.integer >= 1 & number.integer <= 65535',
 });
 
+const mysqlVarcharParamKeys = { length: 'required' } as const satisfies DataTypeParamKeysOf<
+  typeof mysqlVarcharParams.infer
+>;
+
 export const mysqlVarchar = sqlDataType('mysql/varchar', {
   params: mysqlVarcharParams,
+  paramKeys: mysqlVarcharParamKeys,
   texts: [{ text: 'varchar({length})', written: true, catalog: true }],
   read: (json, params) => readTextOfLength('mysql/varchar', json, integerParam(params, 'length')),
   casts: fromText,
@@ -300,8 +312,13 @@ export const mysqlCharParams = arktype({
   'length?': 'number.integer >= 1 & number.integer <= 255',
 });
 
+const mysqlCharParamKeys = { length: 'optional' } as const satisfies DataTypeParamKeysOf<
+  typeof mysqlCharParams.infer
+>;
+
 export const mysqlChar = sqlDataType('mysql/char', {
   params: mysqlCharParams,
+  paramKeys: mysqlCharParamKeys,
   texts: [
     { text: 'char', written: true },
     { text: 'char({length})', written: true, catalog: true },
@@ -316,6 +333,10 @@ export const mysqlDatetimeParams = arktype({
   '+': 'reject',
   'precision?': 'number.integer >= 0 & number.integer <= 6',
 });
+
+const mysqlDatetimeParamKeys = { precision: 'optional' } as const satisfies DataTypeParamKeysOf<
+  typeof mysqlDatetimeParams.infer
+>;
 
 /** The years MySQL holds in a `datetime` and a `date`. */
 export const MYSQL_DATETIME_RANGE = {
@@ -413,6 +434,7 @@ const withoutZeroPrecision = ({ precision, ...rest }: PrecisionParams): Precisio
 
 export const mysqlDatetime = sqlDataType('mysql/datetime', {
   params: mysqlDatetimeParams,
+  paramKeys: mysqlDatetimeParamKeys,
   texts: [
     { text: 'datetime', written: true, catalog: true },
     { text: 'datetime({precision})', written: true, catalog: true },
@@ -430,6 +452,7 @@ export const mysqlDatetime = sqlDataType('mysql/datetime', {
 /** An instant from 1970 to 2038, which MySQL converts between the session's time zone and UTC; every session runs in UTC. */
 export const mysqlTimestamp = sqlDataType('mysql/timestamp', {
   params: mysqlDatetimeParams,
+  paramKeys: mysqlDatetimeParamKeys,
   texts: [
     { text: 'timestamp', written: true, catalog: true },
     { text: 'timestamp({precision})', written: true, catalog: true },
@@ -453,6 +476,7 @@ export const mysqlDate = sqlDataType('mysql/date', {
 
 export const mysqlTime = sqlDataType('mysql/time', {
   params: mysqlDatetimeParams,
+  paramKeys: mysqlDatetimeParamKeys,
   texts: [
     { text: 'time', written: true, catalog: true },
     { text: 'time({precision})', written: true, catalog: true },
@@ -486,6 +510,10 @@ export const mysqlEnumParams = arktype({
   'values?': 'string[]',
 });
 
+const mysqlEnumParamKeys = { values: 'optional' } as const satisfies DataTypeParamKeysOf<
+  typeof mysqlEnumParams.infer
+>;
+
 /** `enum('A','B')`, the text MySQL's catalog prints for the column type, with each member a quoted literal. */
 export function renderMysqlEnumType(values: readonly string[] | undefined): string {
   if (values === undefined || values.length === 0) {
@@ -516,6 +544,7 @@ const readEnumMember: DataTypeReader = (json, params) => {
  */
 export const mysqlEnum = sqlDataType('mysql/enum', {
   params: mysqlEnumParams,
+  paramKeys: mysqlEnumParamKeys,
   nameIsCatalogText: true,
   render: ({ values }) => renderMysqlEnumType(values),
   read: readEnumMember,

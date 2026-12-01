@@ -3,7 +3,8 @@ import type { SqlPslBuildContext } from '@internal/family-sql/control';
 import { type GeneratorCallRefusal, generatorCallsFor } from '@internal/family-sql/psl-build';
 import type { PslFieldAttribute } from '@internal/framework-components/psl-ast';
 import { sqlCodecColumnLength } from '@internal/sql-contract/data-type';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
+import type { FutureCase } from '@internal/utils/types';
 import { buildAttribute, positionalArg } from '../psl-build/psl-literals';
 import {
   refuseGeneratorOnList,
@@ -44,8 +45,8 @@ function refuse(
         refusedBecause: refusal.refusedBecause,
       });
     default: {
-      const later: '%future added value' = refusal.kind;
-      throw new InternalError(
+      const later: FutureCase = refusal.kind;
+      throw new InvariantError(
         `The PSL printer words every generator refusal of its own release, not "${later}".`,
       );
     }

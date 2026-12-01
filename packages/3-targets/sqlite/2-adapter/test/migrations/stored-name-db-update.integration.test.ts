@@ -20,8 +20,8 @@ describe('SQLite db update, a stored name that changes', {
 }, () => {
   let testDb: TestDatabase;
 
-  beforeEach(() => {
-    testDb = createTestDatabase();
+  beforeEach(async () => {
+    testDb = await createTestDatabase();
   });
 
   afterEach(() => {

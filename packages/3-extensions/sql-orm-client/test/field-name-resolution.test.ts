@@ -128,7 +128,7 @@ describe('a name that is not a field of the variant in scope', () => {
       ...getTestContext(),
       contract: {
         ...contract,
-        capabilities: { ...contract.capabilities, returning: { enabled: true } },
+        requiredCapabilities: [...contract.requiredCapabilities, 'db.returning'],
       },
     };
     return new Collection({ runtime, context } as never, 'Task', { namespaceId: 'public' });

@@ -44,7 +44,7 @@ describe('interpretPslDocumentToSqlContract tagged literal defaults', () => {
       scalarColumnDescriptors: postgresNativeScalarTypeDescriptors,
       composedExtensionContracts: new Map(),
       createNamespace: createTestSqlNamespace,
-      capabilities: { sql: { scalarList: true } },
+      requiredCapabilities: ['db.scalarList'],
       controlMutationDefaults: builtinControlMutationDefaults,
       generatorFunctions: fixtureGeneratorFunctions,
       codecLookup: fixtureTypeLookups.codecLookup,

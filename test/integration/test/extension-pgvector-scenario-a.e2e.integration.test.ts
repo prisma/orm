@@ -1,5 +1,5 @@
 /**
- * pgvector's contract space through `db init` against PGlite, which ships the `vector` extension. The pack's contract declares the extension, so the planner creates it from the pack's migration that starts at the empty contract, before the app space's `Doc` table and its `vector(N)` column. Both spaces get markers, neither records an invariant, and a `Doc` row with an embedding round-trips.
+ * pgvector's contract space through `db init` against PGlite, which ships the `vector` extension. The pack's contract declares the extension, so the planner creates it from the pack's migration that starts at the empty contract, before the app space's `Doc` table and its `vector(N)` column. Both spaces get signatures, neither records an invariant, and a `Doc` row with an embedding round-trips.
  *
  * pgvector is consumed only through its published `/control` export.
  */
@@ -23,6 +23,7 @@ import type { SqlStorage } from '@internal/sql-contract/types';
 import postgresTargetDescriptor, { parsePostgresListText } from '@internal/target-postgres/control';
 import { applicationDomainOf, createDevDatabase, timeouts } from '@repo/test-utils';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { createPrismaTables } from './postgres-bootstrap';
 
 const TEST_INVOCATION = { cwd: process.cwd(), configPath: undefined, dbGiven: false };
 
@@ -98,7 +99,7 @@ function buildAppContractDocument() {
     },
     roots: {},
     domain: applicationDomainOf({ models: {} }),
-    capabilities: {},
+    requiredCapabilities: [],
     extensions: {},
     meta: {},
   });
@@ -164,8 +165,9 @@ describe('pgvector contract space through db init (PGlite)', {
   beforeEach(async () => {
     driver = await postgresDriverDescriptor.create(database.connectionString);
     await driver.query('drop schema if exists public cascade');
-    await driver.query('drop schema if exists prisma_contract cascade');
+    await driver.query('drop schema if exists prisma cascade');
     await driver.query('create schema public');
+    await createPrismaTables(driver);
   }, timeouts.spinUpPpgDev);
 
   afterEach(async () => {
@@ -209,7 +211,7 @@ describe('pgvector contract space through db init (PGlite)', {
     expect(appDocIdx).toBeGreaterThan(extensionIdx);
   });
 
-  it('creates the extension and the app table; markers record no invariant; a Doc row round-trips', async () => {
+  it('creates the extension and the app table; signatures record no invariant; a Doc row round-trips', async () => {
     project = await setupTestProject();
 
     const result = await executeDbInit({
@@ -232,21 +234,21 @@ describe('pgvector contract space through db init (PGlite)', {
       );
     }
 
-    const markers = await driver!.query<{
+    const signatures = await driver!.query<{
       space: string;
       core_hash: string;
       invariants: string;
-    }>('select space, core_hash, invariants from prisma_contract.marker order by space');
-    const markerBySpace = new Map(markers.rows.map((row) => [row.space, row]));
+    }>('select space, core_hash, invariants from prisma.signatures order by space');
+    const signatureBySpace = new Map(signatures.rows.map((row) => [row.space, row]));
 
-    expect(markerBySpace.has('app')).toBe(true);
-    expect(markerBySpace.has(PGVECTOR_SPACE_ID)).toBe(true);
+    expect(signatureBySpace.has('app')).toBe(true);
+    expect(signatureBySpace.has(PGVECTOR_SPACE_ID)).toBe(true);
 
-    const pgvectorMarker = markerBySpace.get(PGVECTOR_SPACE_ID);
-    expect(pgvectorMarker?.core_hash).toBe(PGVECTOR_STORAGE_HASH);
-    expect([...parsePostgresListText(pgvectorMarker?.invariants)]).toEqual([]);
+    const pgvectorSignature = signatureBySpace.get(PGVECTOR_SPACE_ID);
+    expect(pgvectorSignature?.core_hash).toBe(PGVECTOR_STORAGE_HASH);
+    expect([...parsePostgresListText(pgvectorSignature?.invariants)]).toEqual([]);
 
-    expect(markerBySpace.get('app')?.core_hash).toBe(
+    expect(signatureBySpace.get('app')?.core_hash).toBe(
       buildAppContractDocument().storage.storageHash,
     );
 

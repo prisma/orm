@@ -3,15 +3,14 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
-import { sqliteRawCodecInferer } from '@prisma/orm-sqlite/adapter/adapter';
+import type { SqlParamRefMutator } from '@prisma/orm-family-sql/relational-core';
+import { UNBOUND_NAMESPACE_ID } from '@prisma/orm-framework/components/ir';
 import { sql } from '@prisma/orm-sqlite/builder/runtime';
 import type { Db } from '@prisma/orm-sqlite/builder/types';
-import { UNBOUND_NAMESPACE_ID } from '@prisma/orm-sqlite/components/ir';
 import type { Runtime, SqlMiddleware } from '@prisma/orm-sqlite/family-runtime';
-import { param } from '@prisma/orm-sqlite/relational-core/expression';
-import type { SqlParamRefMutator } from '@prisma/orm-sqlite/relational-core/middleware';
-import sqlite from '@prisma/orm-sqlite/runtime';
+import sqlite, { param } from '@prisma/orm-sqlite/runtime';
 import { contractFromJson } from '@prisma/orm-sqlite/static';
+import { sqliteRawCodecInferer } from '@prisma/orm-target-sqlite/adapter/adapter';
 import { timeouts } from '@repo/test-utils';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { Contract } from './fixtures/generated/contract.d';
@@ -34,7 +33,7 @@ async function buildHarness(middleware?: readonly SqlMiddleware[]): Promise<Harn
   const client = sqlite({
     contract: contractFromJson<Contract>(contractJson),
     path: dbPath,
-    verifyMarker: false,
+    verifyContractSignature: false,
     ...(middleware ? { middleware } : {}),
   });
   const contract = client.contract;
@@ -42,20 +41,16 @@ async function buildHarness(middleware?: readonly SqlMiddleware[]): Promise<Harn
   const rawDb = new DatabaseSync(dbPath);
   rawDb.exec('PRAGMA foreign_keys = ON');
   rawDb.exec(`
-    CREATE TABLE _prisma_marker (
-      space TEXT NOT NULL PRIMARY KEY DEFAULT 'app',
+    CREATE TABLE prisma_signatures (
+      space TEXT NOT NULL PRIMARY KEY,
       core_hash TEXT NOT NULL,
       profile_hash TEXT NOT NULL,
-      contract_json TEXT,
-      canonical_version INTEGER,
-      updated_at TEXT NOT NULL DEFAULT (datetime('now')),
-      app_tag TEXT,
-      meta TEXT NOT NULL DEFAULT '{}',
-      invariants TEXT NOT NULL DEFAULT '[]'
+      invariants TEXT NOT NULL DEFAULT '[]',
+      signed_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
     )
   `);
   rawDb
-    .prepare('INSERT INTO _prisma_marker (space, core_hash, profile_hash) VALUES (?, ?, ?)')
+    .prepare('INSERT INTO prisma_signatures (space, core_hash, profile_hash) VALUES (?, ?, ?)')
     .run('app', contract.storage.storageHash, contract.profileHash ?? contract.storage.storageHash);
   rawDb.exec(`
     CREATE TABLE posts (

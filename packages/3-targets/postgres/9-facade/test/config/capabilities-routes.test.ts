@@ -24,17 +24,16 @@ async function emitted(
   tempDirs.push(dir);
   const config = await configFor(dir);
   await executeContractEmit({ config, cwd: dir, outputPath: dir });
-  return JSON.parse(await readFile(join(dir, 'contract.json'), 'utf-8')).capabilities;
+  return JSON.parse(await readFile(join(dir, 'contract.json'), 'utf-8')).requiredCapabilities;
 }
 
 describe('the same list of required capabilities, through every authoring route', () => {
   it('emits the same capabilities, each key in its namespace and nothing left out added back', async () => {
-    const { returning: _returning, ...sql } = postgresCapabilitiesByVersion[16].sql;
-    const expected = {
-      ...postgresCapabilitiesByVersion[16],
-      sql: { ...sql, interactiveTransactions: true },
-      http: { batch: true },
-    };
+    const expected = [
+      'conn.interactiveTransactions',
+      'conn.pipelining',
+      ...postgresCapabilitiesByVersion[16].filter((key) => key !== 'db.returning'),
+    ];
 
     const routes = {
       typescript: await emitted(async () =>

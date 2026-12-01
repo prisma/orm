@@ -84,6 +84,7 @@ describe('db sign', () => {
       const dir = await projectDir();
       mocks.dbSign.mockResolvedValue(
         ok({
+          changePolicy: ['migrate', 'reconcile'],
           spaces: [
             signedSpace('app', HASH_A),
             {
@@ -138,6 +139,7 @@ describe('db sign', () => {
       const dir = await projectDir();
       mocks.dbSign.mockResolvedValue(
         ok({
+          changePolicy: ['migrate', 'reconcile'],
           spaces: [
             signedSpace('app', HASH_A),
             {
@@ -154,10 +156,11 @@ describe('db sign', () => {
       expect(run.stdout).toBe(`app\tupdated\t${HASH_A}\npgvector\tunchanged\t${HASH_EXT}\n`);
     });
 
-    it('says when a space had no marker before', async () => {
+    it('says when a space had no signature before', async () => {
       const dir = await projectDir();
       mocks.dbSign.mockResolvedValue(
         ok({
+          changePolicy: ['migrate', 'reconcile'],
           spaces: [
             {
               space: 'app',
@@ -180,7 +183,7 @@ describe('db sign', () => {
             label: [
               { text: 'app: signed ' },
               { text: HASH_A, tone: 'identifier' },
-              { text: ' (no marker before)', tone: 'muted' },
+              { text: ' (no contract signature before)', tone: 'muted' },
             ],
             status: 'ok',
           },
@@ -192,7 +195,10 @@ describe('db sign', () => {
   describe('a space fails verification', () => {
     function appFailsExtensionSigns() {
       mocks.dbSign.mockResolvedValue(
-        ok({ spaces: [failedSpace('app', HASH_A), signedSpace('pgvector', HASH_EXT)] }),
+        ok({
+          changePolicy: ['migrate', 'reconcile'],
+          spaces: [failedSpace('app', HASH_A), signedSpace('pgvector', HASH_EXT)],
+        }),
       );
     }
 
@@ -223,7 +229,9 @@ describe('db sign', () => {
 
     it('says nothing was signed when no space verified', async () => {
       const dir = await projectDir();
-      mocks.dbSign.mockResolvedValue(ok({ spaces: [failedSpace('app', HASH_A)] }));
+      mocks.dbSign.mockResolvedValue(
+        ok({ changePolicy: ['migrate', 'reconcile'], spaces: [failedSpace('app', HASH_A)] }),
+      );
 
       const run = await harness(ormConfig()).run(['db', 'sign', '--json'], { cwd: dir });
 
@@ -272,7 +280,9 @@ describe('db sign', () => {
     it('aims db update at the ref being signed, and the contract change at the emitted contract', async () => {
       const dir = await projectDir();
       await writeRef(refsDirOf(dir), 'staging', { hash: HASH_A, invariants: [] });
-      mocks.dbSign.mockResolvedValue(ok({ spaces: [failedSpace('app', HASH_A)] }));
+      mocks.dbSign.mockResolvedValue(
+        ok({ changePolicy: ['migrate', 'reconcile'], spaces: [failedSpace('app', HASH_A)] }),
+      );
 
       const run = await harness(ormConfig()).run(['db', 'sign', 'staging', '--json'], {
         cwd: dir,
@@ -381,7 +391,12 @@ describe('db sign', () => {
   describe('the database does not provide what the contract requires', () => {
     it('says so in the text the result carries, and offers no drift advice', async () => {
       const dir = await projectDir();
-      mocks.dbSign.mockResolvedValue(ok({ spaces: [failedSpace('app', HASH_A, NOT_PROVIDED)] }));
+      mocks.dbSign.mockResolvedValue(
+        ok({
+          changePolicy: ['migrate', 'reconcile'],
+          spaces: [failedSpace('app', HASH_A, NOT_PROVIDED)],
+        }),
+      );
 
       const run = await harness(ormConfig()).run(['db', 'sign', '--json'], { cwd: dir });
 
@@ -399,7 +414,12 @@ describe('db sign', () => {
 
     it('names the cause on the failed space and in the summary, prints the text once, and no db update line', async () => {
       const dir = await projectDir();
-      mocks.dbSign.mockResolvedValue(ok({ spaces: [failedSpace('app', HASH_A, NOT_PROVIDED)] }));
+      mocks.dbSign.mockResolvedValue(
+        ok({
+          changePolicy: ['migrate', 'reconcile'],
+          spaces: [failedSpace('app', HASH_A, NOT_PROVIDED)],
+        }),
+      );
 
       const run = await harness(ormConfig()).run(['db', 'sign', '--no-advance-ref'], {
         cwd: dir,
@@ -430,7 +450,12 @@ describe('db sign', () => {
 
     it('carries the same summary in --json', async () => {
       const dir = await projectDir();
-      mocks.dbSign.mockResolvedValue(ok({ spaces: [failedSpace('app', HASH_A, NOT_PROVIDED)] }));
+      mocks.dbSign.mockResolvedValue(
+        ok({
+          changePolicy: ['migrate', 'reconcile'],
+          spaces: [failedSpace('app', HASH_A, NOT_PROVIDED)],
+        }),
+      );
 
       const run = await harness(ormConfig()).run(['db', 'sign', '--json'], { cwd: dir });
 
@@ -448,7 +473,9 @@ describe('db sign', () => {
 
       it('leads with the refusal, lists the drift, and offers no command that changes the database', async () => {
         const dir = await projectDir();
-        mocks.dbSign.mockResolvedValue(ok({ spaces: [lackingAndDrifted] }));
+        mocks.dbSign.mockResolvedValue(
+          ok({ changePolicy: ['migrate', 'reconcile'], spaces: [lackingAndDrifted] }),
+        );
 
         const run = await harness(ormConfig()).run(['db', 'sign', '--json'], { cwd: dir });
 
@@ -458,7 +485,7 @@ describe('db sign', () => {
             code: 'CONTRACT.DATABASE_CAPABILITIES_NOT_PROVIDED',
             severity: 'error',
             summary: OLDER_THAN_SUPPORTED,
-            why: '`db update`, `db init` and `db migrate` refuse this database until it provides what the contract requires. The live schema also differs: missing: public/users/email.',
+            why: '`db update`, `db init` and `db migrate` refuse this database until the database or the contract is changed as the `CONTRACT.DATABASE_CAPABILITIES_NOT_PROVIDED` refusal for this space says. The live schema also differs: missing: public/users/email.',
             nextActions: [],
             meta: { space: 'app', schemaIssues: [DATABASE_NOT_PROVIDED, MISSING_COLUMN] },
           },
@@ -467,7 +494,9 @@ describe('db sign', () => {
 
       it('names the refusal on the space and in the summary, draws the drift under it, and prints no db update line', async () => {
         const dir = await projectDir();
-        mocks.dbSign.mockResolvedValue(ok({ spaces: [lackingAndDrifted] }));
+        mocks.dbSign.mockResolvedValue(
+          ok({ changePolicy: ['migrate', 'reconcile'], spaces: [lackingAndDrifted] }),
+        );
 
         const run = await harness(ormConfig()).run(['db', 'sign', '--no-advance-ref'], {
           cwd: dir,
@@ -500,6 +529,7 @@ describe('db sign', () => {
       const dir = await projectDir();
       mocks.dbSign.mockResolvedValue(
         ok({
+          changePolicy: ['migrate', 'reconcile'],
           spaces: [
             failedSpace('app', HASH_A, NOT_PROVIDED),
             failedSpace('pgvector', HASH_EXT, DRIFTED),
@@ -521,7 +551,7 @@ describe('db sign', () => {
           code: 'CONTRACT.SCHEMA_VERIFICATION_FAILED',
           severity: 'error',
           summary: 'Database schema does not satisfy contract',
-          why: '`db update`, `db init` and `db migrate` refuse this database until it provides what the contract of another space requires. The live schema differs: missing: public/users/email.',
+          why: '`db update`, `db init` and `db migrate` refuse this database until the database or the contract of space "app" is changed as the `CONTRACT.DATABASE_CAPABILITIES_NOT_PROVIDED` refusal for that space says. The live schema differs: missing: public/users/email.',
           nextActions: [],
           meta: { space: 'pgvector', schemaIssues: [MISSING_COLUMN] },
         },
@@ -610,7 +640,7 @@ describe('db sign', () => {
           ok: false,
           error: {
             code: 'MIGRATION.REF_WRONG_GRAMMAR',
-            why: `"${input}" is a reserved reference; the contract argument takes a contract recorded in the migrations directory (hash, prefix, ref name, migration dir name, or <dir>^)`,
+            why: `"${input}" is a reserved reference; the contract argument takes a contract recorded in the migrations directory (hash, prefix, ref name, migration directory name or path, or <dir>^)`,
             meta: { input, expectedGrammar: 'contract' },
           },
         });
@@ -736,7 +766,7 @@ describe('db sign when the policies move while it runs', () => {
 
     expect(run.exitCode).toBe(2);
     expect(envelopeOf(run)?.error).toMatchObject({
-      code: 'MIGRATION.MARKER_CAS_FAILURE',
+      code: 'MIGRATION.CONCURRENT_CHANGE',
       nextActions: [
         {
           kind: 'run-command',

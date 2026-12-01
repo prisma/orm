@@ -445,7 +445,7 @@
       "plane": "migration"
     },
     {
-      "glob": "packages/3-targets/postgres/1-target/src/exports/marker-lock.ts",
+      "glob": "packages/3-targets/postgres/1-target/src/exports/signature-lock.ts",
       "domain": "extensions",
       "layer": "targets",
       "plane": "migration"
@@ -590,6 +590,18 @@
     },
     {
       "glob": "packages/3-targets/postgres/1-target/src/contract-free/**",
+      "domain": "extensions",
+      "layer": "targets",
+      "plane": "shared"
+    },
+    {
+      "glob": "packages/3-targets/sqlite/1-target/src/contract-types.ts",
+      "domain": "extensions",
+      "layer": "targets",
+      "plane": "shared"
+    },
+    {
+      "glob": "packages/3-targets/postgres/1-target/src/contract-types.ts",
       "domain": "extensions",
       "layer": "targets",
       "plane": "shared"
@@ -956,12 +968,6 @@
     },
     {
       "glob": "packages/3-targets/sqlite/1-target/src/exports/contract-free.ts",
-      "domain": "extensions",
-      "layer": "targets",
-      "plane": "shared"
-    },
-    {
-      "glob": "packages/3-targets/sqlite/1-target/src/exports/control-tables.ts",
       "domain": "extensions",
       "layer": "targets",
       "plane": "shared"
@@ -1339,7 +1345,7 @@
       "plane": "shared"
     },
     {
-      "glob": "packages/3-targets/mysql/1-mysql/1-target/src/exports/marker-lock.ts",
+      "glob": "packages/3-targets/mysql/1-mysql/1-target/src/exports/signature-lock.ts",
       "domain": "extensions",
       "layer": "targets",
       "plane": "migration"

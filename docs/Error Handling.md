@@ -62,7 +62,7 @@ Recommended handling:
 - **Throw and fail fast**.
 - Only catch at the outermost boundary for crash reporting / last-resort formatting, without disguising the issue as an “expected failure”.
 
-**Bugs throw `InternalError`**, never a structured envelope. Use `InternalError` and `assertNever` from `@internal/utils/internal-error`; `assertNever` also gives a compile-time exhaustiveness check for switches over discriminated unions. A `throw new Error(...)` is neither a structured failure nor a labeled bug, so it's banned by the `no-bare-throw` lint ratchet — convert bare throws to one of the two paths above.
+**Bugs throw `InvariantError`**, never a structured envelope. Use `InvariantError` and `assertNever` from `@internal/utils/invariant-error`; `assertNever` also gives a compile-time exhaustiveness check for switches over discriminated unions. A `throw new Error(...)` is neither a structured failure nor a labeled bug, so it's banned by the `no-bare-throw` lint ratchet — convert bare throws to one of the two paths above.
 
 ## Representation in this codebase
 
@@ -121,7 +121,7 @@ See:
 
 ### CLI boundary: structured errors + Result conversion
 
-A CLI command's handler returns `ok(...)` or `notOk(error)`. A catch reports what it caught through `errorFromCaught`: a structured error as itself, anything else as `CLI.UNEXPECTED`. An `InternalError` is thrown again, so the engine reports it as a bug at exit 1.
+A CLI command's handler returns `ok(...)` or `notOk(error)`. A catch reports what it caught through `errorFromCaught`: a structured error as itself, anything else as `CLI.UNEXPECTED`. An `InvariantError` is thrown again, so the engine reports it as a bug at exit 1.
 
 `CliStructuredError` implements the structural `StructuredError` interface from `@internal/utils/structured-error` (ADR 239), so it's recognizable by `isStructuredError` across the control/execution plane split, not just by its own class.
 

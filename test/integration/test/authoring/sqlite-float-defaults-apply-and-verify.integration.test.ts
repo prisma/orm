@@ -16,6 +16,7 @@ import { defineContract, field, model } from '@internal/sqlite/contract-builder'
 import sqliteTarget from '@internal/target-sqlite/control';
 import { join } from 'pathe';
 import { describe, expect, it } from 'vitest';
+import { createSqlitePrismaTables } from '../sqlite-bootstrap';
 
 const controlStack = createControlStack({
   family: sql,
@@ -64,6 +65,7 @@ describe('an infinite float default on SQLite', () => {
       if (planResult.kind !== 'success') {
         throw new Error(`planner failed: ${JSON.stringify(planResult)}`);
       }
+      await createSqlitePrismaTables(driver);
       const applied = await sqliteTarget.createRunner(familyInstance).execute({
         driver,
         perSpaceOptions: [
@@ -72,7 +74,7 @@ describe('an infinite float default on SQLite', () => {
             plan: planResult.plan,
             migrationEdges: [
               buildFabricatedMigrationEdge({
-                currentMarkerStorageHash: planResult.plan.origin?.storageHash,
+                currentSignatureStorageHash: planResult.plan.origin?.storageHash,
                 destinationStorageHash: planResult.plan.destination.storageHash,
                 operationCount: planResult.plan.operations.length,
               }),

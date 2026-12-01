@@ -1,8 +1,8 @@
 import { ormConfigSection } from '@internal/config-loader';
 import type { VerifyDatabaseResult } from '@internal/framework-components/control';
 import {
-  VERIFY_CODE_HASH_MISMATCH,
-  VERIFY_CODE_MARKER_MISSING,
+  VERIFY_CODE_SIGNATURE_MISMATCH,
+  VERIFY_CODE_SIGNATURE_MISSING,
   VERIFY_CODE_TARGET_MISMATCH,
 } from '@internal/framework-components/control';
 import { ifDefined } from '@internal/utils/defined';
@@ -14,9 +14,9 @@ import { createControlClient } from '../../control-api/client';
 import type { DbVerifyMode } from '../../control-api/types';
 import {
   ActionableCliError,
-  errorHashMismatch,
-  errorMarkerMissing,
   errorRuntime,
+  errorSignatureMismatch,
+  errorSignatureMissing,
   errorTargetMismatch,
 } from '../../utils/cli-errors';
 import {
@@ -25,18 +25,20 @@ import {
 } from '../../utils/combine-verify-results';
 import { closeQuietly, maskConnectionUrl } from '../../utils/command-helpers';
 import type { DbVerifyReport } from '../../utils/formatters/verify';
+import { chooseAction } from '../../utils/next-actions';
+import { type CliInvocation, cliCommand, cliInvocation } from '../../utils/printed-command';
 import { defineOrmCommand } from '../define-command';
 import { dbFlag } from '../flags';
 import { migrationsDirFor } from '../migration/paths';
 import { normalizeError } from '../normalize-error';
 import { controlProgressReporter } from '../progress';
 import {
-  databaseRefusedInRun,
   readEmittedContract,
   requireVerifyConnection,
   schemaDriftNextActions,
   schemaFindingBlocks,
   schemaVerdictDiagnostic,
+  spacesRefusingDatabase,
   verificationThrow,
 } from './verification';
 
@@ -73,23 +75,23 @@ function errorInvalidVerifyMode(options: {
 }
 
 function resolveMode(flags: {
-  readonly markerOnly: boolean;
+  readonly signatureOnly: boolean;
   readonly schemaOnly: boolean;
   readonly strict: boolean;
 }): Result<DbVerifyMode, CliStructuredError> {
-  if (flags.markerOnly && flags.schemaOnly) {
+  if (flags.signatureOnly && flags.schemaOnly) {
     return notOk(
       errorInvalidVerifyMode({
-        why: '`--marker-only` and `--schema-only` cannot be used together',
+        why: '`--signature-only` and `--schema-only` cannot be used together',
         choose:
-          'Choose one mode: omit both to check the marker and schema, use `--marker-only` to check only the marker, or use `--schema-only` to check only the live schema.',
+          'Choose one mode: omit both to check the contract signature and schema, use `--signature-only` to check only the contract signature, or use `--schema-only` to check only the live schema.',
       }),
     );
   }
-  if (flags.markerOnly && flags.strict) {
+  if (flags.signatureOnly && flags.strict) {
     return notOk(
       errorInvalidVerifyMode({
-        why: '`--strict` requires schema verification, but `--marker-only` skips it',
+        why: '`--strict` requires schema verification, but `--signature-only` skips it',
         choose:
           'Remove `--strict`, or use `db verify` / `db verify --schema-only` when you want to check the live schema in strict mode.',
       }),
@@ -98,69 +100,78 @@ function resolveMode(flags: {
   if (flags.schemaOnly) {
     return ok('schema-only');
   }
-  return ok(flags.markerOnly ? 'marker-only' : 'full');
+  return ok(flags.signatureOnly ? 'signature-only' : 'full');
 }
 
 function modeLabel(mode: DbVerifyMode, strict: boolean): string {
-  if (mode === 'marker-only') {
-    return 'marker only';
+  if (mode === 'signature-only') {
+    return 'signature only';
   }
   const strictness = strict ? 'strict' : 'tolerant';
   return mode === 'schema-only'
     ? `schema only (${strictness})`
-    : `full (marker + schema, ${strictness})`;
+    : `full (signature + schema, ${strictness})`;
 }
 
 function commandLine(mode: DbVerifyMode, strict: boolean): string {
   return [
     'db verify',
-    ...(mode === 'marker-only' ? ['--marker-only'] : []),
+    ...(mode === 'signature-only' ? ['--signature-only'] : []),
     ...(mode === 'schema-only' ? ['--schema-only'] : []),
     ...(strict ? ['--strict'] : []),
   ].join(' ');
 }
 
-/** The marker verdict as a finding, keeping the code the commander raised. */
-function markerFindingDiagnostic(result: VerifyDatabaseResult): Diagnostic {
-  const { ok: _ok, ...diagnostic } = normalizeError(markerFindingError(result)).toEnvelope();
+/** The signature verdict as a finding, keeping the code the commander raised. */
+function signatureFindingDiagnostic(
+  result: VerifyDatabaseResult,
+  invocation: CliInvocation,
+): Diagnostic {
+  const { ok: _ok, ...diagnostic } = normalizeError(
+    signatureFindingError(result, invocation),
+  ).toEnvelope();
   return diagnostic;
 }
 
 /**
- * The aggregate verifier's per-space marker drift as a finding on a completed
+ * The aggregate verifier's per-space signature drift as a finding on a completed
  * run, keeping the `MIGRATION.CONTRACT_SPACE_VIOLATION` envelope it was
  * raised with.
  */
-function markerDriftDiagnostic(drift: unknown): Diagnostic {
+function signatureDriftDiagnostic(drift: unknown): Diagnostic {
   const { ok: _ok, ...diagnostic } = normalizeError(drift).toEnvelope();
   return diagnostic;
 }
 
-function markerFindingError(result: VerifyDatabaseResult) {
-  if (result.code === VERIFY_CODE_MARKER_MISSING) {
-    return errorMarkerMissing();
+function signatureFindingError(result: VerifyDatabaseResult, invocation: CliInvocation) {
+  if (result.code === VERIFY_CODE_SIGNATURE_MISSING) {
+    return errorSignatureMissing();
   }
-  if (result.code === VERIFY_CODE_HASH_MISMATCH) {
-    const storageMatch = result.marker?.storageHash === result.contract.storageHash;
+  if (result.code === VERIFY_CODE_SIGNATURE_MISMATCH) {
+    const storageMatch = result.signature?.storageHash === result.contract.storageHash;
     if (!storageMatch) {
-      return errorHashMismatch({
-        why: 'Contract storageHash does not match database marker',
-        expected: result.contract.storageHash,
-        ...ifDefined('actual', result.marker?.storageHash),
-      });
+      return errorStorageHashMismatch(
+        {
+          expected: result.contract.storageHash,
+          ...ifDefined('actual', result.signature?.storageHash),
+        },
+        invocation,
+      );
     }
     const profileMatch =
-      !result.contract.profileHash || result.marker?.profileHash === result.contract.profileHash;
+      !result.contract.profileHash || result.signature?.profileHash === result.contract.profileHash;
     if (!profileMatch) {
-      return errorProfileHashMismatch({
-        ...ifDefined('expected', result.contract.profileHash),
-        ...ifDefined('actual', result.marker?.profileHash),
-      });
+      return errorProfileHashMismatch(
+        {
+          ...ifDefined('expected', result.contract.profileHash),
+          ...ifDefined('actual', result.signature?.profileHash),
+        },
+        invocation,
+      );
     }
-    return errorHashMismatch({
-      why: 'Contract hash does not match database marker',
+    return errorSignatureMismatch({
       ...ifDefined('expected', result.contract.profileHash),
-      ...ifDefined('actual', result.marker?.profileHash),
+      ...ifDefined('actual', result.signature?.profileHash),
     });
   }
   if (result.code === VERIFY_CODE_TARGET_MISMATCH) {
@@ -172,28 +183,62 @@ function markerFindingError(result: VerifyDatabaseResult) {
   });
 }
 
-/** The marker holds the contract's storage hash and another profile hash: migrating changes nothing, signing records the contract's capabilities. */
-function errorProfileHashMismatch(hashes: {
-  readonly expected?: string;
-  readonly actual?: string;
-}): ActionableCliError {
-  return new ActionableCliError('CONTRACT.MARKER_MISMATCH', 'Hash mismatch', {
-    why: "Contract profileHash does not match database marker. The database matches the contract's storage, but it was signed for another list of capabilities.",
-    nextActions: [
-      {
-        kind: 'run-command',
-        label:
-          "Sign the database, which first checks that it provides the contract's capabilities and then records the contract's profile hash in its marker",
-        command: '{bin} db sign',
-      },
-    ],
-    ...(Object.keys(hashes).length > 0 ? { meta: hashes } : {}),
-  });
+/**
+ * The database is signed with another contract's storage hash. `db verify` does not read the database's change policy, so each way forward is a choice that says when it applies, not a command to run.
+ */
+function errorStorageHashMismatch(
+  hashes: {
+    readonly expected: string;
+    readonly actual?: string;
+  },
+  invocation: CliInvocation,
+): ActionableCliError {
+  const choices = [
+    `If migrations on disk lead from the database's contract to this one and the database's change policy permits migrate, apply them with \`${cliCommand(invocation, 'db migrate')}\`; \`${cliCommand(invocation, 'migration status')}\` shows whether they do.`,
+    `If this contract is the one the database should be at, no migration leads to it, and the database's change policy permits reconcile, change the database to it with \`${cliCommand(invocation, 'db update')}\`.`,
+    'If this contract is older than the one the database is signed with, deploy the application with the newer contract instead of changing the database.',
+  ];
+  return new ActionableCliError(
+    'CONTRACT.SIGNATURE_MISMATCH',
+    'The database is signed with a different contract',
+    {
+      why: `The database's contract signature records contract ${hashes.actual ?? 'none'}, and this contract is ${hashes.expected}: the database has not been brought to this contract, or this contract is older than the database's.`,
+      fix: choices.join(' '),
+      nextActions: choices.map(chooseAction),
+      meta: hashes,
+    },
+  );
+}
+
+/** The signature holds the contract's storage hash and another profile hash: migrating changes nothing, signing records the contract's capabilities. */
+function errorProfileHashMismatch(
+  hashes: {
+    readonly expected?: string;
+    readonly actual?: string;
+  },
+  invocation: CliInvocation,
+): ActionableCliError {
+  return new ActionableCliError(
+    'CONTRACT.SIGNATURE_MISMATCH',
+    'The database is signed for other capabilities',
+    {
+      why: "Contract profileHash does not match the database's contract signature. The database matches the contract's storage, but it was signed for another list of capabilities.",
+      nextActions: [
+        {
+          kind: 'run-command',
+          label:
+            "Sign the database, which first checks that it provides the contract's capabilities and then records the contract's profile hash in its signature",
+          command: cliCommand(invocation, 'db sign'),
+        },
+      ],
+      ...(Object.keys(hashes).length > 0 ? { meta: hashes } : {}),
+    },
+  );
 }
 
 function verifyDocument(inputs: {
   readonly ok: boolean;
-  readonly mode: Extract<DbVerifyMode, 'full' | 'marker-only'>;
+  readonly mode: Extract<DbVerifyMode, 'full' | 'signature-only'>;
   readonly summary: string;
   readonly verified: VerifyDatabaseResult;
   readonly schema: DbVerifyReport['schema'];
@@ -207,7 +252,7 @@ function verifyDocument(inputs: {
     summary: inputs.summary,
     mode: inputs.mode,
     contract: inputs.verified.contract,
-    ...ifDefined('marker', inputs.verified.marker),
+    ...ifDefined('signature', inputs.verified.signature),
     target: inputs.verified.target,
     ...ifDefined('missingCodecs', inputs.verified.missingCodecs),
     ...ifDefined('codecCoverageSkipped', inputs.verified.codecCoverageSkipped),
@@ -350,20 +395,25 @@ function schemaPresentations(inputs: {
 function driftDiagnostics(inputs: {
   readonly perSpace: ReadonlyMap<string, CombinedVerifyResult['result']>;
   readonly combined: CombinedVerifyResult;
+  readonly invocation: CliInvocation;
 }): readonly Diagnostic[] {
   const failed = [...inputs.perSpace].filter(([, result]) => !result.ok);
-  const databaseRefused = databaseRefusedInRun(failed.map(([, result]) => result.schema.issues));
+  const refusing = spacesRefusingDatabase(
+    failed.map(([space, result]) => [space, result.schema.issues] as const),
+  );
+  const databaseRefused = refusing.length > 0;
   const perSpace = failed.map(([space, result]) =>
     schemaVerdictDiagnostic({
       result,
       space,
-      databaseRefused,
+      refusingSpaces: refusing.filter((other) => other !== space),
       nextActions: schemaDriftNextActions({
         verb: 'verify',
         contractRef: undefined,
         issues: result.schema.issues,
         recovery: { kind: 'db-update' },
         databaseRefused,
+        invocation: inputs.invocation,
       }),
     }),
   );
@@ -374,7 +424,7 @@ function driftDiagnostics(inputs: {
     schemaVerdictDiagnostic({
       result: inputs.combined.result,
       space: undefined,
-      databaseRefused: false,
+      refusingSpaces: [],
       nextActions: [
         {
           kind: 'user-choice',
@@ -394,34 +444,35 @@ export function createDbVerifyCommand(
 ) {
   return defineOrmCommand({
     help: {
-      summary: 'Check whether the database marker and live schema match your contract',
+      summary:
+        "Check whether the database's contract signature and live schema match your contract",
       description:
-        'Verifies the database marker first, then checks the database schema\n' +
-        'matches your contract. Use `--marker-only` for marker-only verification,\n' +
-        '`--schema-only` to skip marker checks and inspect only the live schema,\n' +
-        'and `--strict` to fail if the database includes elements not present in\n' +
-        'the contract.\n' +
+        "Verifies the database's contract signature first, then checks that the\n" +
+        'database schema matches your contract. Use `--signature-only` to check\n' +
+        'only the contract signature, `--schema-only` to skip it and inspect only\n' +
+        'the live schema, and `--strict` to fail if the database includes elements\n' +
+        'not present in the contract.\n' +
         'Exit codes: 0 = the database matches the contract, 2 = the check could\n' +
         'not run (conflicting mode flags, no emitted contract, unreachable\n' +
-        'database), 4 = drift or a marker finding.',
+        'database), 4 = drift or a contract signature finding.',
       examples: [
         'db verify',
         'db verify --db $DATABASE_URL',
         'db verify --strict',
         'db verify --schema-only',
-        'db verify --marker-only',
+        'db verify --signature-only',
         'db verify --json',
       ],
     },
     args: {
       flags: {
         db: dbFlag,
-        markerOnly: flag.boolean({
-          brief: 'Skip schema verification and only check the database marker',
+        signatureOnly: flag.boolean({
+          brief: "Skip schema verification and only check the database's contract signature",
         }),
         schemaOnly: flag.boolean({
           brief:
-            'Skip marker verification and only check whether the live schema satisfies the contract',
+            'Skip contract signature verification and only check whether the live schema satisfies the contract',
         }),
         strict: flag.boolean({
           brief: 'Treat schema elements not present in the contract as an error',
@@ -429,11 +480,11 @@ export function createDbVerifyCommand(
       },
     },
     needs: { config: ormConfigSection },
-    exitCodes: { 4: 'verification found drift or marker findings' },
+    exitCodes: { 4: 'verification found drift or contract signature findings' },
     handler: async (args, ctx) => {
       const strict = args.flags.strict;
       const resolved = resolveMode({
-        markerOnly: args.flags.markerOnly,
+        signatureOnly: args.flags.signatureOnly,
         schemaOnly: args.flags.schemaOnly,
         strict,
       });
@@ -469,6 +520,7 @@ export function createDbVerifyCommand(
         database: maskConnectionUrl(dbConnection),
       });
       const migrationsDir = migrationsDirFor(ctx.config);
+      const invocation = cliInvocation(ctx, args.flags.db);
       const client = createClient({
         family: ctx.config.family,
         target: ctx.config.target,
@@ -487,7 +539,8 @@ export function createDbVerifyCommand(
             migrationsDir,
             strict,
             skipSchema: false,
-            skipMarker: true,
+            skipSignature: true,
+            invocation,
             onProgress,
           });
           if (!aggregate.ok) {
@@ -510,14 +563,18 @@ export function createDbVerifyCommand(
                 exitCode: combined.result.ok ? 0 : FINDINGS_EXIT_CODE,
                 diagnostics: combined.result.ok
                   ? []
-                  : driftDiagnostics({ perSpace: aggregate.value.schemaResults, combined }),
+                  : driftDiagnostics({
+                      perSpace: aggregate.value.schemaResults,
+                      combined,
+                      invocation,
+                    }),
               },
               schemaPresentations({ document, header, strict }),
             ),
           );
         }
 
-        // The single-contract marker check and the aggregate verifier cover
+        // The single-contract signature check and the aggregate verifier cover
         // different failure lanes, so full mode runs both, as it does today.
         const verified = await client.verify({
           contract: emitted.value.contract,
@@ -525,7 +582,7 @@ export function createDbVerifyCommand(
           onProgress,
         });
         if (!verified.ok) {
-          // The marker verdict returns before the aggregate verifier runs, so
+          // The signature verdict returns before the aggregate verifier runs, so
           // neither the live schema nor the unclaimed list was looked at — even
           // in full mode.
           const document = verifyDocument({
@@ -544,7 +601,7 @@ export function createDbVerifyCommand(
               {
                 data: document,
                 exitCode: FINDINGS_EXIT_CODE,
-                diagnostics: [markerFindingDiagnostic(verified)],
+                diagnostics: [signatureFindingDiagnostic(verified, invocation)],
               },
               verifyPresentations({ document, header }),
             ),
@@ -555,25 +612,26 @@ export function createDbVerifyCommand(
           contract: emitted.value.contract,
           migrationsDir,
           strict,
-          skipSchema: mode === 'marker-only',
-          skipMarker: false,
+          skipSchema: mode === 'signature-only',
+          skipSignature: false,
+          invocation,
           onProgress,
         });
         if (!aggregate.ok) {
           return notOk(normalizeError(aggregate.failure));
         }
 
-        // Per-space marker drift is the verdict of a check that ran to
+        // Per-space signature drift is the verdict of a check that ran to
         // completion, so it settles at exit 4 next to the single-contract
-        // marker findings — including under --marker-only, whose whole job
+        // signature findings — including under --signature-only, whose whole job
         // is that check.
-        const drift = aggregate.value.markerDrift;
+        const drift = aggregate.value.signatureDrift;
         if (drift !== null) {
           // Full mode ran the schema check before the drift verdict, so the
-          // document carries its outcome; --marker-only never ran it and
-          // reports the same absence as the marker branch above.
+          // document carries its outcome; --signature-only never ran it and
+          // reports the same absence as the signature branch above.
           const driftCombined =
-            mode === 'marker-only'
+            mode === 'signature-only'
               ? undefined
               : combineVerifyResults(
                   aggregate.value.schemaResults,
@@ -598,11 +656,12 @@ export function createDbVerifyCommand(
                 data: document,
                 exitCode: FINDINGS_EXIT_CODE,
                 diagnostics: [
-                  markerDriftDiagnostic(drift),
+                  signatureDriftDiagnostic(drift),
                   ...(driftCombined !== undefined && !driftCombined.result.ok
                     ? driftDiagnostics({
                         perSpace: aggregate.value.schemaResults,
                         combined: driftCombined,
+                        invocation,
                       })
                     : []),
                 ],
@@ -612,16 +671,16 @@ export function createDbVerifyCommand(
           );
         }
 
-        if (mode === 'marker-only') {
+        if (mode === 'signature-only') {
           const document = verifyDocument({
             ok: true,
             mode,
-            summary: 'Database marker matches contract',
+            summary: "The database's contract signature matches the contract",
             verified,
             schema: undefined,
             schemaVerification: 'skipped',
             unclaimed: undefined,
-            warning: 'Schema verification skipped because --marker-only was provided',
+            warning: 'Schema verification skipped because --signature-only was provided',
             elapsed: Date.now() - startedAt,
           });
           return ok(
@@ -648,6 +707,7 @@ export function createDbVerifyCommand(
                 diagnostics: driftDiagnostics({
                   perSpace: aggregate.value.schemaResults,
                   combined,
+                  invocation,
                 }),
               },
               schemaPresentations({ document, header, strict }),
@@ -658,7 +718,7 @@ export function createDbVerifyCommand(
         const document = verifyDocument({
           ok: true,
           mode,
-          summary: 'Database marker and schema match contract',
+          summary: "The database's contract signature and schema match the contract",
           verified,
           schema: schemaSummary(combined),
           schemaVerification: 'performed',

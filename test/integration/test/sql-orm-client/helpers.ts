@@ -68,18 +68,17 @@ export function getTestContract(): TestContract {
  * etc. — and want the override's literal types preserved so capability-
  * dependent type checks remain meaningful.
  *
- * The result widens `TestContract`'s `capabilities` slot to the caller's
- * `TCaps`, which the framework `Contract` interface already permits
- * (`capabilities: Record<string, Record<string, boolean>>`).
+ * The result widens `TestContract`'s `requiredCapabilities` to the caller's
+ * `TCaps`, a list of capability keys, as the framework `Contract` permits.
  */
 export function withCapabilities<
   TContract extends FrameworkContract<SqlStorage>,
-  TCaps extends Record<string, Record<string, boolean>>,
+  const TCaps extends readonly string[],
 >(
   contract: TContract,
   capabilities: TCaps,
-): Omit<TContract, 'capabilities'> & { readonly capabilities: TCaps } {
-  return { ...contract, capabilities };
+): Omit<TContract, 'requiredCapabilities'> & { readonly requiredCapabilities: TCaps } {
+  return { ...contract, requiredCapabilities: capabilities };
 }
 
 export function withPatchedDomainModels<T extends FrameworkContract<SqlStorage>>(
@@ -134,12 +133,12 @@ export function withIncludeStrategy<TContract extends FrameworkContract<SqlStora
   strategy: IncludeStrategy,
 ): TContract {
   if (strategy === 'join') return contract;
-  const {
-    outerReferencesInDerivedTables: _outer,
-    jsonAggWithoutTruncation: _whole,
-    ...sql
-  } = contract.capabilities['sql'] ?? {};
-  return { ...contract, capabilities: { ...contract.capabilities, sql } };
+  return {
+    ...contract,
+    requiredCapabilities: contract.requiredCapabilities.filter(
+      (key) => key !== 'db.outerReferencesInDerivedTables' && key !== 'db.jsonAggWithoutTruncation',
+    ),
+  };
 }
 
 const testContexts: Record<IncludeStrategy, ExecutionContext<TestContract>> = {

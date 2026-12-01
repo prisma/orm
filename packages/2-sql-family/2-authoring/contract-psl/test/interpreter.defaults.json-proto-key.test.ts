@@ -23,7 +23,7 @@ function contractWithDefault(json: string) {
       scalarColumnDescriptors: postgresNativeScalarTypeDescriptors,
       composedExtensionContracts: new Map(),
       createNamespace: createTestSqlNamespace,
-      capabilities: { sql: { scalarList: true } },
+      requiredCapabilities: ['db.scalarList'],
       controlMutationDefaults: createBuiltinLikeControlMutationDefaults(),
       generatorFunctions: fixtureGeneratorFunctions,
       codecLookup: fixtureTypeLookups.codecLookup,

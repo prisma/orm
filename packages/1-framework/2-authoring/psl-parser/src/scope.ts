@@ -1,3 +1,4 @@
+import type { NonExhaustive } from '@internal/utils/types';
 import type {
   ContributedMember,
   ContributedNamespaceSymbol,
@@ -15,7 +16,7 @@ import type {
   SymbolTable,
 } from './symbol-table';
 
-export type ScopeResolution =
+export type ScopeResolution = NonExhaustive<
   | { readonly kind: 'model'; readonly symbol: ModelSymbol; readonly namespace: NamespaceSymbol }
   | {
       readonly kind: 'compositeType';
@@ -31,7 +32,10 @@ export type ScopeResolution =
   | { readonly kind: 'mixin'; readonly symbol: MixinSymbol; readonly namespace?: NamespaceSymbol }
   | { readonly kind: 'namespace'; readonly symbol: NamespaceSymbol }
   | { readonly kind: 'contributedNamespace'; readonly symbol: ContributedNamespaceSymbol }
-  | { readonly kind: 'contributedType'; readonly symbol: ContributedTypeSymbol };
+  | { readonly kind: 'contributedType'; readonly symbol: ContributedTypeSymbol },
+  'kind',
+  never
+>;
 
 function* recordNames(...records: readonly Readonly<Record<string, unknown>>[]): Iterable<string> {
   for (const record of records) yield* Object.keys(record);

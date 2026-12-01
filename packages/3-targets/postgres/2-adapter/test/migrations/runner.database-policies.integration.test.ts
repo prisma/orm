@@ -139,14 +139,25 @@ describe('PostgresMigrationRunner database policies', { concurrent: false }, () 
   }
 
   async function recordedPolicies(): Promise<unknown> {
-    return (await familyInstance.readMarker({ driver, space: APP_SPACE_ID }))?.meta['policies'];
+    const result = await driver.query<{ policies: unknown }>('select policies from prisma.config');
+    return result.rows[0]?.policies;
+  }
+
+  async function signedAt(): Promise<string | undefined> {
+    const result = await driver.query<{ signed_at: string }>(
+      'select signed_at::text as signed_at from prisma.signatures where space = $1',
+      [APP_SPACE_ID],
+    );
+    return result.rows[0]?.signed_at;
   }
 
   async function ledgerLength(): Promise<number> {
     return (await familyInstance.readLedger({ driver, space: APP_SPACE_ID })).length;
   }
 
-  it('records the policies with the marker of a first run', { timeout: testTimeout }, async () => {
+  it('records the policies in prisma.config on a first run', {
+    timeout: testTimeout,
+  }, async () => {
     await applyContract(MIGRATE_ONLY);
 
     expect(await recordedPolicies()).toEqual(MIGRATE_ONLY);
@@ -160,28 +171,30 @@ describe('PostgresMigrationRunner database policies', { concurrent: false }, () 
     const result = await run([{ plan: selfEdgePlan(['inv-a']), migrationEdges: [] }]);
 
     result.assertOk();
-    const marker = await familyInstance.readMarker({ driver, space: APP_SPACE_ID });
-    expect({ invariants: marker?.invariants, policies: marker?.meta['policies'] }).toEqual({
+    const signature = await familyInstance.readSignature({ driver, space: APP_SPACE_ID });
+    expect({ invariants: signature?.invariants, policies: await recordedPolicies() }).toEqual({
       invariants: ['inv-a'],
       policies: MIGRATE_ONLY,
     });
   });
 
-  it('writes the marker and no ledger entry for a run with no migrations', {
+  it('records the policies, and writes no signature and no ledger entry, for a run with no migrations', {
     timeout: testTimeout,
   }, async () => {
     await applyContract();
     const ledgerBefore = await ledgerLength();
+    const signedBefore = await signedAt();
 
     const result = await run([
       { plan: selfEdgePlan(), migrationEdges: [], databasePolicies: MIGRATE_ONLY },
     ]);
 
     result.assertOk();
-    expect({ policies: await recordedPolicies(), ledger: await ledgerLength() }).toEqual({
-      policies: MIGRATE_ONLY,
-      ledger: ledgerBefore,
-    });
+    expect({
+      policies: await recordedPolicies(),
+      ledger: await ledgerLength(),
+      signedAt: await signedAt(),
+    }).toEqual({ policies: MIGRATE_ONLY, ledger: ledgerBefore, signedAt: signedBefore });
   });
 
   it('leaves the policies unchanged when a later space of the same run fails', {
@@ -223,6 +236,7 @@ describe('PostgresMigrationRunner database policies', { concurrent: false }, () 
   }, async () => {
     await applyContract();
     const ledgerBefore = await ledgerLength();
+    const signedBefore = await signedAt();
     const inSync = createMigrationPlan<PostgresPlanTargetDetails>({
       targetId: 'postgres',
       spaceId: APP_SPACE_ID,
@@ -237,10 +251,11 @@ describe('PostgresMigrationRunner database policies', { concurrent: false }, () 
     ]);
 
     result.assertOk();
-    expect({ policies: await recordedPolicies(), ledger: await ledgerLength() }).toEqual({
-      policies: MIGRATE_ONLY,
-      ledger: ledgerBefore,
-    });
+    expect({
+      policies: await recordedPolicies(),
+      ledger: await ledgerLength(),
+      signedAt: await signedAt(),
+    }).toEqual({ policies: MIGRATE_ONLY, ledger: ledgerBefore, signedAt: signedBefore });
   });
 
   it('fails as a concurrent change, before the first space runs an operation, when the policies moved after the caller checked them', {
@@ -279,7 +294,7 @@ describe('PostgresMigrationRunner database policies', { concurrent: false }, () 
     );
 
     expect(result.assertNotOk()).toMatchObject({
-      code: 'MIGRATION.MARKER_CAS_FAILURE',
+      code: 'MIGRATION.CONCURRENT_CHANGE',
       why: "The database's policies changed after this run checked them: change moved from migrate, reconcile to migrate; dataProtection.dataLoss moved from data-loss-with-consent to data-loss-forbidden; dataProtection.accessWidening moved from access-widening-with-consent to access-widening-forbidden. Run the command again to check them anew. The failed apply changed nothing.",
       meta: {
         reason: 'databasePolicies',
@@ -287,36 +302,104 @@ describe('PostgresMigrationRunner database policies', { concurrent: false }, () 
         foundDatabasePolicies: MIGRATE_ONLY,
       },
     });
-    const marker = await familyInstance.readMarker({ driver, space: APP_SPACE_ID });
+    const signature = await familyInstance.readSignature({ driver, space: APP_SPACE_ID });
     expect({
       started,
-      invariants: marker?.invariants,
-      policies: marker?.meta['policies'],
+      invariants: signature?.invariants,
+      policies: await recordedPolicies(),
     }).toEqual({ started: [], invariants: [], policies: MIGRATE_ONLY });
   });
 
-  it('reports policies it cannot read under the lock as a corrupt marker, keeping the marker', {
+  it('signs nothing when the policies in prisma.config moved after the caller checked them, and goes ahead once they hold', {
     timeout: testTimeout,
   }, async () => {
-    await applyContract();
-    await driver.query(
-      `UPDATE prisma_contract.marker SET meta = '{"policies": "strict"}'::jsonb WHERE space = $1`,
-      [APP_SPACE_ID],
-    );
+    await applyContract(MIGRATE_ONLY);
+    const signedBefore = await signedAt();
+    const sign = (checked: DatabasePolicies) =>
+      familyInstance.signSpaces({
+        driver,
+        spaces: [
+          {
+            space: APP_SPACE_ID,
+            contract,
+            expected: {
+              storageHash: contract.storage.storageHash,
+              profileHash: contract.profileHash,
+            },
+          },
+        ],
+        expectedDatabasePolicies: checked,
+      });
+
+    const refused = await sign(DEFAULT_DATABASE_POLICIES);
+    const signedAfterRefusal = await signedAt();
+    const held = await sign(MIGRATE_ONLY);
+
+    expect({
+      refused,
+      signedAfterRefusal,
+      held: held.map((signature) => signature.status),
+    }).toEqual({
+      refused: [
+        {
+          space: APP_SPACE_ID,
+          status: 'conflict',
+          reason: 'databasePolicies',
+          checked: DEFAULT_DATABASE_POLICIES,
+          comparison: { kind: 'moved', found: MIGRATE_ONLY },
+        },
+      ],
+      signedAfterRefusal: signedBefore,
+      held: ['unchanged'],
+    });
+  });
+
+  it('reports policies in prisma.config it cannot read under the lock as corrupt, keeping them', {
+    timeout: testTimeout,
+  }, async () => {
+    await applyContract(MIGRATE_ONLY);
+    await driver.query(`UPDATE prisma.config SET policies = '"strict"'::jsonb`);
 
     await expect(
       run([{ plan: selfEdgePlan(), migrationEdges: [] }], {
         expectedDatabasePolicies: DEFAULT_DATABASE_POLICIES,
       }),
     ).rejects.toMatchObject({
-      code: 'CONTRACT.MARKER_ROW_CORRUPT',
-      nextActions: [
-        {
-          kind: 'user-choice',
-          label:
-            'Ask whoever owns this database to correct meta.policies in the marker; do not delete the marker.',
-        },
-      ],
+      code: 'CONTRACT.DATABASE_POLICIES_CORRUPT',
+      fix: expect.stringContaining('the policies recorded in the table prisma.config'),
+      meta: { databaseConfigLocation: 'the table prisma.config' },
     });
+  });
+
+  it('checks the policies in prisma.config under the lock when the database has no application signature', {
+    timeout: testTimeout,
+  }, async () => {
+    await applyContract(MIGRATE_ONLY);
+    await driver.query('DELETE FROM prisma.signatures WHERE space = $1', [APP_SPACE_ID]);
+
+    const result = await run([{ plan: selfEdgePlan(), migrationEdges: [] }], {
+      expectedDatabasePolicies: DEFAULT_DATABASE_POLICIES,
+    });
+
+    expect(result.assertNotOk()).toMatchObject({
+      code: 'MIGRATION.CONCURRENT_CHANGE',
+      meta: { reason: 'databasePolicies', foundDatabasePolicies: MIGRATE_ONLY },
+    });
+  });
+
+  it('records a run that changes only the policies through the adapter, as the one row of prisma.config', {
+    timeout: testTimeout,
+  }, async () => {
+    await applyContract(MIGRATE_ONLY);
+
+    const result = await run([
+      { plan: selfEdgePlan(), migrationEdges: [], databasePolicies: RECONCILE_ONLY },
+    ]);
+
+    result.assertOk();
+    expect({
+      config: await familyInstance.readDatabaseConfig({ driver }),
+      rows: (await driver.query('select count(*)::int as n from prisma.config')).rows,
+    }).toEqual({ config: { policies: RECONCILE_ONLY }, rows: [{ n: 1 }] });
   });
 });

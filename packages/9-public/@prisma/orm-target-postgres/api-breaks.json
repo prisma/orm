@@ -1,39 +1,12 @@
 [
   {
-    "path": "./adapter",
-    "export": "PostgresControlAdapter",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "4bd1ba09fce7f6d2",
-    "reason": "The PostgreSQL schema tree holds the server's version as the number `serverVersionNumber`, read from `server_version_num`, in place of the text `pgVersion` (prisma/orm#31218)."
-  },
-  {
-    "path": "./adapter",
-    "export": "PostgresControlAdapter",
+    "path": "./adapter/adapter",
+    "export": "createPostgresAdapter",
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "4bd1ba09fce7f6d2",
-    "reason": "The PostgreSQL schema tree holds the server's version as the number `serverVersionNumber`, read from `server_version_num`, in place of the text `pgVersion` (prisma/orm#31218)."
-  },
-  {
-    "path": "./adapter",
-    "export": "postgresAdapterCapabilities",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "42dd06282121175a",
-    "reason": "The PostgreSQL adapter declares no capabilities, because a contract lists the capabilities it requires (prisma/orm#31218)."
-  },
-  {
-    "path": "./adapter",
-    "export": "postgresAdapterContractContributions",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "d81980751fc53674",
-    "reason": "The PostgreSQL adapter declares no capabilities, because a contract lists the capabilities it requires (prisma/orm#31218)."
+    "fingerprint": "76c90e9d288fb417",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection."
   },
   {
     "path": "./adapter/adapter",
@@ -41,8 +14,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "42dd06282121175a",
-    "reason": "The PostgreSQL adapter declares no capabilities, because a contract lists the capabilities it requires (prisma/orm#31218)."
+    "fingerprint": "b0ed26d8148800ef",
+    "reason": "The PostgreSQL adapter declares no capabilities, because a contract lists the capabilities it requires (prisma/orm#31218). Its required capabilities, and the capabilities components declare, are now a sorted list of keys such as `db.returning`."
   },
   {
     "path": "./adapter/adapter",
@@ -50,7 +23,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "d81980751fc53674",
+    "fingerprint": "8f8ef08972bddbcb",
     "reason": "The PostgreSQL adapter declares no capabilities, because a contract lists the capabilities it requires (prisma/orm#31218)."
   },
   {
@@ -59,8 +32,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "4bd1ba09fce7f6d2",
-    "reason": "The PostgreSQL schema tree holds the server's version as the number `serverVersionNumber`, read from `server_version_num`, in place of the text `pgVersion` (prisma/orm#31218)."
+    "fingerprint": "c18a20a9814d0320",
+    "reason": "The PostgreSQL schema tree holds the server's version as the number `serverVersionNumber`, read from `server_version_num`, in place of the text `pgVersion` (prisma/orm#31218). `markerLocation` is now typed `string`, no longer the literal `\"prisma_contract.marker\"`, and the class gains the method `readSignatureDiscriminated`, which reads a space's row of `prisma.signatures` (prisma/orm#31234). The class gains `databaseConfigLocation`, `readDatabaseConfig`, which reads the policies from `prisma.config` whatever `prisma.signatures` holds, and a public `recordDatabasePolicies`; `readMarker` and `readAllMarkers` no longer read `prisma.config`, and `readSignatureDiscriminated`, which had become the same read as `readMarkerDiscriminated`, is gone. It also uses PostgresExtensionLocation, which now carries a catch-all member. `markerLocation` is now typed `string`, no longer the literal `\"prisma_contract.marker\"` (prisma/orm#31234). The class gains `databaseConfigLocation`, `readDatabaseConfig`, which reads the policies from `prisma.config` whatever `prisma.signatures` holds, and a public `recordDatabasePolicies`; reading a space's signature no longer reads `prisma.config`. The contract marker is now called the contract signature, after the command that writes it, `db sign`: `bootstrapSignMarkerQueries` is `bootstrapSignQueries`, `ContractMarkerRecord` is `ContractSignatureRecord`, `initMarker` is `initSignature`, `insertMarker` is `insertSignature`, `lockMarker` is `lockSignature`, `MarkerDestination` is `ContractSignatureDestination`, `MarkerInsert` is `ContractSignatureInsert`, `markerLocation` is `signatureLocation`, `MarkerReadResult` is `ContractSignatureReadResult`, `readAllMarkers` is `readAllSignatures`, `readMarker` is `readSignature`, `readMarkerDiscriminated` is `readSignatureDiscriminated` and `updateMarker` is `updateSignature`."
   },
   {
     "path": "./adapter/control",
@@ -68,8 +41,26 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "4bd1ba09fce7f6d2",
-    "reason": "The PostgreSQL schema tree holds the server's version as the number `serverVersionNumber`, read from `server_version_num`, in place of the text `pgVersion` (prisma/orm#31218)."
+    "fingerprint": "c18a20a9814d0320",
+    "reason": "The PostgreSQL schema tree holds the server's version as the number `serverVersionNumber`, read from `server_version_num`, in place of the text `pgVersion` (prisma/orm#31218). `markerLocation` is now typed `string`, no longer the literal `\"prisma_contract.marker\"`, and the class gains the method `readSignatureDiscriminated`, which reads a space's row of `prisma.signatures` (prisma/orm#31234). The class gains `databaseConfigLocation`, `readDatabaseConfig`, which reads the policies from `prisma.config` whatever `prisma.signatures` holds, and a public `recordDatabasePolicies`; `readMarker` and `readAllMarkers` no longer read `prisma.config`, and `readSignatureDiscriminated`, which had become the same read as `readMarkerDiscriminated`, is gone. It also uses PostgresExtensionLocation, which now carries a catch-all member. `markerLocation` is now typed `string`, no longer the literal `\"prisma_contract.marker\"` (prisma/orm#31234). The class gains `databaseConfigLocation`, `readDatabaseConfig`, which reads the policies from `prisma.config` whatever `prisma.signatures` holds, and a public `recordDatabasePolicies`; reading a space's signature no longer reads `prisma.config`. The contract marker is now called the contract signature, after the command that writes it, `db sign`: `bootstrapSignMarkerQueries` is `bootstrapSignQueries`, `ContractMarkerRecord` is `ContractSignatureRecord`, `initMarker` is `initSignature`, `insertMarker` is `insertSignature`, `lockMarker` is `lockSignature`, `MarkerDestination` is `ContractSignatureDestination`, `MarkerInsert` is `ContractSignatureInsert`, `markerLocation` is `signatureLocation`, `MarkerReadResult` is `ContractSignatureReadResult`, `readAllMarkers` is `readAllSignatures`, `readMarker` is `readSignature`, `readMarkerDiscriminated` is `readSignatureDiscriminated` and `updateMarker` is `updateSignature`."
+  },
+  {
+    "path": "./adapter/runtime",
+    "export": "SqlRuntimeAdapter",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "ea7270327625ddbc",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection."
+  },
+  {
+    "path": "./adapter/runtime",
+    "export": "default",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "ca9fe77bc97b8b41",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It uses ColumnDefault, ContractFieldType, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. Its required capabilities, and the capabilities components declare, are now a sorted list of keys such as `db.returning`."
   },
   {
     "path": "./adapter/control",
@@ -81,184 +72,22 @@
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
   },
   {
-    "path": "./target",
-    "export": "FullTextIndexProblem",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "694d0f7ae59a2e1e",
-    "reason": "The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target",
-    "export": "Migration",
-    "test": "constructor",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "8db32054212a5c03",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
-  },
-  {
-    "path": "./target",
-    "export": "Migration",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "8db32054212a5c03",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
-  },
-  {
-    "path": "./target",
-    "export": "Migration",
+    "path": "./driver/control",
+    "export": "default",
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "8db32054212a5c03",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
+    "fingerprint": "edd5b6ec3ff7555d",
+    "reason": "It uses ColumnDefault, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
-    "path": "./target",
-    "export": "PostgresContractSerializer",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "45c073c26222f791",
-    "reason": "Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332)."
-  },
-  {
-    "path": "./target",
-    "export": "PostgresContractSerializer",
+    "path": "./driver/runtime",
+    "export": "default",
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "45c073c26222f791",
-    "reason": "Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332)."
-  },
-  {
-    "path": "./target",
-    "export": "PostgresDatabaseSchemaNode",
-    "test": "constructor",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "930b38f3978e8ecc",
-    "reason": "The PostgreSQL schema tree holds the server's version as the number `serverVersionNumber`, read from `server_version_num`, in place of the text `pgVersion` (prisma/orm#31218)."
-  },
-  {
-    "path": "./target",
-    "export": "PostgresDatabaseSchemaNode",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "930b38f3978e8ecc",
-    "reason": "The PostgreSQL schema tree holds the server's version as the number `serverVersionNumber`, read from `server_version_num`, in place of the text `pgVersion` (prisma/orm#31218)."
-  },
-  {
-    "path": "./target",
-    "export": "PostgresDatabaseSchemaNode",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "930b38f3978e8ecc",
-    "reason": "The PostgreSQL schema tree holds the server's version as the number `serverVersionNumber`, read from `server_version_num`, in place of the text `pgVersion` (prisma/orm#31218)."
-  },
-  {
-    "path": "./target",
-    "export": "PostgresDatabaseSchemaNodeInput",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "5dbf14c81618daa1",
-    "reason": "The PostgreSQL schema tree holds the server's version as the number `serverVersionNumber`, read from `server_version_num`, in place of the text `pgVersion` (prisma/orm#31218)."
-  },
-  {
-    "path": "./target",
-    "export": "PostgresSchemaNodeKind",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "21637f448e66dc0f",
-    "reason": "The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target",
-    "export": "TypeScriptRenderablePostgresMigration",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "57f65b6a018d4e1d",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
-  },
-  {
-    "path": "./target",
-    "export": "TypeScriptRenderablePostgresMigration",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "57f65b6a018d4e1d",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
-  },
-  {
-    "path": "./target",
-    "export": "buildPostgresPlanDiff",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "6a75978f479c23b9",
-    "reason": "The PostgreSQL schema tree holds the server's version as the number `serverVersionNumber`, read from `server_version_num`, in place of the text `pgVersion` (prisma/orm#31218)."
-  },
-  {
-    "path": "./target",
-    "export": "coalesceSubtreeIssues",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "90ce7d0c7f9a8f8b",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
-  },
-  {
-    "path": "./target",
-    "export": "contractToPostgresDatabaseSchemaNode",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "8ecb47fb9a4db9df",
-    "reason": "The PostgreSQL schema tree holds the server's version as the number `serverVersionNumber`, read from `server_version_num`, in place of the text `pgVersion` (prisma/orm#31218)."
-  },
-  {
-    "path": "./target",
-    "export": "createPostgresMigrationPlanner",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "c695346bb5e4727e",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
-  },
-  {
-    "path": "./target",
-    "export": "fullTextIndexProblems",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "4530c1b622b3500b",
-    "reason": "The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target",
-    "export": "planIssues",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "253b218ba133cbfb",
-    "reason": "The PostgreSQL schema tree holds the server's version as the number `serverVersionNumber`, read from `server_version_num`, in place of the text `pgVersion` (prisma/orm#31218)."
-  },
-  {
-    "path": "./target",
-    "export": "resolveIdentityValue",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "d21c7b510b365c09",
-    "reason": "The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "6ae14baeb702a322",
+    "reason": "It uses ColumnDefault, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. Its required capabilities, and the capabilities components declare, are now a sorted list of keys such as `db.returning`."
   },
   {
     "path": "./target/control",
@@ -266,17 +95,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "de7236849976d2a0",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
-  },
-  {
-    "path": "./target/diff-database-schema",
-    "export": "buildPostgresPlanDiff",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "6a75978f479c23b9",
-    "reason": "The PostgreSQL schema tree holds the server's version as the number `serverVersionNumber`, read from `server_version_num`, in place of the text `pgVersion` (prisma/orm#31218)."
+    "fingerprint": "676f4602ce88fafc",
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). The runner can now refuse because Prisma's own tables do not exist yet (prisma/orm#31234). It also uses OperationClass, which now carries a catch-all member."
   },
   {
     "path": "./target/full-text-index-authoring",
@@ -284,7 +104,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "694d0f7ae59a2e1e",
+    "fingerprint": "69236782d8921dfe",
     "reason": "The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -293,26 +113,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "4530c1b622b3500b",
+    "fingerprint": "b8dba6a33123f13d",
     "reason": "The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target/issue-planner",
-    "export": "coalesceSubtreeIssues",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "90ce7d0c7f9a8f8b",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
-  },
-  {
-    "path": "./target/issue-planner",
-    "export": "planIssues",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "253b218ba133cbfb",
-    "reason": "The PostgreSQL schema tree holds the server's version as the number `serverVersionNumber`, read from `server_version_num`, in place of the text `pgVersion` (prisma/orm#31218)."
   },
   {
     "path": "./target/migration",
@@ -320,8 +122,8 @@
     "test": "constructor",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "8db32054212a5c03",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
+    "fingerprint": "2deaee495afd4259",
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). It also uses OperationClass, which now carries a catch-all member."
   },
   {
     "path": "./target/migration",
@@ -329,8 +131,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "8db32054212a5c03",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
+    "fingerprint": "2deaee495afd4259",
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). It also uses OperationClass, which now carries a catch-all member."
   },
   {
     "path": "./target/migration",
@@ -338,125 +140,26 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "8db32054212a5c03",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
+    "fingerprint": "2deaee495afd4259",
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). It also uses OperationClass, which now carries a catch-all member."
   },
   {
-    "path": "./target/planner",
-    "export": "contractToPostgresDatabaseSchemaNode",
+    "path": "./target/migration",
+    "export": "rawSql",
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "8ecb47fb9a4db9df",
-    "reason": "The PostgreSQL schema tree holds the server's version as the number `serverVersionNumber`, read from `server_version_num`, in place of the text `pgVersion` (prisma/orm#31218)."
+    "fingerprint": "c13cc135b10aa013",
+    "reason": "It uses MigrationOperationClass and OperationClass, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
-    "path": "./target/planner",
-    "export": "createPostgresMigrationPlanner",
+    "path": "./target/pack",
+    "export": "default",
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "c695346bb5e4727e",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
-  },
-  {
-    "path": "./target/planner-identity-values",
-    "export": "resolveIdentityValue",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "d21c7b510b365c09",
-    "reason": "The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target/planner-produced-postgres-migration",
-    "export": "TypeScriptRenderablePostgresMigration",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "57f65b6a018d4e1d",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
-  },
-  {
-    "path": "./target/planner-produced-postgres-migration",
-    "export": "TypeScriptRenderablePostgresMigration",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "57f65b6a018d4e1d",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
-  },
-  {
-    "path": "./target/runtime",
-    "export": "PostgresContractSerializer",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "45c073c26222f791",
-    "reason": "Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332)."
-  },
-  {
-    "path": "./target/runtime",
-    "export": "PostgresContractSerializer",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "45c073c26222f791",
-    "reason": "Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332)."
-  },
-  {
-    "path": "./target/types",
-    "export": "PostgresDatabaseSchemaNode",
-    "test": "constructor",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "930b38f3978e8ecc",
-    "reason": "The PostgreSQL schema tree holds the server's version as the number `serverVersionNumber`, read from `server_version_num`, in place of the text `pgVersion` (prisma/orm#31218)."
-  },
-  {
-    "path": "./target/types",
-    "export": "PostgresDatabaseSchemaNode",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "930b38f3978e8ecc",
-    "reason": "The PostgreSQL schema tree holds the server's version as the number `serverVersionNumber`, read from `server_version_num`, in place of the text `pgVersion` (prisma/orm#31218)."
-  },
-  {
-    "path": "./target/types",
-    "export": "PostgresDatabaseSchemaNode",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "930b38f3978e8ecc",
-    "reason": "The PostgreSQL schema tree holds the server's version as the number `serverVersionNumber`, read from `server_version_num`, in place of the text `pgVersion` (prisma/orm#31218)."
-  },
-  {
-    "path": "./target/types",
-    "export": "PostgresDatabaseSchemaNodeInput",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "5dbf14c81618daa1",
-    "reason": "The PostgreSQL schema tree holds the server's version as the number `serverVersionNumber`, read from `server_version_num`, in place of the text `pgVersion` (prisma/orm#31218)."
-  },
-  {
-    "path": "./target/types",
-    "export": "PostgresSchemaNodeKind",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "21637f448e66dc0f",
-    "reason": "The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target",
-    "export": "prisma7PostgresBinding",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "c5c22dec6f4a00ce",
-    "reason": "Reading a Prisma 7 schema no longer maps the Postgres extension `pg_search` to the ParadeDB pack, which is no longer published; `pg_search` is read as a plain database extension (prisma/orm#31251)."
+    "fingerprint": "9108dee2910811a9",
+    "reason": "An index type's options validator is now typed as a Standard Schema (`StandardSchemaV1` from `@standard-schema/spec`) of the options an author writes, so Prisma can check a validator built by another copy of arktype. A registration written with arktype's `type(...)` still compiles, including one with a morph, a default or `.pipe`, whose options are now typed as its input; code that calls a registered entry's `options` directly calls `options['~standard'].validate(value)` instead. It uses AttributeSymbol.level, ColumnDefault, ContractFieldType, PslDiagnosticCode, PslSymbol, ResolvedAttributeArg.kind, ScopeResolution, StringLiteralQuote, SyntaxKind, TokenKind and WrittenValue, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. Its required capabilities, and the capabilities components declare, are now a sorted list of keys such as `db.returning`."
   },
   {
     "path": "./target/prisma7-binding",
@@ -464,7 +167,1789 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "c5c22dec6f4a00ce",
-    "reason": "Reading a Prisma 7 schema no longer maps the Postgres extension `pg_search` to the ParadeDB pack, which is no longer published; `pg_search` is read as a plain database extension (prisma/orm#31251)."
+    "fingerprint": "1b036cc3409b7ff1",
+    "reason": "Reading a Prisma 7 schema no longer maps the Postgres extension `pg_search` to the ParadeDB pack, which is no longer published; `pg_search` is read as a plain database extension (prisma/orm#31251). It uses AttributeSymbol.level, ColumnDefault, ContractFieldType, PslDiagnosticCode, PslSymbol, ResolvedAttributeArg.kind, ScopeResolution, StringLiteralQuote, SyntaxKind, TokenKind and WrittenValue, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. Its required capabilities, and the capabilities components declare, are now a sorted list of keys such as `db.returning`."
+  },
+  {
+    "path": "./target/runtime",
+    "export": "PostgresContractView",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "98c961a08a69e2e3",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It uses ColumnDefault and ContractFieldType, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./target/runtime",
+    "export": "default",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "8b9900d70a6581d5",
+    "reason": "It uses ColumnDefault, ContractFieldType, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./target/types",
+    "export": "PostgresColumnDefault",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "f9962bc8e99acf28",
+    "reason": "It uses ColumnDefault, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./target/types",
+    "export": "PostgresDatabaseSchemaNode",
+    "test": "constructor",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "950396b3305ab9d8",
+    "reason": "The PostgreSQL schema tree holds the server's version as the number `serverVersionNumber`, read from `server_version_num`, in place of the text `pgVersion` (prisma/orm#31218). It also uses PostgresExtensionLocation, which now carries a catch-all member."
+  },
+  {
+    "path": "./target/types",
+    "export": "PostgresDatabaseSchemaNode",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "950396b3305ab9d8",
+    "reason": "The PostgreSQL schema tree holds the server's version as the number `serverVersionNumber`, read from `server_version_num`, in place of the text `pgVersion` (prisma/orm#31218). It also uses PostgresExtensionLocation, which now carries a catch-all member."
+  },
+  {
+    "path": "./target/types",
+    "export": "PostgresDatabaseSchemaNode",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "950396b3305ab9d8",
+    "reason": "The PostgreSQL schema tree holds the server's version as the number `serverVersionNumber`, read from `server_version_num`, in place of the text `pgVersion` (prisma/orm#31218). It also uses PostgresExtensionLocation, which now carries a catch-all member."
+  },
+  {
+    "path": "./target/types",
+    "export": "PostgresDatabaseSchemaNodeInput",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "81c361455b891a92",
+    "reason": "The PostgreSQL schema tree holds the server's version as the number `serverVersionNumber`, read from `server_version_num`, in place of the text `pgVersion` (prisma/orm#31218). It also uses PostgresExtensionLocation, which now carries a catch-all member."
+  },
+  {
+    "path": "./target/types",
+    "export": "PostgresNamespaceSchemaNode",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "6e7f31174d0fabf1",
+    "reason": "It uses ColumnDefault, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./target/types",
+    "export": "PostgresNamespaceSchemaNode",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "6e7f31174d0fabf1",
+    "reason": "It uses ColumnDefault, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./target/types",
+    "export": "PostgresNamespaceSchemaNodeInput",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "4ab539af35cb1b00",
+    "reason": "It uses ColumnDefault, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./target/types",
+    "export": "PostgresSchemaNodeKind",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "a507266b10beb73c",
+    "reason": "The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./target/types",
+    "export": "PostgresTableSchemaNode",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "66bd818449868006",
+    "reason": "It uses ColumnDefault, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./target/types",
+    "export": "PostgresTableSchemaNode",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "66bd818449868006",
+    "reason": "It uses ColumnDefault, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./target/types",
+    "export": "PostgresTableSchemaNodeInput",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "0e60959327983fa4",
+    "reason": "It uses ColumnDefault, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./target/runtime",
+    "export": "PostgresContractSerializer",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "80b877908423fde5",
+    "reason": "Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332). Reading a contract also refuses a database capability that no supported PostgreSQL version provides."
+  },
+  {
+    "path": "./target/runtime",
+    "export": "PostgresContractSerializer",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "80b877908423fde5",
+    "reason": "Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332). Reading a contract also refuses a database capability that no supported PostgreSQL version provides."
+  },
+  {
+    "path": "./target/runtime",
+    "export": "PostgresContractView",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "98c961a08a69e2e3",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection."
+  },
+  {
+    "path": "./target/types",
+    "export": "PostgresContract",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "1584b5498adfa492",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection."
+  },
+  {
+    "path": "./target/types",
+    "export": "PostgresSchema",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "6fb10fd2b2d0ebd6",
+    "reason": "It uses ColumnDefault and ContractFieldType, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./target/types",
+    "export": "PostgresSchema",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "6fb10fd2b2d0ebd6",
+    "reason": "It uses ColumnDefault and ContractFieldType, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./target/types",
+    "export": "PostgresUnboundSchema",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "6fb10fd2b2d0ebd6",
+    "reason": "It uses ColumnDefault and ContractFieldType, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./target/types",
+    "export": "PostgresUnboundSchema",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "6fb10fd2b2d0ebd6",
+    "reason": "It uses ColumnDefault and ContractFieldType, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./target/types",
+    "export": "isPostgresSchema",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "30a95fba1d5bb853",
+    "reason": "It uses ColumnDefault and ContractFieldType, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./target/types",
+    "export": "postgresCreateNamespace",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "8dee3061c99f9f15",
+    "reason": "It uses ColumnDefault and ContractFieldType, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./adapter/sql-renderer",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "Nothing outside its own package imported this path, so it is no longer published, and neither are its names."
+  },
+  {
+    "path": "./adapter/types",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "Nothing outside its own package imported this path, so it is no longer published. `BinaryExpr`, `ColumnRef`, `Direction`, `ParamRef`, `SelectAst` are published at `@prisma/orm-family-sql/relational-core/ast`; `PostgresCodecRegistry` is published at `@prisma/orm-target-postgres/target/codecs`; `PostgresContract` is published at `@prisma/orm-target-postgres/target/types`; `StorageColumn`, `StorageTable` are published at `@prisma/orm-family-sql/contract/types`; its other names are no longer published."
+  },
+  {
+    "path": "./target/aggregates",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "Nothing outside its own package imported this path, so it is no longer published, and neither are its names."
+  },
+  {
+    "path": "./target/contract-free",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "Nothing outside its own package imported this path, so it is no longer published, and neither are its names."
+  },
+  {
+    "path": "./target/data-transform",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "Nothing outside its own package imported this path, so it is no longer published, and neither are its names."
+  },
+  {
+    "path": "./target/ddl",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "Nothing outside its own package imported this path, so it is no longer published. `RlsPolicyOperation` is published at `@prisma/orm-target-postgres/target/rls-canonicalize`; its other names are no longer published."
+  },
+  {
+    "path": "./target/default-normalizer",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "Nothing outside its own package imported this path, so it is no longer published, and neither are its names."
+  },
+  {
+    "path": "./target/diff-database-schema",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "Nothing outside its own package imported this path, so it is no longer published, and neither are its names."
+  },
+  {
+    "path": "./target/errors",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "Nothing outside its own package imported this path, so it is no longer published, and neither are its names."
+  },
+  {
+    "path": "./target/issue-planner",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "Nothing outside its own package imported this path, so it is no longer published, and neither are its names."
+  },
+  {
+    "path": "./target/marker-lock",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "Nothing outside its own package imported this path, so it is no longer published, and neither are its names."
+  },
+  {
+    "path": "./target/native-type-normalizer",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "Nothing outside its own package imported this path, so it is no longer published, and neither are its names."
+  },
+  {
+    "path": "./target/op-factory-call",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "Nothing outside its own package imported this path, so it is no longer published, and neither are its names."
+  },
+  {
+    "path": "./target/planner",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "Nothing outside its own package imported this path, so it is no longer published, and neither are its names."
+  },
+  {
+    "path": "./target/planner-ddl-builders",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "Nothing outside its own package imported this path, so it is no longer published, and neither are its names."
+  },
+  {
+    "path": "./target/planner-identity-values",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "Nothing outside its own package imported this path, so it is no longer published, and neither are its names."
+  },
+  {
+    "path": "./target/planner-produced-postgres-migration",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "Nothing outside its own package imported this path, so it is no longer published, and neither are its names."
+  },
+  {
+    "path": "./target/planner-schema-lookup",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "Nothing outside its own package imported this path, so it is no longer published, and neither are its names."
+  },
+  {
+    "path": "./target/planner-sql-checks",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "Nothing outside its own package imported this path, so it is no longer published, and neither are its names."
+  },
+  {
+    "path": "./target/render-ops",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "Nothing outside its own package imported this path, so it is no longer published, and neither are its names."
+  },
+  {
+    "path": "./target/render-typescript",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "Nothing outside its own package imported this path, so it is no longer published, and neither are its names."
+  },
+  {
+    "path": "./target/schema-ir-annotations",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "Nothing outside its own package imported this path, so it is no longer published, and neither are its names."
+  },
+  {
+    "path": "./adapter",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "Nothing outside its own package imported this path, so it is no longer published. `BinaryExpr`, `ColumnRef`, `Direction`, `ParamRef`, `SelectAst` are published at `@prisma/orm-family-sql/relational-core/ast`; `bitColumn`, `boolColumn`, `byteaColumn`, `charColumn`, `dateStringColumn`, `dateTemporalColumn`, `float4Column`, `float8Column`, `int2Column`, `int4Column`, `int8BigIntColumn`, `intervalPartsColumn`, `intervalStringColumn`, `jsonbColumn`, `numericStringColumn`, `plainJsonColumn`, `rawColumn`, `textColumn`, `timeStringColumn`, `timeTemporalColumn`, `timestampInstantColumn`, `timestampJsDateColumn`, `timestampStringColumn`, `timestampTemporalColumn`, `timestamptzJsDateColumn`, `timestamptzStringColumn`, `timestamptzTemporalColumn`, `timetzColumn`, `varbitColumn`, `varcharColumn` are published at `@prisma/orm-target-postgres/adapter/column-types`; `createPostgresAdapter`, `postgresAdapterCapabilities`, `postgresAdapterContractContributions`, `postgresRawCodecInferer` are published at `@prisma/orm-target-postgres/adapter/adapter`; `PostgresControlAdapter`, `createPostgresBuiltinCodecLookup`, `createPostgresCodecRegistryWithBuiltins` are published at `@prisma/orm-target-postgres/adapter/control`; `escapeLiteral`, `qualifyName`, `quoteIdentifier` are published at `@prisma/orm-target-postgres/target/sql-utils`; `PostgresCodecRegistry` is published at `@prisma/orm-target-postgres/target/codecs`; `PostgresContract` is published at `@prisma/orm-target-postgres/target/types`; `SqlRuntimeAdapter` is published at `@prisma/orm-target-postgres/adapter/runtime`; `StorageColumn`, `StorageTable` are published at `@prisma/orm-family-sql/contract/types`; its other names are no longer published."
+  },
+  {
+    "path": "./target",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "Nothing outside its own package imported this path, so it is no longer published. `AdaptedPostgresCodecDescriptor`, `AnyPostgresCodecDescriptor`, `PostgresCodecDescriptor`, `PostgresCodecDescriptorRegistry`, `PostgresCodecOptions`, `buildPostgresCodecDescriptorRegistry`, `definePostgresCodecs`, `isPostgresCodecDescriptor`, `postgresCodec` are published at `@prisma/orm-target-postgres/target/codec-descriptor`; `PgBitDescriptor`, `PgBoolDescriptor`, `PgCharDescriptor`, `PgEnumCodec`, `PgEnumDescriptor`, `PgEnumParams`, `PgFloat4Descriptor`, `PgFloat8Descriptor`, `PgFloatDescriptor`, `PgInetDescriptor`, `PgInt2Descriptor`, `PgInt4Descriptor`, `PgInt8Descriptor`, `PgInt8NumberDescriptor`, `PgIntDescriptor`, `PgIntervalDescriptor`, `PgIntervalStringCodec`, `PgIntervalStringDescriptor`, `PgJsonDescriptor`, `PgJsonbDescriptor`, `PgMoneyDescriptor`, `PgNumericDescriptor`, `PgOidDescriptor`, `PgTextDescriptor`, `PgTimestampDateCodec`, `PgTimestampDateDescriptor`, `PgTimestamptzDateCodec`, `PgTimestamptzDateDescriptor`, `PgTimetzDescriptor`, `PgUnboundedIntDescriptor`, `PgUuidDescriptor`, `PgVarbitDescriptor`, `PgVarcharDescriptor`, `PgXmlDescriptor`, `PostgresCodecRegistry`, `assemblePostgresCodecRegistry`, `assemblePostgresCodecRegistryWithBuiltins`, `isPgEnumParams`, `pgBitColumn`, `pgBoolColumn`, `pgCharColumn`, `pgEnumDescriptor`, `pgFloat4Column`, `pgFloat8Column`, `pgFloatColumn`, `pgInetColumn`, `pgInt2Column`, `pgInt4Column`, `pgInt8Column`, `pgInt8NumberColumn`, `pgIntColumn`, `pgIntervalColumn`, `pgIntervalStringColumn`, `pgIntervalStringDescriptor`, `pgJsonColumn`, `pgJsonbColumn`, `pgMoneyColumn`, `pgNumericColumn`, `pgOidColumn`, `pgTextColumn`, `pgTimestampDateColumn`, `pgTimestampDateDescriptor`, `pgTimestamptzDateColumn`, `pgTimestamptzDateDescriptor`, `pgTimetzColumn`, `pgUnboundedIntColumn`, `pgUuidColumn`, `pgVarbitColumn`, `pgVarcharColumn`, `pgXmlColumn`, `postgresCodecDescriptorRegistry`, `postgresCodecRegistry` are published at `@prisma/orm-target-postgres/target/codecs`; `Bit`, `Char`, `CodecTypes`, `JsonValue`, `Numeric`, `ParameterizedOutputTypesForTypeParams`, `PgInterval`, `TimeString`, `TimestampString`, `TimestamptzString`, `Timetz`, `VarBit`, `Varchar` are published at `@prisma/orm-target-postgres/target/codec-types`; `DataTransformClosure`, `DataTransformOptions`, `Migration`, `MigrationCLI`, `checkExpression`, `col`, `fn`, `foreignKey`, `lit`, `placeholder`, `primaryKey`, `rawSql`, `sql`, `unique` are published at `@prisma/orm-target-postgres/target/migration`; `ContentHashParts`, `POLICY_COMMAND_SQL`, `POLICY_OPERATION_PREDICATES`, `computeContentHash`, `policyRoleList` are published at `@prisma/orm-target-postgres/target/rls-canonicalize`; `CONTROL_PLANE_LC_MONETARY`, `DEFAULT_FULL_TEXT_SEARCH_LANGUAGE`, `escapeLiteral`, `inlineLiteral`, `qualifyName`, `quoteIdentifier`, `quoteQualifiedName`, `renderFullTextIndexDocument`, `validateEnumValueLength` are published at `@prisma/orm-target-postgres/target/sql-utils`; `createPostgresBuiltinCodecLookup`, `createPostgresCodecRegistryWithBuiltins` are published at `@prisma/orm-target-postgres/adapter/control`; `createPostgresBuiltinDataTypeLookup`, `isPgOid`, `moneyTextOfCents`, `pgBit`, `pgBitLengthParams`, `pgBool`, `pgBytea`, `pgChar`, `pgCharacterLengthParams`, `pgDate`, `pgDateStoredText`, `pgEnum`, `pgEnumParams`, `pgFloat4`, `pgFloat8`, `pgInet`, `pgInt2`, `pgInt4`, `pgInt8`, `pgInterval`, `pgJson`, `pgJsonb`, `pgJsonbEnumRefusal`, `pgMoney`, `pgMoneyStoredText`, `pgNumeric`, `pgNumericParams`, `pgOid`, `pgPrecisionParams`, `pgText`, `pgTextArray`, `pgTime`, `pgTimeStoredText`, `pgTimestamp`, `pgTimestampStoredText`, `pgTimestamptz`, `pgTimestamptzStoredText`, `pgTimetz`, `pgTimetzStoredText`, `pgTsquery`, `pgUuid`, `pgVarbit`, `pgVarchar`, `pgXml`, `postgresDataTypeEntries`, `postgresDataTypes`, `postgresTextDataTypes`, `qualifiedEnumName` are published at `@prisma/orm-target-postgres/target/data-types`; `decodePostgresListText`, `parsePostgresListText`, `postgresExplicitTypes`, `postgresNowGeneratorControlDescriptors`, `postgresScalarTypes` are published at `@prisma/orm-target-postgres/target/control`; `FULL_TEXT_INDEX_TYPE`, `FullTextColumnCodecs`, `FullTextFieldsInput`, `FullTextIndexCandidate`, `FullTextIndexDefinition`, `FullTextIndexProblem`, `describeFullTextIndexProblem`, `fullTextIndexProblems`, `postgresCodecTraitsOf`, `weightGroupsOf` are published at `@prisma/orm-target-postgres/target/full-text-index-authoring`; `FullTextDocument`, `FullTextDocumentColumn`, `FullTextDocumentGroups`, `PostgresFullTextMethods`, `PostgresTsqueryArgument`, `TextArgument`, `TsqueryExpression`, `TsqueryParser`, `TsqueryParserOptions`, `TsqueryTag`, `fullTextDocument`, `phrasetoTsquery`, `plaintoTsquery`, `toTsquery`, `tsquery`, `websearchToTsquery` are published at `@prisma/orm-target-postgres/target/full-text`; `FullTextHeadlineOptions`, `FullTextIndexReference`, `FullTextMatchesOptions`, `FullTextRankOptions`, `FullTextSearchLanguage`, `QueryOperationTypes`, `QueryOperationTypesForCodecs`, `TsqueryArgument` are published at `@prisma/orm-target-postgres/target/operation-types`; `PostgresColumnDefault`, `PostgresContract`, `PostgresDatabaseSchemaNode`, `PostgresDatabaseSchemaNodeInput`, `PostgresExtension`, `PostgresExtensionInput`, `PostgresExtensionSchemaNode`, `PostgresExtensionSchemaNodeInput`, `PostgresNamespaceSchemaNode`, `PostgresNamespaceSchemaNodeInput`, `PostgresNativeEnum`, `PostgresNativeEnumInput`, `PostgresNativeEnumSchemaNode`, `PostgresNativeEnumSchemaNodeInput`, `PostgresPolicySchemaNode`, `PostgresPolicySchemaNodeInput`, `PostgresRlsEnablement`, `PostgresRlsEnablementInput`, `PostgresRlsPolicy`, `PostgresRlsPolicyInput`, `PostgresRole`, `PostgresRoleInput`, `PostgresRoleSchemaNode`, `PostgresRoleSchemaNodeInput`, `PostgresSchema`, `PostgresSchemaNodeKind`, `PostgresTableSchemaNode`, `PostgresTableSchemaNodeInput`, `PostgresUnboundSchema`, `RenderedRlsPolicyLiteral`, `SerializedRlsPolicy`, `isPostgresSchema`, `policyInputFromSerialized`, `postgresCreateNamespace`, `postgresRenderCheckExpressions` are published at `@prisma/orm-target-postgres/target/types`; `PG_BIT_CODEC_ID`, `PG_BOOL_CODEC_ID`, `PG_BYTEA_CODEC_ID`, `PG_CHAR_CODEC_ID`, `PG_DATE_STRING_CODEC_ID`, `PG_DATE_TEMPORAL_CODEC_ID`, `PG_ENUM_CODEC_ID`, `PG_FLOAT4_CODEC_ID`, `PG_FLOAT8_CODEC_ID`, `PG_FLOAT_CODEC_ID`, `PG_INET_CODEC_ID`, `PG_INT2_CODEC_ID`, `PG_INT4_CODEC_ID`, `PG_INT8_CODEC_ID`, `PG_INT8_NUMBER_CODEC_ID`, `PG_INTERVAL_CODEC_ID`, `PG_INTERVAL_STRING_CODEC_ID`, `PG_INT_CODEC_ID`, `PG_JSONB_CODEC_ID`, `PG_JSON_CODEC_ID`, `PG_MONEY_CODEC_ID`, `PG_NUMERIC_CODEC_ID`, `PG_OID_CODEC_ID`, `PG_TEXT_ARRAY_CODEC_ID`, `PG_TEXT_CODEC_ID`, `PG_TIMESTAMPTZ_DATE_CODEC_ID`, `PG_TIMESTAMPTZ_STRING_CODEC_ID`, `PG_TIMESTAMPTZ_TEMPORAL_CODEC_ID`, `PG_TIMESTAMP_DATE_CODEC_ID`, `PG_TIMESTAMP_INSTANT_CODEC_ID`, `PG_TIMESTAMP_STRING_CODEC_ID`, `PG_TIMESTAMP_TEMPORAL_CODEC_ID`, `PG_TIMETZ_CODEC_ID`, `PG_TIME_STRING_CODEC_ID`, `PG_TIME_TEMPORAL_CODEC_ID`, `PG_TSQUERY_CODEC_ID`, `PG_UNBOUNDED_INT_CODEC_ID`, `PG_UUID_CODEC_ID`, `PG_VARBIT_CODEC_ID`, `PG_VARCHAR_CODEC_ID`, `PG_XML_CODEC_ID`, `SQL_CHAR_CODEC_ID`, `SQL_FLOAT_CODEC_ID`, `SQL_INT_CODEC_ID`, `SQL_RAW_CODEC_ID`, `SQL_TEXT_CODEC_ID`, `SQL_VARCHAR_CODEC_ID` are published at `@prisma/orm-target-postgres/target/codec-ids`; `POSTGRES_MIN_SERVER_VERSION`, `POSTGRES_NEWEST_VERSION`, `PostgresVersion` are published at `@prisma/orm-target-postgres/target/server-version-range`; `postgresCapabilitiesByVersion`, `postgresRetiredCapabilities`, `readPostgresServerVersionNumber` are published at `@prisma/orm-target-postgres/target/server-version`; `PostgresContractSerializer`, `PostgresContractView`, `PostgresIsolationLevel`, `PostgresListDecoder`, `PostgresRuntimeTargetInstance`, `postgresIsolationLevelSchema`, `postgresIsolationLevels`, `postgresNowGenerators`, `validatePostgresIsolationLevel` are published at `@prisma/orm-target-postgres/target/runtime`; `PostgresPlanTargetDetails` is published at `@prisma/orm-target-postgres/target/planner-target-details`; `prisma7PostgresBinding` is published at `@prisma/orm-target-postgres/target/prisma7-binding`; its other names are no longer published."
+  },
+  {
+    "path": "./target/planner-target-details",
+    "export": "PostgresPlanTargetDetails",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "17f4c9ecacd8ede6",
+    "reason": "It uses OperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./target/types",
+    "export": "PostgresExtensionSchemaNode",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "b0d98fba8a967375",
+    "reason": "It uses PostgresExtensionLocation, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./target/types",
+    "export": "PostgresExtensionSchemaNode",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "b0d98fba8a967375",
+    "reason": "It uses PostgresExtensionLocation, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./target/types",
+    "export": "PostgresExtensionSchemaNodeInput",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "56ea7701cb169870",
+    "reason": "It uses PostgresExtensionLocation, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./adapter/control",
+    "export": "createPostgresBuiltinCodecLookup",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "1bfe2d5f495282b2",
+    "reason": "A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
+  },
+  {
+    "path": "./adapter/control",
+    "export": "createPostgresCodecRegistryWithBuiltins",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "4b8daaf8f4747e4a",
+    "reason": "A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
+  },
+  {
+    "path": "./target/codec-descriptor",
+    "export": "AnyPostgresCodecDescriptor",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "06d41337e48b80ae",
+    "reason": "A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
+  },
+  {
+    "path": "./target/codec-descriptor",
+    "export": "PostgresCodecDescriptor",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "f20855cf3920d3e3",
+    "reason": "A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
+  },
+  {
+    "path": "./target/codec-descriptor",
+    "export": "PostgresCodecDescriptor",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "f20855cf3920d3e3",
+    "reason": "A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
+  },
+  {
+    "path": "./target/codec-descriptor",
+    "export": "PostgresCodecDescriptorRegistry",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "dfcc9fcf44164ff8",
+    "reason": "A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
+  },
+  {
+    "path": "./target/codec-descriptor",
+    "export": "PostgresCodecOptions",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "1e8defb892ec4d50",
+    "reason": "A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
+  },
+  {
+    "path": "./target/codec-descriptor",
+    "export": "buildPostgresCodecDescriptorRegistry",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "ae8309ec0642d2cb",
+    "reason": "A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
+  },
+  {
+    "path": "./target/codec-descriptor",
+    "export": "isPostgresCodecDescriptor",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "b1e67907d22ade44",
+    "reason": "A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
+  },
+  {
+    "path": "./target/codec-descriptor",
+    "export": "postgresCodec",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "b116b22a22946a75",
+    "reason": "A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "PgBitDescriptor",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "4043c4d567e81391",
+    "reason": "A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "PgBitDescriptor",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "4043c4d567e81391",
+    "reason": "A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "PgBoolDescriptor",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "f548e23e11930cfa",
+    "reason": "A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "PgBoolDescriptor",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "f548e23e11930cfa",
+    "reason": "A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "PgCharDescriptor",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "17d0e507b587b06e",
+    "reason": "A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "PgCharDescriptor",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "17d0e507b587b06e",
+    "reason": "A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "PgEnumCodec",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "d18d40f4263a25ca",
+    "reason": "A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "PgEnumCodec",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "d18d40f4263a25ca",
+    "reason": "A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "PgEnumDescriptor",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "2409d7e44946a1e6",
+    "reason": "A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "PgEnumDescriptor",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "2409d7e44946a1e6",
+    "reason": "A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "PgFloat4Descriptor",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "41ef5ed24991efbf",
+    "reason": "A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "PgFloat4Descriptor",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "41ef5ed24991efbf",
+    "reason": "A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "PgFloat8Descriptor",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "4bf777595e027829",
+    "reason": "A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "PgFloat8Descriptor",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "4bf777595e027829",
+    "reason": "A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "PgFloatDescriptor",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "081777de50d07beb",
+    "reason": "A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "PgFloatDescriptor",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "081777de50d07beb",
+    "reason": "A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "PgInetDescriptor",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "71526564878ac979",
+    "reason": "A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "PgInetDescriptor",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "71526564878ac979",
+    "reason": "A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "PgInt2Descriptor",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "35ab68a8660d5e0f",
+    "reason": "A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "PgInt2Descriptor",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "35ab68a8660d5e0f",
+    "reason": "A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "PgInt4Descriptor",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "48acfd6524a73e13",
+    "reason": "A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "PgInt4Descriptor",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "48acfd6524a73e13",
+    "reason": "A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "PgInt8Descriptor",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "479aadf46668b524",
+    "reason": "A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "PgInt8Descriptor",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "479aadf46668b524",
+    "reason": "A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "PgInt8NumberDescriptor",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "114b9a226c02bdf6",
+    "reason": "A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "PgInt8NumberDescriptor",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "114b9a226c02bdf6",
+    "reason": "A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "PgIntDescriptor",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "d995f921218e2eed",
+    "reason": "A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "PgIntDescriptor",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "d995f921218e2eed",
+    "reason": "A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "PgIntervalDescriptor",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "b766515895172b83",
+    "reason": "A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "PgIntervalDescriptor",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "b766515895172b83",
+    "reason": "A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "PgIntervalStringCodec",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "899afa09b69b5fc4",
+    "reason": "A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "PgIntervalStringCodec",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "899afa09b69b5fc4",
+    "reason": "A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "PgIntervalStringDescriptor",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "d48d70b5f3284c02",
+    "reason": "A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "PgIntervalStringDescriptor",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "d48d70b5f3284c02",
+    "reason": "A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "PgJsonDescriptor",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "5f2b5b40d48ae187",
+    "reason": "A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "PgJsonDescriptor",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "5f2b5b40d48ae187",
+    "reason": "A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "PgJsonbDescriptor",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "a72921cf3dbec560",
+    "reason": "A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "PgJsonbDescriptor",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "a72921cf3dbec560",
+    "reason": "A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "PgMoneyDescriptor",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "554ff2411ba48ab5",
+    "reason": "A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "PgMoneyDescriptor",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "554ff2411ba48ab5",
+    "reason": "A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "PgNumericDescriptor",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "ebb7ece9c02e6213",
+    "reason": "A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "PgNumericDescriptor",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "ebb7ece9c02e6213",
+    "reason": "A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "PgOidDescriptor",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "f6dc7f4700a8db1b",
+    "reason": "A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "PgOidDescriptor",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "f6dc7f4700a8db1b",
+    "reason": "A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "PgTextDescriptor",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "6555b3cca2f241e3",
+    "reason": "A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "PgTextDescriptor",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "6555b3cca2f241e3",
+    "reason": "A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "PgTimestampDateCodec",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e4e4a929d6149a68",
+    "reason": "A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "PgTimestampDateCodec",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e4e4a929d6149a68",
+    "reason": "A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "PgTimestampDateDescriptor",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "c8bd5f447b2b976d",
+    "reason": "A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "PgTimestampDateDescriptor",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "c8bd5f447b2b976d",
+    "reason": "A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "PgTimestamptzDateCodec",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "3b606336595d9134",
+    "reason": "A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "PgTimestamptzDateCodec",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "3b606336595d9134",
+    "reason": "A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "PgTimestamptzDateDescriptor",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "5c166ecc0de838d1",
+    "reason": "A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "PgTimestamptzDateDescriptor",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "5c166ecc0de838d1",
+    "reason": "A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "PgTimetzDescriptor",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "c6cb86548bf5fff0",
+    "reason": "A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "PgTimetzDescriptor",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "c6cb86548bf5fff0",
+    "reason": "A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "PgUnboundedIntDescriptor",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "3b9925bff8fa8417",
+    "reason": "A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "PgUnboundedIntDescriptor",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "3b9925bff8fa8417",
+    "reason": "A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "PgUuidDescriptor",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "fb49df361eba0022",
+    "reason": "A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "PgUuidDescriptor",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "fb49df361eba0022",
+    "reason": "A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "PgVarbitDescriptor",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "2d86368ee4c43d7e",
+    "reason": "A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "PgVarbitDescriptor",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "2d86368ee4c43d7e",
+    "reason": "A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "PgVarcharDescriptor",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "c3fb63197e6e759f",
+    "reason": "A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "PgVarcharDescriptor",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "c3fb63197e6e759f",
+    "reason": "A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "PgXmlDescriptor",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "1e175f4800c065a8",
+    "reason": "A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "PgXmlDescriptor",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "1e175f4800c065a8",
+    "reason": "A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "PostgresCodecRegistry",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e5c55f83ba13e54d",
+    "reason": "A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "assemblePostgresCodecRegistry",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "0e162fbaf4cb2e6d",
+    "reason": "A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "assemblePostgresCodecRegistryWithBuiltins",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "3fea524dc58776d0",
+    "reason": "A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "createPostgresBuiltinCodecLookup",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "1bfe2d5f495282b2",
+    "reason": "A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "createPostgresCodecRegistryWithBuiltins",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "4b8daaf8f4747e4a",
+    "reason": "A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "pgBitColumn",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "bd8e2399944c0c98",
+    "reason": "A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "pgBoolColumn",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "8ebee04b68387374",
+    "reason": "A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "pgCharColumn",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "a1b34d31901cb50f",
+    "reason": "A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "pgEnumDescriptor",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "7f0246183bf7ba3f",
+    "reason": "A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "pgFloat4Column",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3a4e46f504af0ef",
+    "reason": "A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "pgFloat8Column",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "4fb60e4c468e768f",
+    "reason": "A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "pgFloatColumn",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "f6a26fa05b9b1628",
+    "reason": "A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "pgInetColumn",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "8c8cb05563d20afd",
+    "reason": "A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "pgInt2Column",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "44165000a347cdab",
+    "reason": "A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "pgInt4Column",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "ef11fef7f7eb0331",
+    "reason": "A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "pgInt8Column",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "39475cbefd059f3f",
+    "reason": "A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "pgInt8NumberColumn",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "90d712913be7a8e3",
+    "reason": "A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "pgIntColumn",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "067861323cb147a4",
+    "reason": "A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "pgIntervalColumn",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "02f592fa8ffd439c",
+    "reason": "A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "pgIntervalStringColumn",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "af682ff4e0ef16d0",
+    "reason": "A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "pgIntervalStringDescriptor",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "7f159495320141c0",
+    "reason": "A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "pgJsonColumn",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "13b8cd72a04ee3c3",
+    "reason": "A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "pgJsonbColumn",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "c865edbf222897b8",
+    "reason": "A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "pgMoneyColumn",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "3043876b27462458",
+    "reason": "A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "pgNumericColumn",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "3856b018bb7cf677",
+    "reason": "A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "pgOidColumn",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "1aaa1eadd63088bd",
+    "reason": "A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "pgTextColumn",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "a25bff568d6be479",
+    "reason": "A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "pgTimestampDateColumn",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "39c44f70d65dd106",
+    "reason": "A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "pgTimestampDateDescriptor",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "a0578c98043a2916",
+    "reason": "A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "pgTimestamptzDateColumn",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "ba5de6401dc935df",
+    "reason": "A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "pgTimestamptzDateDescriptor",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "9094e9845824ca81",
+    "reason": "A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "pgTimetzColumn",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "ae9a36b8b772ebc3",
+    "reason": "A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "pgUnboundedIntColumn",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "fec309dffe2077c2",
+    "reason": "A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "pgUuidColumn",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "22a93e8e7fb1fe57",
+    "reason": "A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "pgVarbitColumn",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "934d8b6d0e026205",
+    "reason": "A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "pgVarcharColumn",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "c04638ceb5e17f58",
+    "reason": "A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "pgXmlColumn",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "8311c10d93c9278f",
+    "reason": "A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "postgresCodecDescriptorRegistry",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "6e1269f506e2f090",
+    "reason": "A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "postgresCodecRegistry",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "75eab6ce3eb83d1c",
+    "reason": "A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
+  },
+  {
+    "path": "./target/data-types",
+    "export": "createPostgresBuiltinDataTypeLookup",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "2402aca582d26a38",
+    "reason": "A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
+  },
+  {
+    "path": "./target/data-types",
+    "export": "pgBit",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "55d7a6211e8076b9",
+    "reason": "A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
+  },
+  {
+    "path": "./target/data-types",
+    "export": "pgBool",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "583cbd68fc0b4c31",
+    "reason": "A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
+  },
+  {
+    "path": "./target/data-types",
+    "export": "pgBytea",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "dd39fd2fad9b90f8",
+    "reason": "A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
+  },
+  {
+    "path": "./target/data-types",
+    "export": "pgChar",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "8617bee90ebe7ac3",
+    "reason": "A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
+  },
+  {
+    "path": "./target/data-types",
+    "export": "pgDate",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "85771e9812f098a3",
+    "reason": "A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
+  },
+  {
+    "path": "./target/data-types",
+    "export": "pgEnum",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "427f991589db56fb",
+    "reason": "A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
+  },
+  {
+    "path": "./target/data-types",
+    "export": "pgFloat4",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "4423870e847c3cf8",
+    "reason": "A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
+  },
+  {
+    "path": "./target/data-types",
+    "export": "pgFloat8",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "4c2e6a712f72fd12",
+    "reason": "A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
+  },
+  {
+    "path": "./target/data-types",
+    "export": "pgInet",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "0d947b9d962d885e",
+    "reason": "A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
+  },
+  {
+    "path": "./target/data-types",
+    "export": "pgInt2",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "886c5ae6decd17cd",
+    "reason": "A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
+  },
+  {
+    "path": "./target/data-types",
+    "export": "pgInt4",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "d44c1239874467f8",
+    "reason": "A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
+  },
+  {
+    "path": "./target/data-types",
+    "export": "pgInt8",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "436e8572a98bfbbe",
+    "reason": "A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
+  },
+  {
+    "path": "./target/data-types",
+    "export": "pgInterval",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "efbb866bdb228e08",
+    "reason": "A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
+  },
+  {
+    "path": "./target/data-types",
+    "export": "pgJson",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "27dffd4030ab1c11",
+    "reason": "A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
+  },
+  {
+    "path": "./target/data-types",
+    "export": "pgJsonb",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "eedb4b0a0e01c275",
+    "reason": "A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
+  },
+  {
+    "path": "./target/data-types",
+    "export": "pgMoney",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "6adfe878b110dddc",
+    "reason": "A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
+  },
+  {
+    "path": "./target/data-types",
+    "export": "pgNumeric",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "3f374618699514a8",
+    "reason": "A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
+  },
+  {
+    "path": "./target/data-types",
+    "export": "pgOid",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "ecaaa9c50b806574",
+    "reason": "A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
+  },
+  {
+    "path": "./target/data-types",
+    "export": "pgText",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "fba9c4a5da96e726",
+    "reason": "A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
+  },
+  {
+    "path": "./target/data-types",
+    "export": "pgTextArray",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "ed037ce6e6fc2470",
+    "reason": "A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
+  },
+  {
+    "path": "./target/data-types",
+    "export": "pgTime",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "8081a25a501a7f17",
+    "reason": "A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
+  },
+  {
+    "path": "./target/data-types",
+    "export": "pgTimestamp",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "6b3027d7786b93ff",
+    "reason": "A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
+  },
+  {
+    "path": "./target/data-types",
+    "export": "pgTimestamptz",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "ef15ebacaa40aee1",
+    "reason": "A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
+  },
+  {
+    "path": "./target/data-types",
+    "export": "pgTimetz",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "40bb6dfa6273148a",
+    "reason": "A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
+  },
+  {
+    "path": "./target/data-types",
+    "export": "pgTsquery",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "135dd8f86cec90fe",
+    "reason": "A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
+  },
+  {
+    "path": "./target/data-types",
+    "export": "pgUuid",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "d2a3c7d46a5d473c",
+    "reason": "A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
+  },
+  {
+    "path": "./target/data-types",
+    "export": "pgVarbit",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "2053138aacd68cc3",
+    "reason": "A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
+  },
+  {
+    "path": "./target/data-types",
+    "export": "pgVarchar",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "37d0904ff59d3db9",
+    "reason": "A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
+  },
+  {
+    "path": "./target/data-types",
+    "export": "pgXml",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "b0545e18ba80486a",
+    "reason": "A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
+  },
+  {
+    "path": "./target/data-types",
+    "export": "postgresDataTypes",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "2d2a3e5089fe0545",
+    "reason": "A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
   }
 ]

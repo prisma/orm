@@ -1,11 +1,12 @@
-import type { ContractMarkerRecord } from '@internal/contract/types';
+import type { ContractSignatureRecord } from '@internal/contract/types';
 import type { MongoControlFamilyInstance } from '@internal/family-mongo/control';
 import type {
-  MarkerOperations,
+  ContractSignatureOperations,
   MongoRunnerDependencies,
 } from '@internal/family-mongo/control-adapter';
 import {
-  compareMarkerDatabasePolicies,
+  compareDatabasePolicies,
+  DATABASE_POLICIES_META_KEY,
   type DatabasePolicies,
   DEFAULT_DATABASE_POLICIES,
   type MigrationOperationPolicy,
@@ -64,8 +65,8 @@ class StubInspectionExecutor
   }
 }
 
-/** A marker store that writes what the runner asks for, the way the Mongo control adapter does. */
-function markerAt(storageHash: string, meta: Record<string, unknown>): ContractMarkerRecord {
+/** A signature store that writes what the runner asks for, the way the Mongo control adapter does. */
+function signatureAt(storageHash: string, meta: Record<string, unknown>): ContractSignatureRecord {
   return {
     storageHash,
     profileHash: DEST,
@@ -78,16 +79,20 @@ function markerAt(storageHash: string, meta: Record<string, unknown>): ContractM
   };
 }
 
-class MarkerStore {
+class ContractSignatureStore {
   readonly ledger: string[] = [];
 
-  constructor(public marker: ContractMarkerRecord | null = null) {}
+  constructor(public signature: ContractSignatureRecord | null = null) {}
 
-  readonly ops: MarkerOperations = {
-    markerLocation: '_prisma_migrations',
-    readMarker: async () => this.marker,
-    initMarker: async (_space, destination) => {
-      this.marker = {
+  readonly ops: ContractSignatureOperations = {
+    signatureLocation: '_prisma_migrations',
+    databaseConfigLocation: "the application space's contract signature in _prisma_migrations",
+    readSignature: async () => this.signature,
+    readDatabaseConfig: async () => ({
+      policies: this.signature?.meta[DATABASE_POLICIES_META_KEY],
+    }),
+    initSignature: async (_space, destination) => {
+      this.signature = {
         storageHash: destination.storageHash,
         profileHash: destination.profileHash,
         contractJson: null,
@@ -98,21 +103,24 @@ class MarkerStore {
         invariants: [...(destination.invariants ?? [])],
       };
     },
-    updateMarker: async (_space, expectedFrom, destination, checkedPolicies) => {
-      if (this.marker?.storageHash !== expectedFrom) return false;
+    updateSignature: async (_space, expectedFrom, destination, checkedPolicies) => {
+      if (this.signature?.storageHash !== expectedFrom) return false;
       if (
         checkedPolicies !== undefined &&
-        compareMarkerDatabasePolicies(this.marker, checkedPolicies).kind !== 'held'
+        compareDatabasePolicies(
+          { policies: this.signature.meta[DATABASE_POLICIES_META_KEY] },
+          checkedPolicies,
+        ).kind !== 'held'
       ) {
         return false;
       }
-      this.marker = {
-        ...this.marker,
+      this.signature = {
+        ...this.signature,
         storageHash: destination.storageHash,
         profileHash: destination.profileHash,
         meta: destination.databasePolicies
-          ? { ...this.marker.meta, policies: destination.databasePolicies }
-          : this.marker.meta,
+          ? { ...this.signature.meta, policies: destination.databasePolicies }
+          : this.signature.meta,
       };
       return true;
     },
@@ -123,7 +131,7 @@ class MarkerStore {
 }
 
 function makeDependencies(
-  store: MarkerStore,
+  store: ContractSignatureStore,
   inspection = new StubInspectionExecutor(),
   executeDdl: MongoRunnerDependencies['executeDdl'] = async () => {},
 ): MongoRunnerDependencies {
@@ -132,12 +140,12 @@ function makeDependencies(
     adapter: {} as MongoAdapter,
     driver: {} as MongoDriver,
     executeDdl,
-    markerOps: store.ops,
+    signatureOps: store.ops,
     introspectSchema: async () => new MongoSchemaIR([], { fromDatabase: false }),
   };
 }
 
-function makeRunner(store: MarkerStore, inspection = new StubInspectionExecutor()) {
+function makeRunner(store: ContractSignatureStore, inspection = new StubInspectionExecutor()) {
   return new MongoMigrationRunner(makeDependencies(store, inspection));
 }
 
@@ -155,7 +163,8 @@ function runSpaces(
 ) {
   const family = {
     createRunnerDependencies: () => dependencies,
-    markerLocation: '_prisma_migrations',
+    signatureLocation: '_prisma_migrations',
+    databaseConfigLocation: "the application space's contract signature in _prisma_migrations",
   } as unknown as MongoControlFamilyInstance;
   return mongoTargetDescriptor.migrations.createRunner(family).execute({
     driver: {} as never,
@@ -219,8 +228,8 @@ function run(
 }
 
 describe('MongoMigrationRunner database policies', () => {
-  it('records the policies with the marker of a first run', async () => {
-    const store = new MarkerStore();
+  it('records the policies with the signature of a first run', async () => {
+    const store = new ContractSignatureStore();
 
     const result = await run(
       makeRunner(store),
@@ -230,37 +239,37 @@ describe('MongoMigrationRunner database policies', () => {
     );
 
     result.assertOk();
-    expect(store.marker?.meta).toEqual({ policies: MIGRATE_ONLY });
+    expect(store.signature?.meta).toEqual({ policies: MIGRATE_ONLY });
   });
 
   it('leaves the policies when a later run does not set them', async () => {
-    const store = new MarkerStore(markerAt('mid', { policies: MIGRATE_ONLY }));
+    const store = new ContractSignatureStore(signatureAt('mid', { policies: MIGRATE_ONLY }));
 
     const result = await run(makeRunner(store), makePlan([createCollection('items')], 'mid'), [
       edge('mid', DEST, '002_items'),
     ]);
 
     result.assertOk();
-    expect({ storageHash: store.marker?.storageHash, meta: store.marker?.meta }).toEqual({
+    expect({ storageHash: store.signature?.storageHash, meta: store.signature?.meta }).toEqual({
       storageHash: DEST,
       meta: { policies: MIGRATE_ONLY },
     });
   });
 
-  it('writes the marker and no ledger entry for a run with no migrations', async () => {
-    const store = new MarkerStore(markerAt(DEST, {}));
+  it('writes the signature and no ledger entry for a run with no migrations', async () => {
+    const store = new ContractSignatureStore(signatureAt(DEST, {}));
 
     const result = await run(makeRunner(store), makePlan([], DEST), [], MIGRATE_ONLY);
 
     result.assertOk();
-    expect({ meta: store.marker?.meta, ledger: store.ledger }).toEqual({
+    expect({ meta: store.signature?.meta, ledger: store.ledger }).toEqual({
       meta: { policies: MIGRATE_ONLY },
       ledger: [],
     });
   });
 
   it('leaves the policies unchanged when the second of two migrations fails', async () => {
-    const store = new MarkerStore(markerAt('start', { policies: MIGRATE_ONLY }));
+    const store = new ContractSignatureStore(signatureAt('start', { policies: MIGRATE_ONLY }));
     const inspection = new StubInspectionExecutor();
     inspection.collections = [{ name: 'orders' }];
 
@@ -272,14 +281,14 @@ describe('MongoMigrationRunner database policies', () => {
     );
 
     expect(result.assertNotOk().code).toBe('MIGRATION.PRECHECK_FAILED');
-    expect({ storageHash: store.marker?.storageHash, meta: store.marker?.meta }).toEqual({
+    expect({ storageHash: store.signature?.storageHash, meta: store.signature?.meta }).toEqual({
       storageHash: 'start',
       meta: { policies: MIGRATE_ONLY },
     });
   });
 
   it('records the policies and writes no ledger entry for a db update that changes nothing', async () => {
-    const store = new MarkerStore(markerAt(DEST, {}));
+    const store = new ContractSignatureStore(signatureAt(DEST, {}));
 
     const result = await run(
       makeRunner(store),
@@ -289,14 +298,14 @@ describe('MongoMigrationRunner database policies', () => {
     );
 
     result.assertOk();
-    expect({ meta: store.marker?.meta, ledger: store.ledger }).toEqual({
+    expect({ meta: store.signature?.meta, ledger: store.ledger }).toEqual({
       meta: { policies: MIGRATE_ONLY },
       ledger: [],
     });
   });
 
   it('fails as a concurrent change, before the first space runs an operation, when the policies moved after the caller checked them', async () => {
-    const store = new MarkerStore(markerAt('start', { policies: MIGRATE_ONLY }));
+    const store = new ContractSignatureStore(signatureAt('start', { policies: MIGRATE_ONLY }));
     const commands: unknown[] = [];
 
     const result = await runSpaces(
@@ -320,7 +329,7 @@ describe('MongoMigrationRunner database policies', () => {
     );
 
     expect(result.assertNotOk()).toMatchObject({
-      code: 'MIGRATION.MARKER_CAS_FAILURE',
+      code: 'MIGRATION.CONCURRENT_CHANGE',
       meta: {
         reason: 'databasePolicies',
         databaseUnchanged: true,
@@ -328,19 +337,19 @@ describe('MongoMigrationRunner database policies', () => {
         foundDatabasePolicies: MIGRATE_ONLY,
       },
     });
-    expect({ commands, storageHash: store.marker?.storageHash }).toEqual({
+    expect({ commands, storageHash: store.signature?.storageHash }).toEqual({
       commands: [],
       storageHash: 'start',
     });
   });
 
-  it('leaves the application marker when its policies move after the check, swapping only while it stores the checked ones', async () => {
-    const store = new MarkerStore(markerAt('start', {}));
+  it('leaves the application signature when its policies move after the check, swapping only while it stores the checked ones', async () => {
+    const store = new ContractSignatureStore(signatureAt('start', {}));
 
     const result = await runSpaces(
       makeDependencies(store, undefined, async () => {
-        if (store.marker !== null) {
-          store.marker = { ...store.marker, meta: { policies: MIGRATE_ONLY } };
+        if (store.signature !== null) {
+          store.signature = { ...store.signature, meta: { policies: MIGRATE_ONLY } };
         }
       }),
       [
@@ -355,23 +364,23 @@ describe('MongoMigrationRunner database policies', () => {
     );
 
     expect(result.assertNotOk()).toMatchObject({
-      code: 'MIGRATION.MARKER_CAS_FAILURE',
+      code: 'MIGRATION.CONCURRENT_CHANGE',
       meta: { reason: 'databasePolicies', foundDatabasePolicies: MIGRATE_ONLY },
     });
-    expect({ storageHash: store.marker?.storageHash, meta: store.marker?.meta }).toEqual({
+    expect({ storageHash: store.signature?.storageHash, meta: store.signature?.meta }).toEqual({
       storageHash: 'start',
       meta: { policies: MIGRATE_ONLY },
     });
   });
 
-  it('reports policies that become unreadable after the check as a corrupt marker, not a moved storage hash', async () => {
-    const store = new MarkerStore(markerAt('start', {}));
+  it('reports policies that become unreadable after the check as corrupt policies, not a moved storage hash', async () => {
+    const store = new ContractSignatureStore(signatureAt('start', {}));
 
     await expect(
       runSpaces(
         makeDependencies(store, undefined, async () => {
-          if (store.marker !== null)
-            store.marker = { ...store.marker, meta: { policies: 'strict' } };
+          if (store.signature !== null)
+            store.signature = { ...store.signature, meta: { policies: 'strict' } };
         }),
         [
           {
@@ -382,17 +391,17 @@ describe('MongoMigrationRunner database policies', () => {
         ],
         DEFAULT_DATABASE_POLICIES,
       ),
-    ).rejects.toMatchObject({ code: 'CONTRACT.MARKER_ROW_CORRUPT' });
-    expect(store.marker?.storageHash).toBe('start');
+    ).rejects.toMatchObject({ code: 'CONTRACT.DATABASE_POLICIES_CORRUPT' });
+    expect(store.signature?.storageHash).toBe('start');
   });
 
-  it('writes the marker when another process stored the same policies in another form', async () => {
-    const store = new MarkerStore(markerAt('start', {}));
+  it('writes the signature when another process stored the same policies in another form', async () => {
+    const store = new ContractSignatureStore(signatureAt('start', {}));
 
     const result = await runSpaces(
       makeDependencies(store, undefined, async () => {
-        if (store.marker !== null) {
-          store.marker = { ...store.marker, meta: { policies: DEFAULT_DATABASE_POLICIES } };
+        if (store.signature !== null) {
+          store.signature = { ...store.signature, meta: { policies: DEFAULT_DATABASE_POLICIES } };
         }
       }),
       [
@@ -407,18 +416,18 @@ describe('MongoMigrationRunner database policies', () => {
     );
 
     result.assertOk();
-    expect({ storageHash: store.marker?.storageHash, meta: store.marker?.meta }).toEqual({
+    expect({ storageHash: store.signature?.storageHash, meta: store.signature?.meta }).toEqual({
       storageHash: DEST,
       meta: { policies: RECONCILE_ONLY },
     });
   });
 
-  it('says the marker was changed and changed back when the swap fails while the marker holds the hash and the policies', async () => {
-    const store = new MarkerStore(markerAt('start', {}));
+  it('says the signature was changed and changed back when the swap fails while the signature holds the hash and the policies', async () => {
+    const store = new ContractSignatureStore(signatureAt('start', {}));
     const dependencies = makeDependencies(store);
 
     const result = await runSpaces(
-      { ...dependencies, markerOps: { ...store.ops, updateMarker: async () => false } },
+      { ...dependencies, signatureOps: { ...store.ops, updateSignature: async () => false } },
       [
         {
           space: 'app',
@@ -430,16 +439,16 @@ describe('MongoMigrationRunner database policies', () => {
     );
 
     expect(result.assertNotOk()).toMatchObject({
-      code: 'MIGRATION.MARKER_CAS_FAILURE',
+      code: 'MIGRATION.CONCURRENT_CHANGE',
       why: expect.stringContaining(
-        'Another process changed the marker and changed it back while this run was writing it. Run the command again.',
+        'Another process changed the contract signature and changed it back while this run was writing it. Run the command again.',
       ),
-      meta: { reason: 'markerChanged', space: 'app', expectedStorageHash: 'start' },
+      meta: { reason: 'signatureChanged', space: 'app', expectedStorageHash: 'start' },
     });
   });
 
-  it('reports policies it cannot read as a corrupt marker, keeping the marker', async () => {
-    const store = new MarkerStore(markerAt('start', { policies: 'strict' }));
+  it('reports policies it cannot read as corrupt policies, naming where they are recorded', async () => {
+    const store = new ContractSignatureStore(signatureAt('start', { policies: 'strict' }));
 
     await expect(
       runSpaces(
@@ -448,21 +457,21 @@ describe('MongoMigrationRunner database policies', () => {
         DEFAULT_DATABASE_POLICIES,
       ),
     ).rejects.toMatchObject({
-      code: 'CONTRACT.MARKER_ROW_CORRUPT',
-      nextActions: [
-        {
-          kind: 'user-choice',
-          label:
-            'Ask whoever owns this database to correct meta.policies in the marker; do not delete the marker.',
-        },
-      ],
+      code: 'CONTRACT.DATABASE_POLICIES_CORRUPT',
+      meta: {
+        databaseConfigLocation: "the application space's contract signature in _prisma_migrations",
+      },
     });
   });
 
-  it("guards the application space's marker with the policies in force, and leaves an extension space's marker unguarded", async () => {
-    const appStore = new MarkerStore(markerAt('start', { policies: MIGRATE_ONLY }));
-    const extensionStore = new MarkerStore(markerAt('start', {}));
-    const runWith = (store: MarkerStore, policiesInForce: DatabasePolicies, spaceId?: string) =>
+  it("guards the application space's signature with the policies in force, and leaves an extension space's signature unguarded", async () => {
+    const appStore = new ContractSignatureStore(signatureAt('start', { policies: MIGRATE_ONLY }));
+    const extensionStore = new ContractSignatureStore(signatureAt('start', {}));
+    const runWith = (
+      store: ContractSignatureStore,
+      policiesInForce: DatabasePolicies,
+      spaceId?: string,
+    ) =>
       makeRunner(store).execute({
         plan: {
           ...makePlan([createCollection('items')], 'start'),
@@ -482,9 +491,9 @@ describe('MongoMigrationRunner database policies', () => {
 
     expect({
       app: app.ok ? 'applied' : app.failure.meta?.['reason'],
-      appHash: appStore.marker?.storageHash,
+      appHash: appStore.signature?.storageHash,
       extension: extension.ok ? 'applied' : extension.failure,
-      extensionHash: extensionStore.marker?.storageHash,
+      extensionHash: extensionStore.signature?.storageHash,
     }).toEqual({
       app: 'databasePolicies',
       appHash: 'start',
@@ -494,7 +503,7 @@ describe('MongoMigrationRunner database policies', () => {
   });
 
   it("gives an extension space's refusal the ways the database's policies permit, as the application space's", async () => {
-    const store = new MarkerStore(markerAt('start', { policies: MIGRATE_ONLY }));
+    const store = new ContractSignatureStore(signatureAt('start', { policies: MIGRATE_ONLY }));
     const inspection = new StubInspectionExecutor();
     inspection.collections = [{ name: 'audit_log' }];
 

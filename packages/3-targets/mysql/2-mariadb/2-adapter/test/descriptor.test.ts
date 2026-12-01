@@ -25,15 +25,10 @@ describe('the MariaDB control adapter descriptor', () => {
     }).toEqual({
       targetId: 'mariadb',
       id: 'mariadb',
-      capabilities: {
-        sql: {
-          ...mysqlAdapterCapabilities.sql,
-          returning: false,
-          jsonAgg: true,
-          outerReferencesInDerivedTables: false,
-          jsonAggWithoutTruncation: false,
-        },
-      },
+      capabilities: mysqlAdapterCapabilities.filter(
+        (key) =>
+          key !== 'db.outerReferencesInDerivedTables' && key !== 'db.jsonAggWithoutTruncation',
+      ),
       codecTypesImport: {
         package: '@internal/adapter-mariadb/codec-types',
         named: 'CodecTypes',

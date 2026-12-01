@@ -6,7 +6,7 @@
  * SQL Prisma 7.10.0 generated, with exit 0 and zero findings. Prisma 7 creates no check on a list column, so a `String[]` column reads as a list whose elements may be null, and verifies with no migration. The contract keeps the columns of `@ignore` fields and the tables of `@@ignore` models, so `db verify --strict` reports no findings either. A schema with a `view` fails `contract emit` with one diagnostic and writes nothing.
  */
 import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { computeProfileHash } from '@prisma/orm-postgres/contract/hashing';
+import { computeProfileHash } from '@prisma/orm-framework/contract/hashing';
 import { withClient } from '@repo/test-utils';
 import { join } from 'pathe';
 import stripAnsi from 'strip-ansi';
@@ -228,13 +228,15 @@ withTempDir(({ createTempDir }) => {
         const contract = JSON.parse(readFileSync(join(ctx.testDir, 'contract.json'), 'utf-8')) as {
           readonly target: string;
           readonly targetFamily: string;
-          readonly capabilities: Record<string, Record<string, boolean>>;
+          readonly requiredCapabilities: readonly string[];
           readonly profileHash: string;
         };
-        expect(Object.keys(contract.capabilities).sort()).toEqual(['postgres', 'sql']);
+        expect([
+          ...new Set(contract.requiredCapabilities.map((key) => key.slice(0, key.indexOf('.')))),
+        ]).toEqual(['conn', 'db']);
         expect(contract.profileHash).toBe(
           computeProfileHash({
-            capabilities: contract.capabilities,
+            requiredCapabilities: contract.requiredCapabilities,
           }),
         );
       },

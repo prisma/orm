@@ -1,5 +1,5 @@
 import type { JsonValue } from '@internal/contract/types';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import type { StandardSchemaV1 } from '@standard-schema/spec';
 import { describe, expect, it } from 'vitest';
 import type { CreateControlStackInput } from '../src/control/control-stack';
@@ -1214,7 +1214,7 @@ describe('extractCodecLookup', () => {
       ...stubDescriptor('broken@1'),
       isParameterized: true,
       factory: () => {
-        throw new InternalError('a codec broke an invariant');
+        throw new InvariantError('a codec broke an invariant');
       },
     };
     const lookupOf = (descriptor: AnyCodecDescriptor) =>
@@ -1222,7 +1222,7 @@ describe('extractCodecLookup', () => {
         { id: 'desc', types: { codecTypes: { codecDescriptors: [descriptor] } } },
       ]);
     expect(lookupOf(needsParams).get('needs@1')).toBeUndefined();
-    expect(() => lookupOf(broken)).toThrow(InternalError);
+    expect(() => lookupOf(broken)).toThrow(InvariantError);
   });
 
   it('renderValueLiteralFor returns undefined when the codec has no renderValueLiteral', () => {
@@ -1318,6 +1318,33 @@ describe('assembleControlMutationDefaults', () => {
 });
 
 describe('createControlStack', () => {
+  it('offers the source the capabilities of the target and the adapter, and none an extension declares', () => {
+    const state = createControlStack(
+      stubInput({
+        family: createDescriptor({ kind: 'family', id: 'sql' }),
+        target: createDescriptor({
+          kind: 'target',
+          id: 'target',
+          capabilities: ['db.a'],
+        }),
+        adapter: createDescriptor({
+          kind: 'adapter',
+          id: 'adapter',
+          capabilities: ['db.b'],
+        }),
+        extensions: [
+          createDescriptor({
+            kind: 'extension',
+            id: 'extension',
+            capabilities: ['db.c'],
+          }),
+        ],
+      }),
+    );
+
+    expect(state.capabilities).toEqual(['db.a', 'db.b']);
+  });
+
   it('assembles all component state from family + target + adapter + extensions', () => {
     const state = createControlStack(
       stubInput({

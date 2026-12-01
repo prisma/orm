@@ -38,8 +38,9 @@ import {
   variantFilter,
 } from '@internal/mongo-contract';
 import type { MongoSchemaIR } from '@internal/mongo-schema-ir';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { notOk, ok, type Result } from '@internal/utils/result';
+import type { FutureCase } from '@internal/utils/types';
 import { unrewritableFieldNameReason } from './migration-factories';
 import { collectionPlanOf, collectionPlanSchemasOf, renameInSchema } from './mongo-collection-plan';
 import {
@@ -146,7 +147,7 @@ function storedFieldNameAt(
 function resolvedStoredNameAt(contract: ContractWithDomain, coordinate: FieldCoordinate): string {
   const storedName = storedFieldNameAt(contract, coordinate);
   if (storedName === undefined) {
-    throw new InternalError(
+    throw new InvariantError(
       `Field "${coordinate.model}.${coordinate.field}" a statement names has no stored name`,
     );
   }
@@ -354,6 +355,16 @@ export function planStatements(input: {
   }
 
   for (const statement of input.statements) {
+    if (
+      statement.entity !== 'namespace' &&
+      statement.entity !== 'model' &&
+      statement.entity !== 'field' &&
+      statement.entity !== 'enumValue' &&
+      statement.entity !== 'valueObjectField'
+    ) {
+      const later: FutureCase = statement.entity;
+      throw new InvariantError(`A rename statement has the entity "${later}".`);
+    }
     const label = `Cannot ${describeMigrationStatement(statement, planning.fromContract, input.contract)}`;
     const outcome: StatementOutcome =
       statement.entity === 'namespace'

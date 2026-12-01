@@ -10,24 +10,24 @@ A developer runs `migrate`. The runner executes the DDL commands (create indexes
 
 ## Decision
 
-We store migration state in a `_prisma_migrations` collection using two document types: a **marker** (which contract the database currently satisfies) and **ledger entries** (an audit trail of applied migrations). Concurrency is handled via compare-and-swap (CAS) on the marker document, using MongoDB's document-level atomicity.
+We store migration state in a `_prisma_migrations` collection using two document types: a **contract signature** (which contract the database currently satisfies) and **ledger entries** (an audit trail of applied migrations). Concurrency is handled via compare-and-swap (CAS) on the signature document, using MongoDB's document-level atomicity.
 
 ```
 _prisma_migrations
-├── { _id: "marker", storageHash: "v2", profileHash: "p2", updatedAt: ... }
+├── { _id: "app", space: "app", storageHash: "v2", profileHash: "p2", updatedAt: ... }
 ├── { type: "ledger", edgeId: "->v1", from: "", to: "v1", appliedAt: ... }
 ├── { type: "ledger", edgeId: "v1->v2", from: "v1", to: "v2", appliedAt: ... }
 └── ...
 ```
 
-### The marker
+### The contract signature
 
-A singleton document (`_id: "marker"`) that records the storage hash and profile hash of the contract the database currently satisfies. This is the Mongo implementation of the marker described in [ADR 021 (Contract Marker Storage)](ADR%20021%20-%20Contract%20Marker%20Storage.md), mapping directly to the framework's `ContractMarkerRecord` interface.
+One document per contract space, keyed by the space's id (`_id: "app"` for the application), that records the storage hash and profile hash of the contract the database currently satisfies. This is the Mongo implementation of the signature described in [ADR 021 (Contract Signature Storage)](ADR%20021%20-%20Contract%20Signature%20Storage.md), mapping directly to the framework's `ContractSignatureRecord` interface.
 
-The runner performs three operations on the marker:
+The runner performs three operations on the signature:
 
-- **Read**: `findOne({ _id: 'marker' })` — check whether a marker exists and what hash the database is at.
-- **Initialize**: `insertOne({ _id: 'marker', storageHash, profileHash, ... })` — first migration on a fresh database.
+- **Read**: `findOne({ _id: space })` — check whether a signature exists and what hash the database is at.
+- **Initialize**: `insertOne({ _id: space, storageHash, profileHash, ... })` — first migration on a fresh database.
 - **Update (CAS)**: the concurrency primitive, explained below.
 
 ### Compare-and-swap
@@ -36,7 +36,7 @@ The CAS update is the key design element. It uses `findOneAndUpdate` with a filt
 
 ```ts
 const result = await db.collection('_prisma_migrations').findOneAndUpdate(
-  { _id: 'marker', storageHash: expectedFrom },
+  { _id: space, storageHash: expectedFrom },
   {
     $set: {
       storageHash: destination.storageHash,
@@ -53,12 +53,12 @@ This works because MongoDB's `findOneAndUpdate` is atomic at the document level 
 
 Here's the race scenario:
 
-1. Runner A reads the marker: `storageHash = "v1"`
-2. Runner B reads the marker: `storageHash = "v1"`
+1. Runner A reads the contract signature: `storageHash = "v1"`
+2. Runner B reads the signature: `storageHash = "v1"`
 3. Runner A applies its migration, then calls `findOneAndUpdate({ storageHash: "v1" }, { $set: { storageHash: "v2" } })` — **succeeds** (hash was still "v1")
 4. Runner B applies its migration, then calls `findOneAndUpdate({ storageHash: "v1" }, { $set: { storageHash: "v3" } })` — **fails** (hash is now "v2", filter doesn't match, returns `null`)
 
-Runner B gets a clean `MARKER_ORIGIN_MISMATCH` error. No data corruption, no undefined state, no retry ambiguity.
+Runner B gets a clean `MIGRATION.CONCURRENT_CHANGE` error. No data corruption, no undefined state, no retry ambiguity.
 
 ### The ledger
 
@@ -74,11 +74,11 @@ await db.collection('_prisma_migrations').insertOne({
 });
 ```
 
-The ledger is for audit and history — which migrations were applied, in what order, and when. It is not used for correctness decisions. The marker alone is authoritative for "where is the database now?"
+The ledger is for audit and history — which migrations were applied, in what order, and when. It is not used for correctness decisions. The contract signature alone is authoritative for "where is the database now?"
 
 ### Single collection
 
-Both the marker and ledger live in `_prisma_migrations`. The marker is identified by `_id: 'marker'`; ledger entries have auto-generated `_id` values plus `type: 'ledger'`.
+Both the contract signature and ledger live in `_prisma_migrations`. A space's signature is identified by `_id: space`, the space's id; ledger entries have auto-generated `_id` values plus `type: 'ledger'`.
 
 One collection to create, one to query, one to reason about during setup and introspection. This mirrors the single-table pattern Postgres uses for its migration metadata.
 
@@ -96,11 +96,11 @@ await db.collection('_prisma_locks').insertOne({
 });
 ```
 
-This adds significant complexity: lock expiry, stale lock cleanup, retry loops with backoff, and a second collection to manage. All of this for a scenario — concurrent `migrate` — that is rare in practice and easily detected. CAS on the marker is simpler: one atomic operation, no TTL, no cleanup, no retry loop. The losing runner gets a clean error.
+This adds significant complexity: lock expiry, stale lock cleanup, retry loops with backoff, and a second collection to manage. All of this for a scenario — concurrent `migrate` — that is rare in practice and easily detected. CAS on the contract signature is simpler: one atomic operation, no TTL, no cleanup, no retry loop. The losing runner gets a clean error.
 
-### Separate marker and ledger collections
+### Separate contract signature and ledger collections
 
-We could split `_prisma_migrations` into `_prisma_marker` and `_prisma_ledger`. This doubles the setup (two collections to create, two to query, two to reason about) with no meaningful benefit. The marker is one document; the ledger is a modest number of append-only documents. They coexist without interference.
+We could split `_prisma_migrations` into `_prisma_marker` and `_prisma_ledger`. This doubles the setup (two collections to create, two to query, two to reason about) with no meaningful benefit. There is one signature document per contract space; the ledger is a modest number of append-only documents. They coexist without interference.
 
 ### Retry on CAS failure
 

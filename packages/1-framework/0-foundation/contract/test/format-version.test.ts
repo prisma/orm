@@ -1,4 +1,4 @@
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { UPGRADE_GUIDES_URL } from '@internal/utils/upgrade-guides';
 import { describe, expect, it } from 'vitest';
 import {
@@ -250,7 +250,7 @@ describe('readFormatVersion', () => {
     it('throws an internal error for a formatVersion that is neither known nor newer', () => {
       expect(() =>
         readFormatVersion({ formatVersion: 1 }, { kind: 'migration', knownVersions: [0, 2] }),
-      ).toThrow(InternalError);
+      ).toThrow(InvariantError);
     });
 
     it.each([['1'], [0], [-1], [1.5], [null], [true]])(

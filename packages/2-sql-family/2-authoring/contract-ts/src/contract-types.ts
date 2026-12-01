@@ -29,7 +29,6 @@ import type {
   ReferentialAction,
 } from '@internal/sql-contract/types';
 import type { UnionToIntersection } from './authoring-type-utils';
-import type { EnabledCapabilities, OverrideCapabilities } from './capabilities';
 import type {
   AttributeStageIdFieldNames,
   FieldStateOf,
@@ -98,62 +97,27 @@ type DefinitionExtensions<Definition> = Definition extends {
   : Record<never, never>;
 
 type ExtractPackCapabilities<P> = P extends {
-  readonly capabilities?: infer Caps extends Record<string, Record<string, boolean>>;
+  readonly capabilities?: infer Caps extends readonly string[];
 }
-  ? Caps
+  ? Caps[number]
   : never;
-
-type ExtensionCapabilityMatrices<Packs> =
-  Packs extends Record<string, unknown>
-    ? {
-        [K in keyof Packs]: Defaulted<ExtractPackCapabilities<Packs[K]>, Record<never, never>>;
-      }[keyof Packs]
-    : never;
-
-type KeysOfEach<T> = T extends unknown ? keyof T : never;
-
-type NamespaceOfEach<Matrices, Namespace> = Matrices extends unknown
-  ? Namespace extends keyof Matrices
-    ? Matrices[Namespace]
-    : never
-  : never;
-
-type FlagOfEach<Flags, Flag> = Flags extends unknown
-  ? Flag extends keyof Flags
-    ? Flags[Flag]
-    : never
-  : never;
-
-// The extensions' flags, each `false` when two extensions set it differently: the runtime keeps the value of the extension listed last, an order the type of the extensions record does not carry.
-type MergeExtensionPackCapabilities<Packs> = {
-  readonly [Namespace in KeysOfEach<ExtensionCapabilityMatrices<Packs>>]: {
-    readonly [Flag in KeysOfEach<
-      NamespaceOfEach<ExtensionCapabilityMatrices<Packs>, Namespace>
-    >]: FlagOfEach<
-      NamespaceOfEach<ExtensionCapabilityMatrices<Packs>, Namespace>,
-      Flag
-    > extends true
-      ? true
-      : false;
-  };
-};
-
-type Defaulted<T, Fallback> = [T] extends [never] ? Fallback : T;
 
 type DefinitionAdapter<Definition> = Definition extends { readonly adapter?: infer Adapter }
   ? Present<Adapter>
   : never;
 
-// The enabled capabilities of the target, then its adapter, then the extensions, each replacing the flags it sets, as `prisma contract emit` and the build merge them. A disabled capability is left out, as in an emitted contract.
-type DerivedCapabilities<Definition> = EnabledCapabilities<
-  OverrideCapabilities<
-    OverrideCapabilities<
-      Defaulted<ExtractPackCapabilities<DefinitionTarget<Definition>>, Record<never, never>>,
-      Defaulted<ExtractPackCapabilities<DefinitionAdapter<Definition>>, Record<never, never>>
-    >,
-    MergeExtensionPackCapabilities<DefinitionExtensions<Definition>>
-  >
->;
+type DefinitionRequiredCapabilities<Definition> = Definition extends {
+  readonly requiredCapabilities?: infer Caps extends readonly string[];
+}
+  ? Caps[number]
+  : never;
+
+// The keys of the target's capabilities, its adapter's and the definition's required capabilities, joined as `prisma contract emit` and the build join them. Extensions declare none.
+type DerivedCapabilities<Definition> = readonly (
+  | ExtractPackCapabilities<DefinitionTarget<Definition>>
+  | ExtractPackCapabilities<DefinitionAdapter<Definition>>
+  | DefinitionRequiredCapabilities<Definition>
+)[];
 
 type ExtractQueryOperationTypesFromPack<
   P,
@@ -1584,7 +1548,7 @@ export type SqlContractResult<Definition> = ContractWithTypeMaps<
       } & BuiltDomain<Definition>;
     } & {
       readonly extensions: DefinitionExtensions<Definition>;
-      readonly capabilities: DerivedCapabilities<Definition>;
+      readonly requiredCapabilities: DerivedCapabilities<Definition>;
     },
   // The shape of `TypeMaps`, written out so the aggregate types are not checked against `AggregateTypesBase` for every contract: their settled shape satisfies it, and the parity test compares them with the emitted ones.
   {

@@ -1,9 +1,5 @@
 import type { TargetPackRef } from '@internal/framework-components/components';
-import {
-  postgres18,
-  postgresContractCapabilities,
-  postgresDriver,
-} from '@internal/postgres/config';
+import { postgres18, postgresDriver } from '@internal/postgres/config';
 import {
   buildSqlContractFromDefinition,
   type ModelNode,
@@ -22,7 +18,7 @@ const postgresTargetPack: TargetPackRef<'sql', 'postgres'> = {
   targetId: 'postgres',
   version: '0.0.1',
   defaultNamespaceId: 'public',
-  capabilities: postgresContractCapabilities([...postgres18, ...postgresDriver]),
+  capabilities: [...postgres18, ...postgresDriver],
 };
 
 // Same bare table name `users` in BOTH namespaces with DIFFERENT columns:

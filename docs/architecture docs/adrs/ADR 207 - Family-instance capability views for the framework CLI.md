@@ -6,7 +6,7 @@ The framework CLI under `packages/1-framework/3-tooling/cli/` reads configuratio
 
 Two distinct kinds of feature live on family instances:
 
-- Mandatory features every supported family must expose (introspection, validate-contract, marker read/write, schema verification, signing). These are part of the base `ControlFamilyInstance<TFamilyId, TSchemaIR>` interface.
+- Mandatory features every supported family must expose (introspection, validate-contract, contract signature read/write, schema verification, signing). These are part of the base `ControlFamilyInstance<TFamilyId, TSchemaIR>` interface.
 - **Optional features** that some families implement and others don't, surfaced to specific CLI commands or subsystems. Examples that have accumulated in the framework so far:
   - **Schema view rendering** (`db schema` consumes a tree representation of the introspected schema). SQL and Mongo families implement it; a family without a sensible tree representation could legitimately omit it.
   - **PSL contract inference** (`prisma-next contract infer` writes a PSL file derived from a live database). Only SQL families implement it. Mongo could not implement it without a PSL-for-document model and there is no plan to provide one.
@@ -68,7 +68,7 @@ if (!view) {
 
 ## Design principles
 
-1. **The base interface stays minimal.** Every family must implement introspection, marker read/write, validate-contract, schema verification, and signing. Anything beyond that — schema view, PSL inference, operation preview, future view types — is opted into via a capability and is not part of the base contract.
+1. **The base interface stays minimal.** Every family must implement introspection, contract signature read/write, validate-contract, schema verification, and signing. Anything beyond that — schema view, PSL inference, operation preview, future view types — is opted into via a capability and is not part of the base contract.
 2. **Capabilities are independent.** Implementing one does not commit a family to implementing another. A family may implement zero, one, or many. The framework discovers participation per capability.
 3. **The predicate is the discovery mechanism.** The framework does not maintain a registry of which families implement which capability. It asks the family instance directly (via `hasFooCapable`) at the moment it needs the view, and falls back gracefully when absent.
 4. **Capability error wording references the capability, not the family.** Users see "the configured family does not support this", not "family X is not supported"; the latter conflates the cause (missing capability) with a particular family identifier and dates poorly when a capability gains a second or third implementer.

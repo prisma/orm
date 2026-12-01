@@ -30,7 +30,7 @@ const emptyContext: ContractSourceContext = {
   },
   generatorFunctions: EMPTY_GENERATOR_FUNCTIONS,
   resolvedInputs: [],
-  capabilities: {},
+  capabilities: [],
 };
 
 function minimalMongoContract(overrides?: {
@@ -267,11 +267,11 @@ describe('typescriptContract', () => {
     timeouts.typeScriptCompilation,
   );
 
-  it('throws InternalError when resolvedInputs is empty', async () => {
+  it('throws InvariantError when resolvedInputs is empty', async () => {
     const config = typescriptContractFromPath('./contract.ts');
 
     await expect(config.source.load(emptyContext)).rejects.toMatchObject({
-      isPrismaInternalError: true,
+      isPrismaInvariantError: true,
     });
   });
 });

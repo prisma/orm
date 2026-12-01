@@ -3,14 +3,14 @@ import { APP_SPACE_ID } from '@internal/framework-components/control';
 import { SqlQueryError } from '@internal/sql-errors';
 import type { PostgresPlanTargetDetails } from '@internal/target-postgres/planner-target-details';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { expectNoMarkerOrLedgerWrites } from '../utils/dbAssertions';
+import { expectNoSignatureOrLedgerWrites } from '../utils/dbAssertions';
 import {
-  bootstrapPostgresControlTables,
   contract,
   controlAdapter,
   createDriver,
   createFailingPlan,
   createMigrationPlan,
+  createPrismaTables,
   createTestDatabase,
   emptySchema,
   familyInstance,
@@ -50,7 +50,7 @@ describe('PostgresMigrationRunner - Error Scenarios', { concurrent: false }, () 
   }, testTimeout);
 
   describe('when an empty plan is executed but the schema does not satisfy the destination contract', () => {
-    it('fails with SCHEMA_VERIFY_FAILED error and leaves no marker or ledger writes', {
+    it('fails with SCHEMA_VERIFY_FAILED error and leaves no signature or ledger writes', {
       timeout: testTimeout,
     }, async () => {
       const runner = postgresTargetDescriptor.createRunner(familyInstance);
@@ -92,12 +92,12 @@ describe('PostgresMigrationRunner - Error Scenarios', { concurrent: false }, () 
         found: true,
       });
 
-      await expectNoMarkerOrLedgerWrites(driver!);
+      await expectNoSignatureOrLedgerWrites(driver!);
     });
   });
 
   describe('when an operation precheck fails', () => {
-    it('fails with PRECHECK_FAILED error and leaves no marker or ledger writes', {
+    it('fails with PRECHECK_FAILED error and leaves no signature or ledger writes', {
       timeout: testTimeout,
     }, async () => {
       const runner = postgresTargetDescriptor.createRunner(familyInstance);
@@ -123,17 +123,17 @@ describe('PostgresMigrationRunner - Error Scenarios', { concurrent: false }, () 
       expect(failure.code).toBe('MIGRATION.PRECHECK_FAILED');
       expect(failure.message).toMatch(/precheck/i);
 
-      await expectNoMarkerOrLedgerWrites(driver!);
+      await expectNoSignatureOrLedgerWrites(driver!);
     });
   });
 
-  describe('when an existing marker does not match the origin contract', () => {
-    it('fails with MARKER_ORIGIN_MISMATCH error and does not modify marker or append ledger', {
+  describe('when an existing signature does not match the origin contract', () => {
+    it('fails with SIGNATURE_ORIGIN_MISMATCH error and does not modify signature or append ledger', {
       timeout: testTimeout,
     }, async () => {
-      await bootstrapPostgresControlTables(driver!);
+      await createPrismaTables(driver!);
 
-      await familyInstance.initMarker({
+      await familyInstance.initSignature({
         driver: driver!,
         space: APP_SPACE_ID,
         destination: {
@@ -173,20 +173,20 @@ describe('PostgresMigrationRunner - Error Scenarios', { concurrent: false }, () 
 
       expect(result.ok).toBe(false);
       const failure = result.assertNotOk();
-      expect(failure.code).toBe('MIGRATION.MARKER_ORIGIN_MISMATCH');
+      expect(failure.code).toBe('MIGRATION.SIGNATURE_ORIGIN_MISMATCH');
       expect(failure.message).toMatch(/does not match plan origin/i);
 
-      const markerRow = await driver!.query<{ core_hash: string; profile_hash: string }>(
-        'select core_hash, profile_hash from prisma_contract.marker where space = $1',
+      const signatureRow = await driver!.query<{ core_hash: string; profile_hash: string }>(
+        'select core_hash, profile_hash from prisma.signatures where space = $1',
         ['app'],
       );
-      expect(markerRow.rows[0]).toMatchObject({
+      expect(signatureRow.rows[0]).toMatchObject({
         core_hash: 'other-contract',
         profile_hash: 'other-profile',
       });
 
       const ledgerCount = await driver!.query<{ count: string }>(
-        'select count(*)::text as count from prisma_contract.ledger',
+        "select count(*)::text as count from prisma.ledger where space <> '_prisma'",
       );
       expect(ledgerCount.rows[0]?.count).toBe('0');
 
@@ -254,7 +254,7 @@ describe('PostgresMigrationRunner - Error Scenarios', { concurrent: false }, () 
       const failure = result.assertNotOk();
       expect(failure.code).toBe('MIGRATION.SCHEMA_VERIFY_FAILED');
 
-      await expectNoMarkerOrLedgerWrites(driver!);
+      await expectNoSignatureOrLedgerWrites(driver!);
 
       // Verify table was rolled back
       const tableRow = await driver!.query<{ exists: boolean }>(
@@ -334,8 +334,8 @@ describe('PostgresMigrationRunner - Error Scenarios', { concurrent: false }, () 
       );
       expect(tableRow.rows[0]?.exists).toBe(false);
 
-      // Verify no marker/ledger writes
-      await expectNoMarkerOrLedgerWrites(driver!);
+      // Verify no signature/ledger writes
+      await expectNoSignatureOrLedgerWrites(driver!);
     });
   });
 
@@ -405,7 +405,7 @@ describe('PostgresMigrationRunner - Error Scenarios', { concurrent: false }, () 
       // Normalized error metadata should include sqlState
       expect(failure.meta?.['sqlState']).toBe('42704'); // undefined_object
 
-      await expectNoMarkerOrLedgerWrites(driver!);
+      await expectNoSignatureOrLedgerWrites(driver!);
 
       // Verify table was not created (rolled back)
       const tableRow = await driver!.query<{ exists: boolean }>(
@@ -488,7 +488,7 @@ describe('PostgresMigrationRunner - Error Scenarios', { concurrent: false }, () 
         table: 'lock_timeout_test',
       });
       expect(failure.message).toMatch(/could not acquire a PostgreSQL lock/i);
-      await expectNoMarkerOrLedgerWrites(driver!);
+      await expectNoSignatureOrLedgerWrites(driver!);
     });
 
     it('normalizes a lock timeout raised by a precheck', { timeout: testTimeout }, async () => {
@@ -602,7 +602,7 @@ describe('PostgresMigrationRunner - Error Scenarios', { concurrent: false }, () 
         code: 'MIGRATION.LOCK_TIMEOUT',
         meta: { sqlState: '55P03' },
       });
-      await expectNoMarkerOrLedgerWrites(driver!);
+      await expectNoSignatureOrLedgerWrites(driver!);
       const tableRow = await driver!.query<{ exists: boolean }>(
         `select to_regclass('public."user"') is not null as exists`,
       );

@@ -1,41 +1,52 @@
 import type { Contract } from '@internal/contract/types';
 import type { SqlStorage } from '@internal/sql-contract/types';
+import type { SqlDriver } from '@internal/sql-relational-core/ast';
+import { ifDefined } from '@internal/utils/defined';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { SqlExecutionStackWithDriver, SqlRuntimeDriverInstance } from '../src/sql-context';
+import type { Log } from '../src/sql-runtime';
 import {
   assertInteractiveTransactionsListed,
   capabilitiesNotProvided,
-  warnOfCapabilitiesNotProvided,
 } from '../src/stack-capabilities';
 import {
   createStubAdapter,
   createTestAdapterDescriptor,
+  createTestContext,
   createTestContract,
+  createTestRuntime,
   createTestTargetDescriptor,
 } from './utils';
 
-type Capabilities = Record<string, Record<string, boolean>>;
+type Capabilities = readonly string[];
 
-function contractRequiring(capabilities: Capabilities): Contract<SqlStorage> {
-  return createTestContract({ capabilities });
+function contractRequiring(requiredCapabilities: Capabilities): Contract<SqlStorage> {
+  return createTestContract({ requiredCapabilities });
 }
 
+const unusedDriver: SqlDriver = {
+  execute: async () => {
+    throw new Error('not run in these tests');
+  },
+  query: () => {
+    throw new Error('not run in these tests');
+  },
+  connect: async () => {},
+  acquireConnection: async () => {
+    throw new Error('not run in these tests');
+  },
+  close: async () => {},
+};
+
 function stackDeclaring(declared: {
-  readonly database?: Record<string, Record<string, true>>;
-  readonly retired?: Record<string, Record<string, true>>;
   readonly adapter?: Capabilities;
   readonly driver?: Capabilities;
-  readonly extension?: Capabilities;
 }): SqlExecutionStackWithDriver<'postgres'> {
   return {
-    target: {
-      ...createTestTargetDescriptor(),
-      ...(declared.database === undefined ? {} : { databaseCapabilities: declared.database }),
-      ...(declared.retired === undefined ? {} : { retiredCapabilities: declared.retired }),
-    },
+    target: createTestTargetDescriptor(),
     adapter: {
       ...createTestAdapterDescriptor(createStubAdapter()),
-      capabilities: declared.adapter ?? {},
+      capabilities: declared.adapter ?? [],
     },
     driver: {
       kind: 'driver',
@@ -43,143 +54,118 @@ function stackDeclaring(declared: {
       version: '0.0.1',
       familyId: 'sql',
       targetId: 'postgres',
-      capabilities: declared.driver ?? {},
+      capabilities: declared.driver ?? [],
       create(): SqlRuntimeDriverInstance<'postgres'> {
         throw new Error('not created in these tests');
       },
     },
-    extensions:
-      declared.extension === undefined
-        ? []
-        : [
-            {
-              kind: 'extension',
-              id: 'test-extension',
-              version: '0.0.1',
-              familyId: 'sql',
-              targetId: 'postgres',
-              capabilities: declared.extension,
-              codecs: () => [],
-              create: () => ({ familyId: 'sql', targetId: 'postgres' }),
-            },
-          ],
+    extensions: [],
   };
 }
 
 describe('capabilitiesNotProvided', () => {
-  it('is empty when the adapter and driver provide every capability that is not the database’s', () => {
-    const contract = contractRequiring({
-      sql: { returning: true, interactiveTransactions: true, lateral: true },
-    });
+  it('is empty when the adapter and driver provide every connection capability', () => {
+    const contract = contractRequiring([
+      'conn.interactiveTransactions',
+      'conn.pipelining',
+      'db.returning',
+    ]);
     const stack = stackDeclaring({
-      database: { sql: { returning: true } },
-      adapter: { sql: { lateral: true } },
-      driver: { sql: { interactiveTransactions: true } },
+      adapter: ['conn.pipelining'],
+      driver: ['conn.interactiveTransactions'],
     });
 
     expect(capabilitiesNotProvided(contract, stack)).toEqual([]);
   });
 
-  it('names each capability the contract requires that neither the database nor the adapter and driver provide', () => {
-    const contract = contractRequiring({
-      sql: { returning: true, interactiveTransactions: true },
-      http: { batch: true },
-    });
-    const stack = stackDeclaring({ database: { sql: { returning: true } } });
+  it('names each connection capability the contract requires that neither the adapter nor the driver provides', () => {
+    const contract = contractRequiring([
+      'conn.interactiveTransactions',
+      'conn.pipelining',
+      'db.returning',
+    ]);
 
-    expect(capabilitiesNotProvided(contract, stack)).toEqual([
-      'sql.interactiveTransactions',
-      'http.batch',
+    expect(capabilitiesNotProvided(contract, stackDeclaring({}))).toEqual([
+      'conn.interactiveTransactions',
+      'conn.pipelining',
     ]);
   });
 
-  it('leaves the database’s capabilities to signing, which checks them: the adapter and driver need not declare them', () => {
-    const contract = contractRequiring({ postgres: { distinctOn: true } });
-    const stack = stackDeclaring({ database: { postgres: { distinctOn: true } } });
+  it('refuses a driver that declares its capabilities grouped by provider, as a development build did, naming it by its id', () => {
+    const contract = contractRequiring(['conn.interactiveTransactions']);
+    const stack = stackDeclaring({
+      driver: { conn: { interactiveTransactions: true } } as unknown as Capabilities,
+    });
 
-    expect(capabilitiesNotProvided(contract, stack)).toEqual([]);
+    expect(() => capabilitiesNotProvided(contract, stack)).toThrow(
+      expect.objectContaining({
+        code: 'CONTRACT.PACK_CONTRIBUTION_INVALID',
+        message: expect.stringContaining(
+          'The component "test-driver" declares capabilities that are not a list of capability keys',
+        ),
+      }),
+    );
   });
 
-  it('ignores a flag the contract turns off', () => {
-    const contract = contractRequiring({ sql: { interactiveTransactions: false } });
+  it('names a driver instance that has no id by its family and target, and gives no pack id', () => {
+    const contract = contractRequiring(['conn.interactiveTransactions']);
+    const stack = stackDeclaring({});
+    const driver = {
+      familyId: 'sql',
+      targetId: 'postgres',
+      capabilities: { conn: { interactiveTransactions: true } } as unknown as Capabilities,
+    };
+
+    expect(() => capabilitiesNotProvided(contract, { adapter: stack.adapter, driver })).toThrow(
+      expect.objectContaining({
+        code: 'CONTRACT.PACK_CONTRIBUTION_INVALID',
+        message: expect.stringContaining(
+          'The component "sql postgres driver" declares capabilities that are not a list of capability keys',
+        ),
+        meta: { reason: 'capabilities-not-a-list' },
+      }),
+    );
+  });
+
+  it("checks no database capability, known or not, which are the target's to check", () => {
+    const contract = contractRequiring(['db.distinctOn', 'db.someNewThing']);
 
     expect(capabilitiesNotProvided(contract, stackDeclaring({}))).toEqual([]);
   });
-
-  it('counts a flag a component turns off as not provided', () => {
-    const contract = contractRequiring({ sql: { interactiveTransactions: true } });
-    const stack = stackDeclaring({ driver: { sql: { interactiveTransactions: false } } });
-
-    expect(capabilitiesNotProvided(contract, stack)).toEqual(['sql.interactiveTransactions']);
-  });
-
-  it('does not count what an extension declares: the target, the adapter and the driver declare capabilities', () => {
-    const contract = contractRequiring({ pgvector: { hnsw: true } });
-    const stack = stackDeclaring({ extension: { pgvector: { hnsw: true } } });
-
-    expect(capabilitiesNotProvided(contract, stack)).toEqual(['pgvector.hnsw']);
-  });
-
-  it('ignores a capability the target retired, which an earlier release wrote into every contract', () => {
-    const contract = contractRequiring({
-      postgres: { orderBy: true, distinctOn: true },
-      sql: { enums: true },
-    });
-    const stack = stackDeclaring({
-      database: { postgres: { distinctOn: true } },
-      retired: { postgres: { orderBy: true }, sql: { enums: true } },
-    });
-
-    expect(capabilitiesNotProvided(contract, stack)).toEqual([]);
-  });
-
-  it('treats a target that declares no database capabilities as providing none', () => {
-    const contract = contractRequiring({ sql: { returning: true } });
-
-    expect(capabilitiesNotProvided(contract, stackDeclaring({}))).toEqual(['sql.returning']);
-    expect(
-      capabilitiesNotProvided(contract, stackDeclaring({ adapter: { sql: { returning: true } } })),
-    ).toEqual([]);
-  });
 });
 
-describe('warnOfCapabilitiesNotProvided', () => {
+describe('a SQL runtime whose adapter and driver lack a connection capability', () => {
   function spyLog() {
     return { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
   }
-  const contract = contractRequiring({ sql: { interactiveTransactions: true } });
 
-  it('warns once with the code, the missing capabilities and what to do, for a connection capability the driver lacks', () => {
+  function runtimeFor(
+    requiredCapabilities: Capabilities,
+    declared: { readonly adapter?: Capabilities; readonly driver?: Capabilities },
+    options: { readonly log?: Log; readonly verifyContractSignature?: false },
+  ) {
+    const stub = createStubAdapter();
+    const adapter = { ...stub, profile: { ...stub.profile, capabilities: declared.adapter ?? [] } };
+    return createTestRuntime({
+      stackInstance: { adapter, stack: { target: createTestTargetDescriptor() } },
+      context: createTestContext(contractRequiring(requiredCapabilities), stub),
+      driver: { ...unusedDriver, ...ifDefined('capabilities', declared.driver) },
+      ...options,
+    });
+  }
+
+  it('warns once when it is created, with the code, the missing capabilities and what to do', () => {
     const log = spyLog();
-    warnOfCapabilitiesNotProvided(contract, stackDeclaring({}), { log });
+    runtimeFor(['conn.interactiveTransactions'], {}, { log });
+
     expect(log.warn.mock.calls).toEqual([
       [
         {
           code: 'CONTRACT.CAPABILITIES_NOT_PROVIDED',
           scope: 'stack-verification',
-          missing: ['sql.interactiveTransactions'],
+          missing: ['conn.interactiveTransactions'],
           message:
-            "Your contract requires `sql.interactiveTransactions`, which this client's connection does not provide. Remove it from your contract's required capabilities, or connect with a driver that provides it.",
-        },
-      ],
-    ]);
-  });
-
-  it('warns the same for a capability no version of the database provides, which signing leaves to the client', () => {
-    const log = spyLog();
-    warnOfCapabilitiesNotProvided(
-      contractRequiring({ sql: { returning: true, someNewThing: true } }),
-      stackDeclaring({ database: { sql: { returning: true } } }),
-      { log },
-    );
-    expect(log.warn.mock.calls).toEqual([
-      [
-        {
-          code: 'CONTRACT.CAPABILITIES_NOT_PROVIDED',
-          scope: 'stack-verification',
-          missing: ['sql.someNewThing'],
-          message:
-            "Your contract requires `sql.someNewThing`, which this client's connection does not provide. Remove it from your contract's required capabilities, or connect with a driver that provides it.",
+            "Your contract requires `conn.interactiveTransactions`, which this client's connection does not provide. Remove it from your contract's required capabilities, or connect with a driver that provides it.",
         },
       ],
     ]);
@@ -187,45 +173,47 @@ describe('warnOfCapabilitiesNotProvided', () => {
 
   it('lists several missing capabilities and uses the plural', () => {
     const log = spyLog();
-    warnOfCapabilitiesNotProvided(
-      contractRequiring({ http: { batch: true }, sql: { interactiveTransactions: true } }),
-      stackDeclaring({}),
-      { log },
-    );
+    runtimeFor(['conn.interactiveTransactions', 'conn.pipelining'], {}, { log });
+
     expect(log.warn.mock.calls).toEqual([
       [
         {
           code: 'CONTRACT.CAPABILITIES_NOT_PROVIDED',
           scope: 'stack-verification',
-          missing: ['http.batch', 'sql.interactiveTransactions'],
+          missing: ['conn.interactiveTransactions', 'conn.pipelining'],
           message:
-            "Your contract requires `http.batch` and `sql.interactiveTransactions`, which this client's connection does not provide. Remove them from your contract's required capabilities, or connect with a driver that provides them.",
+            "Your contract requires `conn.interactiveTransactions` and `conn.pipelining`, which this client's connection does not provide. Remove them from your contract's required capabilities, or connect with a driver that provides them.",
         },
       ],
     ]);
   });
 
-  it('warns nothing when the stack provides them, or when verifyMarker is false', () => {
+  it('warns nothing when its driver or its adapter provides them, or when verifyContractSignature is false', () => {
     const log = spyLog();
-    warnOfCapabilitiesNotProvided(
-      contract,
-      stackDeclaring({ driver: { sql: { interactiveTransactions: true } } }),
+    runtimeFor(
+      ['conn.interactiveTransactions'],
+      { driver: ['conn.interactiveTransactions'] },
       { log },
     );
-    warnOfCapabilitiesNotProvided(contract, stackDeclaring({}), { log, verifyMarker: false });
+    runtimeFor(
+      ['conn.interactiveTransactions'],
+      { adapter: ['conn.interactiveTransactions'] },
+      { log },
+    );
+    runtimeFor(['conn.interactiveTransactions'], {}, { log, verifyContractSignature: false });
+
     expect(log.warn).not.toHaveBeenCalled();
   });
 
-  it('does not throw when the log throws', () => {
+  it('is created when the log throws on the warning', () => {
     const log = {
       ...spyLog(),
       warn: () => {
         throw new Error('logger failed');
       },
     };
-    expect(() =>
-      warnOfCapabilitiesNotProvided(contract, stackDeclaring({}), { log }),
-    ).not.toThrow();
+
+    expect(() => runtimeFor(['conn.interactiveTransactions'], {}, { log })).not.toThrow();
   });
 
   describe('given no log', () => {
@@ -235,7 +223,8 @@ describe('warnOfCapabilitiesNotProvided', () => {
 
     it('warns on console.warn', () => {
       const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-      warnOfCapabilitiesNotProvided(contract, stackDeclaring({}), {});
+      runtimeFor(['conn.interactiveTransactions'], {}, {});
+
       expect(warn.mock.calls).toEqual([
         [expect.objectContaining({ code: 'CONTRACT.CAPABILITIES_NOT_PROVIDED' })],
       ]);
@@ -245,28 +234,17 @@ describe('warnOfCapabilitiesNotProvided', () => {
 
 describe('assertInteractiveTransactionsListed', () => {
   it('accepts a contract that lists interactive transactions', () => {
-    const contract = contractRequiring({ sql: { interactiveTransactions: true } });
-    expect(() => assertInteractiveTransactionsListed(contract, undefined)).not.toThrow();
-  });
-
-  it('accepts a contract an earlier release emitted, which names a retired capability: every client of that release offered transaction()', () => {
-    const contract = contractRequiring({ postgres: { orderBy: true }, sql: {} });
-    expect(() =>
-      assertInteractiveTransactionsListed(contract, { postgres: { orderBy: true } }),
-    ).not.toThrow();
+    const contract = contractRequiring(['conn.interactiveTransactions']);
+    expect(() => assertInteractiveTransactionsListed(contract)).not.toThrow();
   });
 
   it('refuses one that does not, naming the capability', () => {
-    expect(() =>
-      assertInteractiveTransactionsListed(contractRequiring({ sql: {} }), {
-        postgres: { orderBy: true },
-      }),
-    ).toThrow(
+    expect(() => assertInteractiveTransactionsListed(contractRequiring(['db.returning']))).toThrow(
       expect.objectContaining({
         code: 'ORM.CAPABILITY_MISSING',
         message:
-          "`transaction()` is unavailable: your contract declares no dependency on `sql.interactiveTransactions`. To enable it, add `sql.interactiveTransactions` to your contract's required capabilities.",
-        meta: { capability: 'sql.interactiveTransactions', method: 'transaction' },
+          "`transaction()` is unavailable: your contract declares no dependency on `conn.interactiveTransactions`. To enable it, add `conn.interactiveTransactions` to your contract's required capabilities.",
+        meta: { capability: 'conn.interactiveTransactions', method: 'transaction' },
       }),
     );
   });

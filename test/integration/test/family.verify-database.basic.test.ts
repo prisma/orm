@@ -20,13 +20,13 @@ import {
 import { normalizeSqlStorage } from '@internal/sql-contract/normal-form';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import { sqlEmission } from '@internal/sql-contract-emitter';
-import { seedTestMarker } from '@internal/sql-runtime/test/utils';
+import { seedTestSignature } from '@internal/sql-runtime/test/utils';
 import postgres from '@internal/target-postgres/control';
 import { PostgresContractSerializer } from '@internal/target-postgres/runtime';
 import { timeouts, withClient, withDevDatabase } from '@repo/test-utils';
 import { describe, expect, it } from 'vitest';
 import { emit } from '../utils/emit';
-import { bootstrapPostgresSignMarkerTables } from './postgres-bootstrap';
+import { bootstrapPostgresSignTables } from './postgres-bootstrap';
 import { createIntegrationTestDir } from './utils/cli-test-helpers';
 
 /**
@@ -115,7 +115,7 @@ function loadContract(testDir: string): { contract: Contract; contractPath: stri
 }
 
 /**
- * Verifies the database marker against the contract using the family instance.
+ * Verifies the database signature against the contract using the family instance.
  * Creates a driver, family instance, and calls verify() with proper cleanup.
  */
 async function verifyDatabase(options: {
@@ -152,7 +152,7 @@ async function verifyDatabase(options: {
 
 describe('family instance verify - basic', () => {
   it(
-    'verifies database with matching marker via driver',
+    'verifies database with matching signature via driver',
     async () => {
       await withDevDatabase(async ({ connectionString }) => {
         const testDirWithDb = createIntegrationTestDir();
@@ -163,15 +163,13 @@ describe('family instance verify - basic', () => {
           const contractWithDb = await emitContract(testContract, testDirWithDb);
 
           await withClient(connectionString, async (client) => {
-            // Setup marker schema and table
-            await bootstrapPostgresSignMarkerTables(client);
+            // Setup signature schema and table
+            await bootstrapPostgresSignTables(client);
 
-            // Write marker matching contract
-            await seedTestMarker(client, {
+            // Write signature matching contract
+            await seedTestSignature(client, {
               storageHash: contractWithDb.storage.storageHash,
               profileHash: contractWithDb.profileHash ?? contractWithDb.storage.storageHash,
-              contractJson: contractWithDb,
-              canonicalVersion: 1,
             });
           });
 

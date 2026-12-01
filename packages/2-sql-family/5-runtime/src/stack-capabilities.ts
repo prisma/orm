@@ -1,46 +1,59 @@
 import type { Contract } from '@internal/contract/types';
+import { capabilityKeysDeclaredBy } from '@internal/framework-components/components';
 import {
   capabilityKeysText,
   capabilityUnavailableMessage,
 } from '@internal/sql-contract/capability-messages';
+import {
+  type CapabilityKeysIn,
+  CONNECTION,
+  type ConnectionCapabilityKey,
+  capabilityKeysProvidedBy,
+  type HasCapabilities,
+} from '@internal/sql-contract/capability-providers';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import { structuredError } from '@internal/utils/structured-error';
 import { runtimeLog } from './console-log';
-import type { SqlExecutionStackWithDriver } from './sql-context';
 import type { RuntimeExecutionOptions } from './sql-runtime';
 
 /*
- * What the stack provides: the target declares the database's capabilities, which signing checks, and the adapter and the driver declare the rest. Extensions declare none. A capability the target retired is required of no one. The run-time function and the types below apply this one rule.
+ * A contract names each capability by who is expected to provide it: `db.` for the database, and `conn.` for the connection, which the adapter and the driver provide. Extensions provide none. The run-time function and the types below check only the connection's.
  */
 
-type CapabilitySet = Readonly<Record<string, unknown>> | undefined;
-
-function flagIn(set: CapabilitySet, namespace: string, flag: string): unknown {
-  const flags = set?.[namespace];
-  return typeof flags === 'object' && flags !== null ? Reflect.get(flags, flag) : undefined;
+interface ConnectionProviders {
+  readonly adapter: { readonly id: string; readonly capabilities?: readonly string[] | undefined };
+  readonly driver: {
+    readonly id?: string;
+    readonly familyId?: string;
+    readonly targetId?: string;
+    readonly capabilities?: readonly string[] | undefined;
+  };
 }
 
-/** The capabilities `contract` requires, as `namespace.flag`, that are not the database's, not retired, and that neither the adapter nor the driver provides. Prisma 8.0 removes its exemption of retired capabilities. */
+/** A descriptor has an id; a driver instance does not, so it is named by its family and target, and has no id to report. */
+function driverDeclaring(
+  driver: ConnectionProviders['driver'],
+): Parameters<typeof capabilityKeysDeclaredBy>[0] {
+  const { capabilities } = driver;
+  if (driver.id !== undefined) return { id: driver.id, capabilities };
+  const name =
+    driver.familyId === undefined || driver.targetId === undefined
+      ? 'driver'
+      : `${driver.familyId} ${driver.targetId} driver`;
+  return { name, capabilities };
+}
+
+/** The connection capabilities `contract` requires, as `conn.flag`, that neither the adapter nor the driver provides. */
 export function capabilitiesNotProvided(
   contract: Contract<SqlStorage>,
-  stack: SqlExecutionStackWithDriver,
+  providers: ConnectionProviders,
 ): readonly string[] {
-  const isLeftToSigningOrRetired = (namespace: string, flag: string) =>
-    [stack.target.databaseCapabilities, stack.target.retiredCapabilities].some(
-      (set) => flagIn(set, namespace, flag) !== undefined,
-    );
-  const isProvided = (namespace: string, flag: string) =>
-    [stack.adapter.capabilities, stack.driver.capabilities].some(
-      (set) => flagIn(set, namespace, flag) === true,
-    );
-
-  return Object.entries(contract.capabilities).flatMap(([namespace, flags]) =>
-    Object.entries(flags)
-      .filter(
-        ([flag, required]) =>
-          required && !isLeftToSigningOrRetired(namespace, flag) && !isProvided(namespace, flag),
-      )
-      .map(([flag]) => `${namespace}.${flag}`),
+  const provided = new Set([
+    ...capabilityKeysDeclaredBy(providers.adapter),
+    ...capabilityKeysDeclaredBy(driverDeclaring(providers.driver)),
+  ]);
+  return capabilityKeysProvidedBy(contract.requiredCapabilities, CONNECTION).filter(
+    (key) => !provided.has(key),
   );
 }
 
@@ -50,15 +63,15 @@ function notProvidedByTheConnectionMessage(missing: readonly string[]): string {
 }
 
 /**
- * Warns through `options.log`, or the console when it is absent, once, when the stack does not provide a capability `contract` requires. `verifyMarker: false`, which turns off the signature warning, turns this one off too.
+ * Warns through `options.log`, or the console when it is absent, when `providers`, a runtime's adapter and driver, do not provide a connection capability `contract` requires. A log that throws does not stop the caller. `verifyContractSignature: false`, which turns off the signature warning, turns this one off too.
  */
 export function warnOfCapabilitiesNotProvided(
   contract: Contract<SqlStorage>,
-  stack: SqlExecutionStackWithDriver,
-  options: Pick<RuntimeExecutionOptions, 'log' | 'verifyMarker'>,
+  providers: ConnectionProviders,
+  options: Pick<RuntimeExecutionOptions, 'log' | 'verifyContractSignature'>,
 ): void {
-  if (options.verifyMarker === false) return;
-  const missing = capabilitiesNotProvided(contract, stack);
+  if (options.verifyContractSignature === false) return;
+  const missing = capabilitiesNotProvided(contract, providers);
   if (missing.length === 0) return;
   runtimeLog(options.log).warn({
     code: 'CONTRACT.CAPABILITIES_NOT_PROVIDED',
@@ -68,48 +81,19 @@ export function warnOfCapabilitiesNotProvided(
   });
 }
 
-// A contract's capabilities type can be its literal flags intersected with the wide matrix every contract has, so the index signature is dropped before the flags are named.
-type Known<Set> = {
-  [Key in keyof Set as string extends Key ? never : Key]: Set[Key];
-};
-
 type IsAny<Type> = 0 extends 1 & Type ? true : false;
 
-type EnabledFlagNames<Set> = Set extends unknown
-  ? {
-      [Namespace in keyof Known<Set> & string]: {
-        [Flag in keyof Known<Known<Set>[Namespace]> & string]: Known<
-          Known<Set>[Namespace]
-        >[Flag] extends true
-          ? `${Namespace}.${Flag}`
-          : never;
-      }[keyof Known<Known<Set>[Namespace]> & string];
-    }[keyof Known<Set> & string]
-  : never;
+/** The keys a list of capabilities names, or `never` for a list whose keys its type does not know. */
+type KnownKeys<List> =
+  string extends CapabilityKeysIn<List> ? never : Extract<CapabilityKeysIn<List>, string>;
 
-type FlagNames<Set> = Set extends unknown
-  ? {
-      [Namespace in keyof Known<Set> &
-        string]: `${Namespace}.${keyof Known<Known<Set>[Namespace]> & string}`;
-    }[keyof Known<Set> & string]
-  : never;
-
-/** At type level, the capabilities `Capabilities` requires that are not `DatabaseCapabilities`, not `RetiredCapabilities`, and that neither the adapter's nor the driver's set provides. Prisma 8.0 removes the `RetiredCapabilities` parameter. */
-export type CapabilitiesNotProvided<
-  Capabilities,
-  DatabaseCapabilities,
-  AdapterCapabilities,
-  DriverCapabilities,
-  RetiredCapabilities = undefined,
-> =
+/** At type level, the connection capabilities `Capabilities` requires that neither the adapter's nor the driver's list provides. */
+export type CapabilitiesNotProvided<Capabilities, AdapterCapabilities, DriverCapabilities> =
   IsAny<Capabilities> extends true
     ? never
     : Exclude<
-        EnabledFlagNames<Capabilities>,
-        | FlagNames<DatabaseCapabilities>
-        | FlagNames<RetiredCapabilities>
-        | EnabledFlagNames<AdapterCapabilities>
-        | EnabledFlagNames<DriverCapabilities>
+        Extract<KnownKeys<Capabilities>, ConnectionCapabilityKey>,
+        KnownKeys<AdapterCapabilities> | KnownKeys<DriverCapabilities>
       >;
 
 // True only for a known, non-empty set of names: `never` (nothing missing) and `any` give false.
@@ -129,98 +113,56 @@ export type NoneMissing<
   : unknown;
 
 interface StackDescriptors {
-  readonly target: {
-    readonly databaseCapabilities?: unknown;
-    /** Prisma 8.0 removes this field. */
-    readonly retiredCapabilities?: unknown;
-  };
   readonly adapter: { readonly capabilities?: unknown };
   readonly driver: { readonly capabilities?: unknown };
 }
 
 /**
- * Creating a client from `Stack` for `TContract` is a type error naming each capability the contract requires that is not the database's and that its adapter and driver do not provide. A function generic over contracts is checked only when the client is created (see `NoneMissing`). Prisma 8.0 removes the retired capabilities it passes as the fifth argument.
+ * Creating a client from `Stack` for `TContract` is a type error naming each connection capability the contract requires that its adapter and driver do not provide. A function generic over contracts is checked only when the client is created (see `NoneMissing`).
  */
 export type StackProvides<
   TContract extends Contract<SqlStorage>,
   Stack extends StackDescriptors,
 > = NoneMissing<
   CapabilitiesNotProvided<
-    TContract['capabilities'],
-    Stack['target']['databaseCapabilities'],
+    TContract['requiredCapabilities'],
     Stack['adapter']['capabilities'],
-    Stack['driver']['capabilities'],
-    Stack['target']['retiredCapabilities']
+    Stack['driver']['capabilities']
   >,
   '',
   " is required by the contract but not provided by this client's connection"
 >;
 
+const INTERACTIVE_TRANSACTIONS = `${CONNECTION}.interactiveTransactions` as const;
+
 /** The capability a contract requires when the application runs transactions whose statements it sends one at a time. */
-export interface InteractiveTransactionsCapability {
-  readonly sql: { readonly interactiveTransactions: true };
-}
+export type InteractiveTransactionsCapability = typeof INTERACTIVE_TRANSACTIONS;
 
-/** A target that declares retired capabilities declares that a contract naming one was emitted before contracts listed connection capabilities, when clients offered `transaction()` to every contract. Prisma 8.0 removes it. */
-type EmittedByEarlierRelease<Capabilities, RetiredCapabilities> = [
-  Extract<EnabledFlagNames<Capabilities>, FlagNames<RetiredCapabilities>>,
-] extends [never]
-  ? false
-  : true;
-
-/** Prisma 8.0 removes the `RetiredCapabilities` parameter. */
-type InteractiveTransactionsNotListed<Capabilities, RetiredCapabilities> =
+type InteractiveTransactionsNotListed<Capabilities> =
   IsAny<Capabilities> extends true
     ? never
-    : Capabilities extends InteractiveTransactionsCapability
+    : HasCapabilities<Capabilities, InteractiveTransactionsCapability> extends true
       ? never
-      : EmittedByEarlierRelease<Capabilities, RetiredCapabilities> extends true
-        ? never
-        : 'sql.interactiveTransactions';
+      : InteractiveTransactionsCapability;
 
-/** What a `transaction()` callback must also be: nothing for a contract that requires interactive transactions, or that an earlier release emitted (it names one of `RetiredCapabilities`); for any other, a type no callback is, whose error names the capability. Prisma 8.0 removes the `RetiredCapabilities` parameter. */
-export type InteractiveTransactionsListed<
-  TContract extends Contract<SqlStorage>,
-  RetiredCapabilities = undefined,
-> = NoneMissing<
-  InteractiveTransactionsNotListed<TContract['capabilities'], RetiredCapabilities>,
+/** What a `transaction()` callback must also be: nothing for a contract that requires interactive transactions; for any other, a type no callback is, whose error names the capability. */
+export type InteractiveTransactionsListed<TContract extends Contract<SqlStorage>> = NoneMissing<
+  InteractiveTransactionsNotListed<TContract['requiredCapabilities']>,
   '`transaction()` is unavailable: your contract declares no dependency on `',
   '`'
 >;
 
-/** Prisma 8.0 removes it. */
-function namesRetiredCapability(
-  contract: Contract<SqlStorage>,
-  retiredCapabilities: CapabilitySet,
-): boolean {
-  return Object.entries(contract.capabilities).some(([namespace, flags]) =>
-    Object.entries(flags).some(
-      ([flag, required]) =>
-        required === true && flagIn(retiredCapabilities, namespace, flag) !== undefined,
-    ),
-  );
+/** Whether `transaction()` is available for `contract`: it requires interactive transactions. */
+export function interactiveTransactionsAvailable(contract: Contract<SqlStorage>): boolean {
+  return contract.requiredCapabilities.includes(INTERACTIVE_TRANSACTIONS);
 }
 
-/** Whether `transaction()` is available for `contract`: it requires interactive transactions, or an earlier release emitted it (it names one of `retiredCapabilities`). Prisma 8.0 removes the `retiredCapabilities` parameter. */
-export function interactiveTransactionsAvailable(
-  contract: Contract<SqlStorage>,
-  retiredCapabilities: CapabilitySet,
-): boolean {
-  return (
-    contract.capabilities['sql']?.['interactiveTransactions'] === true ||
-    namesRetiredCapability(contract, retiredCapabilities)
-  );
-}
-
-/** Refuses `transaction()` for a contract for which `interactiveTransactionsAvailable` is false. Prisma 8.0 removes the `retiredCapabilities` parameter. */
-export function assertInteractiveTransactionsListed(
-  contract: Contract<SqlStorage>,
-  retiredCapabilities: CapabilitySet,
-): void {
-  if (interactiveTransactionsAvailable(contract, retiredCapabilities)) return;
+/** Refuses `transaction()` for a contract that does not require interactive transactions. */
+export function assertInteractiveTransactionsListed(contract: Contract<SqlStorage>): void {
+  if (interactiveTransactionsAvailable(contract)) return;
   throw structuredError(
     'ORM.CAPABILITY_MISSING',
-    capabilityUnavailableMessage('`transaction()`', ['sql.interactiveTransactions']),
-    { meta: { capability: 'sql.interactiveTransactions', method: 'transaction' } },
+    capabilityUnavailableMessage('`transaction()`', [INTERACTIVE_TRANSACTIONS]),
+    { meta: { capability: INTERACTIVE_TRANSACTIONS, method: 'transaction' } },
   );
 }

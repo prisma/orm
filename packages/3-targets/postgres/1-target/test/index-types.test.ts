@@ -4,7 +4,11 @@ import { EMPTY_GENERATOR_FUNCTIONS } from '@internal/framework-components/compon
 import { assembleAuthoringContributions } from '@internal/framework-components/control';
 import { withSeedDiagnostics } from '@internal/psl-parser/interpret';
 import { bindPslSchema } from '@internal/psl-parser/test';
-import { defineIndexTypes, indexTypeRegistryOf } from '@internal/sql-contract/index-types';
+import {
+  defineIndexTypes,
+  type IndexTypeEntry,
+  indexTypeRegistryOf,
+} from '@internal/sql-contract/index-types';
 import { interpretPslDocumentToSqlContract } from '@internal/sql-contract-psl';
 import {
   describeUnsupportedSqlAttribute,
@@ -12,7 +16,6 @@ import {
 } from '@internal/sql-contract-psl/attribute-specs';
 import { sqlContextInput } from '@internal/sql-contract-psl/test';
 import { postgresDataTypes } from '@internal/target-postgres/data-types';
-import { type } from 'arktype';
 import { describe, expect, it } from 'vitest';
 import {
   postgresAuthoringEntityTypes,
@@ -73,7 +76,7 @@ function interpret(source: string) {
         dataTypeOfCodec: () => undefined,
       },
       resolvedInputs: [],
-      capabilities: {},
+      capabilities: [],
     },
   });
   return withSeedDiagnostics(
@@ -100,6 +103,12 @@ model Widgets {
 `;
 }
 
+function validatorAccepts(validator: IndexTypeEntry['options'], value: unknown): boolean {
+  const result = validator['~standard'].validate(value);
+  if (result instanceof Promise) throw new Error('expected a synchronous validator');
+  return result.issues === undefined;
+}
+
 describe('postgresIndexTypes', () => {
   const accessMethods = ['btree', 'hash', 'gin', 'gist', 'spgist', 'brin'];
 
@@ -109,8 +118,7 @@ describe('postgresIndexTypes', () => {
 
   it('accepts an arbitrary options object for every access method', () => {
     for (const entry of postgresIndexTypes.entries.filter((e) => accessMethods.includes(e.type))) {
-      const result = entry.options({ anything: 'goes' });
-      expect(result instanceof type.errors).toBe(false);
+      expect(validatorAccepts(entry.options, { anything: 'goes' })).toBe(true);
     }
   });
 
@@ -141,8 +149,7 @@ describe('postgresIndexTypes', () => {
 
 describe('fullText options', () => {
   const fullText = postgresIndexTypes.entries.find((entry) => entry.type === 'fullText')!;
-  const accepts = (options: Record<string, unknown>) =>
-    !(fullText.options(options) instanceof type.errors);
+  const accepts = (options: Record<string, unknown>) => validatorAccepts(fullText.options, options);
 
   it('accepts weight groups and a language', () => {
     expect(accepts({ weightGroups: [['title', 'subtitle'], ['body']], language: 'english' })).toBe(

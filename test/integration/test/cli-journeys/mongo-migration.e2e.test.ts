@@ -25,7 +25,6 @@
  *     the live database.
  */
 
-import { execFileSync } from 'node:child_process';
 import {
   copyFileSync,
   mkdirSync,
@@ -58,6 +57,7 @@ import {
   contractSnapshotFile,
   mongoDataMigrationImports,
   mongoMigrationModule,
+  snapshotDeclarations,
 } from '../utils/journey-workspace-helpers';
 
 const INVARIANT_ID = 'lowercase-user-name';
@@ -150,24 +150,6 @@ function findMigrationDirBySlug(ctx: JourneyContext, slugFragment: string): stri
   return join(migrationsDir, match);
 }
 
-const SINGLE_LINE_DECLARATIONS_SCRIPT = `
-import { readFileSync } from 'node:fs';
-import { singleLineDeclarations } from '@prisma/orm-mongo/migration-tools/contract-snapshot-store';
-process.stdout.write(singleLineDeclarations(readFileSync(0, 'utf-8')));
-`;
-
-/**
- * The store's single-line form of `text`, computed in a child process: loading the published package into this
- * process beside the CLI's own copy makes the CLI refuse to run with `RUNTIME.MULTIPLE_ORM_COPIES`.
- */
-function singleLineDeclarations(text: string): string {
-  return execFileSync(
-    process.execPath,
-    ['--input-type=module', '--eval', SINGLE_LINE_DECLARATIONS_SCRIPT],
-    { cwd: import.meta.dirname, input: text, encoding: 'utf-8' },
-  );
-}
-
 /** Path to a `migrations/snapshots/<hex>/contract.{json,d.ts}` store entry. */
 function contractSnapshotPath(
   ctx: JourneyContext,
@@ -222,7 +204,7 @@ describe('Journey: Mongo migration authoring (offline)', { timeout: timeouts.spi
     ).toEqual(JSON.parse(readFileSync(join(ctx.outputDir, 'contract.json'), 'utf-8')));
     expect(
       readFileSync(contractSnapshotPath(ctx, draftManifest.to, 'contract.d.ts'), 'utf-8'),
-    ).toBe(singleLineDeclarations(readFileSync(join(ctx.outputDir, 'contract.d.ts'), 'utf-8')));
+    ).toBe(snapshotDeclarations(readFileSync(join(ctx.outputDir, 'contract.d.ts'), 'utf-8')));
 
     // Plan leaves a draft migration; self-emit by running migration.ts in-process to
     // produce `ops.json` and the attested `migration.json`.
@@ -300,7 +282,7 @@ describe('Journey: Mongo migration authoring (offline)', { timeout: timeouts.spi
       JSON.parse(readFileSync(contractSnapshotPath(ctx, manifest.to, 'contract.json'), 'utf-8')),
     ).toEqual(JSON.parse(readFileSync(join(ctx.outputDir, 'contract.json'), 'utf-8')));
     expect(readFileSync(contractSnapshotPath(ctx, manifest.to, 'contract.d.ts'), 'utf-8')).toBe(
-      singleLineDeclarations(readFileSync(join(ctx.outputDir, 'contract.d.ts'), 'utf-8')),
+      snapshotDeclarations(readFileSync(join(ctx.outputDir, 'contract.d.ts'), 'utf-8')),
     );
 
     const ops = JSON.parse(readFileSync(join(migrationDir, 'ops.json'), 'utf-8'));
@@ -479,14 +461,14 @@ MigrationCLI.run(import.meta.url, M);
 
     // The transform declares an invariantId and the ref requires it — apply
     // routes on the invariant and the Mongo runner accumulates it onto the
-    // marker doc via its aggregation-pipeline $setUnion merge (moved from
+    // signature doc via its aggregation-pipeline $setUnion merge (moved from
     // the deleted invariant-routing.mongo mirror).
     writeRefFile(ctx, 'prod', draftManifest.to, [INVARIANT_ID]);
     const apply1 = await runMigrate(ctx, ['--to', 'prod', '--json']);
     expect(apply1.exitCode, `migrate additive: ${apply1.stdout}\n${apply1.stderr}`).toBe(0);
     const apply1Result = parseJsonOutput<{
       ok: boolean;
-      markerHash: string;
+      signatureHash: string;
       pathDecision?: {
         requiredInvariants: readonly string[];
         satisfiedInvariants: readonly string[];
@@ -518,7 +500,7 @@ MigrationCLI.run(import.meta.url, M);
       true,
     );
 
-    // Status reads the marker document back and proves the invariant
+    // Status reads the signature document back and proves the invariant
     // accumulated onto it via the Mongo runner's server-side $setUnion
     // merge: nothing missing, path applied, up to date.
     const statusRef = await runMigrationStatus(ctx, ['--to', 'prod', '--json']);
@@ -536,17 +518,17 @@ MigrationCLI.run(import.meta.url, M);
       'path migrations applied',
     ).toBe(true);
 
-    // Re-apply is a true no-op: the CLI's marker subtraction empties the
+    // Re-apply is a true no-op: the CLI's signature subtraction empties the
     // required set and the runner short-circuits via its
-    // incomingIsSubsetOfExisting guard — marker unchanged, and the
+    // incomingIsSubsetOfExisting guard — signature unchanged, and the
     // postcheck sees all names already lower-case so data is byte-identical.
     const apply2 = await runMigrate(ctx, ['--to', 'prod', '--json']);
     expect(apply2.exitCode, `re-apply: ${apply2.stdout}\n${apply2.stderr}`).toBe(0);
-    const apply2Result = parseJsonOutput<{ ok: boolean; markerHash: string; summary: string }>(
+    const apply2Result = parseJsonOutput<{ ok: boolean; signatureHash: string; summary: string }>(
       apply2,
     );
     expect(apply2Result.ok, 're-apply ok').toBe(true);
-    expect(apply2Result.markerHash, 'marker unchanged').toBe(apply1Result.markerHash);
+    expect(apply2Result.signatureHash, 'signature unchanged').toBe(apply1Result.signatureHash);
     expect(apply2Result.summary, 'noop summary').toMatch(/up to date/i);
 
     const usersAfterReApply = await client

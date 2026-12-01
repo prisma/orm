@@ -1,5 +1,5 @@
 /**
- * The upgrade of a project with migrations, applied by the previous release, past the removal of `noCheck`. The project is the remove-nocheck fixture's "before" tree. The database holds what the previous release left after `db migrate`: the tables, a marker with the old storage hash, and one ledger row and one stored contract per migration, under the old migration and storage hashes. The ledger rows have the shape a run of the previous release's CLI wrote. The test then follows the app upgrade fragment: the script, the scripts of the pending `stored-files-format-version` and `contract-hash-inputs` guides, `prisma db sign --db "$DATABASE_URL"`, the source rewrite to `T?[]`, `prisma contract emit`, and the `db sign` the hash guide runs after that emit, since the emitted capability list, and so the profile hash, can differ from the one the script wrote.
+ * The upgrade of a project with migrations, applied by the previous release, past the removal of `noCheck`. The project is the remove-nocheck fixture's "before" tree. The database holds what the previous release left after `db migrate`: the tables, a signature with the old storage hash, and one ledger row and one stored contract per migration, under the old migration and storage hashes. The ledger rows have the shape a run of the previous release's CLI wrote. The test then follows the app upgrade fragment: the script, the scripts of the pending `stored-files-format-version` and `contract-hash-inputs` guides, `prisma db sign --db "$DATABASE_URL"`, the source rewrite to `T?[]`, `prisma contract emit`, and the `db sign` the hash guide runs after that emit, since the emitted capability list, and so the profile hash, can differ from the one the script wrote.
  *
  * It records what the upgrade leaves: `db migrate` applies nothing and `db verify` passes, but `migration status` no longer marks the two migrations applied before the upgrade as applied, because the script gave them new migration hashes and the ledger keeps the old ones.
  */
@@ -101,20 +101,20 @@ withTempDir(({ createTempDir }) => {
           'contract.prisma': BEFORE_SOURCE,
         });
         await withClient(db.connectionString, async (client) => {
-          await client.query(`DELETE FROM "prisma_contract"."ledger"`);
-          await client.query(`DELETE FROM "prisma_contract"."contract"`);
+          await client.query(`DELETE FROM "prisma"."ledger" WHERE space = 'app'`);
+          await client.query(`DELETE FROM "prisma"."contract"`);
           for (const migration of migrations) {
             await client.query(
-              `INSERT INTO "prisma_contract"."ledger" (space, migration_name, migration_hash, origin_core_hash, destination_core_hash, operations) VALUES ('app', $1, $2, $3, $4, '[]'::jsonb)`,
+              `INSERT INTO "prisma"."ledger" (space, migration_name, migration_hash, origin_core_hash, destination_core_hash, operations) VALUES ('app', $1, $2, $3, $4, '[]'::jsonb)`,
               [migration.name, migration.migrationHash, migration.from ?? 'empty', migration.to],
             );
             await client.query(
-              `INSERT INTO "prisma_contract"."contract" (core_hash, contract_json) VALUES ($1, $2::jsonb)`,
+              `INSERT INTO "prisma"."contract" (core_hash, contract_json) VALUES ($1, $2::jsonb)`,
               [migration.to, before[`migrations/snapshots/${migration.to}/contract.json`]],
             );
           }
           await client.query(
-            `UPDATE "prisma_contract"."marker" SET core_hash = $1 WHERE space = 'app'`,
+            `UPDATE "prisma"."signatures" SET core_hash = $1 WHERE space = 'app'`,
             [head.to],
           );
         });

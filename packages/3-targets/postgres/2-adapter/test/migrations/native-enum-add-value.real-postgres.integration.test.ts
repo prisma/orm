@@ -41,6 +41,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   controlAdapter,
   createDriver,
+  createPrismaTables,
   emptySchema,
   familyInstance,
   formatRunnerFailure,
@@ -114,7 +115,7 @@ function buildContractFromPsl(psl: string, control: ControlPolicy): Contract<Sql
         dataTypeOfCodec: () => undefined,
       },
       resolvedInputs: [],
-      capabilities: { sql: { scalarList: true } },
+      capabilities: ['db.scalarList'],
     },
   });
   const result = withSeedDiagnostics(
@@ -130,7 +131,7 @@ function buildContractFromPsl(psl: string, control: ControlPolicy): Contract<Sql
         targetId: 'postgres' as const,
         id: 'postgres',
         version: postgresTargetDescriptor.version,
-        capabilities: {},
+        capabilities: [],
         defaultNamespaceId: 'public',
         ...ifDefined('authoring', postgresTargetDescriptor.authoring),
       },
@@ -171,6 +172,7 @@ async function applyPlan(
   contract: Contract<SqlStorage>,
   policy: MigrationOperationPolicy,
 ): Promise<void> {
+  await createPrismaTables(driver);
   const runner = postgresTargetDescriptor.createRunner(familyInstance);
   const executeResult = await runner.execute({
     driver,

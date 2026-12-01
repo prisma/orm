@@ -4,10 +4,7 @@ import type {
   DataTypeSupport,
 } from '@internal/framework-components/authoring';
 import type { CodecLookupWithDescriptors } from '@internal/framework-components/codec';
-import type {
-  CapabilityMatrix,
-  GeneratorFunctionRegistry,
-} from '@internal/framework-components/components';
+import type { GeneratorFunctionRegistry } from '@internal/framework-components/components';
 import type { ControlMutationDefaultRegistry } from '@internal/framework-components/control';
 import type {
   Binder,
@@ -27,13 +24,15 @@ import {
 } from '@internal/psl-parser';
 import type { PslSources } from '@internal/psl-parser/syntax';
 import { capabilityUnavailableMessage } from '@internal/sql-contract/capability-messages';
+import { DATABASE } from '@internal/sql-contract/capability-providers';
 import {
   type AuthoredColumnDefault,
   type EnumTypeHandle,
   storedAsListColumn,
 } from '@internal/sql-contract-ts/contract-builder';
 import { ifDefined } from '@internal/utils/defined';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
+import type { FutureCase } from '@internal/utils/types';
 import type { DeprecatedTypeNameWarner } from './deprecated-type-names';
 import { getAttribute, storageName } from './psl-attribute-parsing';
 import type { ColumnDescriptor } from './psl-column-resolution';
@@ -110,7 +109,7 @@ export interface CollectResolvedFieldsInput {
   readonly binder: Binder;
   readonly scalarColumnDescriptors: ReadonlyMap<string, ColumnDescriptor>;
   readonly enumHandles: ReadonlyMap<BlockSymbol, EnumTypeHandle>;
-  readonly capabilities: CapabilityMatrix;
+  readonly capabilities: readonly string[];
   /** The model's resolved namespace id — forwarded to `resolveFieldTypeDescriptor` for entity-ref value-set scoping. */
   readonly namespaceId?: string;
   /** Extension entities already lowered, keyed by namespace id — forwarded to `resolveFieldTypeDescriptor` for entity-ref type-constructor resolution (e.g. `pg.enum(Ref)`). */
@@ -148,7 +147,7 @@ const REMOVED_ATTRIBUTE_RULES: ReadonlyMap<string, RemovedAttributeRule> = new M
     Object.hasOwn(sqlAttributeSpecs.field, name),
   );
   if (overlap.length > 0) {
-    throw new InternalError(
+    throw new InvariantError(
       `Registered SQL field attributes and REMOVED_ATTRIBUTE_RULES must not overlap. Names in both: ${overlap.join(', ')}`,
     );
   }
@@ -160,6 +159,12 @@ export function describeUnsupportedSqlAttribute(sources: PslSources): DescribeUn
     if (owner.kind === 'compositeType') return undefined;
     if (owner.kind === 'mixin' && owner.keyword === 'type') return undefined;
     if (level === 'model') {
+      if (owner.kind !== 'model' && owner.kind !== 'mixin') {
+        const later: FutureCase = owner.kind;
+        throw new InvariantError(
+          `The binder reported an unsupported attribute on a declaration of kind "${later}".`,
+        );
+      }
       const source = diagnosticSource(sources, owner.node.syntax);
       return {
         code: 'PSL_UNSUPPORTED_MODEL_ATTRIBUTE',
@@ -326,17 +331,17 @@ export function collectResolvedFields(input: CollectResolvedFieldsInput): Resolv
       }
       descriptor = scalarColumnDescriptors.get(valueObjectStorageTypeName);
       if (descriptor === undefined) {
-        throw new InternalError(
+        throw new InvariantError(
           `The stack declares "${valueObjectStorageTypeName}" as its value-object storage type, but it is not one of the stack's scalar types; the control stack checks this when it is assembled.`,
         );
       }
     } else if (isListField) {
-      if (capabilities['sql']?.['scalarList'] !== true) {
+      if (!capabilities.includes(`${DATABASE}.scalarList`)) {
         diagnostics.push({
           code: 'PSL_SCALAR_LIST_UNSUPPORTED_TARGET',
           message: capabilityUnavailableMessage(
             `The scalar list field "${model.name}.${field.name}"`,
-            ['sql.scalarList'],
+            [`${DATABASE}.scalarList`],
           ),
           ...source.at(field.span),
         });

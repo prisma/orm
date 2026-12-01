@@ -33,6 +33,8 @@ import type {
   AuthoredColumnDefault,
   EnumTypeHandle,
 } from '@internal/sql-contract-ts/contract-builder';
+import { InvariantError } from '@internal/utils/invariant-error';
+import type { FutureCase } from '@internal/utils/types';
 import type { DeprecatedTypeNameWarner } from './deprecated-type-names';
 import { formatDbAttributeMigrationMessage } from './psl-attribute-parsing';
 import {
@@ -120,6 +122,10 @@ function aliasDescriptor(
       entityLabel: `Type alias "${symbol.name}"`,
       dataTypes: input.dataTypes,
     });
+  }
+  if (base.kind !== 'block') {
+    const later: FutureCase = base.kind;
+    throw new InvariantError(`Type alias "${symbol.name}" has a base of kind "${later}".`);
   }
   const descriptor = input.enumTypeDescriptors.get(base.symbol);
   if (descriptor === undefined) {

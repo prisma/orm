@@ -25,8 +25,8 @@ describe('SqliteMigrationRunner - Basic Execution', { timeout: timeouts.database
     testDb?.cleanup();
   });
 
-  it('applies an additive plan, creating the table and writing marker and ledger', async () => {
-    testDb = createTestDatabase();
+  it('applies an additive plan, creating the table and writing signature and ledger', async () => {
+    testDb = await createTestDatabase();
     const { driver } = testDb;
     const planner = sqliteTargetDescriptor.createPlanner(controlAdapter);
     const runner = sqliteTargetDescriptor.createRunner(familyInstance);
@@ -73,17 +73,17 @@ describe('SqliteMigrationRunner - Basic Execution', { timeout: timeouts.database
     );
     expect(tableRow.rows[0]!.cnt).toBe(1);
 
-    const markerRow = await driver.query<{ core_hash: string; profile_hash: string }>(
-      'SELECT core_hash, profile_hash FROM _prisma_marker WHERE space = ?',
+    const signatureRow = await driver.query<{ core_hash: string; profile_hash: string }>(
+      'SELECT core_hash, profile_hash FROM prisma_signatures WHERE space = ?',
       ['app'],
     );
-    expect(markerRow.rows[0]).toMatchObject({
+    expect(signatureRow.rows[0]).toMatchObject({
       core_hash: contract.storage.storageHash,
       profile_hash: contract.profileHash,
     });
 
     const ledgerRow = await driver.query<{ destination_core_hash: string; operations: string }>(
-      'SELECT destination_core_hash, operations FROM _prisma_ledger ORDER BY id DESC LIMIT 1',
+      'SELECT destination_core_hash, operations FROM prisma_ledger ORDER BY id DESC LIMIT 1',
     );
     expect(ledgerRow.rows[0]).toMatchObject({
       destination_core_hash: contract.storage.storageHash,
@@ -91,8 +91,8 @@ describe('SqliteMigrationRunner - Basic Execution', { timeout: timeouts.database
     expect(Array.isArray(JSON.parse(ledgerRow.rows[0]!.operations))).toBe(true);
   });
 
-  it('when schema already matches, executes empty plan and still upserts marker and appends ledger', async () => {
-    testDb = createTestDatabase();
+  it('when schema already matches, executes empty plan and still upserts signature and appends ledger', async () => {
+    testDb = await createTestDatabase();
     const { driver } = testDb;
     const planner = sqliteTargetDescriptor.createPlanner(controlAdapter);
     const runner = sqliteTargetDescriptor.createRunner(familyInstance);
@@ -156,14 +156,14 @@ describe('SqliteMigrationRunner - Basic Execution', { timeout: timeouts.database
       operationsExecuted: 0,
     });
 
-    const markerCount = await driver.query<{ cnt: number }>(
-      'SELECT COUNT(*) as cnt FROM _prisma_marker WHERE space = ?',
+    const signatureCount = await driver.query<{ cnt: number }>(
+      'SELECT COUNT(*) as cnt FROM prisma_signatures WHERE space = ?',
       ['app'],
     );
-    expect(markerCount.rows[0]!.cnt).toBe(1);
+    expect(signatureCount.rows[0]!.cnt).toBe(1);
 
     const ledgerCount = await driver.query<{ cnt: number }>(
-      'SELECT COUNT(*) as cnt FROM _prisma_ledger',
+      "SELECT COUNT(*) as cnt FROM prisma_ledger WHERE space <> '_prisma'",
     );
     expect(ledgerCount.rows[0]!.cnt).toBe(2);
   });

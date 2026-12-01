@@ -13,7 +13,7 @@ import {
 } from '@internal/sql-relational-core/ast';
 import type { SqlColumnIR, SqlTableIR } from '@internal/sql-schema-ir/types';
 import { ifDefined } from '@internal/utils/defined';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { sqliteError } from '../errors';
 import {
   INLINE_AUTOINCREMENT_PRIMARY_KEY,
@@ -27,7 +27,7 @@ import {
 function columnTypeSql(column: SqlColumnIR): string {
   const type = column.storedType;
   if (type === undefined || !isSqlDataType(type)) {
-    throw new InternalError(
+    throw new InvariantError(
       `column "${column.name}" has no data type; the expected tree must be derived via contractToSchemaIR for planning`,
     );
   }
@@ -113,7 +113,7 @@ export function ddlColumnFromNode(column: SqlColumnIR, inline: boolean): DdlColu
  * contract-based `tableToDdlParts`'s constraint half.
  *
  * A check constraint on the table node throws rather than being dropped.
- * `@@check` is refused earlier, by the `sql.checkConstraint` capability gate in
+ * `@@check` is refused earlier, by the `db.checkConstraint` capability gate in
  * PSL interpretation. The TS `check()` builder is not gated there — capabilities
  * are adapter-reported and reach the contract only after it is built — so a
  * `check()` declared against SQLite arrives here, and this is where it is

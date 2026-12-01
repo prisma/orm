@@ -10,6 +10,7 @@ import postgresTargetControl from '@internal/target-postgres/control';
 import { PostgresContractSerializer } from '@internal/target-postgres/runtime';
 import { timeouts, withClient, withDevDatabase } from '@repo/test-utils';
 import { describe, expect, it } from 'vitest';
+import { createPrismaTables } from '../../../../postgres-bootstrap';
 import type { Contract as PortContract } from './_fixture/generated/contract';
 import contractJson from './_fixture/generated/contract.json' with { type: 'json' };
 
@@ -74,6 +75,7 @@ async function pushContract(connectionString: string): Promise<void> {
       throw new Error(`Contract push planning failed: ${JSON.stringify(planResult)}`);
     }
     const plan = planResult.plan;
+    await createPrismaTables(driver);
     const runner = postgresTargetControl.createRunner(controlFamily);
     const executeResult = await runner.execute({
       driver,
@@ -83,7 +85,7 @@ async function pushContract(connectionString: string): Promise<void> {
           plan,
           migrationEdges: [
             buildFabricatedMigrationEdge({
-              currentMarkerStorageHash: plan.origin?.storageHash,
+              currentSignatureStorageHash: plan.origin?.storageHash,
               destinationStorageHash: plan.destination.storageHash,
               operationCount: plan.operations.length,
             }),
@@ -120,12 +122,9 @@ describe('ports/prisma/functional/issues-TML-1664-unknown-enum-value-read-error'
         const base = serializer.deserializeContract(
           JSON.parse(JSON.stringify(contractJson)),
         ) as PortContract;
-        const contract = {
-          ...base,
-          capabilities: { ...base.capabilities, returning: { enabled: true } },
-        } as PortContract;
+        const contract = base;
 
-        const db = postgres({ contract, url: connectionString, verifyMarker: false });
+        const db = postgres({ contract, url: connectionString, verifyContractSignature: false });
         const runtime = await db.connect();
         try {
           let caughtError: unknown;

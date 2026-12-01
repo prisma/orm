@@ -13,7 +13,8 @@ import type {
   RestatedFieldDifference,
 } from '@internal/mongo-contract-ts/contract-builder';
 import type { DiagnosticSource, FieldSymbol, PslDiagnostic, PslSpan } from '@internal/psl-parser';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
+import type { FutureCase } from '@internal/utils/types';
 import type { ResolvedTypeAlias } from './type-aliases';
 
 /** Where a part of the schema is written, for a diagnostic about it. */
@@ -72,20 +73,20 @@ export function fieldSiteKey(owner: string, fieldName: string): string {
 function fieldSiteOf(sites: SchemaSites, key: FieldKey): FieldSite {
   const site = sites.fields.get(fieldSiteKey(key.owner.name, key.field));
   if (site === undefined) {
-    throw new InternalError(`A refused field "${key.owner.name}.${key.field}" has a site.`);
+    throw new InvariantError(`A refused field "${key.owner.name}.${key.field}" has a site.`);
   }
   return site;
 }
 
 function modelSitesOf(sites: SchemaSites, model: string): ModelSites {
   const modelSites = sites.models.get(model);
-  if (modelSites === undefined) throw new InternalError(`A refused model "${model}" has sites.`);
+  if (modelSites === undefined) throw new InvariantError(`A refused model "${model}" has sites.`);
   return modelSites;
 }
 
 function indexSiteOf(sites: SchemaSites, model: string, position: number): IndexSite {
   const site = modelSitesOf(sites, model).indexes[position];
-  if (site === undefined) throw new InternalError(`Index ${position} of "${model}" has a site.`);
+  if (site === undefined) throw new InvariantError(`Index ${position} of "${model}" has a site.`);
   return site;
 }
 
@@ -176,7 +177,7 @@ function validatorDiagnostic(
     case 'enumNotListable':
     case 'enumMemberNotListable': {
       const site = sites.enums.get(refusal.enumName);
-      if (site === undefined) throw new InternalError(`Enum "${refusal.enumName}" has a site.`);
+      if (site === undefined) throw new InvariantError(`Enum "${refusal.enumName}" has a site.`);
       const subject = `enum "${refusal.enumName}"`;
       const base = { code: 'PSL_EXTENSION_INVALID_VALUE', sourceId: site.block.sourceId };
       if (refusal.kind === 'enumBsonType') {
@@ -210,10 +211,10 @@ function validatorDiagnostic(
       );
     }
     case 'embeddedModelHasVariants':
-      throw new InternalError('A PSL schema writes no embed relations.');
+      throw new InvariantError('A PSL schema writes no embed relations.');
     default: {
-      const later: '%future added value' = refusal.kind;
-      throw new InternalError(
+      const later: FutureCase = refusal.kind;
+      throw new InvariantError(
         `The PSL interpreter words every validator refusal of its own release, not "${later}".`,
       );
     }
@@ -244,12 +245,12 @@ function unsupportedNameDiagnostic(
       );
     case 'valueObject': {
       const site = sites.valueObjects.get(key.valueObject);
-      if (site === undefined) throw new InternalError(`A refused type "${name}" has a site.`);
+      if (site === undefined) throw new InvariantError(`A refused type "${name}" has a site.`);
       return at(site, code, `A composite type is named "${name}", ${UNSUPPORTED_NAME_REASON}`);
     }
     case 'enum': {
       const site = sites.enums.get(key.enumName);
-      if (site === undefined) throw new InternalError(`A refused enum "${name}" has a site.`);
+      if (site === undefined) throw new InvariantError(`A refused enum "${name}" has a site.`);
       return {
         code,
         message: `An enum is named "${name}", ${UNSUPPORTED_NAME_REASON}`,
@@ -289,7 +290,7 @@ export function refusalDiagnostic(
     case 'storedNameUnsupported': {
       const { key } = refusal;
       if (key.kind === 'relation') {
-        throw new InternalError('A PSL schema writes no embed relations.');
+        throw new InvariantError('A PSL schema writes no embed relations.');
       }
       return atField(
         fieldSiteOf(sites, key),
@@ -352,7 +353,7 @@ export function refusalDiagnostic(
     }
     case 'variantCollectionDiffers': {
       const base = modelSitesOf(sites, refusal.key.model).base;
-      if (base === undefined) throw new InternalError('A variant has a @@base site.');
+      if (base === undefined) throw new InvariantError('A variant has a @@base site.');
       return at(
         base,
         'PSL_MONGO_VARIANT_SEPARATE_COLLECTION',
@@ -366,7 +367,7 @@ export function refusalDiagnostic(
       const { model, position } = refusal.key;
       const site = modelSitesOf(sites, model).indexes[position];
       if (site === undefined)
-        throw new InternalError(`Index ${position} of "${model}" has a site.`);
+        throw new InvariantError(`Index ${position} of "${model}" has a site.`);
       switch (refusal.kind) {
         case 'indexFieldUnknown':
           return at(
@@ -404,7 +405,7 @@ export function refusalDiagnostic(
       const { model, position } = refusal.key;
       const site = modelSitesOf(sites, model).indexes[position];
       if (site === undefined)
-        throw new InternalError(`Index ${position} of "${model}" has a site.`);
+        throw new InvariantError(`Index ${position} of "${model}" has a site.`);
       return at(
         site,
         'PSL_INVALID_INDEX',
@@ -417,7 +418,7 @@ export function refusalDiagnostic(
         refusal.key.owner.name,
       );
     case 'generatorPhaseSetTwice':
-      throw new InternalError(
+      throw new InvariantError(
         `Field "${refusal.key.owner.name}.${refusal.key.field}" sets a phase twice, which PSL refuses as a repeated type alias attribute before building.`,
       );
     case 'generatedList':
@@ -452,7 +453,7 @@ export function refusalDiagnostic(
     }
     case 'enumMemberProblem': {
       const site = sites.enums.get(refusal.enumName);
-      if (site === undefined) throw new InternalError(`Enum "${refusal.enumName}" has a site.`);
+      if (site === undefined) throw new InvariantError(`Enum "${refusal.enumName}" has a site.`);
       return enumMemberProblemDiagnostic(refusal.problem, site.block);
     }
     case 'enumUnknown': {
@@ -465,7 +466,7 @@ export function refusalDiagnostic(
     }
     case 'discriminatorValueDuplicate': {
       const base = modelSitesOf(sites, refusal.key.variant).base;
-      if (base === undefined) throw new InternalError('A variant has a @@base site.');
+      if (base === undefined) throw new InvariantError('A variant has a @@base site.');
       return at(
         base,
         'PSL_DUPLICATE_DISCRIMINATOR_VALUE',
@@ -478,7 +479,7 @@ export function refusalDiagnostic(
     case 'discriminatorWithoutVariants': {
       const model = refusal.key.model;
       const site = modelSitesOf(sites, model).discriminator;
-      if (site === undefined) throw new InternalError('A base has a @@discriminator site.');
+      if (site === undefined) throw new InvariantError('A base has a @@discriminator site.');
       switch (refusal.kind) {
         case 'discriminatorFieldUnknown':
           return at(
@@ -515,7 +516,7 @@ export function refusalDiagnostic(
     }
     case 'discriminatorValue': {
       const base = modelSitesOf(sites, refusal.key.variant).base;
-      if (base === undefined) throw new InternalError('A variant has a @@base site.');
+      if (base === undefined) throw new InvariantError('A variant has a @@base site.');
       const valueSite = { source: base.source, span: base.valueSpan };
       if (refusal.refusal.kind === 'unreadable') {
         return { ...refusal.refusal.refusal, ...valueSite.source.at(valueSite.span) };
@@ -534,7 +535,7 @@ export function refusalDiagnostic(
     }
     case 'baseWithoutDiscriminator': {
       const base = modelSitesOf(sites, refusal.key.variant).base;
-      if (base === undefined) throw new InternalError('A variant has a @@base site.');
+      if (base === undefined) throw new InvariantError('A variant has a @@base site.');
       return at(
         base,
         'PSL_ORPHANED_BASE',
@@ -554,10 +555,10 @@ export function refusalDiagnostic(
     case 'listedVariantMissing':
     case 'baseUnknown':
     case 'variantWithoutValue':
-      throw new InternalError(`A PSL definition cannot be refused with "${refusal.kind}".`);
+      throw new InvariantError(`A PSL definition cannot be refused with "${refusal.kind}".`);
     default: {
-      const later: '%future added value' = refusal.kind;
-      throw new InternalError(
+      const later: FutureCase = refusal.kind;
+      throw new InvariantError(
         `The PSL interpreter words every refusal of its own release, not "${later}".`,
       );
     }

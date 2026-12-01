@@ -1,6 +1,5 @@
-import type { ContractMarkerRecord } from '@internal/contract/types';
 import {
-  compareMarkerDatabasePolicies,
+  compareDatabasePolicies,
   createControlStack,
   type DatabasePolicies,
   DEFAULT_DATABASE_POLICIES,
@@ -60,15 +59,45 @@ describe('mongoFamilyDescriptor', () => {
 });
 
 describe('createMongoFamilyInstance', () => {
-  it('names the marker location its control adapter names', () => {
+  it('names the signature location its control adapter names', () => {
     const instance = createMongoFamilyInstance(
       createControlStack({
         family: mongoFamilyDescriptor,
         target: stubMongoTargetDescriptor,
-        adapter: stubAdapterDescriptor({ markerLocation: 'stub_markers' }),
+        adapter: stubAdapterDescriptor({ signatureLocation: 'stub_signatures' }),
       }),
     );
-    expect(instance.markerLocation).toBe('stub_markers');
+    expect(instance.signatureLocation).toBe('stub_signatures');
+  });
+
+  it('names the config location its control adapter names', () => {
+    const instance = createMongoFamilyInstance(
+      createControlStack({
+        family: mongoFamilyDescriptor,
+        target: stubMongoTargetDescriptor,
+        adapter: stubAdapterDescriptor({ databaseConfigLocation: 'stub_config' }),
+      }),
+    );
+    expect(instance.databaseConfigLocation).toBe('stub_config');
+  });
+
+  it("reads the database's config through its control adapter", async () => {
+    const instance = createMongoFamilyInstance(
+      createControlStack({
+        family: mongoFamilyDescriptor,
+        target: stubMongoTargetDescriptor,
+        adapter: stubAdapterDescriptor({
+          readDatabaseConfig: async () => ({ policies: { change: ['migrate'] } }),
+        }),
+      }),
+    );
+    const driver = { targetId: 'mongo' } as Parameters<
+      typeof instance.readDatabaseConfig
+    >[0]['driver'];
+
+    expect(await instance.readDatabaseConfig({ driver })).toEqual({
+      policies: { change: ['migrate'] },
+    });
   });
 
   it('verify() requires a valid contract', async () => {
@@ -109,16 +138,18 @@ describe('createMongoFamilyInstance', () => {
     expect(hasSchemaView(instance)).toBe(true);
   });
 
-  it('readMarker() with a non-mongo driver raises CONTRACT.TARGET_MISMATCH', async () => {
+  it('readSignature() with a non-mongo driver raises CONTRACT.TARGET_MISMATCH', async () => {
     const stack = createControlStack({
       family: mongoFamilyDescriptor,
       target: stubMongoTargetDescriptor,
       adapter: stubAdapterDescriptor({}),
     });
     const instance = createMongoFamilyInstance(stack);
-    const driver = { targetId: 'postgres' } as Parameters<typeof instance.readMarker>[0]['driver'];
+    const driver = { targetId: 'postgres' } as Parameters<
+      typeof instance.readSignature
+    >[0]['driver'];
     try {
-      await instance.readMarker({ driver, space: 'app' });
+      await instance.readSignature({ driver, space: 'app' });
       expect.fail('expected throw');
     } catch (e) {
       expect(isStructuredError(e)).toBe(true);
@@ -134,8 +165,8 @@ describe('createMongoFamilyInstance', () => {
       { storageHash: 'moved', profileHash: 'moved-profile' },
     ];
     const adapter = {
-      readMarker: async () => reads.shift() ?? null,
-      updateMarker: async () => false,
+      readSignature: async () => reads.shift() ?? null,
+      updateSignature: async () => false,
     } as unknown as MongoControlAdapter<'mongo'>;
     const stack = createControlStack({
       family: mongoFamilyDescriptor,
@@ -172,15 +203,15 @@ describe('createMongoFamilyInstance', () => {
     ]);
   });
 
-  it('signSpaces() writes the marker of each space it is given', async () => {
+  it('signSpaces() writes the signature of each space it is given', async () => {
     const writes: string[] = [];
     const adapter = {
-      readMarker: async (_driver: unknown, space: string) =>
+      readSignature: async (_driver: unknown, space: string) =>
         space === 'app' ? null : { storageHash: 'old', profileHash: 'old' },
-      initMarker: async (_driver: unknown, space: string) => {
+      initSignature: async (_driver: unknown, space: string) => {
         writes.push(`init ${space}`);
       },
-      updateMarker: async (_driver: unknown, space: string) => {
+      updateSignature: async (_driver: unknown, space: string) => {
         writes.push(`update ${space}`);
         return true;
       },
@@ -219,14 +250,14 @@ describe('createMongoFamilyInstance', () => {
     expect(writes).toEqual(['init app', 'update audit']);
   });
 
-  it('signSpaces() leaves a marker that changed after verification as it was', async () => {
+  it('signSpaces() leaves a signature that changed after verification as it was', async () => {
     const writes: string[] = [];
     const adapter = {
-      readMarker: async () => ({ storageHash: 'moved', profileHash: 'moved-profile' }),
-      initMarker: async (_driver: unknown, space: string) => {
+      readSignature: async () => ({ storageHash: 'moved', profileHash: 'moved-profile' }),
+      initSignature: async (_driver: unknown, space: string) => {
         writes.push(`init ${space}`);
       },
-      updateMarker: async (_driver: unknown, space: string) => {
+      updateSignature: async (_driver: unknown, space: string) => {
         writes.push(`update ${space}`);
         return true;
       },
@@ -272,24 +303,19 @@ describe('createMongoFamilyInstance', () => {
       let policies: unknown = recorded;
       let changed = false;
       const adapter = {
-        readMarker: async () => ({ ...expected, meta: { policies } }),
-        initMarker: async (...args: unknown[]) => {
+        readSignature: async () => ({ ...expected, meta: { policies } }),
+        readDatabaseConfig: async () => ({ policies }),
+        initSignature: async (...args: unknown[]) => {
           writes.push(['init', ...args.slice(1)]);
         },
-        updateMarker: async (...args: unknown[]) => {
+        updateSignature: async (...args: unknown[]) => {
           writes.push(['update', ...args.slice(1)]);
           if (options.policiesAfterCheck !== undefined && !changed) {
             policies = options.policiesAfterCheck;
             changed = true;
           }
           const held = args[4] as DatabasePolicies | undefined;
-          return (
-            held === undefined ||
-            compareMarkerDatabasePolicies(
-              { ...expected, meta: { policies } } as unknown as ContractMarkerRecord,
-              held,
-            ).kind === 'held'
-          );
+          return held === undefined || compareDatabasePolicies({ policies }, held).kind === 'held';
         },
       } as unknown as MongoControlAdapter<'mongo'>;
       const instance = createMongoFamilyInstance(
@@ -334,7 +360,7 @@ describe('createMongoFamilyInstance', () => {
       });
     });
 
-    it('swaps the application marker only while it stores the policies read', async () => {
+    it('swaps the application signature only while it stores the policies read', async () => {
       const { instance, contract, driver, contractHashes, writes } = policiesStore();
 
       const [signature] = await instance.signSpaces({

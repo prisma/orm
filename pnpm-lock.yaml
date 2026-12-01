@@ -1338,12 +1338,6 @@ importers:
         specifier: 'catalog:'
         version: 5.9.3
 
-  packages/0-shared/extension-author-tools:
-    dependencies:
-      typescript:
-        specifier: '>=5.9'
-        version: 5.9.3
-
   packages/0-shared/publish-surface:
     devDependencies:
       '@repo/tsconfig':
@@ -1494,6 +1488,9 @@ importers:
       '@repo/tsdown':
         specifier: workspace:8.0.0-rc.25
         version: link:../../../0-config/tsdown
+      arktype-second-copy:
+        specifier: npm:arktype@2.2.9
+        version: arktype@2.2.9
       tsdown:
         specifier: 'catalog:'
         version: 0.22.14(tsx@4.23.15)(typescript@5.9.3)
@@ -1722,9 +1719,6 @@ importers:
       arktype:
         specifier: ^2.2.9
         version: 2.2.10
-      ci-info:
-        specifier: ^4.3.1
-        version: 4.4.0
       clipanion:
         specifier: 4.0.0-rc.4
         version: 4.0.0-rc.4(typanion@3.14.0)
@@ -2812,6 +2806,9 @@ importers:
       '@internal/utils':
         specifier: workspace:8.0.0-rc.25
         version: link:../../../1-framework/0-foundation/utils
+      '@standard-schema/spec':
+        specifier: ^1.1.0
+        version: 1.1.0
       arktype:
         specifier: ^2.2.9
         version: 2.2.10
@@ -2825,6 +2822,9 @@ importers:
       '@repo/tsdown':
         specifier: workspace:8.0.0-rc.25
         version: link:../../../0-config/tsdown
+      arktype-second-copy:
+        specifier: npm:arktype@2.2.9
+        version: arktype@2.2.9
       tsdown:
         specifier: 'catalog:'
         version: 0.22.14(tsx@4.23.15)(typescript@5.9.3)
@@ -3463,6 +3463,9 @@ importers:
       '@repo/tsdown':
         specifier: workspace:8.0.0-rc.25
         version: link:../../0-config/tsdown
+      arktype-second-copy:
+        specifier: npm:arktype@2.2.9
+        version: arktype@2.2.9
       tsdown:
         specifier: 'catalog:'
         version: 0.22.14(tsx@4.23.15)(typescript@5.9.3)
@@ -3962,6 +3965,9 @@ importers:
 
   packages/3-targets/0-shared/type-implementations:
     dependencies:
+      '@internal/utils':
+        specifier: workspace:8.0.0-rc.25
+        version: link:../../../1-framework/0-foundation/utils
       temporal-spec:
         specifier: 1.0.1
         version: 1.0.1
@@ -5066,6 +5072,9 @@ importers:
       '@internal/sql-errors':
         specifier: workspace:8.0.0-rc.25
         version: link:../../../2-sql-family/1-core/errors
+      '@prisma/cli-engine':
+        specifier: 0.10.4
+        version: 0.10.4(@prisma/management-api-sdk@1.76.0)(magicast@0.5.4)
       '@repo/test-utils':
         specifier: workspace:8.0.0-rc.25
         version: link:../../../../test/utils
@@ -5497,6 +5506,9 @@ importers:
       '@internal/sql-errors':
         specifier: workspace:8.0.0-rc.25
         version: link:../../../2-sql-family/1-core/errors
+      '@prisma/cli-engine':
+        specifier: 0.10.4
+        version: 0.10.4(@prisma/management-api-sdk@1.76.0)(magicast@0.5.4)
       '@repo/test-utils':
         specifier: workspace:8.0.0-rc.25
         version: link:../../../../test/utils
@@ -6759,9 +6771,6 @@ importers:
       c12:
         specifier: ^3.3.4
         version: 3.3.4(magicast@0.5.4)
-      ci-info:
-        specifier: ^4.3.1
-        version: 4.4.0
       clipanion:
         specifier: 4.0.0-rc.4
         version: 4.0.0-rc.4(typanion@3.14.0)
@@ -6856,33 +6865,18 @@ importers:
       '@prisma/orm-extension-pgvector':
         specifier: workspace:8.0.0-rc.25
         version: link:../../../packages/9-public/@prisma/orm-extension-pgvector
-      '@prisma/orm-extension-postgis':
-        specifier: workspace:8.0.0-rc.25
-        version: link:../../../packages/9-public/@prisma/orm-extension-postgis
-      '@prisma/orm-family-mongo':
-        specifier: workspace:8.0.0-rc.25
-        version: link:../../../packages/9-public/@prisma/orm-family-mongo
       '@prisma/orm-family-sql':
         specifier: workspace:8.0.0-rc.25
         version: link:../../../packages/9-public/@prisma/orm-family-sql
       '@prisma/orm-framework':
         specifier: workspace:8.0.0-rc.25
         version: link:../../../packages/9-public/@prisma/orm-framework
-      '@prisma/orm-mongo':
-        specifier: workspace:8.0.0-rc.25
-        version: link:../../../packages/9-public/@prisma/orm-mongo
       '@prisma/orm-postgres':
         specifier: workspace:8.0.0-rc.25
         version: link:../../../packages/9-public/@prisma/orm-postgres
-      '@prisma/orm-postgres-contrib':
-        specifier: workspace:8.0.0-rc.25
-        version: link:../../../packages/9-public/@prisma/orm-postgres-contrib
       '@prisma/orm-sqlite':
         specifier: workspace:8.0.0-rc.25
         version: link:../../../packages/9-public/@prisma/orm-sqlite
-      '@prisma/orm-target-mongo':
-        specifier: workspace:8.0.0-rc.25
-        version: link:../../../packages/9-public/@prisma/orm-target-mongo
       '@prisma/orm-target-postgres':
         specifier: workspace:8.0.0-rc.25
         version: link:../../../packages/9-public/@prisma/orm-target-postgres
@@ -7257,6 +7251,9 @@ importers:
       '@prisma/orm-target-postgres':
         specifier: workspace:8.0.0-rc.25
         version: link:../../../../packages/9-public/@prisma/orm-target-postgres
+      '@prisma/orm-target-sqlite':
+        specifier: workspace:8.0.0-rc.25
+        version: link:../../../../packages/9-public/@prisma/orm-target-sqlite
       '@prisma/orm-toolchain':
         specifier: workspace:8.0.0-rc.25
         version: link:../../../../packages/9-public/@prisma/orm-toolchain
@@ -7512,6 +7509,9 @@ importers:
       '@internal/utils':
         specifier: workspace:8.0.0-rc.25
         version: link:../../packages/1-framework/0-foundation/utils
+      arktype:
+        specifier: 'catalog:'
+        version: 2.2.10
     devDependencies:
       '@prisma/dev':
         specifier: 'catalog:'
@@ -7550,8 +7550,14 @@ packages:
     resolution: {integrity: sha512-UrcABB+4bUrFABwbluTIBErXwvbsU/V7TZWfmbgJfbkwiBuziS9gxdODUyuiecfdGQ85jglMW6juS3+z5TsKLw==}
     engines: {node: '>=10'}
 
+  '@ark/schema@0.56.8':
+    resolution: {integrity: sha512-R05TOe85oQBGFFw2zKMuZpqkXibLKuC/aJt6VwFn5Cjc4x3NkWfhvGRpRDycNkj3ddcHnOPtIsmjVowJO9Yxdw==}
+
   '@ark/schema@0.56.9':
     resolution: {integrity: sha512-3kFUweE9PagqzEC9FEOirBRrVxBj0D6o8UiZDDrCyrcaBepRFHjUezf6MuTk8mKfJ4NKzSsaUCOVK+jzcm+dPw==}
+
+  '@ark/util@0.56.8':
+    resolution: {integrity: sha512-XLiQyGfpJcws1zCtp2Cva8s1oheCdFn1Rt6JSyC4NnkDrpwCJnlaiawuuOc1Z97vMH+jEzW5vyyf0xOju5wUQA==}
 
   '@ark/util@0.56.9':
     resolution: {integrity: sha512-/yA1me+AMmI75VaQ5owz1A1owopAJ0ZZFXy9SI1Q69kErJfxuglQBYjGeOTFyygJjZ9Rf4UjCtD5XTuEiNiGHw==}
@@ -11343,11 +11349,17 @@ packages:
     resolution: {integrity: sha512-COROpnaoap1E2F000S62r6A60uHZnmlvomhfyT2DlTcrY1OrBKn2UhH7qn5wTC9zMvD0AY7csdPSNwKP+7WiQw==}
     engines: {node: '>= 0.4'}
 
+  arkregex@0.0.14:
+    resolution: {integrity: sha512-G3I/uCtWE0IKQiPh0qqmmAFDdtjZKZQ5mNPR6gJBeAMZ7VqYCpoaDeXnLju2Zo6ywExtmxZJELeVFb0MPDjPyA==}
+
   arkregex@0.0.15:
     resolution: {integrity: sha512-mu9vS4b8kTipqr2AfVIL1NYhGH47CZgPdYFzB762lu4/dsxm7hmNsN3ayDahcM9OhepOpTQc+W744yh4KE+mAw==}
 
   arktype@2.2.10:
     resolution: {integrity: sha512-xfum3++1RGjULFBeeXph3XrejEhAfswZlpH/V5m324j8aZ/53tHUd8OPCXE1v5iU/2UEkn/ZDFUT0Exkjv96xA==}
+
+  arktype@2.2.9:
+    resolution: {integrity: sha512-Cja0IMEn19rB35on9da1i1z6QMasuS7ULffXbetCry09jvCGYT8Bi1KgYiqri5FymF4nQAXkM90yksYkgSK2EA==}
 
   asn1js@3.1.0:
     resolution: {integrity: sha512-HWYi1THkOqguCiO+vwj09ZkQFD2kKEsejYHAYCtX0D80WVdoDnvRc9IukXX/jeb0T9NRWJnRtqwdbHltnFjwXA==}
@@ -14512,9 +14524,15 @@ snapshots:
 
   '@alloc/quick-lru@5.2.0': {}
 
+  '@ark/schema@0.56.8':
+    dependencies:
+      '@ark/util': 0.56.8
+
   '@ark/schema@0.56.9':
     dependencies:
       '@ark/util': 0.56.9
+
+  '@ark/util@0.56.8': {}
 
   '@ark/util@0.56.9': {}
 
@@ -17794,6 +17812,10 @@ snapshots:
 
   aria-query@5.3.2: {}
 
+  arkregex@0.0.14:
+    dependencies:
+      '@ark/util': 0.56.8
+
   arkregex@0.0.15:
     dependencies:
       '@ark/util': 0.56.9
@@ -17803,6 +17825,12 @@ snapshots:
       '@ark/schema': 0.56.9
       '@ark/util': 0.56.9
       arkregex: 0.0.15
+
+  arktype@2.2.9:
+    dependencies:
+      '@ark/schema': 0.56.8
+      '@ark/util': 0.56.8
+      arkregex: 0.0.14
 
   asn1js@3.1.0:
     dependencies:

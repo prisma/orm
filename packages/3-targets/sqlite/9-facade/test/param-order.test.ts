@@ -7,7 +7,7 @@ import { contractFromJson } from '../src/exports/static';
 const contract = contractFromJson<Contract>(contractJson);
 
 function createClient() {
-  return sqlite({ contract, path: ':memory:', verifyMarker: false });
+  return sqlite({ contract, path: ':memory:', verifyContractSignature: false });
 }
 
 type Client = ReturnType<typeof createClient>;

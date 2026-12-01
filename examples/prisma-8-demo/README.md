@@ -8,7 +8,7 @@ This demo shows:
 
 - Using Prisma 8's query lanes (SQL DSL, Raw SQL, etc.)
 - Creating Plans and executing them via the Runtime
-- Contract verification and marker management
+- Contract verification and contract signature management
 - Native Prisma 8 patterns and best practices
 - ORM client end-to-end examples using `@internal/sql-orm-client`
 - **Two workflows**: Emit workflow (JSON-based) and No-Emit workflow (TypeScript-based)
@@ -39,7 +39,7 @@ Uses emitted `contract.json` and `contract.d.ts` files with the Postgres one-lin
 
 ```bash
 pnpm emit
-pnpm db:init   # Creates schema + contract marker
+pnpm db:init   # Creates schema + contract signature
 pnpm seed
 pnpm start -- users
 ```
@@ -127,7 +127,7 @@ The demo includes ORM client examples under `src/orm-client/`. `src/prisma/db.ts
 - `ormClientFindUserByIdCached(id, orm, options?)` — opt-in cached `first({ id })` lookup via `cacheAnnotation({ key: userCacheKey(id), bypass? })` from `@internal/middleware-cache`
 - `ormClientGetUsersCached(limit, orm, options?)` — opt-in cached `User.all()` listing, with optional explicit cache-key override
 - `ormClientUpdateUserEmailInvalidatingCache(id, email, orm)` — `update({ email })` annotated with `invalidateAnnotation({ keys: [userCacheKey(id)] })`, which removes the cached lookup once the update commits
-- `ormClientGetRecentPosts(since, orderBy, direction, limit, orm)` — **query fragments**: `createdSince` (`db.orm.fragment`, a scope for any model with a `createdAt` field), `orderByField` (a field to order by, named in the request and checked at run time) and `postSummary` (`db.orm.public.Post.fragment`, the shared `select` and `include` of a post), from `src/orm-client/fragments.ts`
+- `ormClientGetRecentPosts(since, orderBy, direction, limit, orm)` — **query fragments**: `createdSince` (`db.fragment`, a scope for any model with a `createdAt` field), `orderByField` (a field to order by, named in the request and checked at run time) and `postSummary` (`db.orm.public.Post.fragment`, the shared `select` and `include` of a post), from `src/orm-client/fragments.ts`
 - `ormClientGetFilteredPosts({ userId?, before? }, limit, orm)` — **a conditional query with `with`**: `orm.Post.with((posts) => (input.userId !== undefined ? posts.where({ userId: input.userId }) : posts))` applies a filter only when the input names it, and `createdBefore` is a row fragment for any model with a `createdAt` field, run with `where` and typed with `CodecField` in `src/orm-client/fragments.ts`
 - `ormClientGetRecentUsers(since, limit, orm)` — the same `createdSince` on users and on their included posts, which `postSummary` shapes inside the include refinement
 - `ormClientSearchPostsByTitle(query, limit, orm)` — **full-text search**: `p.title.fullTextMatches(websearchToTsquery(query))` filtered and `p.title.fullTextRank(websearchToTsquery(query)).desc()` ordered, over the GIN index `@@fullTextIndex([title])` declares
@@ -448,7 +448,6 @@ Run `pnpm dev` for the Vite app that visualizes the contract. It renders directl
 - `src/main.ts` - App entrypoint with arktype config validation (emit workflow)
 - `src/main-no-emit.ts` - App entrypoint with arktype config validation (no-emit workflow)
 - `src/app/` - React browser visualization (validates contract, renders from constructed Contract)
-- `scripts/stamp-marker.ts` - Contract marker management
 - `scripts/seed.ts` - Database seeding (includes vector embeddings)
 - `src/queries/similarity-search.ts` - Example vector similarity search query
 - `src/queries/full-text-search.ts` - Example full-text search over the `post_title_search` index with `fullTextMatches`, `fullTextRank` and `fullTextHeadline`

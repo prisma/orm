@@ -51,7 +51,7 @@ beforeEach(async () => {
   for (const col of collections) {
     await db.dropCollection(col['name'] as string);
   }
-  await controlAdapter.initMarker(new MongoControlDriver(db, client), 'app', {
+  await controlAdapter.initSignature(new MongoControlDriver(db, client), 'app', {
     storageHash: 'origin',
     profileHash: 'p1',
   });
@@ -71,7 +71,7 @@ function contractWith(collections: Record<string, MongoCollection>): MongoContra
     target: 'mongo',
     targetFamily: 'mongo',
     profileHash: 'p1',
-    capabilities: {},
+    requiredCapabilities: [],
     extensions: {},
     meta: {},
     roots: {},
@@ -132,7 +132,7 @@ async function run(
     plan,
     migrationEdges: [
       buildFabricatedMigrationEdge({
-        currentMarkerStorageHash: 'origin',
+        currentSignatureStorageHash: 'origin',
         destinationStorageHash: 'dest',
         operationCount: operations.length,
       }),
@@ -193,7 +193,7 @@ describe('MongoMigrationRunner - field rewrites', () => {
       await createClosedUsers();
       const first = await run(renameNamePlan, usersWithFullName);
       expect(first.ok).toBe(true);
-      await controlAdapter.updateMarker(new MongoControlDriver(db, client), 'app', 'dest', {
+      await controlAdapter.updateSignature(new MongoControlDriver(db, client), 'app', 'dest', {
         storageHash: 'origin',
         profileHash: 'p1',
       });

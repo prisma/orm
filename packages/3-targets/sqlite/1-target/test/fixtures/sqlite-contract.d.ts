@@ -20,7 +20,7 @@ export type StorageHash =
   StorageHashBase<'de648b48ee2b3effab60699b3accb6b5613b421c6d9b77b9e8081ef1b0d50974'>;
 export type ExecutionHash = ExecutionHashBase<string>;
 export type ProfileHash =
-  ProfileHashBase<'1443bff8134ba6b07ab8ac7fc102bbb76d117a698c54062c3144c53a291cfe69'>;
+  ProfileHashBase<'6fcdcb1663ea6c706cbccb621c8e04a8f7f4e90ba9d84e7585ade409efd2e2b2'>;
 
 export type CodecTypes = SqliteTypes;
 export type LaneCodecTypes = CodecTypes;
@@ -796,17 +796,15 @@ type ContractBase = Omit<
       };
     };
   };
-  readonly capabilities: {
-    readonly sql: {
-      readonly foreignKeys: true;
-      readonly insertOnConflictSkip: true;
-      readonly insertOnConflictWithoutTarget: true;
-      readonly jsonAgg: true;
-      readonly limit: true;
-      readonly orderBy: true;
-      readonly returning: true;
-    };
-  };
+  readonly requiredCapabilities: readonly (
+    | 'db.foreignKeys'
+    | 'db.insertOnConflictSkip'
+    | 'db.insertOnConflictWithoutTarget'
+    | 'db.jsonAgg'
+    | 'db.limit'
+    | 'db.orderBy'
+    | 'db.returning'
+  )[];
   readonly extensions: {};
   readonly meta: {};
 

@@ -47,7 +47,7 @@ const aggregate = { targetId: 'postgres', app: { spaceId: 'app' } } as Pick<
 >;
 
 describe('planSpacePath — empty-graph spaces', () => {
-  it('an all-external extension space with no marker resolves declaratively to its head ref', () => {
+  it('an all-external extension space with no signature resolves declaratively to its head ref', () => {
     const outcome = planSpacePath({
       storageNameOf: (operation) => operation.id,
       accessChangesOf: () => [],
@@ -55,7 +55,7 @@ describe('planSpacePath — empty-graph spaces', () => {
       aggregate,
       targetHash: HEAD_HASH,
       refInvariants: undefined,
-      liveMarker: null,
+      liveSignature: null,
     });
 
     expect(outcome.kind).toBe('ok');
@@ -66,7 +66,7 @@ describe('planSpacePath — empty-graph spaces', () => {
     expect(outcome.plan.strategy).toBe('declared-state');
   });
 
-  it('an extension space with a stale marker advances declaratively to the new head', () => {
+  it('an extension space with a stale signature advances declaratively to the new head', () => {
     const outcome = planSpacePath({
       storageNameOf: (operation) => operation.id,
       accessChangesOf: () => [],
@@ -74,7 +74,7 @@ describe('planSpacePath — empty-graph spaces', () => {
       aggregate,
       targetHash: HEAD_HASH,
       refInvariants: undefined,
-      liveMarker: {
+      liveSignature: {
         storageHash: '01d0000000000000000000000000000000000000000000000000000000000000',
         invariants: [],
       },
@@ -86,7 +86,7 @@ describe('planSpacePath — empty-graph spaces', () => {
     expect(outcome.plan.plan.destination).toEqual({ storageHash: HEAD_HASH });
   });
 
-  it('an extension space already at head stays an at-head resolution (no marker rewrite)', () => {
+  it('an extension space already at head stays an at-head resolution (no signature rewrite)', () => {
     const outcome = planSpacePath({
       storageNameOf: (operation) => operation.id,
       accessChangesOf: () => [],
@@ -94,7 +94,7 @@ describe('planSpacePath — empty-graph spaces', () => {
       aggregate,
       targetHash: HEAD_HASH,
       refInvariants: undefined,
-      liveMarker: { storageHash: HEAD_HASH, invariants: [] },
+      liveSignature: { storageHash: HEAD_HASH, invariants: [] },
     });
 
     expect(outcome.kind).toBe('at-head');
@@ -108,7 +108,7 @@ describe('planSpacePath — empty-graph spaces', () => {
       aggregate,
       targetHash: HEAD_HASH,
       refInvariants: undefined,
-      liveMarker: null,
+      liveSignature: null,
     });
 
     expect(outcome.kind).toBe('unsatisfiable');
@@ -117,7 +117,7 @@ describe('planSpacePath — empty-graph spaces', () => {
   });
 
   it('an extension space with a MANAGED element and no migrations is never-planned, not advanced', () => {
-    // Advancing a marker without migrations is valid only when nothing in
+    // Advancing a signature without migrations is valid only when nothing in
     // the space is Prisma 8-managed. A managed element with no authored
     // graph is an authoring bug and must fail loudly.
     const outcome = planSpacePath({
@@ -127,13 +127,13 @@ describe('planSpacePath — empty-graph spaces', () => {
       aggregate,
       targetHash: HEAD_HASH,
       refInvariants: undefined,
-      liveMarker: null,
+      liveSignature: null,
     });
 
     expect(outcome).toEqual({
       kind: 'never-planned',
       spaceId: 'broken-extension',
-      liveMarker: null,
+      liveSignature: null,
       targetHash: HEAD_HASH,
     });
   });
@@ -146,13 +146,13 @@ describe('planSpacePath — empty-graph spaces', () => {
       aggregate,
       targetHash: HEAD_HASH,
       refInvariants: undefined,
-      liveMarker: null,
+      liveSignature: null,
     });
 
     expect(outcome).toEqual({
       kind: 'never-planned',
       spaceId: 'app',
-      liveMarker: null,
+      liveSignature: null,
       targetHash: HEAD_HASH,
     });
   });
@@ -176,7 +176,7 @@ describe('planSpacePath — empty-graph spaces', () => {
       aggregate,
       targetHash: EMPTY_CONTRACT_HASH,
       refInvariants: undefined,
-      liveMarker: null,
+      liveSignature: null,
     });
 
     expect(outcome.kind).toBe('at-head');

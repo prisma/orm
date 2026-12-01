@@ -5,8 +5,9 @@ import { createDataTypeLookup, emptyCodecLookup } from '@internal/framework-comp
 import type { TargetPackRef } from '@internal/framework-components/components';
 import type { SqlNamespaceBase, SqlNamespaceInput } from '@internal/sql-contract/types';
 import { ifDefined } from '@internal/utils/defined';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { ok } from '@internal/utils/result';
+import type { FutureCase } from '@internal/utils/types';
 import { extname } from 'pathe';
 import { buildSqlContractFromDefinition } from './build-contract';
 import { contractError } from './contract-errors';
@@ -60,11 +61,21 @@ function otherTargetGuidance(
   actual: string,
   expected: ConfigTarget,
 ): { readonly why: string; readonly fix: string } {
-  if (format === 'psl') {
-    return {
-      why: `The contract config read the schema for target "${actual}".`,
-      fix: `Pass the schema's path as \`contract\`, so the config reads it for target "${expected.target.targetId}".`,
-    };
+  switch (format) {
+    case 'psl':
+      return {
+        why: `The contract config read the schema for target "${actual}".`,
+        fix: `Pass the schema's path as \`contract\`, so the config reads it for target "${expected.target.targetId}".`,
+      };
+    case 'typescript':
+      break;
+    default: {
+      const later: FutureCase = format;
+      return {
+        why: `The contract source, of format "${later}", was built for target "${actual}".`,
+        fix: `Build the contract for target "${expected.target.targetId}".`,
+      };
+    }
   }
   if (inputs?.[0] === undefined) {
     return {
@@ -210,7 +221,7 @@ export function typescriptContractFromPath(
       load: async (context) => {
         const [absolutePath] = context.resolvedInputs;
         if (absolutePath === undefined) {
-          throw new InternalError(
+          throw new InvariantError(
             'typescriptContractFromPath: context.resolvedInputs is empty. The CLI config loader should populate it from source.inputs.',
           );
         }

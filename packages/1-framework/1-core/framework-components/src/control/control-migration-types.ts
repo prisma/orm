@@ -14,6 +14,7 @@ import type { ImportRequirement } from '@internal/ts-render';
 import { ifDefined } from '@internal/utils/defined';
 import type { Result } from '@internal/utils/result';
 import { type StructuredError, structuredError } from '@internal/utils/structured-error';
+import type { NonExhaustive } from '@internal/utils/types';
 import type { TargetBoundComponentDescriptor } from '../shared/framework-components';
 import type {
   ControlAdapterInstance,
@@ -93,11 +94,13 @@ export interface MigrationMetadata {
  *   change that can change values.
  * - 'data': reads and writes rows, such as a backfill or a type conversion, as its author wrote.
  */
-export type MigrationOperationClass = 'additive' | 'widening' | 'destructive' | 'data';
+export type MigrationOperationClass = NonExhaustive<
+  'additive' | 'widening' | 'destructive' | 'data'
+>;
 
 /**
  * The state a plan asserts it starts from: the storage hash, and optionally the profile hash, the
- * runner checks the marker for. A planner's `origin` option and a plan's `origin` share this type.
+ * runner checks the signature for. A planner's `origin` option and a plan's `origin` share this type.
  */
 export interface PlanOrigin {
   readonly storageHash: string;
@@ -229,7 +232,7 @@ export interface MigrationPlan {
   readonly targetId: string;
   /**
    * Contract space this plan applies to. Runners cross-check
-   * `options.space` against `plan.spaceId` so the marker row gets keyed
+   * `options.space` against `plan.spaceId` so the signature row gets keyed
    * by the right space when applying via {@link MigrationRunner.execute}.
    *
    * Optional because not every plan carries a space id; when present,
@@ -253,7 +256,7 @@ export interface MigrationPlan {
    * ops. Authored migrations carry the canonical value from
    * `migration.json.providedInvariants`; planner-built plans (`db init`,
    * `db update`) omit it (the runner treats it as `[]`). Runners read this
-   * field for marker writes and self-edge no-op detection rather than
+   * field for signature writes and self-edge no-op detection rather than
    * re-deriving from `operations`, since the manifest is the canonical
    * source for the invariant set across all runners (postgres, sqlite,
    * mongo).
@@ -377,7 +380,7 @@ export interface CheckExpectation {
 /** A check of an operation that did not hold: before the operation ran (`precheck`), or after it (`postcheck`). */
 export interface FailedCheck {
   readonly operationId: string;
-  readonly phase: 'precheck' | 'postcheck';
+  readonly phase: NonExhaustive<'precheck' | 'postcheck'>;
   /** The check, as the operation describes it. */
   readonly description: string;
   /** What the check states of the database, when it states an object's absence or presence. */
@@ -399,7 +402,7 @@ export interface MigrationRunnerFailureMeta {
   /**
    * Whether the database is as it was before the failed apply: `true` when the runner rolled the
    * apply back or failed before it changed anything, `false` when what it changed stays. Absent when
-   * the runner does not say. Creating the runner's own control tables (the marker and the ledger)
+   * the runner does not say. Creating the runner's own control tables (the signature and the ledger)
    * does not count as a change: it is `true` when only those were created.
    */
   readonly databaseUnchanged?: boolean;
@@ -425,7 +428,7 @@ export interface MigrationRunnerFailureMeta {
   readonly schemaIssues?: readonly SchemaDiffIssue[];
   /** What the database does not provide of what the destination contract requires, when that refused the run. The failure's message is its text. */
   readonly databaseCapabilitiesNotProvided?: DatabaseCapabilitiesNotProvided;
-  /** Further facts for the code, such as `sqlState` or the marker hashes. */
+  /** Further facts for the code, such as `sqlState` or the signature hashes. */
   readonly [key: string]: unknown;
 }
 
@@ -525,7 +528,7 @@ export interface RowsWithoutValue {
    * `nullValues`: rows hold no value for the field. `newField`: the field is new, and can be added only where there are no
    * rows. `backfillMissedRows`: the migration's backfill step for the field left rows without a value.
    */
-  readonly reason: 'nullValues' | 'newField' | 'backfillMissedRows';
+  readonly reason: NonExhaustive<'nullValues' | 'newField' | 'backfillMissedRows'>;
   /** How many rows have no value. */
   readonly rows: number;
   /** The position of the operation in the operations of the failing space's plan. */
@@ -545,7 +548,7 @@ interface FailedTypeChangeOf {
  */
 export interface FailedCast extends FailedTypeChangeOf {
   readonly by: 'cast';
-  readonly reason: 'value' | 'noCast';
+  readonly reason: NonExhaustive<'value' | 'noCast'>;
 }
 
 /**
@@ -556,11 +559,11 @@ export interface FailedCast extends FailedTypeChangeOf {
  */
 export interface FailedConversion extends FailedTypeChangeOf {
   readonly by: 'conversion';
-  readonly reason: 'value' | 'invalidResult' | 'expressionError';
+  readonly reason: NonExhaustive<'value' | 'invalidResult' | 'expressionError'>;
 }
 
 /** A type change that failed: who converted the values, and why it failed. */
-export type FailedTypeChange = FailedCast | FailedConversion;
+export type FailedTypeChange = NonExhaustive<FailedCast | FailedConversion, 'by'>;
 
 /**
  * Result type for migration runner execution.
@@ -667,11 +670,11 @@ export interface MigrationPlanner<
      * The contract the planner reads as the starting state, or `null` when it has none: statements
      * resolve against it, and data-safety strategies compare its column shapes with the
      * destination's. `migration plan` passes the predecessor's contract; `db update` passes the
-     * contract the marker names only when statements are given.
+     * contract the signature names only when statements are given.
      */
     readonly fromContract: Contract | null;
     /**
-     * The origin the produced plan asserts, which the runner checks against the marker: the
+     * The origin the produced plan asserts, which the runner checks against the signature: the
      * plan's `origin` and its `describe().from`. `migration plan` passes its starting contract's
      * hash ({@link planOriginOf}); reconciliation commands (`db init`, `db update`) pass `null`,
      * because their plans apply from whatever state the database is in.
@@ -692,7 +695,7 @@ export interface MigrationPlanner<
     >;
     /**
      * Contract space this plan applies to. Stamped onto the produced
-     * plan so the runner keys the marker row by the right space when
+     * plan so the runner keys the signature row by the right space when
      * executing. App-plan callers pass `APP_SPACE_ID` (`'app'`);
      * per-extension callers pass the extension's space id.
      */
@@ -765,7 +768,7 @@ export interface MigrationRunnerPerSpaceOptions<
   readonly driver: ControlDriverInstance<TFamilyId, TTargetId>;
   readonly destinationContract: unknown;
   readonly policy: MigrationOperationPolicy;
-  /** When set, the marker update at the end of the run records these as the database's policies. */
+  /** When set, the signature update at the end of the run records these as the database's policies. */
   readonly databasePolicies?: DatabasePolicies;
   readonly executionChecks?: MigrationRunnerExecutionChecks;
   readonly frameworkComponents: ReadonlyArray<TargetBoundComponentDescriptor<TFamilyId, TTargetId>>;
@@ -818,7 +821,7 @@ export interface MigrationRunner<
     /**
      * The database's policies as the caller saw them when it checked the run. Once it holds its
      * lock, and before it applies the first space, the runner compares them with the application
-     * space's marker and fails the run as a concurrent change when they differ.
+     * space's signature and fails the run as a concurrent change when they differ.
      */
     readonly expectedDatabasePolicies?: DatabasePolicies;
   }): Promise<MigrationRunnerResult>;

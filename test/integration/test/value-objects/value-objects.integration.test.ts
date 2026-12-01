@@ -71,7 +71,7 @@ const postgresTarget = {
   targetId: 'postgres' as const,
   id: 'postgres',
   version: '0.0.1',
-  capabilities: {},
+  capabilities: [],
   defaultNamespaceId: 'public' as const,
 };
 
@@ -123,7 +123,7 @@ function interpretMongoPsl(schema: string) {
         dataTypeOfCodec: () => undefined,
       },
       resolvedInputs: [],
-      capabilities: {},
+      capabilities: [],
     },
   });
   return withSeedDiagnostics(
@@ -172,7 +172,7 @@ function interpretSqlPsl(schema: string) {
       generatorFunctions: EMPTY_GENERATOR_FUNCTIONS,
       dataTypes: { entries: {}, lookup: postgresDataTypeLookup, dataTypeOfCodec: () => undefined },
       resolvedInputs: [],
-      capabilities: { sql: { scalarList: true } },
+      capabilities: ['db.scalarList'],
     },
   });
   return withSeedDiagnostics(

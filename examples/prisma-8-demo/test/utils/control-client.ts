@@ -3,7 +3,7 @@
  *
  * This demonstrates how to use `createPostgresControlClient` for test database
  * setup and the runtime for data operations, instead of manual SQL and
- * stampMarker.
+ * stampSignature.
  */
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -31,16 +31,16 @@ export function createTestControlClient(options: TestControlClientOptions): Cont
 }
 
 /**
- * Initializes a test database with schema and marker from a contract.
+ * Initializes a test database with schema and signature from a contract.
  *
- * This replaces the manual table creation and stampMarker calls.
- * dbInit in 'apply' mode creates all tables/indexes and writes the marker.
+ * This replaces the manual table creation and stampSignature calls.
+ * dbInit in 'apply' mode creates all tables/indexes and writes the signature.
  *
  * @example
  * ```typescript
  * await withDevDatabase(async ({ connectionString }) => {
  *   await initTestDatabase({ connection: connectionString, contract });
- *   // Database is now ready with schema and marker
+ *   // Database is now ready with schema and signature
  * });
  * ```
  */

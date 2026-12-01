@@ -72,7 +72,7 @@ export interface GroupedQuery<
 
   distinctOn: GatedMethod<
     QC['capabilities'],
-    { postgres: { distinctOn: true } },
+    'db.distinctOn',
     {
       (
         ...fields: ((keyof RowType | keyof AvailableScope['topLevel']) & string)[]

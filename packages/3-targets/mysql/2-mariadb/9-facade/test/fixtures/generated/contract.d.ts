@@ -19,7 +19,7 @@ export type StorageHash =
   StorageHashBase<'747829400a56bd19d6adad66b1c6fef0593f650b96a9198e024ae8e97416092b'>;
 export type ExecutionHash = ExecutionHashBase<string>;
 export type ProfileHash =
-  ProfileHashBase<'540a1b897537c9fc1977259b7519cc4d16f9342fd30dadebba79634fdc5eaaaf'>;
+  ProfileHashBase<'f26d30e72634e3535892ae35da967d869ed1eaf231dbe26e3d066c16fe87fe1d'>;
 
 export type CodecTypes = MariadbTypes;
 export type LaneCodecTypes = CodecTypes;
@@ -604,17 +604,15 @@ type ContractBase = Omit<
       };
     };
   };
-  readonly capabilities: {
-    readonly sql: {
-      readonly defaultInInsert: true;
-      readonly enums: true;
-      readonly foreignKeys: true;
-      readonly interactiveTransactions: true;
-      readonly jsonAgg: true;
-      readonly limit: true;
-      readonly orderBy: true;
-    };
-  };
+  readonly requiredCapabilities: readonly (
+    | 'conn.interactiveTransactions'
+    | 'db.defaultInInsert'
+    | 'db.enums'
+    | 'db.foreignKeys'
+    | 'db.jsonAgg'
+    | 'db.limit'
+    | 'db.orderBy'
+  )[];
   readonly extensions: {};
   readonly meta: {};
   readonly profileHash: ProfileHash;

@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { enrichContract } from '../../src/control-api/contract-enrichment';
 
 function makeIR(overrides?: Partial<Contract>): Contract {
-  const capabilities = overrides?.capabilities ?? {};
+  const capabilities = overrides?.requiredCapabilities ?? [];
   return {
     targetFamily: 'sql',
     target: 'postgres',
@@ -14,8 +14,8 @@ function makeIR(overrides?: Partial<Contract>): Contract {
     domain: applicationDomainOf({ models: {} }),
     storage: { storageHash: coreHash('test'), namespaces: {} },
     extensions: {},
-    capabilities,
-    profileHash: computeProfileHash({ capabilities }),
+    requiredCapabilities: capabilities,
+    profileHash: computeProfileHash({ requiredCapabilities: capabilities }),
     meta: {},
     ...overrides,
   };
@@ -56,102 +56,68 @@ describe('enrichContract', () => {
 
   it('merges adapter capabilities into IR', () => {
     const ir = makeIR();
-    const adapter = makeAdapter({
-      capabilities: {
-        postgres: { lateral: true, returning: true },
-      },
-    });
+    const adapter = makeAdapter({ capabilities: ['db.returning', 'db.lateral'] });
 
     const result = enrichContract(ir, [adapter]);
 
-    expect(result.capabilities).toEqual({
-      postgres: { lateral: true, returning: true },
-    });
+    expect(result.requiredCapabilities).toEqual(['db.returning', 'db.lateral']);
   });
 
-  it('merges capabilities from multiple components', () => {
+  it('merges the capabilities of the target and the adapter, and none an extension declares', () => {
     const ir = makeIR();
-    const adapter = makeAdapter({
-      capabilities: {
-        postgres: { lateral: true, returning: true },
-      },
-    });
-    const extension = makeExtension({
-      capabilities: {
-        postgres: { 'pgvector.cosine': true },
-      },
-    });
+    const adapter = makeAdapter({ capabilities: ['db.lateral', 'db.returning'] });
+    const extension = makeExtension({ capabilities: ['db.pgvector.cosine'] });
 
     const result = enrichContract(ir, [adapter, extension]);
 
-    expect(result.capabilities).toEqual({
-      postgres: {
-        lateral: true,
-        returning: true,
-        'pgvector.cosine': true,
-      },
-    });
+    expect(result.requiredCapabilities).toEqual(['db.lateral', 'db.returning']);
   });
 
-  it('merges framework capabilities with IR baseline capabilities', () => {
-    const ir = makeIR({
-      capabilities: { sql: { select: true } },
-    });
-    const adapter = makeAdapter({
-      capabilities: { postgres: { returning: true } },
-    });
+  it('merges framework capabilities with IR baseline capabilities, each once', () => {
+    const ir = makeIR({ requiredCapabilities: ['db.select', 'db.returning'] });
+    const adapter = makeAdapter({ capabilities: ['db.returning', 'conn.interactiveTransactions'] });
 
     const result = enrichContract(ir, [adapter]);
 
-    expect(result.capabilities).toEqual({
-      sql: { select: true },
-      postgres: { returning: true },
-    });
+    expect(result.requiredCapabilities).toEqual([
+      'db.select',
+      'db.returning',
+      'conn.interactiveTransactions',
+    ]);
   });
 
   it('writes the profile hash of the capabilities it writes, not the one its source computed over fewer', () => {
-    const ir = makeIR({ capabilities: { sql: { select: true } } });
-    const adapter = makeAdapter({
-      capabilities: { postgres: { lateral: true, returning: true } },
-    });
+    const ir = makeIR({ requiredCapabilities: ['db.select'] });
+    const adapter = makeAdapter({ capabilities: ['db.lateral', 'db.returning'] });
 
     const result = enrichContract(ir, [adapter]);
 
     expect(result.profileHash).not.toBe(ir.profileHash);
     expect(result.profileHash).toBe(
-      computeProfileHash({
-        capabilities: {
-          postgres: { lateral: true, returning: true },
-          sql: { select: true },
-        },
-      }),
+      computeProfileHash({ requiredCapabilities: ['db.lateral', 'db.returning', 'db.select'] }),
     );
   });
 
-  it('writes and hashes only enabled flags, so a namespace whose flags are all false is left out of both', () => {
-    const ir = makeIR();
+  it('refuses an adapter whose capabilities are not a list of keys, naming it', () => {
     const adapter = makeAdapter({
-      capabilities: { postgres: { lateral: true, returning: false } },
-    });
-    const extension = makeExtension({
-      capabilities: { pgvector: { cosine: false } },
+      capabilities: { db: { returning: true } } as unknown as readonly string[],
     });
 
-    const result = enrichContract(ir, [adapter, extension]);
-
-    expect(result.capabilities).toEqual({ postgres: { lateral: true } });
-    expect(result.profileHash).toBe(
-      computeProfileHash({
-        capabilities: { postgres: { lateral: true } },
+    expect(() => enrichContract(makeIR(), [adapter])).toThrow(
+      expect.objectContaining({
+        code: 'CONTRACT.PACK_CONTRIBUTION_INVALID',
+        message: expect.stringContaining(
+          'The component "postgres" declares capabilities that are not a list of capability keys',
+        ),
       }),
     );
   });
 
-  it('extracts extension pack metadata from extension descriptors', () => {
+  it('extracts extension pack metadata from extension descriptors, without the capabilities an extension declares', () => {
     const extension = makeExtension({
       id: 'pgvector',
       version: '0.0.2',
-      capabilities: { postgres: { 'pgvector.cosine': true } },
+      capabilities: ['db.pgvector.cosine'],
     });
 
     const result = enrichContract(makeIR(), [extension]);
@@ -163,14 +129,13 @@ describe('enrichContract', () => {
         familyId: 'sql',
         targetId: 'postgres',
         version: '0.0.2',
-        capabilities: { postgres: { 'pgvector.cosine': true } },
       },
     });
   });
 
   it('replaces runtime-only extension pack fields with normalized metadata', () => {
     const extension = makeExtension({
-      capabilities: { postgres: { 'pgvector.cosine': true } },
+      capabilities: ['db.pgvector.cosine'],
       types: {
         codecTypes: {
           import: {
@@ -206,7 +171,6 @@ describe('enrichContract', () => {
         familyId: 'sql',
         targetId: 'postgres',
         version: '0.0.1',
-        capabilities: { postgres: { 'pgvector.cosine': true } },
       },
     });
   });
@@ -266,7 +230,7 @@ describe('enrichContract', () => {
 
   it('does not create extension pack entries for non-extension components', () => {
     const adapter = makeAdapter({
-      capabilities: { postgres: { returning: true } },
+      capabilities: ['db.returning'],
     });
 
     const result = enrichContract(makeIR(), [adapter]);

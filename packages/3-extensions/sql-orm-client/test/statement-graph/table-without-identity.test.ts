@@ -18,9 +18,9 @@ function refusal(method: string) {
 
 const withReturning: Contract<SqlStorage> = {
   ...contract,
-  capabilities: { sql: { returning: true } },
+  requiredCapabilities: ['db.returning'],
 };
-const withoutReturning: Contract<SqlStorage> = { ...contract, capabilities: {} };
+const withoutReturning: Contract<SqlStorage> = { ...contract, requiredCapabilities: [] };
 
 function logs(of: Contract<SqlStorage> = contract) {
   const runtime = createMockRuntime();

@@ -7,6 +7,12 @@
       "reason": "A store keeps these values and, if it serialises them, branches on kind; a new kind changes what every store must handle, so it is a major change."
     },
     {
+      "package": "@prisma/orm-extension-pgvector",
+      "type": "VectorConversionCode",
+      "status": "input",
+      "reason": "A caller passes it to PgVectorCodec.assertVector() as the code of the error to raise; nothing hands a value of it to users, and a catch-all member would remove the check of its spelling."
+    },
+    {
       "package": "@prisma/orm-family-mongo",
       "type": "AnyMongoCommand",
       "status": "closed",
@@ -38,6 +44,12 @@
     },
     {
       "package": "@prisma/orm-family-mongo",
+      "type": "AnyMongoSchemaNode.nodeKind",
+      "status": "closed",
+      "reason": "Each node kind has a required method on MongoSchemaVisitor, an interface users implement, so a new kind is already a break for every visitor; the set changes only in a major version."
+    },
+    {
+      "package": "@prisma/orm-family-mongo",
       "type": "AnyMongoWireCommand",
       "status": "closed",
       "reason": "MongoDB commands we send; renderers and visitors are exhaustive over them, and any other command goes as a raw command, so in 8.x no new command kind is added and the set changes only in a major version."
@@ -47,6 +59,18 @@
       "type": "ApplyScopeResult",
       "status": "closed",
       "reason": "Fixed by its meaning: applying a scope succeeds or conflicts."
+    },
+    {
+      "package": "@prisma/orm-family-mongo",
+      "type": "BsonDateField.codecId",
+      "status": "input",
+      "reason": "The codecs a date expression helper accepts for an argument users pass in; a new codec only widens what it accepts."
+    },
+    {
+      "package": "@prisma/orm-family-mongo",
+      "type": "BuildRefusal.relationNullability.contradiction",
+      "status": "closed",
+      "reason": "A to-one relation is declared optional or required, and the contradiction names the declaration its foreign key fields disagree with. There is no third declaration, so the set is complete by its nature."
     },
     {
       "package": "@prisma/orm-family-mongo",
@@ -152,6 +176,12 @@
     },
     {
       "package": "@prisma/orm-family-mongo",
+      "type": "LeadingMatch",
+      "status": "type-parameter",
+      "reason": "A type-level marker of the query builder's state; no value of it exists at run time."
+    },
+    {
+      "package": "@prisma/orm-family-mongo",
       "type": "MongoAggExpr",
       "status": "closed",
       "reason": "Each kind has a required method on MongoAggExprVisitor, an interface users implement, so a new kind is already a break for every visitor; the set changes only in a major version."
@@ -212,6 +242,12 @@
     },
     {
       "package": "@prisma/orm-family-mongo",
+      "type": "MongoIncludeExpr.cardinality",
+      "status": "closed",
+      "reason": "Fixed by its meaning: one-to-one, one-to-many, many-to-one and many-to-many are all the cardinalities there are."
+    },
+    {
+      "package": "@prisma/orm-family-mongo",
       "type": "MongoIndexFieldValue",
       "status": "input",
       "reason": "Users write it in the contract and we read it; MongoDB may add values (the driver types the option as a string), which we add as an addition that breaks no one, and a catch-all member would remove the spelling check."
@@ -233,6 +269,18 @@
       "type": "MongoLoweredDraft",
       "status": "closed",
       "reason": "MongoDB commands we send; renderers and visitors are exhaustive over them, and any other command goes as a raw command, so in 8.x no new command kind is added and the set changes only in a major version."
+    },
+    {
+      "package": "@prisma/orm-family-mongo",
+      "type": "MongoLoweredDraft.findOneAndUpdate.returnDocument",
+      "status": "closed",
+      "reason": "Fixed by its meaning: MongoDB returns the document as it was before or after the update."
+    },
+    {
+      "package": "@prisma/orm-family-mongo",
+      "type": "MongoLoweredDraft.rawFindOneAndUpdate.returnDocument",
+      "status": "closed",
+      "reason": "Fixed by its meaning: MongoDB returns the document as it was before or after the update."
     },
     {
       "package": "@prisma/orm-family-mongo",
@@ -275,6 +323,12 @@
       "type": "MongoSchemaValidatorOptions.validationLevel",
       "status": "input",
       "reason": "Users write it in the contract and we read it; MongoDB may add values (the driver types the option as a string), which we add as an addition that breaks no one, and a catch-all member would remove the spelling check."
+    },
+    {
+      "package": "@prisma/orm-family-mongo",
+      "type": "MongoStatisticsCommand",
+      "status": "type-parameter",
+      "reason": "MongoPreparedFor uses it only to work out whether prepare() returns an execution or a statement; no value of it is handed to users."
     },
     {
       "package": "@prisma/orm-family-mongo",
@@ -323,6 +377,18 @@
       "type": "RefusalKey",
       "status": "closed",
       "reason": "The parts of a contract definition a refusal can point at; a new part is a change of the definition language, which needs a major version. The refusals themselves (BuildRefusal) are open."
+    },
+    {
+      "package": "@prisma/orm-family-mongo",
+      "type": "TypedUpdateOp.$pop.direction",
+      "status": "input",
+      "reason": "A user builds an update operator with the query builder and passes it to an update; only our own code reads it, and a catch-all member would remove the check of its spelling."
+    },
+    {
+      "package": "@prisma/orm-family-mongo",
+      "type": "TypedUpdateOp.op",
+      "status": "input",
+      "reason": "A user builds an update operator with the query builder and passes it to an update; only our own code reads it, and a catch-all member would remove the check of its spelling."
     },
     {
       "package": "@prisma/orm-family-mongo",
@@ -404,6 +470,12 @@
     },
     {
       "package": "@prisma/orm-family-sql",
+      "type": "AsciiCharacter",
+      "status": "closed",
+      "reason": "Fixed by ASCII: the printable characters that DerivedWireNamePrefix computes a derived index name from, one character at a time."
+    },
+    {
+      "package": "@prisma/orm-family-sql",
       "type": "BinaryOp",
       "status": "closed",
       "reason": "Users only pass these names in when they build a query; the readers that switch over them are renderers, ours and any target's, which must render every value. A new value would break every renderer, so in 8.x none is added and the set changes only in a major version. An operator an extension needs is a contributed operation (OperationExpr) of its own."
@@ -461,6 +533,12 @@
       "type": "GeneratedIdColumnAlias",
       "status": "input",
       "reason": "The aliases users write for a generated id column; Users write these values and pass them to us; adding one never breaks them, and a catch-all member would remove the spelling check, so it stays a plain union."
+    },
+    {
+      "package": "@prisma/orm-family-sql",
+      "type": "IncludeRefinementTerminals",
+      "status": "type-parameter",
+      "reason": "The collection methods IncludeRefinementCollection leaves out; it keys a type, and no value of it exists at run time."
     },
     {
       "package": "@prisma/orm-family-sql",
@@ -524,15 +602,33 @@
     },
     {
       "package": "@prisma/orm-family-sql",
-      "type": "MarkerReadResult",
+      "type": "ContractSignatureReadResult",
       "status": "closed",
-      "reason": "Fixed by its meaning: the marker row is present, absent, or its table is missing."
+      "reason": "Fixed by its meaning: the signature row is present, absent, or its table is missing."
     },
     {
       "package": "@prisma/orm-family-sql",
       "type": "ModelStorageEffect",
       "status": "closed",
       "reason": "Fixed by its meaning: a rename changes a column or table name, moves a table, or changes nothing in storage."
+    },
+    {
+      "package": "@prisma/orm-family-sql",
+      "type": "NamingStrategy",
+      "status": "input",
+      "reason": "Users pass it in the naming options of ContractInput; the contract builder reads it."
+    },
+    {
+      "package": "@prisma/orm-family-sql",
+      "type": "NestedCreateConflictAction",
+      "status": "input",
+      "reason": "Users pass it as the conflict option of a nested create; the ORM reads it."
+    },
+    {
+      "package": "@prisma/orm-family-sql",
+      "type": "OrderByDirection",
+      "status": "input",
+      "reason": "Users pass it as the direction option of orderBy(); the SQL builder reads it."
     },
     {
       "package": "@prisma/orm-family-sql",
@@ -560,9 +656,27 @@
     },
     {
       "package": "@prisma/orm-family-sql",
+      "type": "RelationCardinalityTag",
+      "status": "closed",
+      "reason": "Fixed by its meaning: one-to-one, one-to-many, many-to-one and many-to-many are all the cardinalities there are."
+    },
+    {
+      "package": "@prisma/orm-family-sql",
+      "type": "RelationMutation",
+      "status": "input",
+      "reason": "A user's nested-mutation callback returns it, built with the mutator the ORM hands it, and only the ORM reads it."
+    },
+    {
+      "package": "@prisma/orm-family-sql",
       "type": "RelationNode.cardinality",
       "status": "closed",
       "reason": "Fixed by its meaning: one-to-one, one-to-many, many-to-one and many-to-many are all the cardinalities there are."
+    },
+    {
+      "package": "@prisma/orm-family-sql",
+      "type": "RelationWrites",
+      "status": "type-parameter",
+      "reason": "The bound of the Writes parameter of RelationMutator and VariantRelationMutator; it keys types, and no value of it exists at run time."
     },
     {
       "package": "@prisma/orm-family-sql",
@@ -581,6 +695,12 @@
       "type": "ResolvedValueObjectFieldType",
       "status": "closed",
       "reason": "The field types a value object's schema can hold, following the contract's field-type alphabet; a new one is a change of the contract format, which needs a major version."
+    },
+    {
+      "package": "@prisma/orm-family-sql",
+      "type": "SharedStorage.kind",
+      "status": "closed",
+      "reason": "Complete by its nature: storage that cannot be renamed whole is shared because objects stored in it move elsewhere or objects from elsewhere move into its name, and those are the two directions."
     },
     {
       "package": "@prisma/orm-family-sql",
@@ -632,7 +752,7 @@
     },
     {
       "package": "@prisma/orm-family-sql",
-      "type": "VerifyMarkerOption",
+      "type": "VerifyContractSignatureOption",
       "status": "input",
       "reason": "An option users pass in; adding a value never breaks them, and a catch-all member would remove the spelling check."
     },
@@ -644,647 +764,333 @@
     },
     {
       "package": "@prisma/orm-framework",
-      "type": "AccessWideningLevel",
-      "status": "pending",
-      "recommended": "input",
-      "reason": "In the framework domain (packages/1-framework); pending until we agree whether this work may change that domain."
-    },
-    {
-      "package": "@prisma/orm-framework",
-      "type": "Activity",
-      "status": "pending",
-      "recommended": "open",
-      "reason": "In the framework domain (packages/1-framework); pending until we agree whether this work may change that domain."
-    },
-    {
-      "package": "@prisma/orm-framework",
-      "type": "ActivityContext.scope",
-      "status": "pending",
-      "recommended": "open",
-      "reason": "In the framework domain (packages/1-framework); pending until we agree whether this work may change that domain."
-    },
-    {
-      "package": "@prisma/orm-framework",
-      "type": "ActivityEndedResult",
-      "status": "pending",
-      "recommended": "open",
-      "reason": "In the framework domain (packages/1-framework); pending until we agree whether this work may change that domain."
-    },
-    {
-      "package": "@prisma/orm-framework",
-      "type": "ActivityFinalizedResult.outcome",
-      "status": "pending",
-      "recommended": "open",
-      "reason": "In the framework domain (packages/1-framework); pending until we agree whether this work may change that domain."
-    },
-    {
-      "package": "@prisma/orm-framework",
       "type": "AggregateInputMatch",
-      "status": "pending",
-      "recommended": "closed",
-      "reason": "In the framework domain (packages/1-framework); pending until we agree whether this work may change that domain."
+      "status": "input",
+      "reason": "An aggregate descriptor a pack contributes declares it; aggregate resolution reads it."
     },
     {
       "package": "@prisma/orm-framework",
       "type": "AggregateOutputCodec",
-      "status": "pending",
-      "recommended": "closed",
-      "reason": "In the framework domain (packages/1-framework); pending until we agree whether this work may change that domain."
+      "status": "input",
+      "reason": "An aggregate descriptor a pack contributes declares it; emission reads it."
     },
     {
       "package": "@prisma/orm-framework",
-      "type": "ArgTypeKind",
-      "status": "pending",
-      "recommended": "open",
-      "reason": "In the framework domain (packages/1-framework); pending until we agree whether this work may change that domain. The PSL syntax tree and its tokens: users only receive them, and new PSL syntax may add kinds, so open; where the members are classes with shared methods, closed, because the sentinel cannot carry those methods."
+      "type": "ArgTypeContext",
+      "status": "type-parameter",
+      "reason": "The bound of ContextForRequirement, which picks the attribute context type that oneOf() accepts; no value of it exists at run time."
     },
     {
       "package": "@prisma/orm-framework",
       "type": "AttributeLevel",
-      "status": "pending",
-      "recommended": "open",
-      "reason": "In the framework domain (packages/1-framework); pending until we agree whether this work may change that domain. The PSL syntax tree and its tokens: users only receive them, and new PSL syntax may add kinds, so open; where the members are classes with shared methods, closed, because the sentinel cannot carry those methods."
-    },
-    {
-      "package": "@prisma/orm-framework",
-      "type": "AttributeSymbol.level",
-      "status": "pending",
-      "recommended": "open",
-      "reason": "In the framework domain (packages/1-framework); pending until we agree whether this work may change that domain. The PSL syntax tree and its tokens: users only receive them, and new PSL syntax may add kinds, so open; where the members are classes with shared methods, closed, because the sentinel cannot carry those methods."
+      "status": "input",
+      "reason": "An attribute spec author declares the level the attribute applies at; the binder reads it. The level the binder reports, AttributeSymbol.level and UnsupportedAttribute.level, is open."
     },
     {
       "package": "@prisma/orm-framework",
       "type": "AuthoringNamespaceKey",
-      "status": "pending",
-      "recommended": "open",
-      "reason": "In the framework domain (packages/1-framework); pending until we agree whether this work may change that domain."
+      "status": "type-parameter",
+      "reason": "Keys the authoring namespaces a pack contributes, through a mapped type and the Key parameter of composePackAuthoringNamespace(); a catch-all member would turn the mapped type into an index signature. A pack supplies each namespace optionally, so a new key breaks no pack."
+    },
+    {
+      "package": "@prisma/orm-framework",
+      "type": "BlockSpec.mode",
+      "status": "input",
+      "reason": "An extension returns a block's spec from its block descriptor, and only the PSL parser and the language server read it; a catch-all member would remove the check of its spelling."
     },
     {
       "package": "@prisma/orm-framework",
       "type": "BuiltinGeneratorId",
-      "status": "pending",
-      "recommended": "input",
-      "reason": "In the framework domain (packages/1-framework); pending until we agree whether this work may change that domain."
+      "status": "input",
+      "reason": "Users name a generator by this id in a contract source; our code reads it. A new generator breaks no one, and a catch-all member would remove the check of the id's spelling."
     },
     {
       "package": "@prisma/orm-framework",
-      "type": "CastRefusal",
-      "status": "pending",
-      "recommended": "open",
-      "reason": "In the framework domain (packages/1-framework); pending until we agree whether this work may change that domain."
-    },
-    {
-      "package": "@prisma/orm-framework",
-      "type": "ChangeStrategy",
-      "status": "pending",
-      "recommended": "open",
-      "reason": "In the framework domain (packages/1-framework); pending until we agree whether this work may change that domain."
+      "type": "CallArgumentDescriptor",
+      "status": "input",
+      "reason": "Users pass it to mapPslHelperArgs() to describe each argument a helper takes."
     },
     {
       "package": "@prisma/orm-framework",
       "type": "CheckExpectation.expects",
-      "status": "pending",
-      "recommended": "open",
-      "reason": "In the framework domain (packages/1-framework); pending until we agree whether this work may change that domain."
+      "status": "closed",
+      "reason": "Complete by its nature: an expectation states that an object is absent or present, and a check that states anything else carries no expectation."
     },
     {
       "package": "@prisma/orm-framework",
       "type": "CliErrorEnvelope.severity",
-      "status": "pending",
-      "recommended": "open",
-      "reason": "In the framework domain (packages/1-framework); pending until we agree whether this work may change that domain."
+      "status": "closed",
+      "reason": "We hand it to @prisma/cli-engine, whose protocol (dist/protocol.d.ts, 0.10.4) types it as the closed union `severity: \"error\" | \"warn\" | \"info\"`. A value that protocol does not list cannot reach it, so this set gains a value only when the protocol does."
     },
     {
       "package": "@prisma/orm-framework",
       "type": "CliStructuredError.severity",
-      "status": "pending",
-      "recommended": "open",
-      "reason": "In the framework domain (packages/1-framework); pending until we agree whether this work may change that domain."
+      "status": "closed",
+      "reason": "We hand it to @prisma/cli-engine, whose protocol (dist/protocol.d.ts, 0.10.4) types it as the closed union `severity: \"error\" | \"warn\" | \"info\"`. A value that protocol does not list cannot reach it, so this set gains a value only when the protocol does."
     },
     {
       "package": "@prisma/orm-framework",
       "type": "ClientActivityEnd.outcome",
-      "status": "pending",
-      "recommended": "open",
-      "reason": "In the framework domain (packages/1-framework); pending until we agree whether this work may change that domain."
-    },
-    {
-      "package": "@prisma/orm-framework",
-      "type": "ClientActivityEnded.outcome",
-      "status": "pending",
-      "recommended": "open",
-      "reason": "In the framework domain (packages/1-framework); pending until we agree whether this work may change that domain."
-    },
-    {
-      "package": "@prisma/orm-framework",
-      "type": "ClientActivityEnded.source",
-      "status": "pending",
-      "recommended": "open",
-      "reason": "In the framework domain (packages/1-framework); pending until we agree whether this work may change that domain."
+      "status": "input",
+      "reason": "A client passes it to end() on its activity handle; the runtime reads it. Middleware receive the outcome as ClientActivityEnded.outcome, which is open."
     },
     {
       "package": "@prisma/orm-framework",
       "type": "CodecTrait",
-      "status": "pending",
-      "recommended": "closed",
-      "reason": "In the framework domain (packages/1-framework); pending until we agree whether this work may change that domain. ADR 214 relies on the built-in trait set staying closed, but has each extension cast its namespaced traits into a CodecTrait array, so at run time the array already holds values outside the type; closed with that caveat, or type the array to include the namespaced form."
+      "status": "closed",
+      "reason": "ADR 214 keeps it closed: the framework union \"is closed for the built-in trait set so the trait-gated synthesis can reason exhaustively\", and widening it to admit any string would erode the protection against a built-in eq lowering to the wrong SQL. An extension's traits are namespaced and are not members."
     },
     {
       "package": "@prisma/orm-framework",
-      "type": "ColumnDefault",
-      "status": "pending",
-      "recommended": "closed",
-      "reason": "In the framework domain (packages/1-framework); pending until we agree whether this work may change that domain."
+      "type": "ContractEmbedRelation.cardinality",
+      "status": "closed",
+      "reason": "An embedded relation holds one document or many. The set is complete by its nature."
     },
     {
       "package": "@prisma/orm-framework",
-      "type": "ContractFieldType",
-      "status": "pending",
-      "recommended": "closed",
-      "reason": "In the framework domain (packages/1-framework); pending until we agree whether this work may change that domain."
+      "type": "ContractNonJunctionRelation.cardinality",
+      "status": "closed",
+      "reason": "A relation without a junction holds one row or many on each side: one-to-one, one-to-many or many-to-one. The set is complete by its nature."
     },
     {
       "package": "@prisma/orm-framework",
-      "type": "ContractSourceDiagnostic.severity",
-      "status": "pending",
-      "recommended": "open",
-      "reason": "In the framework domain (packages/1-framework); pending until we agree whether this work may change that domain."
+      "type": "ContractReferenceRelation.cardinality",
+      "status": "closed",
+      "reason": "A relation by reference is one-to-one, one-to-many, many-to-one or many-to-many. The set is complete by its nature."
     },
     {
       "package": "@prisma/orm-framework",
-      "type": "ContractSourceFormat",
-      "status": "pending",
-      "recommended": "input",
-      "reason": "In the framework domain (packages/1-framework); pending until we agree whether this work may change that domain."
-    },
-    {
-      "package": "@prisma/orm-framework",
-      "type": "ContractValidationPhase",
-      "status": "pending",
-      "recommended": "open",
-      "reason": "In the framework domain (packages/1-framework); pending until we agree whether this work may change that domain."
+      "type": "ContractToOneRelation.cardinality",
+      "status": "closed",
+      "reason": "The other side of a to-one relation holds one row or many, so it is one-to-one or many-to-one. The set is complete by its nature."
     },
     {
       "package": "@prisma/orm-framework",
       "type": "ContributedTypeDescriptor",
-      "status": "pending",
-      "recommended": "open",
-      "reason": "In the framework domain (packages/1-framework); pending until we agree whether this work may change that domain. The PSL syntax tree and its tokens: users only receive them, and new PSL syntax may add kinds, so open; where the members are classes with shared methods, closed, because the sentinel cannot carry those methods."
+      "status": "input",
+      "reason": "A pack contributes these descriptors of its PSL types; the binder and the language server read them."
     },
     {
       "package": "@prisma/orm-framework",
       "type": "ControlPolicy",
-      "status": "pending",
-      "recommended": "input",
-      "reason": "In the framework domain (packages/1-framework); pending until we agree whether this work may change that domain."
+      "status": "closed",
+      "reason": "ADR 224 makes it \"a fixed, framework-defined vocabulary of four values\", because that set \"lets the verifier and planner dispatch exhaustively\" without inspecting which target produced the object."
     },
     {
       "package": "@prisma/orm-framework",
-      "type": "DataLossLevel",
-      "status": "pending",
-      "recommended": "input",
-      "reason": "In the framework domain (packages/1-framework); pending until we agree whether this work may change that domain."
+      "type": "DataTypeParamKind",
+      "status": "closed",
+      "reason": "A data type's parameter is either required or optional; the framework and every reader of DataType.paramKeys branch on exactly these two, so another kind would change what every reader must handle, a major change."
     },
     {
       "package": "@prisma/orm-framework",
       "type": "DataTypeWrittenForm",
-      "status": "pending",
-      "recommended": "input",
-      "reason": "In the framework domain (packages/1-framework); pending until we agree whether this work may change that domain."
+      "status": "input",
+      "reason": "A data type's authoring entry declares how its values are written; the framework's cast rule reads it."
     },
     {
       "package": "@prisma/orm-framework",
-      "type": "DatabaseCapabilitiesNotProvidedFinding",
-      "status": "pending",
-      "recommended": "open",
-      "reason": "In the framework domain (packages/1-framework); pending until we agree whether this work may change that domain."
+      "type": "DataTypeWrittenForm.plain.syntax",
+      "status": "input",
+      "reason": "A data type's authoring entry declares which plain syntax its values are written in; the framework's cast rule reads it."
     },
     {
       "package": "@prisma/orm-framework",
       "type": "DateTimeShape",
-      "status": "pending",
-      "recommended": "input",
-      "reason": "In the framework domain (packages/1-framework); pending until we agree whether this work may change that domain."
+      "status": "input",
+      "reason": "A data type author passes the shape to the date-time stored-form helpers, which read it."
     },
     {
       "package": "@prisma/orm-framework",
       "type": "DateTimeStoredTextOptions.maxFractionDigits",
-      "status": "pending",
-      "recommended": "input",
-      "reason": "In the framework domain (packages/1-framework); pending until we agree whether this work may change that domain."
+      "status": "input",
+      "reason": "An option a data type author passes to the date-time stored-form helpers, which read it."
     },
     {
       "package": "@prisma/orm-framework",
       "type": "Diagnostic.severity",
-      "status": "pending",
-      "recommended": "open",
-      "reason": "In the framework domain (packages/1-framework); pending until we agree whether this work may change that domain."
+      "status": "closed",
+      "reason": "We hand it to @prisma/cli-engine, whose protocol (dist/protocol.d.ts, 0.10.4) types it as the closed union `severity: \"error\" | \"warn\" | \"info\"`. A value that protocol does not list cannot reach it, so this set gains a value only when the protocol does."
     },
     {
       "package": "@prisma/orm-framework",
       "type": "DiffSubjectGranularity",
-      "status": "pending",
-      "recommended": "open",
-      "reason": "In the framework domain (packages/1-framework); pending until we agree whether this work may change that domain."
+      "status": "input",
+      "reason": "A target classifies each schema diff issue into one of these; the framework reads it."
     },
     {
       "package": "@prisma/orm-framework",
       "type": "Direction",
-      "status": "pending",
-      "recommended": "closed",
-      "reason": "In the framework domain (packages/1-framework); pending until we agree whether this work may change that domain."
-    },
-    {
-      "package": "@prisma/orm-framework",
-      "type": "DiscriminatorRefusal",
-      "status": "pending",
-      "recommended": "open",
-      "reason": "In the framework domain (packages/1-framework); pending until we agree whether this work may change that domain."
+      "status": "input",
+      "reason": "Users pass it to nonTriviaSibling() and skipTriviaToken() to say which way to walk the syntax tree."
     },
     {
       "package": "@prisma/orm-framework",
       "type": "EntityDeclaration",
-      "status": "pending",
-      "recommended": "open",
-      "reason": "In the framework domain (packages/1-framework); pending until we agree whether this work may change that domain. The PSL syntax tree and its tokens: users only receive them, and new PSL syntax may add kinds, so open; where the members are classes with shared methods, closed, because the sentinel cannot carry those methods."
+      "status": "type-parameter",
+      "reason": "The bound of the D parameter of ResolvedEntityReference and EntityRefArgType. A spec author chooses the kind of declaration with an EntitySelector and receives that kind; a catch-all member would add a kind no selector asks for."
     },
     {
       "package": "@prisma/orm-framework",
       "type": "EntitySelector",
-      "status": "pending",
-      "recommended": "input",
-      "reason": "In the framework domain (packages/1-framework); pending until we agree whether this work may change that domain."
-    },
-    {
-      "package": "@prisma/orm-framework",
-      "type": "EnumMemberProblem",
-      "status": "pending",
-      "recommended": "open",
-      "reason": "In the framework domain (packages/1-framework); pending until we agree whether this work may change that domain."
+      "status": "input",
+      "reason": "An attribute spec author passes it to say which declarations an entity reference may name; the binder reads it."
     },
     {
       "package": "@prisma/orm-framework",
       "type": "ExpectationFailureReason",
-      "status": "pending",
-      "recommended": "open",
-      "reason": "In the framework domain (packages/1-framework); pending until we agree whether this work may change that domain."
-    },
-    {
-      "package": "@prisma/orm-framework",
-      "type": "Expr",
-      "status": "pending",
-      "recommended": "closed",
-      "reason": "In the framework domain (packages/1-framework); pending until we agree whether this work may change that domain."
-    },
-    {
-      "package": "@prisma/orm-framework",
-      "type": "FailedCast.reason",
-      "status": "pending",
-      "recommended": "open",
-      "reason": "In the framework domain (packages/1-framework); pending until we agree whether this work may change that domain."
-    },
-    {
-      "package": "@prisma/orm-framework",
-      "type": "FailedCheck.phase",
-      "status": "pending",
-      "recommended": "open",
-      "reason": "In the framework domain (packages/1-framework); pending until we agree whether this work may change that domain."
-    },
-    {
-      "package": "@prisma/orm-framework",
-      "type": "FailedConversion.reason",
-      "status": "pending",
-      "recommended": "open",
-      "reason": "In the framework domain (packages/1-framework); pending until we agree whether this work may change that domain."
+      "status": "closed",
+      "reason": "issueOutcome() derives it from whether an issue has an expected node, an actual node, or both. Those are the only cases, so the set is complete by its nature."
     },
     {
       "package": "@prisma/orm-framework",
       "type": "FormatOptions.newline",
-      "status": "pending",
-      "recommended": "input",
-      "reason": "In the framework domain (packages/1-framework); pending until we agree whether this work may change that domain."
+      "status": "input",
+      "reason": "An option users pass to the PSL formatter, which reads it."
     },
     {
       "package": "@prisma/orm-framework",
       "type": "FormatterConfig.newline",
-      "status": "pending",
-      "recommended": "input",
-      "reason": "In the framework domain (packages/1-framework); pending until we agree whether this work may change that domain."
+      "status": "input",
+      "reason": "An option users write in config for the PSL formatter, which reads it."
+    },
+    {
+      "package": "@prisma/orm-framework",
+      "type": "FractionForm",
+      "status": "input",
+      "reason": "Users pass it to dateTimeStringNow(), instantStringNow() and timeStringNow() to choose how fractional seconds are written."
     },
     {
       "package": "@prisma/orm-framework",
       "type": "GeneratorPhase",
-      "status": "pending",
-      "recommended": "input",
-      "reason": "In the framework domain (packages/1-framework); pending until we agree whether this work may change that domain."
+      "status": "input",
+      "reason": "Passed to the functions that build a generator attribute spec, which read it; no exported function gives it to users."
     },
     {
       "package": "@prisma/orm-framework",
       "type": "GeneratorStability",
-      "status": "pending",
-      "recommended": "input",
-      "reason": "In the framework domain (packages/1-framework); pending until we agree whether this work may change that domain."
+      "status": "input",
+      "reason": "A generator author declares its stability; the framework reads it to choose how to cache the generated value."
     },
     {
       "package": "@prisma/orm-framework",
       "type": "GreenElement",
-      "status": "pending",
-      "recommended": "closed",
-      "reason": "In the framework domain (packages/1-framework); pending until we agree whether this work may change that domain. The PSL syntax tree and its tokens: users only receive them, and new PSL syntax may add kinds, so open; where the members are classes with shared methods, closed, because the sentinel cannot carry those methods."
+      "status": "closed",
+      "reason": "An element of a PSL syntax tree is a node or a token; that is what an element is, so the set is complete by its nature. New syntax adds a SyntaxKind or a TokenKind, which are open."
+    },
+    {
+      "package": "@prisma/orm-framework",
+      "type": "HelperArgumentDescriptor",
+      "status": "input",
+      "reason": "Users pass it to validateAuthoringHelperArguments() to describe each argument a helper takes."
     },
     {
       "package": "@prisma/orm-framework",
       "type": "IdentifierArgType",
-      "status": "pending",
-      "recommended": "open",
-      "reason": "In the framework domain (packages/1-framework); pending until we agree whether this work may change that domain. The PSL syntax tree and its tokens: users only receive them, and new PSL syntax may add kinds, so open; where the members are classes with shared methods, closed, because the sentinel cannot carry those methods."
+      "status": "input",
+      "reason": "An attribute spec author builds it with identifier() and puts it in a spec; the spec interpreter reads it."
     },
     {
       "package": "@prisma/orm-framework",
       "type": "ImportRequirement.kind",
-      "status": "pending",
-      "recommended": "closed",
-      "reason": "In the framework domain (packages/1-framework); pending until we agree whether this work may change that domain."
+      "status": "input",
+      "reason": "A codec or a target lists the imports its rendered TypeScript needs; renderImports() reads them."
     },
     {
       "package": "@prisma/orm-framework",
-      "type": "MarkerDatabasePoliciesComparison",
-      "status": "pending",
-      "recommended": "closed",
-      "reason": "In the framework domain (packages/1-framework); pending until we agree whether this work may change that domain."
-    },
-    {
-      "package": "@prisma/orm-framework",
-      "type": "MigrationDataLossKind",
-      "status": "pending",
-      "recommended": "open",
-      "reason": "In the framework domain (packages/1-framework); pending until we agree whether this work may change that domain."
-    },
-    {
-      "package": "@prisma/orm-framework",
-      "type": "MigrationOperationClass",
-      "status": "pending",
-      "recommended": "open",
-      "reason": "In the framework domain (packages/1-framework); pending until we agree whether this work may change that domain."
+      "type": "DatabasePoliciesComparison",
+      "status": "closed",
+      "reason": "The policies a database records are the ones in force, differ from them, or cannot be read. Those are the only answers to the comparison, so the set is complete by its nature."
     },
     {
       "package": "@prisma/orm-framework",
       "type": "MigrationPlannerResult",
-      "status": "pending",
-      "recommended": "closed",
-      "reason": "In the framework domain (packages/1-framework); pending until we agree whether this work may change that domain."
-    },
-    {
-      "package": "@prisma/orm-framework",
-      "type": "MigrationStatementJson",
-      "status": "pending",
-      "recommended": "closed",
-      "reason": "In the framework domain (packages/1-framework); pending until we agree whether this work may change that domain."
-    },
-    {
-      "package": "@prisma/orm-framework",
-      "type": "MigrationSubject",
-      "status": "pending",
-      "recommended": "open",
-      "reason": "In the framework domain (packages/1-framework); pending until we agree whether this work may change that domain."
-    },
-    {
-      "package": "@prisma/orm-framework",
-      "type": "MigrationSubjectJson",
-      "status": "pending",
-      "recommended": "closed",
-      "reason": "In the framework domain (packages/1-framework); pending until we agree whether this work may change that domain."
+      "status": "closed",
+      "reason": "A planner succeeds or fails: the two values of a yes-or-no outcome."
     },
     {
       "package": "@prisma/orm-framework",
       "type": "MutationDefaultsOp",
-      "status": "pending",
-      "recommended": "open",
-      "reason": "In the framework domain (packages/1-framework); pending until we agree whether this work may change that domain."
+      "status": "input",
+      "reason": "A family runtime passes it to applyMutationDefaults(), which reads it."
     },
     {
       "package": "@prisma/orm-framework",
       "type": "NextAction.kind",
-      "status": "pending",
-      "recommended": "open",
-      "reason": "In the framework domain (packages/1-framework); pending until we agree whether this work may change that domain."
+      "status": "closed",
+      "reason": "We hand it to @prisma/cli-engine, whose protocol (dist/protocol.d.ts, 0.10.4) types it as the closed union `kind: \"run-command\" | \"open-url\" | \"user-choice\" | \"edit-file\" | \"done\"`. A value that protocol does not list cannot reach it, so this set gains a value only when the protocol does."
     },
     {
       "package": "@prisma/orm-framework",
       "type": "NodeMismatchExplanation.cause",
-      "status": "pending",
-      "recommended": "open",
-      "reason": "In the framework domain (packages/1-framework); pending until we agree whether this work may change that domain."
+      "status": "input",
+      "reason": "An implementation of DiffableNode.explainMismatch() returns it and our schema diff reads it, so its writers only pass it to us. Users receive it inside MismatchExplanation, which is open."
     },
     {
       "package": "@prisma/orm-framework",
       "type": "NumberClassification.form",
-      "status": "pending",
-      "recommended": "open",
-      "reason": "In the framework domain (packages/1-framework); pending until we agree whether this work may change that domain."
+      "status": "input",
+      "reason": "A target writes it in its NumberClassifierSpec; the number classifier reads it."
     },
     {
       "package": "@prisma/orm-framework",
       "type": "OperationKind",
-      "status": "pending",
-      "recommended": "closed",
-      "reason": "In the framework domain (packages/1-framework); pending until we agree whether this work may change that domain."
+      "status": "input",
+      "reason": "Users pass it to defineAnnotation() as applicableTo, and a lane passes it to createMetaBuilder() and assertAnnotationsApplicable(). A new kind only widens what they may pass."
     },
     {
       "package": "@prisma/orm-framework",
       "type": "ParsedWrittenScalar",
-      "status": "pending",
-      "recommended": "open",
-      "reason": "In the framework domain (packages/1-framework); pending until we agree whether this work may change that domain. The PSL syntax tree and its tokens: users only receive them, and new PSL syntax may add kinds, so open; where the members are classes with shared methods, closed, because the sentinel cannot carry those methods."
-    },
-    {
-      "package": "@prisma/orm-framework",
-      "type": "PslAttributeArgument",
-      "status": "pending",
-      "recommended": "open",
-      "reason": "In the framework domain (packages/1-framework); pending until we agree whether this work may change that domain. The PSL syntax tree and its tokens: users only receive them, and new PSL syntax may add kinds, so open; where the members are classes with shared methods, closed, because the sentinel cannot carry those methods."
-    },
-    {
-      "package": "@prisma/orm-framework",
-      "type": "PslAttributeTarget",
-      "status": "pending",
-      "recommended": "open",
-      "reason": "In the framework domain (packages/1-framework); pending until we agree whether this work may change that domain. The PSL syntax tree and its tokens: users only receive them, and new PSL syntax may add kinds, so open; where the members are classes with shared methods, closed, because the sentinel cannot carry those methods."
-    },
-    {
-      "package": "@prisma/orm-framework",
-      "type": "PslDefaultFunctionValue.name",
-      "status": "pending",
-      "recommended": "open",
-      "reason": "In the framework domain (packages/1-framework); pending until we agree whether this work may change that domain. The PSL syntax tree and its tokens: users only receive them, and new PSL syntax may add kinds, so open; where the members are classes with shared methods, closed, because the sentinel cannot carry those methods."
-    },
-    {
-      "package": "@prisma/orm-framework",
-      "type": "PslDefaultValue",
-      "status": "pending",
-      "recommended": "open",
-      "reason": "In the framework domain (packages/1-framework); pending until we agree whether this work may change that domain. The PSL syntax tree and its tokens: users only receive them, and new PSL syntax may add kinds, so open; where the members are classes with shared methods, closed, because the sentinel cannot carry those methods."
-    },
-    {
-      "package": "@prisma/orm-framework",
-      "type": "PslDiagnosticCode",
-      "status": "pending",
-      "recommended": "open",
-      "reason": "In the framework domain (packages/1-framework); pending until we agree whether this work may change that domain."
+      "status": "closed",
+      "reason": "A literal argument has a written value or has none: the two members of a yes-or-no choice, both of kind scalar."
     },
     {
       "package": "@prisma/orm-framework",
       "type": "PslGrammar",
-      "status": "pending",
-      "recommended": "input",
-      "reason": "In the framework domain (packages/1-framework); pending until we agree whether this work may change that domain."
-    },
-    {
-      "package": "@prisma/orm-framework",
-      "type": "PslSymbol",
-      "status": "pending",
-      "recommended": "open",
-      "reason": "In the framework domain (packages/1-framework); pending until we agree whether this work may change that domain. The PSL syntax tree and its tokens: users only receive them, and new PSL syntax may add kinds, so open; where the members are classes with shared methods, closed, because the sentinel cannot carry those methods."
-    },
-    {
-      "package": "@prisma/orm-framework",
-      "type": "ReadRefusal",
-      "status": "pending",
-      "recommended": "open",
-      "reason": "In the framework domain (packages/1-framework); pending until we agree whether this work may change that domain."
-    },
-    {
-      "package": "@prisma/orm-framework",
-      "type": "RefusalDescription.code",
-      "status": "pending",
-      "recommended": "open",
-      "reason": "In the framework domain (packages/1-framework); pending until we agree whether this work may change that domain."
-    },
-    {
-      "package": "@prisma/orm-framework",
-      "type": "Resolution",
-      "status": "pending",
-      "recommended": "closed",
-      "reason": "In the framework domain (packages/1-framework); pending until we agree whether this work may change that domain."
-    },
-    {
-      "package": "@prisma/orm-framework",
-      "type": "ResolvedAttributeArg.kind",
-      "status": "pending",
-      "recommended": "open",
-      "reason": "In the framework domain (packages/1-framework); pending until we agree whether this work may change that domain. The PSL syntax tree and its tokens: users only receive them, and new PSL syntax may add kinds, so open; where the members are classes with shared methods, closed, because the sentinel cannot carry those methods."
-    },
-    {
-      "package": "@prisma/orm-framework",
-      "type": "ResolvedMigrationStatement",
-      "status": "pending",
-      "recommended": "open",
-      "reason": "In the framework domain (packages/1-framework); pending until we agree whether this work may change that domain."
-    },
-    {
-      "package": "@prisma/orm-framework",
-      "type": "ResolvedRenameStatement",
-      "status": "pending",
-      "recommended": "open",
-      "reason": "In the framework domain (packages/1-framework); pending until we agree whether this work may change that domain."
-    },
-    {
-      "package": "@prisma/orm-framework",
-      "type": "RowsWithoutValue.reason",
-      "status": "pending",
-      "recommended": "open",
-      "reason": "In the framework domain (packages/1-framework); pending until we agree whether this work may change that domain."
-    },
-    {
-      "package": "@prisma/orm-framework",
-      "type": "RuntimeAbortedPhase",
-      "status": "pending",
-      "recommended": "open",
-      "reason": "In the framework domain (packages/1-framework); pending until we agree whether this work may change that domain."
-    },
-    {
-      "package": "@prisma/orm-framework",
-      "type": "RuntimeErrorEnvelope.category",
-      "status": "pending",
-      "recommended": "open",
-      "reason": "In the framework domain (packages/1-framework); pending until we agree whether this work may change that domain."
+      "status": "input",
+      "reason": "Users choose the grammar of a PSL source in config; the reader reads it."
     },
     {
       "package": "@prisma/orm-framework",
       "type": "RuntimeExecuteOptions.scope",
-      "status": "pending",
-      "recommended": "input",
-      "reason": "In the framework domain (packages/1-framework); pending until we agree whether this work may change that domain."
+      "status": "input",
+      "reason": "An option users pass to query() and execute(); the runtime reads it. Middleware receive the scope as ActivityContext.scope, which is open."
     },
     {
       "package": "@prisma/orm-framework",
       "type": "RuntimeMode",
-      "status": "pending",
-      "recommended": "input",
-      "reason": "In the framework domain (packages/1-framework); pending until we agree whether this work may change that domain."
+      "status": "input",
+      "reason": "Users pass the mode when they create a runtime; the runtime reads it. Middleware receive it as ActivityContext.mode, which is open, so a new mode breaks no middleware."
     },
     {
       "package": "@prisma/orm-framework",
-      "type": "SchemaLabelPartRole",
-      "status": "pending",
-      "recommended": "open",
-      "reason": "In the framework domain (packages/1-framework); pending until we agree whether this work may change that domain."
-    },
-    {
-      "package": "@prisma/orm-framework",
-      "type": "SchemaViewNodeKind",
-      "status": "pending",
-      "recommended": "open",
-      "reason": "In the framework domain (packages/1-framework); pending until we agree whether this work may change that domain."
-    },
-    {
-      "package": "@prisma/orm-framework",
-      "type": "ScopeResolution",
-      "status": "pending",
-      "recommended": "closed",
-      "reason": "In the framework domain (packages/1-framework); pending until we agree whether this work may change that domain."
-    },
-    {
-      "package": "@prisma/orm-framework",
-      "type": "StatementActivity.returns",
-      "status": "pending",
-      "recommended": "open",
-      "reason": "In the framework domain (packages/1-framework); pending until we agree whether this work may change that domain."
+      "type": "SpaceSigned.status",
+      "status": "closed",
+      "reason": "Complete by its nature: a signature write that succeeded found no signature, the same hashes, or other hashes."
     },
     {
       "package": "@prisma/orm-framework",
       "type": "StoredFileKind",
-      "status": "pending",
-      "recommended": "closed",
-      "reason": "In the framework domain (packages/1-framework); pending until we agree whether this work may change that domain."
-    },
-    {
-      "package": "@prisma/orm-framework",
-      "type": "StringLiteralQuote",
-      "status": "pending",
-      "recommended": "closed",
-      "reason": "In the framework domain (packages/1-framework); pending until we agree whether this work may change that domain."
+      "status": "input",
+      "reason": "A stored format names it in the StoredFormat it declares, which readFormatVersion() reads. Callers only pass it in, and a new kind only widens what they may pass."
     },
     {
       "package": "@prisma/orm-framework",
       "type": "StructuredError.severity",
-      "status": "pending",
-      "recommended": "open",
-      "reason": "In the framework domain (packages/1-framework); pending until we agree whether this work may change that domain."
+      "status": "closed",
+      "reason": "We hand it to @prisma/cli-engine, whose protocol (dist/protocol.d.ts, 0.10.4) types it as the closed union `severity: \"error\" | \"warn\" | \"info\"`. A value that protocol does not list cannot reach it, so this set gains a value only when the protocol does."
     },
     {
       "package": "@prisma/orm-framework",
       "type": "StructuredErrorOptions.severity",
-      "status": "pending",
-      "recommended": "input",
-      "reason": "In the framework domain (packages/1-framework); pending until we agree whether this work may change that domain."
+      "status": "input",
+      "reason": "An option passed to structuredError(), which reads it. The severity users receive, StructuredError.severity, is closed with it, because it must match the command-line tool's protocol."
     },
     {
       "package": "@prisma/orm-framework",
-      "type": "SyntaxKind",
-      "status": "pending",
-      "recommended": "open",
-      "reason": "In the framework domain (packages/1-framework); pending until we agree whether this work may change that domain. The PSL syntax tree and its tokens: users only receive them, and new PSL syntax may add kinds, so open; where the members are classes with shared methods, closed, because the sentinel cannot carry those methods."
+      "type": "TemporalFromTextResult",
+      "status": "closed",
+      "reason": "Complete by its nature: temporalFromText() read the text as a value or could not."
     },
     {
       "package": "@prisma/orm-framework",
@@ -1295,92 +1101,56 @@
     {
       "package": "@prisma/orm-framework",
       "type": "ToOneRelationNullabilityContradiction",
-      "status": "pending",
-      "recommended": "open",
-      "reason": "In the framework domain (packages/1-framework); pending until we agree whether this work may change that domain."
+      "status": "closed",
+      "reason": "A to-one relation is declared optional or required, and the contradiction names the declaration its foreign key fields disagree with. There is no third declaration, so the set is complete by its nature."
     },
     {
       "package": "@prisma/orm-framework",
-      "type": "TokenKind",
-      "status": "pending",
-      "recommended": "open",
-      "reason": "In the framework domain (packages/1-framework); pending until we agree whether this work may change that domain. The PSL syntax tree and its tokens: users only receive them, and new PSL syntax may add kinds, so open; where the members are classes with shared methods, closed, because the sentinel cannot carry those methods. Its import path psl-parser/tokenizer is removed by the export reduction."
+      "type": "TransactionSettlement.by",
+      "status": "input",
+      "reason": "A family's runtime passes how a transaction ended to the transaction's activity run; only our own code reads it, and middleware receives a different object."
     },
     {
       "package": "@prisma/orm-framework",
-      "type": "TransactionEnded.outcome",
-      "status": "pending",
-      "recommended": "open",
-      "reason": "In the framework domain (packages/1-framework); pending until we agree whether this work may change that domain."
+      "type": "TransactionSettlement.commit.outcome",
+      "status": "input",
+      "reason": "A family's runtime passes how a transaction ended to the transaction's activity run; only our own code reads it, and middleware receives a different object."
     },
     {
       "package": "@prisma/orm-framework",
-      "type": "TypeAliasBase",
-      "status": "pending",
-      "recommended": "open",
-      "reason": "In the framework domain (packages/1-framework); pending until we agree whether this work may change that domain. The PSL syntax tree and its tokens: users only receive them, and new PSL syntax may add kinds, so open; where the members are classes with shared methods, closed, because the sentinel cannot carry those methods."
+      "type": "TransactionSettlement.release.outcome",
+      "status": "input",
+      "reason": "A family's runtime passes how a transaction ended to the transaction's activity run; only our own code reads it, and middleware receives a different object."
     },
     {
       "package": "@prisma/orm-framework",
-      "type": "TypeAttributeSubject.kind",
-      "status": "pending",
-      "recommended": "open",
-      "reason": "In the framework domain (packages/1-framework); pending until we agree whether this work may change that domain. The PSL syntax tree and its tokens: users only receive them, and new PSL syntax may add kinds, so open; where the members are classes with shared methods, closed, because the sentinel cannot carry those methods."
-    },
-    {
-      "package": "@prisma/orm-framework",
-      "type": "UnsupportedAttribute.level",
-      "status": "pending",
-      "recommended": "open",
-      "reason": "In the framework domain (packages/1-framework); pending until we agree whether this work may change that domain. The PSL syntax tree and its tokens: users only receive them, and new PSL syntax may add kinds, so open; where the members are classes with shared methods, closed, because the sentinel cannot carry those methods."
+      "type": "TransactionSettlement.rollback.outcome",
+      "status": "input",
+      "reason": "A family's runtime passes how a transaction ended to the transaction's activity run; only our own code reads it, and middleware receives a different object."
     },
     {
       "package": "@prisma/orm-framework",
       "type": "ValueTypeSide",
-      "status": "pending",
-      "recommended": "closed",
-      "reason": "In the framework domain (packages/1-framework); pending until we agree whether this work may change that domain."
-    },
-    {
-      "package": "@prisma/orm-framework",
-      "type": "VerificationStatus",
-      "status": "pending",
-      "recommended": "open",
-      "reason": "In the framework domain (packages/1-framework); pending until we agree whether this work may change that domain."
+      "status": "closed",
+      "reason": "A field's type as the client returns it or as the client accepts it. There is no third direction, so the set is complete by its nature."
     },
     {
       "package": "@prisma/orm-framework",
       "type": "VerifierIssueCategory",
-      "status": "pending",
-      "recommended": "open",
-      "reason": "In the framework domain (packages/1-framework); pending until we agree whether this work may change that domain."
-    },
-    {
-      "package": "@prisma/orm-framework",
-      "type": "VerifierOutcome",
-      "status": "pending",
-      "recommended": "open",
-      "reason": "In the framework domain (packages/1-framework); pending until we agree whether this work may change that domain."
-    },
-    {
-      "package": "@prisma/orm-framework",
-      "type": "WrittenForm",
-      "status": "pending",
-      "recommended": "input",
-      "reason": "In the framework domain (packages/1-framework); pending until we agree whether this work may change that domain."
-    },
-    {
-      "package": "@prisma/orm-framework",
-      "type": "WrittenValue",
-      "status": "pending",
-      "recommended": "input",
-      "reason": "In the framework domain (packages/1-framework); pending until we agree whether this work may change that domain."
+      "status": "input",
+      "reason": "A family classifies each verifier issue into one of these; the framework grades it against a control policy and returns a VerifierOutcome, which is open."
     },
     {
       "package": "@prisma/orm-postgres",
       "type": "PostgresBinding",
       "status": "input",
       "reason": "Built from what users pass to the client (a client, a pool or a URL) and read only by the driver; adding a value never breaks them, and a catch-all member would remove their spelling check."
+    },
+    {
+      "package": "@prisma/orm-postgres",
+      "type": "RlsEntityHandle.entityKind",
+      "status": "input",
+      "reason": "A user builds these handles with the contract builder's helpers and passes them into the contract; only our own code reads the kind, and a catch-all member would remove the check of its spelling."
     },
     {
       "package": "@prisma/orm-target-mongo",
@@ -1393,6 +1163,42 @@
       "type": "PlanCallsResult",
       "status": "closed",
       "reason": "Fixed by its meaning: planning calls succeeds or fails."
+    },
+    {
+      "package": "@prisma/orm-target-mysql",
+      "type": "AttributeLevel",
+      "status": "input",
+      "reason": "An attribute spec author declares the level the attribute applies at; the binder reads it. The level the binder reports, AttributeSymbol.level and UnsupportedAttribute.level, is open."
+    },
+    {
+      "package": "@prisma/orm-target-mysql",
+      "type": "ControlTargetKeysMysqlBuilds",
+      "status": "type-parameter",
+      "reason": "The keys of a target descriptor that the MySQL target builds itself, left out of what MysqlControlTargetOptions.descriptorMeta takes; it keys a type, and no value of it exists at run time."
+    },
+    {
+      "package": "@prisma/orm-target-mysql",
+      "type": "EntityDeclaration",
+      "status": "type-parameter",
+      "reason": "The bound of the D parameter of ResolvedEntityReference and EntityRefArgType. A spec author chooses the kind of declaration with an EntitySelector and receives that kind; a catch-all member would add a kind no selector asks for."
+    },
+    {
+      "package": "@prisma/orm-target-mysql",
+      "type": "EntitySelector",
+      "status": "input",
+      "reason": "An attribute spec author passes it to say which declarations an entity reference may name; the binder reads it."
+    },
+    {
+      "package": "@prisma/orm-target-mysql",
+      "type": "GreenElement",
+      "status": "closed",
+      "reason": "An element of a PSL syntax tree is a node or a token; that is what an element is, so the set is complete by its nature. New syntax adds a SyntaxKind or a TokenKind, which are open."
+    },
+    {
+      "package": "@prisma/orm-target-mysql",
+      "type": "IdentifierArgType",
+      "status": "input",
+      "reason": "An attribute spec author builds it with identifier() and puts it in a spec; the spec interpreter reads it."
     },
     {
       "package": "@prisma/orm-target-mysql",
@@ -1413,28 +1219,22 @@
       "reason": "Fixed by its meaning: the token classes the SQL tokenizer splits text into: words, quoted text, comments, whitespace, symbols and placeholders."
     },
     {
+      "package": "@prisma/orm-target-mysql",
+      "type": "MysqlTargetErrorCode",
+      "status": "input",
+      "reason": "Callers pass it to mysqlError() as the code of the error to raise; the error users receive types its code with the framework's open set, and a catch-all member here would remove the check of its spelling."
+    },
+    {
+      "package": "@prisma/orm-target-postgres",
+      "type": "AlterColumnTypeClass",
+      "status": "input",
+      "reason": "Users pass it as the operationClass option of alterColumnType() in a migration they write."
+    },
+    {
       "package": "@prisma/orm-target-postgres",
       "type": "AnyAlterTableAction",
-      "status": "closed",
-      "reason": "Each kind has a required method on AlterTableActionVisitor, an interface users implement, so a new kind is already a break for every visitor; the set changes only in a major version."
-    },
-    {
-      "package": "@prisma/orm-target-postgres",
-      "type": "AnyPostgresDdlNode",
-      "status": "closed",
-      "reason": "Each kind has a required method on PostgresDdlVisitor, an interface users implement, so a new kind is already a break for every visitor; the set changes only in a major version."
-    },
-    {
-      "package": "@prisma/orm-target-postgres",
-      "type": "ColumnTypeCheck",
-      "status": "closed",
-      "reason": "Fixed by its meaning: a column's type is checked by its catalog text or by its identity."
-    },
-    {
-      "package": "@prisma/orm-target-postgres",
-      "type": "DropConstraintCall.kind",
-      "status": "closed",
-      "reason": "The constraints this migration call drops; dropping another kind of constraint is a new migration call, not a new value here."
+      "status": "input",
+      "reason": "Users only pass these actions in, inside the DDL nodes they give PostgresControlAdapter.lower() and lowerToExecuteRequest(); nothing published hands one to them, and only our own DDL renderer, the one implementation of its visitor, reads them."
     },
     {
       "package": "@prisma/orm-target-postgres",
@@ -1456,15 +1256,15 @@
     },
     {
       "package": "@prisma/orm-target-postgres",
-      "type": "PostgresReportedDefault",
-      "status": "input",
-      "reason": "The target's default normalizer builds it from the default PostgreSQL reports, and the planner and verifier read it; adding a value never breaks them, and a catch-all member would remove their spelling check."
-    },
-    {
-      "package": "@prisma/orm-target-postgres",
       "type": "PostgresVersion",
       "status": "type-parameter",
       "reason": "The keys of the record of capabilities per PostgreSQL version in server-version.ts, the only record keyed by it, which our code supplies; no exported function, option or record takes it, so adding a version is our own change, made with that record's entry, and breaks no user."
+    },
+    {
+      "package": "@prisma/orm-target-postgres",
+      "type": "RenamableConstraintKind",
+      "status": "input",
+      "reason": "Users pass it as the kind option of renameConstraint() in a migration they write."
     },
     {
       "package": "@prisma/orm-target-postgres",
@@ -1473,10 +1273,40 @@
       "reason": "Fixed by its meaning: the five commands PostgreSQL's CREATE POLICY accepts."
     },
     {
-      "package": "@prisma/orm-target-postgres",
-      "type": "SetDefaultCall.operationClass",
+      "package": "@prisma/orm-target-sqlite",
+      "type": "AttributeLevel",
+      "status": "input",
+      "reason": "An attribute spec author declares the level the attribute applies at; the binder reads it. The level the binder reports, AttributeSymbol.level and UnsupportedAttribute.level, is open."
+    },
+    {
+      "package": "@prisma/orm-target-sqlite",
+      "type": "EntityDeclaration",
+      "status": "type-parameter",
+      "reason": "The bound of the D parameter of ResolvedEntityReference and EntityRefArgType. A spec author chooses the kind of declaration with an EntitySelector and receives that kind; a catch-all member would add a kind no selector asks for."
+    },
+    {
+      "package": "@prisma/orm-target-sqlite",
+      "type": "EntitySelector",
+      "status": "input",
+      "reason": "An attribute spec author passes it to say which declarations an entity reference may name; the binder reads it."
+    },
+    {
+      "package": "@prisma/orm-target-sqlite",
+      "type": "GreenElement",
       "status": "closed",
-      "reason": "Fixed by its meaning: setting a default only ever adds to or widens what a column accepts."
+      "reason": "An element of a PSL syntax tree is a node or a token; that is what an element is, so the set is complete by its nature. New syntax adds a SyntaxKind or a TokenKind, which are open."
+    },
+    {
+      "package": "@prisma/orm-target-sqlite",
+      "type": "IdentifierArgType",
+      "status": "input",
+      "reason": "An attribute spec author builds it with identifier() and puts it in a spec; the spec interpreter reads it."
+    },
+    {
+      "package": "@prisma/orm-target-sqlite",
+      "type": "PrismaTableName",
+      "status": "input",
+      "reason": "The names of the tables SQLite keeps Prisma's own records in. A caller passes them to prismaTablesMissingSummary(); a later 8.x release may add a table, which adds a name and breaks no caller, and a catch-all member would remove the check that a name is one of Prisma's."
     },
     {
       "package": "@prisma/orm-target-sqlite",
@@ -1487,282 +1317,110 @@
     {
       "package": "@prisma/orm-toolchain",
       "type": "BuildAggregateInputs.whenFileUnreadable",
-      "status": "pending",
-      "recommended": "input",
-      "reason": "In the framework domain (packages/1-framework); pending until we agree whether this work may change that domain."
+      "status": "input",
+      "reason": "An option users pass to us; our code reads it, so a new value breaks no one, and a catch-all member would remove the check of its spelling."
     },
     {
       "package": "@prisma/orm-toolchain",
       "type": "ConfigSection",
-      "status": "pending",
-      "recommended": "open",
-      "reason": "In the framework domain (packages/1-framework); pending until we agree whether this work may change that domain."
+      "status": "input",
+      "reason": "Command authors pass sections to loadConfigForSections() and requireConfigSections(), where a misspelt section would silently skip its diagnostics. No exported property hands the set out typed: a diagnostic carries its section in the untyped meta.section, which a caller reads by narrowing with isConfigSection()."
     },
     {
       "package": "@prisma/orm-toolchain",
-      "type": "ContractEntryInput",
-      "status": "pending",
-      "recommended": "input",
-      "reason": "In the framework domain (packages/1-framework); pending until we agree whether this work may change that domain."
-    },
-    {
-      "package": "@prisma/orm-toolchain",
-      "type": "ContractRefProvenance",
-      "status": "pending",
-      "recommended": "open",
-      "reason": "In the framework domain (packages/1-framework); pending until we agree whether this work may change that domain."
-    },
-    {
-      "package": "@prisma/orm-toolchain",
-      "type": "ContractSpaceSeedPhaseRecord.action",
-      "status": "pending",
-      "recommended": "open",
-      "reason": "In the framework domain (packages/1-framework); pending until we agree whether this work may change that domain."
-    },
-    {
-      "package": "@prisma/orm-toolchain",
-      "type": "ControlActionName",
-      "status": "pending",
-      "recommended": "open",
-      "reason": "In the framework domain (packages/1-framework); pending until we agree whether this work may change that domain."
-    },
-    {
-      "package": "@prisma/orm-toolchain",
-      "type": "ControlProgressEvent",
-      "status": "pending",
-      "recommended": "open",
-      "reason": "In the framework domain (packages/1-framework); pending until we agree whether this work may change that domain."
+      "type": "DatabasePosition",
+      "status": "closed",
+      "reason": "Complete by its nature: the contract signature could not be read, was read and is absent, or was read and names a contract."
     },
     {
       "package": "@prisma/orm-toolchain",
       "type": "DbInitOptions.mode",
-      "status": "pending",
-      "recommended": "input",
-      "reason": "In the framework domain (packages/1-framework); pending until we agree whether this work may change that domain."
-    },
-    {
-      "package": "@prisma/orm-toolchain",
-      "type": "DbInitSuccess.mode",
-      "status": "pending",
-      "recommended": "open",
-      "reason": "In the framework domain (packages/1-framework); pending until we agree whether this work may change that domain."
+      "status": "input",
+      "reason": "An option users pass to us; our code reads it, so a new value breaks no one, and a catch-all member would remove the check of its spelling. The result repeats it as DbInitSuccess.mode, which is open."
     },
     {
       "package": "@prisma/orm-toolchain",
       "type": "DbUpdateOptions.mode",
-      "status": "pending",
-      "recommended": "input",
-      "reason": "In the framework domain (packages/1-framework); pending until we agree whether this work may change that domain."
-    },
-    {
-      "package": "@prisma/orm-toolchain",
-      "type": "DbUpdateSuccess.mode",
-      "status": "pending",
-      "recommended": "open",
-      "reason": "In the framework domain (packages/1-framework); pending until we agree whether this work may change that domain."
-    },
-    {
-      "package": "@prisma/orm-toolchain",
-      "type": "EmitFailureCode",
-      "status": "pending",
-      "recommended": "open",
-      "reason": "In the framework domain (packages/1-framework); pending until we agree whether this work may change that domain."
+      "status": "input",
+      "reason": "An option users pass to us; our code reads it, so a new value breaks no one, and a catch-all member would remove the check of its spelling. The result repeats it as DbUpdateSuccess.mode, which is open."
     },
     {
       "package": "@prisma/orm-toolchain",
       "type": "ExecuteDbInitOptions.mode",
-      "status": "pending",
-      "recommended": "input",
-      "reason": "In the framework domain (packages/1-framework); pending until we agree whether this work may change that domain."
+      "status": "input",
+      "reason": "An option users pass to us; our code reads it, so a new value breaks no one, and a catch-all member would remove the check of its spelling."
     },
     {
       "package": "@prisma/orm-toolchain",
       "type": "ExecuteDbUpdateOptions.mode",
-      "status": "pending",
-      "recommended": "input",
-      "reason": "In the framework domain (packages/1-framework); pending until we agree whether this work may change that domain."
+      "status": "input",
+      "reason": "An option users pass to us; our code reads it, so a new value breaks no one, and a catch-all member would remove the check of its spelling."
     },
     {
       "package": "@prisma/orm-toolchain",
       "type": "ExecuteDbVerifyOptions.mode",
-      "status": "pending",
-      "recommended": "input",
-      "reason": "In the framework domain (packages/1-framework); pending until we agree whether this work may change that domain."
-    },
-    {
-      "package": "@prisma/orm-toolchain",
-      "type": "ExtensionSpaceApplyPathOutcome",
-      "status": "pending",
-      "recommended": "open",
-      "reason": "In the framework domain (packages/1-framework); pending until we agree whether this work may change that domain."
-    },
-    {
-      "package": "@prisma/orm-toolchain",
-      "type": "FromResolution",
-      "status": "pending",
-      "recommended": "open",
-      "reason": "In the framework domain (packages/1-framework); pending until we agree whether this work may change that domain."
-    },
-    {
-      "package": "@prisma/orm-toolchain",
-      "type": "GatingDisabledReason",
-      "status": "pending",
-      "recommended": "open",
-      "reason": "In the framework domain (packages/1-framework); pending until we agree whether this work may change that domain."
+      "status": "input",
+      "reason": "An option users pass to us; our code reads it, so a new value breaks no one, and a catch-all member would remove the check of its spelling."
     },
     {
       "package": "@prisma/orm-toolchain",
       "type": "InitProbeResult",
-      "status": "pending",
-      "recommended": "open",
-      "reason": "In the framework domain (packages/1-framework); pending until we agree whether this work may change that domain."
+      "status": "input",
+      "reason": "A target's init contribution returns it from probe(); the init command reads it, and users do not receive it."
     },
     {
       "package": "@prisma/orm-toolchain",
-      "type": "IntegrityViolation",
-      "status": "pending",
-      "recommended": "open",
-      "reason": "In the framework domain (packages/1-framework); pending until we agree whether this work may change that domain."
+      "type": "InstalledContractSpaceApplied.outcome",
+      "status": "closed",
+      "reason": "Complete by its nature: bringing a space up to date finds its database already at the head, ahead of it, or behind it and applies the rest; any other position is a failure, not an outcome."
     },
     {
       "package": "@prisma/orm-toolchain",
-      "type": "MarkerCheckResult",
-      "status": "pending",
-      "recommended": "open",
-      "reason": "In the framework domain (packages/1-framework); pending until we agree whether this work may change that domain."
+      "type": "InstalledSpacePosition",
+      "status": "closed",
+      "reason": "Complete by its nature: a contract signature is at the head of the space's migration history, ahead of it, behind it, or not in it, which is unreachable."
     },
     {
       "package": "@prisma/orm-toolchain",
-      "type": "MigrationPlanArgument",
-      "status": "pending",
-      "recommended": "input",
-      "reason": "In the framework domain (packages/1-framework); pending until we agree whether this work may change that domain."
+      "type": "MigrateTarget",
+      "status": "input",
+      "reason": "Users pass it as the target option of ControlClient.migrate()."
     },
     {
       "package": "@prisma/orm-toolchain",
-      "type": "MigrationRefProvenance",
-      "status": "pending",
-      "recommended": "open",
-      "reason": "In the framework domain (packages/1-framework); pending until we agree whether this work may change that domain."
+      "type": "MigrationEdgeAnnotation.pathHighlight",
+      "status": "closed",
+      "reason": "Complete by its nature: an edge is on the highlighted path or off it. ADR 227 adds a new kind of annotation as a new field, not as a value."
     },
     {
       "package": "@prisma/orm-toolchain",
-      "type": "PackageLoadProblem",
-      "status": "pending",
-      "recommended": "open",
-      "reason": "In the framework domain (packages/1-framework); pending until we agree whether this work may change that domain."
-    },
-    {
-      "package": "@prisma/orm-toolchain",
-      "type": "PerSpacePlan.strategy",
-      "status": "pending",
-      "recommended": "open",
-      "reason": "In the framework domain (packages/1-framework); pending until we agree whether this work may change that domain."
-    },
-    {
-      "package": "@prisma/orm-toolchain",
-      "type": "PlanQuestionVerb",
-      "status": "pending",
-      "recommended": "open",
-      "reason": "In the framework domain (packages/1-framework); pending until we agree whether this work may change that domain."
-    },
-    {
-      "package": "@prisma/orm-toolchain",
-      "type": "PlannerError",
-      "status": "pending",
-      "recommended": "open",
-      "reason": "In the framework domain (packages/1-framework); pending until we agree whether this work may change that domain."
+      "type": "MigrationEdgeAnnotation.status",
+      "status": "closed",
+      "reason": "Complete by its nature: a migration is applied to the database or it is not. ADR 227 adds a new kind of annotation as a new field, not as a value."
     },
     {
       "package": "@prisma/orm-toolchain",
       "type": "PrismaVitePluginOptions.logLevel",
-      "status": "pending",
-      "recommended": "input",
-      "reason": "In the framework domain (packages/1-framework); pending until we agree whether this work may change that domain."
-    },
-    {
-      "package": "@prisma/orm-toolchain",
-      "type": "RefResolutionAmbiguous.grammar",
-      "status": "pending",
-      "recommended": "open",
-      "reason": "In the framework domain (packages/1-framework); pending until we agree whether this work may change that domain."
-    },
-    {
-      "package": "@prisma/orm-toolchain",
-      "type": "RefResolutionError",
-      "status": "pending",
-      "recommended": "open",
-      "reason": "In the framework domain (packages/1-framework); pending until we agree whether this work may change that domain."
-    },
-    {
-      "package": "@prisma/orm-toolchain",
-      "type": "RefResolutionNotFound.grammar",
-      "status": "pending",
-      "recommended": "open",
-      "reason": "In the framework domain (packages/1-framework); pending until we agree whether this work may change that domain."
-    },
-    {
-      "package": "@prisma/orm-toolchain",
-      "type": "RefResolutionWrongGrammar.expectedGrammar",
-      "status": "pending",
-      "recommended": "open",
-      "reason": "In the framework domain (packages/1-framework); pending until we agree whether this work may change that domain."
-    },
-    {
-      "package": "@prisma/orm-toolchain",
-      "type": "RenderContractDtsFailureCode",
-      "status": "pending",
-      "recommended": "open",
-      "reason": "In the framework domain (packages/1-framework); pending until we agree whether this work may change that domain."
-    },
-    {
-      "package": "@prisma/orm-toolchain",
-      "type": "ResolveContractRefToSnapshotSuccess.source",
-      "status": "pending",
-      "recommended": "open",
-      "reason": "In the framework domain (packages/1-framework); pending until we agree whether this work may change that domain."
-    },
-    {
-      "package": "@prisma/orm-toolchain",
-      "type": "ResolveRecordedPathOutcome",
-      "status": "pending",
-      "recommended": "open",
-      "reason": "In the framework domain (packages/1-framework); pending until we agree whether this work may change that domain."
-    },
-    {
-      "package": "@prisma/orm-toolchain",
-      "type": "ScaffoldRuntime",
-      "status": "pending",
-      "recommended": "input",
-      "reason": "In the framework domain (packages/1-framework); pending until we agree whether this work may change that domain."
-    },
-    {
-      "package": "@prisma/orm-toolchain",
-      "type": "SpaceVerifierViolation",
-      "status": "pending",
-      "recommended": "open",
-      "reason": "In the framework domain (packages/1-framework); pending until we agree whether this work may change that domain."
+      "status": "input",
+      "reason": "An option users pass to us; our code reads it, so a new value breaks no one, and a catch-all member would remove the check of its spelling."
     },
     {
       "package": "@prisma/orm-toolchain",
       "type": "StatementOrigin",
-      "status": "pending",
-      "recommended": "open",
-      "reason": "In the framework domain (packages/1-framework); pending until we agree whether this work may change that domain."
+      "status": "input",
+      "reason": "Part of the input to statement resolution: the origin contract the caller found, or where it looked; the resolver reads it."
     },
     {
       "package": "@prisma/orm-toolchain",
       "type": "StatementVerb",
-      "status": "pending",
-      "recommended": "open",
-      "reason": "In the framework domain (packages/1-framework); pending until we agree whether this work may change that domain."
+      "status": "input",
+      "reason": "The verb of a statement as the user wrote it, such as --rename or --delete; the statement parsers read it."
     },
     {
       "package": "@prisma/orm-toolchain",
       "type": "VerifierInput.mode",
-      "status": "pending",
-      "recommended": "input",
-      "reason": "In the framework domain (packages/1-framework); pending until we agree whether this work may change that domain."
+      "status": "input",
+      "reason": "An option users pass to us; our code reads it, so a new value breaks no one, and a catch-all member would remove the check of its spelling."
     }
   ]
 }

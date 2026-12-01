@@ -7,8 +7,8 @@ alwaysApply: true
 
 When you build a node (or a list of nodes) that will be handed to `adapter.lower()` / `family.lowerAst()` and executed against the driver, that deliverable is a **query**. Name methods, functions, variables, and parameters accordingly:
 
-- `bootstrapControlTableQueries()`, `bootstrapSignMarkerQueries()` — **not** `*Asts`.
-- `buildControlTableBootstrapQueries()`, `buildSignMarkerBootstrapQueries()` — **not** `*Asts`.
+- `bootstrapControlTableQueries()`, `bootstrapSignQueries()` — **not** `*Asts`.
+- `buildControlTableBootstrapQueries()`, `buildSignBootstrapQueries()` — **not** `*Asts`.
 - Local variables: `const queries = …`, `for (const query of queries)`, `schemaQuery`, `tableQueries` — **not** `asts` / `ast` / `schemaAst` / `tableAsts`.
 
 "AST" is the structural noun for the tree shape (`DdlNode`, `AnyQueryAst`, the abstract-syntax-tree machinery, a `*Visitor`). It is **not** the name for the unit a caller constructs and executes. A function that returns `readonly DdlNode[]` for the runner to lower is returning **queries**, even though each element is a node.

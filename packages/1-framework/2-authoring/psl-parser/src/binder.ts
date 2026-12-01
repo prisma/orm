@@ -10,6 +10,7 @@ import type {
 } from '@internal/framework-components/control';
 import type { ContributedPslDiagnosticCode } from '@internal/framework-components/psl-ast';
 import { blindCast } from '@internal/utils/casts';
+import type { FutureCase, NonExhaustive } from '@internal/utils/types';
 import {
   assembleAttributeSpecs,
   resolveDescribeUnresolvedType,
@@ -83,7 +84,7 @@ import { IdentifierAst } from './syntax/ast/identifier';
 import type { QualifiedNameAst } from './syntax/ast/qualified-name';
 import { type AstNode, printSyntax } from './syntax/ast-helpers';
 import type { SyntaxNode } from './syntax/red';
-import { readWrittenScalar } from './written-scalar';
+import { isWrittenLiteral, readWrittenScalar } from './written-scalar';
 
 export const PSL_UNRESOLVED_REFERENCE =
   'PSL_UNRESOLVED_REFERENCE' satisfies ContributedPslDiagnosticCode;
@@ -96,7 +97,7 @@ export type BoundSpec =
 export interface AttributeSymbol {
   readonly kind: 'attribute';
   readonly name: string;
-  readonly level: 'model' | 'field' | 'block';
+  readonly level: NonExhaustive<'model' | 'field' | 'block'>;
   readonly spec: BoundSpec;
 }
 
@@ -118,16 +119,24 @@ export interface ConstantSymbol {
   readonly documentation: string;
 }
 
-export type PslSymbol =
+export type PslSymbol = NonExhaustive<
   | ModelSymbol
   | CompositeTypeSymbol
   | NamedTypeSymbol
   | BlockSymbol
   | NamespaceSymbol
   | MixinSymbol
-  | FieldSymbol;
+  | FieldSymbol,
+  'kind'
+>;
 
-export type FieldOwner = ModelSymbol | CompositeTypeSymbol | MixinSymbol;
+export type FieldOwner = NonExhaustive<
+  ModelSymbol | CompositeTypeSymbol | MixinSymbol,
+  'kind',
+  'name' | 'span'
+>;
+
+type KnownFieldOwner = Exclude<FieldOwner, { readonly kind: FutureCase }>;
 
 export type Resolution =
   | ScopeResolution
@@ -147,7 +156,7 @@ export interface Binder {
 
 export interface UnsupportedAttribute {
   readonly attribute: ResolvedAttribute;
-  readonly level: 'model' | 'field';
+  readonly level: NonExhaustive<'model' | 'field'>;
   readonly owner: FieldOwner;
   readonly field: FieldSymbol | undefined;
 }
@@ -288,7 +297,7 @@ function walkFieldOwners(
   symbolTable: SymbolTable,
   stack: ScopeStack,
   binder: Binder,
-  visit: (owner: FieldOwner, namespace: NamespaceSymbol) => void,
+  visit: (owner: KnownFieldOwner, namespace: NamespaceSymbol) => void,
 ): void {
   const visitAll = (records: NamespaceSymbol, namespace: NamespaceSymbol): void => {
     for (const entity of Object.values(records.models)) visit(entity, namespace);
@@ -309,7 +318,7 @@ function isWrittenIn(member: SyntaxNode, holder: { readonly node: AstNode }): bo
   return member.parent === holder.node.syntax;
 }
 
-function ownFields(owner: FieldOwner): readonly FieldSymbol[] {
+function ownFields(owner: KnownFieldOwner): readonly FieldSymbol[] {
   return Object.values(owner.fields).filter((field) => isWrittenIn(field.node.syntax, owner));
 }
 
@@ -881,11 +890,13 @@ function tryBindExpression(
       return { matched, references, diagnostics };
     }
     case 'dataTypeValue': {
-      const literal = readWrittenScalar(expression);
-      const matched = literal.ok || literal.reason !== 'not-a-literal';
+      const matched = isWrittenLiteral(readWrittenScalar(expression));
       return { matched, references, diagnostics };
     }
     case 'rejecting':
+      return { matched: false, references, diagnostics };
+    default:
+      rule.kind satisfies FutureCase;
       return { matched: false, references, diagnostics };
   }
 }
@@ -902,13 +913,13 @@ function recordValues(expression: ExpressionAst): Iterable<ExpressionAst> | unde
 }
 
 interface BindContext extends ReferenceContext {
-  readonly owner: FieldOwner;
+  readonly owner: KnownFieldOwner;
   readonly field: FieldSymbol | undefined;
   readonly describeUnsupportedAttribute: DescribeUnsupportedAttribute | undefined;
 }
 
 function bindAttributes<Factory>(
-  holder: FieldOwner | FieldSymbol,
+  holder: KnownFieldOwner | FieldSymbol,
   attributes: readonly ResolvedAttribute[],
   specs: Readonly<Record<string, Factory>>,
   instantiate: (factory: Factory) => BoundSpec | undefined,

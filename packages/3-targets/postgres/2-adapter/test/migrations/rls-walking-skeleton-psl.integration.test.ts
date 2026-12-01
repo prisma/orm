@@ -79,7 +79,7 @@ function buildPslContract() {
       generatorFunctions: EMPTY_GENERATOR_FUNCTIONS,
       dataTypes: postgresDataTypeSupport,
       resolvedInputs: [],
-      capabilities: { sql: { scalarList: true } },
+      capabilities: ['db.scalarList'],
     },
   });
   return withSeedDiagnostics(
@@ -95,7 +95,7 @@ function buildPslContract() {
         targetId: 'postgres' as const,
         id: 'postgres',
         version: postgresTargetDescriptor.version,
-        capabilities: {},
+        capabilities: [],
         defaultNamespaceId: 'public',
       },
       createNamespace: postgresCreateNamespace,

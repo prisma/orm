@@ -3,6 +3,7 @@ import { SqlStorage } from '@internal/sql-contract/types';
 import type { SqlOperationDescriptors } from '@internal/sql-operations';
 import type { Codec } from '@internal/sql-relational-core/ast';
 import type { CollectionMethodContribution } from '@internal/sql-relational-core/collection-methods';
+import { blindCast } from '@internal/utils/casts';
 import { applicationDomainOf } from '@repo/test-utils';
 import { describe, expect, it } from 'vitest';
 import { createTestSqlNamespace } from '../../1-core/contract/test/test-support';
@@ -34,7 +35,7 @@ const testContract: Contract<SqlStorage> = {
     },
   }),
   extensions: {},
-  capabilities: {},
+  requiredCapabilities: [],
   meta: {},
 };
 
@@ -280,7 +281,7 @@ describe('contract/stack validation errors', () => {
     const contractWithExtension: Contract<SqlStorage> = {
       ...testContract,
       extensions: {
-        'required-extension': { id: 'required-extension', version: '1.0.0', capabilities: {} },
+        'required-extension': { id: 'required-extension', version: '1.0.0' },
       },
     };
 
@@ -302,8 +303,8 @@ describe('contract/stack validation errors', () => {
     const contractWithExtensions: Contract<SqlStorage> = {
       ...testContract,
       extensions: {
-        'ext-a': { id: 'ext-a', version: '1.0.0', capabilities: {} },
-        'ext-b': { id: 'ext-b', version: '1.0.0', capabilities: {} },
+        'ext-a': { id: 'ext-a', version: '1.0.0' },
+        'ext-b': { id: 'ext-b', version: '1.0.0' },
       },
     };
 
@@ -486,39 +487,45 @@ describe('context.applyMutationDefaults', () => {
 
 describe("the contract's capabilities", () => {
   function targetWithCapabilities(
-    capabilities: Record<string, Record<string, boolean>>,
+    capabilities: readonly string[],
   ): SqlRuntimeTargetDescriptor<'postgres'> {
     return { ...createTestTargetDescriptor(), capabilities };
   }
 
   function adapterWithCapabilities(
-    capabilities: Record<string, Record<string, boolean>>,
+    capabilities: readonly string[],
   ): SqlRuntimeAdapterDescriptor<'postgres'> {
     return { ...createTestAdapterDescriptor(createStubAdapter()), capabilities };
   }
 
-  function extensionWithCapabilities(
-    capabilities: Record<string, Record<string, boolean>>,
+  function extensionDeclaringCapabilities(
+    capabilities: readonly string[],
   ): SqlRuntimeExtensionDescriptor<'postgres'> {
-    return { ...createTestExtensionDescriptor(), capabilities };
+    return blindCast<
+      SqlRuntimeExtensionDescriptor<'postgres'>,
+      'an extension written without its types'
+    >({
+      ...createTestExtensionDescriptor(),
+      capabilities,
+    });
   }
 
-  it('are the list the contract states: the target, adapter and extensions add nothing', () => {
+  it('are the list the contract states: the target, the adapter and an extension that declares capabilities add nothing', () => {
     const contract: Contract<SqlStorage> = {
       ...testContract,
-      capabilities: { sql: { lateral: true } },
+      requiredCapabilities: ['db.lateral'],
     };
 
     const context = createExecutionContext({
       contract,
       stack: {
-        target: targetWithCapabilities({ sql: { returning: true } }),
-        adapter: adapterWithCapabilities({ sql: { defaultInInsert: true, lateral: false } }),
-        extensions: [extensionWithCapabilities({ postgres: { distinctOn: true } })],
+        target: targetWithCapabilities(['db.returning']),
+        adapter: adapterWithCapabilities(['db.defaultInInsert']),
+        extensions: [extensionDeclaringCapabilities(['db.distinctOn'])],
       },
     });
 
-    expect(context.contract.capabilities).toEqual({ sql: { lateral: true } });
+    expect(context.contract.requiredCapabilities).toEqual(['db.lateral']);
   });
 
   it('stay empty for a contract that lists none, whatever the stack declares', () => {
@@ -526,11 +533,11 @@ describe("the contract's capabilities", () => {
       contract: testContract,
       stack: {
         target: createTestTargetDescriptor(),
-        adapter: adapterWithCapabilities({ sql: { returning: true } }),
+        adapter: adapterWithCapabilities(['db.returning']),
         extensions: [],
       },
     });
 
-    expect(context.contract.capabilities).toEqual({});
+    expect(context.contract.requiredCapabilities).toEqual([]);
   });
 });

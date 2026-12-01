@@ -1,12 +1,12 @@
 /**
  * A project for the database-policy journeys, on any of the four targets: a PSL contract with a
- * base and a next version, a config pointing at the test's database, and readers for the marker
+ * base and a next version, a config pointing at the test's database, and readers for the signature
  * and the ledger the CLI wrote.
  */
 
 import { readFileSync, writeFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
-import type { ContractMarkerRecord } from '@internal/contract/types';
+import type { ContractSignatureRecord } from '@internal/contract/types';
 import type { DeclaredDatabasePolicies } from '@internal/framework-components/control';
 import { readRef, writeRef } from '@internal/migration-tools/refs';
 import { createMongoControlClient } from '@internal/mongo/control';
@@ -133,7 +133,6 @@ import postgresDriverDescriptor from '@internal/driver-postgres/control';
 import sql from '@internal/family-sql/control';
 import {
   postgres18,
-  postgresContractCapabilities,
   postgresDriver,
 } from '@internal/postgres/config';
 import { prismaContract } from '@internal/sql-contract-psl/provider';
@@ -150,7 +149,7 @@ export default definePrismaConfig({
     extensions: [],
     contract: {
       ...prismaContract('./contract.prisma', {
-        capabilities: postgresContractCapabilities([...postgres18, ...postgresDriver]),
+        requiredCapabilities: [...postgres18, ...postgresDriver],
         output: 'contract.json',
         target: postgres,
         createNamespace: postgresCreateNamespace,
@@ -272,12 +271,25 @@ function controlClient(project: PolicyProject) {
   }
 }
 
-/** The application space's marker, as the database holds it. */
-export async function appMarker(project: PolicyProject): Promise<ContractMarkerRecord | undefined> {
+/** The application space's signature, as the database holds it. */
+export async function appSignature(
+  project: PolicyProject,
+): Promise<ContractSignatureRecord | undefined> {
   const client = controlClient(project);
   try {
     await client.connect(project.connection);
-    return (await client.readAllMarkers()).get('app');
+    return (await client.readAllSignatures()).get('app');
+  } finally {
+    await client.close();
+  }
+}
+
+/** The policies the database records, read as the commands read them; `undefined` when it records none. */
+export async function recordedPolicies(project: PolicyProject): Promise<unknown> {
+  const client = controlClient(project);
+  try {
+    await client.connect(project.connection);
+    return (await client.readDatabaseConfig()).policies;
   } finally {
     await client.close();
   }
@@ -298,7 +310,7 @@ export function errorOf(run: EngineCommandResult): Record<string, unknown> {
 
 export const MIGRATE_ONLY_DECLARED: DeclaredDatabasePolicies = { change: ['migrate'] };
 
-/** What the marker records after a run consents to {@link MIGRATE_ONLY_DECLARED} on a database with no policies. */
+/** What the signature records after a run consents to {@link MIGRATE_ONLY_DECLARED} on a database with no policies. */
 export const MIGRATE_ONLY_RECORDED = {
   change: ['migrate'],
   dataProtection: {

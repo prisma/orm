@@ -5,7 +5,7 @@ import { createTable } from '../../src/exports/contract-free';
 describe('sqlite contract-free ddl', () => {
   it('createTable returns a frozen create-table node', () => {
     const node = createTable({
-      table: '_prisma_marker',
+      table: 'prisma_signatures',
       ifNotExists: true,
       columns: [
         col('space', 'TEXT', { notNull: true, primaryKey: true, default: lit('app') }),
@@ -13,7 +13,7 @@ describe('sqlite contract-free ddl', () => {
       ],
     });
     expect(node.kind).toBe('create-table');
-    expect(node.table).toBe('_prisma_marker');
+    expect(node.table).toBe('prisma_signatures');
     expect(node.columns).toHaveLength(2);
     expect(Object.isFrozen(node)).toBe(true);
   });

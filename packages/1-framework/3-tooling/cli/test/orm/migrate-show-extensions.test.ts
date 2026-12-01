@@ -65,11 +65,11 @@ describe('migrate --show with extension spaces', () => {
     { argv: ['--from', '@db'], extensionLabelled: true },
     { argv: ['--from', '@empty', '--to', '@db'], extensionLabelled: false },
   ])(
-    'labels @db in an extension tree only when the plan starts from its marker: $argv',
+    'labels @db in an extension tree only when the plan starts from its signature: $argv',
     async ({ argv, extensionLabelled }) => {
       const cwd = await buildProject();
       await addExtensionSpace(cwd);
-      mocks.readAllMarkers.mockResolvedValue(
+      mocks.readAllSignatures.mockResolvedValue(
         new Map([
           ['app', { storageHash: C1, invariants: [], meta: {} }],
           ['pgvector', { storageHash: EXT_C1, invariants: [], meta: {} }],

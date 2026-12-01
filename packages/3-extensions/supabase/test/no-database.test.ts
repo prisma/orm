@@ -93,7 +93,7 @@ describe('a supabase client with no database', () => {
 
 describe('a supabase client given a URL', () => {
   it('creates its pool and driver on the first query', async () => {
-    const db = await supabase({ contract, url, jwtSecret, verifyMarker: false });
+    const db = await supabase({ contract, url, jwtSecret, verifyContractSignature: false });
     const anon = db.asAnon();
     anon.toSql(anon.sql.public.profile.select('id').build());
     db.asServiceRole();
@@ -110,7 +110,7 @@ describe('a supabase client given a URL', () => {
   });
 
   it('leaves no pool open when creating the driver fails, and creates one when a later query succeeds', async () => {
-    const db = await supabase({ contract, url, jwtSecret, verifyMarker: false });
+    const db = await supabase({ contract, url, jwtSecret, verifyContractSignature: false });
     const anon = db.asAnon();
     const plan = anon.sql.public.profile.select('id').build();
     driverCreate.mockImplementationOnce(() => {
@@ -133,7 +133,7 @@ describe('a supabase client given a URL', () => {
       vi.spyOn(driver, 'connect').mockRejectedValueOnce(new Error('connect failed'));
       return driver;
     });
-    const db = await supabase({ contract, url, jwtSecret, verifyMarker: false });
+    const db = await supabase({ contract, url, jwtSecret, verifyContractSignature: false });
     const anon = db.asAnon();
     const plan = anon.sql.public.profile.select('id').build();
 
@@ -145,7 +145,7 @@ describe('a supabase client given a URL', () => {
 
   it('leaves a pool the caller passed in open when it is closed, and refuses later queries', async () => {
     const pool = new Pool();
-    const db = await supabase({ contract, pg: pool, jwtSecret, verifyMarker: false });
+    const db = await supabase({ contract, pg: pool, jwtSecret, verifyContractSignature: false });
     const anon = db.asAnon();
     const plan = anon.sql.public.profile.select('id').build();
 
@@ -160,7 +160,7 @@ describe('a supabase client given a URL', () => {
   });
 
   it('makes every concurrent close() wait for the pool to end', async () => {
-    const db = await supabase({ contract, url, jwtSecret, verifyMarker: false });
+    const db = await supabase({ contract, url, jwtSecret, verifyContractSignature: false });
     const anon = db.asAnon();
     await anon.query(anon.sql.public.profile.select('id').build()).toArray();
 
@@ -173,7 +173,7 @@ describe('a supabase client given a URL', () => {
   });
 
   it('ends the pool it created when it is closed', async () => {
-    const db = await supabase({ contract, url, jwtSecret, verifyMarker: false });
+    const db = await supabase({ contract, url, jwtSecret, verifyContractSignature: false });
     const anon = db.asAnon();
 
     await anon.query(anon.sql.public.profile.select('id').build()).toArray();
@@ -205,7 +205,7 @@ describe('a supabase client given a URL', () => {
   });
 
   it("gives a role-bound transaction the client's toSql", async () => {
-    const db = await supabase({ contract, url, jwtSecret, verifyMarker: false });
+    const db = await supabase({ contract, url, jwtSecret, verifyContractSignature: false });
     const anon = db.asAnon();
 
     const toSql = await anon.transaction(async (tx) => tx.toSql);
@@ -227,7 +227,7 @@ describe('a supabase client given a URL', () => {
       contract,
       url,
       jwtSecret,
-      verifyMarker: false,
+      verifyContractSignature: false,
       middleware: [recordMode],
       mode: 'permissive',
     });

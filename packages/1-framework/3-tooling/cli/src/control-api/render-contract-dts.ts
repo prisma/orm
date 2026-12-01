@@ -1,4 +1,5 @@
 import type { Result } from '@internal/utils/result';
+import type { NonExhaustive } from '@internal/utils/types';
 
 /**
  * Options for rendering the `contract.d.ts` text of an already-emitted
@@ -16,7 +17,9 @@ export interface RenderContractDtsSuccess {
   readonly contractDts: string;
 }
 
-export type RenderContractDtsFailureCode = 'CONTRACT_VALIDATION_FAILED' | 'RENDER_FAILED';
+export type RenderContractDtsFailureCode = NonExhaustive<
+  'CONTRACT_VALIDATION_FAILED' | 'RENDER_FAILED'
+>;
 
 export interface RenderContractDtsFailure {
   readonly code: RenderContractDtsFailureCode;

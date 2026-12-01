@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "targetFamily": "sql",
   "target": "mysql",
-  "profileHash": "cac36eaa236ecaf6ef97f94f55dff4f961c92b9a6f3df109dc84798dedcd37c9",
+  "profileHash": "adf9a7d1ec19c7b3c090b80fefba76800b8721e2cb7680597f29db968c15ce4f",
   "roots": {
     "Post": {
       "model": "Post",
@@ -299,19 +299,17 @@
     },
     "storageHash": "ea6044a890bc269bc48128d193095a1e52303c067584cf75752c12aeacf07415"
   },
-  "capabilities": {
-    "sql": {
-      "defaultInInsert": true,
-      "enums": true,
-      "foreignKeys": true,
-      "interactiveTransactions": true,
-      "jsonAgg": true,
-      "jsonAggWithoutTruncation": true,
-      "limit": true,
-      "orderBy": true,
-      "outerReferencesInDerivedTables": true
-    }
-  },
+  "requiredCapabilities": [
+    "conn.interactiveTransactions",
+    "db.defaultInInsert",
+    "db.enums",
+    "db.foreignKeys",
+    "db.jsonAgg",
+    "db.jsonAggWithoutTruncation",
+    "db.limit",
+    "db.orderBy",
+    "db.outerReferencesInDerivedTables"
+  ],
   "extensions": {},
   "meta": {},
   "_generated": {

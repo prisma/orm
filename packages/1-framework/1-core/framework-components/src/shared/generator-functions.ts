@@ -1,5 +1,6 @@
 import type { ExecutionMutationDefaultValue } from '@internal/contract/types';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
+import type { NonExhaustive } from '@internal/utils/types';
 import type { MutationDefaultGeneratorDescriptor } from './mutation-default-types';
 import { runtimeError } from './runtime-error';
 
@@ -60,12 +61,15 @@ export interface GeneratorFunctionSummary {
 
 export type GeneratorFunctionResolution =
   | { readonly ok: true; readonly generator: ExecutionMutationDefaultValue }
-  | { readonly ok: false; readonly reason: 'refused'; readonly message: string }
-  | {
-      readonly ok: false;
-      readonly reason: 'unknown-function' | 'not-bound';
-      readonly boundCodecIds: readonly string[];
-    };
+  | NonExhaustive<
+      | { readonly ok: false; readonly reason: 'refused'; readonly message: string }
+      | {
+          readonly ok: false;
+          readonly reason: 'unknown-function' | 'not-bound';
+          readonly boundCodecIds: readonly string[];
+        },
+      'reason'
+    >;
 
 /** The call that produces a stored generator, and its PSL text, such as `uuid(7)`. */
 export interface PrintedGeneratorCall {
@@ -244,7 +248,7 @@ export function assembleGeneratorFunctions(
       const resolution = owned.binding.resolve({ args, field });
       if (!resolution.ok) return { ok: false, reason: 'refused', message: resolution.message };
       if (!owned.binding.generatorIds.includes(resolution.generator.id)) {
-        throw new InternalError(
+        throw new InvariantError(
           `Generator function "${name}" from "${owned.contributedBy}" resolved to generator "${resolution.generator.id}", which its binding does not declare in generatorIds.`,
         );
       }

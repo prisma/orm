@@ -20,7 +20,7 @@ import { contractSnapshotDir } from '@internal/migration-tools/contract-snapshot
 import { errorInvalidRefFile } from '@internal/migration-tools/errors';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
-import { isInternalError } from '@internal/utils/internal-error';
+import { isInvariantError } from '@internal/utils/invariant-error';
 import { notOk, ok, type Result } from '@internal/utils/result';
 import { join, relative } from 'pathe';
 import { CliStructuredError, errorTargetMismatch } from '../../utils/cli-errors';
@@ -305,7 +305,7 @@ export function refuseDeclaredExtensionTargetMismatch<
 }
 
 /**
- * Refuse an application contract emitted for another target than the config's, for example a `contract.json` left from before the project moved from MySQL to MariaDB. No hash covers the target, so its storage hash can still match the database's marker; this check is what stops a command from signing or migrating the database with it.
+ * Refuse an application contract emitted for another target than the config's, for example a `contract.json` left from before the project moved from MySQL to MariaDB. No hash covers the target, so its storage hash can still match the database's signature; this check is what stops a command from signing or migrating the database with it.
  */
 export function refuseAppContractTargetMismatch<TFamilyId extends string, TTargetId extends string>(
   inputs: BuildAggregateInputs<TFamilyId, TTargetId>,
@@ -473,8 +473,10 @@ export async function buildReadAggregate(
       readonly accessChangesOf: (
         operations: readonly MigrationPlanOperation[],
       ) => readonly MigrationAccessChange[];
-      /** Where the family keeps its markers, which an unreadable marker's error names. */
-      readonly markerLocation: string;
+      /** Where the family keeps its signatures, which an unreadable signature's error names. */
+      readonly signatureLocation: string;
+      /** Where the database records its config, which unreadable policies' error names. */
+      readonly databaseConfigLocation: string;
       /** The family's contract reader, for a command that reads a stored contract it holds. */
       readonly deserializeContract: (contractJson: unknown) => Contract;
       /** Why the family refused `contract.json`, when it did; the aggregate then holds a stand-in with only its hash. */
@@ -519,7 +521,7 @@ export async function buildReadAggregate(
       } catch (error) {
         const formatFailure = formatVersionFailure(error, resolveContractPath(config));
         if (formatFailure !== undefined) return notOk(formatFailure);
-        if (isInternalError(error)) throw error;
+        if (isInvariantError(error)) throw error;
         contractRefusal = `${resolveContractPath(config)}: ${error instanceof Error ? error.message : String(error)}`;
       }
     }
@@ -545,7 +547,8 @@ export async function buildReadAggregate(
       storageNameOf: (operation: MigrationPlanOperation) => familyInstance.storageNameOf(operation),
       accessChangesOf: (operations: readonly MigrationPlanOperation[]) =>
         familyInstance.accessChangesOf(operations),
-      markerLocation: familyInstance.markerLocation,
+      signatureLocation: familyInstance.signatureLocation,
+      databaseConfigLocation: familyInstance.databaseConfigLocation,
       deserializeContract,
       contractRefusal,
     });

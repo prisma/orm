@@ -1,6 +1,6 @@
 import type { JsonValue } from '@internal/contract/types';
 import { isSqlDataType, renderSqlTypeName } from '@internal/sql-contract/data-type';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { postgresDataTypeEntries } from './data-type-entries';
 import {
   pgBytea,
@@ -57,7 +57,7 @@ function writtenTypeName(
 ): string {
   const type = postgresDataTypes.find((candidate) => candidate.id === dataType);
   if (type === undefined || !isSqlDataType(type)) {
-    throw new InternalError(`The Postgres target registers no SQL data type "${dataType}".`);
+    throw new InvariantError(`The Postgres target registers no SQL data type "${dataType}".`);
   }
   return renderSqlTypeName(type, typeParams ?? {});
 }

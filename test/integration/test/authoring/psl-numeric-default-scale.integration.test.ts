@@ -8,6 +8,7 @@ import type { SqlStorage } from '@internal/sql-contract/types';
 import postgres from '@internal/target-postgres/control';
 import { createDevDatabase, timeouts } from '@repo/test-utils';
 import { describe, expect, it } from 'vitest';
+import { createPrismaTables } from '../postgres-bootstrap';
 import {
   authorSqlContractFromPsl,
   findStorageColumn,
@@ -51,6 +52,7 @@ async function applyContract(
   if (planResult.kind !== 'success') {
     throw new Error(`planner failed: ${JSON.stringify(planResult)}`);
   }
+  await createPrismaTables(driver);
   const applied = await postgres.createRunner(familyInstance).execute({
     driver,
     perSpaceOptions: [
@@ -59,7 +61,7 @@ async function applyContract(
         plan: planResult.plan,
         migrationEdges: [
           buildFabricatedMigrationEdge({
-            currentMarkerStorageHash: planResult.plan.origin?.storageHash,
+            currentSignatureStorageHash: planResult.plan.origin?.storageHash,
             destinationStorageHash: planResult.plan.destination.storageHash,
             operationCount: planResult.plan.operations.length,
           }),

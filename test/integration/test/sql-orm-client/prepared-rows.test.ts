@@ -79,7 +79,7 @@ async function postgresEnvironment(name: string): Promise<Environment> {
     context,
     adapter: { ...instance.adapter, lower },
     driver,
-    verifyMarker: false,
+    verifyContractSignature: false,
   });
   const users = new Collection({ runtime, context }, 'User', { namespaceId: 'public' });
   const selected = users.select('name').include('posts', (posts) => posts.select('title'));

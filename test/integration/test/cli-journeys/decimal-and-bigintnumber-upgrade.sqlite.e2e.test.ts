@@ -136,7 +136,7 @@ withTempDir(({ createTempDir }) => {
           {
             exitCode: verifyBefore.exitCode,
             mismatch: `${verifyBefore.stdout}${verifyBefore.stderr}`.includes(
-              'CONTRACT.MARKER_MISMATCH',
+              'CONTRACT.SIGNATURE_MISMATCH',
             ),
           },
           `U1.05: db verify before migrating: ${verifyBefore.stdout}${verifyBefore.stderr}`,
@@ -161,8 +161,8 @@ withTempDir(({ createTempDir }) => {
         const applied = await runMigrate(ctx);
         expect(applied.exitCode, `U1.07: migrate: ${applied.stderr}`).toBe(0);
         expect(
-          query(ctx.dbPath, `SELECT core_hash FROM "_prisma_marker" WHERE space = 'app'`),
-          'U1.07: the marker',
+          query(ctx.dbPath, `SELECT core_hash FROM "prisma_signatures" WHERE space = 'app'`),
+          'U1.07: the signature',
         ).toEqual([{ core_hash: readEmittedContractStorageHash(ctx) }]);
         const verifyAfter = await runDbVerify(ctx);
         expect(

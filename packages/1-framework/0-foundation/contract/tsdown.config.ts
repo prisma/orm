@@ -7,7 +7,7 @@ export default defineConfig({
     'default-namespace': 'src/exports/default-namespace.ts',
     'enum-accessor': 'src/exports/enum-accessor.ts',
     'format-version': 'src/exports/format-version.ts',
-    'internal/format-version': 'src/exports/internal-format-version.ts',
+    'stored-format': 'src/exports/stored-format.ts',
     'resolve-domain-model': 'src/exports/resolve-domain-model.ts',
     types: 'src/exports/types.ts',
     'validate-domain': 'src/exports/validate-domain.ts',

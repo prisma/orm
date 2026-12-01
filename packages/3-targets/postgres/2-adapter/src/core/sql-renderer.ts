@@ -2,7 +2,6 @@ import { isPlainRecord } from '@internal/contract/is-plain-record';
 import type { JsonValue } from '@internal/contract/types';
 import type { CodecRef, DataTypeLookup } from '@internal/framework-components/codec';
 import { dataTypeParams } from '@internal/framework-components/codec';
-import type { CapabilityMatrix } from '@internal/framework-components/components';
 import { runtimeError } from '@internal/framework-components/runtime';
 import { capabilityUnavailableMessage } from '@internal/sql-contract/capability-messages';
 import {
@@ -18,7 +17,6 @@ import {
   type AnyParamRef,
   type AnyQueryAst,
   type BinaryExpr,
-  type CapabilityRequirement,
   type CaseExpr,
   type CastExpr,
   type ColumnRef,
@@ -40,7 +38,6 @@ import {
   type LoweredParam,
   lockOptionCapabilities,
   lockStrengthCapabilities,
-  missingCapability,
   type NullCheckExpr,
   type OperationExpr,
   type OrderByItem,
@@ -78,7 +75,7 @@ import {
 import { escapeLiteral, quoteIdentifier } from '@internal/target-postgres/sql-utils';
 import { isDate } from '@internal/type-implementations/date';
 import { ifDefined } from '@internal/utils/defined';
-import { assertNever, InternalError } from '@internal/utils/internal-error';
+import { assertNever, InvariantError } from '@internal/utils/invariant-error';
 import { adapterError } from './adapter-errors';
 import type { PostgresContract } from './types';
 
@@ -198,7 +195,7 @@ export function renderLoweredSql(
   codecDescriptorRegistry: PostgresCodecDescriptorRegistry,
   dataTypeLookup: DataTypeLookup,
   /** Ignored. Prisma 8.0 removes this parameter. */
-  _capabilities?: CapabilityMatrix,
+  _capabilities?: readonly string[],
 ): { readonly sql: string; readonly params: readonly LoweredParam[] } {
   const orderedRefs = collectOrderedParamRefs(ast);
   const indexMap = new Map<AnyParamRef, number>();
@@ -274,7 +271,7 @@ function renderSelect(ast: SelectAst, contract: PostgresContract, pim: ParamInde
   const limitClause = renderLimitOffset('LIMIT', ast.limit, contract, pim);
   const offsetClause = renderLimitOffset('OFFSET', ast.offset, contract, pim);
   const lockingClause = (ast.locking ?? [])
-    .map((clause) => renderLockingClause(clause, pim.contract.capabilities))
+    .map((clause) => renderLockingClause(clause, pim.contract.requiredCapabilities))
     .join(' ');
 
   const clauses = [
@@ -320,12 +317,8 @@ function lockWaitPolicyKeyword(waitPolicy: LockWaitPolicy): string {
   }
 }
 
-function requireCapability(
-  capabilities: CapabilityMatrix,
-  requirement: CapabilityRequirement,
-): void {
-  const capability = missingCapability(capabilities, requirement);
-  if (capability !== undefined) {
+function requireCapability(capabilities: readonly string[], capability: string): void {
+  if (!capabilities.includes(capability)) {
     throw adapterError(
       'RUNTIME.AST_UNSUPPORTED',
       capabilityUnavailableMessage('This locking clause', [capability]),
@@ -334,7 +327,7 @@ function requireCapability(
   }
 }
 
-function renderLockingClause(clause: LockingClause, capabilities: CapabilityMatrix): string {
+function renderLockingClause(clause: LockingClause, capabilities: readonly string[]): string {
   requireCapability(capabilities, lockStrengthCapabilities[clause.strength]);
   const parts = [lockStrengthKeyword(clause.strength)];
   if (clause.of !== undefined) {
@@ -859,7 +852,7 @@ function renderExpr(expr: AnyExpression, contract: PostgresContract, pim: ParamI
 function renderParamRef(ref: AnyParamRef, pim: ParamIndexMap, forceCast = false): string {
   const index = pim.indexMap.get(ref);
   if (index === undefined) {
-    throw new InternalError('ParamRef not found in index map');
+    throw new InvariantError('ParamRef not found in index map');
   }
   if (ref.kind === 'prepared-param-ref') {
     return renderTypedParam(

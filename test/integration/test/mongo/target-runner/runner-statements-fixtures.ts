@@ -65,7 +65,7 @@ export function contract(
     target: 'mongo',
     targetFamily: 'mongo',
     profileHash: 'p1',
-    capabilities: {},
+    requiredCapabilities: [],
     extensions: {},
     meta: {},
     roots: {},
@@ -200,8 +200,8 @@ export function useStatementsDatabase(dbName: string) {
   }
 
   /** Signs the database as being at `contract`. */
-  async function initMarker(contract: MongoContract) {
-    await controlAdapter.initMarker(new MongoControlDriver(live(), connected()), 'app', {
+  async function initSignature(contract: MongoContract) {
+    await controlAdapter.initSignature(new MongoControlDriver(live(), connected()), 'app', {
       storageHash: contract.storage.storageHash,
       profileHash: 'p1',
     });
@@ -212,9 +212,9 @@ export function useStatementsDatabase(dbName: string) {
     to: MongoContract,
     statements: readonly ResolvedMigrationStatement[] = [],
     frameworkComponents: Parameters<MongoMigrationPlanner['plan']>[0]['frameworkComponents'] = [],
-    options: { readonly initMarker: boolean } = { initMarker: true },
+    options: { readonly initSignature: boolean } = { initSignature: true },
   ) {
-    if (options.initMarker) await initMarker(from);
+    if (options.initSignature) await initSignature(from);
     const planned = new MongoMigrationPlanner().plan({
       contract: to,
       schema: await introspectSchema(live()),
@@ -256,7 +256,7 @@ export function useStatementsDatabase(dbName: string) {
       plan,
       migrationEdges: [
         buildFabricatedMigrationEdge({
-          currentMarkerStorageHash: from.storage.storageHash,
+          currentSignatureStorageHash: from.storage.storageHash,
           destinationStorageHash: to.storage.storageHash,
           operationCount: operations.length,
         }),
@@ -302,7 +302,7 @@ export function useStatementsDatabase(dbName: string) {
     uri,
     createClosed,
     planAndRun,
-    initMarker,
+    initSignature,
     runOperations,
     furtherPlanLabels,
     documents,

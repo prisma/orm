@@ -81,7 +81,7 @@ Git treats a repository's format version this way: it refuses to work in a repos
 | `migration.json` | Its version also covers the `ops.json` beside it, which holds the migration's operations: the two files are one migration, and `ops.json` is a bare array with nowhere to put a field |
 | A ref file | A file under `refs/` that gives a contract a name |
 
-Two records Prisma keeps in the database get no format version: the marker, which says which contract the database matches, and the ledger, which lists the migrations applied to it. They are not files.
+Two records Prisma keeps in the database get no format version: the contract signature, which says which contract the database matches, and the ledger, which lists the migrations applied to it. They are not files.
 
 ### Rule 2: the version is checked on every load
 
@@ -122,7 +122,7 @@ In a contract or snapshot:
 
 - `meta`, and `_generated`, the notice the emitter adds;
 - each extension's own section under `extensions`;
-- `capabilities`, to which a later release may add a name ([ADR 335](ADR%20335%20-%20A%20contract%20lists%20the%20capabilities%20it%20requires.md));
+- the keys in the `requiredCapabilities` list, which are open: any string is a key, so a later release may add one, and a check selects the keys by their `db.` or `conn.` prefix ([ADR 335](ADR%20335%20-%20A%20contract%20lists%20the%20capabilities%20it%20requires.md));
 - the parameters of a generator, which produces a default value such as an id;
 - the value of a literal default;
 - an index's `options`, which belong to the index type;
@@ -220,7 +220,7 @@ A pre-release of Prisma 8 wrote these files without `formatVersion`:
 
 Rule 2 refuses a file with no version because the reader must not guess what wrote it. Here there is nothing to guess about the version: every pre-release wrote these files without `formatVersion`, in exactly this way, and no release from `8.0.0` does. A contract with neither field is refused, because no release wrote that.
 
-- **Before `8.0.0`,** a release reads such a file as format version 0 and converts it to version 1 in memory. Nothing is written back; the file becomes version 1 the next time a command writes it. No release writes version 0.
+- **Before `8.0.0`,** a release reads such a file as format version 0 and converts it to version 1 in memory. Nothing is written back; the file becomes version 1 the next time a command writes it. No release writes version 0. This conversion covers the format only. A pre-release's contract or snapshot is refused anyway while it stores `capabilities`, the field later renamed `requiredCapabilities`, or stores `requiredCapabilities` grouped by provider as development builds did, and a snapshot while its storage hash follows the earlier hash rules; the `contract-hash-inputs` upgrade script rewrites both once ([ADR 332](ADR%20332%20-%20A%20hash%20covers%20what%20a%20contract%20means%2C%20by%20rules%20that%20do%20not%20change%20within%20a%20major.md), [ADR 335](ADR%20335%20-%20A%20contract%20lists%20the%20capabilities%20it%20requires.md)).
 - **From `8.0.0`,** a file without `formatVersion` is refused, with advice to follow the upgrade instructions. Each release publishes its upgrade instructions in the Prisma 8 skill, and a pre-release user follows those of every release from the one they are on, as for any upgrade. The instructions of the release that introduced `formatVersion` come with a script that rewrites every stored file to version 1; the user runs it with Node from the project root, at any point before upgrading to `8.0.0`. Rewriting adds a field the migration hash leaves out (see below), so no hash changes. Tests fail if a release that is not a pre-release still reads version 0.
 
 Version 0 of a contract, a `migration.json` or a ref means the file as the newest pre-release wrote it. A contract in a shape an earlier pre-release wrote is not converted. The release that changed the shape published an upgrade step whose script rewrites it, in `contract.json` and in every snapshot, and the contract reader's refusal says which step to run for content it no longer accepts.
@@ -286,7 +286,7 @@ Version 0 has no unit: version 1's converter reads it, and nothing writes it.
 - **What the first family-specific contract change needs.** A contract version that changes content one family owns needs a converter from that family, and those three places have to ask the family for it.
 - **Writing.** While a release writes one version of a file, the writer prints that version. From the second version on, the writer tries the oldest version's printer first, and a printer either produces a complete document or reports that its version cannot hold the data. A printer that wrongly reports this only makes the writer choose a higher version, which an older release refuses outright, so no release is handed a file it misreads.
 - **Operations.** Each family owns the reader of its operations. The SQL family's reader takes from each target, through the target's `readOperations`, a schema for the target's own fields, the entries of a step's `meta` only that target reads, and a conversion for the target's earlier shapes. These readers are not given the file's format version, so the first change to an operation format has to pass it to them.
-- **Testing.** For the newest version: print, parse the result, and get the same data back. A saved file of every earlier version still reads.
+- **Testing.** Tests read fixed example files of version 1, copied from real files and never regenerated from the current code: `migration.json` and ref files, read by their parsers; a PostgreSQL and two MongoDB migrations, whose operations each family's reader must accept and whose recorded migration hash must still be the hash computed from them; and SQL and MongoDB contracts, which each target's `contractFromJson` reads and prints back unchanged (apart from where `many: false`, a default the hash leaves out, is written, and the emitter's `_generated` banner), with their recorded hashes checked. Until `8.0.0` a deliberate change to version 1 updates these files in the same change; from `8.0.0` a failing test means the code no longer reads, prints back or hashes what an earlier release wrote the same way. For the newest version, a test also prints, parses the result and gets the same data back.
 
 ### What an author outside this repository owes
 
@@ -312,6 +312,7 @@ A family that comes to have two written contract versions chooses between them b
 - An index's `type` and `options` are checked when a contract is built, not when it is read. An index of a type nothing registers, or with an option its type does not define, is accepted from a stored contract.
 - The open places depend on the author of a change knowing that a reader now acts on something inside one. No test finds that.
 - Nothing tests that an older version's printer never leaves something out, because every file has one written version.
+- Four places compute a storage hash from the `storage` they find in a stored contract's JSON, not from a contract read through its version's parser: the snapshot store's content check, the extension self-consistency check, the check that refuses to generate types for a contract whose recorded storage hash does not match (`renderContractDts`), and the published `assertContractHashes`. This is correct while version 1 is the only contract format. A version that moves or reshapes `storage` has to route all four through the parser.
 
 ## Alternatives considered
 
@@ -323,4 +324,4 @@ A family that comes to have two written contract versions chooses between them b
 - **Check a target's operation fields when the framework loads `ops.json`.** Not chosen here: the framework would have to ask the family to read each operation, which adds to the framework. Its benefit, given up for now, is that `migration check` would refuse what `db migrate` refuses.
 - **Keep the name `schemaVersion` for the field.** Rejected: "schema" means the database's schema everywhere else in the project.
 - **A version inside `ops.json`.** Rejected: the file is a bare array, and it is never read apart from its `migration.json`.
-- **A format version on the marker and the ledger.** Rejected: they are records in a database, which only Prisma reads and writes, not files that a repository carries from one release to the next.
+- **A format version on the contract signature and the ledger.** Rejected: they are records in a database, which only Prisma reads and writes, not files that a repository carries from one release to the next.

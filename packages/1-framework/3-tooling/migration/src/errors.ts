@@ -8,10 +8,12 @@ import {
   type DeclaredDatabasePoliciesIssue,
 } from '@internal/framework-components/control';
 import { ifDefined } from '@internal/utils/defined';
+import { InvariantError } from '@internal/utils/invariant-error';
 import type { NextAction } from '@internal/utils/structured-error';
 import { isStructuredError } from '@internal/utils/structured-error';
 import { APP_UPGRADE_GUIDES_URL, UPGRADE_GUIDES_URL } from '@internal/utils/upgrade-guides';
 import { basename, dirname, relative } from 'pathe';
+import type { InstalledSpacePosition } from './classify-installed-space-row';
 import type { MigrationGraph } from './graph';
 
 const EXTENSION_UPGRADE_GUIDES_URL = `${UPGRADE_GUIDES_URL}/extension`;
@@ -85,6 +87,18 @@ export function errorDirectoryExists(dir: string): MigrationToolsError {
     fix: 'Use --name to pick a different name, or delete the existing directory and re-run.',
     meta: { dir },
   });
+}
+
+export function errorScaffoldRuntimeUnknown(runtime: string): MigrationToolsError {
+  return new MigrationToolsError(
+    'MIGRATION.SCAFFOLD_RUNTIME_UNKNOWN',
+    `No shebang for the runtime "${runtime}"`,
+    {
+      why: `A migration file can start with a shebang for node, bun or deno, and "${runtime}" is none of them.`,
+      fix: 'Pass "node", "bun" or "deno", or the runtime detectScaffoldRuntime() returns.',
+      meta: { runtime },
+    },
+  );
 }
 
 export function errorMissingFile(file: string, dir: string): MigrationToolsError {
@@ -226,6 +240,43 @@ export function errorDescriptorHeadHashMismatch(args: {
       ],
       meta: { extensionId, recomputedHash, headRefHash },
     },
+  );
+}
+
+function unreachableAdvice(
+  reason: string,
+  recorded: string,
+  headRefHash: string,
+): { readonly why: string; readonly fix: string } {
+  switch (reason) {
+    case 'laterMajor':
+      return {
+        why: `${recorded} The row also records an invariant that no migration of the installed packages provides, which only a release of a later major version of Prisma writes. That release changed these records in a way this release cannot read.`,
+        fix: 'Use the release of the later major version that changed this database, or a newer one, for every command against it.',
+      };
+    case 'unknownContract':
+      return {
+        why: `${recorded} The space's ledger never recorded ${headRefHash}, so no release of this major version brought the database there from this release's form; a release of another major version, or a change by hand, did.`,
+        fix: 'Use the Prisma release that last changed this database, or a newer one, and run the command again.',
+      };
+    default:
+      throw new InvariantError(`An installed space is unreachable for the reason "${reason}".`);
+  }
+}
+
+export function errorInstalledSpaceUnreachable(args: {
+  readonly spaceId: string;
+  readonly signatureHash: string;
+  readonly headRefHash: string;
+  readonly reason: Extract<InstalledSpacePosition, { readonly kind: 'unreachable' }>['reason'];
+}): MigrationToolsError {
+  const { spaceId, signatureHash, headRefHash, reason } = args;
+  const recorded = `The database records contract space "${spaceId}" at ${signatureHash}, which the installed Prisma packages never reach: their newest is ${headRefHash}.`;
+  const { why, fix } = unreachableAdvice(reason, recorded, headRefHash);
+  return new MigrationToolsError(
+    'MIGRATION.INSTALLED_SPACE_UNREACHABLE',
+    `The database's contract space "${spaceId}" is at a contract the installed Prisma does not know`,
+    { why, fix, meta: { spaceId, signatureHash, headRefHash, reason } },
   );
 }
 
@@ -378,7 +429,7 @@ export function errorDuplicateInvariantInEdge(invariantId: string): MigrationToo
     'MIGRATION.DUPLICATE_INVARIANT_IN_EDGE',
     'Duplicate invariantId on a single migration',
     {
-      why: `invariantId "${invariantId}" is declared by more than one dataTransform on the same migration. The marker stores invariants as a set and the routing layer treats them as edge-level, so two ops cannot share a routing identity.`,
+      why: `invariantId "${invariantId}" is declared by more than one dataTransform on the same migration. The contract signature stores invariants as a set and the routing layer treats them as edge-level, so two ops cannot share a routing identity.`,
       fix: 'Rename one of the conflicting dataTransform invariantIds, or drop invariantId on the op that does not need to be routing-visible.',
       meta: { invariantId },
     },

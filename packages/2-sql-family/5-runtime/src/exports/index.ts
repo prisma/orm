@@ -19,7 +19,7 @@ export type {
   TransactionActivity,
   TransactionEnded,
 } from '@internal/framework-components/runtime';
-export type { MarkerReadResult } from '@internal/sql-relational-core/ast';
+export type { ContractSignatureReadResult } from '@internal/sql-relational-core/ast';
 export {
   type ActivityExecuteOptions,
   type ActivityHandle,
@@ -58,9 +58,9 @@ export {
   preparedStatementQuery as ea_preparedStatementQuery,
 } from '../prepared/prepared-query';
 export {
+  type LoweredPreparedStatement,
   PreparedExecutionImpl,
   PreparedStatementImpl,
-  type PreparedStatementInternals,
 } from '../prepared/prepared-statement';
 export type {
   BindSiteParams,
@@ -75,11 +75,11 @@ export type {
   PreparedStatement,
 } from '../prepared/types';
 export type {
-  MarkerReader,
+  ContractSignatureReader,
   RuntimeFamilyAdapter,
   RuntimeTelemetryEvent,
   TelemetryOutcome,
-  VerifyMarkerOption,
+  VerifyContractSignatureOption,
 } from '../runtime-spi';
 export type {
   ExecutionContext,
@@ -122,7 +122,6 @@ export {
   type InteractiveTransactionsListed,
   interactiveTransactionsAvailable,
   type StackProvides,
-  warnOfCapabilitiesNotProvided,
 } from '../stack-capabilities';
 export { createToSql, type RenderedSql, type ToSqlMember } from '../to-sql';
 export {

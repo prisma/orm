@@ -170,7 +170,7 @@ export const postgresTarget: TargetPackRef<'sql', 'postgres'> = {
   targetId: 'postgres',
   id: 'postgres',
   version: '0.0.1',
-  capabilities: {},
+  capabilities: [],
   defaultNamespaceId: 'public',
 };
 
@@ -187,7 +187,7 @@ export const postgresTargetRenderingChecks = {
   targetId: 'postgres',
   id: 'postgres',
   version: '0.0.1',
-  capabilities: {},
+  capabilities: [],
   defaultNamespaceId: 'public',
   authoring: { type: {}, renderCheckExpressions: testRenderCheckExpressions },
 } as const;
@@ -198,7 +198,7 @@ export const sqliteTarget: TargetPackRef<'sql', 'sqlite'> = {
   targetId: 'sqlite',
   id: 'sqlite',
   version: '0.0.1',
-  capabilities: {},
+  capabilities: [],
   defaultNamespaceId: '__unbound__',
   supportsNamespaces: false,
   displayName: 'SQLite',
@@ -412,7 +412,7 @@ function contextForInterpretOptions(
     | 'dataTypes'
     | 'composedExtensions'
     | 'composedExtensionContracts'
-    | 'capabilities'
+    | 'requiredCapabilities'
     | 'scalarColumnDescriptors'
     | 'target'
   >,
@@ -452,7 +452,7 @@ function contextForInterpretOptions(
     },
     generatorFunctions: options.generatorFunctions ?? EMPTY_GENERATOR_FUNCTIONS,
     resolvedInputs: [],
-    capabilities: options.capabilities,
+    capabilities: options.requiredCapabilities,
   };
 }
 
@@ -535,7 +535,7 @@ export function createPostgresTestContext(
     generatorFunctions: fixtureGeneratorFunctions,
     ...fixtureInterpreterTypes,
     resolvedInputs: [],
-    capabilities: { sql: { scalarList: true } },
+    capabilities: ['db.scalarList'],
     ...overrides,
   };
 }

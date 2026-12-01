@@ -3,10 +3,11 @@ import type {
   FamilyPackRef,
   TargetPackRef,
 } from '@internal/framework-components/components';
+import { blindCast } from '@internal/utils/casts';
 import { describe, expect, it } from 'vitest';
 import { createTestSqlNamespace } from '../../../1-core/contract/test/test-support';
 import { testTypeLookups } from '../../../1-core/contract/test/test-type-lookups';
-import { defineContract, field, model } from '../src/contract-builder';
+import { buildBoundContract, defineContract, field, model } from '../src/contract-builder';
 import { columnDescriptor } from './helpers/column-descriptor';
 
 const int4Column = columnDescriptor('pg/int4@1');
@@ -25,27 +26,21 @@ const bareTargetPack = {
   familyId: 'sql',
   targetId: 'postgres',
   version: '0.0.1',
-  capabilities: {},
+  capabilities: [],
   defaultNamespaceId: 'public',
 } as const satisfies TargetPackRef<'sql', 'postgres'>;
 
 const targetWithCapabilities = {
   ...bareTargetPack,
-  capabilities: {
-    sql: { returning: true, defaultInInsert: true },
-    postgres: { lateral: true },
-  },
+  capabilities: ['db.defaultInInsert', 'db.lateral', 'db.returning'],
 } as const;
 
-const extensionWithCapabilities = {
+const extension = {
   kind: 'extension',
   id: 'pgvector',
   familyId: 'sql',
   targetId: 'postgres',
   version: '0.0.1',
-  capabilities: {
-    postgres: { 'pgvector.cosine': true },
-  },
 } as const satisfies ExtensionPackRef<'sql', 'postgres'>;
 
 function buildOneModelContract(args: Parameters<typeof defineContract>[0]) {
@@ -70,7 +65,7 @@ describe('capability contribution at authoring time', () => {
       createNamespace: createTestSqlNamespace,
     });
 
-    expect(contract.capabilities).toEqual({});
+    expect(contract.requiredCapabilities).toEqual([]);
   });
 
   it('flows target-contributed capabilities through to the contract', () => {
@@ -81,48 +76,68 @@ describe('capability contribution at authoring time', () => {
       createNamespace: createTestSqlNamespace,
     });
 
-    expect(contract.capabilities).toEqual({
-      sql: { returning: true, defaultInInsert: true },
-      postgres: { lateral: true },
-    });
+    expect(contract.requiredCapabilities).toEqual([
+      'db.defaultInInsert',
+      'db.lateral',
+      'db.returning',
+    ]);
   });
 
-  it('merges extension pack capabilities on top of target capabilities', () => {
+  it('takes no capabilities from an extension pack, even one that declares them', () => {
     const contract = buildOneModelContract({
       ...testTypeLookups,
       family: sqlFamilyPack,
       target: targetWithCapabilities,
-      extensions: { pgvector: extensionWithCapabilities },
+      extensions: {
+        pgvector: blindCast<typeof extension, 'an extension written without its types'>({
+          ...extension,
+          capabilities: ['db.pgvector.cosine'],
+        }),
+      },
       createNamespace: createTestSqlNamespace,
     });
 
-    expect(contract.capabilities).toEqual({
-      sql: { returning: true, defaultInInsert: true },
-      postgres: { lateral: true, 'pgvector.cosine': true },
-    });
+    expect(contract.requiredCapabilities).toEqual([
+      'db.defaultInInsert',
+      'db.lateral',
+      'db.returning',
+    ]);
   });
 
-  it('drops capability values that are not booleans', () => {
-    const contract = buildOneModelContract({
+  it('records the required capabilities a bound definition gives together with its adapter’s', () => {
+    const contract = buildBoundContract(sqlFamilyPack, bareTargetPack, {
       ...testTypeLookups,
-      family: sqlFamilyPack,
-      target: {
-        ...bareTargetPack,
-        capabilities: { sql: { returning: true, limit: 'yes' }, postgres: 'lateral' },
-      },
-      extensions: {
-        pgvector: {
-          ...extensionWithCapabilities,
-          capabilities: { postgres: { 'pgvector.cosine': true, 'pgvector.dimensions': 3 } },
-        },
-      },
       createNamespace: createTestSqlNamespace,
+      adapter: { capabilities: ['db.lateral', 'db.returning'] },
+      requiredCapabilities: ['conn.interactiveTransactions'],
     });
 
-    expect(contract.capabilities).toEqual({
-      sql: { returning: true },
-      postgres: { 'pgvector.cosine': true },
-    });
+    expect(contract.requiredCapabilities).toEqual([
+      'conn.interactiveTransactions',
+      'db.lateral',
+      'db.returning',
+    ]);
+  });
+
+  it('refuses a target whose capabilities are not a list of keys, naming it', () => {
+    expect(() =>
+      buildOneModelContract({
+        ...testTypeLookups,
+        family: sqlFamilyPack,
+        target: blindCast<typeof bareTargetPack, 'a target written without its types'>({
+          ...bareTargetPack,
+          capabilities: { db: { returning: true } },
+        }),
+        createNamespace: createTestSqlNamespace,
+      }),
+    ).toThrow(
+      expect.objectContaining({
+        code: 'CONTRACT.PACK_CONTRIBUTION_INVALID',
+        message: expect.stringContaining(
+          'The component "postgres" declares capabilities that are not a list of capability keys',
+        ),
+      }),
+    );
   });
 
   it('rejects an author-supplied `capabilities` block at the type level', () => {
@@ -136,7 +151,7 @@ describe('capability contribution at authoring time', () => {
       target: bareTargetPack,
       createNamespace: createTestSqlNamespace,
       // @ts-expect-error — `capabilities` was removed from the `defineContract` input.
-      capabilities: { postgres: { lateral: true } },
+      capabilities: ['db.lateral'],
     });
   });
 
@@ -151,12 +166,12 @@ describe('capability contribution at authoring time', () => {
       ...testTypeLookups,
       family: sqlFamilyPack,
       target: targetWithCapabilities,
-      extensions: { pgvector: extensionWithCapabilities },
+      extensions: { pgvector: extension },
       createNamespace: createTestSqlNamespace,
     });
     expect({ bare: bare.profileHash, decorated: decorated.profileHash }).toEqual({
-      bare: 'be1da7152135ca4cbcc69f76a71813fab4e880555dd85a0c63abf2f74875ebef',
-      decorated: 'e545abf4d30205b0166c35278f3f490d1bd166c49ec4f17446512887e0f590b6',
+      bare: '67feb08173c52ded68d78fc12ab21d028c4bb9a0b90d162f518e67a8bad4c589',
+      decorated: '0b2710e311080cd7f00f30c5824f635bb460cfa50d6c2054acde0131e08af3aa',
     });
   });
 });

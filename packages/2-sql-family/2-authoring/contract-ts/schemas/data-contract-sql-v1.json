@@ -1087,15 +1087,6 @@
     "targetFamily": {
       "const": "sql"
     },
-    "capabilities": {
-      "type": "object",
-      "additionalProperties": {
-        "type": "object",
-        "additionalProperties": {
-          "type": "boolean"
-        }
-      }
-    },
     "coreHash": {
       "type": "string"
     },
@@ -1186,6 +1177,12 @@
     "meta": {
       "type": "object",
       "additionalProperties": {}
+    },
+    "requiredCapabilities": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
     },
     "roots": {
       "type": "object",

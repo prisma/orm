@@ -18,15 +18,19 @@ import type {
   GeneratorPhase,
   TargetPackRef,
 } from '@internal/framework-components/components';
+import type { RequiredCapabilities } from '@internal/sql-contract/capability-providers';
 import { readSqlExpression, type SqlExpression } from '@internal/sql-contract/sql-expression';
 import type {
   AuthoredStorageTypeInstance,
+  ReferentialAction,
   SqlNamespaceBase,
   SqlNamespaceInput,
 } from '@internal/sql-contract/types';
 import { checkSqlDefaultText, reservedSqlDefaultText } from '@internal/sql-contract/validators';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
+import { InvariantError } from '@internal/utils/invariant-error';
+import type { FutureCase, NonExhaustive } from '@internal/utils/types';
 import type { NamedConstraintSpec } from './authoring-type-utils';
 import type { AuthoredColumnDefault, CapabilityContributor } from './contract-definition';
 import { contractError } from './contract-errors';
@@ -796,15 +800,11 @@ const namedTypeField: NamedTypeFieldHelper = (handle) =>
     handle,
   );
 
-type RelationModelRefSource = 'string' | 'token' | 'lazyToken';
-type TargetFieldRefSource = 'string' | 'token';
+type TargetFieldRefSource = NonExhaustive<'string' | 'token'>;
 
 type EagerRelationModelName<
   ModelName extends string = string,
-  Source extends Exclude<RelationModelRefSource, 'lazyToken'> = Exclude<
-    RelationModelRefSource,
-    'lazyToken'
-  >,
+  Source extends 'string' | 'token' = 'string' | 'token',
 > = {
   readonly kind: 'relationModelName';
   readonly source: Source;
@@ -817,9 +817,11 @@ type LazyRelationModelName<ModelName extends string = string> = {
   readonly resolve: () => ModelName;
 };
 
-type RelationModelSource<ModelName extends string = string> =
-  | EagerRelationModelName<ModelName>
-  | LazyRelationModelName<ModelName>;
+type RelationModelSource<ModelName extends string = string> = NonExhaustive<
+  EagerRelationModelName<ModelName> | LazyRelationModelName<ModelName>,
+  'kind',
+  never
+>;
 
 type BelongsToRelation<
   ToModel extends string = string,
@@ -889,7 +891,7 @@ type ManyToManyRelation<
   readonly to: ToField;
 };
 
-export type RelationState =
+export type RelationState = NonExhaustive<
   | BelongsToRelation<
       string,
       string | readonly string[],
@@ -898,10 +900,11 @@ export type RelationState =
     >
   | HasManyRelation
   | HasOneRelation
-  | ManyToManyRelation;
+  | ManyToManyRelation,
+  'kind'
+>;
 
-type AnyRelationState = RelationState;
-export type AnyRelationBuilder = RelationBuilder<AnyRelationState>;
+export type AnyRelationBuilder = RelationBuilder<RelationState>;
 
 type ApplyBelongsToRelationSqlSpec<
   State extends RelationState,
@@ -917,7 +920,7 @@ type ApplyBelongsToRelationSqlSpec<
     ? BelongsToRelation<ToModel, FromField, ToField, SqlSpec, TargetSpaceId>
     : never;
 
-export class RelationBuilder<State extends RelationState = AnyRelationState> {
+export class RelationBuilder<State extends RelationState = RelationState> {
   declare readonly __state: State;
 
   constructor(private readonly state: State) {}
@@ -1078,8 +1081,8 @@ type ExpressionIndexInput<
 
 type ForeignKeyOptions<Name extends string | undefined = string | undefined> =
   ConstraintOptions<Name> & {
-    readonly onDelete?: 'noAction' | 'restrict' | 'cascade' | 'setNull' | 'setDefault';
-    readonly onUpdate?: 'noAction' | 'restrict' | 'cascade' | 'setNull' | 'setDefault';
+    readonly onDelete?: ReferentialAction;
+    readonly onUpdate?: ReferentialAction;
     readonly constraint?: boolean;
     /**
      * `false` for no backing index, or the name of an index, unique constraint or primary key the table declares, used instead of a derived backing index. The name is the `name` or `map` it was given, or an index's stored name, and its first columns must be the foreign key's columns in order.
@@ -1238,8 +1241,8 @@ export type ForeignKeyConstraint<
    */
   readonly targetTableName?: string;
   readonly name?: Name;
-  readonly onDelete?: 'noAction' | 'restrict' | 'cascade' | 'setNull' | 'setDefault';
-  readonly onUpdate?: 'noAction' | 'restrict' | 'cascade' | 'setNull' | 'setDefault';
+  readonly onDelete?: ReferentialAction;
+  readonly onUpdate?: ReferentialAction;
   readonly constraint?: boolean;
   readonly index?: Index;
 };
@@ -1257,6 +1260,14 @@ function normalizeTargetFieldRefInput(input: TargetFieldRef | readonly TargetFie
   readonly tableName: string | undefined;
 } {
   const refs = Array.isArray(input) ? input : [input];
+  const unread = refs.find((ref) => ref.source !== 'string' && ref.source !== 'token');
+  if (unread !== undefined) {
+    throw contractError(
+      'CONTRACT.FOREIGN_KEY_INVALID',
+      `The target ref to "${unread.modelName}.${unread.fieldName}" has the source "${unread.source}", which this version does not read. Make target refs with constraints.ref().`,
+      { meta: { reason: 'target-ref-source-unknown', source: unread.source } },
+    );
+  }
   const [first] = refs;
   if (!first) {
     throw contractError('CONTRACT.FOREIGN_KEY_INVALID', 'Expected at least one target ref', {
@@ -2138,17 +2149,6 @@ type RelationModelFieldNames<Target> =
       ? RelationModelFieldNames<Token>
       : never;
 
-function isLazyRelationModelName(value: unknown): value is LazyRelationModelName<string> {
-  return (
-    typeof value === 'object' &&
-    value !== null &&
-    'kind' in value &&
-    (value as { kind?: unknown }).kind === 'lazyRelationModelName' &&
-    'resolve' in value &&
-    typeof (value as { resolve?: unknown }).resolve === 'function'
-  );
-}
-
 function resolveNamedModelTokenName(token: {
   readonly stageOne: {
     readonly modelName?: string | undefined;
@@ -2218,8 +2218,10 @@ export type ContractInput<
   readonly family: Family;
   readonly target: Target;
   readonly extensions?: Extensions;
-  /** Capabilities the contract records beside its target's and its extensions', joined as `prisma contract emit` joins them. The PostgreSQL `defineContract` passes the author's `requiredCapabilities` here, and the SQLite one its adapter's set. */
-  readonly adapter?: CapabilityContributor;
+  /** The adapter's contract contributions. The capabilities it declares, as the SQLite adapter does, join the contract's required capabilities as `prisma contract emit` joins them. */
+  readonly adapter?: Partial<CapabilityContributor>;
+  /** Capabilities the contract requires beside its target's, its adapter's and its extensions', such as the author's list the PostgreSQL `defineContract` takes. */
+  readonly requiredCapabilities?: RequiredCapabilities;
   readonly naming?: NamingConfig;
   readonly storageHash?: string;
   readonly foreignKeyDefaults?: ForeignKeyDefaultsState;
@@ -2635,10 +2637,16 @@ export function normalizeRelationFieldNames(value: string | readonly string[]): 
 }
 
 export function resolveRelationModelName(value: RelationModelSource<string>): string {
-  if (isLazyRelationModelName(value)) {
-    return value.resolve();
+  switch (value.kind) {
+    case 'lazyRelationModelName':
+      return value.resolve();
+    case 'relationModelName':
+      return value.modelName;
+    default: {
+      const later: FutureCase = value.kind;
+      throw new InvariantError(`A relation names its model in a form of kind "${later}".`);
+    }
   }
-  return value.modelName;
 }
 
 export function applyNaming(name: string, strategy: NamingStrategy | undefined): string {

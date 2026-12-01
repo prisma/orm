@@ -1,8 +1,9 @@
 import { enumMemberError } from '@internal/contract-authoring';
 import type { AuthoringWarning } from '@internal/framework-components/authoring';
 import type { MongoContractRefusal } from '@internal/mongo-contract';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { type StructuredError, structuredError } from '@internal/utils/structured-error';
+import type { FutureCase } from '@internal/utils/types';
 import type {
   BuildRefusal,
   BuildWarning,
@@ -33,8 +34,8 @@ function codecRefusalError(
       meta: { ...meta, codecId, dataType: refusal.dataType, reason: 'data-type-not-mongo' },
     });
   }
-  const later: '%future added value' = refusal.kind;
-  throw new InternalError(
+  const later: FutureCase = refusal.kind;
+  throw new InvariantError(
     `The contract builder words every codec refusal of its own release, not "${later}".`,
   );
 }
@@ -113,8 +114,8 @@ function validatorRefusalError(refusal: MongoContractRefusal): StructuredError {
         },
       );
     default: {
-      const later: '%future added value' = refusal.kind;
-      throw new InternalError(
+      const later: FutureCase = refusal.kind;
+      throw new InvariantError(
         `The contract builder words every validator refusal of its own release, not "${later}".`,
       );
     }
@@ -177,6 +178,10 @@ function discriminatorFieldError(
         { meta: { ...meta, dataType, reason: 'discriminator-not-text' } },
       );
     }
+    default: {
+      const later: FutureCase = refusal.refusal.kind;
+      throw new InvariantError(`A discriminator refusal of kind "${later}" has no wording.`);
+    }
   }
 }
 
@@ -205,6 +210,10 @@ function unsupportedNameSubject(
       return refusal.key.kind === 'relation'
         ? `A relation of model "${refusal.key.model}"`
         : 'A relation';
+    default:
+      throw new InvariantError(
+        `The contract builder refused a name of a subject it does not word, "${refusal.subject}".`,
+      );
   }
 }
 
@@ -664,8 +673,8 @@ export function refusalError(refusal: BuildRefusal): StructuredError {
     case 'validator':
       return validatorRefusalError(refusal.refusal);
     default: {
-      const later: '%future added value' = refusal.kind;
-      throw new InternalError(
+      const later: FutureCase = refusal.kind;
+      throw new InvariantError(
         `The contract builder words every refusal of its own release, not "${later}".`,
       );
     }

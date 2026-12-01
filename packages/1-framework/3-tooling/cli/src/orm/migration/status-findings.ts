@@ -4,6 +4,7 @@ import type { Diagnostic } from '@prisma/cli-engine/protocol';
 import type { StatusDiagnosticJson } from '../../commands/json/schemas';
 import type { CliStructuredError } from '../../utils/cli-errors';
 import { chooseAction, runCommandAction } from '../../utils/next-actions';
+import { type CliInvocation, cliCommand } from '../../utils/printed-command';
 
 /**
  * One condition `migration status` found while still delivering its full
@@ -11,8 +12,8 @@ import { chooseAction, runCommandAction } from '../../utils/next-actions';
  * array, whose shape is the published contract, and as an engine diagnostic on
  * the completed envelope.
  *
- * All three are `warn` — the run answered the question the user asked and
- * flags something to look at. That is also what keeps exit 0 legal: the engine
+ * None is an `error`: the run answered the question the user asked and flags
+ * something to look at. That is also what keeps exit 0 legal: the engine
  * refuses a severity-`error` diagnostic on a run that exits 0.
  */
 export interface StatusFinding {
@@ -38,23 +39,49 @@ export function unreadableFileFinding(diagnostic: Diagnostic): StatusFinding {
   };
 }
 
-const EMIT_CONTRACT = runCommandAction('Regenerate the contract', '{bin} contract emit');
-
-export function contractUnreadableFinding(reason: string): StatusFinding {
+export function contractUnreadableFinding(
+  reason: string,
+  invocation: CliInvocation | undefined,
+): StatusFinding {
   const message = `Could not read contract: ${reason}`;
+  const emit = cliCommand(invocation, 'contract emit');
   return {
     document: {
       code: 'CONTRACT.UNREADABLE',
       severity: 'warn',
       message,
-      hints: ["Run '{bin} contract emit' to generate a valid contract"],
+      hints: [`Run '${emit}' to generate a valid contract`],
     },
     diagnostic: {
       code: 'CONTRACT.UNREADABLE',
       severity: 'warn',
       summary: message,
       why: 'The status tree falls back to the on-disk migration graph when the emitted contract cannot be read.',
-      nextActions: [EMIT_CONTRACT],
+      nextActions: [runCommandAction('Regenerate the contract', emit)],
+    },
+  };
+}
+
+/**
+ * The database has no contract signature and migrations are left to apply: `adoptFirst` says why `db migrate`
+ * fits it only when it is empty, and how to adopt it when it is not. An `info`, since a new empty
+ * database is in this state too.
+ */
+export function signatureMissingFinding(adoptFirst: string): StatusFinding {
+  const message = 'Database not signed';
+  return {
+    document: {
+      code: 'CONTRACT.SIGNATURE_MISSING',
+      severity: 'info',
+      message,
+      hints: [adoptFirst],
+    },
+    diagnostic: {
+      code: 'CONTRACT.SIGNATURE_MISSING',
+      severity: 'info',
+      summary: message,
+      why: 'No contract signature is found in the database, and the application has migrations left to apply.',
+      nextActions: [chooseAction(adoptFirst)],
     },
   };
 }
@@ -63,56 +90,60 @@ const AUTHOR_MIGRATIONS_BACK =
   "This database's change policy permits only migrations: author migrations that bring it back onto the migration graph, commit them, and deploy again";
 
 /**
- * The marker of `space` names no contract in the migration graph. The advice follows the database's
+ * The signature of `space` names no contract in the migration graph. The advice follows the database's
  * change policy `change`; when the policies cannot be read (`undefined`), it recommends no command,
  * since the policy might forbid it.
  */
-export function markerNotInHistoryFinding(
+export function signatureNotInGraphFinding(
   space: string,
   change: readonly ChangeStrategy[] | undefined,
+  invocation: CliInvocation | undefined,
 ): StatusFinding {
-  const message = `Database was updated outside the migration system (marker for space "${space}" does not match any migration)`;
-  const why = 'The marker the database carries names no contract in the on-disk migration graph.';
+  const message = `Database was updated outside the migration system (contract signature for space "${space}" does not match any migration)`;
+  const why =
+    'The contract signature the database carries names no contract in the on-disk migration graph.';
   if (change === undefined) {
     return {
       document: {
-        code: 'MIGRATION.MARKER_NOT_IN_HISTORY',
+        code: 'MIGRATION.SIGNATURE_NOT_IN_GRAPH',
         severity: 'warn',
         message,
         hints: [POLICIES_FIRST],
       },
       diagnostic: {
-        code: 'MIGRATION.MARKER_NOT_IN_HISTORY',
+        code: 'MIGRATION.SIGNATURE_NOT_IN_GRAPH',
         severity: 'warn',
         summary: message,
         why: `${why} ${POLICIES_FIRST}.`,
-        meta: { space },
+        meta: { spaceId: space },
         nextActions: [],
       },
     };
   }
   const reconciles = change.includes('reconcile');
+  const sign = cliCommand(invocation, 'db sign');
+  const update = cliCommand(invocation, 'db update');
   const hints = reconciles
     ? [
-        "Run '{bin} db sign' to overwrite the marker if the database already matches the contract",
-        "Run '{bin} db update' to push the current contract to the database",
+        `Run '${sign}' to overwrite the contract signature if the database already matches the contract`,
+        `Run '${update}' to push the current contract to the database`,
       ]
     : [AUTHOR_MIGRATIONS_BACK];
   return {
-    document: { code: 'MIGRATION.MARKER_NOT_IN_HISTORY', severity: 'warn', message, hints },
+    document: { code: 'MIGRATION.SIGNATURE_NOT_IN_GRAPH', severity: 'warn', message, hints },
     diagnostic: {
-      code: 'MIGRATION.MARKER_NOT_IN_HISTORY',
+      code: 'MIGRATION.SIGNATURE_NOT_IN_GRAPH',
       severity: 'warn',
       summary: message,
       why,
-      meta: { space, change: [...change] },
+      meta: { spaceId: space, change: [...change] },
       nextActions: reconciles
         ? [
             runCommandAction(
-              'Overwrite the marker if the database already matches the contract',
-              '{bin} db sign',
+              'Overwrite the contract signature if the database already matches the contract',
+              sign,
             ),
-            runCommandAction('Or push the current contract to the database', '{bin} db update'),
+            runCommandAction('Or push the current contract to the database', update),
           ]
         : [chooseAction(AUTHOR_MIGRATIONS_BACK)],
     },
@@ -120,25 +151,29 @@ export function markerNotInHistoryFinding(
 }
 
 const POLICIES_FIRST =
-  "The database's change policy cannot be read, so the way back onto the graph cannot be chosen: have meta.policies corrected first";
+  "The database's change policy cannot be read, so the way back onto the graph cannot be chosen: have whoever owns the database make its policies readable first";
 
-/** The application space's marker records policies that cannot be read; `migration status` reports it and goes on. */
-export function markerPoliciesUnreadableFinding(corrupt: CliStructuredError): StatusFinding {
-  const message = `${corrupt.message}: ${corrupt.why ?? ''}`;
+/** The policies the database records cannot be read, because they are not valid or the role may not read them; `migration status` reports it and goes on. */
+export function policiesUnreadableFinding(unreadable: CliStructuredError): StatusFinding {
+  const message = `${unreadable.message}: ${unreadable.why ?? ''}`;
+  const code =
+    unreadable.code === 'CONTRACT.DATABASE_POLICIES_READ_FAILED'
+      ? 'CONTRACT.DATABASE_POLICIES_READ_FAILED'
+      : 'CONTRACT.DATABASE_POLICIES_CORRUPT';
   return {
     document: {
-      code: 'CONTRACT.MARKER_ROW_CORRUPT',
+      code,
       severity: 'warn',
       message,
-      hints: corrupt.fix === undefined ? [] : [corrupt.fix],
+      hints: unreadable.fix === undefined ? [] : [unreadable.fix],
     },
     diagnostic: {
-      code: 'CONTRACT.MARKER_ROW_CORRUPT',
+      code,
       severity: 'warn',
-      summary: corrupt.message,
-      ...ifDefined('why', corrupt.why),
-      nextActions: corrupt.nextActions ?? [],
-      ...ifDefined('meta', corrupt.meta),
+      summary: unreadable.message,
+      ...ifDefined('why', unreadable.why),
+      nextActions: unreadable.nextActions ?? [],
+      ...ifDefined('meta', unreadable.meta),
     },
   };
 }
@@ -146,6 +181,7 @@ export function markerPoliciesUnreadableFinding(corrupt: CliStructuredError): St
 export function missingInvariantsFinding(inputs: {
   readonly missing: readonly string[];
   readonly refName: string | undefined;
+  readonly invocation: CliInvocation | undefined;
 }): StatusFinding {
   const message = `missing invariant(s): ${inputs.missing.join(', ')}`;
   return {
@@ -162,9 +198,14 @@ export function missingInvariantsFinding(inputs: {
       summary: message,
       why:
         inputs.refName === undefined
-          ? 'The database marker does not carry every invariant the target requires.'
-          : `The database marker does not carry every invariant \`${inputs.refName}\` requires.`,
-      nextActions: [runCommandAction('Apply the migrations that provide them', '{bin} db migrate')],
+          ? "The database's contract signature does not carry every invariant the target requires."
+          : `The database's contract signature does not carry every invariant \`${inputs.refName}\` requires.`,
+      nextActions: [
+        runCommandAction(
+          'Apply the migrations that provide them',
+          cliCommand(inputs.invocation, 'db migrate'),
+        ),
+      ],
       meta: { invariants: [...inputs.missing], ...ifDefined('ref', inputs.refName) },
     },
   };

@@ -1,8 +1,6 @@
 import { ContractValidationError } from '@internal/contract/contract-validation-error';
-import {
-  carriesFormatVersion,
-  convertContractDocument,
-} from '@internal/contract/internal/format-version';
+import { convertContractDocument } from '@internal/contract/format-version';
+import { carriesFormatVersion } from '@internal/contract/stored-format';
 import {
   type Contract,
   ContractExecutionSectionSchema,
@@ -29,6 +27,7 @@ import { canonicalizeJson } from '@internal/framework-components/utils';
 import { computeCheckContentHash, computeIndexContentHash } from '@internal/sql-schema-ir/naming';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
+import { docsUrlFor } from '@internal/utils/structured-error';
 import { type Type, type } from 'arktype';
 import { contractError } from './contract-errors';
 import { composeSqlEntityKinds } from './entity-kinds';
@@ -570,7 +569,7 @@ export function createSqlContractSchema(
     targetFamily: "'sql'",
     'coreHash?': 'string',
     profileHash: 'string',
-    'capabilities?': 'Record<string, Record<string, boolean>>',
+    'requiredCapabilities?': 'string[]',
     'extensions?': 'Record<string, unknown>',
     'meta?': ContractMetaSchema,
     'defaultControlPolicy?': ControlPolicySchema,
@@ -636,6 +635,15 @@ export function validateModel(value: unknown): unknown {
   return result;
 }
 
+const WRITTEN_BY_EARLIER_RELEASE = `This contract was written by an earlier release of Prisma, in a format this release no longer reads. Prisma includes a tool that brings your stored contracts up to date. How to run it: ${docsUrlFor('CONTRACT.VALIDATION_FAILED')}`;
+
+/** Whether `value` stores its required capabilities as an earlier release or a development build wrote them: under `capabilities`, or grouped by provider. */
+function storesCapabilitiesInAnEarlierForm(value: object): boolean {
+  return (
+    Object.hasOwn(value, 'capabilities') || isPlainRecord(fieldOf(value, 'requiredCapabilities'))
+  );
+}
+
 /**
  * Structural arktype validation of an SQL contract envelope. Internal
  * helper for {@link validateSqlContractFully} — exposed only inside
@@ -667,6 +675,10 @@ function validateSqlContractStructure<T extends Contract<SqlStorage>>(
       `Contract structural validation failed: ${preStructuralProblems.join('; ')}`,
       'structural',
     );
+  }
+
+  if (storesCapabilitiesInAnEarlierForm(value)) {
+    throw new ContractValidationError(WRITTEN_BY_EARLIER_RELEASE, 'structural');
   }
 
   const contractResult = contractSchema(value);

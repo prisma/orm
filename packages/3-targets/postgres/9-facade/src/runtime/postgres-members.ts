@@ -4,6 +4,8 @@ import type { Db, RawLane } from '@internal/sql-builder/types';
 import type { ExtractCodecTypes, SqlStorage } from '@internal/sql-contract/types';
 import {
   type CollectionClasses,
+  type FragmentMember,
+  fragmentMember,
   type NoCollectionClasses,
   orm as ormBuilder,
   type PreparedFrom,
@@ -32,7 +34,6 @@ import {
   withTransaction,
   withTransactionMembers,
 } from '@internal/sql-runtime';
-import postgresTarget from '@internal/target-postgres/runtime';
 import { ifDefined } from '@internal/utils/defined';
 import type { PostgresStaticContext } from '../static/postgres-static';
 import type { NamespacedNativeEnums } from './native-enums';
@@ -49,6 +50,7 @@ export interface PostgresQueryMembers<
   TContract extends Contract<SqlStorage>,
   TCollections extends CollectionClasses = NoCollectionClasses,
 > extends PrepareMember<TContract>,
+    FragmentMember<TContract>,
     RuntimeScope,
     ToSqlMember {
   readonly sql: Db<TContract>;
@@ -111,6 +113,7 @@ export function buildPostgresQueryMembers<
     prepare(declaration, callback) {
       return prepareQuery(prepareRuntime, declaration, callback);
     },
+    ...fragmentMember<TContract>(),
   };
 }
 
@@ -131,13 +134,13 @@ export interface PostgresRuntimeBoundMembers<
   ): Promise<R>;
 }
 
-/** The callback `transaction()` runs. For a contract that does not list interactive transactions, and that no release candidate emitted, no callback satisfies it, and the type error names the capability. Prisma 8.0 removes the exemption for release candidate contracts. */
+/** The callback `transaction()` runs. For a contract that does not list interactive transactions, no callback satisfies it, and the type error names the capability. */
 export type PostgresTransactionCallback<
   TContract extends Contract<SqlStorage>,
   TCollections extends CollectionClasses,
   R,
 > = ((tx: PostgresTransactionContext<TContract, TCollections>) => PromiseLike<R>) &
-  InteractiveTransactionsListed<TContract, (typeof postgresTarget)['retiredCapabilities']>;
+  InteractiveTransactionsListed<TContract>;
 
 export interface PostgresLifecycleMembers {
   close(): Promise<void>;
@@ -232,7 +235,7 @@ export function buildPostgresRuntimeBoundMembers<
       fn: (tx: PostgresTransactionContext<TContract, TCollections>) => PromiseLike<R>,
       localOptions?: PostgresTransactionOptions,
     ): Promise<R> {
-      assertInteractiveTransactionsListed(context.contract, postgresTarget.retiredCapabilities);
+      assertInteractiveTransactionsListed(context.contract);
       const local = validateTransactionOptions(localOptions);
       const isolationLevel =
         local?.isolationLevel !== undefined

@@ -1,9 +1,9 @@
 import type { ContractConfig } from '@internal/config/config-types';
+import type { RequiredCapabilities } from '@internal/sql-contract/capability-providers';
 import { prisma7Contract } from '@internal/sql-contract-prisma7/provider';
 import { prisma7PostgresBinding } from '@internal/target-postgres/prisma7-binding';
 import {
   defaultRequiredCapabilities,
-  type RequiredCapabilities,
   requiredCapabilitiesFor,
 } from '../contract/contract-capabilities';
 import { Prisma7SchemaContractEntry } from './contract-entry-nodes';
@@ -31,12 +31,12 @@ export interface Prisma7SchemaOptions {
 export function prisma7Schema(schemaPath: string, options?: Prisma7SchemaOptions): ContractConfig {
   const listed = options?.requiredCapabilities;
   const where = `in the options of prisma7Schema('${schemaPath}')`;
-  const capabilities = requiredCapabilitiesFor(
+  const requiredCapabilities = requiredCapabilitiesFor(
     listed === undefined ? defaultRequiredCapabilities : listed,
     where,
   );
   return warnWhenRequiredCapabilitiesDefaulted(
-    prisma7Contract(schemaPath, { binding: prisma7PostgresBinding, capabilities }),
+    prisma7Contract(schemaPath, { binding: prisma7PostgresBinding, requiredCapabilities }),
     asTheContractEntry(new Prisma7SchemaContractEntry(schemaPath), schemaPath, ['prisma7Schema']),
     () => listed === undefined,
   );

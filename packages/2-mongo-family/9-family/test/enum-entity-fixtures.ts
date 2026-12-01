@@ -18,7 +18,7 @@ import {
   refuseJsonValue,
 } from '@internal/framework-components/codec';
 import { mongoDataType } from '@internal/mongo-contract/data-type';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { mongoFamilyEnumEntityDescriptor } from '../src/core/authoring-entity-types';
 
 export const SPAN = {
@@ -52,7 +52,9 @@ function writtenScalarOf(value: JsonValue): WrittenScalar {
 function memberValueOf(written: WrittenScalar): MemberValue {
   if (written.kind === 'tag') return written;
   if (written.kind === 'boolean') return written.value;
-  return written.kind === 'number' ? Number(written.text) : written.text;
+  if (written.kind === 'number') return Number(written.text);
+  if (written.kind === 'string') return written.text;
+  throw new Error('no fixture writes a later kind');
 }
 
 export function enumBlock(input: {
@@ -164,7 +166,7 @@ export const encodeFoldingCodec = fakeCodec(
 );
 
 export const brokenCodec = fakeCodec(BROKEN_CODEC_ID, foldingTextType, () => {
-  throw new InternalError('a codec broke an invariant');
+  throw new InvariantError('a codec broke an invariant');
 });
 
 export const UNEQUAL_CODEC_ID = 'test/unequal@1';
@@ -253,7 +255,7 @@ export const testCodecLookup: CodecLookupWithDescriptors = {
       paramsSchema: undefined,
       isParameterized: false,
       factory: () => () => {
-        if (codec === undefined) throw new InternalError(`the fixture has no codec ${id}`);
+        if (codec === undefined) throw new InvariantError(`the fixture has no codec ${id}`);
         return codec;
       },
     } as unknown as AnyCodecDescriptor;

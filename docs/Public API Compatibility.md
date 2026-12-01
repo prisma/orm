@@ -7,7 +7,9 @@ CI checks every pull request for changes that would break code written against t
 | What you see fail | Job | What it checks |
 | --- | --- | --- |
 | [`api.txt` is out of date](#apitxt-is-out-of-date) | `Lint` (`pnpm api:check`) | Each published package's committed `api.txt` matches the build |
-| [A set of values is neither open nor declared](#sets-of-values) | `Lint` (`pnpm api:sets`) | Every exported set of values is open, or declared in `packages/9-public/value-sets.json` as closed, an input, a type parameter or pending |
+| [A set of values is neither open nor declared](#sets-of-values) | `Lint` (`pnpm api:sets`) | Every exported set of values is open, or declared in `packages/9-public/value-sets.json` as closed, an input or a type parameter |
+| [A published name says "internal"](#a-published-name-says-internal) | `Lint` (`pnpm api:internal-names`) | No published import path, exported name or member of an exported declaration contains "internal" |
+| [A GA signature names a type below GA](#an-api-that-may-still-change) | `Lint` (`pnpm api:signature-levels`) | No GA export or member with no level in its name names a type whose name starts with a level word |
 | [The description does not name a change](#the-description-does-not-name-a-change) | `API changes named` | A pull request that changes an `api.txt` names each changed export in its description, with a reason |
 | [A break against the last release](#a-break-against-the-last-release) | `API compatibility` (`pnpm api:compat`) | Code written against the last release still compiles against the build |
 | [The last release's example apps fail](#the-last-releases-example-apps-fail) | `API compatibility` (`pnpm api:compat:examples`) | The example apps, as they were at the last release, compile against the build |
@@ -25,6 +27,8 @@ Each package under `packages/9-public/@prisma/` has a generated `api.txt` beside
 ./orm-client: everything from @prisma/orm-family-sql/orm-client
 (not exported) interface EnumMember_2<Name extends string, Value>
 ```
+
+A line `everything from X` means the path forwards every export of `X`; `everything from X, as types` means it forwards them with `export type *`, so a user can use them only as types.
 
 To fix the failure, run `pnpm build`, then `pnpm api:update`, and commit the changed lists. Never edit an `api.txt` by hand. After a merge conflict in one, rebuild and run `pnpm api:update` again; do not merge the file by hand.
 
@@ -160,11 +164,11 @@ export type Ea_Options<T> = Options<T>;                // an alias that passes i
 
 Keep the `typeof` annotation on a constant. Without it, TypeScript writes out the value's type for an object or a primitive, and the check can no longer see that the two names are one thing. An `interface Ea_Options extends Options {}` is not recognised either.
 
-A level on a member, such as a method named `preview_run` on a class, is not read: the member is checked like its class. Its break is permitted, so record it as `allowed`.
+A level on a member, such as a method named `preview_run` on a class, is not read: the member is checked like its class. Its break is permitted, so record it as `allowed`. The same holds for a member keyed by a symbol whose name carries a level, such as `SqlRuntimeBase`'s `[ea_preparedStatementQuery]`. An `allowed` record covers the whole export and test it names, so check that nothing GA in that export changed in the same commit. A GA signature does not name a type below GA: a change to that type would break the GA export's users ([ADR 330](architecture%20docs/adrs/ADR%20330%20-%20A%20maturity%20level%20is%20written%20in%20a%20package's%20version%20and%20an%20API's%20name.md)). `pnpm api:signature-levels` fails when one does: give the API the same level in its name, or keep the type out of its signature.
 
 ## Sets of values
 
-An exported type that lists the values of something is a set of values: a union of error codes, a union of objects told apart by a literal `kind`, or a property whose type is written as such a union. Each set is one of four kinds:
+An exported type that lists the values of something is a set of values: a union of error codes, a union of objects told apart by a literal `kind` or by another property, or a property whose type is written as such a union. Each set is one of four kinds:
 
 - **Open:** we may add a value in any 8.x release. Its type carries a catch-all member, so a user's `never` exhaustiveness check does not compile and a new value falls to their default branch.
 - **Closed:** it changes only in a major version.
@@ -173,25 +177,51 @@ An exported type that lists the values of something is a set of values: a union 
 
 Which way the values flow decides the kind. A set users receive from us and may switch over is open or closed: error and refusal codes are open, and so is any set an extension can add to.
 
-The catch-all member of an open set:
+A set that flows both ways, written by a target, an extension or the application and received by someone outside our packages who may switch over it, is open. The writer loses the compiler's check of its spelling; that is the accepted cost, and we do not export a second, closed type for the writer. A set that the implementer of one of our interfaces returns and that only our own code reads, such as the cause an implementation of `explainMismatch()` gives, is an input for that implementer.
 
-- A union of strings gets `(string & {})`, which keeps the named values in editor completion.
-- A union of codes under a prefix gets a template with an unbounded placeholder, such as `` (`MIGRATION.${string}` & {}) ``.
-- A union of numbers gets `(number & {})`.
-- A union of objects gets a member whose `kind` is `'%future added value'`, which keeps narrowing on `kind` working.
+A set users receive is closed, not open, when one of these holds:
 
-Limits of the object sentinel:
+- It is complete by its nature: no value can be added without changing what the set describes, such as the two answers to a yes-or-no question or the ways a to-one relation's nullability can contradict itself.
+- Another tool's protocol fixes it, such as an error's severity, which `@prisma/cli-engine`'s protocol types as a closed union.
+- A decision record fixes its values, for a reason it states, and its entry names the record: `CodecTrait` (ADR 214) and `ControlPolicy` (ADR 224).
+- Its values are fixed by something outside the release, such as SQL's sort directions.
+- Every implementation of one of our interfaces must do something specific for each value, such as a visitor or a target's renderer, and a refusal in a default branch would fail in the user's running application.
 
-- It carries only the members every kind has, such as `key`, so code that reads them still compiles.
-- It suits a union users only receive. On a union users also pass in, it lets them pass a value that cannot exist.
-- It cannot carry the methods of a union of classes, which is one reason the syntax-tree unions are closed.
-- Where our own code switches over an open set of objects, its default branch assigns the kind to the sentinel's type (`const later: '%future added value' = refusal.kind`), so a kind we add without a case still fails to compile. For an open set of strings or numbers no such check is possible.
+A set is not closed only because adding a value would be our own change: a release may add a feature at any time. A set read from a stored format, such as a migration's change strategy or a column default, is open: a release may add a value as long as a later release still reads what an earlier one stored.
 
-`pnpm api:sets` reads the `api.txt` lists and fails on a set that has no catch-all member and is not in `packages/9-public/value-sets.json`. Each entry names its package and its type, or `Type.property` for a property, with a reason and one of four statuses: `closed`, `input`, `type-parameter` or `pending`.
+The catch-all member of an open union of strings or of objects is written with `NonExhaustive`, from `@prisma/orm-framework/utils/types` (`@internal/utils/types` inside the repository). Every entry of a facade or an extension re-exports `NonExhaustive` and `FutureCase` as types, so an application names them through the entry it imports (ADR 341). A union of codes under a prefix, or of numbers, writes its catch-all member itself:
 
-- `pending` is allowed only for a set in the framework domain (`packages/1-framework`) while we agree whether this work may change it. It carries the status we recommend in `recommended`.
-- `pending` fails once the root `package.json` version is not a prerelease, so release 8.0, which is published as `8.0.1`, cannot be cut with one.
-- The check also fails on an entry that names no exported set or names an open one, and on two entries for one set.
+- A union of strings is `NonExhaustive<'a' | 'b'>`, which adds `(string & {})` and keeps the named values in editor completion. This form takes only strings.
+- A union of objects is `NonExhaustive<A | B, 'kind'>`, which adds a member whose `kind` is a `FutureCase`, so narrowing on `kind` keeps working. Name the property that tells the members apart, as `DatabasePolicyDifference` names `setting`. Where a second property tells the members of one `kind` apart, such as a migration statement's `entity`, wrap those members as well, in one wrap for one kind or for several: `NonExhaustive<NonExhaustive<RenameA | RenameB, 'entity', 'kind'> | Convert, 'kind', 'entity'>`.
+- A type written with `NonExhaustive` keeps its own name in hovers, error messages and emitted declarations, because the helper is a union, not a conditional type.
+- A union of codes under a prefix keeps a template with an unbounded placeholder, such as `` (`MIGRATION.${string}` & {}) ``, and a union of numbers keeps `(number & {})`.
+
+The member for a later value:
+
+- Carries the properties every member has, typed as the members type them, such as `key`, so code that reads them still compiles. When a later member may lack one of them, name the ones it keeps as a third argument, as PostGIS's `Geometry` keeps only `srid` (`NonExhaustive<…, 'type', 'srid'>`), or `never` for none. These properties are part of what we publish, so choose them when the union is first published: adding a member that lacks one of them is a breaking change.
+- Cannot be built: `FutureCase` is a string at run time, the new value's own name, but no value of any release, so it is not offered in completion and neither users nor our own code can write it. A test that needs a later value casts a new string: `'later' as unknown as FutureCase`.
+- Suits a union users receive, including one that flows both ways. On a union users only pass in, it would let them pass a value that cannot exist.
+- On a union of classes it carries the public methods the classes share. The unions of syntax-tree classes are closed because of their visitors, not because of their methods; that a union is made of classes is not a ground for closing it.
+- Where our own code switches over an open set of objects, its default branch assigns the value to `FutureCase` (`const later: FutureCase = refusal.kind`), so a kind we add without a case still fails to compile. Our code checks the values it knows, never the later one, which it cannot name. For an open set of strings or numbers no such check is possible.
+
+`pnpm api:sets` reads the `api.txt` lists and fails on a set that has no catch-all member and is not in `packages/9-public/value-sets.json`. It reads exported types and also types that are not exported (the lines that start `(not exported)`): such a type reaches users when an exported type refers to it, as a target's operation details or the PSL parser's argument types do. It also reads a union of literals on a property of one member of a union told apart by `kind`, such as the `reason` of `InstalledSpacePosition`'s `unreachable` member. `NonExhaustive<…>` is read as the union it stands for, with its catch-all member. Each entry names its package and its type, `Type.property` for a property, or `Type.kind.property` for a property of the members of one `kind` (the values of all of them together, open when one of them is `FutureCase`; a property that tells several members of one `kind` apart, such as a migration statement's `entity`, is such a set, so it needs `NonExhaustive` or an entry), with a reason and one of three statuses: `closed`, `input` or `type-parameter`.
+
+A union of objects whose members do not all have a literal `kind` is read by the property that tells them apart. A member may be written inline, be a named class, interface or object-type alias (with the properties it inherits through `extends`), or name another such union, whose members count as the union's own. A property is a candidate when every member has it, written as a literal, a union of literals or `FutureCase`. Each candidate whose values do not overlap between members is read, each as a set of its own. So a union of two classes that each fix a constant property gives a set for that property as well, and its entry says the property is a constant of each class. When no candidate's values are free of overlap, the check takes the candidate whose shared values are each the whole value of every member that has them (several members may give the single literal `'conflict'`, while a member that gives `'created' | 'unchanged'` shares neither value with another member), the one with the most values; if two tie, each is read. Such a set is named `Type.property`, such as `DatabasePolicyDifference.setting`. A union of literals on another property of the inline members of one value is named `Type.value.property`, such as `TaggedLiteralCanonicalization.false.reason`, the values of every such member together; a named member's properties are read under its own name. A property whose values are exactly `true` and `false` answers a yes-or-no question, so it is complete by its nature and is not reported, but the sets on the members of each answer are. The check reads nothing, and reports nothing, for a union with a member it cannot read as an object (such as `string`, or a member written with a type operator such as `Exclude<…>`), a union whose candidates' values overlap other than as above, and a union whose discriminating property is typed through a type parameter; `AppliedStatementReport` and the control API's `DbSignSpaceOutcome` are not checked for the first reason.
+
+The check also fails on:
+
+- an entry that names no such set;
+- an entry that names an open set;
+- two entries for one set;
+- a catch-all member written by hand, `(string & {})` or a member with a property typed `FutureCase`, on a union of strings or of objects, outside `NonExhaustive`;
+- an entry with a key other than `package`, `type`, `status` and `reason`;
+- a set without a catch-all member on a type with a numbered name, such as `ForeignKeyOptions_2`. The bundler numbers a type that is not exported when another declaration in the package has the same name, and may number it differently in the next build, so no entry can name it. Give the type a name of its own, or type the property with a declared set, as the contract builder's foreign key options use `ReferentialAction`.
+
+## A published name says "internal"
+
+To a user, "internal" says "not for you", but every published name is promised until the next major version like any other. So `pnpm api:internal-names` fails on an import path, an exported name or a member of an exported declaration whose name contains the word. It reads each package's `package.json` and committed `api.txt`. It does not read parameter names, string literal types, declarations that are not exported, or the properties of an object type written in a type alias: a user cannot import any of those by its name.
+
+Give the export a name that says what it is, such as `InvariantError` for the error a broken invariant throws, or stop publishing it. Before release 8.0 a rename is a break you record, as below.
 
 ## Recording a break you mean
 
@@ -199,7 +229,7 @@ A deliberate break needs a reason a user would accept, and the release notes mus
 
 1. Run `pnpm build` and `pnpm api:update`, so that the fingerprint in the printed record is taken from the lists you will commit.
 2. Copy the record the job prints under the break (`to record it: …`) into the package's `api-breaks.json`, which is a JSON array beside its `api.txt`.
-3. Replace the `…` in `reason` with one line that says why. If the policy permits the change, change `kind` to `allowed`.
+3. Replace the `…` in `reason` with one line that says why. If the policy permits the change, change `kind` to `allowed`. When two changes break the same export in the same way (the record's `test`), as after merging a branch that changed it too, write one record whose reason names both: the release notes list each record as one break, and the check refuses a second record of the same break. Breaks of one export under different tests each keep their own record.
 4. Name the package in your description's `## API changes` section. The `API changes named` job treats a changed record as an API change.
 
 ```json
@@ -209,7 +239,7 @@ A deliberate break needs a reason a user would accept, and the release notes mus
 `kind` is `break` for a deliberate break. It is `allowed` for a change the policy permits and the check reports anyway. There are two such cases:
 
 - The change is safe for users. The check cannot know whether users implement a type or only receive it, so it tests both. A wider return type on a method of an interface that users only implement is safe for them, and is still reported.
-- The change breaks only an API with a level that the check cannot recognise as one, such as a member named `preview_run`.
+- The change breaks only an API with a level that the check cannot recognise as one, such as a member named `preview_run` or a member keyed by the symbol `ea_preparedStatementQuery`.
 
 A record covers the export only as it is now. `fingerprint` is taken from the export's lines in `api.txt` and from the types of the same package those lines use. When any of them changes, the record stops applying, and the break is reported again for you to judge afresh. Some changes that are not API changes also change a fingerprint: a renumbered `(not exported)` type, or an upgrade of TypeScript or API Extractor. After one of those, paste the printed record again.
 
@@ -232,7 +262,7 @@ To check one app yourself, run `pnpm api:compat:examples --only prisma-8-demo`.
 
 The apps' type tests assert exact types, so they also fail on a change that is safe for users, such as a new optional property on a result row. To accept an error, copy the printed record into `examples/last-release-errors.json`, write the reason, and set `kind` to `allowed` for a change that is safe for users or `break` for a real break. Name it in the description as `examples/<app>`.
 
-A record matches one error by app, file, line, code and message. Unlike a break record it has no fingerprint, so it keeps matching while the error's place and text stay the same. If the message changes, the record matches nothing, which fails the job, and the job prints a new record to replace it.
+A record matches errors by app, file, line, code and message, and covers exactly `count` of them, or one when it has no `count`. When several errors share all five, the job prints one record for them with their `count`. Unlike a break record it has no fingerprint, so it keeps matching while the error's place and text stay the same. If the message changes, the record matches nothing, which fails the job, and the job prints a new record to replace it.
 
 ## An error code is no longer in the published code
 

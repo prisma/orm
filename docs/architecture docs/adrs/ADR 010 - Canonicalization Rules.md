@@ -129,12 +129,12 @@ To compute a storage hash:
 1. Take the `storage` section and remove its `storageHash`, since a hash cannot cover itself.
 2. Remove each namespace's `kind`, such as `postgres-schema`. The file holds it, but the contract the authoring code builds and hashes does not carry it, so a hash of the file must leave it out to match. Within a target, the namespace's `id` decides it.
 3. Apply the family's `normalizeStorage`.
-4. Put the result under its key: `{ storage }`. The key keeps the hash of an empty `storage` apart from that of an empty `capabilities` or `execution`; the target and the family are not in the input ([ADR 332](ADR%20332%20-%20A%20hash%20covers%20what%20a%20contract%20means%2C%20by%20rules%20that%20do%20not%20change%20within%20a%20major.md) says why).
+4. Put the result under its key: `{ storage }`. The key keeps the hash of an empty `storage` apart from that of an empty `requiredCapabilities` or `execution`; the target and the family are not in the input ([ADR 332](ADR%20332%20-%20A%20hash%20covers%20what%20a%20contract%20means%2C%20by%20rules%20that%20do%20not%20change%20within%20a%20major.md) says why).
 5. Sort every key by UTF-16 code unit, at every depth. Keys that are array indexes (a non-negative integer below 2³² − 1 in its shortest form, such as `"10"` but not `"01"`) come first, in numeric order, as JavaScript orders them: `{ "b": 1, "10": 2, "2": 3 }` prints as `"2"`, `"10"`, `"b"`. Arrays keep their order.
 6. Print it with `JSON.stringify(value, null, 2)`. The indent is part of the rule.
 7. Take the SHA-256 of that text as UTF-8, in lowercase hexadecimal.
 
-The profile hash follows steps 4 to 7 with `capabilities` in place of `storage`, leaving out each capability flag that is off; the execution hash does the same with `execution`, after removing its own `executionHash`. A hash is always computed from the sections, never from a file's bytes.
+The profile hash follows steps 4 to 7 with `requiredCapabilities` in place of `storage`, the list of keys sorted and without duplicates; the execution hash does the same with `execution`, after removing its own `executionHash`. A hash is always computed from the sections, never from a file's bytes.
 
 `normalizeStorage` receives each namespace's `kind` when the contract is written, and not when the hash is computed, so it must not depend on `kind`. It must not change its input, and applying it to its own output must change nothing, because it runs again on the parsed file whenever the hash is checked. A target uses its family's function.
 

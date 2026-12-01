@@ -15,14 +15,14 @@ import { PostgresSchema } from '../../src/core/postgres-schema';
 
 // Every row of the shipped table is the same, so no supported server passes one contract and fails another. This table has a flag only from 17.
 const table = {
-  15: { sql: { returning: true } },
-  16: { sql: { returning: true } },
-  17: { sql: { returning: true, mergeReturning: true } },
+  15: ['db.returning'],
+  16: ['db.returning'],
+  17: ['db.mergeReturning', 'db.returning'],
 } as const;
 
 function contractRequiring(
   name: string,
-  capabilities: Contract['capabilities'],
+  capabilities: Contract['requiredCapabilities'],
 ): Contract<SqlStorage> {
   return {
     target: 'postgres',
@@ -39,7 +39,7 @@ function contractRequiring(
     }),
     roots: {},
     domain: applicationDomainOf({ models: {} }),
-    capabilities,
+    requiredCapabilities: capabilities,
     extensions: {},
     meta: {},
   };
@@ -78,7 +78,7 @@ function spaceCreatingTable(
     plan,
     migrationEdges: [
       buildFabricatedMigrationEdge({
-        currentMarkerStorageHash: undefined,
+        currentSignatureStorageHash: undefined,
         destinationStorageHash: contract.storage.storageHash,
         operationCount: 1,
       }),
@@ -114,10 +114,10 @@ describe('the PostgreSQL runner and the database capabilities', () => {
     const result = await runner.execute({
       driver,
       perSpaceOptions: [
-        spaceCreatingTable('ext', contractRequiring('ext', { sql: { returning: true } }), driver),
+        spaceCreatingTable('ext', contractRequiring('ext', ['db.returning']), driver),
         spaceCreatingTable(
           'app',
-          contractRequiring('app', { sql: { returning: true, mergeReturning: true } }),
+          contractRequiring('app', ['db.mergeReturning', 'db.returning']),
           driver,
         ),
       ],
@@ -133,7 +133,7 @@ describe('the PostgreSQL runner and the database capabilities', () => {
     }).toEqual({
       code: 'MIGRATION.DATABASE_CAPABILITIES_NOT_PROVIDED',
       message:
-        "Your contract requires database capabilities first available in PostgreSQL 17 (sql.mergeReturning), but this database runs PostgreSQL 16.4. Either upgrade the database, or remove them from your contract's required capabilities.",
+        "Your contract requires database capabilities first available in PostgreSQL 17 (db.mergeReturning), but this database runs PostgreSQL 16.4. Either upgrade the database, or remove them from your contract's required capabilities.",
       failingSpace: 'app',
       databaseCapabilitiesNotProvided: {
         database: 'PostgreSQL',
@@ -141,11 +141,47 @@ describe('the PostgreSQL runner and the database capabilities', () => {
           {
             kind: 'missing-capabilities',
             databaseVersion: '16.4',
-            capabilities: [{ capability: 'sql.mergeReturning', firstVersion: 17 }],
+            capabilities: [{ capability: 'db.mergeReturning', firstVersion: 17 }],
           },
         ],
       },
       databaseUnchanged: true,
+    });
+    expect(sent).toEqual([
+      'BEGIN',
+      "SELECT current_setting('server_version_num')::int AS server_version_num",
+      'ROLLBACK',
+    ]);
+  });
+
+  it('refuses a database capability no version of the table provides before anything runs', async () => {
+    const { driver, sent } = recordingDriverOnPostgres16();
+    const runner = createPostgresMigrationRunner({} as SqlControlFamilyInstance, table);
+
+    const result = await runner.execute({
+      driver,
+      perSpaceOptions: [
+        spaceCreatingTable(
+          'app',
+          contractRequiring('app', ['db.returning', 'db.someNewThing']),
+          driver,
+        ),
+      ],
+    });
+
+    const failure = result.assertNotOk();
+    expect({
+      code: failure.code,
+      message: failure.message,
+      databaseCapabilitiesNotProvided: failure.meta.databaseCapabilitiesNotProvided,
+    }).toEqual({
+      code: 'MIGRATION.DATABASE_CAPABILITIES_NOT_PROVIDED',
+      message:
+        "Your contract requires unrecognized database capabilities (db.someNewThing). They are not provided by any known PostgreSQL version. Remove them from your contract's required capabilities.",
+      databaseCapabilitiesNotProvided: {
+        database: 'PostgreSQL',
+        findings: [{ kind: 'unrecognized-capabilities', capabilities: ['db.someNewThing'] }],
+      },
     });
     expect(sent).toEqual([
       'BEGIN',

@@ -11,7 +11,7 @@ import {
   type GeneratedIdColumnAlias,
   generatedIdColumnAliases,
 } from '@internal/sql-contract/generated-id-column-aliases';
-import { isInternalError } from '@internal/utils/internal-error';
+import { isInvariantError } from '@internal/utils/invariant-error';
 import { contractError } from './contract-errors';
 
 const GUIDE = 'The upgrade guide "Field presets are removed" lists every rewrite.';
@@ -190,7 +190,7 @@ function codecIdAt(
     try {
       return instantiateAuthoringTypeCall(types, name, args).codecId;
     } catch (error) {
-      if (isInternalError(error) || !(error instanceof Error)) throw error;
+      if (isInvariantError(error) || !(error instanceof Error)) throw error;
       return undefined;
     }
   }

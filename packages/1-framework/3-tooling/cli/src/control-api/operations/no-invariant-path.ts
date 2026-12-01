@@ -8,7 +8,7 @@ import { findPathWithDecision } from '@internal/migration-tools/migration-graph'
 
 /**
  * The path from `fromHash` to `targetHash` when invariants are ignored, or none. A space with no
- * marker starts from the empty contract's hash, so the path is found even then.
+ * signature starts from the empty contract's hash, so the path is found even then.
  */
 export function structuralPathOf(
   graph: MigrationGraph,

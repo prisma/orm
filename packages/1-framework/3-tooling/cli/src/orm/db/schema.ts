@@ -1,10 +1,5 @@
 import { ormConfigSection } from '@internal/config-loader';
-import type {
-  CoreSchemaView,
-  SchemaLabelPart,
-  SchemaLabelPartRole,
-  SchemaTreeNode,
-} from '@internal/framework-components/control';
+import type { CoreSchemaView, SchemaTreeNode } from '@internal/framework-components/control';
 import { ifDefined } from '@internal/utils/defined';
 import type { Block, Presentations, Span, TreeNode } from '@prisma/cli-engine';
 import { noDataLines } from '@prisma/cli-engine';
@@ -17,6 +12,7 @@ import { defineOrmCommand } from '../define-command';
 import { dbFlag } from '../flags';
 import { normalizeError } from '../normalize-error';
 import { controlProgressReporter } from '../progress';
+import { partSpan } from './schema-part-span';
 
 interface SchemaDocument {
   readonly ok: true;
@@ -28,19 +24,6 @@ interface SchemaDocument {
 }
 
 const SUMMARY = 'Schema read successfully';
-
-const PART_TONES = {
-  title: 'emphasis',
-  keyword: 'muted',
-  name: 'identifier',
-  detail: 'muted',
-} as const satisfies Record<SchemaLabelPartRole, Span['tone']>;
-
-function partSpan(part: SchemaLabelPart): Span {
-  return part.role === undefined
-    ? { text: part.text }
-    : { text: part.text, tone: PART_TONES[part.role] };
-}
 
 /** A node's label in tones, taken from the parts its family marked. */
 function labelSpans(node: SchemaTreeNode): readonly Span[] {

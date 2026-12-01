@@ -16,6 +16,7 @@ import { defineContract, field, model } from '@internal/sqlite/contract-builder'
 import sqliteTarget from '@internal/target-sqlite/control';
 import { join } from 'pathe';
 import { describe, expect, it } from 'vitest';
+import { createSqlitePrismaTables } from '../sqlite-bootstrap';
 
 const controlStack = createControlStack({
   family: sql,
@@ -62,6 +63,7 @@ describe('a Boolean column with a default on SQLite', () => {
       }
       const operations = await Promise.all(planResult.plan.operations);
       const createTable = operations.find((op) => op.id === 'table.account');
+      await createSqlitePrismaTables(driver);
       const applied = await sqliteTarget.createRunner(familyInstance).execute({
         driver,
         perSpaceOptions: [
@@ -70,7 +72,7 @@ describe('a Boolean column with a default on SQLite', () => {
             plan: planResult.plan,
             migrationEdges: [
               buildFabricatedMigrationEdge({
-                currentMarkerStorageHash: planResult.plan.origin?.storageHash,
+                currentSignatureStorageHash: planResult.plan.origin?.storageHash,
                 destinationStorageHash: planResult.plan.destination.storageHash,
                 operationCount: planResult.plan.operations.length,
               }),

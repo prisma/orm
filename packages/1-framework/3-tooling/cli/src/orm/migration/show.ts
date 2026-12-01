@@ -8,6 +8,7 @@ import {
 } from '@internal/framework-components/control';
 import type { MigrationGraph } from '@internal/migration-tools/graph';
 import type { OnDiskMigrationPackage } from '@internal/migration-tools/package';
+import { looksLikePath } from '@internal/migration-tools/ref-resolution';
 import type { Refs } from '@internal/migration-tools/refs';
 import { castAs } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
@@ -33,11 +34,7 @@ import {
 } from '../../utils/cli-errors';
 import { contractValidationMeta } from '../../utils/contract-validation-meta';
 import { previewBlockHeader, renderPreviewStatement } from '../../utils/formatters/migrations';
-import {
-  findPackageByDirPath,
-  looksLikePath,
-  resolveAppTargetPath,
-} from '../../utils/migration-path-target';
+import { findPackageByDirPath, resolveAppTargetPath } from '../../utils/migration-path-target';
 import { snapshotVerifierFor } from '../../utils/snapshot-content-verification';
 import { dataLine, fieldLines } from '../data-lines';
 import { defineOrmCommand } from '../define-command';

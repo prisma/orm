@@ -23,7 +23,7 @@ Prisma 8 separates `family → target → adapter → driver`. For D1 we add a s
 - **Schema introspection** (`control-adapter.ts` from PR #341). Uses `SELECT FROM sqlite_master` plus read-only PRAGMAs (`table_info`, `foreign_key_list`, `index_list`, `index_info`), all of which D1 honors as regular queries.
 - **Migration planner + DDL builders** (`planner.ts`, `planner-ddl-builders.ts`, `statement-builders.ts` from PR #341). The planner takes a contract and a schema IR and produces operations; it never touches the driver. DDL builders emit pure SQL strings.
 - **Default parsing** (`readSqliteDefault`).
-- **Control tables** `_prisma_marker` and `_prisma_ledger` — schema is SQLite-compatible and works unchanged on D1.
+- **Prisma's own tables** `prisma_signatures`, `prisma_config` and `prisma_ledger` — created by the SQLite target's `_prisma` contract space; their migration uses SQLite's JSON functions and the `->` operator (SQLite 3.38), which D1 supports.
 
 ### What's new for D1
 
@@ -39,7 +39,7 @@ Prisma 8 separates `family → target → adapter → driver`. For D1 we add a s
 
 Migrations are driven from the Node-based CLI, which has no Workers runtime. The control driver uses two distinct Cloudflare D1 REST API paths, chosen per operation:
 
-**`POST /accounts/:id/d1/database/:db/query`** — single-statement queries with request/response semantics. Used for schema introspection, marker reads, and all non-migration control-plane work. Simple, one round-trip per query.
+**`POST /accounts/:id/d1/database/:db/query`** — single-statement queries with request/response semantics. Used for schema introspection, contract signature reads, and all non-migration control-plane work. Simple, one round-trip per query.
 
 **`POST /accounts/:id/d1/database/:db/import`** — asynchronous SQL-file ingestion. The CLI uploads the migration SQL to a pre-signed R2 URL (returned by the D1 `init` call), tells D1 to ingest, and polls for completion. This path executes statements sequentially server-side with a different transaction-framing model than `/query`: in particular, `PRAGMA foreign_keys = OFF` takes effect and applies to subsequent statements in the same import. The import pipeline is atomic-on-failure — per wrangler's own comment, *"if the execution fails to complete, your DB will return to its original state and you can safely retry"* — so the DDL either applies cleanly or not at all.
 
@@ -55,7 +55,7 @@ The current `ControlDriverInstance` interface (`packages/1-framework/1-core/fram
 
 The interface grows one method:
 
-- `query(sql, params?)` — existing. Contract: execute a single statement, return rows. Used for introspection, marker reads, any other control-plane reads.
+- `query(sql, params?)` — existing. Contract: execute a single statement, return rows. Used for introspection, contract signature reads, any other control-plane reads.
 - `applyScript(sql)` — new. Contract: execute the entire SQL blob atomically; either every statement succeeds and the changes commit, or nothing changes. No rows returned. The caller is responsible for encoding any assertions inside the script (e.g., `RAISE(ABORT)` on an post-check violation).
 - `close()` — existing.
 
@@ -65,7 +65,7 @@ How each target's control driver implements `applyScript`:
 - **Native SQLite**: wraps `db.exec(script)` in `BEGIN IMMEDIATE … COMMIT`, rolls back on error.
 - **Postgres**: `BEGIN` then a single multi-statement `query(script)` then `COMMIT`, rolled back on error.
 
-The D1-specific migration runner reads linearly: pre-phase calls `driver.query(...)` for each introspection and marker read; it composes a single SQL script containing PRAGMA toggles, DDL, and the post-checks hands that script to `driver.applyScript(...)`; then post-apply calls `driver.query(...)` again for re-introspection, verification, and — if verification passes — the marker CAS, marker upsert, and ledger insert. No conditional routing inside the runner, and no way for the runner to accidentally ship a migration through the wrong endpoint.
+The D1-specific migration runner reads linearly: pre-phase calls `driver.query(...)` for each introspection and signature read; it composes a single SQL script containing PRAGMA toggles, DDL, and the post-checks hands that script to `driver.applyScript(...)`; then post-apply calls `driver.query(...)` again for re-introspection, verification, and — if verification passes — the signature CAS, signature upsert, and ledger insert. No conditional routing inside the runner, and no way for the runner to accidentally ship a migration through the wrong endpoint.
 
 Considered and rejected: having the driver inspect the SQL string and auto-route (e.g., "multi-statement → import") from inside `query`. Fragile (what counts as multi-statement with PRAGMAs, comments, etc.) and implicit. `query` and `applyScript` differ in *intent* — read-with-results vs atomic side effect with no expected rows — and the interface surfaces the intent explicitly.
 
@@ -75,20 +75,20 @@ PR #341's existing runner continues to use `query` throughout (it opens `BEGIN E
 
 PR #341's runner wraps the entire migration in `BEGIN EXCLUSIVE … COMMIT` with interactive reads inside. D1's import API is not interactive — you submit a SQL file and poll for outcome. The lifecycle restructures into four phases:
 
-1. **Pre-phase reads** (via `driver.query`): introspect current schema, read the marker, compute which operations to skip based on their postchecks, verify origin-hash compatibility. Non-atomic reads. If any check aborts the migration, no state has changed.
+0. **Prisma's own tables**: apply the `_prisma` contract space first, in an import of its own, as every command that changes a database does, so the reads below find the signatures in `prisma_signatures` and not in a release candidate's `_prisma_marker`.
+1. **Pre-phase reads** (via `driver.query`): introspect current schema, read the contract signature, compute which operations to skip based on their postchecks, verify origin-hash compatibility. Non-atomic reads. If any check aborts the migration, nothing after phase 0 has changed; phase 0 commits on its own, so a release candidate's tables stay upgraded.
 2. **Apply script** (via `driver.applyScript`): construct a single SQL script containing, in order —
    - `PRAGMA foreign_keys = OFF;`
-   - Control-table creation (idempotent): `CREATE TABLE IF NOT EXISTS _prisma_marker` / `_prisma_ledger`
    - Each non-skipped operation's DDL, including recreate-table operations for tables with incoming CASCADE FKs
    - `PRAGMA foreign_keys = ON;` followed by an inline assertion over `pragma_foreign_key_check` that raises on violations
 
-   Hand the script to `driver.applyScript`. On D1 that routes through the import API; on native SQLite and Postgres it wraps in `BEGIN`/`COMMIT`. Atomicity: any failed statement triggers a full rollback to the pre-apply state. Note: the script contains DDL only — no marker or ledger writes.
+   Hand the script to `driver.applyScript`. On D1 that routes through the import API; on native SQLite and Postgres it wraps in `BEGIN`/`COMMIT`. Atomicity: any failed statement triggers a full rollback to the pre-apply state. Note: the script contains DDL only — no signature or ledger writes.
 
-3. **Verify** (via `driver.query`): re-introspect the live schema and compare against the destination contract using `verifySqlSchema`. If the live schema does not satisfy the contract, the migration is reported as failed and the next phase does not run. The DDL is already live — it cannot be rolled back — but the marker remains unchanged, so downstream callers (the runtime, subsequent migrations) see the database as still being at the origin contract and refuse to treat it as signed.
+3. **Verify** (via `driver.query`): re-introspect the live schema and compare against the destination contract using `verifySqlSchema`. If the live schema does not satisfy the contract, the migration is reported as failed and the next phase does not run. The DDL is already live — it cannot be rolled back — but the signature remains unchanged, so downstream callers (the runtime, subsequent migrations) see the database as still being at the origin contract and refuse to treat it as signed.
 
-4. **Sign** (via `driver.query`): if verification passed, issue the marker update and ledger insert as individual statements. The marker update is a conditional `UPDATE _prisma_marker SET … WHERE storage_hash = :expected_origin` — the marker-version CAS guard — followed by an upsert `INSERT … ON CONFLICT DO UPDATE` for the first-migration case. If the CAS reports zero rows changed (another migrator advanced the marker between our pre-phase read and now), the signing phase reports failure without updating. The DDL we applied is still live; again, downstream consumers see the pre-migration marker and the situation is equivalent to "DDL applied but not signed."
+4. **Sign** (via `driver.query`): if verification passed, issue the signature update and ledger insert as individual statements. For a space with a signature, the signature update is a conditional `UPDATE prisma_signatures SET … WHERE space = :space AND core_hash = :expected_origin` — the signature-version CAS guard. For a space with none, it is an `INSERT INTO prisma_signatures … ON CONFLICT (space) DO NOTHING`, guarded the same way: a row another migrator wrote first makes it insert nothing. If either reports zero rows changed (another migrator advanced the signature between our pre-phase read and now), the signing phase reports failure without updating. The DDL we applied is still live, and the signature is whatever the other migrator wrote, not ours; the situation is equivalent to "DDL applied but not signed" by this migrator.
 
-The signing phase trades atomicity with the DDL for the ability to gate the marker on verification — a property the import API cannot provide inside the atomic apply.
+The signing phase trades atomicity with the DDL for the ability to gate the signature on verification — a property the import API cannot provide inside the atomic apply.
 
 ### Foreign-key handling via the import API
 
@@ -100,11 +100,11 @@ This works only because the import API executes statements in a framing where `P
 
 Consequence: the planner's full range of operations, including recreate-table of tables with incoming FK constraints of any kind (including CASCADE), is supported from day one.
 
-### Concurrency: marker-version CAS instead of `BEGIN EXCLUSIVE`
+### Concurrency: contract signature-version CAS instead of `BEGIN EXCLUSIVE`
 
 The native SQLite runner uses `BEGIN EXCLUSIVE` to prevent two concurrent migrators from racing. D1 offers no equivalent lock primitive — REST is stateless, binding batches are short-lived, and the import API has no session affinity.
 
-The D1 runner replaces exclusive locking with optimistic concurrency on the marker row. The pre-phase reads the marker's current storage-hash. The signing phase, which runs after the applied DDL has been verified, issues a conditional `UPDATE _prisma_marker SET … WHERE storage_hash = :expected_origin`. If the hash has moved since we read it, zero rows are affected and the runner reports CAS failure without touching the marker. Two concurrent migrators cannot both sign; the loser sees a CAS failure and can re-plan against the new state.
+The D1 runner replaces exclusive locking with optimistic concurrency on the signature row. The pre-phase reads the signature's current `core_hash`. The signing phase, which runs after the applied DDL has been verified, issues a conditional `UPDATE prisma_signatures SET … WHERE space = :space AND core_hash = :expected_origin`, as the native runner's `updateSignature` does. If the hash has moved since we read it, zero rows are affected and the runner reports CAS failure without touching the signature. Two concurrent migrators cannot both sign; the loser sees a CAS failure and can re-plan against the new state.
 
 This is weaker than exclusive locking in two respects. First, two migrators might both enter the pre-phase, both do full introspection, and one of them does throwaway work before the CAS fails. Second, two migrators might both *apply* the same DDL (the import is atomic per-migrator but nothing prevents the two imports from both running) before one of them loses the CAS. In practice both are fine — migrations are human-triggered from a CLI, and idempotent DDL (our planner already emits `CREATE TABLE IF NOT EXISTS`, `INDEX IF NOT EXISTS`) absorbs the concurrent-apply case. "Two operators independently try to apply the same plan" is a rare operational event, not a hot contention path.
 
@@ -114,9 +114,9 @@ PR #341's runner verifies the post-DDL schema against the contract inside the tr
 
 On D1, verification cannot happen *atomically* with the DDL — the import API is fire-and-poll, so re-introspecting the live schema can only happen after the import has committed. That rules out the "verify and rollback together" model. It does not rule out verification itself.
 
-The D1 runner runs verification as an explicit phase between apply and sign. If verification fails, the marker is not updated. The live DDL is already applied and cannot be rolled back; the database is in a state where its schema does not match any signed contract. Downstream callers see the marker unchanged from its pre-migration value — the same signal they would see if the migration had never run — and refuse to treat the database as being at the target contract. The operator is told verification failed and must reconcile manually (edit the migration SQL or the contract, then re-run; on re-run the planner re-diffs live schema against contract and either produces an empty plan if the previous DDL happened to work, or produces a corrective plan).
+The D1 runner runs verification as an explicit phase between apply and sign. If verification fails, the contract signature is not updated. The live DDL is already applied and cannot be rolled back; the database is in a state where its schema does not match any signed contract. Downstream callers see the signature unchanged from its pre-migration value — the same signal they would see if the migration had never run — and refuse to treat the database as being at the target contract. The operator is told verification failed and must reconcile manually (edit the migration SQL or the contract, then re-run; on re-run the planner re-diffs live schema against contract and either produces an empty plan if the previous DDL happened to work, or produces a corrective plan).
 
-This design is strictly binary at the marker: either the contract is signed (applied + verified) or it isn't. There is no "applied but not verified" status column, so no tri-state for downstream callers to handle. The cost is that a failed-verification migration leaves the live DDL applied without being signed — unrecoverable automatically, recoverable manually. That cost is accepted in exchange for keeping the verification property.
+This design is strictly binary at the signature: either the contract is signed (applied + verified) or it isn't. There is no "applied but not verified" status column, so no tri-state for downstream callers to handle. The cost is that a failed-verification migration leaves the live DDL applied without being signed — unrecoverable automatically, recoverable manually. That cost is accepted in exchange for keeping the verification property.
 
 User-authored migrations receive the same treatment: whatever SQL the user wrote, we apply it via the import API, then check that the resulting schema matches the declared target contract. If it doesn't, we do not sign it.
 
@@ -200,13 +200,13 @@ Rejected after reading the runner code. The interactive reads in `applyPlan` —
 
 Rejected. The argument for dropping it is that the import API's non-interactive nature prevents atomic apply+verify, so a post-apply verification with no consequence isn't worth the introspection cost.
 
-The flaw: for user-authored migrations, verification is the only check that the authored SQL actually produces the declared target schema. Dropping it means the system would sign an arbitrary contract hash onto whatever state the SQL left the database in. That's a real correctness regression, not a small one. The plan keeps verification and separates it from the atomic apply, gating the marker update on verification passing.
+The flaw: for user-authored migrations, verification is the only check that the authored SQL actually produces the declared target schema. Dropping it means the system would sign an arbitrary contract hash onto whatever state the SQL left the database in. That's a real correctness regression, not a small one. The plan keeps verification and separates it from the atomic apply, gating the contract signature update on verification passing.
 
-### Post-apply schema verification written into a tri-state marker
+### Post-apply schema verification written into a tri-state contract signature
 
-Rejected. A variant of keeping verification would encode the verification outcome as a status column on the marker: `applied-and-verified`, `applied-but-failed-verification`, `no-marker`. The live database's state is reported faithfully, and downstream callers can branch on the status.
+Rejected. A variant of keeping verification would encode the verification outcome as a status column on the signature: `applied-and-verified`, `applied-but-failed-verification`, `no-signature`. The live database's state is reported faithfully, and downstream callers can branch on the status.
 
-Problems: every downstream consumer — the runtime, subsequent migration planners, any tooling that reads the marker — must now understand three states. The `applied-but-failed-verification` branch has no clear correct behavior: refuse to start the application? Log a warning and proceed? Attempt auto-reconciliation? Each choice is wrong for some scenarios. The current plan avoids this by keeping the marker binary (signed or not): if verification fails, the marker simply isn't updated, and downstream callers see the same thing they would see if the migration had never run. The operator reconciles manually, which is the right boundary for a case that requires human judgement anyway.
+Problems: every downstream consumer — the runtime, subsequent migration planners, any tooling that reads the signature — must now understand three states. The `applied-but-failed-verification` branch has no clear correct behavior: refuse to start the application? Log a warning and proceed? Attempt auto-reconciliation? Each choice is wrong for some scenarios. The current plan avoids this by keeping the signature binary (signed or not): if verification fails, the signature simply isn't updated, and downstream callers see the same thing they would see if the migration had never run. The operator reconciles manually, which is the right boundary for a case that requires human judgement anyway.
 
 ### Pre-apply schema simulation
 
@@ -224,13 +224,13 @@ Deferred, not rejected. If the ORM planner resolves nested-write PKs client-side
 
 Rejected. `wrangler d1 migrations apply` takes this path. Empirical testing against miniflare and against remote D1 confirmed that `PRAGMA foreign_keys = OFF` inside `/query`'s implicit transaction is a no-op: recreate-table migrations with CASCADE children silently lose data. The import API avoids this by using a different server-side execution framing. Whichever endpoint Cloudflare unifies eventually, we use the one that works today.
 
-### Follow wrangler's model exactly (no marker, no hash, no verification)
+### Follow wrangler's model exactly (no contract signature, no hash, no verification)
 
-Rejected. Wrangler's migrations are hand-authored SQL with no schema-of-record to verify against — the user is the source of truth. Prisma 8 has a contract as the declared schema-of-record; discarding the marker and origin/destination hashes would surrender a meaningful correctness property independent of verification. Wrangler's use of the import API *is* adopted; its lack of marker and hash integrity is not.
+Rejected. Wrangler's migrations are hand-authored SQL with no schema-of-record to verify against — the user is the source of truth. Prisma 8 has a contract as the declared schema-of-record; discarding the signature and origin/destination hashes would surrender a meaningful correctness property independent of verification. Wrangler's use of the import API *is* adopted; its lack of signature and hash integrity is not.
 
 ### Advisory lock via a lease-row pattern
 
-Rejected for this release, might revisit. The idea: before submitting the import, INSERT a row into a `_prisma_migration_lease` table with a TTL; on import failure, the lease expires and another migrator can proceed. This adds a layer of concurrency protection on top of marker CAS. For CLI-triggered human-paced migrations, marker CAS alone is sufficient, and the lease-row pattern adds operational complexity (stale leases, clock skew, cleanup) that isn't justified by the risk profile.
+Rejected for this release, might revisit. The idea: before submitting the import, INSERT a row into a `_prisma_migration_lease` table with a TTL; on import failure, the lease expires and another migrator can proceed. This adds a layer of concurrency protection on top of contract signature CAS. For CLI-triggered human-paced migrations, signature CAS alone is sufficient, and the lease-row pattern adds operational complexity (stale leases, clock skew, cleanup) that isn't justified by the risk profile.
 
 ## Open Questions
 

@@ -65,17 +65,13 @@ const authUserModel = {
 const twoNamespaceContract = blindCast<Contract<SqlStorage>, 'hand-built multi-namespace fixture'>({
   target: 'postgres',
   targetFamily: 'sql',
-  capabilities: {
-    returning: { enabled: true },
-    sql: {
-      jsonAgg: true,
-      outerReferencesInDerivedTables: true,
-      jsonAggWithoutTruncation: true,
-      returning: true,
-      lateral: true,
-    },
-    postgres: { jsonAgg: true, returning: true, lateral: true },
-  },
+  requiredCapabilities: [
+    'db.jsonAgg',
+    'db.jsonAggWithoutTruncation',
+    'db.lateral',
+    'db.outerReferencesInDerivedTables',
+    'db.returning',
+  ],
   domain: {
     namespaces: {
       public: { models: { Profile: profileModel, User: publicUserModel } },

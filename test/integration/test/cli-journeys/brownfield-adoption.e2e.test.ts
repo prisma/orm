@@ -2,7 +2,7 @@
  * Brownfield Adoption (Journeys F + G)
  *
  * F — Adopt Prisma on an existing database: infer a PSL contract from the live
- *     schema, emit from that inferred PSL, verify --schema-only, sign the marker,
+ *     schema, emit from that inferred PSL, verify --schema-only, sign the database,
  *     then evolve via db update.
  *
  * G — Brownfield with schema mismatch: emit a PSL contract that doesn't match the

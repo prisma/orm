@@ -1,5 +1,5 @@
 /**
- * Replaying a migration on a database with no marker that is already ahead of it: the migration adds `nickname TEXT`, and the database already has `nickname` of another type. The postcheck asks for `TEXT`, so the runner runs the operation, whose precheck finds the column already there. The failure names the operation and the check, and gives no explanation of its own, so the CLI can explain it and point to `db sign`.
+ * Replaying a migration on a database with no signature that is already ahead of it: the migration adds `nickname TEXT`, and the database already has `nickname` of another type. The postcheck asks for `TEXT`, so the runner runs the operation, whose precheck finds the column already there. The failure names the operation and the check, and gives no explanation of its own, so the CLI can explain it and point to `db sign`.
  */
 import { INIT_ADDITIVE_POLICY } from '@internal/family-sql/control';
 import { APP_SPACE_ID } from '@internal/framework-components/control';
@@ -30,7 +30,7 @@ describe('SqliteMigrationRunner - replay on a database already ahead', {
   });
 
   it('fails at the precheck, naming the operation and the check', async () => {
-    testDb = createTestDatabase();
+    testDb = await createTestDatabase();
     const { driver } = testDb;
     await driver.query('CREATE TABLE "user" (id INTEGER PRIMARY KEY, nickname INTEGER)');
     const plan = createMigrationPlan<SqlitePlanTargetDetails>({

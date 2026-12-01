@@ -5,6 +5,7 @@ import type {
   OperationKind,
 } from '@internal/framework-components/runtime';
 import { AsyncIterableResult, createMetaBuilder } from '@internal/framework-components/runtime';
+import type { HasCapabilities } from '@internal/sql-contract/capability-providers';
 import type { ExtractCodecTypes, SqlStorage } from '@internal/sql-contract/types';
 import {
   BinaryExpr,
@@ -217,12 +218,13 @@ type OrderBySelector<
   tools: ModelCallbackTools<TContract, ModelName, NsId>,
 ) => OrderByItem;
 
-type LockMethodArgs<
-  Capabilities,
-  Strength extends LockStrength,
-> = Capabilities extends LockStrengthCapabilities[Strength] & LockOptionCapabilities['of']
-  ? [options?: LockWaitOptions<Capabilities>]
-  : never;
+type LockMethodArgs<Capabilities, Strength extends LockStrength> =
+  HasCapabilities<
+    Capabilities,
+    LockStrengthCapabilities[Strength] | LockOptionCapabilities['of']
+  > extends true
+    ? [options?: LockWaitOptions<Capabilities>]
+    : never;
 
 function isToWhereExprInput(value: unknown): value is ToWhereExpr {
   return (
@@ -383,26 +385,18 @@ export class CollectionBase<
   }
 
   /**
-   * Install one include-scalar reducer per operation the composed registry
-   * contributes — the runtime mirror of the contract's emitted aggregate map,
-   * which is what types the reducers as {@link AggregateIncludeReducers} on
-   * the public {@link Collection} surface. The reducers live on the instance
-   * because their names are the registry's, not the class declaration's.
+   * Install one include-scalar reducer per operation the composed registry contributes — the runtime mirror of the contract's emitted aggregate map, which types the reducers as {@link AggregateIncludeReducers} on the public {@link Collection} surface. The reducers live on the instance because their names are the registry's, not the class declaration's.
    *
-   * A name the collection already carries is skipped, and which member holds
-   * it decides what the skip means. A `CollectionBase` member is rejected at
-   * ORM composition with `ORM.AGGREGATE_OPERATION_RESERVED`, since
-   * {@link reservedCollectionMemberNames} scans this class. A member declared
-   * by a custom collection class registered through `orm({ collections })`
-   * falls outside that set, so it keeps the name and the operation gets no
-   * reducer. The type level is what guards that case: {@link Collection}
-   * intersects the class with {@link AggregateIncludeReducers}, so for any
-   * contract whose emitted map carries the operation, a subclass member that
-   * does not match the reducer's signature is a type error.
+   * A name in {@link reservedCollectionMemberNames} gets no reducer; ORM composition refuses it with `ORM.AGGREGATE_OPERATION_RESERVED`. So does a name in {@link objectMemberNames}, which ORM composition refuses too. A member a custom collection class declares, at any depth, keeps its name, and the operation gets no reducer there. A method of this class that is not reserved, which a later 8.x release may add, is shadowed by the reducer, so an extension that already used the name keeps working; such a member must be a method, because an instance field is already the instance's own property here and keeps its name.
    */
   #installAggregateReducers(): void {
     for (const operation of aggregateOperationNames(this.ctx.context.aggregateDescriptors)) {
-      if (operation in this) {
+      if (
+        reservedCollectionMemberNames.has(operation) ||
+        objectMemberNames.has(operation) ||
+        Object.hasOwn(this, operation) ||
+        this.#declaredByCustomClass(operation)
+      ) {
         continue;
       }
       Object.defineProperty(this, operation, {
@@ -412,6 +406,17 @@ export class CollectionBase<
         configurable: true,
       });
     }
+  }
+
+  #declaredByCustomClass(name: string): boolean {
+    for (
+      let prototype: unknown = Object.getPrototypeOf(this);
+      typeof prototype === 'object' && prototype !== null && prototype !== CollectionBase.prototype;
+      prototype = Object.getPrototypeOf(prototype)
+    ) {
+      if (Object.hasOwn(prototype, name)) return true;
+    }
+    return false;
   }
 
   /**
@@ -1386,7 +1391,7 @@ export class CollectionBase<
    * prior `orderBy(...)`; replaces any previous `distinct(...)` /
    * `distinctOn(...)` selection.
    *
-   * Requires the `postgres.distinctOn` capability.
+   * Requires the `db.distinctOn` capability.
    *
    * ```typescript
    * // Latest post per user:
@@ -1404,7 +1409,9 @@ export class CollectionBase<
     Self extends HasOrderBy & WithoutUniqueFilter<Self>,
   >(
     this: Self,
-    ...fields: TContract['capabilities'] extends { postgres: { distinctOn: true } } ? Fields : never
+    ...fields: HasCapabilities<TContract['requiredCapabilities'], 'db.distinctOn'> extends true
+      ? Fields
+      : never
   ): Self;
   distinctOn<
     Fields extends readonly [
@@ -1414,7 +1421,9 @@ export class CollectionBase<
     Self extends HasOrderBy,
   >(
     this: Self & HasNoUniqueFilter,
-    ...fields: TContract['capabilities'] extends { postgres: { distinctOn: true } } ? Fields : never
+    ...fields: HasCapabilities<TContract['requiredCapabilities'], 'db.distinctOn'> extends true
+      ? Fields
+      : never
   ): Self;
   distinctOn<
     Fields extends readonly [
@@ -1422,7 +1431,9 @@ export class CollectionBase<
       ...(keyof DefaultModelRow<TContract, ModelName, State['nsId']> & string)[],
     ],
   >(
-    ...fields: TContract['capabilities'] extends { postgres: { distinctOn: true } } ? Fields : never
+    ...fields: HasCapabilities<TContract['requiredCapabilities'], 'db.distinctOn'> extends true
+      ? Fields
+      : never
   ): this {
     assertDistinctOnCapability(this.contract, 'distinctOn');
     assertDistinctOnCompatibleOrder(this.state.orderBy, fields.length);
@@ -1442,7 +1453,7 @@ export class CollectionBase<
   /**
    * Lock the selected rows of this model with `FOR UPDATE` until the transaction ends.
    *
-   * Requires the `sql.forUpdate` and `sql.lockOf` capabilities, because the lock always names the model's table with `OF`.
+   * Requires the `db.forUpdate` and `db.lockOf` capabilities, because the lock always names the model's table with `OF`.
    *
    * ```typescript
    * const job = await tx.orm.Job.where({ state: 'queued' }).limit(1).forUpdate({ skipLocked: true }).first();
@@ -1450,48 +1461,50 @@ export class CollectionBase<
    */
   forUpdate<Self>(
     this: Self,
-    ...options: LockMethodArgs<TContract['capabilities'], 'forUpdate'>
+    ...options: LockMethodArgs<TContract['requiredCapabilities'], 'forUpdate'>
   ): Self;
-  forUpdate(...options: LockMethodArgs<TContract['capabilities'], 'forUpdate'>): this {
+  forUpdate(...options: LockMethodArgs<TContract['requiredCapabilities'], 'forUpdate'>): this {
     return this.#lock('forUpdate', options[0]);
   }
 
   /**
    * Lock the selected rows of this model with `FOR NO KEY UPDATE` until the transaction ends. Unlike `forUpdate`, it does not block foreign-key checks from rows that reference them.
    *
-   * Requires the `postgres.forNoKeyUpdate` and `sql.lockOf` capabilities, because the lock always names the model's table with `OF`.
+   * Requires the `db.forNoKeyUpdate` and `db.lockOf` capabilities, because the lock always names the model's table with `OF`.
    */
   forNoKeyUpdate<Self>(
     this: Self,
-    ...options: LockMethodArgs<TContract['capabilities'], 'forNoKeyUpdate'>
+    ...options: LockMethodArgs<TContract['requiredCapabilities'], 'forNoKeyUpdate'>
   ): Self;
-  forNoKeyUpdate(...options: LockMethodArgs<TContract['capabilities'], 'forNoKeyUpdate'>): this {
+  forNoKeyUpdate(
+    ...options: LockMethodArgs<TContract['requiredCapabilities'], 'forNoKeyUpdate'>
+  ): this {
     return this.#lock('forNoKeyUpdate', options[0]);
   }
 
   /**
    * Lock the selected rows of this model with `FOR SHARE` until the transaction ends; other transactions may share-lock them but not write them.
    *
-   * Requires the `sql.forShare` and `sql.lockOf` capabilities, because the lock always names the model's table with `OF`.
+   * Requires the `db.forShare` and `db.lockOf` capabilities, because the lock always names the model's table with `OF`.
    */
   forShare<Self>(
     this: Self,
-    ...options: LockMethodArgs<TContract['capabilities'], 'forShare'>
+    ...options: LockMethodArgs<TContract['requiredCapabilities'], 'forShare'>
   ): Self;
-  forShare(...options: LockMethodArgs<TContract['capabilities'], 'forShare'>): this {
+  forShare(...options: LockMethodArgs<TContract['requiredCapabilities'], 'forShare'>): this {
     return this.#lock('forShare', options[0]);
   }
 
   /**
    * Lock the selected rows of this model with `FOR KEY SHARE` until the transaction ends; only deletes and key changes are blocked.
    *
-   * Requires the `postgres.forKeyShare` and `sql.lockOf` capabilities, because the lock always names the model's table with `OF`.
+   * Requires the `db.forKeyShare` and `db.lockOf` capabilities, because the lock always names the model's table with `OF`.
    */
   forKeyShare<Self>(
     this: Self,
-    ...options: LockMethodArgs<TContract['capabilities'], 'forKeyShare'>
+    ...options: LockMethodArgs<TContract['requiredCapabilities'], 'forKeyShare'>
   ): Self;
-  forKeyShare(...options: LockMethodArgs<TContract['capabilities'], 'forKeyShare'>): this {
+  forKeyShare(...options: LockMethodArgs<TContract['requiredCapabilities'], 'forKeyShare'>): this {
     return this.#lock('forKeyShare', options[0]);
   }
 
@@ -2737,7 +2750,43 @@ export class CollectionBase<
   }
 }
 
-const collectionInstanceMemberNames = [
+const reservedCollectionMembers = [
+  'aggregate',
+  'all',
+  'combine',
+  'constructor',
+  'create',
+  'createAll',
+  'createAndCount',
+  'cursor',
+  'delete',
+  'deleteAll',
+  'deleteAndCount',
+  'distinct',
+  'distinctOn',
+  'first',
+  'firstOrThrow',
+  'forKeyShare',
+  'forNoKeyUpdate',
+  'forShare',
+  'forUpdate',
+  'fragment',
+  'groupBy',
+  'include',
+  'limit',
+  'offset',
+  'orderBy',
+  'prepared',
+  'select',
+  'update',
+  'updateAll',
+  'updateAndCount',
+  'upsert',
+  'using',
+  'variant',
+  'where',
+  'whereUnique',
+  'with',
   'ctx',
   'contract',
   'modelName',
@@ -2746,20 +2795,24 @@ const collectionInstanceMemberNames = [
   'state',
   'registry',
   'includeRefinementMode',
+  '_row',
 ] as const;
 
+export type ReservedCollectionMemberName = (typeof reservedCollectionMembers)[number];
+
 /**
- * Every member name the collection surface owns: the prototype's methods plus
- * the declared instance fields. A contributed aggregate operation may not
- * take one of these names — reducers install into the same flat namespace —
- * so ORM composition rejects any operation this set contains.
+ * The members every collection has in Prisma 8.0. A contributed aggregate operation may not take one of these names. The list never grows: a name on it refuses every extension that uses it.
  */
-export function reservedCollectionMemberNames(): ReadonlySet<string> {
-  return new Set([
-    ...Object.getOwnPropertyNames(CollectionBase.prototype),
-    ...collectionInstanceMemberNames,
-  ]);
-}
+export const reservedCollectionMemberNames: ReadonlySet<string> = new Set(
+  reservedCollectionMembers,
+);
+
+/**
+ * The members every object inherits from `Object.prototype`, such as `valueOf` and `toString`. A contributed aggregate operation may not take one of these names either: a reducer of that name would replace the member for any code that reads it from the collection.
+ */
+export const objectMemberNames: ReadonlySet<string> = new Set(
+  Object.getOwnPropertyNames(Object.prototype),
+);
 
 /**
  * The public collection surface: the chainable builder and terminal methods

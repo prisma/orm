@@ -1,6 +1,9 @@
+import type { FutureCase } from '@internal/utils/types';
 import { describe, expect, it } from 'vitest';
 import { NOT_RECORDED_REASON } from './plan-origins';
 import { dbUpdateError, migrateError } from './runner-failure-errors';
+
+const LATER = 'later' as unknown as FutureCase;
 
 const runnerFailed = {
   summary: 'Operation alterType.user.age failed during execution: alter type of "age"',
@@ -45,6 +48,48 @@ describe('the advice for a type change whose cast failed', () => {
       `A value of field "My Model.age" cannot be converted to its new type by the database's cast. \`migrations/app/20261012T1041_lossy/migration.ts\` changes field "My Model.age" with the database's cast, which met a value it cannot cast: replace that cast with your own conversion of the values there, run \`node migrations/app/20261012T1041_lossy/migration.ts\`, and re-run \`{bin} db migrate\`. Or: Change the value the failure names so the database's cast accepts it, then re-run \`{bin} db migrate\`. Or: Delete \`migrations/app/20261012T1041_lossy\` (copy any code you wrote in its migration.ts first), plan it again with \`{bin} migration plan --from ${FROM} --name lossy --convert 'My Model.age'\`, adding any other statements you planned it with except any \`--delete 'My Model.age'\`, fill in the migration.ts it writes, run that migration.ts with the \`node\` command \`migration plan\` prints, and run \`{bin} db migrate\`.`,
     );
   });
+
+  it('words a cast failure of a reason a later release adds without naming a cause', () => {
+    const advice = migrateError(
+      {
+        ...runnerFailed,
+        failedTypeChange: { field: 'User.age', by: 'cast', reason: 'timedOut' },
+        failedMigration: { directory: `${PROJECT}/migrations/app/20261012T1041_lossy`, from: FROM },
+      },
+      FROM_PROJECT,
+    ).fix;
+
+    expect(advice).toMatch(
+      /^The database's cast of field "User\.age" to its new type failed\. `migrations\/app\/20261012T1041_lossy\/migration\.ts` changes field "User\.age" with the database's cast, which failed: replace that cast with your own conversion/,
+    );
+  });
+
+  it.each([
+    [
+      'the failed migration',
+      { directory: `${PROJECT}/migrations/app/20261012T1041_lossy`, from: FROM },
+      'The change of field "User.age" to its new type failed. Check how `migrations/app/20261012T1041_lossy/migration.ts` converts the values of field "User.age", run `node migrations/app/20261012T1041_lossy/migration.ts`, and re-run `{bin} db migrate`.',
+    ],
+    [
+      'a migration it does not know',
+      undefined,
+      'The change of field "User.age" to its new type failed. Find the migration that changes field "User.age" with `{bin} migration list`, check how it converts the values of the field, and re-run `{bin} db migrate`.',
+    ],
+  ])(
+    'advises on a type change converted in a way a later release adds, naming no cast, for %s',
+    (_, failedMigration, fix) => {
+      expect(
+        migrateError(
+          {
+            ...runnerFailed,
+            failedTypeChange: { field: 'User.age', by: LATER, reason: 'timedOut' },
+            ...(failedMigration === undefined ? {} : { failedMigration }),
+          },
+          FROM_PROJECT,
+        ).fix,
+      ).toBe(fix);
+    },
+  );
 
   it('says the failed migration casts the field with a cast the database does not have, when it has none', () => {
     const advice = migrateError(

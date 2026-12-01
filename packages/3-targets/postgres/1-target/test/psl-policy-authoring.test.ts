@@ -153,7 +153,7 @@ namespace public {
     targetId: 'postgres' as const,
     id: 'postgres',
     version: '0.0.1',
-    capabilities: {},
+    capabilities: [],
     defaultNamespaceId: 'public',
   };
 
@@ -194,7 +194,7 @@ namespace public {
       generatorFunctions: EMPTY_GENERATOR_FUNCTIONS,
       dataTypes: postgresDataTypeSupport,
       resolvedInputs: [],
-      capabilities: { sql: { scalarList: true } },
+      capabilities: ['db.scalarList'],
     };
   }
 

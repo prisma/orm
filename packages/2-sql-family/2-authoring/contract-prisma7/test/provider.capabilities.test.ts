@@ -27,40 +27,33 @@ function schemaFile(): string {
   return schemaPath;
 }
 
-async function capabilitiesWith(capabilities?: Record<string, Record<string, boolean>>) {
+async function capabilitiesWith(capabilities?: readonly string[]) {
   const schemaPath = schemaFile();
   const result = await prisma7Contract(schemaPath, {
     binding: prisma7PostgresBinding,
-    ...(capabilities === undefined ? {} : { capabilities }),
+    ...(capabilities === undefined ? {} : { requiredCapabilities: capabilities }),
   }).source.load(postgresSourceContext([schemaPath]));
   if (!result.ok) throw new Error(result.failure.summary);
-  return result.value.capabilities;
+  return result.value.requiredCapabilities;
 }
 
 describe('prisma7Contract capabilities', () => {
-  it('builds the contract with the capabilities it is given, keeping only the flags that are on', async () => {
+  it('builds the contract with the capabilities it is given, added to the context’s', async () => {
     const without = await capabilitiesWith();
-    expect(
-      await capabilitiesWith({
-        sql: { interactiveTransactions: true, pipelining: false },
-        http: { batch: true },
-      }),
-    ).toEqual({
-      ...without,
-      sql: { ...without['sql'], interactiveTransactions: true },
-      http: { batch: true },
-    });
+    expect(await capabilitiesWith(['db.mergeReturning', 'conn.interactiveTransactions'])).toEqual(
+      [...new Set([...without, 'db.mergeReturning', 'conn.interactiveTransactions'])].sort(),
+    );
   });
 });
 
 describe('the record of sources given no capabilities', () => {
   it.each([
-    ['no capabilities option', undefined, true],
-    ['an empty matrix', {}, false],
+    ['no requiredCapabilities option', undefined, true],
+    ['an empty list', [], false],
   ])('records a source given %s: %s', (_, capabilities, recorded) => {
     const { source } = prisma7Contract('schema.prisma', {
       binding: prisma7PostgresBinding,
-      ...(capabilities === undefined ? {} : { capabilities }),
+      ...(capabilities === undefined ? {} : { requiredCapabilities: capabilities }),
     });
 
     expect(isSourceGivenNoCapabilities(source)).toBe(recorded);

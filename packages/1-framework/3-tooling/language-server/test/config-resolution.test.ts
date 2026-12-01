@@ -76,7 +76,7 @@ function stubStackWithContext(): ControlStack {
       generatorDescriptors: [],
     },
     generatorFunctions: stubGeneratorFunctions,
-    capabilities: { demo: { scalarList: true } },
+    capabilities: ['db.scalarList'],
   } as unknown as ControlStack;
 }
 

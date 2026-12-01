@@ -15,7 +15,7 @@ Prisma 8 also addresses the largest weakness in Prisma 7: a monolithic, tightly 
 ## Guiding Principles
 
 ### Contract-first
-The contract is the center of gravity. A single canonical `contract.json` defines what exists, what’s allowed, and what’s expected. Both planes ingest the same deterministic data. The control plane verifies `storageHash` and `profileHash` against the database marker before acting; the SQL runtime compares the `storageHash`, and the `profileHash` when the contract has one, once, on its first use of the database, and warns on a difference. Contracts carry no executable logic; they are data that gates execution (ADR 006, ADR 010, ADR 021)
+The contract is the center of gravity. A single canonical `contract.json` defines what exists, what’s allowed, and what’s expected. Both planes ingest the same deterministic data. The control plane verifies `storageHash` and `profileHash` against the database's contract signature before acting; the SQL runtime compares the `storageHash`, and the `profileHash` when the contract has one, once, on its first use of the database, and warns on a difference. Contracts carry no executable logic; they are data that gates execution (ADR 006, ADR 010, ADR 021)
 
 ### Plans are the product
 We don’t execute intent directly; we compile it into immutable Plans. Every query plan lowers to one statement for predictability and guardrails, and every migration is a contract→contract edge with verifiable pre and post conditions. Plans are hashable, auditable, and portable across environments (ADR 002, ADR 003, ADR 001, ADR 011)
@@ -42,7 +42,7 @@ Behavior comes from adapters, extension packs, and runtime plugins, not global f
 All packages are modular and composable with strict tree‑shakability: only imported components end up in the bundle. Exports are curated and side‑effect free with named, per‑module entry points. We ship ESM‑compatible packages and TypeScript source to maximize modern bundler support and DX.
 
 ### Feedback before execution
-Fast, targeted feedback at authoring, planning, and execution time. AST-first lints (SQL domain) and budgets inspect `plan.ast` when present; offline artifact checks in CI and marker checks catch risks early and explain what to fix. The SQL runtime's marker check only warns; `prisma db verify` in the deploy is what stops on a mismatch (ADR 022, ADR 021, ADR 333, ADR 115, ADR 162)
+Fast, targeted feedback at authoring, planning, and execution time. AST-first lints (SQL domain) and budgets inspect `plan.ast` when present; offline artifact checks in CI and contract signature checks catch risks early and explain what to fix. The SQL runtime's contract signature check only warns; `prisma db verify` in the deploy is what stops on a mismatch (ADR 022, ADR 021, ADR 333, ADR 115, ADR 162)
 
 ## Architecture at a Glance
 
@@ -54,10 +54,10 @@ Prisma 8 is organized around two planes that share the contract and a pinned cap
 Both planes operate on the same shared artifacts (produced and consumed via a small Common "shared" plane):
 
 - **Data Contract:** Generated from PSL + TypeScript builders + extension manifests and distributed as JSON alongside TypeScript definitions, including `storageHash` and optional `executionHash` for execution defaults
-- **Capability profile:** The contract lists its capabilities in `capabilities`, and its `profileHash` covers that list alone ([ADR 332](architecture%20docs/adrs/ADR%20332%20-%20A%20hash%20covers%20what%20a%20contract%20means%2C%20by%20rules%20that%20do%20not%20change%20within%20a%20major.md)). The runner verifies the database satisfies the contract and writes the same `profileHash` to the marker (ADR 117, ADR 021)
+- **Capability profile:** The contract lists the capabilities it requires in `requiredCapabilities`, and its `profileHash` covers that list alone ([ADR 332](architecture%20docs/adrs/ADR%20332%20-%20A%20hash%20covers%20what%20a%20contract%20means%2C%20by%20rules%20that%20do%20not%20change%20within%20a%20major.md)). The runner verifies the database satisfies the contract and writes the same `profileHash` to the contract signature (ADR 117, ADR 021)
 - **Plan Factories:** Compile declarative inputs into deterministic plans with hash-stamped metadata (DSL, ORM, Raw SQL, TypedSQL)
 - **Guardrail Plugins:** Applied during plan creation and runtime execution
-- **Marker and ledger:** Database marker storing `storageHash` and `profileHash` plus an append-only ledger of applied edges for verification and audit (ADR 021, ADR 001)
+- **Signature and ledger:** Contract signature storing `storageHash` and `profileHash` plus an append-only ledger of applied edges for verification and audit (ADR 021, ADR 001)
 
 ### Diagram — System map
 
@@ -67,7 +67,7 @@ flowchart LR
     C[contract.json]
     Prof[Pinned capability profile
     profileHash]
-    Mk[(Marker + Ledger)]
+    Mk[(Contract signature + Ledger)]
   end
 
   subgraph "Control Plane"
@@ -107,7 +107,7 @@ flowchart LR
 
 Quick links to detailed subsystem specifications:
 
-- [Data Contract](architecture%20docs/subsystems/1.%20Data%20Contract.md) — Canonical contract (`contract.json`) and types; hashing, capabilities, and marker verification
+- [Data Contract](architecture%20docs/subsystems/1.%20Data%20Contract.md) — Canonical contract (`contract.json`) and types; hashing, capabilities, and contract signature verification
 - [Contract Emitter & Types](architecture%20docs/subsystems/2.%20Contract%20Emitter%20&%20Types.md) — PSL/TS parsing, canonicalization, hashing, and `.d.ts` surface
 - [Query Lanes](architecture%20docs/subsystems/3.%20Query%20Lanes.md) — Authoring surfaces (SQL DSL, raw SQL, ORM, TypedSQL) compiling to unified Plans
 - [Runtime & Middleware Framework](architecture%20docs/subsystems/4.%20Runtime%20&%20Middleware%20Framework.md) — Execution pipeline, hooks, lints, budgets, and middleware
@@ -125,7 +125,7 @@ Quick links to detailed subsystem specifications:
 **Authoring**
 
 - Contract authors update PSL or TypeScript builders
-- Extension packs contribute capability manifests and code hooks
+- Extension packs contribute operations, codecs and code hooks; they declare no capabilities
 
 **Planning**
 
@@ -140,7 +140,7 @@ Quick links to detailed subsystem specifications:
 **Execution**
 
 - Runner executes operations idempotently
-- Drift detection ensures the database marker matches the expected `from` hash
+- Drift detection ensures the database's contract signature matches the expected `from` hash
 
 **Feedback loop**
 
@@ -156,7 +156,7 @@ sequenceDiagram
   participant Planner as Planner
   participant Runner as Runner
   participant DB as Database
-  participant Marker as Marker + Ledger
+  participant Contract signature as Signature + Ledger
 
   Author->>Planner: Edit contract H0→H1
   Planner-->>Author: Edge{fromHash,toHash,ops,pre,post}
@@ -164,7 +164,7 @@ sequenceDiagram
   Runner->>DB: Acquire advisory lock
   Runner->>DB: Run ops with pre/post checks
   DB-->>Runner: Success
-  Runner->>Marker: Update storageHash/profileHash, write ledger
+  Runner->>Signature: Update storageHash/profileHash, write ledger
 ```
 
 ## Domains and Responsibilities
@@ -191,7 +191,7 @@ Notes
 
 **Verification**
 
-- The SQL runtime compares the marker's `storageHash`, and its `profileHash` when the contract has one, with the contract once, on its first use of the database, warning on a difference, and applies lint rules and budgets configured by policy
+- The SQL runtime compares the contract signature's `storageHash`, and its `profileHash` when the contract has one, with the contract once, on its first use of the database, warning on a difference, and applies lint rules and budgets configured by policy
 - Extensible linting highlights potential issues before execution
  - Runtime validates declared codec `typeId` coverage: if the contract declares a per-column `typeId` (via extension decoration), a matching codec must be present in the composed registry or execution fails with a stable error
 
@@ -227,7 +227,7 @@ sequenceDiagram
   App->>Factory: Build plan (DSL/TypedSQL/Raw)
   Factory-->>App: Plan{sql,params,meta{storageHash,lane,annotations,refs}}
   App->>Runtime: execute(plan)
-  Runtime->>Runtime: SQL runtime only, first use only: compare marker storageHash/profileHash, warn on a difference
+  Runtime->>Runtime: SQL runtime only, first use only: compare contract signature storageHash/profileHash, warn on a difference
   Runtime->>Plugins: Lints and budgets (policy)
   alt auto mode selection
     Runtime->>DB: EXPLAIN or probe fetch
@@ -244,8 +244,8 @@ sequenceDiagram
 |------------------|------------------------------------------------------------------|-----------------------------------------------------------------|
 | Authoring        | Contract builders validate schema intent and capability usage.   | DSL annotations and TypedSQL expose capabilities and policies. |
 | Planning         | Planner simulates edges; hash-stamps preconditions and outcomes. | Plan factories attach lint/budget annotations. |
-| Verification     | `migration check` verifies artifacts offline; `db verify` reports live drift. | The SQL runtime compares the marker with the contract and warns on a difference; the MongoDB runtime makes no marker check. Both apply guardrail plugins. |
-| Execution        | Runner enforces idempotency, markers, and extension requirements. | Streaming execution monitored by guardrail plugins and budgets. |
+| Verification     | `migration check` verifies artifacts offline; `db verify` reports live drift. | The SQL runtime compares the contract signature with the contract and warns on a difference; the MongoDB runtime makes no signature check. Both apply guardrail plugins. |
+| Execution        | Runner enforces idempotency, signatures, and extension requirements. | Streaming execution monitored by guardrail plugins and budgets. |
 | Post-feedback    | PPg ledger, drift detectors, and diagnostics inform authors.     | Policy outcomes and drift indicators feed back to authoring tools. |
 ## Modularity and Extensibility
 
@@ -394,6 +394,6 @@ PPg is optional, but using it delivers zero-touch guardrails for teams and agent
 
 ## Operating the System
 
-- **Drift handling:** Marker checks, plan hashes, and contract verification detect drift at startup, before queries, and throughout migration workflows
+- **Drift handling:** Contract signature checks, plan hashes, and contract verification detect drift at startup, before queries, and throughout migration workflows
 - **Environment policies:** Development environments allow automatic reconciliation while staging and production enforce strict guardrails and human approval
 - **Observability:** Plans, guardrail outcomes, and contract changes are logged in machine-readable formats for agents and dashboards

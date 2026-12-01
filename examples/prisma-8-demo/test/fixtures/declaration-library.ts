@@ -1,3 +1,4 @@
+import type { ExecutionContext } from '@prisma/orm-family-sql/relational-core/query-lane-context';
 import { field, type } from '@prisma/orm-postgres/contract-builder';
 import type { Runtime } from '@prisma/orm-postgres/family-runtime';
 import {
@@ -5,12 +6,12 @@ import {
   type CodecListField,
   Collection,
   type Filtered,
+  fragmentMember,
   type ModelAccessor,
   type ModelCallbackTools,
   orderByField,
   orm,
 } from '@prisma/orm-postgres/orm-client';
-import type { ExecutionContext } from '@prisma/orm-postgres/relational-core/query-lane-context';
 import { websearchToTsquery } from '@prisma/orm-postgres/target/full-text';
 import type { Contract } from '../../src/prisma/contract.d';
 
@@ -28,24 +29,25 @@ declare const runtime: Runtime;
 declare const context: ExecutionContext<Contract>;
 
 const client = orm({ runtime, context });
+const { fragment } = fragmentMember<Contract>();
 
 export const titleSummary = client.public.Post.fragment((posts) =>
   posts.select('id', 'title').include('user'),
 );
 
-export const firstPage = client.fragment({ title: field.column(type.String()) }, (rows) =>
+export const firstPage = fragment({ title: field.column(type.String()) }, (rows) =>
   rows.limit(10).offset(0),
 );
 
 export const unexpiredPosts = (now: Temporal.Instant) => client.public.Post.with(unexpired(now));
 
 export const labelled = (labels: readonly string[]) =>
-  client.fragment({ labels: field.column(type.String()).many() }, (rows) =>
+  fragment({ labels: field.column(type.String()).many() }, (rows) =>
     rows.where((row) => row.labels.eq(labels)),
   );
 
 export const unexpired = (now: Temporal.Instant) =>
-  client.fragment({ expiresAt: field.column(type.DateTime({ as: 'temporal' })) }, (rows) =>
+  fragment({ expiresAt: field.column(type.DateTime({ as: 'temporal' })) }, (rows) =>
     rows.where((row) => row.expiresAt.gt(now)).orderBy((row) => row.expiresAt.asc()),
   );
 

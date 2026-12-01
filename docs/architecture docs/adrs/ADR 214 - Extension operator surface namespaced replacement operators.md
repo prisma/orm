@@ -1,5 +1,7 @@
 # ADR 214 — Extension operator surface: namespaced replacement operators and the predicate/helper split
 
+> **Note (2026-12-01).** [ADR 342](ADR%20342%20-%20A%20name%20we%20add%20never%20hides%20or%20breaks%20a%20name%20a%20user%20or%20an%20extension%20chose.md) decides that query operations are to be keyed by their name and the codec they apply to, so two packages may each bind one name on different codecs, while call sites keep bare names. It also decides that a clash between two packages on one codec, and an extension's operation named like a built-in function or field method, are refused at start-up. Neither is built yet: today the registry is keyed by name alone, and built-in names are not refused (an extension's operation can replace a built-in field method or be hidden by a built-in `fns` function).
+
 ## Status
 
 Accepted. The namespaced-replacement-operator pattern landed with the initial `@internal/extension-cipherstash` release alongside the original `cipherstashEq` / `cipherstashIlike` surface, and was extended with the predicate/helper split when the encrypted-codec catalogue grew to cover numbers, dates, booleans, and JSON ([TML-2375](https://linear.app/prisma-company/issue/TML-2375)). This ADR records both decisions in one place; the cipherstash extension is the canonical worked example.

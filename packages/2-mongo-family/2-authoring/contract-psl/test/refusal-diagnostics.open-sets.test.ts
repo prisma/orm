@@ -1,6 +1,9 @@
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
+import type { FutureCase } from '@internal/utils/types';
 import { describe, expect, it } from 'vitest';
 import { type IndexSite, refusalDiagnostic, type SchemaSites } from '../src/refusal-diagnostics';
+
+const LATER = 'later' as unknown as FutureCase;
 
 const site = {
   source: { at: () => ({ filename: 'schema.prisma', range: {} }) },
@@ -51,14 +54,9 @@ describe('refusalDiagnostic for an index rule a later release adds', () => {
   );
 
   it('treats a refusal of a kind it does not know as a bug of the release', () => {
-    expect(() => refusalDiagnostic({ kind: '%future added value', key: undefined }, sites)).toThrow(
-      InternalError,
-    );
+    expect(() => refusalDiagnostic({ kind: LATER, key: undefined }, sites)).toThrow(InvariantError);
     expect(() =>
-      refusalDiagnostic(
-        { kind: 'validator', key: undefined, refusal: { kind: '%future added value' } },
-        sites,
-      ),
-    ).toThrow(InternalError);
+      refusalDiagnostic({ kind: 'validator', key: undefined, refusal: { kind: LATER } }, sites),
+    ).toThrow(InvariantError);
   });
 });

@@ -1,6 +1,6 @@
 import { readFile, rm, writeFile } from 'node:fs/promises';
 import { ContractValidationError } from '@internal/contract/contract-validation-error';
-import type { Contract, ContractMarkerRecord } from '@internal/contract/types';
+import type { Contract, ContractSignatureRecord } from '@internal/contract/types';
 import type {
   ControlDriverInstance,
   ControlFamilyInstance,
@@ -23,6 +23,7 @@ import { createSqlContract } from '@repo/test-utils';
 import { join } from 'pathe';
 import { afterEach, describe, expect, it } from 'vitest';
 import { executeMigrate } from '../../src/control-api/operations/migrate';
+import { configOfAppSignature } from '../helpers/database-config';
 import { createTestProjectDir } from '../utils/test-project-dir';
 
 const APP_CONTRACT: Contract = createSqlContract();
@@ -97,11 +98,15 @@ async function migrationsDirWithUnreadableMiddleSnapshot(): Promise<{
 
 /** A family that refuses a contract holding the key `zzz`, as the strict contract reader does. */
 function strictFamily(
-  markers: ReadonlyMap<string, ContractMarkerRecord> = new Map(),
+  signatures: ReadonlyMap<string, ContractSignatureRecord> = new Map(),
 ): ControlFamilyInstance<'sql', unknown> {
   const used: Pick<
     ControlFamilyInstance<'sql', unknown>,
-    'familyId' | 'deserializeContract' | 'readAllMarkers' | 'accessChangesOf'
+    | 'familyId'
+    | 'deserializeContract'
+    | 'readAllSignatures'
+    | 'accessChangesOf'
+    | 'readDatabaseConfig'
   > = {
     familyId: 'sql',
     deserializeContract: (json) => {
@@ -112,7 +117,8 @@ function strictFamily(
         json,
       );
     },
-    readAllMarkers: async () => markers,
+    readAllSignatures: async () => signatures,
+    readDatabaseConfig: async () => configOfAppSignature(signatures),
     accessChangesOf: () => [],
   };
   return blindCast<
@@ -151,7 +157,7 @@ function recordingMigrations() {
 function migrateOptions(
   migrationsDir: string,
   migrations: TargetMigrationsCapability<'sql', 'postgres', ControlFamilyInstance<'sql', unknown>>,
-  markers?: ReadonlyMap<string, ContractMarkerRecord>,
+  signatures?: ReadonlyMap<string, ContractSignatureRecord>,
 ) {
   return {
     driver: blindCast<ControlDriverInstance<'sql', 'postgres'>, 'the fakes never touch it'>({
@@ -160,7 +166,7 @@ function migrateOptions(
       close: async () => {},
     }),
     invocation: { cwd: '/work/app', configPath: undefined, dbGiven: false },
-    familyInstance: strictFamily(markers),
+    familyInstance: strictFamily(signatures),
     contract: APP_CONTRACT,
     migrations,
     frameworkComponents: [],
@@ -213,7 +219,7 @@ describe('executeMigrate records the snapshots of the migrations it applies as t
   });
 });
 
-function markerAt(storageHash: string): ReadonlyMap<string, ContractMarkerRecord> {
+function signatureAt(storageHash: string): ReadonlyMap<string, ContractSignatureRecord> {
   return new Map([
     [
       'app',
@@ -238,11 +244,11 @@ describe('executeMigrate reports each migration it applies whose snapshot it can
     return migrationsDir;
   }
 
-  async function reported(markers?: ReadonlyMap<string, ContractMarkerRecord>) {
+  async function reported(signatures?: ReadonlyMap<string, ContractSignatureRecord>) {
     const migrationsDir = await migrationsDirWithMiddleSnapshotNotJson();
     const unrecorded: unknown[] = [];
     const result = await executeMigrate({
-      ...migrateOptions(migrationsDir, recordingMigrations().migrations, markers),
+      ...migrateOptions(migrationsDir, recordingMigrations().migrations, signatures),
       onUnrecordedSnapshot: (each) => unrecorded.push(each),
     });
     return { ok: result.ok, unrecorded, migrationsDir };
@@ -265,11 +271,11 @@ describe('executeMigrate reports each migration it applies whose snapshot it can
   });
 
   it('reports nothing for a migration the database already applied', async () => {
-    expect(await reported(markerAt(MIDDLE))).toMatchObject({ ok: true, unrecorded: [] });
+    expect(await reported(signatureAt(MIDDLE))).toMatchObject({ ok: true, unrecorded: [] });
   });
 
   it('reports nothing when the database is up to date', async () => {
-    expect(await reported(markerAt(APP_HEAD))).toMatchObject({ ok: true, unrecorded: [] });
+    expect(await reported(signatureAt(APP_HEAD))).toMatchObject({ ok: true, unrecorded: [] });
   });
 
   it('reports nothing for a snapshot the family refuses, which is still recorded as stored', async () => {

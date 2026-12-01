@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { postgresDatabaseCapabilitiesNotProvided } from '../src/core/database-capabilities-not-provided';
-import { postgresRetiredCapabilities } from '../src/core/retired-capabilities';
 import {
   type CapabilitiesByVersion,
   postgresCapabilitiesByVersion,
@@ -8,18 +7,21 @@ import {
 
 // Every row of the shipped table is the same, since no PostgreSQL feature Prisma supports needs a version above 15. This table has rows that differ.
 const table = {
-  15: { sql: { returning: true } },
-  16: { sql: { returning: true, jsonTable: true } },
-  17: { sql: { returning: true, jsonTable: true, mergeReturning: true } },
-} as const;
+  15: ['db.returning'],
+  16: ['db.jsonTable', 'db.returning'],
+  17: ['db.jsonTable', 'db.mergeReturning', 'db.returning'],
+} as const satisfies CapabilitiesByVersion;
 
-const forVersion17 = {
-  sql: { returning: true, jsonTable: true, mergeReturning: true, interactiveTransactions: true },
-};
+const forVersion17 = [
+  'conn.interactiveTransactions',
+  'db.jsonTable',
+  'db.mergeReturning',
+  'db.returning',
+];
 
 function notProvidedOn(
   serverVersionNumber: number | undefined,
-  capabilities: Record<string, Record<string, boolean>> = forVersion17,
+  capabilities: readonly string[] = forVersion17,
 ) {
   return postgresDatabaseCapabilitiesNotProvided({ capabilities, table, serverVersionNumber });
 }
@@ -41,8 +43,8 @@ describe('what a PostgreSQL database does not provide of what a contract require
           kind: 'missing-capabilities',
           databaseVersion: '15.4',
           capabilities: [
-            { capability: 'sql.jsonTable', firstVersion: 16 },
-            { capability: 'sql.mergeReturning', firstVersion: 17 },
+            { capability: 'db.jsonTable', firstVersion: 16 },
+            { capability: 'db.mergeReturning', firstVersion: 17 },
           ],
         },
       ],
@@ -51,48 +53,66 @@ describe('what a PostgreSQL database does not provide of what a contract require
 
   it('orders the missing capabilities by the first version that provides them', () => {
     expect(
-      notProvidedOn(150004, { sql: { mergeReturning: true, returning: true, jsonTable: true } })
-        ?.findings[0],
+      notProvidedOn(150004, ['db.mergeReturning', 'db.returning', 'db.jsonTable'])?.findings[0],
     ).toMatchObject({
       capabilities: [
-        { capability: 'sql.jsonTable', firstVersion: 16 },
-        { capability: 'sql.mergeReturning', firstVersion: 17 },
+        { capability: 'db.jsonTable', firstVersion: 16 },
+        { capability: 'db.mergeReturning', firstVersion: 17 },
       ],
     });
   });
 
-  it('skips the capabilities no row names, which the client checks against its adapter and driver', () => {
-    expect(
-      notProvidedOn(160004, {
-        sql: { returning: true, interactiveTransactions: true, someNewThing: true },
-        other: { x: true },
-      }),
-    ).toBeUndefined();
+  it('skips the connection’s capabilities, which the client checks', () => {
+    expect(notProvidedOn(160004, ['conn.interactiveTransactions', 'db.returning'])).toBeUndefined();
   });
 
-  it('names only the capabilities a later row provides, beside one no row names', () => {
-    expect(
-      notProvidedOn(160004, { sql: { returning: true, mergeReturning: true, someNewThing: true } }),
-    ).toEqual({
+  it('reports the database capabilities no row provides as unrecognized', () => {
+    expect(notProvidedOn(170002, ['db.returning', 'db.someNewThing', 'db.retuning'])).toEqual({
       database: 'PostgreSQL',
       findings: [
-        {
-          kind: 'missing-capabilities',
-          databaseVersion: '16.4',
-          capabilities: [{ capability: 'sql.mergeReturning', firstVersion: 17 }],
-        },
+        { kind: 'unrecognized-capabilities', capabilities: ['db.someNewThing', 'db.retuning'] },
       ],
     });
   });
 
-  it('skips the capabilities the contract turns off', () => {
-    expect(
-      notProvidedOn(150004, { sql: { returning: true, mergeReturning: false, unknown: false } }),
-    ).toBeUndefined();
+  it('reports the capabilities a later row provides, and then those no row provides', () => {
+    expect(notProvidedOn(160004, ['db.returning', 'db.someNewThing', 'db.mergeReturning'])).toEqual(
+      {
+        database: 'PostgreSQL',
+        findings: [
+          {
+            kind: 'missing-capabilities',
+            databaseVersion: '16.4',
+            capabilities: [{ capability: 'db.mergeReturning', firstVersion: 17 }],
+          },
+          { kind: 'unrecognized-capabilities', capabilities: ['db.someNewThing'] },
+        ],
+      },
+    );
+  });
+
+  it('reports the capabilities no row provides on a server older than the first row', () => {
+    expect(notProvidedOn(140010, ['db.someNewThing'])).toEqual({
+      database: 'PostgreSQL',
+      findings: [
+        { kind: 'older-than-supported', databaseVersion: '14.10', oldestSupported: 15 },
+        { kind: 'unrecognized-capabilities', capabilities: ['db.someNewThing'] },
+      ],
+    });
+  });
+
+  it('reports the capabilities no row provides beside a version that could not be read, since they do not depend on the version', () => {
+    expect(notProvidedOn(undefined, ['db.someNewThing'])).toEqual({
+      database: 'PostgreSQL',
+      findings: [
+        { kind: 'version-not-read', versionQuery: 'SHOW server_version_num' },
+        { kind: 'unrecognized-capabilities', capabilities: ['db.someNewThing'] },
+      ],
+    });
   });
 
   it("is a server older than the table's first version, whatever the contract requires", () => {
-    expect(notProvidedOn(140010, { sql: { interactiveTransactions: true } })).toEqual({
+    expect(notProvidedOn(140010, ['conn.interactiveTransactions'])).toEqual({
       database: 'PostgreSQL',
       findings: [{ kind: 'older-than-supported', databaseVersion: '14.10', oldestSupported: 15 }],
     });
@@ -106,24 +126,22 @@ describe('what a PostgreSQL database does not provide of what a contract require
     });
   });
 
-  it('skips a namespace or flag the table holds only by inheritance, such as constructor', () => {
-    expect(
-      notProvidedOn(160004, {
-        sql: { returning: true, constructor: true },
-        constructor: { name: true },
-      }),
-    ).toBeUndefined();
+  it('counts a key no row lists, such as one named like an inherited property, as provided by no row, and skips a key not of the database', () => {
+    expect(notProvidedOn(160004, ['db.returning', 'db.constructor', 'constructor.name'])).toEqual({
+      database: 'PostgreSQL',
+      findings: [{ kind: 'unrecognized-capabilities', capabilities: ['db.constructor'] }],
+    });
   });
 
   it('names the row before the server for a server whose major version has no row', () => {
     const tableWithAGap = {
-      15: { sql: { returning: true } },
-      17: { sql: { returning: true, mergeReturning: true } },
-    } as const;
+      15: ['db.returning'],
+      17: ['db.mergeReturning', 'db.returning'],
+    } as const satisfies CapabilitiesByVersion;
 
     expect(
       postgresDatabaseCapabilitiesNotProvided({
-        capabilities: { sql: { returning: true, mergeReturning: true } },
+        capabilities: ['db.returning', 'db.mergeReturning'],
         table: tableWithAGap,
         serverVersionNumber: 160004,
       }),
@@ -133,7 +151,7 @@ describe('what a PostgreSQL database does not provide of what a contract require
         {
           kind: 'missing-capabilities',
           databaseVersion: '16.4',
-          capabilities: [{ capability: 'sql.mergeReturning', firstVersion: 17 }],
+          capabilities: [{ capability: 'db.mergeReturning', firstVersion: 17 }],
         },
       ],
     });
@@ -146,17 +164,10 @@ describe('what a PostgreSQL database does not provide of what a contract require
     });
   });
 
-  it('ignores the retired capabilities a release candidate wrote into every contract', () => {
-    const fromReleaseCandidate = {
-      postgres: {
-        ...postgresCapabilitiesByVersion[15].postgres,
-        ...postgresRetiredCapabilities.postgres,
-      },
-      sql: { ...postgresCapabilitiesByVersion[15].sql, ...postgresRetiredCapabilities.sql },
-    };
+  it('does not check the connection’s capabilities, which the client checks', () => {
     expect(
       postgresDatabaseCapabilitiesNotProvided({
-        capabilities: fromReleaseCandidate,
+        capabilities: [...postgresCapabilitiesByVersion[15], 'conn.interactiveTransactions'],
         table: postgresCapabilitiesByVersion,
         serverVersionNumber: 150000,
       }),
@@ -164,62 +175,35 @@ describe('what a PostgreSQL database does not provide of what a contract require
   });
 });
 
-/** The flags the table names that no row turns on. */
-function flagsOnInNoRow(capabilitiesByVersion: CapabilitiesByVersion): readonly string[] {
-  const rows = Object.values(capabilitiesByVersion);
-  const named = new Set(
-    rows.flatMap((row) =>
-      Object.entries(row).flatMap(([namespace, flags]) =>
-        Object.keys(flags).map((flag) => `${namespace}.${flag}`),
-      ),
-    ),
-  );
-  const on = new Set(
-    rows.flatMap((row) =>
-      Object.entries(row).flatMap(([namespace, flags]) =>
-        Object.entries(flags).flatMap(([flag, value]) => (value ? [`${namespace}.${flag}`] : [])),
-      ),
-    ),
-  );
-  return [...named].filter((flag) => !on.has(flag));
-}
-
-/** The pairs of a version and the one before it whose flags that are on the later version does not keep on. */
-function versionsDroppingAFlag(capabilitiesByVersion: CapabilitiesByVersion) {
+/** The pairs of a version and the one before it whose keys the later version does not keep. */
+function versionsDroppingAKey(capabilitiesByVersion: CapabilitiesByVersion) {
   const versions = Object.keys(capabilitiesByVersion).map(Number);
-  const flagsOn = (version: number) =>
-    Object.entries(capabilitiesByVersion[version] ?? {}).flatMap(([namespace, flags]) =>
-      Object.entries(flags).flatMap(([flag, on]) => (on ? [`${namespace}.${flag}`] : [])),
-    );
+  const keysOf = (version: number) => capabilitiesByVersion[version] ?? [];
   return versions.slice(1).flatMap((version, index) => {
     const previous = versions[index] ?? version;
-    const dropped = flagsOn(previous).filter((flag) => !flagsOn(version).includes(flag));
+    const dropped = keysOf(previous).filter((key) => !keysOf(version).includes(key));
     return dropped.length === 0 ? [] : [{ version, previous, dropped }];
   });
 }
 
 describe("PostgreSQL's table of versions", () => {
-  it('gives each version every flag that is on in the version before it, which "first available in PostgreSQL N" depends on: a version that drops a flag needs its own wording', () => {
-    expect(versionsDroppingAFlag(postgresCapabilitiesByVersion)).toEqual([]);
+  it('gives each version every key of the version before it, which "first available in PostgreSQL N" depends on: a version that drops a key needs its own wording', () => {
+    expect(versionsDroppingAKey(postgresCapabilitiesByVersion)).toEqual([]);
   });
 
-  it('turns on every flag it names in some row: the client leaves a flag the table names to signing, and signing checks only a flag some row turns on, so a flag on in no row would be checked by neither', () => {
-    expect(flagsOnInNoRow(postgresCapabilitiesByVersion)).toEqual([]);
-    expect(
-      flagsOnInNoRow({
-        15: { sql: { returning: true, never: false } },
-        16: { sql: { never: false } },
-      }),
-    ).toEqual(['sql.never']);
+  it('names every capability as the database’s', () => {
+    for (const row of Object.values(postgresCapabilitiesByVersion)) {
+      expect(row.every((key) => key.startsWith('db.'))).toBe(true);
+    }
   });
 
-  it('counts a flag written off and then turned on as gained, and one turned off as dropped', () => {
+  it('counts a key a later version leaves out as dropped', () => {
     expect(
-      versionsDroppingAFlag({
-        15: { sql: { returning: true, mergeReturning: false } },
-        16: { sql: { returning: true, mergeReturning: true } },
-        17: { sql: { returning: false, mergeReturning: true } },
+      versionsDroppingAKey({
+        15: ['db.returning'],
+        16: ['db.mergeReturning', 'db.returning'],
+        17: ['db.mergeReturning'],
       }),
-    ).toEqual([{ version: 17, previous: 16, dropped: ['sql.returning'] }]);
+    ).toEqual([{ version: 17, previous: 16, dropped: ['db.returning'] }]);
   });
 });

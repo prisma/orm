@@ -17,22 +17,50 @@ function adviceOf(error: ReturnType<typeof errorStatementOriginUnknown>): readon
 }
 
 describe('errorStatementOriginUnknown', () => {
+  it('names the database in the db update commands that store the snapshot, when the run was given --db', () => {
+    const error = errorStatementOriginUnknown(
+      { hash: HASH, snapshotDirectory: DIR, unreadable: undefined },
+      { cwd: '/work', configPath: 'app/prisma.config.ts', dbGiven: true },
+    );
+    expect({
+      commands: error.nextActions.flatMap((action) =>
+        action.kind === 'run-command' ? [action.command] : [],
+      ),
+      step: error.fix?.split('\n')[2]?.split(' (')[0],
+    }).toEqual({
+      commands: [
+        '{bin} db update --advance-ref db --dry-run --config app/prisma.config.ts --db <url>',
+        '{bin} db update --advance-ref db --config app/prisma.config.ts --db <url>',
+      ],
+      step: '2. Replace any `<url>` with the URL of the database, run `{bin} db update --advance-ref db --dry-run --config app/prisma.config.ts --db <url>`',
+    });
+  });
+
   const variants = {
-    'no marker': errorStatementOriginUnknown({
-      hash: null,
-      snapshotDirectory: DIR,
-      unreadable: undefined,
-    }),
-    'unreadable snapshot': errorStatementOriginUnknown({
-      hash: HASH,
-      snapshotDirectory: DIR,
-      unreadable: 'Failed to parse',
-    }),
-    'missing snapshot': errorStatementOriginUnknown({
-      hash: HASH,
-      snapshotDirectory: DIR,
-      unreadable: undefined,
-    }),
+    'no signature': errorStatementOriginUnknown(
+      {
+        hash: null,
+        snapshotDirectory: DIR,
+        unreadable: undefined,
+      },
+      undefined,
+    ),
+    'unreadable snapshot': errorStatementOriginUnknown(
+      {
+        hash: HASH,
+        snapshotDirectory: DIR,
+        unreadable: 'Failed to parse',
+      },
+      undefined,
+    ),
+    'missing snapshot': errorStatementOriginUnknown(
+      {
+        hash: HASH,
+        snapshotDirectory: DIR,
+        unreadable: undefined,
+      },
+      undefined,
+    ),
   };
 
   it.each(Object.entries(variants))(
@@ -65,7 +93,7 @@ describe('errorStatementOriginUnknown', () => {
       [
         'Store the snapshot of the contract the database is at, then run the rename:',
         '1. Put the contract source back to the version the database is at, and run `{bin} contract emit`.',
-        '2. Run `{bin} db update --advance-ref db --dry-run` (`db` is the ref for your development database; if `--db` names any other database, such as staging or production, give another ref name here and in step 3), with the same `--db` as this command if it has one, and check that it plans no operations. Then run it again without `--dry-run`: the database matches that contract, so this changes nothing in it, and it stores the contract snapshot. If the dry run plans operations, the database has drifted from that contract; settle that before you go on.',
+        '2. Replace any `<url>` with the URL of the database, run `{bin} db update --advance-ref db --dry-run` (`db` is the ref for your development database; if `--db` names any other database, such as staging or production, give another ref name here and in step 3), and check that it plans no operations. Then run it again without `--dry-run`: the database matches that contract, so this changes nothing in it, and it stores the contract snapshot. If the dry run plans operations, the database has drifted from that contract; settle that before you go on.',
         '3. Put the new contract source back, run `{bin} contract emit`, and run this command again with `--advance-ref db`, or with the ref name you gave in step 2.',
         'Adding --advance-ref to this command alone does not help: it would store the new contract, not the one the database is at. `migration plan --from` does not apply to `db update`.',
       ].join('\n'),
@@ -81,7 +109,7 @@ describe('errorStatementOriginUnknown', () => {
     ).toEqual([
       ['Put the contract source back to the version the database is at, and emit it'],
       [
-        'Check that it plans no operations (with the same --db as this command, if any). db is the ref for your development database: for any other database, give another ref name in this and the next steps',
+        'Check that it plans no operations. db is the ref for your development database: for any other database, give another ref name in this and the next steps',
         '{bin} db update --advance-ref db --dry-run',
       ],
       [
@@ -139,7 +167,7 @@ describe('errorStatementNeedsMigrationFile', () => {
     ]);
   });
 
-  it('for a database with no marker, lists how to adopt it before the command that applies the migrations on disk', () => {
+  it('for a database with no signature, lists how to adopt it before the command that applies the migrations on disk', () => {
     const A = 'a'.repeat(64);
     const envelope = errorStatementNeedsMigrationFile(
       [{ verb: 'convert', text: 'User.years' }],
@@ -149,11 +177,12 @@ describe('errorStatementNeedsMigrationFile', () => {
         { graph: buildGraph([entry(EMPTY_CONTRACT_HASH, A, 'm1')]), refs: {}, emittedHash: A },
         null,
         { kind: 'emitted' },
+        '{bin} db sign',
       ),
     ).toEnvelope();
 
     const adopt =
-      'The database has no marker, so `db migrate` applies every migration on disk from the first, which fits only an empty database. A database that is not empty needs adopting first: record the contract it is at with `{bin} db sign <contract>`, naming the migration whose result it matches (`{bin} migration list` shows them), and `db migrate` then applies only the migrations after it';
+      'The database has no contract signature, so `db migrate` applies the migrations on disk from the first one, which fits only an empty database. A database that is not empty needs adopting first: record the contract it is at with `{bin} db sign <contract>`, naming the migration whose result it matches (`{bin} migration list` shows them), and `db migrate` then applies only the migrations after it';
     expect((envelope.nextActions ?? []).map(({ kind, label }) => [kind, label])).toEqual([
       [
         'user-choice',
@@ -179,6 +208,7 @@ describe('errorStatementNeedsMigrationFile', () => {
         { graph: buildGraph([entry(A, B, 'm1')]), refs: {}, emittedHash: 'c'.repeat(64) },
         { storageHash: A, invariants: [] },
         { kind: 'emitted' },
+        '{bin} db sign',
       ),
     ).toEnvelope();
     const reason = `Migrations on disk that the database has not applied come before where a plan for this change would start, and one of them may already make the change, so the plan could not carry it. Apply them first with \`{bin} db migrate --to ${B}\`, which names the migration.ts to change if one of them fails, then run the command again`;
