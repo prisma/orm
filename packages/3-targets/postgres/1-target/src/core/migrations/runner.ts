@@ -702,8 +702,17 @@ class PostgresMigrationRunner implements SqlMigrationRunner<PostgresPlanTargetDe
     const result = await rowsHoldingValueFailure({
       failed: { operation, operationIndex: plan.operationIndex, check: step, mark },
       others: removalsOfMigration(plan.operations, plan.edges, plan.operationIndex),
-      checkFails: async ({ check }) =>
-        !this.stepResultIsTrue((await driver.query(check.sql, check.params ?? [])).rows),
+      checkFails: async ({ check }) => {
+        const checked = await driver
+          .query(check.sql, check.params ?? [])
+          .catch((error: unknown) => {
+            if (SqlQueryError.is(error) && error.sqlState === LOCK_NOT_AVAILABLE) {
+              lockTimeout = error;
+            }
+            throw error;
+          });
+        return !this.stepResultIsTrue(checked.rows);
+      },
       count: async ({ operation: counted, mark: { table, column, storedValue, path } }) => {
         const holding = holdingStoredValue(column, storedValue, path);
         const rows = await driver
@@ -734,13 +743,14 @@ class PostgresMigrationRunner implements SqlMigrationRunner<PostgresPlanTargetDe
    * Counts the rows the failed step's column has no value in, then those of every other column the
    * failed operation's migration makes required.
    */
-  private rowsWithoutValue(
+  private async rowsWithoutValue(
     driver: SqlMigrationRunnerExecuteOptions<PostgresPlanTargetDetails>['driver'],
     operation: SqlMigrationPlanOperation<PostgresPlanTargetDetails>,
     required: RequiredColumn,
     plan: PlanPosition,
   ): ReturnType<typeof rowsWithoutValueFailure> {
-    return rowsWithoutValueFailure({
+    let lockTimeout: SqlQueryError | undefined;
+    const result = await rowsWithoutValueFailure({
       failed: [{ operation, operationIndex: plan.operationIndex, required }],
       others: requiredColumnsOfMigration(plan.operations, plan.edges, plan.operationIndex),
       count: async ({ operation: marked, required: column }) => {
@@ -748,13 +758,22 @@ class PostgresMigrationRunner implements SqlMigrationRunner<PostgresPlanTargetDe
         if (schema === undefined) return 0;
         const where =
           column.reason !== 'newField' ? ` WHERE ${quoteIdentifier(column.column)} IS NULL` : '';
-        const counted = await driver.query<{ rows: number }>(
-          `SELECT COUNT(*)::int AS rows FROM ${qualifyTableName(schema, column.table)}${where}`,
-        );
+        const counted = await driver
+          .query<{ rows: number }>(
+            `SELECT COUNT(*)::int AS rows FROM ${qualifyTableName(schema, column.table)}${where}`,
+          )
+          .catch((error: unknown) => {
+            if (SqlQueryError.is(error) && error.sqlState === LOCK_NOT_AVAILABLE) {
+              lockTimeout = error;
+            }
+            throw error;
+          });
         return counted.rows[0]?.rows ?? 0;
       },
       contract: plan.contract,
     });
+    if (lockTimeout !== undefined) throw lockTimeout;
+    return result;
   }
 
   private async runExecuteSteps(

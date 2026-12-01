@@ -202,4 +202,48 @@ describe('Postgres runner, rows that hold a removed stored value', { concurrent:
     });
     expect(failure.why).toMatch(/retry the migration/i);
   });
+
+  it.each(['55P03', '42P01'])(
+    'classifies secondary removal check errors: %s',
+    {
+      timeout: testTimeout,
+    },
+    async (sqlState) => {
+      const from = rolesContract({ USER: 'user', GUEST: 'guest' });
+      const to = rolesContract({ USER: 'user' });
+      const created = await run(await plan(null, from), from);
+      if (!created.ok) throw new Error(created.failure.message);
+      await driver.query(`insert into "User" (id, role) values ('1', 'guest')`);
+      const removal = await plan(from, to);
+      const underlyingDriver = driver;
+      let firstCountCompleted = false;
+      let secondaryCheckAttempted = false;
+
+      driver = Object.create(underlyingDriver, {
+        query: {
+          value: async (sql: string, params?: readonly unknown[]) => {
+            const isCount = sql.startsWith('SELECT COUNT(*)::int AS rows FROM ');
+            if (firstCountCompleted && !isCount && /^\s*SELECT/i.test(sql)) {
+              secondaryCheckAttempted = true;
+              throw new SqlQueryError('injected secondary check error', { sqlState });
+            }
+            const result = await underlyingDriver.query(sql, params);
+            if (isCount) firstCountCompleted = true;
+            return result;
+          },
+        },
+      });
+
+      const result = await run(removal, to);
+      expect(secondaryCheckAttempted).toBe(true);
+      const failure = result.assertNotOk();
+      expect(failure.code).toBe(
+        sqlState === '55P03' ? 'MIGRATION.LOCK_TIMEOUT' : 'MIGRATION.PRECHECK_FAILED',
+      );
+      if (sqlState === '55P03') {
+        expect(failure.meta).toMatchObject({ sqlState, databaseUnchanged: true });
+        expect(failure.why).toMatch(/retry the migration/i);
+      }
+    },
+  );
 });
