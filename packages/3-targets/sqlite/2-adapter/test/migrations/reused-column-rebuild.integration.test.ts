@@ -115,8 +115,8 @@ describe('SQLite rebuild of a table without a reused column', {
 }, () => {
   let testDb: TestDatabase;
 
-  beforeEach(() => {
-    testDb = createTestDatabase();
+  beforeEach(async () => {
+    testDb = await createTestDatabase();
   });
 
   afterEach(() => {

@@ -64,7 +64,7 @@ describe('SqliteMigrationRunner - connection errors during a step', {
   });
 
   it('keeps EXECUTION_FAILED when the database closes mid-step and the cleanup fails too', async () => {
-    testDb = createTestDatabase();
+    testDb = await createTestDatabase();
     const { driver } = testDb;
     const query = driver.query.bind(driver);
     vi.spyOn(driver, 'query').mockImplementation(async (sql, params) => {
@@ -85,7 +85,7 @@ describe('SqliteMigrationRunner - connection errors during a step', {
   });
 
   it('reports a busy database as transient without a lost connection', async () => {
-    testDb = createTestDatabase();
+    testDb = await createTestDatabase();
     const { driver } = testDb;
     const query = driver.query.bind(driver);
     vi.spyOn(driver, 'query').mockImplementation((sql, params) =>

@@ -23,7 +23,7 @@ Prisma 8 separates `family → target → adapter → driver`. For D1 we add a s
 - **Schema introspection** (`control-adapter.ts` from PR #341). Uses `SELECT FROM sqlite_master` plus read-only PRAGMAs (`table_info`, `foreign_key_list`, `index_list`, `index_info`), all of which D1 honors as regular queries.
 - **Migration planner + DDL builders** (`planner.ts`, `planner-ddl-builders.ts`, `statement-builders.ts` from PR #341). The planner takes a contract and a schema IR and produces operations; it never touches the driver. DDL builders emit pure SQL strings.
 - **Default parsing** (`readSqliteDefault`).
-- **Control tables** `_prisma_marker` and `_prisma_ledger` — schema is SQLite-compatible and works unchanged on D1.
+- **Prisma's own tables** `prisma_signatures`, `prisma_config` and `prisma_ledger` — created by the SQLite target's `_prisma` contract space; their migration uses SQLite's JSON functions and the `->` operator (SQLite 3.38), which D1 supports.
 
 ### What's new for D1
 
@@ -75,10 +75,10 @@ PR #341's existing runner continues to use `query` throughout (it opens `BEGIN E
 
 PR #341's runner wraps the entire migration in `BEGIN EXCLUSIVE … COMMIT` with interactive reads inside. D1's import API is not interactive — you submit a SQL file and poll for outcome. The lifecycle restructures into four phases:
 
-1. **Pre-phase reads** (via `driver.query`): introspect current schema, read the contract signature, compute which operations to skip based on their postchecks, verify origin-hash compatibility. Non-atomic reads. If any check aborts the migration, no state has changed.
+0. **Prisma's own tables**: apply the `_prisma` contract space first, in an import of its own, as every command that changes a database does, so the reads below find the signatures in `prisma_signatures` and not in a release candidate's `_prisma_marker`.
+1. **Pre-phase reads** (via `driver.query`): introspect current schema, read the contract signature, compute which operations to skip based on their postchecks, verify origin-hash compatibility. Non-atomic reads. If any check aborts the migration, nothing after phase 0 has changed; phase 0 commits on its own, so a release candidate's tables stay upgraded.
 2. **Apply script** (via `driver.applyScript`): construct a single SQL script containing, in order —
    - `PRAGMA foreign_keys = OFF;`
-   - Control-table creation (idempotent): `CREATE TABLE IF NOT EXISTS _prisma_marker` / `_prisma_ledger`
    - Each non-skipped operation's DDL, including recreate-table operations for tables with incoming CASCADE FKs
    - `PRAGMA foreign_keys = ON;` followed by an inline assertion over `pragma_foreign_key_check` that raises on violations
 
@@ -86,7 +86,7 @@ PR #341's runner wraps the entire migration in `BEGIN EXCLUSIVE … COMMIT` with
 
 3. **Verify** (via `driver.query`): re-introspect the live schema and compare against the destination contract using `verifySqlSchema`. If the live schema does not satisfy the contract, the migration is reported as failed and the next phase does not run. The DDL is already live — it cannot be rolled back — but the signature remains unchanged, so downstream callers (the runtime, subsequent migrations) see the database as still being at the origin contract and refuse to treat it as signed.
 
-4. **Sign** (via `driver.query`): if verification passed, issue the signature update and ledger insert as individual statements. The signature update is a conditional `UPDATE _prisma_marker SET … WHERE storage_hash = :expected_origin` — the signature-version CAS guard — followed by an upsert `INSERT … ON CONFLICT DO UPDATE` for the first-migration case. If the CAS reports zero rows changed (another migrator advanced the signature between our pre-phase read and now), the signing phase reports failure without updating. The DDL we applied is still live; again, downstream consumers see the contract signature from before the migration and the situation is equivalent to "DDL applied but not signed."
+4. **Sign** (via `driver.query`): if verification passed, issue the signature update and ledger insert as individual statements. For a space with a signature, the signature update is a conditional `UPDATE prisma_signatures SET … WHERE space = :space AND core_hash = :expected_origin` — the signature-version CAS guard. For a space with none, it is an `INSERT INTO prisma_signatures … ON CONFLICT (space) DO NOTHING`, guarded the same way: a row another migrator wrote first makes it insert nothing. If either reports zero rows changed (another migrator advanced the signature between our pre-phase read and now), the signing phase reports failure without updating. The DDL we applied is still live, and the signature is whatever the other migrator wrote, not ours; the situation is equivalent to "DDL applied but not signed" by this migrator.
 
 The signing phase trades atomicity with the DDL for the ability to gate the signature on verification — a property the import API cannot provide inside the atomic apply.
 
@@ -104,7 +104,7 @@ Consequence: the planner's full range of operations, including recreate-table of
 
 The native SQLite runner uses `BEGIN EXCLUSIVE` to prevent two concurrent migrators from racing. D1 offers no equivalent lock primitive — REST is stateless, binding batches are short-lived, and the import API has no session affinity.
 
-The D1 runner replaces exclusive locking with optimistic concurrency on the signature row. The pre-phase reads the signature's current storage-hash. The signing phase, which runs after the applied DDL has been verified, issues a conditional `UPDATE _prisma_marker SET … WHERE storage_hash = :expected_origin`. If the hash has moved since we read it, zero rows are affected and the runner reports CAS failure without touching the signature. Two concurrent migrators cannot both sign; the loser sees a CAS failure and can re-plan against the new state.
+The D1 runner replaces exclusive locking with optimistic concurrency on the signature row. The pre-phase reads the signature's current `core_hash`. The signing phase, which runs after the applied DDL has been verified, issues a conditional `UPDATE prisma_signatures SET … WHERE space = :space AND core_hash = :expected_origin`, as the native runner's `updateSignature` does. If the hash has moved since we read it, zero rows are affected and the runner reports CAS failure without touching the signature. Two concurrent migrators cannot both sign; the loser sees a CAS failure and can re-plan against the new state.
 
 This is weaker than exclusive locking in two respects. First, two migrators might both enter the pre-phase, both do full introspection, and one of them does throwaway work before the CAS fails. Second, two migrators might both *apply* the same DDL (the import is atomic per-migrator but nothing prevents the two imports from both running) before one of them loses the CAS. In practice both are fine — migrations are human-triggered from a CLI, and idempotent DDL (our planner already emits `CREATE TABLE IF NOT EXISTS`, `INDEX IF NOT EXISTS`) absorbs the concurrent-apply case. "Two operators independently try to apply the same plan" is a rare operational event, not a hot contention path.
 

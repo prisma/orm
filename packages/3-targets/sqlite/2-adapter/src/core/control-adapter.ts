@@ -4,6 +4,7 @@ import type {
   LedgerEntryRecord,
 } from '@internal/contract/types';
 import {
+  errorDatabasePoliciesReadFailed,
   parseSignatureRowSafely,
   withSignatureReadErrorHandling,
 } from '@internal/errors/execution';
@@ -28,9 +29,9 @@ import {
   APP_SPACE_ID,
   type ContractSignatureDestination,
   type ContractSignatureInsert,
-  DATABASE_POLICIES_META_KEY,
   type DatabaseConfigRecord,
   type DatabasePolicies,
+  isPrismaSpace,
   type SchemaNodeRef,
   storedDatabasePolicies,
 } from '@internal/framework-components/control';
@@ -68,8 +69,8 @@ import type {
 import { RelationalSchemaNodeKind, SqlSchemaIR, SqlTableIR } from '@internal/sql-schema-ir/types';
 import { type SqliteCodecRegistry, sqliteNowExpressionFor } from '@internal/target-sqlite/codecs';
 import {
-  buildControlTableBootstrapQueries,
-  buildSignBootstrapQueries,
+  PRISMA_TABLE_NAMES,
+  RESERVED_TABLE_NAMES,
   type SqliteSchemaObjectRow,
   sqliteDependentsAnnotations,
 } from '@internal/target-sqlite/contract-free';
@@ -78,25 +79,35 @@ import { readSqliteDefault } from '@internal/target-sqlite/default-normalizer';
 import { escapeLiteral, quoteIdentifier } from '@internal/target-sqlite/sql-utils';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
-import { InvariantError } from '@internal/utils/invariant-error';
-import { structuredError } from '@internal/utils/structured-error';
+import { isStructuredError, structuredError } from '@internal/utils/structured-error';
 import { renderLoweredSql } from './adapter';
 import { encodeControlQueryParams } from './control-codecs';
 import { coerceLedgerAppliedAt, operationCountFromStored } from './ledger-decode';
 import {
+  errorPrismaTablesFromEarlierRelease,
+  errorPrismaTablesMissing,
+  prismaTablesFromEarlierRelease,
+} from './prisma-tables-state';
+import {
+  CONFIG_ROW_ID,
+  config,
   decodeSqliteSignatureRow,
   execute,
   ledger,
   ledgerReadShape,
   mergeInvariants,
   NOW,
-  signature,
-  sqliteCatalog,
+  PRISMA_SPACE_SIGNATURE_COLUMNS,
+  prismaTableHasColumns,
+  signatures,
+  tableExists,
 } from './signature-ledger';
 import type { SqliteContract } from './types';
 
-const SQLITE_MARKER_TABLE = '_prisma_marker';
-const SQLITE_LEDGER_TABLE = '_prisma_ledger';
+const SQLITE_SIGNATURES_TABLE = PRISMA_TABLE_NAMES.signatures;
+const SQLITE_LEDGER_TABLE = PRISMA_TABLE_NAMES.ledger;
+/** Where messages say the policies are recorded: named as a table, so nobody reads it as the project's `prisma.config.ts`. */
+const SQLITE_DATABASE_CONFIG_LOCATION = `the table ${PRISMA_TABLE_NAMES.config}`;
 
 type SqliteLedgerRow = {
   readonly space: string;
@@ -150,18 +161,25 @@ type FkAccumulator = {
   onUpdate: string;
 };
 
-function errorNoApplicationSignature(): InvariantError {
-  return new InvariantError(
-    "The database's policies are recorded in the application space's contract signature, and this database has none to record them in.",
-  );
+/** Records the database's policies, in the form the framework stores them, as the one row of `prisma_config`. Its one parameter is that form as JSON text. */
+const RECORD_DATABASE_POLICIES_SQL = `INSERT INTO "${PRISMA_TABLE_NAMES.config}" ("id", "policies") VALUES (${CONFIG_ROW_ID}, ?1)
+ON CONFLICT ("id") DO UPDATE SET "policies" = excluded."policies"`;
+
+/** The policies as `prisma_config` holds them, JSON text. Text that is not JSON is returned as it is, which the framework reports as policies it cannot read, never as the defaults. */
+function storedPoliciesOf(text: unknown): unknown {
+  if (typeof text !== 'string') return text;
+  try {
+    return JSON.parse(text);
+  } catch {
+    return text;
+  }
 }
 
 export class SqliteControlAdapter implements SqlControlAdapter<'sqlite'> {
   readonly familyId = 'sql' as const;
   readonly targetId = 'sqlite' as const;
-  readonly signatureLocation = SQLITE_MARKER_TABLE;
-  readonly databaseConfigLocation =
-    `the application space's contract signature in ${SQLITE_MARKER_TABLE}`;
+  readonly signatureLocation = SQLITE_SIGNATURES_TABLE;
+  readonly databaseConfigLocation = SQLITE_DATABASE_CONFIG_LOCATION;
 
   private readonly codecRegistry: SqliteCodecRegistry;
   private readonly declaredDataTypes: readonly DataType[];
@@ -172,12 +190,14 @@ export class SqliteControlAdapter implements SqlControlAdapter<'sqlite'> {
     this.declaredDataTypes = declaredDataTypes;
   }
 
+  /** None: the first migration of the target's `_prisma` contract space creates the tables. */
   bootstrapControlTableQueries(): readonly DdlNode[] {
-    return buildControlTableBootstrapQueries();
+    return [];
   }
 
+  /** None: the first migration of the target's `_prisma` contract space creates the tables. */
   bootstrapSignQueries(): readonly DdlNode[] {
-    return buildSignBootstrapQueries();
+    return [];
   }
 
   /**
@@ -241,15 +261,14 @@ export class SqliteControlAdapter implements SqlControlAdapter<'sqlite'> {
   }
 
   /**
-   * Reads the contract signature from `_prisma_marker`. Probes `sqlite_master`
-   * first so a fresh database (no signature table) returns `null` instead of a
-   * "no such table" error.
+   * Reads the signature of `space` from `prisma_signatures`. Probes `sqlite_master` first so a fresh database (no signatures table) returns `null` instead of a "no such table" error, and a database whose tables a release candidate of Prisma 8 left raises `CONTRACT.PRISMA_SPACE_BEHIND`.
    */
   async readSignature(
     driver: SqlControlDriverInstance<'sqlite'>,
     space: string,
   ): Promise<ContractSignatureRecord | null> {
     const result = await this.readSignatureDiscriminated(driver, space);
+    if (result.kind === 'earlier-release') throw errorPrismaTablesFromEarlierRelease();
     return result.kind === 'present' ? result.record : null;
   }
 
@@ -257,30 +276,52 @@ export class SqliteControlAdapter implements SqlControlAdapter<'sqlite'> {
     driver: SqlControlDriverInstance<'sqlite'>,
     space: string,
   ): Promise<ContractSignatureReadResult> {
-    const signatureContext = { space, signatureLocation: SQLITE_MARKER_TABLE };
+    const signatureContext = { space, signatureLocation: SQLITE_SIGNATURES_TABLE };
     return withSignatureReadErrorHandling(
       () => this.readSignatureResult(driver, space),
       signatureContext,
     );
   }
 
-  /** SQLite records the database's policies in the application space's signature, under `meta.policies`, so its config is read from that signature. */
+  /**
+   * Reads the database's config from the one row of `prisma_config`, whatever `prisma_signatures` holds. A database without the table records no policies, unless a release candidate of Prisma 8 left its tables, which a command that changes the database brings up to date first. Policies that are not JSON are returned as text, which the framework reports as unreadable.
+   */
   async readDatabaseConfig(
     driver: SqlControlDriverInstance<'sqlite'>,
   ): Promise<DatabaseConfigRecord> {
-    const signature = await this.readSignature(driver, APP_SPACE_ID);
-    return { policies: signature?.meta[DATABASE_POLICIES_META_KEY] };
+    try {
+      return await this.readDatabaseConfigResult(driver);
+    } catch (error) {
+      if (isStructuredError(error)) throw error;
+      throw errorDatabasePoliciesReadFailed({
+        why: error instanceof Error ? error.message : String(error),
+        databaseConfigLocation: SQLITE_DATABASE_CONFIG_LOCATION,
+        cause: error,
+      });
+    }
+  }
+
+  private async readDatabaseConfigResult(
+    driver: SqlControlDriverInstance<'sqlite'>,
+  ): Promise<DatabaseConfigRecord> {
+    const lower = (query: AnyQueryAst) => this.lower(query, { contract: undefined });
+    if (!(await tableExists(driver, PRISMA_TABLE_NAMES.config))) {
+      if (await prismaTablesFromEarlierRelease(driver, undefined)) {
+        throw errorPrismaTablesFromEarlierRelease();
+      }
+      return { policies: undefined };
+    }
+    const [row] = await execute(lower, driver, config.select(config.policies).build());
+    return { policies: row === undefined ? undefined : storedPoliciesOf(row['policies']) };
   }
 
   /**
-   * Reads every row from `_prisma_marker` and returns them keyed by
-   * `space`. Mirrors the existence probe in {@link readSignature}: a
-   * fresh database without the signature table returns an empty map.
+   * Reads every row from `prisma_signatures` and returns them keyed by `space`. Mirrors the existence probe in {@link readSignature}: a fresh database without the signatures table returns an empty map.
    */
   async readAllSignatures(
     driver: SqlControlDriverInstance<'sqlite'>,
   ): Promise<ReadonlyMap<string, ContractSignatureRecord>> {
-    const signatureContext = { space: APP_SPACE_ID, signatureLocation: SQLITE_MARKER_TABLE };
+    const signatureContext = { space: APP_SPACE_ID, signatureLocation: SQLITE_SIGNATURES_TABLE };
     return withSignatureReadErrorHandling(
       () => this.readAllSignaturesResult(driver),
       signatureContext,
@@ -291,29 +332,18 @@ export class SqliteControlAdapter implements SqlControlAdapter<'sqlite'> {
     driver: SqlControlDriverInstance<'sqlite'>,
   ): Promise<ReadonlyMap<string, ContractSignatureRecord>> {
     const lower = (query: AnyQueryAst) => this.lower(query, { contract: undefined });
-    const probe = sqliteCatalog
-      .select(sqliteCatalog.name)
-      .where(sqliteCatalog.type.eq('table').and(sqliteCatalog.name.eq('_prisma_marker')))
-      .build();
-    const exists = await execute(lower, driver, probe);
-    if (exists.length === 0) {
+    if (!(await tableExists(driver, PRISMA_TABLE_NAMES.signatures))) {
+      if (await prismaTablesFromEarlierRelease(driver, undefined)) {
+        throw errorPrismaTablesFromEarlierRelease();
+      }
       return new Map();
     }
 
-    const fetch = signature
-      .select(
-        signature.space,
-        signature.core_hash,
-        signature.profile_hash,
-        signature.contract_json,
-        signature.canonical_version,
-        signature.updated_at,
-        signature.app_tag,
-        signature.meta,
-        signature.invariants,
-      )
-      .build();
-    const rawRows = await execute(lower, driver, fetch);
+    const rawRows = await execute(
+      lower,
+      driver,
+      signatures.select(...PRISMA_SPACE_SIGNATURE_COLUMNS).build(),
+    );
     const rows = blindCast<
       ReadonlyArray<{ space: string } & Record<string, unknown>>,
       'Driver returns rows shaped by SELECT'
@@ -328,7 +358,7 @@ export class SqliteControlAdapter implements SqlControlAdapter<'sqlite'> {
           (raw) => parseContractSignatureRow(decodeSqliteSignatureRow(raw)),
           {
             space: row.space,
-            signatureLocation: SQLITE_MARKER_TABLE,
+            signatureLocation: SQLITE_SIGNATURES_TABLE,
           },
         ),
       );
@@ -337,9 +367,7 @@ export class SqliteControlAdapter implements SqlControlAdapter<'sqlite'> {
   }
 
   /**
-   * Reads per-migration ledger rows from `_prisma_ledger` in apply order.
-   * Probes `sqlite_master` first so a fresh database without the ledger
-   * table returns `[]` instead of raising "no such table".
+   * Reads per-migration ledger rows from `prisma_ledger` in apply order. Probes `sqlite_master` first so a fresh database without the ledger table returns `[]` instead of raising "no such table".
    */
   async readLedger(
     driver: SqlControlDriverInstance<'sqlite'>,
@@ -357,12 +385,10 @@ export class SqliteControlAdapter implements SqlControlAdapter<'sqlite'> {
     space: string | undefined,
   ): Promise<readonly LedgerEntryRecord[]> {
     const lower = (query: AnyQueryAst) => this.lower(query, { contract: undefined });
-    const probe = sqliteCatalog
-      .select(sqliteCatalog.name)
-      .where(sqliteCatalog.type.eq('table').and(sqliteCatalog.name.eq('_prisma_ledger')))
-      .build();
-    const exists = await execute(lower, driver, probe);
-    if (exists.length === 0) {
+    if (!(await tableExists(driver, PRISMA_TABLE_NAMES.ledger))) {
+      if (await prismaTablesFromEarlierRelease(driver, space)) {
+        throw errorPrismaTablesFromEarlierRelease();
+      }
       return [];
     }
 
@@ -393,28 +419,26 @@ export class SqliteControlAdapter implements SqlControlAdapter<'sqlite'> {
   }
 
   /**
-   * Stamps the initial signature row for `space` via the shared contract-free DML
-   * builder, lowered through {@link lower} and executed on the driver. See the
-   * `SqlControlAdapter.initSignature` contract.
+   * Stamps the initial signature row for `space` via the shared contract-free DML builder, lowered through {@link lower} and executed on the driver. See the `SqlControlAdapter.initSignature` contract.
    */
   async insertSignature(
     driver: SqlControlDriverInstance<'sqlite'>,
     space: string,
     destination: ContractSignatureInsert,
   ): Promise<void> {
+    const lower = (query: AnyQueryAst) => this.lower(query, { contract: undefined });
+    if (!(await tableExists(driver, PRISMA_TABLE_NAMES.signatures))) {
+      throw errorPrismaTablesMissing([PRISMA_TABLE_NAMES.signatures], this.signatureLocation);
+    }
     await execute(
-      (query) => this.lower(query, { contract: undefined }),
+      lower,
       driver,
-      signature
+      signatures
         .insert({
           space,
           core_hash: destination.storageHash,
           profile_hash: destination.profileHash,
-          contract_json: null,
-          canonical_version: null,
-          updated_at: NOW,
-          app_tag: null,
-          meta: {},
+          signed_at: NOW,
           invariants: destination.invariants ?? [],
         })
         .build(),
@@ -426,40 +450,33 @@ export class SqliteControlAdapter implements SqlControlAdapter<'sqlite'> {
     space: string,
     destination: ContractSignatureDestination,
   ): Promise<void> {
-    const meta = await this.metaWithPolicies(driver, space, destination.databasePolicies);
     await execute(
       (query) => this.lower(query, { contract: undefined }),
       driver,
-      signature
+      signatures
         .upsert({
           space,
           core_hash: destination.storageHash,
           profile_hash: destination.profileHash,
-          contract_json: null,
-          canonical_version: null,
-          updated_at: NOW,
-          app_tag: null,
-          meta: meta ?? {},
+          signed_at: NOW,
           invariants: destination.invariants ?? [],
         })
-        .onConflict(signature.space)
+        .onConflict(signatures.space)
         .doUpdate((excluded) => ({
           core_hash: excluded.core_hash,
           profile_hash: excluded.profile_hash,
-          contract_json: excluded.contract_json,
-          canonical_version: excluded.canonical_version,
-          updated_at: NOW,
-          app_tag: excluded.app_tag,
-          ...ifDefined('meta', meta === undefined ? undefined : excluded.meta),
+          signed_at: NOW,
           invariants: excluded.invariants,
         }))
         .build(),
     );
+    if (destination.databasePolicies !== undefined) {
+      await this.recordDatabasePolicies(driver, destination.databasePolicies);
+    }
   }
 
   /**
-   * Compare-and-swap advance of the signature row for `space`. See the
-   * `SqlControlAdapter.updateSignature` contract.
+   * Compare-and-swap advance of the signature row for `space`. See the `SqlControlAdapter.updateSignature` contract.
    */
   async updateSignature(
     driver: SqlControlDriverInstance<'sqlite'>,
@@ -475,58 +492,35 @@ export class SqliteControlAdapter implements SqlControlAdapter<'sqlite'> {
       destination.invariants === undefined
         ? undefined
         : mergeInvariants(currentInvariants, destination.invariants);
-    const meta = await this.metaWithPolicies(driver, space, destination.databasePolicies);
 
-    const query = signature
+    const query = signatures
       .update()
       .set({
         core_hash: destination.storageHash,
         profile_hash: destination.profileHash,
-        updated_at: NOW,
+        signed_at: NOW,
         ...ifDefined('invariants', mergedInvariants),
-        ...ifDefined('meta', meta),
       })
-      .where(signature.space.eq(space).and(signature.core_hash.eq(expectedFrom)))
-      .returning(signature.space)
+      .where(signatures.space.eq(space).and(signatures.core_hash.eq(expectedFrom)))
+      .returning(signatures.space)
       .build();
 
     const rows = await execute((q) => this.lower(q, { contract: undefined }), driver, query);
-    return rows.length > 0;
+    if (rows.length === 0) return false;
+    if (destination.databasePolicies !== undefined) {
+      await this.recordDatabasePolicies(driver, destination.databasePolicies);
+    }
+    return true;
   }
 
-  /** SQLite records the database's policies in the application space's signature, so they are set there, keeping the rest of its `meta` and leaving its signature as it is. */
+  /** The database's policies are the one row of `prisma_config`. The signature writes call this beside the application space's signature, in the same transaction, and the runner calls it for a run that changes only the policies. It is the only code outside the migrations of the `_prisma` contract space that writes the table. */
   async recordDatabasePolicies(
     driver: SqlControlDriverInstance<'sqlite'>,
     policies: DatabasePolicies,
   ): Promise<void> {
-    const current = await this.readSignature(driver, APP_SPACE_ID);
-    if (current === null) throw errorNoApplicationSignature();
-    const rows = await execute(
-      (query) => this.lower(query, { contract: undefined }),
-      driver,
-      signature
-        .update()
-        .set({
-          meta: { ...current.meta, [DATABASE_POLICIES_META_KEY]: storedDatabasePolicies(policies) },
-        })
-        .where(signature.space.eq(APP_SPACE_ID))
-        .returning(signature.space)
-        .build(),
-    );
-    if (rows.length === 0) throw errorNoApplicationSignature();
-  }
-
-  private async metaWithPolicies(
-    driver: SqlControlDriverInstance<'sqlite'>,
-    space: string,
-    policies: DatabasePolicies | undefined,
-  ): Promise<Record<string, unknown> | undefined> {
-    if (policies === undefined) return undefined;
-    const current = await this.readSignature(driver, space);
-    return {
-      ...(current?.meta ?? {}),
-      [DATABASE_POLICIES_META_KEY]: storedDatabasePolicies(policies),
-    };
+    await driver.query(RECORD_DATABASE_POLICIES_SQL, [
+      JSON.stringify(storedDatabasePolicies(policies)),
+    ]);
   }
 
   async withTransaction<T>(
@@ -584,29 +578,44 @@ export class SqliteControlAdapter implements SqlControlAdapter<'sqlite'> {
     );
   }
 
+  /**
+   * A `prisma_signatures` that lacks a column the Prisma space's row is read through was not created by Prisma's first migration. For that row it reads as no row, so the phase runs the first migration, whose check of the table's columns stops it and names the table.
+   */
   private async readSignatureResult(driver: SqlControlDriverInstance<'sqlite'>, space: string) {
     const lower = (query: AnyQueryAst) => this.lower(query, { contract: undefined });
-    const probe = sqliteCatalog
-      .select(sqliteCatalog.name)
-      .where(sqliteCatalog.type.eq('table').and(sqliteCatalog.name.eq('_prisma_marker')))
-      .build();
-    const exists = await execute(lower, driver, probe);
-    if (exists.length === 0) return { kind: 'no-table' as const };
+    if (!(await tableExists(driver, PRISMA_TABLE_NAMES.signatures))) {
+      return (await prismaTablesFromEarlierRelease(driver, space))
+        ? { kind: 'earlier-release' as const }
+        : { kind: 'no-table' as const };
+    }
 
-    const fetch = signature
-      .select(
-        signature.core_hash,
-        signature.profile_hash,
-        signature.contract_json,
-        signature.canonical_version,
-        signature.updated_at,
-        signature.app_tag,
-        signature.meta,
-        signature.invariants,
-      )
-      .where(signature.space.eq(space))
-      .build();
-    const result = await execute(lower, driver, fetch);
+    if (
+      isPrismaSpace(space) &&
+      !(await prismaTableHasColumns(
+        driver,
+        PRISMA_TABLE_NAMES.signatures,
+        PRISMA_SPACE_SIGNATURE_COLUMNS.map((column) => column.columnName),
+      ))
+    ) {
+      return { kind: 'absent' as const };
+    }
+
+    const selected = isPrismaSpace(space)
+      ? [signatures.core_hash, signatures.profile_hash, signatures.invariants]
+      : [
+          signatures.core_hash,
+          signatures.profile_hash,
+          signatures.signed_at,
+          signatures.invariants,
+        ];
+    const result = await execute(
+      lower,
+      driver,
+      signatures
+        .select(...selected)
+        .where(signatures.space.eq(space))
+        .build(),
+    );
     const row = result[0];
     if (!row) return { kind: 'absent' as const };
     return {
@@ -646,17 +655,15 @@ export class SqliteControlAdapter implements SqlControlAdapter<'sqlite'> {
     contract?: unknown,
   ): Promise<SqlSchemaIR> {
     const contractColumnsOf = contractColumns(contract);
-    // Filter out runner-managed control tables (`_prisma_marker`,
-    // `_prisma_ledger`) — they're an implementation detail of the migration
-    // runner, not part of the user-authored contract, so they must not
-    // appear in introspection output (otherwise strict schema verification
-    // flags them as `extra_table`).
+    // Prisma's own tables belong to the `_prisma` contract space, not to the contract being
+    // introspected, so strict schema verification must not see them as extra tables.
     const tablesResult = await driver.query<{ name: string; sql: string | null }>(
       `SELECT name, sql FROM sqlite_master
        WHERE type = 'table'
          AND name NOT LIKE 'sqlite_%'
-         AND name NOT IN ('_prisma_marker', '_prisma_ledger')
+         AND lower(name) NOT IN (SELECT lower(value) FROM json_each(?1))
        ORDER BY name`,
+      [JSON.stringify([...RESERVED_TABLE_NAMES])],
     );
 
     const viewsAndTriggers = await driver.query<SqliteSchemaObjectRow>(

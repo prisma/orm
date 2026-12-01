@@ -154,8 +154,8 @@ const bug = { namespaceId: app, model: 'Bug' };
 describe('SQLite planner, variant rows', { timeout: timeouts.databaseOperation }, () => {
   let testDb: TestDatabase;
 
-  beforeEach(() => {
-    testDb = createTestDatabase();
+  beforeEach(async () => {
+    testDb = await createTestDatabase();
   });
 
   afterEach(() => {

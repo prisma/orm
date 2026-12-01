@@ -70,6 +70,7 @@ import {
 } from './planner-produced-sqlite-migration';
 import { sqlitePlannerStrategies } from './planner-strategies';
 import type { SqlitePlanTargetDetails } from './planner-target-details';
+import { RESERVED_TABLE_WHY, reservedTableSummary, reservedTableUses } from './reserved-tables';
 import { sqliteSchemaTables } from './schema-tables';
 import {
   sqliteStoredKeyCalls,
@@ -192,6 +193,19 @@ export class SqliteMigrationPlanner
   private planSql(options: SqlMigrationPlannerPlanOptions): SqlitePlanResult {
     const policyResult = this.ensureAdditivePolicy(options.policy);
     if (policyResult) return policyResult;
+    const reservedTables = reservedTableUses(options.spaceId, options.contract.storage);
+    if (reservedTables.length > 0) {
+      return plannerFailure(
+        reservedTables.map(
+          (table): SqlPlannerConflict => ({
+            kind: 'unsupportedOperation',
+            summary: reservedTableSummary(table),
+            why: RESERVED_TABLE_WHY,
+            location: { entityKind: 'table', entityName: table },
+          }),
+        ),
+      );
+    }
 
     const statements = this.planStatements(options);
     if (!statements.ok) return plannerFailure([statements.failure]);

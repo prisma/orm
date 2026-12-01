@@ -7,6 +7,7 @@ import {
 import { PrimaryKey } from '@internal/sql-schema-ir/types';
 import { createSqliteBuiltinCodecLookup } from '@internal/target-sqlite/codecs';
 import { describe, expect, it } from 'vitest';
+import { PRISMA_TABLES_SQL, RELEASE_CANDIDATE_TABLES_SQL } from './helpers/prisma-tables';
 import { createTestSqliteControlAdapter } from './helpers/test-control-adapter';
 
 function createMemoryDriver() {
@@ -267,43 +268,25 @@ describe('SqliteControlAdapter.introspect', () => {
 describe('SqliteControlAdapter.signatureLocation', () => {
   it('names its signature table', () => {
     const adapter = createTestSqliteControlAdapter(createSqliteBuiltinCodecLookup());
-    expect(adapter.signatureLocation).toBe('_prisma_marker');
+    expect(adapter.signatureLocation).toBe('prisma_signatures');
   });
 });
 
+function signatureRow(space: string) {
+  return `INSERT INTO prisma_signatures (space, core_hash, profile_hash) VALUES ('${space}', 'abc', 'def')`;
+}
+
 describe("SqliteControlAdapter's database config", () => {
-  const SIGNATURE_TABLE_SQL = `
-    CREATE TABLE _prisma_marker (
-      space TEXT PRIMARY KEY,
-      core_hash TEXT NOT NULL,
-      profile_hash TEXT NOT NULL,
-      contract_json TEXT,
-      canonical_version INTEGER,
-      updated_at TEXT NOT NULL,
-      app_tag TEXT,
-      meta TEXT NOT NULL DEFAULT '{}',
-      invariants TEXT NOT NULL DEFAULT '[]'
-    )
-  `;
-
-  function signatureRow(space: string, meta: string) {
-    return `INSERT INTO _prisma_marker (space, core_hash, profile_hash, updated_at, meta)
-      VALUES ('${space}', 'abc', 'def', '2024-01-01T00:00:00.000Z', '${meta}')`;
-  }
-
   const adapter = createTestSqliteControlAdapter(createSqliteBuiltinCodecLookup());
 
-  it("names the application space's signature as where the policies are recorded", () => {
-    expect(adapter.databaseConfigLocation).toBe(
-      "the application space's contract signature in _prisma_marker",
-    );
+  it('names the table prisma_config as where the policies are recorded', () => {
+    expect(adapter.databaseConfigLocation).toBe('the table prisma_config');
   });
 
-  it("reads the policies from the application space's signature", async () => {
+  it('reads the policies from prisma_config, whatever the signatures hold', async () => {
     const driver = createMemoryDriver();
-    driver.db.exec(SIGNATURE_TABLE_SQL);
-    driver.db.exec(signatureRow('app', '{"policies":{"change":["migrate"]}}'));
-    driver.db.exec(signatureRow('ext', '{"policies":{"change":["reconcile"]}}'));
+    driver.db.exec(PRISMA_TABLES_SQL);
+    driver.db.exec(`INSERT INTO prisma_config (policies) VALUES ('{"change":["migrate"]}')`);
 
     await expect(adapter.readDatabaseConfig(driver)).resolves.toEqual({
       policies: { change: ['migrate'] },
@@ -311,48 +294,60 @@ describe("SqliteControlAdapter's database config", () => {
     await driver.close();
   });
 
-  it('records no policies when there is no application signature', async () => {
+  it('records no policies when prisma_config has no row', async () => {
     const driver = createMemoryDriver();
-    driver.db.exec(SIGNATURE_TABLE_SQL);
+    driver.db.exec(PRISMA_TABLES_SQL);
+    driver.db.exec(signatureRow('app'));
 
     await expect(adapter.readDatabaseConfig(driver)).resolves.toEqual({ policies: undefined });
     await driver.close();
   });
 
-  it("records the policies in the application space's signature, keeping its other meta and its signature", async () => {
+  it('returns policies that are not JSON as their text, which the framework reports as unreadable', async () => {
     const driver = createMemoryDriver();
-    driver.db.exec(SIGNATURE_TABLE_SQL);
-    driver.db.exec(signatureRow('app', '{"policies":{"change":["reconcile"]},"note":"kept"}'));
+    driver.db.exec(PRISMA_TABLES_SQL);
+    driver.db.exec(`INSERT INTO prisma_config (policies) VALUES ('not json')`);
+
+    await expect(adapter.readDatabaseConfig(driver)).resolves.toEqual({ policies: 'not json' });
+    await driver.close();
+  });
+
+  it('records the policies as the one row of prisma_config, leaving the signatures as they are', async () => {
+    const driver = createMemoryDriver();
+    driver.db.exec(PRISMA_TABLES_SQL);
+    driver.db.exec(signatureRow('app'));
     const before = await adapter.readSignature(driver, 'app');
 
+    await adapter.recordDatabasePolicies(driver, {
+      ...DEFAULT_DATABASE_POLICIES,
+      change: ['migrate'],
+    });
     await adapter.recordDatabasePolicies(driver, DEFAULT_DATABASE_POLICIES);
 
-    const after = await adapter.readSignature(driver, 'app');
     expect({
-      meta: after?.meta,
-      storageHash: after?.storageHash,
-      updatedAt: after?.updatedAt,
+      rows: driver.db.prepare('SELECT id FROM prisma_config').all(),
+      policies: (await adapter.readDatabaseConfig(driver)).policies,
+      signature: await adapter.readSignature(driver, 'app'),
     }).toEqual({
-      meta: { note: 'kept', policies: storedDatabasePolicies(DEFAULT_DATABASE_POLICIES) },
-      storageHash: before?.storageHash,
-      updatedAt: before?.updatedAt,
+      rows: [{ id: 1 }],
+      policies: storedDatabasePolicies(DEFAULT_DATABASE_POLICIES),
+      signature: before,
     });
     await driver.close();
   });
 
-  it('refuses to record the policies, writing nothing, when there is no application signature', async () => {
+  it('fails, naming prisma_config, when the table has no policies column, never reading the defaults', async () => {
     const driver = createMemoryDriver();
-    driver.db.exec(SIGNATURE_TABLE_SQL);
-    driver.db.exec(signatureRow('ext', '{}'));
+    driver.db.exec('CREATE TABLE prisma_config (id INTEGER PRIMARY KEY, settings TEXT)');
 
-    await expect(adapter.recordDatabasePolicies(driver, DEFAULT_DATABASE_POLICIES)).rejects.toThrow(
-      'this database has none to record them in',
-    );
-    expect(driver.db.prepare('SELECT space FROM _prisma_marker').all()).toEqual([{ space: 'ext' }]);
+    await expect(adapter.readDatabaseConfig(driver)).rejects.toMatchObject({
+      code: 'CONTRACT.DATABASE_POLICIES_READ_FAILED',
+      meta: { databaseConfigLocation: 'the table prisma_config' },
+    });
     await driver.close();
   });
 
-  it('records no policies when there is no signature table', async () => {
+  it('records no policies when there is no prisma_config table', async () => {
     const driver = createMemoryDriver();
 
     await expect(adapter.readDatabaseConfig(driver)).resolves.toEqual({ policies: undefined });
@@ -360,28 +355,108 @@ describe("SqliteControlAdapter's database config", () => {
   });
 });
 
+describe('SqliteControlAdapter on a database whose tables a release candidate of Prisma 8 left', () => {
+  const adapter = createTestSqliteControlAdapter(createSqliteBuiltinCodecLookup());
+
+  async function withReleaseCandidateTables<T>(
+    read: (driver: ReturnType<typeof createMemoryDriver>) => Promise<T>,
+  ): Promise<T> {
+    const driver = createMemoryDriver();
+    driver.db.exec(RELEASE_CANDIDATE_TABLES_SQL);
+    try {
+      return await read(driver);
+    } finally {
+      await driver.close();
+    }
+  }
+
+  const behind = { code: 'CONTRACT.PRISMA_SPACE_BEHIND' };
+
+  it('reports the records behind from every read of the signatures, the ledger and the config', async () => {
+    await withReleaseCandidateTables(async (driver) => {
+      await expect(adapter.readSignature(driver, 'app')).rejects.toMatchObject(behind);
+      await expect(adapter.readAllSignatures(driver)).rejects.toMatchObject(behind);
+      await expect(adapter.readLedger(driver)).rejects.toMatchObject(behind);
+      await expect(adapter.readDatabaseConfig(driver)).rejects.toMatchObject(behind);
+    });
+  });
+
+  it("tells the runtime client's read apart from a database with no signature", async () => {
+    await withReleaseCandidateTables(async (driver) => {
+      await expect(adapter.readSignatureDiscriminated(driver, 'app')).resolves.toEqual({
+        kind: 'earlier-release',
+      });
+    });
+  });
+
+  it('reads no row and no ledger for the _prisma space, whose first migration moves the tables', async () => {
+    await withReleaseCandidateTables(async (driver) => {
+      expect({
+        signature: await adapter.readSignature(driver, '_prisma'),
+        ledger: await adapter.readLedger(driver, '_prisma'),
+      }).toEqual({ signature: null, ledger: [] });
+    });
+  });
+});
+
+describe("SqliteControlAdapter's writes before Prisma's own tables exist", () => {
+  it('refuses to insert a signature, naming the missing table', async () => {
+    const driver = createMemoryDriver();
+    const adapter = createTestSqliteControlAdapter(createSqliteBuiltinCodecLookup());
+
+    await expect(
+      adapter.insertSignature(driver, 'app', { storageHash: 'abc', profileHash: 'def' }),
+    ).rejects.toMatchObject({
+      code: 'MIGRATION.PRISMA_TABLES_MISSING',
+      message:
+        "Prisma's own tables are missing from this database: prisma_signatures does not exist.",
+    });
+    await driver.close();
+  });
+});
+
+describe("SqliteControlAdapter.introspect and Prisma's own tables", () => {
+  it("leaves out Prisma's own tables and the release candidates' ones", async () => {
+    const driver = createMemoryDriver();
+    driver.db.exec(PRISMA_TABLES_SQL);
+    driver.db.exec(RELEASE_CANDIDATE_TABLES_SQL);
+    driver.db.exec('CREATE TABLE user_data (id INTEGER PRIMARY KEY)');
+    const adapter = createTestSqliteControlAdapter(createSqliteBuiltinCodecLookup());
+
+    expect(Object.keys((await adapter.introspect(driver)).tables)).toEqual(['user_data']);
+    await driver.close();
+  });
+});
+
+describe("SqliteControlAdapter's read of the _prisma space's own row", () => {
+  it('reads the row through columns whose names differ only in case, as SQLite compares them', async () => {
+    const driver = createMemoryDriver();
+    driver.db.exec(`
+      CREATE TABLE prisma_signatures (
+        SPACE TEXT NOT NULL PRIMARY KEY,
+        CORE_HASH TEXT NOT NULL,
+        PROFILE_HASH TEXT NOT NULL,
+        INVARIANTS TEXT NOT NULL DEFAULT '[]',
+        SIGNED_AT TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+      )
+    `);
+    driver.db.exec(
+      `INSERT INTO prisma_signatures (space, core_hash, profile_hash) VALUES ('_prisma', 'abc', 'def')`,
+    );
+    const adapter = createTestSqliteControlAdapter(createSqliteBuiltinCodecLookup());
+
+    expect((await adapter.readSignature(driver, '_prisma'))?.storageHash).toBe('abc');
+    await driver.close();
+  });
+});
+
 describe('SqliteControlAdapter.readSignature', () => {
   it('throws CONTRACT.SIGNATURE_ROW_CORRUPT when signature row fails validation', async () => {
     const driver = createMemoryDriver();
+    driver.db.exec(PRISMA_TABLES_SQL);
     driver.db.exec(`
-      CREATE TABLE _prisma_marker (
-        space TEXT PRIMARY KEY,
-        core_hash TEXT NOT NULL,
-        profile_hash TEXT NOT NULL,
-        contract_json TEXT,
-        canonical_version INTEGER,
-        updated_at TEXT NOT NULL,
-        app_tag TEXT,
-        meta TEXT NOT NULL DEFAULT '{}',
-        invariants TEXT NOT NULL DEFAULT '[]'
-      )
-    `);
-    driver.db.exec(`
-      INSERT INTO _prisma_marker (
-        space, core_hash, profile_hash, updated_at, meta, invariants
-      ) VALUES (
-        'app', 'abc', 'def', '2024-01-01T00:00:00.000Z', '{}', 'not-an-array'
-      )
+      INSERT INTO prisma_signatures (space, core_hash, profile_hash, invariants)
+      VALUES ('app', 'abc', 'def', 'not-an-array')
     `);
 
     const adapter = createTestSqliteControlAdapter(createSqliteBuiltinCodecLookup());

@@ -283,7 +283,7 @@ withTempDir(({ createTempDir }) => {
           db.exec('CREATE TABLE test_box (x integer NOT NULL, y integer NOT NULL)');
           await signRefusingTestSpace(project, { appHash, extHash }, () => sqliteSignatures(db));
           ageSignaturesOnSqlite(db);
-          writeRace(project, `UPDATE _prisma_marker SET core_hash = ? WHERE space = 'app'`);
+          writeRace(project, `UPDATE prisma_signatures SET core_hash = ? WHERE space = 'app'`);
 
           const sign = await runOnEngine(project, ['db', 'sign', '--json']);
 
