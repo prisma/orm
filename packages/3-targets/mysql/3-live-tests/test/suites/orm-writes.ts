@@ -395,7 +395,7 @@ export function describeOrmWrites(server: LiveServer): void {
         const statements: string[] = [];
         await using db = server.client({
           url,
-          verifyMarker: false,
+          verifyContractSignature: false,
           middleware: [recorder(statements)],
         });
         const updated = await db.orm.Note.where({ authorId: 1 })
