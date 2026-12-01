@@ -22,7 +22,11 @@ const ACTIVE = member('ACTIVE');
 const PROJECT = { cwd: '/work/app', configPath: undefined, dbGiven: false };
 const WITH_STATEMENTS = {
   ...PROJECT,
-  statementArgs: ['--rename Status.OLD:Status.STALE', '--delete Status.ARCHIVED'],
+  statementArgs: [
+    '--rename Status.OLD:Status.STALE',
+    '--delete Status.ARCHIVED',
+    '--allow Account',
+  ],
 };
 const edits = [
   {

@@ -304,8 +304,14 @@ describe('db update --to <ref> with no migration on disk that leads there', () =
     });
 
     expect(asked.map(({ subject }) => subject)).toEqual(['Status.OLD']);
-    expect(adviceOf(result)).toContain(
-      '`{bin} migration plan --from db --to production --delete Status.OLD --backfill Place.location`',
+    const plan =
+      'Plan it with `{bin} migration plan --from db --to production --delete Status.OLD --backfill Place.location`, fill the backfill steps in the migration.ts it writes, run `node <migration directory>/migration.ts` for the directory it writes, and apply it with `{bin} db migrate --to production --permit-policy-change`';
+    expect(adviceOf(result)).toBe(
+      [
+        `${plan}. Or: Make the field optional in the contract source.`,
+        plan,
+        'Make the field optional in the contract source',
+      ].join('\n'),
     );
   });
 

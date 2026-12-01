@@ -814,6 +814,83 @@ describe('executeDbUpdate', () => {
       expect(answerQuestions).toHaveBeenCalledWith([], []);
     });
 
+    it('repeats one --allow per access change of one storage in the re-run after a failed apply, and that re-run answers both', async () => {
+      function twoAccessChanges(runnerResult: MigrationRunnerResult) {
+        return createMockMigrations({
+          planResult: {
+            kind: 'success',
+            dataLoss: [],
+            accessChanges: [
+              { operationIndex: 0, subject: USER, widens: true },
+              { operationIndex: 1, subject: USER, widens: true },
+            ],
+            temporaryValues: [],
+            appliedStatements: [],
+            plan: {
+              targetId: 'postgres',
+              destination: { storageHash: 'dest' },
+              operations: [
+                {
+                  id: 'rls.user.disable',
+                  label: 'Disable row-level security on user',
+                  operationClass: 'widening',
+                },
+                {
+                  id: 'policy.user.read.drop',
+                  label: 'Drop policy user_read on user',
+                  operationClass: 'widening',
+                },
+              ],
+              renderTypeScript: () => '',
+            },
+          },
+          runnerResult,
+        });
+      }
+      const failed = await executeDbUpdate(
+        applyInputs({
+          migrations: twoAccessChanges(
+            notOk(
+              migrationRunnerFailure('MIGRATION.EXECUTION_FAILED', 'Step failed', {
+                meta: { failingSpace: 'app' },
+              }),
+            ),
+          ),
+          answerQuestions: async (questions) =>
+            questions.map(({ subject }) => ({ verb: 'allow', text: subject })),
+        }),
+      );
+      const fix = failed.ok ? undefined : failed.failure.fix;
+      const printed = /`\{bin\} db update (.*)`/.exec(fix ?? '')?.[1] ?? '';
+      const answerQuestions = vi.fn(async (questions: readonly PlanQuestion[]) =>
+        questions.map(({ subject }) => ({ verb: 'allow' as const, text: subject })),
+      );
+      const rerun = await executeDbUpdate(
+        applyInputs({
+          migrations: twoAccessChanges(
+            ok({
+              perSpaceResults: [
+                { space: 'app', value: { operationsPlanned: 2, operationsExecuted: 2 } },
+              ],
+            }),
+          ),
+          statements: [...printed.matchAll(/--(\w+) (\S+)/g)].map(([, verb, text]) => ({
+            verb: verb as 'allow',
+            text: text as string,
+          })),
+          answerQuestions,
+        }),
+      );
+
+      expect(fix).toBe(
+        'Resolve the cause the failure names, then re-run `{bin} db update --allow user --allow user`.',
+      );
+      expect({ ok: rerun.ok, asked: answerQuestions.mock.calls[0]?.[0] }).toEqual({
+        ok: true,
+        asked: [],
+      });
+    });
+
     it('refuses delete and allow statements that answer no question, before applying', async () => {
       const execute = vi.fn();
       const error = await executeDbUpdate(

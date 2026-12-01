@@ -12,7 +12,12 @@ import {
   errorMigrationPlanningFailed,
 } from './cli-errors';
 import { chooseAction } from './next-actions';
-import { type CliInvocation, printedWayToTarget, quotedPlan } from './printed-command';
+import {
+  type CliInvocation,
+  migrationPlanStatementFlags,
+  printedWayToTarget,
+  quotedPlan,
+} from './printed-command';
 
 /**
  * The planner's refusal as the CLI reports it. When a conflict can be written by hand, its next
@@ -47,7 +52,7 @@ export function planningRefusedError(
   const plan = printedWayToTarget(
     context.invocation,
     context.migrationPlan,
-    kept.map(statementFlag),
+    migrationPlanStatementFlags(kept),
   );
   const action = chooseAction(
     plan.kind === 'on-disk'

@@ -45,6 +45,7 @@ import {
   CONTRACT_PLACEHOLDER,
   cliCommand,
   dbMigrateRerun,
+  migrationPlanStatementFlags,
   noSignatureText,
   onlyWhenEmpty,
   planAction,
@@ -776,8 +777,6 @@ export function errorConvertAndDelete(field: string): ActionableCliError {
   );
 }
 
-const MIGRATION_PLAN_VERBS: readonly string[] = ['rename', 'delete', 'convert', 'backfill'];
-
 /**
  * `refused`, `--convert` or `--backfill` statements that ask for code the user writes, were given
  * to `db update`, which applies its plan directly and so has no migration file whose slot the user
@@ -809,7 +808,7 @@ export function errorStatementNeedsMigrationFile(
   const plan = printedWayToTarget(
     invocation,
     migrationPlan,
-    statements.filter(({ verb }) => MIGRATION_PLAN_VERBS.includes(verb)).map(statementFlag),
+    migrationPlanStatementFlags(statements),
   );
   if (plan.kind === 'on-disk') {
     const edit =
@@ -1010,7 +1009,7 @@ export interface UnreadableSnapshot {
   readonly remedy?: { readonly fix: string; readonly nextActions: readonly NextAction[] };
 }
 
-/** What the contract snapshot is, said wherever a message names one. */
+/** What the contract snapshot is, as the refusal of an unreadable one defines it: the one the database was last brought to. */
 const CONTRACT_SNAPSHOT_IS =
   'an earlier version of your contract that db update compares your contract with';
 

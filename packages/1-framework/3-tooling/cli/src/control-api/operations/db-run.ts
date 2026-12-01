@@ -686,13 +686,7 @@ export async function executeRun<TFamilyId extends string, TTargetId extends str
             migrationPlan,
             invocation: {
               ...options.invocation,
-              statementArgs: [
-                ...new Set(
-                  [...plannedTexts, ...consented].map(({ verb, text }) =>
-                    statementFlag({ verb, text }),
-                  ),
-                ),
-              ],
+              statementArgs: rerunStatementFlags([...plannedTexts, ...consented]),
             },
           }),
     );
@@ -1064,4 +1058,15 @@ function statementsNeedingMigrationFile(
       !(statement.kind === 'convert' && statement.entity === 'model')
     );
   });
+}
+
+/**
+ * The run's statements as the flags a re-run repeats. One `--delete` answers every question about
+ * its subject, so a second would answer none; one `--allow` answers one access change, so each stays.
+ */
+function rerunStatementFlags(statements: readonly StatementText[]): readonly string[] {
+  const flags = statements.map(statementFlag);
+  return flags.filter(
+    (flag, index) => statements[index]?.verb !== 'delete' || flags.indexOf(flag) === index,
+  );
 }

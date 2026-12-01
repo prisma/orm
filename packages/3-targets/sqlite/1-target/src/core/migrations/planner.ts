@@ -1,5 +1,6 @@
 import type { Contract } from '@internal/contract/types';
 import type {
+  ForeignKeyChecksByHand,
   MigrationOperationPolicy,
   PlannedStatements,
   SqlMigrationPlanner,
@@ -126,6 +127,21 @@ export type SqlitePlanResult =
  * `mapNodeIssueToCall` handles them uniformly alongside user-declared
  * indexes — no separate expansion step in the planner.
  */
+
+/**
+ * SQLite cannot drop a foreign key of a table or add one to it without rebuilding the table, and
+ * checks foreign keys only on a connection that turns them on.
+ */
+const SQLITE_FOREIGN_KEY_CHECKS_BY_HAND: ForeignKeyChecksByHand = {
+  off: 'turn off foreign key checks with `PRAGMA foreign_keys = OFF` (outside a transaction: SQLite ignores it inside one)',
+  on: [
+    'turn them on again with `PRAGMA foreign_keys = ON`',
+    'run `PRAGMA foreign_key_check`, which lists every row that refers to no row',
+  ],
+  enforcedWhen:
+    'with foreign key checks on (`PRAGMA foreign_keys = ON`; SQLite starts each connection with them off)',
+};
+
 export class SqliteMigrationPlanner
   implements SqlMigrationPlanner<SqlitePlanTargetDetails>, MigrationPlanner<'sql', 'sqlite'>
 {
@@ -422,6 +438,7 @@ export class SqliteMigrationPlanner
             complete: options.origin === null,
           };
         },
+        foreignKeyChecksByHand: SQLITE_FOREIGN_KEY_CHECKS_BY_HAND,
         apply: (call) => working.apply(call),
       },
     });

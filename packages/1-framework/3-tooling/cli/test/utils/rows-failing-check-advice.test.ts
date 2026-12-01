@@ -56,15 +56,18 @@ describe('the advice when existing rows fail a check the apply adds', () => {
     ]);
   });
 
-  it('on db update, says it cannot keep the data, and to plan the change with migration plan instead', () => {
+  it('on db update, says it cannot keep the data, and to plan the change with migration plan instead, with the run statements but --allow', () => {
     const error = dbUpdateRunnerFailureError(
       failure,
       { rowsFailingCheck: replacing },
-      { migrationPlan: toEmitted(originOf(FROM)), invocation: PROJECT },
+      {
+        migrationPlan: toEmitted(originOf(FROM)),
+        invocation: { ...PROJECT, statementArgs: ['--allow Account', '--delete User.nick'] },
+      },
     );
 
     expect(labels(error)).toEqual([
-      '`{bin} db update` cannot keep this data. Plan the change with `{bin} migration plan --from sha256:0123`, add an operation that updates those rows to fit check "user_address_shape_5c02601b" to the migration.ts it writes, after the operation that drops check "user_address_shape_9a7e984c" and before the operation that adds check "user_address_shape_5c02601b", run `node <migration directory>/migration.ts` for the directory it writes, and apply it with `{bin} db migrate`',
+      '`{bin} db update` cannot keep this data. Plan the change with `{bin} migration plan --from sha256:0123 --delete User.nick`, add an operation that updates those rows to fit check "user_address_shape_5c02601b" to the migration.ts it writes, after the operation that drops check "user_address_shape_9a7e984c" and before the operation that adds check "user_address_shape_5c02601b", run `node <migration directory>/migration.ts` for the directory it writes, and apply it with `{bin} db migrate`',
     ]);
     expect(JSON.stringify(error.nextActions)).not.toContain('drift');
   });

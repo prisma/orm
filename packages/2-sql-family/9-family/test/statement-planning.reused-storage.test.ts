@@ -4,9 +4,12 @@ import type {
   MigrationOperationClass,
   OpFactoryCall,
 } from '@internal/framework-components/control';
+import type { ReferentialAction } from '@internal/sql-contract/types';
 import { describe, expect, it } from 'vitest';
+import { capitalized } from '../src/core/migrations/plan-text';
 import {
   type ColumnDependents,
+  type ForeignKeyChecksByHand,
   planStatements,
   type StatementOwnership,
 } from '../src/core/migrations/statement-planning';
@@ -201,7 +204,7 @@ describe('planStatements, a new field stored in a key column of a field the chan
       ),
     ).toMatchObject({
       summary: 'Cannot drop column "users"."id": column "author_id" of table "posts" refers to it',
-      why: `Your contract removes field "User.id" and adds field "User.userId", stored in the same column, "id". Deleting the values of "User.id" would drop the column and add it again empty. Column "author_id" of table "posts" refers to column "id", so column "id" cannot be dropped. To keep the values for "User.userId", pass \`--rename User.id:User.userId\`. ${route('make these changes yourself, in this order: drop the foreign key of column "author_id" of table "posts", give column "id" its new values, set column "author_id" to the new value of the row it referred to, and add that foreign key again. While that foreign key is in place, it stops either value change')}`,
+      why: `Your contract removes field "User.id" and adds field "User.userId", stored in the same column, "id". Deleting the values of "User.id" would drop the column and add it again empty. Column "author_id" of table "posts" refers to column "id", so column "id" cannot be dropped. To keep the values for "User.userId", pass \`--rename User.id:User.userId\`. ${route('make these changes yourself, in this order: drop the foreign key of column "author_id" of table "posts", give column "id" its new values, set column "author_id" of table "posts" to the new value of the row it referred to, and add that foreign key again. While that foreign key is in place, it stops either value change')}`,
     });
   });
 
@@ -234,50 +237,144 @@ describe('planStatements, a new field stored in a key column of a field the chan
     ).toMatchObject({
       summary:
         'Cannot drop column "users"."id": it is the primary key of table "users", and column "author_id" of table "posts" refers to it',
-      why: `Your contract removes field "User.id" and adds field "User.userId", stored in the same column, "id". Deleting the values of "User.id" would drop the column and add it again empty. "id" is the primary key of table "users", and column "author_id" of table "posts" refers to it, so column "id" cannot be dropped. To keep the values for "User.userId", pass \`--rename User.id:User.userId\`. ${route('make these changes yourself, in this order: drop the foreign key of column "author_id" of table "posts", give column "id" its new values, set column "author_id" to the new value of the row it referred to, and add that foreign key again. While that foreign key is in place, it stops either value change')}`,
+      why: `Your contract removes field "User.id" and adds field "User.userId", stored in the same column, "id". Deleting the values of "User.id" would drop the column and add it again empty. "id" is the primary key of table "users", and column "author_id" of table "posts" refers to it, so column "id" cannot be dropped. To keep the values for "User.userId", pass \`--rename User.id:User.userId\`. ${route('make these changes yourself, in this order: drop the foreign key of column "author_id" of table "posts", give column "id" its new values, set column "author_id" of table "posts" to the new value of the row it referred to, and add that foreign key again. While that foreign key is in place, it stops either value change')}`,
     });
   });
 
+  const POSTS = 'column "author_id" of table "posts"';
+  const COMMENTS = 'column "author_id" of table "comments"';
+  const BOTH = `${POSTS} and ${COMMENTS}`;
+  const CHECKS: ForeignKeyChecksByHand = {
+    off: 'turn foreign key checks off',
+    on: ['turn them on again', 'list the rows that refer to no row'],
+    enforcedWhen: 'with foreign key checks on',
+  };
   it.each([
     {
-      onUpdate: 'cascade' as const,
-      change:
-        'give column "id" its new values yourself; the foreign key of column "author_id" of table "posts" cascades the new values to that column',
+      name: 'a cascading key',
+      keys: { posts: 'cascade' },
+      checks: undefined,
+      change: `give column "id" its new values yourself; the foreign key of ${POSTS} cascades the new values to that column`,
     },
     {
-      onUpdate: 'setNull' as const,
-      change:
-        'make these changes yourself, in this order: drop the foreign key of column "author_id" of table "posts", give column "id" its new values, set column "author_id" to the new value of the row it referred to, and add that foreign key again. Left in place, that foreign key would overwrite the references when column "id" changes',
+      name: 'a key set to set null',
+      keys: { posts: 'setNull' },
+      checks: undefined,
+      change: `make these changes yourself, in this order: drop the foreign key of ${POSTS}, give column "id" its new values, set ${POSTS} to the new value of the row it referred to, and add that foreign key again. Left in place, that foreign key would overwrite the references when column "id" changes`,
     },
     {
-      onUpdate: 'restrict' as const,
-      change:
-        'make these changes yourself, in this order: drop the foreign key of column "author_id" of table "posts", give column "id" its new values, set column "author_id" to the new value of the row it referred to, and add that foreign key again. While that foreign key is in place, it stops either value change',
+      name: 'a key set to restrict',
+      keys: { posts: 'restrict' },
+      checks: undefined,
+      change: `make these changes yourself, in this order: drop the foreign key of ${POSTS}, give column "id" its new values, set ${POSTS} to the new value of the row it referred to, and add that foreign key again. While that foreign key is in place, it stops either value change`,
     },
-  ])(
-    'gives the by-hand change for a referencing foreign key set to $onUpdate on update',
-    ({ onUpdate, change }) => {
-      const post = {
-        table: 'posts',
-        fields: { authorId: 'author_id' },
-        foreignKeys: [{ columns: ['author_id'], table: 'users', references: ['id'], onUpdate }],
-      };
-      expect(
-        rejection(
-          plan(
-            contractOf({ User: { table: 'users', fields: { id: 'id' } }, Post: post }),
-            contractOf({ User: { table: 'users', fields: { userId: 'id' } }, Post: post }),
-            fakeTarget(['app.users', 'app.posts'], {
+    {
+      name: 'two blocking keys whose columns share a name',
+      keys: { posts: undefined, comments: 'restrict' },
+      checks: undefined,
+      change: `make these changes yourself, in this order: drop the foreign keys of ${BOTH}, give column "id" its new values, set ${BOTH} to the new value of the row each referred to, and add those foreign keys again. While those foreign keys are in place, they stop either value change`,
+    },
+    {
+      name: 'a key set to set null beside a blocking key',
+      keys: { posts: 'setNull', comments: 'restrict' },
+      checks: undefined,
+      change: `make these changes yourself, in this order: drop the foreign keys of ${BOTH}, give column "id" its new values, set ${BOTH} to the new value of the row each referred to, and add those foreign keys again. Left in place, those foreign keys would stop the changes or overwrite the references when column "id" changes`,
+    },
+    {
+      name: 'a cascading key beside a blocking key',
+      keys: { posts: 'cascade', comments: undefined },
+      checks: undefined,
+      change: `make these changes yourself, in this order: drop the foreign key of ${COMMENTS}, give column "id" its new values, set ${COMMENTS} to the new value of the row it referred to, and add that foreign key again. While that foreign key is in place, it stops either value change. The foreign key of ${POSTS} cascades the new values to that column`,
+    },
+    {
+      name: 'a cascading key, on a target that turns foreign key checks off',
+      keys: { posts: 'cascade' },
+      checks: CHECKS,
+      change: `with foreign key checks on, give column "id" its new values yourself; the foreign key of ${POSTS} cascades the new values to that column`,
+    },
+    {
+      name: 'a blocking key, on a target that turns foreign key checks off',
+      keys: { posts: undefined },
+      checks: CHECKS,
+      change: `make these changes yourself, in this order: turn foreign key checks off, give column "id" its new values, set ${POSTS} to the new value of the row it referred to, turn them on again, and list the rows that refer to no row. With foreign key checks on, that foreign key stops either value change`,
+    },
+    {
+      name: 'a key set to set null beside a blocking key, on a target that turns foreign key checks off',
+      keys: { posts: 'setNull', comments: 'restrict' },
+      checks: CHECKS,
+      change: `make these changes yourself, in this order: turn foreign key checks off, give column "id" its new values, set ${BOTH} to the new value of the row each referred to, turn them on again, and list the rows that refer to no row. With foreign key checks on, those foreign keys would stop the changes or overwrite the references when column "id" changes`,
+    },
+    {
+      name: 'a cascading key beside a blocking key, on a target that turns foreign key checks off',
+      keys: { posts: 'cascade', comments: undefined },
+      checks: CHECKS,
+      change: `make these changes yourself, in this order: turn foreign key checks off, give column "id" its new values, set ${BOTH} to the new value of the row each referred to, turn them on again, and list the rows that refer to no row. With foreign key checks on, the foreign key of ${COMMENTS} stops either value change. With them off, the foreign key of ${POSTS} cascades nothing, so its column is set too`,
+    },
+  ] as const)('gives the by-hand change for $name', ({ keys, checks, change }) => {
+    const referring = (table: string, onUpdate: ReferentialAction | undefined) => ({
+      table,
+      fields: { authorId: 'author_id' },
+      foreignKeys: [
+        {
+          columns: ['author_id'],
+          table: 'users',
+          references: ['id'],
+          ...(onUpdate === undefined ? {} : { onUpdate }),
+        },
+      ],
+    });
+    const others = {
+      Post: referring('posts', keys.posts),
+      ...('comments' in keys ? { Comment: referring('comments', keys.comments) } : {}),
+    };
+    const referringColumns =
+      'comments' in keys ? `${capitalized(BOTH)} refer` : `${capitalized(POSTS)} refers`;
+    expect(
+      rejection(
+        plan(
+          contractOf({ User: { table: 'users', fields: { id: 'id' } }, ...others }),
+          contractOf({ User: { table: 'users', fields: { userId: 'id' } }, ...others }),
+          {
+            ...fakeTarget(['app.users', 'app.posts', 'app.comments'], {
               'app.users': ['id'],
               'app.posts': ['author_id'],
+              'app.comments': ['author_id'],
             }),
-          ),
-        ).why,
-      ).toBe(
-        `Your contract removes field "User.id" and adds field "User.userId", stored in the same column, "id". Deleting the values of "User.id" would drop the column and add it again empty. Column "author_id" of table "posts" refers to column "id", so column "id" cannot be dropped. To keep the values for "User.userId", pass \`--rename User.id:User.userId\`. ${route(change)}`,
-      );
-    },
-  );
+            foreignKeyChecksByHand: checks,
+          },
+        ),
+      ).why,
+    ).toBe(
+      `Your contract removes field "User.id" and adds field "User.userId", stored in the same column, "id". Deleting the values of "User.id" would drop the column and add it again empty. ${referringColumns} to column "id", so column "id" cannot be dropped. To keep the values for "User.userId", pass \`--rename User.id:User.userId\`. ${route(change)}`,
+    );
+  });
+
+  it('leaves out of the by-hand change a foreign key the contract removes', () => {
+    const post = (
+      foreignKeys: readonly { columns: string[]; table: string; references: string[] }[],
+    ) => ({
+      table: 'posts',
+      fields: { authorId: 'author_id' },
+      foreignKeys,
+    });
+    expect(
+      rejection(
+        plan(
+          contractOf({
+            User: { table: 'users', fields: { id: 'id' } },
+            Post: post([{ columns: ['author_id'], table: 'users', references: ['id'] }]),
+          }),
+          contractOf({ User: { table: 'users', fields: { userId: 'id' } }, Post: post([]) }),
+          fakeTarget(['app.users', 'app.posts'], {
+            'app.users': ['id'],
+            'app.posts': ['author_id'],
+          }),
+        ),
+      ).why,
+    ).toBe(
+      `Your contract removes field "User.id" and adds field "User.userId", stored in the same column, "id". Deleting the values of "User.id" would drop the column and add it again empty. Column "author_id" of table "posts" refers to column "id", so column "id" cannot be dropped. To keep the values for "User.userId", pass \`--rename User.id:User.userId\`. ${route('change the values in column "id" yourself')}`,
+    );
+  });
 
   it('finds a foreign key of a table in another namespace that references the column', () => {
     expect(

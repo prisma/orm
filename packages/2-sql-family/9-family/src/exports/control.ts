@@ -151,6 +151,7 @@ export type {
   ColumnOnOneSide,
   FieldStatementColumns,
   FieldStorageEffect,
+  ForeignKeyChecksByHand,
   ModelStorageEffect,
   NamespaceRename,
   NamespaceStatementTarget,

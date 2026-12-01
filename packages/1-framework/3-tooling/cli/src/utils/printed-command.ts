@@ -10,7 +10,8 @@ import {
   migrationPlanFromForStatements,
   noSignatureReplayText,
 } from '../control-api/operations/plan-arguments';
-import { shellQuoted } from '../control-api/statements/statement-flag';
+import { shellQuoted, statementFlag } from '../control-api/statements/statement-flag';
+import type { StatementText } from '../control-api/statements/statement-text';
 import { migrationPlanStatementVerbs } from '../orm/statement-verbs';
 import { chooseAction, runCommandAction } from './next-actions';
 
@@ -121,6 +122,15 @@ export function migrationPlanStatements(flags: readonly string[]): readonly stri
     const verb = /^--(\w+)[ =]/.exec(flag)?.[1];
     return verb === undefined || Object.hasOwn(migrationPlanStatementVerbs, verb);
   });
+}
+
+/** The statements that `migration plan` takes, as flags: it has no `--allow`. */
+export function migrationPlanStatementFlags(
+  statements: readonly StatementText[],
+): readonly string[] {
+  return statements
+    .filter(({ verb }) => Object.hasOwn(migrationPlanStatementVerbs, verb))
+    .map(statementFlag);
 }
 
 /** The `db update` the user ran, with the flags they gave and `statements`, by default the run's own. */
