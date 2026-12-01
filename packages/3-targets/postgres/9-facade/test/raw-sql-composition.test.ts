@@ -1,5 +1,5 @@
 import { postgresRawCodecInferer } from '@internal/adapter-postgres/adapter';
-import { createAggregateFunctions, sql } from '@internal/sql-builder/runtime';
+import { sql } from '@internal/sql-builder/runtime';
 import type { AnyExpression } from '@internal/sql-relational-core/ast';
 import {
   AggregateExpr,
@@ -70,18 +70,32 @@ function makeStubContext(): ExecutionContext<Contract> {
     },
     queryOperations: { entries: () => ({}) },
     aggregateDescriptors: countOnlyAggregates,
-    codecDescriptors: { descriptorFor: () => undefined, values: () => [].values() },
+    codecDescriptors: {
+      descriptorFor: () => undefined,
+      values: () => [{ codecId: 'pg/bool@1', traits: ['equality', 'boolean'] }].values(),
+    },
     applyMutationDefaults: () => [],
   } as unknown as ExecutionContext<Contract>;
 }
 
-// `createAggregateFunctions` returns a generic `Functions<QC>` whose `rawSql` field
+// The `fns` of a select callback is a generic `Functions<QC>` whose `rawSql` field
 // may be `RawSqlTag | undefined` depending on the QC type parameter. In these tests
 // we always construct the fns with a concrete tag, so the field is always present;
 // casting via `as unknown as { rawSql: RawSqlTag }` is safe here and avoids
 // propagating the generic QC type into test scaffolding.
 function rawSqlOf(fns: unknown, tag: ReturnType<typeof createRawSql>): typeof tag {
   return (fns as unknown as { raw: typeof tag }).raw;
+}
+
+function aliasedSelectFns(): unknown {
+  let captured: unknown;
+  sql({ context: makeStubContext(), rawCodecInferer: postgresRawCodecInferer })
+    .public.users.select('captured', (_f, fns) => {
+      captured = fns;
+      return fns.raw`1`.returns('pg/int4@1');
+    })
+    .buildAst();
+  return captured;
 }
 
 describe('rawSql composition with the typed builder', () => {
@@ -108,8 +122,7 @@ describe('rawSql composition with the typed builder', () => {
     const adapter = postgresRawCodecInferer;
     const tag = createRawSql(adapter);
 
-    // Use createAggregateFunctions directly — same dispatch path as the aliased-select branch.
-    const fns = createAggregateFunctions({}, adapter, countOnlyAggregates, 'pg/bool@1');
+    const fns = aliasedSelectFns();
     const rawSql = rawSqlOf(fns, tag);
 
     // Field proxy top-level access produces IdentifierRef (not ColumnRef); simulate that here.
@@ -135,8 +148,7 @@ describe('rawSql composition with the typed builder', () => {
     const adapter = postgresRawCodecInferer;
     const tag = createRawSql(adapter);
 
-    // Use createAggregateFunctions directly — same dispatch path as the bulk-object-select branch.
-    const fns = createAggregateFunctions({}, adapter, countOnlyAggregates, 'pg/bool@1');
+    const fns = aliasedSelectFns();
     const rawSql = rawSqlOf(fns, tag);
 
     const idExpr = {
@@ -173,8 +185,7 @@ describe('rawSql composition with the typed builder', () => {
     const adapter = postgresRawCodecInferer;
     const tag = createRawSql(adapter);
 
-    // Use createAggregateFunctions directly — same dispatch path as the .where branch.
-    const fns = createAggregateFunctions({}, adapter, countOnlyAggregates, 'pg/bool@1');
+    const fns = aliasedSelectFns();
     const rawSql = rawSqlOf(fns, tag);
 
     // Top-level field proxy produces IdentifierRef for createdAt.
@@ -207,7 +218,7 @@ describe('rawSql composition with the typed builder', () => {
     const adapter = postgresRawCodecInferer;
     const tag = createRawSql(adapter);
 
-    const fns = createAggregateFunctions({}, adapter, countOnlyAggregates, 'pg/bool@1');
+    const fns = aliasedSelectFns();
     const rawSql = rawSqlOf(fns, tag);
 
     // Top-level field proxy produces IdentifierRef for score.
@@ -239,7 +250,7 @@ describe('rawSql composition with the typed builder', () => {
     const adapter = postgresRawCodecInferer;
     const tag = createRawSql(adapter);
 
-    const fns = createAggregateFunctions({}, adapter, countOnlyAggregates, 'pg/bool@1');
+    const fns = aliasedSelectFns();
     const rawSql = rawSqlOf(fns, tag);
 
     const scoreExpr = {
@@ -273,7 +284,7 @@ describe('rawSql composition with the typed builder', () => {
     const adapter = postgresRawCodecInferer;
     const tag = createRawSql(adapter);
 
-    const fns = createAggregateFunctions({}, adapter, countOnlyAggregates, 'pg/bool@1');
+    const fns = aliasedSelectFns();
     const rawSql = rawSqlOf(fns, tag);
 
     const scoreExpr = {
