@@ -2,13 +2,14 @@ import type { Contract } from '@internal/contract/types';
 import type { CodecDescriptor, CodecRef } from '@internal/framework-components/codec';
 import type { AggregateResultNullability } from '@internal/framework-components/components';
 import type { MutationDefaults } from '@internal/framework-components/runtime';
-import type { SqlStorage } from '@internal/sql-contract/types';
+import type { ExtractCodecTypes, SqlStorage } from '@internal/sql-contract/types';
 import type { SqlOperationRegistry } from '@internal/sql-operations';
 import { assertDefined } from '@internal/utils/assertions';
+import { blindCast } from '@internal/utils/casts';
 import type { SqlAggregateDescriptor, SqlAggregateLowering } from './aggregate-descriptor';
 import type { ContractCodecRegistry } from './ast/codec-types';
 import type { CollectionMethodContribution } from './collection-methods';
-import type { RawCodecInferer } from './expression';
+import type { BooleanCodecId, RawCodecInferer } from './expression';
 
 /**
  * Codec-id-keyed accessor for descriptor metadata. The unified read API for codec-id-keyed metadata (`traits`) — non-branching for parameterized vs. non-parameterized codecs. Every codec ships natively as a `CodecDescriptor` through the unified `codecs:` contributor slot (see ADR 208).
@@ -37,10 +38,17 @@ export interface CodecDescriptorRegistry {
   values(): IterableIterator<CodecDescriptor<unknown>>;
 }
 
-export function booleanCodecIdOf(registry: CodecDescriptorRegistry): string {
-  const descriptor = [...registry.values()].find(({ traits }) => traits.includes('boolean'));
+export function booleanCodecIdOf<TContract extends Contract<SqlStorage>>(
+  context: ExecutionContext<TContract>,
+): BooleanCodecId<ExtractCodecTypes<TContract>> {
+  const descriptor = [...context.codecDescriptors.values()].find(({ traits }) =>
+    traits.includes('boolean'),
+  );
   assertDefined(descriptor, 'The stack registers no codec with the boolean trait');
-  return descriptor.codecId;
+  return blindCast<
+    BooleanCodecId<ExtractCodecTypes<TContract>>,
+    'the descriptor registry of a context is built from its contract, so its codec with the boolean trait is the one the contract codec types name'
+  >(descriptor.codecId);
 }
 
 /**

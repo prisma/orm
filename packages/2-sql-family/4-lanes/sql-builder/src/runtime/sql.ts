@@ -42,7 +42,7 @@ export function sql<C extends Contract<SqlStorage> & TableProxyContract>(
     aggregates: context.aggregateDescriptors,
     materializesWithoutTypeParams: (codecId) =>
       descriptorMaterializesWithoutTypeParams(context.codecDescriptors.descriptorFor(codecId)),
-    booleanCodecId: booleanCodecIdOf(context.codecDescriptors),
+    booleanCodecId: booleanCodecIdOf(context),
   };
 
   const { storage } = context.contract;

@@ -109,10 +109,7 @@ function createOrmFunctions<TContract extends Contract<SqlStorage>>(
 ): OrmFunctions<TContract> {
   type CT = ExtractCodecTypes<TContract>;
   const operations = context.queryOperations.entries();
-  const booleanCodecId = blindCast<
-    BooleanCodecId<CT>,
-    'the descriptor registry of the context is built from the contract, so its codec with the boolean trait is the one the contract codec types name'
-  >(booleanCodecIdOf(context.codecDescriptors));
+  const booleanCodecId = booleanCodecIdOf(context);
   const fns = createFunctions<{
     readonly codecTypes: CT;
     readonly queryOperationTypes: ExtractQueryOperationTypes<TContract>;
