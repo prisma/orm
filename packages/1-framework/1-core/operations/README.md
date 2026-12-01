@@ -9,9 +9,9 @@ This package provides a generic, target-neutral operation registry. It's part of
 ## Responsibilities
 
 - **Operation Registry**: Generic operation registry interface and implementation
-  - `OperationRegistry<T>`: Generic interface for registering operations and keying them by name and codec, parameterized by entry type. `register(name, descriptor, contributorId)` records which package provides the operation; `settle(codecs)` resolves each operation to the codecs it applies to (an operation attached by traits to every given codec that carries them) and returns `SettledOperations<T>`. Two packages may each have an operation with one name for different codecs; `settle` refuses, with `CONTRACT.PACK_CONTRIBUTION_INVALID`, two that reach one codec, two for list fields, and an operation with no `self` beside another of its name.
+  - `OperationRegistry<T>`: Generic interface for registering operations and keying them by name and codec, parameterized by entry type. `register(name, descriptor, contributedBy)` records which component provides the operation; `settle(codecs)` resolves each operation to the codecs it applies to (an operation attached by traits to every given codec that carries them) and returns `SettledOperations<T>`. Two components may each have an operation with one name for different codecs; `settle` refuses, with `CONTRACT.PACK_CONTRIBUTION_INVALID`, two that reach one codec. A family adds its own refusals around it.
   - `SettledOperations<T>`: `byCodecId` (for each codec, its operations by name) and `byName` (every operation with a name)
-  - `OperationCodec`: What settling reads of a codec, its id and traits
+  - `OperationCodecTraits`: What settling reads of a codec, its id and traits
   - `createOperationRegistry<T>()`: Factory function to create operation registries
   - `OperationEntry`: Base entry type with `self` and `impl`
   - `OperationDescriptor<T>`: Alias for the entry shape used at registration sites

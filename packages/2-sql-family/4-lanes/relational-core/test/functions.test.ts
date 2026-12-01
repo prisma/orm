@@ -70,7 +70,7 @@ function settled(
       registry.register(name, operation, packageId);
     }
   }
-  return registry.settle(codecs);
+  return registry.settle(codecs, 'postgres');
 }
 
 const noOperations = settled({});
@@ -464,18 +464,79 @@ describe('one operation name from two packages', () => {
     );
   });
 
-  it('refuses a first argument none of them applies to', () => {
-    expect(() => call('distance', 3, column('t', 'b', float8))).toThrow(
+  it('calls the extension operation when the first argument chooses none by codec', () => {
+    expect(call('distance', column('t', 'n', int4), column('t', 'w', vector))).toEqual(
+      new OperationExpr({
+        method: 'distance',
+        self: ColumnRef.of('t', 'n'),
+        args: [ColumnRef.of('t', 'w')],
+        returns: float8,
+        lowering: { targetFamily: 'sql', template: '{{self}} <-> {{arg0}}' },
+      }),
+    );
+  });
+});
+
+describe('an extension operation called with a value first, after the target adds its name', () => {
+  const marker = (by: string) => (first: unknown) => ({
+    returnType: { codecId: 'pg/float8@1', nullable: false },
+    by,
+    first,
+  });
+  const extensionOnly = createFunctions(
+    settled({ acme: { similarity: { self: { codecId: 'acme/vec@1' }, impl: marker('acme') } } }),
+    stubInferer,
+  );
+  const afterTheTargetAddsIt = createFunctions(
+    settled({
+      postgres: { similarity: { self: { codecId: 'pg/float8@1' }, impl: marker('postgres') } },
+      acme: { similarity: { self: { codecId: 'acme/vec@1' }, impl: marker('acme') } },
+    }),
+    stubInferer,
+  );
+  const similarity = (fns: object) =>
+    Reflect.get(fns, 'similarity') as (...args: unknown[]) => { by: string };
+
+  it('keeps calling the extension operation', () => {
+    expect([
+      similarity(extensionOnly)([1, 2, 3]),
+      similarity(afterTheTargetAddsIt)([1, 2, 3]),
+    ]).toEqual([
+      { returnType: { codecId: 'pg/float8@1', nullable: false }, by: 'acme', first: [1, 2, 3] },
+      { returnType: { codecId: 'pg/float8@1', nullable: false }, by: 'acme', first: [1, 2, 3] },
+    ]);
+  });
+
+  it('calls the target operation for a column of its codec', () => {
+    const float8: ScopeField = { codecId: 'pg/float8@1', nullable: false };
+    expect(similarity(afterTheTargetAddsIt)(column('t', 'a', float8)).by).toBe('postgres');
+  });
+
+  it('is refused when two extensions provide the name, naming what each applies to', () => {
+    const twoExtensions = createFunctions(
+      settled({
+        acme: { similarity: { self: { codecId: 'acme/vec@1' }, impl: marker('acme') } },
+        other: { similarity: { self: { many: true }, impl: marker('other') } },
+      }),
+      stubInferer,
+    );
+
+    expect(() => similarity(twoExtensions)(3)).toThrow(
       expect.objectContaining({
         code: 'RUNTIME.ARGUMENT_INVALID',
         message:
-          'fns.distance received a first argument of number, and none of its 2 operations applies to it. Several packages provide an operation named "distance", so fns.distance chooses one by the codec of its first argument: pass a column or an expression of a codec one of them applies to.',
-        meta: { helper: 'distance', argument: 'first', received: 'number' },
+          'fns.similarity received a first argument of a number, which has no codec. Several packages provide an operation named "similarity", and fns.similarity chooses one by the codec of its first argument: they apply to codec "acme/vec@1" or list fields. Pass a column or an expression of one of those as the first argument.',
+        meta: {
+          helper: 'similarity',
+          argument: 'first',
+          received: 'a number, which has no codec',
+          appliesTo: ['codec "acme/vec@1"', 'list fields'],
+        },
       }),
     );
-    expect(() => call('distance', column('t', 'n', int4), column('t', 'b', float8))).toThrow(
+    expect(() => similarity(twoExtensions)(column('t', 'n', int4))).toThrow(
       expect.objectContaining({
-        meta: { helper: 'distance', argument: 'first', received: 'codec "pg/int4@1"' },
+        message: expect.stringContaining('first argument of codec "pg/int4@1".'),
       }),
     );
   });
@@ -485,13 +546,20 @@ describe('an operation named like a built-in function added after 8.0', () => {
   it('wins over the built-in function', () => {
     const impl = () => new ExpressionImpl(LiteralExpr.of(1), int4);
     const fns = createFunctions(
-      { byCodecId: new Map(), byName: new Map([['exists', [{ impl }]]]) },
+      {
+        byCodecId: new Map(),
+        byName: new Map([['exists', [{ impl }]]]),
+        fromExtensions: new Map([['exists', [{ impl }]]]),
+      },
       stubInferer,
     );
 
     expect(Reflect.get(fns, 'exists')).toBe(impl);
   });
 });
+
+/** Built-in functions added after 8.0.0, which stay off `reservedQueryOperationNames` (ADR 342). */
+const builtinFunctionsAddedAfter80: readonly string[] = [];
 
 const builtinFunctionNames = {
   eq: true,
@@ -523,10 +591,16 @@ describe('the names a query operation may not take', () => {
 
     expect(names.filter((name) => Reflect.get(fns, name) === undefined)).toEqual([]);
     expect(
-      names.filter((name) => !reservedQueryOperationNames.has(name)),
+      names.filter(
+        (name) =>
+          !reservedQueryOperationNames.has(name) && !builtinFunctionsAddedAfter80.includes(name),
+      ),
       rootVersion.startsWith('8.0.0-')
         ? 'Until 8.0.0 is released, add each new built-in function to reservedQueryOperationNames.'
-        : 'A built-in function added after 8.0.0 must not go on reservedQueryOperationNames: that would refuse every extension that already has an operation with its name, which then wins over the built-in (ADR 342). Leave it off the list and leave it out of builtinFunctionNames here.',
+        : 'A built-in function added after 8.0.0 must not go on reservedQueryOperationNames: that would refuse every extension that already has an operation with its name, which then wins over the built-in (ADR 342). Add it to builtinFunctionsAddedAfter80 here instead.',
+    ).toEqual([]);
+    expect(
+      builtinFunctionsAddedAfter80.filter((name) => reservedQueryOperationNames.has(name)),
     ).toEqual([]);
   });
 });

@@ -7,7 +7,7 @@ import type { AnyExpression } from '@internal/sql-relational-core/ast';
 import type { CodecExpression, Expression } from '@internal/sql-relational-core/expression';
 import type { QueryOperationTypes as PostgresOperations } from '@internal/target-postgres/operation-types';
 import { describe, expectTypeOf, test } from 'vitest';
-import type { ModelAccessor, ModelCallbackTools } from '../src/exports/index';
+import type { ModelAccessor, ModelCallbackTools, Orderable } from '../src/exports/index';
 import type {
   AggregateTypes,
   CodecTypes,
@@ -69,9 +69,22 @@ describe('one operation name from two packages, on different codecs', () => {
   });
 
   test('is one fns function with each package signature as an overload', () => {
-    expectTypeOf(tools.fns.distance(post.views, 3)).not.toBeAny();
-    expectTypeOf(tools.fns.distance(post.title, 'x')).not.toBeAny();
+    expectTypeOf(tools.fns.distance(post.views, 3)).toEqualTypeOf<Float & Orderable>();
+    expectTypeOf(tools.fns.distance(post.title, 'x')).toEqualTypeOf<Float & Orderable>();
     // @ts-expect-error a text column takes the text overload's argument
     tools.fns.distance(post.title, 3);
+  });
+});
+
+type IntersectedOperations = WithOperations<PostgresOperations<CodecTypes> & NumberDistance>;
+
+declare const oldPost: ModelAccessor<IntersectedOperations, 'Post'>;
+declare const oldTools: ModelCallbackTools<IntersectedOperations, 'Post'>;
+
+describe('a contract.d.ts emitted with & before this change', () => {
+  test('keeps its field methods and fns', () => {
+    expectTypeOf(oldPost.views.distance).parameters.toEqualTypeOf<[other: number]>();
+    expectTypeOf(oldPost.title.ilike).returns.toEqualTypeOf<AnyExpression>();
+    expectTypeOf(oldTools.fns.distance(oldPost.views, 3)).toEqualTypeOf<Float & Orderable>();
   });
 });

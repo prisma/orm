@@ -84,7 +84,7 @@ test('prepared shorthand does not add equality to an untraited codec', () => {
   expectTypeOf<typeof params.id>().not.toExtend<
     ShorthandWhereFilter<NoEqualityContract, 'public', 'User'>['id']
   >();
-  expectTypeOf<ModelAccessor<NoEqualityContract, 'User'>['id']['eq']>().toBeNever();
+  expectTypeOf<ModelAccessor<NoEqualityContract, 'User'>['id']>().not.toHaveProperty('eq');
 });
 
 type RefinedInputContract = ContractWithTypeMaps<

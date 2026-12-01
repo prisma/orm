@@ -1,20 +1,22 @@
 import { describe, expect, it } from 'vitest';
 import {
-  assertExtensionAggregatesBesideQueryOperations,
   createSqlOperationRegistry,
   reservedQueryOperationNames,
   type SqlOperationDescriptor,
 } from '../src/index';
 
+const noopImpl = () => ({ returnType: { codecId: 'pg/bool@1', nullable: false } });
+
+const descriptor = (overrides?: Partial<SqlOperationDescriptor>): SqlOperationDescriptor => ({
+  self: { codecId: 'pg/vector@1' },
+  impl: noopImpl,
+  ...overrides,
+});
+
+const RENAME_ADVICE =
+  'Compose only one of these packages, or rename the operation in one of them; an extension avoids this by giving its operations a prefix of its own.';
+
 describe('SqlOperationRegistry', () => {
-  const noopImpl = () => ({ returnType: { codecId: 'pg/bool@1', nullable: false } });
-
-  const descriptor = (overrides?: Partial<SqlOperationDescriptor>): SqlOperationDescriptor => ({
-    self: { codecId: 'pg/vector@1' },
-    impl: noopImpl,
-    ...overrides,
-  });
-
   it('keys operations by name and codec', () => {
     const registry = createSqlOperationRegistry();
     registry.register('cosineDistance', descriptor(), 'pgvector');
@@ -33,6 +35,18 @@ describe('SqlOperationRegistry', () => {
     });
   });
 
+  it('lists the operations extensions provide apart from those of the target and its adapter', () => {
+    const registry = createSqlOperationRegistry();
+    const fromTarget = descriptor({ self: { codecId: 'pg/float8@1' } });
+    const fromExtension = descriptor();
+    registry.register('distance', fromTarget, 'postgres');
+    registry.register('distance', fromExtension, 'pgvector');
+
+    expect([...registry.settle([], 'postgres').fromExtensions]).toEqual([
+      ['distance', [fromExtension]],
+    ]);
+  });
+
   it.each([...reservedQueryOperationNames])('refuses an operation named %s', (name) => {
     const registry = createSqlOperationRegistry();
 
@@ -40,35 +54,48 @@ describe('SqlOperationRegistry', () => {
       expect.objectContaining({
         code: 'CONTRACT.PACK_CONTRIBUTION_INVALID',
         message: `Package "acme" provides the query operation "${name}", which is the name of a built-in function, field method or aggregate. Rename the operation in "acme"; an extension avoids this by giving its operations a prefix of its own.`,
-        meta: { operation: name, packages: ['acme'] },
+        meta: { operation: name, packIds: ['acme'] },
       }),
     );
   });
-});
 
-describe('an extension aggregate beside a query operation of its name', () => {
-  it('is refused when the two come from different packages', () => {
-    expect(() =>
-      assertExtensionAggregatesBesideQueryOperations(
-        [{ name: 'median', contributorId: 'acme' }],
-        [{ name: 'median', contributorId: 'postgres' }],
-      ),
-    ).toThrow(
+  it.each(['__proto__', 'constructor', 'toString', 'valueOf', 'hasOwnProperty', 'then'])(
+    'refuses an operation named %s, which every object or promise has',
+    (name) => {
+      expect(() => createSqlOperationRegistry().register(name, descriptor(), 'acme')).toThrow(
+        expect.objectContaining({
+          code: 'CONTRACT.PACK_CONTRIBUTION_INVALID',
+          message: `Package "acme" provides the query operation "${name}", a name every JavaScript object or promise already has. Rename the operation in "acme"; an extension avoids this by giving its operations a prefix of its own.`,
+        }),
+      );
+    },
+  );
+
+  it('refuses two operations for list fields with one name', () => {
+    const registry = createSqlOperationRegistry();
+    registry.register('contains', descriptor({ self: { many: true } }), 'postgres');
+    registry.register('contains', descriptor({ self: { many: true } }), 'acme');
+
+    expect(() => registry.settle([])).toThrow(
       expect.objectContaining({
         code: 'CONTRACT.PACK_CONTRIBUTION_INVALID',
-        message:
-          'Package "acme" provides the aggregate operation "median" and package "postgres" the query operation "median", which share fns.median where a query aggregates. Compose only one of these packages, or rename the operation in one of them; an extension avoids this by giving its operations a prefix of its own.',
-        meta: { operation: 'median', packages: ['acme', 'postgres'] },
+        message: `Packages "postgres" and "acme" both provide the query operation "contains" for list fields. List fields can have only one operation with a name. ${RENAME_ADVICE}`,
+        meta: { operation: 'contains', packIds: ['postgres', 'acme'] },
       }),
     );
   });
 
-  it('is kept when one package provides both', () => {
-    expect(() =>
-      assertExtensionAggregatesBesideQueryOperations(
-        [{ name: 'median', contributorId: 'acme' }],
-        [{ name: 'median', contributorId: 'acme' }],
-      ),
-    ).not.toThrow();
+  it('refuses an operation without self beside another with its name', () => {
+    const registry = createSqlOperationRegistry();
+    registry.register('toTsquery', descriptor({ self: { traits: ['textual'] } }), 'acme');
+    registry.register('toTsquery', { impl: noopImpl }, 'postgres');
+
+    expect(() => registry.settle([])).toThrow(
+      expect.objectContaining({
+        code: 'CONTRACT.PACK_CONTRIBUTION_INVALID',
+        message: `Packages "acme" and "postgres" both provide the query operation "toTsquery". The one from "postgres" applies to no field, so it is called only as fns.toTsquery and must have a name of its own. ${RENAME_ADVICE}`,
+        meta: { operation: 'toTsquery', packIds: ['acme', 'postgres'] },
+      }),
+    );
   });
 });

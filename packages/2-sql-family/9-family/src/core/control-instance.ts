@@ -54,18 +54,13 @@ import { assertDescriptorSelfConsistency } from '@internal/migration-tools/space
 import { requiresNameUniqueAcrossNamespaces } from '@internal/sql-contract/entity-handle-lowering-hook';
 import { normalizeSqlStorage } from '@internal/sql-contract/normal-form';
 import type { SqlControlDriverInstance, SqlStorage } from '@internal/sql-contract/types';
-import {
-  assertExtensionAggregatesBesideQueryOperations,
-  type ContributedName,
-  createSqlOperationRegistry,
-  type SqlOperationDescriptors,
-} from '@internal/sql-operations';
 import type {
   AnyQueryAst,
   DdlNode,
   LowererContext,
   SqlExecuteRequest,
 } from '@internal/sql-relational-core/ast';
+import { settleSqlQueryOperations } from '@internal/sql-relational-core/query-operation-settlement';
 import type { SqlSchemaIRNode, SqlTableIR } from '@internal/sql-schema-ir/types';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
@@ -518,44 +513,6 @@ export function assertPackEntitiesDeclaredOnce(
   }
 }
 
-interface QueryOperationContributor {
-  readonly id: string;
-  readonly kind: string;
-  readonly queryOperations?: () => SqlOperationDescriptors;
-  readonly types?: {
-    readonly aggregateDescriptors?: ReadonlyArray<{ readonly operation: string }>;
-  };
-}
-
-/**
- * Settles the query operations the target, adapter and extensions provide against the stack's codecs, so `contract emit` refuses what the client refuses when it starts: two packages' operations with one name for one codec, a built-in name, and an extension's aggregate beside another package's operation of its name.
- */
-export function assertQueryOperationsSettle(
-  contributors: ReadonlyArray<QueryOperationContributor>,
-  codecs: Iterable<{ readonly codecId: string; readonly traits: readonly string[] }>,
-): void {
-  const registry = createSqlOperationRegistry();
-  const names: ContributedName[] = [];
-  for (const contributor of contributors) {
-    for (const [name, operation] of Object.entries(contributor.queryOperations?.() ?? {})) {
-      registry.register(name, operation, contributor.id);
-      names.push({ name, contributorId: contributor.id });
-    }
-  }
-  registry.settle(codecs);
-  assertExtensionAggregatesBesideQueryOperations(
-    contributors
-      .filter((contributor) => contributor.kind === 'extension')
-      .flatMap((contributor) =>
-        (contributor.types?.aggregateDescriptors ?? []).map(({ operation }) => ({
-          name: operation,
-          contributorId: contributor.id,
-        })),
-      ),
-    names,
-  );
-}
-
 export function createSqlFamilyInstance<TTargetId extends string>(
   stack: ControlStack<'sql', TTargetId>,
 ): SqlFamilyInstance {
@@ -601,15 +558,15 @@ export function createSqlFamilyInstance<TTargetId extends string>(
 
   assertNoCrossSpaceFkReverseReferences(extensions);
   assertPackEntitiesDeclaredOnce(extensions, stack.authoringContributions.entityTypes);
-  assertQueryOperationsSettle(
-    [
-      blindCast<
+  settleSqlQueryOperations(
+    {
+      target: blindCast<
         SqlControlTargetDescriptor<TTargetId, unknown>,
         'reading the optional target-descriptor queryOperations hook'
       >(target),
       adapter,
-      ...extensions,
-    ],
+      extensions,
+    },
     stack.codecDescriptors,
   );
 

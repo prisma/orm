@@ -7,6 +7,8 @@ import type {
   ExtractQueryOperationTypes,
   HasExecutionCreateDefault,
   IsOptionalCreateColumn,
+  QueryOperationNames,
+  QueryOperationsNamed,
   QueryOperationTypesBase,
   SqlStorage,
   StorageColumn,
@@ -353,30 +355,42 @@ type OpMatchesField<Op, CodecId extends string, CT extends Record<string, unknow
       : false
   : false;
 
-/** One package's operations that reach a field of the codec, as column methods. */
-type PackageCodecOperations<
-  Ops,
+/** The operation named `Name` that reaches a field of the codec: at most one, since the registry refuses two packages' operations with one name for one codec. */
+type OperationForCodec<
+  OT,
+  Name extends string,
   CodecId extends string,
   CT extends Record<string, unknown>,
-> = Ops extends unknown
-  ? {
-      [OpName in keyof Ops & string as OpMatchesField<Ops[OpName], CodecId, CT> extends true
-        ? OpName
-        : never]: QueryOperationMethod<Ops[OpName], CT>;
-    }
-  : never;
+> =
+  QueryOperationsNamed<OT, Name> extends infer Op
+    ? Op extends unknown
+      ? OpMatchesField<Op, CodecId, CT> extends true
+        ? Op
+        : never
+      : never
+    : never;
 
-/** The column methods every package's operations give a field of the codec. The registry refuses two packages' operations with one name for one codec, so the packages' methods never share a name here. */
-type CodecOperations<
-  TContract extends Contract<SqlStorage>,
-  CodecId extends string,
-> = UnionToIntersection<
-  PackageCodecOperations<
-    ExtractQueryOperationTypes<TContract>,
-    CodecId,
+/** The column methods every package's operations give a field of the codec. */
+type CodecOperations<TContract extends Contract<SqlStorage>, CodecId extends string> = {
+  [Name in QueryOperationNames<ExtractQueryOperationTypes<TContract>> as [
+    OperationForCodec<
+      ExtractQueryOperationTypes<TContract>,
+      Name,
+      CodecId,
+      ExtractCodecTypes<TContract>
+    >,
+  ] extends [never]
+    ? never
+    : Name]: QueryOperationMethod<
+    OperationForCodec<
+      ExtractQueryOperationTypes<TContract>,
+      Name,
+      CodecId,
+      ExtractCodecTypes<TContract>
+    >,
     ExtractCodecTypes<TContract>
-  >
->;
+  >;
+};
 
 type FieldOperations<
   TContract extends Contract<SqlStorage>,
@@ -762,9 +776,19 @@ export type OrmFunctionsOf<
   readonly raw: OrmRawSqlTag;
   readonly and: OrmLogicalFunction<CT>;
   readonly or: OrmLogicalFunction<CT>;
-} & UnionToIntersection<
-    OT extends unknown ? { readonly [K in keyof OT]: OrmOperation<OT[K]['impl'], CT> } : never
+} & {
+  readonly [Name in QueryOperationNames<OT>]: OrmOverloads<
+    OrmOperationOf<QueryOperationsNamed<OT, Name>, CT>
   >;
+};
+
+type OrmOverloads<Functions> = [Functions] extends [never] ? never : UnionToIntersection<Functions>;
+
+type OrmOperationOf<Op, CT extends Record<string, unknown>> = Op extends {
+  readonly impl: infer Impl;
+}
+  ? OrmOperation<Impl, CT>
+  : never;
 
 /** The SQL query builder's functions for a contract, as the ORM's callbacks receive them. */
 export type OrmFunctions<TContract extends Contract<SqlStorage>> = OrmFunctionsOf<

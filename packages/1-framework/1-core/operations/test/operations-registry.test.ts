@@ -2,7 +2,7 @@ import { isStructuredError } from '@internal/utils/structured-error';
 import { describe, expect, it } from 'vitest';
 import {
   createOperationRegistry,
-  type OperationCodec,
+  type OperationCodecTraits,
   type OperationDescriptor,
   type OperationEntry,
 } from '../src/index';
@@ -16,7 +16,7 @@ const descriptor = (overrides?: Partial<OperationEntry>): OperationDescriptor =>
   ...overrides,
 });
 
-const codecs: readonly OperationCodec[] = [
+const codecs: readonly OperationCodecTraits[] = [
   { codecId: 'pg/text@1', traits: ['equality', 'textual'] },
   { codecId: 'pg/float8@1', traits: ['equality', 'numeric'] },
   { codecId: 'pg/vector@1', traits: [] },
@@ -113,8 +113,8 @@ describe('OperationRegistry', () => {
       ).toMatchObject({
         code: 'CONTRACT.PACK_CONTRIBUTION_INVALID',
         message:
-          'Packages "pgvector" and "acme" both provide the query operation "distance" for codec "pg/vector@1". A codec can have only one operation with a name. Compose only one of these packages, or rename the operation in one of them; an extension avoids this by giving its operations a prefix of its own.',
-        meta: { operation: 'distance', codecId: 'pg/vector@1', packages: ['pgvector', 'acme'] },
+          'Packages "pgvector" and "acme" both provide the operation "distance" for codec "pg/vector@1". A codec can have only one operation with a name. Compose only one of these packages, or rename the operation in one of them; an extension avoids this by giving its operations a prefix of its own.',
+        meta: { operation: 'distance', codecId: 'pg/vector@1', packIds: ['pgvector', 'acme'] },
       });
     });
 
@@ -126,7 +126,7 @@ describe('OperationRegistry', () => {
         }),
       ).toMatchObject({
         code: 'CONTRACT.PACK_CONTRIBUTION_INVALID',
-        meta: { operation: 'ilike', codecId: 'acme/ltext@1', packages: ['postgres', 'acme'] },
+        meta: { operation: 'ilike', codecId: 'acme/ltext@1', packIds: ['postgres', 'acme'] },
       });
     });
 
@@ -137,37 +137,22 @@ describe('OperationRegistry', () => {
           registry.register('ilike', descriptor({ self: { traits: ['equality'] } }), 'acme');
         }),
       ).toMatchObject({
-        meta: { operation: 'ilike', codecId: 'pg/text@1', packages: ['postgres', 'acme'] },
+        meta: { operation: 'ilike', codecId: 'pg/text@1', packIds: ['postgres', 'acme'] },
       });
     });
+  });
 
-    it('two operations for list fields with one name', () => {
-      expect(
-        refusal((registry) => {
-          registry.register('contains', descriptor({ self: { many: true } }), 'postgres');
-          registry.register('contains', descriptor({ self: { many: true } }), 'acme');
-        }),
-      ).toMatchObject({
-        code: 'CONTRACT.PACK_CONTRIBUTION_INVALID',
-        message:
-          'Packages "postgres" and "acme" both provide the query operation "contains" for list fields. List fields can have only one operation with a name. Compose only one of these packages, or rename the operation in one of them; an extension avoids this by giving its operations a prefix of its own.',
-        meta: { operation: 'contains', packages: ['postgres', 'acme'] },
-      });
-    });
+  it('keeps operations for list fields, and without self, from two packages under one name', () => {
+    const registry = createOperationRegistry();
+    registry.register('contains', descriptor({ self: { many: true } }), 'postgres');
+    registry.register('contains', descriptor({ self: { many: true } }), 'acme');
+    registry.register('parse', { impl: noopImpl }, 'postgres');
+    registry.register('parse', { impl: noopImpl }, 'acme');
 
-    it('an operation without self beside another with its name', () => {
-      expect(
-        refusal((registry) => {
-          registry.register('toTsquery', descriptor({ self: { traits: ['textual'] } }), 'acme');
-          registry.register('toTsquery', { impl: noopImpl }, 'postgres');
-        }),
-      ).toMatchObject({
-        code: 'CONTRACT.PACK_CONTRIBUTION_INVALID',
-        message:
-          'Packages "acme" and "postgres" both provide the query operation "toTsquery". The one from "postgres" applies to no field, so it is called only as fns.toTsquery and must have a name of its own. Compose only one of these packages, or rename the operation in one of them; an extension avoids this by giving its operations a prefix of its own.',
-        meta: { operation: 'toTsquery', packages: ['acme', 'postgres'] },
-      });
-    });
+    const settled = registry.settle(codecs);
+    expect([settled.byName.get('contains')?.length, settled.byName.get('parse')?.length]).toEqual([
+      2, 2,
+    ]);
   });
 
   it('refuses one package registering one name twice', () => {
@@ -180,8 +165,8 @@ describe('OperationRegistry', () => {
     expect(isStructuredError(thrown)).toBe(true);
     expect(thrown).toMatchObject({
       code: 'CONTRACT.PACK_CONTRIBUTION_INVALID',
-      message: 'Package "pgvector" provides the query operation "cosineDistance" twice.',
-      meta: { operation: 'cosineDistance', packages: ['pgvector'] },
+      message: 'Package "pgvector" provides the operation "cosineDistance" twice.',
+      meta: { operation: 'cosineDistance', packIds: ['pgvector'] },
     });
   });
 

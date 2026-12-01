@@ -19,12 +19,11 @@ This package provides SQL-specific operation types that extend the generic `Oper
   - `SqlOperationDescriptor`: Alias for `SqlOperationEntry` used at registration sites
   - `SqlOperationDescriptors`: `Readonly<Record<string, SqlOperationDescriptor>>` — the keyed-record shape target/adapter/extension `queryOperations()` factories return
   - `SqlLoweringSpec`: SQL-specific lowering specification (`targetFamily`, `strategy`, `template`)
-  - `SqlOperationRegistry`: Typed registry alias (`OperationRegistry<SqlOperationEntry>`)
-  - `SqlQueryOperations`: The settled operations of a composed stack, keyed by name and codec; `ExecutionContext.queryOperations` has this type
+  - `SqlOperationRegistry`: The SQL registry: `register(name, descriptor, contributedBy)` and `settle(codecs, targetId)`
+  - `SqlQueryOperations`: The settled operations of a composed stack, keyed by name and codec, with `fromExtensions`, the operations extensions provide under each name; `ExecutionContext.queryOperations` has this type
 
 - **Registry Factory**: Typed factory for creating SQL operation registries
-  - `createSqlOperationRegistry()`: Creates a typed `SqlOperationRegistry` that also refuses an operation named in `reservedQueryOperationNames`
-  - `assertExtensionAggregatesBesideQueryOperations()`: Refuses an extension's aggregate operation beside another package's query operation of its name
+  - `createSqlOperationRegistry()`: Creates a `SqlOperationRegistry`. Beyond the framework's refusal of two packages on one codec, it refuses a name in `reservedQueryOperationNames` or one every JavaScript object or promise has, two operations of one name for list fields, and an operation without `self` beside another of its name, since `fns.<name>` has no codec to choose by among them. The SQL stack settles through `settleSqlQueryOperations` in `@internal/sql-relational-core/query-operation-settlement`, which start-up and `contract emit` both call
   - `reservedQueryOperationNames`: The names of the built-in `fns` functions, ORM field members and SQL target aggregates in 8.0, which no operation may take. A function, field method or target aggregate added after 8.0.0 does not join it; an operation with its name wins over it (ADR 342)
 
 ## Architecture

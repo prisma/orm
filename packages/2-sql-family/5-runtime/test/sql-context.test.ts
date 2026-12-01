@@ -173,7 +173,7 @@ describe('createExecutionContext', () => {
         code: 'CONTRACT.PACK_CONTRIBUTION_INVALID',
         message:
           'Packages "postgres" and "test-extension" both provide the aggregate operation "sum" for codec "test/ext@1". A codec can have an operation\'s overloads from only one package. Compose only one of these packages, or rename the operation in one of them; an extension avoids this by giving its operations a prefix of its own.',
-        meta: { operation: 'sum', codecId: 'test/ext@1', packages: ['postgres', 'test-extension'] },
+        meta: { operation: 'sum', codecId: 'test/ext@1', packIds: ['postgres', 'test-extension'] },
       }),
     );
   });
@@ -208,7 +208,7 @@ describe('createExecutionContext', () => {
     ).toThrow(
       expect.objectContaining({
         code: 'CONTRACT.PACK_CONTRIBUTION_INVALID',
-        meta: { operation: 'median', packages: ['test-extension', 'postgres'] },
+        meta: { operation: 'median', packIds: ['test-extension', 'postgres'] },
       }),
     );
   });
@@ -272,7 +272,7 @@ describe('createExecutionContext', () => {
           meta: {
             operation: 'distance',
             codecId: 'target/special@1',
-            packages: ['postgres', 'test-extension'],
+            packIds: ['postgres', 'test-extension'],
           },
         }),
       );

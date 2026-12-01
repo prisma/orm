@@ -3,6 +3,7 @@ import { reservedQueryOperationNames } from '@internal/sql-operations';
 import { describe, expect, it } from 'vitest';
 import { createCollectionTables } from '../src/collection-tables';
 import { createModelAccessor } from '../src/model-accessor';
+import { COMPARISON_METHODS_META } from '../src/types';
 import { getTestContext } from './helpers';
 
 const { version: rootVersion } = JSON.parse(
@@ -19,7 +20,10 @@ describe('the names a query operation may not take', () => {
       createCollectionTables(context.contract, 'public', 'Post'),
     ) as unknown as Record<string, object>;
     const members = [
-      ...new Set(['title', 'views'].flatMap((field) => Object.keys(post[field] ?? {}))),
+      ...new Set([
+        ...Object.keys(COMPARISON_METHODS_META),
+        ...['title', 'views'].flatMap((field) => Object.keys(post[field] ?? {})),
+      ]),
     ];
 
     expect(

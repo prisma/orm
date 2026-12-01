@@ -107,7 +107,7 @@ describe('createAggregateFunctions', () => {
 
   beforeEach(() => {
     fns = createAggregateFunctions<TestAggregateQC>(
-      { byCodecId: new Map(), byName: new Map() },
+      { byCodecId: new Map(), byName: new Map(), fromExtensions: new Map() },
       stubInferer,
       testAggregateRegistry(),
     );
@@ -234,12 +234,16 @@ describe('an aggregate a later release adds, named like an extension operation',
       ] as never),
     );
     const withoutOperation = createAggregateFunctions(
-      { byCodecId: new Map(), byName: new Map() },
+      { byCodecId: new Map(), byName: new Map(), fromExtensions: new Map() },
       stubInferer,
       laterAggregates,
     );
     const withOperation = createAggregateFunctions(
-      { byCodecId: new Map(), byName: new Map([['median', [{ impl: median }]]]) },
+      {
+        byCodecId: new Map(),
+        byName: new Map([['median', [{ impl: median }]]]),
+        fromExtensions: new Map([['median', [{ impl: median }]]]),
+      },
       stubInferer,
       laterAggregates,
     );

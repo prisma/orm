@@ -1,9 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { AggregateDescriptor } from '../src/shared/aggregate-descriptor';
-import {
-  aggregateOverloadClashes,
-  settleAggregateOverloads,
-} from '../src/shared/aggregate-overloads';
+import { settleAggregateOverloads } from '../src/shared/aggregate-overloads';
 
 const codecs = [
   { codecId: 'lib/int4@1', traits: ['numeric', 'order'] as const },
@@ -165,46 +162,49 @@ describe('settleAggregateOverloads', () => {
   });
 });
 
-describe('aggregate overloads from two packages', () => {
-  const from = (contributorId: string, descriptor: AggregateDescriptor) => ({
-    contributorId,
-    descriptor,
-  });
+describe('aggregate overloads from two components', () => {
+  const owners = new Map<AggregateDescriptor, string>();
+  const from = (contributedBy: string, descriptor: AggregateDescriptor) => {
+    const copy = { ...descriptor };
+    owners.set(copy, contributedBy);
+    return copy;
+  };
+  const clashesOf = (descriptors: AggregateDescriptor[]) =>
+    settleAggregateOverloads(descriptors, codecs, (descriptor) => owners.get(descriptor) ?? '')
+      .clashes;
 
-  it('do not clash on different codecs, or within one package', () => {
+  it('do not clash on different codecs, or within one component', () => {
     expect(
-      aggregateOverloadClashes(
-        [
-          from('target', sumNumeric),
-          from('target', sumInt8),
-          from('target', countRows),
-          from('acme', {
-            ...sumInt8,
-            operation: 'median',
-            input: { kind: 'codec', codecId: 'lib/text@1' },
-          }),
-          from('target', { ...sumNumeric, operation: 'median' }),
-        ],
-        codecs,
-      ),
+      clashesOf([
+        from('target', sumNumeric),
+        from('target', sumInt8),
+        from('target', countRows),
+        from('acme', {
+          ...sumInt8,
+          operation: 'median',
+          input: { kind: 'codec', codecId: 'lib/text@1' },
+        }),
+        from('target', { ...sumNumeric, operation: 'median' }),
+      ]),
     ).toEqual([]);
   });
 
   it('clash where an exact claim from one meets a trait claim from the other', () => {
-    expect(
-      aggregateOverloadClashes([from('target', sumNumeric), from('acme', sumInt8)], codecs),
-    ).toEqual([{ operation: 'sum', codecId: 'lib/int8@1', contributors: ['target', 'acme'] }]);
+    expect(clashesOf([from('target', sumNumeric), from('acme', sumInt8)])).toEqual([
+      { operation: 'sum', codecId: 'lib/int8@1', contributedBy: ['target', 'acme'] },
+    ]);
   });
 
   it('clash where an input-agnostic claim from one meets any claim from the other', () => {
     expect(
-      aggregateOverloadClashes(
-        [
-          from('target', countAnything),
-          from('acme', { ...countAnything, input: { kind: 'trait', trait: 'textual' } }),
-        ],
-        codecs,
-      ),
-    ).toEqual([{ operation: 'count', codecId: 'lib/text@1', contributors: ['target', 'acme'] }]);
+      clashesOf([
+        from('target', countAnything),
+        from('acme', { ...countAnything, input: { kind: 'trait', trait: 'textual' } }),
+      ]),
+    ).toEqual([{ operation: 'count', codecId: 'lib/text@1', contributedBy: ['target', 'acme'] }]);
+  });
+
+  it('are not reported without the components', () => {
+    expect(settleAggregateOverloads([sumNumeric, sumInt8], codecs).clashes).toEqual([]);
   });
 });

@@ -8,10 +8,7 @@ import type {
   ComponentDescriptor,
   ComponentMetadata,
 } from '@internal/framework-components/components';
-import {
-  assertAggregateOverloadsDoNotClash,
-  checkContractComponentRequirements,
-} from '@internal/framework-components/components';
+import { checkContractComponentRequirements } from '@internal/framework-components/components';
 import {
   createExecutionStack,
   type RuntimeAdapterDescriptor,
@@ -32,12 +29,7 @@ import {
 } from '@internal/framework-components/runtime';
 import { canonicalizeJson } from '@internal/framework-components/utils';
 import type { SqlStorage } from '@internal/sql-contract/types';
-import {
-  assertExtensionAggregatesBesideQueryOperations,
-  type ContributedName,
-  createSqlOperationRegistry,
-  type SqlOperationDescriptors,
-} from '@internal/sql-operations';
+import type { SqlOperationDescriptors } from '@internal/sql-operations';
 import { buildSqlAggregateDescriptorRegistry } from '@internal/sql-relational-core/aggregate-descriptor-registry';
 import type {
   Adapter,
@@ -53,6 +45,7 @@ import type {
   CodecDescriptorRegistry,
   ExecutionContext,
 } from '@internal/sql-relational-core/query-lane-context';
+import { settleSqlQueryOperations } from '@internal/sql-relational-core/query-operation-settlement';
 import { blindCast } from '@internal/utils/casts';
 import { createAstCodecResolver } from './codecs/ast-codec-resolver';
 
@@ -545,41 +538,13 @@ export function createExecutionContext<
   const { all: allCodecDescriptors, parameterized: parameterizedCodecDescriptors } =
     collectCodecDescriptors(contributors);
 
-  const queryOperationRegistry = createSqlOperationRegistry();
-  const queryOperationNames: ContributedName[] = [];
-  for (const contributor of contributors) {
-    const ops = contributor.queryOperations?.() ?? {};
-    for (const [name, op] of Object.entries(ops)) {
-      queryOperationRegistry.register(name, op, contributor.id);
-      queryOperationNames.push({ name, contributorId: contributor.id });
-    }
-  }
-
   const codecDescriptors = buildCodecDescriptorRegistry(allCodecDescriptors, contract.storage);
-  const queryOperations = queryOperationRegistry.settle(codecDescriptors.values());
   assertColumnCodecIntegrity(contract.storage, codecDescriptors);
   const aggregateDescriptors = buildSqlAggregateDescriptorRegistry(
     collectAggregateDescriptorContributions(contributors),
     codecDescriptors,
   );
-  assertExtensionAggregatesBesideQueryOperations(
-    stack.extensions.flatMap((extension) =>
-      (extension.types?.aggregateDescriptors ?? []).map(({ operation }) => ({
-        name: operation,
-        contributorId: extension.id,
-      })),
-    ),
-    queryOperationNames,
-  );
-  assertAggregateOverloadsDoNotClash(
-    contributors.flatMap((contributor) =>
-      (contributor.types?.aggregateDescriptors ?? []).map((descriptor) => ({
-        contributorId: contributor.id,
-        descriptor,
-      })),
-    ),
-    codecDescriptors.values(),
-  );
+  const queryOperations = settleSqlQueryOperations(stack, codecDescriptors.values());
   const mutationDefaultGeneratorRegistry = collectMutationDefaultGenerators(contributors);
   assertMutationDefaultGeneratorsAvailable(contract.execution, mutationDefaultGeneratorRegistry);
 

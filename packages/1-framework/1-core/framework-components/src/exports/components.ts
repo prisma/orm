@@ -17,18 +17,13 @@ export {
 } from '../shared/aggregate-descriptor';
 export type {
   AggregateCodecTraits,
-  AggregateContribution,
   AggregateOverloadAmbiguity,
   AggregateOverloadClash,
   AggregateOverloadDuplicate,
   SettledAggregateOperation,
   SettledAggregateOverloads,
 } from '../shared/aggregate-overloads';
-export {
-  aggregateOverloadClashes,
-  assertAggregateOverloadsDoNotClash,
-  settleAggregateOverloads,
-} from '../shared/aggregate-overloads';
+export { settleAggregateOverloads } from '../shared/aggregate-overloads';
 export type { CapabilityMatrix } from '../shared/capabilities';
 export { mergeCapabilityMatrices } from '../shared/capabilities';
 export type {

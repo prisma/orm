@@ -14,7 +14,7 @@ import type { Contract } from './fixtures/namespaced-contract';
 
 // These cases exercise the raw-SQL tag, not aggregate resolution, so the stub
 // contributes only what the one count() call among them needs.
-const noQueryOperations = { byCodecId: new Map(), byName: new Map() };
+const noQueryOperations = { byCodecId: new Map(), byName: new Map(), fromExtensions: new Map() };
 
 const countOnlyAggregates = {
   resolve: (operation: string) =>
@@ -70,7 +70,7 @@ function makeStubContext(): ExecutionContext<Contract> {
         },
       },
     },
-    queryOperations: { byCodecId: new Map(), byName: new Map() },
+    queryOperations: { byCodecId: new Map(), byName: new Map(), fromExtensions: new Map() },
     aggregateDescriptors: countOnlyAggregates,
     codecDescriptors: { descriptorFor: () => undefined },
     applyMutationDefaults: () => [],

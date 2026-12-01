@@ -107,7 +107,7 @@ const f = () => createFieldProxy(usersScope);
 
 function fns() {
   return createAggregateFunctions<ContributedQC>(
-    { byCodecId: new Map(), byName: new Map() },
+    { byCodecId: new Map(), byName: new Map(), fromExtensions: new Map() },
     stubInferer,
     contributedRegistry(),
   );
@@ -120,7 +120,7 @@ function db() {
     context: {
       operations: {},
       codecs: {},
-      queryOperations: { byCodecId: new Map(), byName: new Map() },
+      queryOperations: { byCodecId: new Map(), byName: new Map(), fromExtensions: new Map() },
       aggregateDescriptors: contributedRegistry(),
       types: {},
       applyMutationDefaults: () => [],

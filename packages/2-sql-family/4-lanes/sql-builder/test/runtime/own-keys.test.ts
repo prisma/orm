@@ -15,7 +15,7 @@ function db() {
     context: {
       operations: {},
       codecs: {},
-      queryOperations: { byCodecId: new Map(), byName: new Map() },
+      queryOperations: { byCodecId: new Map(), byName: new Map(), fromExtensions: new Map() },
       aggregateDescriptors: { resolve: () => undefined, values: function* () {} },
       types: {},
       applyMutationDefaults: () => [],

@@ -6,6 +6,7 @@ import type {
 } from '@internal/framework-components/control';
 import { createControlStack } from '@internal/framework-components/control';
 import type { SqlOperationDescriptors } from '@internal/sql-operations';
+import { blindCast } from '@internal/utils/casts';
 import { describe, expect, it } from 'vitest';
 import { createSqlFamilyInstance } from '../src/core/control-instance';
 
@@ -81,7 +82,7 @@ describe('the query operations of a SQL stack, when a command loads the configur
     ).toThrow(
       expect.objectContaining({
         code: 'CONTRACT.PACK_CONTRIBUTION_INVALID',
-        meta: { operation: 'distance', codecId: 'acme/point@1', packages: ['postgres', 'acme'] },
+        meta: { operation: 'distance', codecId: 'acme/point@1', packIds: ['postgres', 'acme'] },
       }),
     );
   });
@@ -90,7 +91,7 @@ describe('the query operations of a SQL stack, when a command loads the configur
     expect(() => createSqlFamilyInstance(stackWith({}, { and: { impl } }))).toThrow(
       expect.objectContaining({
         code: 'CONTRACT.PACK_CONTRIBUTION_INVALID',
-        meta: { operation: 'and', packages: ['acme'] },
+        meta: { operation: 'and', packIds: ['acme'] },
       }),
     );
   });
@@ -110,7 +111,47 @@ describe('the query operations of a SQL stack, when a command loads the configur
     ).toThrow(
       expect.objectContaining({
         code: 'CONTRACT.PACK_CONTRIBUTION_INVALID',
-        meta: { operation: 'median', packages: ['acme', 'postgres'] },
+        meta: { operation: 'median', packIds: ['acme', 'postgres'] },
+      }),
+    );
+  });
+
+  it('refuse aggregate overloads of one operation from two packages that reach one codec', () => {
+    const stack = stackWith({}, {}, [
+      {
+        operation: 'sum',
+        input: { kind: 'codec', codecId: 'pg/int4@1' },
+        output: { kind: 'self' },
+        nullable: true,
+      },
+    ]);
+    const withTargetSum: ControlStack<'sql', 'postgres'> = {
+      ...stack,
+      target: {
+        ...stack.target,
+        types: {
+          aggregateDescriptors: [
+            {
+              operation: 'sum',
+              input: { kind: 'trait', trait: 'numeric' },
+              output: { kind: 'self' },
+              nullable: true,
+            },
+          ],
+        },
+      },
+      codecDescriptors: [
+        blindCast<
+          ControlStack<'sql', 'postgres'>['codecDescriptors'][number],
+          'settling reads only the codec id and traits'
+        >({ codecId: 'pg/int4@1', traits: ['numeric'], dataType: 'test/int4' }),
+      ],
+    };
+
+    expect(() => createSqlFamilyInstance(withTargetSum)).toThrow(
+      expect.objectContaining({
+        code: 'CONTRACT.PACK_CONTRIBUTION_INVALID',
+        meta: { operation: 'sum', codecId: 'pg/int4@1', packIds: ['postgres', 'acme'] },
       }),
     );
   });
