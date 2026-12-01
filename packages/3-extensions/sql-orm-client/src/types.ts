@@ -40,7 +40,7 @@ import type {
 } from '@internal/sql-relational-core/index-reference';
 import type { ExecutionContext } from '@internal/sql-relational-core/query-lane-context';
 import type { ComputeColumnJsType, RuntimeScope } from '@internal/sql-relational-core/types';
-import type { ActivitySourceTarget } from '@internal/sql-runtime';
+import { type ActivitySourceTarget, listParameterElementsMayBeNull } from '@internal/sql-runtime';
 import { ifDefined } from '@internal/utils/defined';
 import type { CollectionTables } from './collection-tables';
 import type { HasRow } from './collection-types';
@@ -479,14 +479,6 @@ function scalarComparisonMethod(op: BinaryOp) {
   }) satisfies MethodFactory;
 }
 
-function holdsNullElements(value: unknown): boolean {
-  return (
-    isExpression(value) &&
-    'elementNullable' in value.returnType &&
-    value.returnType.elementNullable === true
-  );
-}
-
 function listComparisonMethod(op: BinaryOp) {
   return ((left, codec) => (values: unknown) => {
     const list = predicateExpression(values);
@@ -505,7 +497,14 @@ function listComparisonMethod(op: BinaryOp) {
         { meta: { op } },
       );
     }
-    if (holdsNullElements(values)) {
+    if (!isExpression(values) || values.returnType.many !== true) {
+      throw ormError(
+        'ORM.FILTER_UNSUPPORTED',
+        `ORM ${op} takes an array of values or a list parameter; it was given an expression of one value`,
+        { meta: { op } },
+      );
+    }
+    if (listParameterElementsMayBeNull(values)) {
       const parameter = list.kind === 'prepared-param-ref' ? list.name : undefined;
       throw ormError(
         'ORM.FILTER_UNSUPPORTED',

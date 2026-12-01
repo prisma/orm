@@ -1,6 +1,7 @@
 import type { QueryOperationTypesBase } from '@internal/sql-contract/types';
 import type { SqlOperationEntry } from '@internal/sql-operations';
 import { blindCast } from '@internal/utils/casts';
+import { structuredError } from '@internal/utils/structured-error';
 import type { CodecRef } from './ast/codec-types';
 import {
   AndExpr,
@@ -221,7 +222,18 @@ function inOrNotIn(
     return boolExpr(binaryFn(left, ListExpression.of(refs)));
   }
   const right = operand.buildAst();
-  return boolExpr(binaryFn(left, right.kind === 'select' ? SubqueryExpr.of(right) : right));
+  if (right.kind === 'select') return boolExpr(binaryFn(left, SubqueryExpr.of(right)));
+  if (!('returnType' in operand) || operand.returnType.many !== true) {
+    throw structuredError(
+      'ORM.ARGUMENT_INVALID',
+      `\`${op}\` takes an array of values, a subquery or an expression holding an array, such as a list parameter or a list column; it was given an expression of one value.`,
+      {
+        fix: `Pass the values as an array, as in \`fns.${op}(f.id, [value])\`, or declare the prepared parameter with \`many\`.`,
+        meta: { op },
+      },
+    );
+  }
+  return boolExpr(binaryFn(left, right));
 }
 
 function createBuiltinFunctions(rawCodecInferer: RawCodecInferer) {

@@ -24,11 +24,10 @@ export type ScopeField = {
   codecId: string;
   nullable: boolean;
   /**
-   * Marks a list-typed (scalar-array) field. When `true`, the field is an
-   * array of `codecId`-typed elements; list operations target it and the
-   * element type is `codecId`. Absent/`false` for scalar fields. Carried so
-   * `X` and `X[]` stay distinct at the type level (a list expression is not
-   * assignable to a scalar `CodecExpression` slot).
+   * Marks an expression whose value is an array of `codecId`-typed elements, such as a list
+   * column or a prepared list parameter. Absent/`false` for one value. Carried so `X` and `X[]`
+   * stay distinct at the type level (a list expression is not assignable to a scalar
+   * `CodecExpression` slot) and so `in`, `notIn`, `eq` and `ne` can tell an array operand apart.
    */
   many?: boolean;
   /**

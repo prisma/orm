@@ -27,11 +27,25 @@ function normalizeSpec(spec: ParamSpec): NormalizedSpec {
   };
 }
 
-type BindSiteReturnType = ScopeField & { readonly elementNullable?: boolean };
+/** The return type of a prepared list parameter's bind-site expression. */
+export type ListParameterReturnType = ScopeField & {
+  readonly many: true;
+  readonly elementNullable: boolean;
+  readonly codec: CodecRef;
+};
+
+type BindSiteReturnType = ScopeField | ListParameterReturnType;
 
 function returnTypeOf({ codec, nullable, elementNullable }: NormalizedSpec): BindSiteReturnType {
   if (codec.many !== true) return { codecId: codec.codecId, nullable };
-  return { codecId: codec.codecId, nullable, many: true, elementNullable };
+  return { codecId: codec.codecId, nullable, many: true, elementNullable, codec };
+}
+
+/** Whether `expression` is a prepared list parameter declared with `many: { elementNullable: true }`. */
+export function listParameterElementsMayBeNull(expression: Expression<ScopeField>): boolean {
+  const returnType: ScopeField & Partial<Pick<ListParameterReturnType, 'elementNullable'>> =
+    expression.returnType;
+  return returnType.many === true && returnType.elementNullable === true;
 }
 
 class BindSiteExpression implements Expression<BindSiteReturnType> {

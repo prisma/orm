@@ -334,6 +334,16 @@ describe('structured nullable prepared comparisons', () => {
       },
     );
 
+    it.each(['in', 'notIn'] as const)(
+      'refuses an expression of one value in %s with ORM.FILTER_UNSUPPORTED',
+      (op) => {
+        const comparison = COMPARISON_METHODS_META[op].create(column, { codecId: 'pg/int4@1' });
+        expect(() => comparison(id)).toThrow(
+          expect.objectContaining({ code: 'ORM.FILTER_UNSUPPORTED', meta: { op } }),
+        );
+      },
+    );
+
     it('names the parameter when refusing one whose elements may be null', () => {
       const comparison = COMPARISON_METHODS_META.notIn.create(column, { codecId: 'pg/int4@1' });
       expect(() => comparison(list('idsWithNulls', false, true))).toThrow(

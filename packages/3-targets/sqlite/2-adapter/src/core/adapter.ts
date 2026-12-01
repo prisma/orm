@@ -44,7 +44,7 @@ import type {
 import {
   collectOrderedParamRefs,
   isDdlNode,
-  isListExpressionMembership,
+  isMembershipInArray,
 } from '@internal/sql-relational-core/ast';
 import type { RawCodecInferer } from '@internal/sql-relational-core/expression';
 import type { SqliteCodecDescriptorRegistry } from '@internal/target-sqlite/codec-descriptor';
@@ -582,11 +582,11 @@ function renderBinary(expr: BinaryExpr, ctx: SqliteRenderContext): string {
       return 'TRUE';
     }
   }
-  if (isListExpressionMembership(expr)) {
+  if (isMembershipInArray(expr)) {
     throw structuredError(
       'RUNTIME.AST_UNSUPPORTED',
       'SQLite has no arrays, so `in` and `notIn` take a fixed list of values or a subquery, not a list expression such as a list parameter',
-      { meta: { target: 'sqlite', feature: 'membership-in-list-expression' } },
+      { meta: { target: 'sqlite', feature: 'membership-in-array' } },
     );
   }
 

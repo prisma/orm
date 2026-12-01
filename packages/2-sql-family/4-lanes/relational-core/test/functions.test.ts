@@ -311,6 +311,19 @@ describe('createFunctions', () => {
         );
       });
 
+      it.each(['in', 'notIn'] as const)(
+        '%s refuses an expression of one value with ORM.ARGUMENT_INVALID',
+        (op) => {
+          const one = new ExpressionImpl(IdentifierRef.of('other'), {
+            codecId: 'pg/int4@1',
+            nullable: false,
+          } as const);
+          expect(() => fns[op](id, one as never)).toThrow(
+            expect.objectContaining({ code: 'ORM.ARGUMENT_INVALID', meta: { op } }),
+          );
+        },
+      );
+
       it('in takes a list column as its right operand', () => {
         const name = new ExpressionImpl(IdentifierRef.of('name'), {
           codecId: 'pg/text@1',

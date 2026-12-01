@@ -27,7 +27,7 @@ import {
   type FunctionCallExpr,
   type InsertAst,
   type InsertValue,
-  isListExpressionMembership,
+  isMembershipInArray,
   type JoinAst,
   type JoinOnExpr,
   type JsonArrayAggExpr,
@@ -565,7 +565,7 @@ function renderListOperandMembership(
     throw adapterError(
       'RUNTIME.AST_UNSUPPORTED',
       'A row value cannot be tested for membership in a list expression: `in` and `notIn` take a list expression only with a single value on the left.',
-      { meta: { target: 'postgres', feature: 'row-membership-in-list-expression' } },
+      { meta: { target: 'postgres', feature: 'row-membership-in-array' } },
     );
   }
   const left = renderExpr(expr.left, contract, pim);
@@ -584,7 +584,7 @@ function renderBinary(expr: BinaryExpr, contract: PostgresContract, pim: ParamIn
       return 'TRUE';
     }
   }
-  if (isListExpressionMembership(expr)) {
+  if (isMembershipInArray(expr)) {
     return renderListOperandMembership(expr, contract, pim);
   }
 

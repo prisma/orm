@@ -38,10 +38,7 @@ import type {
   UpdateAst,
   WindowFuncExpr,
 } from '@internal/sql-relational-core/ast';
-import {
-  collectOrderedParamRefs,
-  isListExpressionMembership,
-} from '@internal/sql-relational-core/ast';
+import { collectOrderedParamRefs, isMembershipInArray } from '@internal/sql-relational-core/ast';
 import type { MysqlCodecDescriptorRegistry } from '@internal/target-mysql/codec-descriptor';
 import { mysqlError } from '@internal/target-mysql/errors';
 import type { MysqlRuntimeTargetMeta } from '@internal/target-mysql/runtime';
@@ -633,9 +630,9 @@ export class MysqlSqlRenderer {
       if (expr.op === 'in') return 'FALSE';
       if (expr.op === 'notIn') return 'TRUE';
     }
-    if (isListExpressionMembership(expr)) {
+    if (isMembershipInArray(expr)) {
       throw this.unsupported(
-        'membership-in-list-expression',
+        'membership-in-array',
         `${this.target.displayName} has no arrays, so \`in\` and \`notIn\` take a fixed list of values or a subquery, not a list expression such as a list parameter`,
       );
     }

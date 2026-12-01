@@ -102,10 +102,11 @@ type ResolvedUpdateValues<
     : UpdateValues<Table, CT>;
 
 type ResolvedUpdateExpressions<Table extends StorageTable> = {
-  [K in keyof Table['columns']]?: Expression<{
-    codecId: Table['columns'][K]['codecId'];
-    nullable: boolean;
-  }>;
+  [K in keyof Table['columns']]?: Table['columns'][K] extends {
+    readonly many: true | { readonly elementNullable: boolean };
+  }
+    ? Expression<{ codecId: Table['columns'][K]['codecId']; nullable: boolean; many: true }>
+    : Expression<{ codecId: Table['columns'][K]['codecId']; nullable: boolean; many?: never }>;
 };
 
 /**

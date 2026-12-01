@@ -254,7 +254,7 @@ describe('MariaDB lowering of membership in a list expression', () => {
     expect(() => sqlOf(ast)).toThrow(
       expect.objectContaining({
         code: 'RUNTIME.AST_UNSUPPORTED',
-        meta: { target: 'mariadb', feature: 'membership-in-list-expression' },
+        meta: { target: 'mariadb', feature: 'membership-in-array' },
       }),
     );
   });

@@ -60,7 +60,7 @@ describe('SQLite adapter membership in a list expression', () => {
     expect(() => adapter.lower(ast, { contract })).toThrow(
       expect.objectContaining({
         code: 'RUNTIME.AST_UNSUPPORTED',
-        meta: { target: 'sqlite', feature: 'membership-in-list-expression' },
+        meta: { target: 'sqlite', feature: 'membership-in-array' },
       }),
     );
   });

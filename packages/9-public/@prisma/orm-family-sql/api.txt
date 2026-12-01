@@ -937,7 +937,7 @@
 (not exported) type ResolvedScalarCreateInput<TContract extends Contract<SqlStorage>, ModelName extends string, VariantValue extends string | undefined, NsId extends string = never> = ClosedWhenEmpty<IsPolymorphicBase<TContract, ModelName, NsId> extends true ? VariantValue extends string ? Omit<RowCreateFields<TContract, ModelName, NsId>, DiscriminatorFieldName<TContract, ModelName, NsId>> & RowCreateFields<TContract, VariantModelName<TContract, ModelName, VariantValue, NsId>, VariantModelNamespace<TContract, ModelName, VariantValue, NsId>> : never : RowCreateFields<TContract, ModelName, NsId>>
 (not exported) type ResolvedStorageColumn<TContract extends Contract<SqlStorage>, ModelName extends string, FieldName extends string, NsId extends string = never> = ModelTableName_2<TContract, ModelName, NsId> extends (infer TableName extends string) ? FieldColumnName<TContract, ModelName, FieldName, NsId> extends (infer ColName extends string) ? NamespaceTableDef<TContract, TableName, ResolvedNsId<TContract, ModelName, NsId>> extends { readonly columns: infer Columns; } ? ColName extends keyof Columns ? Columns[ColName] extends StorageColumn ? Columns[ColName] : never : never : never : never : never
 (not exported) type ResolvedTypeMap<Map> = { readonly [Ns in keyof Map]: { readonly [Entity in keyof Map[Ns]]: string extends keyof Map[Ns][Entity] ? Map[Ns][Entity] : { readonly [Name in keyof Map[Ns][Entity]]: Map[Ns][Entity][Name]; }; }; }
-(not exported) type ResolvedUpdateExpressions<Table extends StorageTable> = { [K in keyof Table['columns']]?: Expression<{ codecId: Table['columns'][K]['codecId']; nullable: boolean; }>; }
+(not exported) type ResolvedUpdateExpressions<Table extends StorageTable> = { [K in keyof Table['columns']]?: Table['columns'][K] extends { readonly many: true | { readonly elementNullable: boolean; }; } ? Expression<{ codecId: Table['columns'][K]['codecId']; nullable: boolean; many: true; }> : Expression<{ codecId: Table['columns'][K]['codecId']; nullable: boolean; many?: never; }>; }
 (not exported) type ResolvedUpdateValues<C extends TableProxyContract, NsId extends string, Table extends StorageTable, TableName extends string, CT extends Record<string, { readonly input: unknown; }>> = StorageColumnMapAt<ExtractStorageColumnInputTypes<C>, NsId, TableName> extends (infer ColMap) ? [ColMap] extends [never] ? UpdateValues<Table, CT> : { [K in keyof ColMap]?: ColMap[K]; } : UpdateValues<Table, CT>
 (not exported) type ReturnedRow<RowType extends Record<string, ScopeField>> = [keyof RowType] extends [never] ? 'no RETURNING clause' : RowType
 (not exported) type ReturningCapability = { db: { returning: true; }; }
@@ -3843,7 +3843,7 @@
 ./relational-core/ast: function isAggregateFn(name: string): name is AggregateFn
 ./relational-core/ast: function isAggregateProjection(item: ProjectionItem): boolean
 ./relational-core/ast: function isDdlNode(value: unknown): value is DdlNode
-./relational-core/ast: function isListExpressionMembership(expr: BinaryExpr): boolean
+./relational-core/ast: function isMembershipInArray(expr: BinaryExpr): boolean
 ./relational-core/ast: function isOrderByDirection(value: unknown): value is Direction
 ./relational-core/ast: function isOrderByNulls(value: unknown): value is OrderByNulls
 ./relational-core/ast: function isQueryAst(value: unknown): value is AnyQueryAst
@@ -4897,7 +4897,7 @@
 ./relational-core: function isAggregateProjection(item: ProjectionItem): boolean
 ./relational-core: function isDdlNode(value: unknown): value is DdlNode
 ./relational-core: function isExpression(value: unknown): value is Expression<ScopeField>
-./relational-core: function isListExpressionMembership(expr: BinaryExpr): boolean
+./relational-core: function isMembershipInArray(expr: BinaryExpr): boolean
 ./relational-core: function isOrderByDirection(value: unknown): value is Direction
 ./relational-core: function isOrderByNulls(value: unknown): value is OrderByNulls
 ./relational-core: function isQueryAst(value: unknown): value is AnyQueryAst
@@ -5308,6 +5308,7 @@
 ./runtime: function interactiveTransactionsAvailable(contract: Contract<SqlStorage>): boolean
 ./runtime: function lazyActivitySource(source: () => ActivitySource): ActivitySource
 ./runtime: function lints(options?: LintsOptions): SqlMiddleware
+./runtime: function listParameterElementsMayBeNull(expression: Expression<ScopeField>): boolean
 ./runtime: function lowerSqlPlan<Row>(adapter: Adapter<AnyQueryAst, Contract<SqlStorage>, LoweredStatement>, contract: Contract<SqlStorage>, queryPlan: SqlQueryPlan<Row>): SqlExecutionPlan<Row>
 ./runtime: function planContentHashOn(target: RuntimeScope, plan: HashablePlan): Promise<string>
 ./runtime: function startActivityOn<K extends ClientActivityKind>(target: RuntimeScope, activity: StartActivity<K>): Promise<ActivityHandle<K>>
@@ -5474,6 +5475,7 @@
 ./runtime: type DelegatingRuntime = Pick<Runtime, 'connection' | 'execute' | 'prepare' | 'query'> & ActivitySourceTarget
 ./runtime: type HashablePlan = BoundPreparedStatement | SqlExecutionPlan | SqlQueryPlan
 ./runtime: type InteractiveTransactionsListed<TContract extends Contract<SqlStorage>> = NoneMissing<InteractiveTransactionsNotListed<TContract['requiredCapabilities']>, '`transaction()` is unavailable: your contract declares no dependency on `', '`'>
+./runtime: type ListParameterReturnType = ScopeField & { readonly many: true; readonly elementNullable: boolean; readonly codec: CodecRef; }
 ./runtime: type ParamSpec<CT extends CodecTypesBase = CodecTypesBase> = (keyof CT & string) | { readonly codecId: keyof CT & string; readonly typeParams?: JsonValue; readonly nullable?: boolean; readonly many?: { readonly elementNullable: boolean; }; }
 ./runtime: type ParamsFromDeclaration<D, CT extends CodecTypesBase> = { readonly [K in keyof D]: D[K] extends { readonly many: infer M; } ? (DeclaredNullable<D[K]> extends true ? null : never) | ReadonlyArray<CodecValue<DeclaredCodecId<D[K]>, DeclaredElementNullable<M>, CT>> : CodecValue<DeclaredCodecId<D[K]>, DeclaredNullable<D[K]>, CT>; }
 ./runtime: type PrepareCallback<D, Row> = (params: BindSiteParams<D>) => SqlQueryPlan<Row>

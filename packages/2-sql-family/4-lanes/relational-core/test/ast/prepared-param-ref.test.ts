@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   BinaryExpr,
   ColumnRef,
-  isListExpressionMembership,
+  isMembershipInArray,
   ListExpression,
   PreparedParamRef,
   SelectAst,
@@ -36,23 +36,23 @@ describe('PreparedParamRef declaration metadata', () => {
   });
 });
 
-describe('isListExpressionMembership', () => {
+describe('isMembershipInArray', () => {
   const column = ColumnRef.of('items', 'value');
   const ids = PreparedParamRef.of('ids', { codecId: 'test/value@1', many: true });
 
   it('holds for in and notIn with a list expression on the right', () => {
     expect([
-      isListExpressionMembership(BinaryExpr.in(column, ids)),
-      isListExpressionMembership(BinaryExpr.notIn(column, ColumnRef.of('items', 'values'))),
+      isMembershipInArray(BinaryExpr.in(column, ids)),
+      isMembershipInArray(BinaryExpr.notIn(column, ColumnRef.of('items', 'values'))),
     ]).toEqual([true, true]);
   });
 
   it('does not hold for a fixed list, a subquery or another operator', () => {
     const subquery = SubqueryExpr.of(SelectAst.from(TableSource.named('items')));
     expect([
-      isListExpressionMembership(BinaryExpr.in(column, ListExpression.of([ids]))),
-      isListExpressionMembership(BinaryExpr.in(column, subquery)),
-      isListExpressionMembership(BinaryExpr.eq(column, ids)),
+      isMembershipInArray(BinaryExpr.in(column, ListExpression.of([ids]))),
+      isMembershipInArray(BinaryExpr.in(column, subquery)),
+      isMembershipInArray(BinaryExpr.eq(column, ids)),
     ]).toEqual([false, false, false]);
   });
 });

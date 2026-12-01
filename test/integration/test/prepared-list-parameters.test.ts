@@ -421,4 +421,31 @@ describe('a prepared list parameter on PostgreSQL', () => {
     },
     timeouts.spinUpPpgDev,
   );
+
+  it(
+    'writes a list parameter to a list column through an update callback',
+    async () => {
+      await withCompanies(async (db) => {
+        const runtime = await db.connect();
+        const setTags = await db.prepare(
+          { id: 'pg/int8@1', tags: { codecId: 'pg/text@1', many: { elementNullable: false } } },
+          (p) =>
+            db.sql.public.company
+              .update(() => ({ tags: p.tags }))
+              .where((f, fns) => fns.eq(f.id, p.id))
+              .build(),
+        );
+
+        expect(setTags.sql).toContain('SET "tags" = $1::text[]');
+        await setTags.query(runtime, { id: 2n, tags: ['teal', 'navy'] });
+        const stored = await runtime.query(
+          db.raw.sql`SELECT tags::text AS tags FROM company WHERE id = 2`
+            .returnsRow({ tags: 'pg/text@1' })
+            .build(),
+        );
+        expect(stored).toEqual([{ tags: '{teal,navy}' }]);
+      });
+    },
+    timeouts.spinUpPpgDev,
+  );
 });

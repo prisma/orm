@@ -1,6 +1,10 @@
 import type { PreparedParamRef } from '@internal/sql-relational-core/ast';
+import { createFunctions } from '@internal/sql-relational-core/functions';
 import { expect, it } from 'vitest';
-import { buildBindSiteParams } from '../src/prepared/bind-site-params';
+import {
+  buildBindSiteParams,
+  listParameterElementsMayBeNull,
+} from '../src/prepared/bind-site-params';
 
 it('carries declaration nullability and codec metadata into prepared references', () => {
   const params = buildBindSiteParams({
@@ -30,6 +34,7 @@ it('declares a list parameter as a list expression of its element codec', () => 
     nullable: false,
     many: true,
     elementNullable: false,
+    codec: { codecId: 'pg/int8@1', many: true },
   });
   expect(params.ids.buildAst()).toMatchObject({
     codec: { codecId: 'pg/int8@1', many: true },
@@ -50,5 +55,38 @@ it('declares a list from many alone, with elements that may not be null unless i
     nullable: false,
     many: true,
     elementNullable: false,
+    codec: { codecId: 'pg/int8@1', many: true },
+  });
+});
+
+it('reports whether a list parameter may hold null elements', () => {
+  const params = buildBindSiteParams({
+    ids: { codecId: 'pg/int8@1', many: { elementNullable: false } },
+    withNulls: { codecId: 'pg/int8@1', many: { elementNullable: true } },
+    one: { codecId: 'pg/int8@1', nullable: true },
+  });
+  expect([
+    listParameterElementsMayBeNull(params.ids),
+    listParameterElementsMayBeNull(params.withNulls),
+    listParameterElementsMayBeNull(params.one),
+  ]).toEqual([false, true, false]);
+});
+
+it('types an array compared with a list parameter as a list of the element codec', () => {
+  const params = buildBindSiteParams({
+    names: {
+      codecId: 'pg/varchar@1',
+      typeParams: { length: 20 },
+      many: { elementNullable: false },
+    },
+  });
+  const fns = createFunctions({}, { inferCodec: () => 'pg/text@1' });
+  const comparison = fns.eq(params.names, ['a']).buildAst();
+  expect(comparison).toMatchObject({
+    op: 'eq',
+    right: {
+      kind: 'param-ref',
+      codec: { codecId: 'pg/varchar@1', typeParams: { length: 20 }, many: true },
+    },
   });
 });

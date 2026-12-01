@@ -405,7 +405,7 @@ describe('MySQL lowering of expressions', () => {
     expect(() => renderer.render(selectId.withWhere(build(id, ids)), undefined)).toThrow(
       expect.objectContaining({
         code: 'RUNTIME.AST_UNSUPPORTED',
-        meta: { target: 'mysql', feature: 'membership-in-list-expression' },
+        meta: { target: 'mysql', feature: 'membership-in-array' },
       }),
     );
   });
