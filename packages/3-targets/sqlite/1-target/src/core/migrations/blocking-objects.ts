@@ -49,23 +49,38 @@ export interface UnexpectedColumn {
   readonly column: string;
 }
 
+const PLAIN_IDENTIFIER = /^[A-Za-z_][A-Za-z0-9_$]*$/;
+
+/** A name as SQL writes it: as it is when it is a plain identifier, otherwise quoted, as PostgreSQL's `pg_identify_object` names objects. */
+function identifier(name: string): string {
+  return PLAIN_IDENTIFIER.test(name) ? name : `"${name.replaceAll('"', '""')}"`;
+}
+
 function listed(items: readonly string[]): string {
   if (items.length === 1) return items[0] ?? '';
   return `${items.slice(0, -1).join(', ')} and ${items.at(-1)}`;
 }
 
+/** The views and triggers as the failure's meta lists them, each name as SQL writes it. */
+export function dependentObjects(dependents: readonly BlockingObject[]): readonly BlockingObject[] {
+  return dependents.map(({ kind, name }) => ({ kind, name: identifier(name) }));
+}
+
 export function dependentsSummary(table: string, dependents: readonly BlockingObject[]): string {
-  const named = listed(dependents.map(({ kind, name }) => `${kind} ${name}`));
+  const named = listed(dependentObjects(dependents).map(({ kind, name }) => `${kind} ${name}`));
   return `Table "${table}" cannot be dropped while ${named} ${dependents.length === 1 ? 'depends' : 'depend'} on it.`;
 }
 
 export function unexpectedColumnsSummary(columns: readonly UnexpectedColumn[]): string {
   const noun = columns.length === 1 ? 'column' : 'columns';
-  return `Table "${columns[0]?.table ?? ''}" has ${noun} ${listed(columns.map(({ column }) => column))}, which Prisma did not create and does not keep.`;
+  return `Table "${columns[0]?.table ?? ''}" has ${noun} ${listed(columns.map(({ column }) => identifier(column)))}, which Prisma did not create and does not keep.`;
 }
 
 export function unexpectedColumnObjects(
   columns: readonly UnexpectedColumn[],
 ): readonly BlockingObject[] {
-  return columns.map(({ table, column }) => ({ kind: 'table column', name: `${table}.${column}` }));
+  return columns.map(({ table, column }) => ({
+    kind: 'table column',
+    name: `${identifier(table)}.${identifier(column)}`,
+  }));
 }

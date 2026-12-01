@@ -55,6 +55,7 @@ import {
 } from '../prisma-tables';
 import { quoteIdentifier } from '../sql-utils';
 import {
+  dependentObjects,
   dependentsSummary,
   TABLE_DEPENDENTS_SQL,
   tableDependentsOf,
@@ -554,7 +555,10 @@ class SqliteMigrationRunner implements SqlMigrationRunner<SqlitePlanTargetDetail
     if (dependedOn !== undefined) {
       const { rows } = await driver.query<BlockingObject>(TABLE_DEPENDENTS_SQL, [dependedOn.table]);
       if (rows.length > 0) {
-        return { summary: dependentsSummary(dependedOn.table, rows), objects: rows };
+        return {
+          summary: dependentsSummary(dependedOn.table, rows),
+          objects: dependentObjects(rows),
+        };
       }
     }
     const holdsOnly = tableHoldsOnlyColumnsOf(step);

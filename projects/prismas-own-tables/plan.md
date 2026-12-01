@@ -73,6 +73,7 @@ Eight slices, one pull request each, in this order. PostgreSQL comes first becau
 
 - Remove `bootstrapControlTableQueries` and `bootstrapSignQueries` from `SqlControlAdapter`, and the table-creation step (`createSignatureTable`) from the SQL family's sign path. PostgreSQL and SQLite return no statements from them; MySQL is the last target that uses them.
 - Move the Prisma-space error helpers (the target's `prismaTablesMissingSummary` and `PRISMA_TABLES_MISSING_WHY`, and the adapter's `prisma-tables-state.ts`) into the SQL family, with the clause that says where the release candidates kept the tables as a parameter. PostgreSQL and SQLite hold near-copies of them, and MySQL would add a third. The change touches PostgreSQL, so it waits for a pull request that may.
+- The next action "Follow the upgrade instructions" is shown even when the first migration of Prisma's tables stops on a fresh database that was never upgraded. It comes from the framework's `prismaSpaceRunnerFailureError`, and PostgreSQL shows the same, so changing it is a framework change to raise with Will.
 - A second command racing the first can leave a duplicate `_prisma` ledger row for the first migration, on PostgreSQL and SQLite alike, because a plan from the empty contract always runs. It harms nothing; decide on it with the framework's `applyInstalledContractSpace` in the project's last slice.
 
 ## Slice 6. Prisma Studio reads the new names
