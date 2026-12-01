@@ -1209,7 +1209,7 @@ A SQL ORM terminal method was called on a queryable without an activity source. 
 
 ### ORM.AGGREGATE_OPERATION_RESERVED
 
-A contributed aggregate operation carries a name a collection builder member already owns (`select`, `include`, `where`, `combine`, `aggregate`, …, or a collection instance field). Aggregate operations surface as reducer methods on the ORM collection, in one flat namespace with the query-builder members, so a same-named operation would shadow the member it collides with. Raised at ORM composition (`orm(...)`), where the collection surface is assembled. Rename the contributed operation. Payload: `operation`.
+A contributed aggregate operation carries the name of a member every collection has in Prisma 8.0 (`select`, `include`, `where`, `combine`, `aggregate`, `with`, `fragment`, `using`, …, or a collection instance field), or of a member every object inherits from `Object.prototype` (`valueOf`, `toString`, `hasOwnProperty`, …). Aggregate operations surface as reducer methods on the ORM collection, beside its members, so a same-named operation would shadow the member. The names are a fixed list: a member added to collections in a later 8.x release is not on it, so an operation of that name is installed, takes the name on the collection, and that member is not reachable there, as a custom collection class's member takes a name from a reducer. Raised at ORM composition (`orm(...)`), where the collection surface is assembled. Rename the contributed operation. Payload: `operation`.
 
 ### ORM.AGGREGATE_PROJECTION_ONLY
 
@@ -1640,7 +1640,7 @@ The SQL runtime callback helper received a timeout outside integer milliseconds 
 
 Transaction work or a lazy result was used after callback completion or deadline invalidation, or a statement started beneath a transaction or savepoint had not reached the driver when its `commit()` or `rollback()` was called, or when the transaction it is in closed. This includes a statement sent on the transaction's connection while the transaction was open. The statement is not sent. Await every statement before the callback returns, or before calling `commit()` or `rollback()`. Consume results inside the callback and do not retain its transaction for later work.
 
-A savepoint refuses work with this code once it has been committed or rolled back, or once the transaction or a savepoint below it has settled, timed out or been invalidated. A failed `ROLLBACK TO SAVEPOINT` closes the transaction and every savepoint: their statements, `transaction()` and `commit()` are refused with this code, and the outer `rollback()` rejects with it without sending `ROLLBACK`, so the connection is destroyed. `rollback()` on a transaction or savepoint whose `commit()` the database applied rejects with this code and sends nothing.
+A savepoint refuses work with this code once it has been committed or rolled back, or once the transaction or a savepoint below it has settled, timed out or been invalidated. A failed `ROLLBACK TO SAVEPOINT` closes the transaction and every savepoint: their statements, `transaction()` and `commit()` are refused with this code, and the outer `rollback()` rejects with it without sending `ROLLBACK`, so the connection is destroyed. `rollback()` on a transaction or savepoint whose `commit()` the database applied rejects with this code and sends nothing. `commit()` on a transaction that was already committed or rolled back rejects with this code and sends nothing, whether or not the transaction has a timeout.
 
 ### RUNTIME.TRANSACTION_COMMIT_FAILED
 

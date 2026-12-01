@@ -127,7 +127,7 @@ export default function postgresServerless<
     contract,
     stack,
   });
-  const { sql, raw, enums, nativeEnums, toSql } = buildPostgresStaticContext<TContract>(
+  const { sql, raw, enums, nativeEnums, toSql, fragment } = buildPostgresStaticContext<TContract>(
     contract,
     context,
     stack,
@@ -178,6 +178,7 @@ export default function postgresServerless<
       enums,
       nativeEnums,
       toSql,
+      fragment,
       context,
       contract,
       stack,
@@ -193,6 +194,7 @@ export default function postgresServerless<
     enums,
     nativeEnums,
     toSql,
+    fragment,
     context,
     stack,
     contract,

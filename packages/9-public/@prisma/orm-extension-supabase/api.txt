@@ -57,7 +57,7 @@
 ./runtime: interface SupabaseRoleScope, required method connection(): Promise<RoleSession>
 ./runtime: interface SupabaseRuntime extends PostgresRuntime
 ./runtime: interface SupabaseRuntime, required method forRole(binding: SupabaseRoleBinding): SupabaseRoleScope
-./runtime: interface SupabaseSchemasDb extends ToSqlMember
+./runtime: interface SupabaseSchemasDb extends ToSqlMember, FragmentMember<SupabaseSchemasContract>
 ./runtime: interface SupabaseSchemasDb, readonly required property nativeEnums: NamespacedNativeEnums<SupabaseSchemasContract>
 ./runtime: interface SupabaseSchemasDb, readonly required property orm: OrmClient<SupabaseSchemasContract>
 ./runtime: interface SupabaseSchemasDb, readonly required property sql: Db<SupabaseSchemasContract>

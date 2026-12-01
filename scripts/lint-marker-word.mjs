@@ -206,11 +206,10 @@ export const OLD_PHRASES = [
 const NAMES_THE_RENAME =
   /Formerly \*marker\*|Renamed from `(?:CONTRACT|MIGRATION)\.MARKER_[A-Z_]+`|contract marker is now (?:called )?the contract signature|called this record the contract marker/;
 
-/** Records of history and of the old names on purpose: release notes, released guides, project records, the upgrade scripts' tests and fixtures, the CLI recordings until regenerated, and the API records. */
+/** Records of history and of the old names on purpose: release notes, released guides, project records, the upgrade scripts' tests and fixtures, and the API records. */
 const HISTORY = [
   /^(CHANGELOG\.md|docs\/releases\/|upgrade-instructions\/releases\/|skills\/prisma-8\/upgrading\/|projects\/|drive\/)/,
   /^test\/integration\/test\/upgrade-instructions\//,
-  /^packages\/1-framework\/3-tooling\/cli\/recordings\/(ascii|svgs)\//,
   /^packages\/9-public\/(@prisma\/[^/]+\/(api-breaks\.json|api\.txt)|removed-error-codes\.json)$/,
   /^upgrade-instructions\/pending\/[^/]+\/[^/]+\/scripts\//,
   /^scripts\/lint-marker-word(\.test\.mjs|\.mjs|\.old-names\.json)$/,

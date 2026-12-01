@@ -198,6 +198,8 @@ If two contributions give one model a method with the same name, it is an error 
   ```
 - **At run time,** the ORM client refuses to be created, with `ORM.ARGUMENT_INVALID`. It also refuses two contributions with the same id.
 
+This also holds when a later release of a target adds a contribution whose method name an extension already gives the same model: the application stops at start-up until the extension renames its method. [ADR 342](ADR%20342%20-%20A%20name%20we%20add%20never%20hides%20or%20breaks%20a%20name%20a%20user%20or%20an%20extension%20chose.md) records this as an accepted exception to its rule that a name we add never breaks a name an extension chose.
+
 A misspelled method is an ordinary compile error, `Property 'post_serach' does not exist on type 'ContributedCollectionMethods<Contract, "Post", …>'`. A model that no contribution serves has a `using` with no members.
 
 ## A contributed method's order
