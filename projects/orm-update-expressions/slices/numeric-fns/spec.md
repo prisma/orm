@@ -59,6 +59,8 @@ Slice 10 reads `fieldMethod` in the ORM. This slice only declares it.
 
 `add`, `subtract` and `multiply` are defined once in `@internal/sql-relational-core`, beside the built-in functions (`src/functions.ts`), in their own file. `divide` is not among them (section 4).
 
+The names this slice adds to `@internal/sql-relational-core` are exported from the path `query-operations`, published as `@prisma/orm-family-sql/relational-core/query-operations`. The operator decided this on 2026-12-01, after main stopped publishing the `functions` path (#31276); `functions` stays unpublished and keeps the names it has on main.
+
 ```ts
 type NumericMethod<CodecId extends string, Nullable extends boolean, CT extends CodecTypesBase> = {
   (
@@ -229,7 +231,7 @@ One vertical addition: the numeric operations, their declaration, and the places
 | `bigint` and `Decimal` values | Tested | The plain argument is typed by the codec's `input`, so a `pg/int8@1` column takes a `bigint`. Nothing converts a value to a JS number. |
 | No ORM field gains a method from this slice | Tested | A test builds an execution context and asserts that none of the four registered entries has `self`. It is removed or inverted by slice 10. |
 | A second operation named like a family one | Tested | `CONTRACT.PACK_CONTRIBUTION_INVALID` from the registry when the execution context is created (decision 11). |
-| A `contract.d.ts` emitted before this slice | No action | It compiles and lacks the four functions in its types until re-emitted. |
+| A `contract.d.ts` emitted before this slice | No action | It compiles. Until it is re-emitted its types lack `add`, `subtract` and `multiply`, and on SQLite, MySQL and MariaDB also `divide` and `integerDivide`; on Postgres it already has `divide`. |
 | Fixture regeneration ([`patterns.md`](../../../../drive/calibration/patterns.md), migration ordering) | Its own dispatch | `pnpm fixtures:check` passes at the end; drift in a file that is not a `contract.d.ts` is investigated, not committed. |
 
 ## Slice-specific done conditions
