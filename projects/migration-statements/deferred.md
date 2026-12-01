@@ -866,3 +866,11 @@ Why deferred: `db update` could take the policies that use the column from Postg
 `triggersLostByColumnDropSql` in `packages/3-targets/sqlite/1-target/src/contract-free/table-dependents.ts` finds a trigger that names the dropped column by searching its SQL for the raw name. For a column named `a"b`, SQL writes `"a""b"`, so the search misses it, and an in-place drop under `migration plan` can leave such a trigger broken. Introspection (`sqlNamesIdentifier`) matches the doubled form, so `db update` refuses before asking.
 
 Why deferred: a column name with a double quote is rare, and the fix (searching for the doubled form as well, in SQL) belongs with the text-match rules the check shares with introspection.
+
+## `migration plan` writes its migration package before it records the destination snapshot
+
+**Found:** the round 30 code review of the storage takeovers pull request (prisma/orm#31295), 2026-12-01, by reading the code.
+
+When `migration plan` cannot read or write the snapshot store, it has already written the migration package, so it fails with "Unexpected error during migration plan" and leaves a package whose destination snapshot is not stored. `migration.ts` imports its types from that snapshot, so the package does not typecheck until the snapshot is written. Main does the same for a store it cannot write; since this pull request it does so for a store it cannot read too, which earlier kept the entry with a warning. `migration-plan.unreadable-store.test.ts` pins the failure.
+
+Why deferred: the fix is to check the store, or record the snapshot, before the package is written, which reorders `migration plan` as a whole and is not part of this slice.

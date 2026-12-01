@@ -180,6 +180,11 @@ export async function advanceRefAfterChange(args: {
   readonly invocation: CliInvocation;
   /** The flags of the same run with `--advance-ref <name>` in place of the ref flags it was given. */
   readonly rerunAdvancing: (name: string) => readonly string[];
+  /**
+   * Those flags with the run's statements, when its contract snapshot could not record their
+   * answer: then a run without them would ask again, and this one records the answer and the ref.
+   */
+  readonly answerRerun?: (name: string) => readonly string[];
 }): Promise<RefAfterChange> {
   const { rerunAdvancing } = args;
   if (args.advancement !== null) {
@@ -208,7 +213,12 @@ export async function advanceRefAfterChange(args: {
           refSetAccepts:
             written.failure.failedAt === 'pointer' &&
             (await isMigrationDestination(args.migrationsDir, ref.hash)),
-          rerun: cliCommand(args.invocation, args.command, rerunAdvancing(ref.name)),
+          rerun: cliCommand(
+            args.invocation,
+            args.command,
+            (args.answerRerun ?? rerunAdvancing)(ref.name),
+          ),
+          recordsAnswer: args.answerRerun !== undefined,
         }),
       ],
     };
@@ -290,17 +300,23 @@ function refNotWrittenDiagnostic(inputs: {
   readonly command: ConfigRefRuleCommand;
   readonly refSetAccepts: boolean;
   readonly rerun: string;
+  /** Whether `rerun` carries the run's statements, to record the answer its snapshot lost. */
+  readonly recordsAnswer: boolean;
 }): Diagnostic {
   const { ref, failure, rerun } = inputs;
   const advisesRerun = !(failure.failedAt === 'pointer' && inputs.refSetAccepts);
-  const rerunLabel = (migrateLabel: string) =>
-    inputs.command === 'db migrate'
-      ? migrateLabel
+  const rerunLabel = (migrateLabel: string) => {
+    if (inputs.command === 'db migrate') return migrateLabel;
+    return inputs.recordsAnswer
+      ? `Once the directories are writable, run ${inputs.command} again with the same statements: it records this run's answer and writes ref "${ref.name}"`
       : `Once the directory is writable, run ${inputs.command} again: it applies nothing unless the contract changed since, and writes ref "${ref.name}"`;
+  };
   const rerunNote =
-    advisesRerun && inputs.command !== 'db migrate'
-      ? `. The command below runs ${inputs.command} again: it applies nothing if the contract has not changed since, and applies the change if it has`
-      : '';
+    !advisesRerun || inputs.command === 'db migrate'
+      ? ''
+      : inputs.recordsAnswer
+        ? `. The command below runs ${inputs.command} again with this run's statements, which records the answer the contract snapshot warning names`
+        : `. The command below runs ${inputs.command} again: it applies nothing if the contract has not changed since, and applies the change if it has`;
   const nextAction = {
     pointer: inputs.refSetAccepts
       ? runCommandAction(

@@ -352,6 +352,24 @@ function updateDocument(inputs: {
   };
 }
 
+function answerRerunAdvancing(
+  withStatements: ((refFlags: readonly string[]) => readonly string[]) | undefined,
+  rerunWith: (refFlags: { advanceRef?: string }) => readonly string[],
+): ((name: string) => readonly string[]) | undefined {
+  return withStatements === undefined
+    ? undefined
+    : (name) => withStatements(rerunWith({ advanceRef: name }));
+}
+
+function uniqueStatements(statements: readonly StatementText[]): readonly StatementText[] {
+  return statements.filter(
+    (statement, index) =>
+      statements.findIndex(
+        ({ verb, text }) => verb === statement.verb && text === statement.text,
+      ) === index,
+  );
+}
+
 /** The delete and allow values the engine still holds for the questions, read without taking them. */
 function unansweredConsents(statements: {
   readonly values: () => readonly { readonly verb: string; readonly text: string }[];
@@ -550,6 +568,9 @@ export function createDbUpdateCommand(
       let migrationPlan: MigrationPlanArguments | undefined;
       let diagnostics: readonly Diagnostic[] = [];
       let snapshotDiagnostics: readonly Diagnostic[] = [];
+      let answerLostRerun: ((refFlags: readonly string[]) => readonly string[]) | undefined;
+      const answers: StatementText[] = [];
+      const promptAnswers = promptPlanQuestions(ctx.prompt, ctx.statements);
       try {
         await client.connect(dbConnection);
 
@@ -567,7 +588,15 @@ export function createDbUpdateCommand(
           statements: [...planned, ...previewConsents],
           ...ifDefined('ref', destination?.ref),
           ...(args.flags.permitPolicyChange === true ? { permitPolicyChange: true } : {}),
-          answerQuestions: promptPlanQuestions(ctx.prompt, ctx.statements),
+          answerQuestions: async (...asked) => {
+            const answered = await promptAnswers(...asked);
+            for (const answer of answered) {
+              if (answer !== undefined && isStatementVerb(answer.verb)) {
+                answers.push({ verb: answer.verb, text: answer.text });
+              }
+            }
+            return answered;
+          },
           invocation: {
             ...cliInvocation(ctx, args.flags.db),
             rerunArgs: rerunFlags(args.flags),
@@ -587,6 +616,13 @@ export function createDbUpdateCommand(
           const appliedHash =
             result.value.signature?.storageHash ?? result.value.destination.storageHash;
           const storageUnchanged = result.value.originStorageHash === appliedHash;
+          const answerAtStake =
+            storageUnchanged && result.value.appliedStatements.length > 0
+              ? (refFlags: readonly string[]) => [
+                  ...refFlags,
+                  ...uniqueStatements([...given, ...answers]).map(statementFlag),
+                ]
+              : undefined;
           const recorded = await recordAppliedContract(
             {
               config: ctx.config,
@@ -604,19 +640,21 @@ export function createDbUpdateCommand(
                 rerunFlags(args.flags),
               ),
               answer:
-                storageUnchanged && result.value.appliedStatements.length > 0
-                  ? {
+                answerAtStake === undefined
+                  ? undefined
+                  : {
                       applied: result.value.appliedStatements,
-                      rerun: cliCommand(cliInvocation(ctx, args.flags.db), 'db update', [
-                        ...rerunFlags(args.flags),
-                        ...given.map(statementFlag),
-                      ]),
-                    }
-                  : undefined,
+                      rerun: cliCommand(
+                        cliInvocation(ctx, args.flags.db),
+                        'db update',
+                        answerAtStake(rerunFlags(args.flags)),
+                      ),
+                    },
             },
           );
           if (recorded.kind === 'not-written') {
             snapshotDiagnostics = [recorded.diagnostic];
+            answerLostRerun = answerAtStake;
           } else if (recorded.warning !== undefined) {
             ctx.report({ kind: 'message', severity: 'warn', text: recorded.warning });
           }
@@ -651,6 +689,7 @@ export function createDbUpdateCommand(
             changed: 'Database updated',
             invocation: cliInvocation(ctx, args.flags.db),
             rerunAdvancing: (name) => rerunWith({ advanceRef: name }),
+            ...ifDefined('answerRerun', answerRerunAdvancing(answerLostRerun, rerunWith)),
           },
         );
         diagnostics = [...snapshotDiagnostics, ...refs.diagnostics];

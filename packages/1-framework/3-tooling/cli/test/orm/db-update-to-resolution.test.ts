@@ -54,6 +54,16 @@ const ADDITIVE_OP: MigrationPlanOperation = {
 
 const tempDirs: string[] = [];
 
+/** Runs the command the settled result's diagnostic with `code` prints, as printed. */
+function runPrintedCommand(cwd: string, json: readonly unknown[], code: string) {
+  const command = JSON.stringify(json.at(-1)).match(
+    new RegExp(`"code":"${escapeRegExp(code)}".*?"command":"([^"]*)"`),
+  )?.[1];
+  if (command === undefined) throw new Error(`no command printed for ${code}`);
+  const [, ...argv] = command.replaceAll("'", '').split(' ');
+  return harness(cwd).run([...argv, '--json'], { cwd });
+}
+
 function escapeRegExp(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
@@ -456,8 +466,9 @@ describe('db update --to bundle resolution', () => {
             description: 'rename model "Account" to "Person"',
           },
           repeat: '',
+          prompted: false,
         },
-        {
+        ...[false, true].map((prompted) => ({
           statement: ['--delete', 'Account'],
           applied: {
             verb: 'delete',
@@ -467,12 +478,13 @@ describe('db update --to bundle resolution', () => {
           },
           repeat:
             ' Its --delete deletes again whatever is stored by then where the deleted data was, so run it before anything writes there.',
-        },
+          prompted,
+        })),
       ].map((testCase) => ({ ...testCase, mode })),
     ),
   )(
-    'says an answer at an unchanged storage was not recorded, and to repeat the same statements, when the snapshot cannot be replaced: $statement, store mode $mode',
-    async ({ statement, applied, repeat, mode }) => {
+    'says an answer at an unchanged storage was not recorded, and gives the command that records it, when the snapshot cannot be replaced: $statement, answered at the prompt $prompted, store mode $mode',
+    async ({ statement, applied, repeat, prompted, mode }) => {
       const { cwd } = await setupFixture();
       const stale = {
         storage: { storageHash: HASH_A },
@@ -497,7 +509,10 @@ describe('db update --to bundle resolution', () => {
       await chmod(snapshotsDir, mode);
 
       const run = await harness(cwd)
-        .run(['db', 'update', '--no-advance-ref', ...statement, '--json'], { cwd })
+        .run(
+          ['db', 'update', '--no-advance-ref', ...(prompted ? [] : statement), '--json'],
+          prompted ? { cwd, isTty: { stdin: true }, answers: ['delete'] } : { cwd },
+        )
         .finally(() => chmod(snapshotsDir, 0o755));
 
       expect(run.exitCode).toBe(0);
@@ -535,8 +550,109 @@ describe('db update --to bundle resolution', () => {
           ),
         ),
       ).toMatchObject({ meta: { contract: 'earlier' } });
+
+      const recorded = await runPrintedCommand(
+        cwd,
+        run.json,
+        'MIGRATION.CONTRACT_SNAPSHOT_NOT_WRITTEN',
+      );
+      expect(recorded.exitCode).toBe(0);
+      expect(
+        JSON.parse(
+          await readFile(
+            join(contractSnapshotDir(join(cwd, 'migrations'), HASH_A), 'contract.json'),
+            'utf-8',
+          ),
+        ),
+      ).not.toHaveProperty('meta');
     },
   );
+
+  it('gives the ref warning the command that records the answer when neither the snapshot nor the ref can be written', async () => {
+    const { cwd } = await setupFixture();
+    await rm(
+      join(
+        cwd,
+        'migrations',
+        'app',
+        formatMigrationDirName(new Date('2026-01-01T10:00:00Z'), 'init'),
+      ),
+      {
+        recursive: true,
+      },
+    );
+    await writeContractSnapshot(join(cwd, 'migrations'), HASH_A, {
+      contractJson: {
+        storage: { storageHash: HASH_A },
+        formatVersion: 1,
+        target: 'postgres',
+        targetFamily: 'sql',
+        meta: { contract: 'earlier' },
+      },
+      contractDts: 'export type Contract = unknown;\n',
+    });
+    const result = ok({
+      ...updatedAt(HASH_A).value,
+      originStorageHash: HASH_A,
+      appliedStatements: [
+        {
+          verb: 'rename',
+          statement: { kind: 'rename', subject: { kind: 'model', from: 'Account', to: 'Person' } },
+          operationIndexes: [],
+          description: 'rename model "Account" to "Person"',
+        },
+      ],
+    });
+    mocks.dbUpdate.mockImplementation(async () => result);
+    const snapshotsDir = join(cwd, 'migrations', 'snapshots');
+    const refsDir = join(cwd, 'migrations', 'app', 'refs');
+    await mkdir(refsDir, { recursive: true });
+    await chmod(snapshotsDir, 0o555);
+    await chmod(refsDir, 0o555);
+
+    const run = await harness(cwd)
+      .run(['db', 'update', '--rename', 'Account:Person', '--json'], { cwd })
+      .finally(() => Promise.all([chmod(snapshotsDir, 0o755), chmod(refsDir, 0o755)]));
+
+    expect(run.exitCode).toBe(0);
+    expect(run.json.at(-1)).toMatchObject({
+      kind: 'result',
+      envelope: {
+        ok: true,
+        diagnostics: [
+          {
+            code: 'MIGRATION.CONTRACT_SNAPSHOT_NOT_WRITTEN',
+            nextActions: [{ command: 'prisma-test db update --rename Account:Person' }],
+          },
+          {
+            code: 'MIGRATION.REF_NOT_WRITTEN',
+            why: expect.stringMatching(
+              /\. The command below runs db update again with this run's statements, which records the answer the contract snapshot warning names$/,
+            ),
+            nextActions: [
+              {
+                kind: 'run-command',
+                label:
+                  'Once the directories are writable, run db update again with the same statements: it records this run\'s answer and writes ref "db"',
+                command: 'prisma-test db update --advance-ref db --rename Account:Person',
+              },
+            ],
+          },
+        ],
+      },
+    });
+
+    const recorded = await runPrintedCommand(cwd, run.json, 'MIGRATION.REF_NOT_WRITTEN');
+    expect(recorded.exitCode).toBe(0);
+    expect(
+      JSON.parse(
+        await readFile(
+          join(contractSnapshotDir(join(cwd, 'migrations'), HASH_A), 'contract.json'),
+          'utf-8',
+        ),
+      ),
+    ).not.toHaveProperty('meta');
+  });
 
   it('prints migration ref set for a ref write it could not finish after --to, since a migration ends there', async () => {
     const { cwd } = await setupFixture();
