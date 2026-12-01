@@ -1182,8 +1182,7 @@
       "type": "array",
       "items": {
         "type": "string"
-      },
-      "uniqueItems": true
+      }
     },
     "roots": {
       "type": "object",
