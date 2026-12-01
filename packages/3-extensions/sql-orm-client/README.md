@@ -533,6 +533,17 @@ for await (const row of rows) {
 
 The [Postgres](../../3-targets/postgres/9-facade/README.md#prepared-sql-and-orm-rows) and [SQLite](../../3-targets/sqlite/9-facade/README.md#prepared-sql-and-orm-rows) facades compose this surface through `db.prepare({}, () => db.orm.public.Post.select('title').prepared.all())` (SQLite uses `db.orm.Post`). SQL callbacks capture `db.sql` and receive only params. Non-nullable scalar placeholders work in shorthand filters, callback comparisons, relation/include predicates, `prepared.first` filters and fixed lists such as `user.id.in([params.first, 42, params.second])`. Repeated placeholders retain their bind identity; each target keeps its stable slot layout across invocations. Comparisons retain codec identity, existing literal types and field trait requirements.
 
+On PostgreSQL, `in` and `notIn` on a scalar field also take one list parameter in place of a fixed list, so one statement serves every list length:
+
+```ts
+const byIds = await db.prepare(
+  { ids: { codecId: 'pg/int4@1', many: { elementNullable: false } } },
+  (params) => db.orm.public.User.where((user) => user.id.in(params.ids)).select('id').prepared.all(),
+);
+```
+
+The list parameter must have the field's codec, and neither the list nor its elements may be null: a `null` in the list makes `notIn` exclude every row. A list field does not take one, because its `in` compares whole lists. The types refuse these cases, and at run time the comparison refuses them with `ORM.FILTER_UNSUPPORTED`. The list parameter also works in relation filters such as `user.posts.some((post) => post.id.in(params.ids))`.
+
 ORM equality and inequality accept nullable prepared parameters: two nulls compare equal, and null differs from every non-null value. Declaration nullability selects the null-safe operator when the ORM callback or shorthand comparison is created, so the SQL stays fixed across invocations. Ordering, pattern and list comparisons still reject nullable prepared operands with `ORM.FILTER_UNSUPPORTED`. Ordering comparisons accept a nullable column of the same codec as the operand, such as `user.id.gt(user.invitedById)`; they render plain SQL `>`/`<`/`>=`/`<=`, so a row where either side is NULL does not match. A nullable column can still be compared to a non-nullable parameter; literal-null filters retain their existing null checks. Raw SQL remains opaque, including its interpolations: ORM does not parse, rewrite or reject raw SQL based on parameter nullability. Hand-authored structured ASTs and SQL-builder comparisons retain their explicit operators; ORM does not rewrite them.
 
 Root and nested `.limit(params.take).offset(params.skip)` accept SQL's non-nullable numeric expression operands, including paginated row/scalar/combine include refinements and distinct wrappers. Prepared executions keep SQL and binding slots fixed while pagination values change. `prepared.first()` replaces an earlier limit with `1`; a placeholder used only by that replaced limit remains subject to unused-declaration validation.

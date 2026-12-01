@@ -308,6 +308,21 @@ const rowOrNull = await first.query(db.runtime(), {});
 const sqlRows = await byId.query(db.runtime(), { id: 1 });
 ```
 
+A parameter declared with `many: { elementNullable }` holds a whole list. It is the right operand of `in` and `notIn` in both lanes, and one statement serves every list length:
+
+```ts
+const ids = { codecId: 'pg/int4@1', many: { elementNullable: false } } as const;
+const usersById = await db.prepare({ ids }, (params) =>
+  db.sql.public.users.select('id').where((f, fns) => fns.in(f.id, params.ids)).build(),
+);
+const ormUsersById = await db.prepare({ ids }, (params) =>
+  db.orm.public.User.where((user) => user.id.notIn(params.ids)).select('id').prepared.all(),
+);
+await usersById.query(db.runtime(), { ids: [1, 2, 3] }); // WHERE "users"."id" = ANY($1::int4[])
+```
+
+`in` renders as `= ANY($1)` and `notIn` as `<> ALL($1)`, which match `IN` and `NOT IN` row for row. The SQL builder also takes a list column on the right (`fns.in(params.tag, f.tags)`). The ORM takes a list parameter only when neither the list nor its elements may be null, and only on a scalar field; otherwise it refuses with `ORM.FILTER_UNSUPPORTED`. A value that is not an array fails when the statement runs, with `RUNTIME.ENCODE_FAILED`.
+
 Pass a compatible runtime, connection or transaction explicitly to `query(target, params, options?)`. A prepared statement runs on what it is given, wherever it was prepared: `ps.query(tx, params)` inside `db.transaction(async (tx) => ...)` runs inside the transaction. ORM `all` returns a thenable async row stream; `first` returns a row-or-null promise; `firstOrThrow` returns a row promise that rejects with `RUNTIME.NO_ROWS` when no row matches. For descriptions built with `.prepared.aggregate(selector, configure?)`, `query` returns an aggregate object promise on ungrouped collections (`Promise<AggregateResult<Spec>>`), or an array promise after `groupBy(...)` (`Promise<Array<GroupKeys & AggregateResult<Spec>>>`). See the [ORM composition reference](../../../3-extensions/sql-orm-client/README.md#prepared-row-descriptions) for aggregate examples, HAVING, supported predicates, includes and pagination.
 
 ### `@internal/postgres/contract-builder`

@@ -558,6 +558,32 @@ const rows = await db.query(plan);
 
 The `.where(...)` callback receives `(fields, fns)` — `fields` is the field proxy (column references), `fns` is the operator namespace (`fns.eq`, `fns.ne`, `fns.gt`, …). Extensions inject extension-shaped helpers into the same `fns` namespace (`fns.distanceSphere`, `fns.cosineDistance`, etc.).
 
+### Prepared `in` with a list parameter
+
+A prepared statement (see *Prepared statements* in [`queries.md`](./queries.md)) can take a whole list as one parameter. Declare it with `many: { elementNullable }`; the value is an array, and one statement serves every list length. Use it for "rows whose id is in this list" instead of a fixed list of placeholders, which fixes the length in the SQL.
+
+```typescript
+const ids = { codecId: 'pg/char@1', typeParams: { length: 36 }, many: { elementNullable: false } } as const;
+
+// SQL builder: in / notIn take a list expression of the left operand's codec.
+const postsByUser = await db.prepare({ ids }, (p) =>
+  db.sql.public.post.select('id', 'title').where((f, fns) => fns.in(f.userId, p.ids)).build(),
+);
+
+// ORM: in / notIn on a scalar field take the same list parameter.
+const usersExcept = await db.prepare({ ids }, (p) =>
+  db.orm.public.User.where((u) => u.id.notIn(p.ids)).select('id', 'email').prepared.all(),
+);
+
+const rows = await postsByUser.query(db.runtime(), { ids: userIds });
+```
+
+- It renders `= ANY($1::bpchar[])` for `in` and `<> ALL(...)` for `notIn`, with the same results as `IN` / `NOT IN`; an empty array matches no row for `in` and every row for `notIn`.
+- The SQL builder also takes a list column on the right: `fns.in(p.tag, f.tags)`.
+- The ORM takes a list parameter only on a scalar field, and only when neither the list nor its elements may be null (`nullable` absent or `false`, `elementNullable: false`); anything else is a compile error and, at run time, `ORM.FILTER_UNSUPPORTED`.
+- A list parameter needs `db.scalarList` in the contract's required capabilities (`postgres18` includes it); without it `prepare` throws `ORM.CAPABILITY_MISSING`. SQLite, MySQL and MariaDB have no list parameters.
+- Passing a value that is not an array fails when the statement runs, with `RUNTIME.ENCODE_FAILED`.
+
 ### `INSERT` / `UPDATE` / `DELETE` with `RETURNING`
 
 ```typescript

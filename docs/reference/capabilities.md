@@ -42,7 +42,7 @@ The PostgreSQL target holds the table of which version provides which capability
 | `db.returning` | yes | yes | yes | yes | Reading back rows an insert, update or delete wrote |
 | `db.defaultInInsert` | yes | yes | yes | yes | `DEFAULT` as a value in a multi-row insert; without it the ORM splits the insert by columns |
 | `db.lateral` | yes | yes | yes | yes | Lateral joins |
-| `db.scalarList` | yes | yes | yes | yes | A scalar list field in a Prisma schema |
+| `db.scalarList` | yes | yes | yes | yes | A scalar list field in a Prisma schema; a list parameter of a prepared statement (`many: { elementNullable }` in `prepare`) |
 | `db.checkConstraint` | yes | yes | yes | yes | `@@check` in a Prisma schema |
 | `db.insertOnConflictSkip` | yes | yes | yes | yes | `createAll(rows, { onConflict: 'skip' })` and the same option of `createAndCount` |
 | `db.insertOnConflictWithoutTarget` | yes | yes | yes | yes | The same option without `conflictOn` |
