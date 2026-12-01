@@ -176,12 +176,12 @@
 (not exported) type FieldValueType<Field, Override, Parts, CodecTypes, ParameterizedOutputs extends ParameterizedOutputTypesFunction, Side extends ValueTypeSide> = Field extends { readonly type: { readonly kind: 'scalar'; readonly codecId: infer CodecId; readonly typeParams?: infer TypeParams; }; readonly many?: infer Many; readonly dict?: infer Dictionary; } ? ScalarValueType<CodecId, TypeParams, Override, NullableFlag<Field>, Many, Dictionary, CodecTypes, ParameterizedOutputs, Side> : Field extends { readonly type: { readonly kind: 'valueObject'; readonly namespaceId: infer Ns; readonly entityName: infer Name; }; readonly many?: infer Many; readonly dict?: infer Dictionary; } ? WithModifiers<BaseType<Override, ValueObjectType<Ns, Name, Parts, CodecTypes, ParameterizedOutputs, Side>, Side>, NullableFlag<Field>, Many, Dictionary> : Field extends { readonly type: infer FieldType; readonly many?: infer Many; readonly dict?: infer Dictionary; } ? WithModifiers<BaseType<Override, ElementType<FieldType, Parts, CodecTypes, ParameterizedOutputs, Side>, Side>, NullableFlag<Field>, Many, Dictionary> : never
 (not exported) type Flatten<T> = { [K in keyof T]: T[K]; }
 (not exported) type FractionForm = 'fixed' | 'trimmed'
-(not exported) type FutureMember<U, K extends keyof U, Shared extends keyof U> = Omit<Pick<U, Shared>, K> & { readonly [P in K]: FutureCase; } extends (infer Member) ? { [P in keyof Member]: Member[P]; } : never
 (not exported) type GeneratorParams_2 = Readonly<Record<string, unknown>> | undefined
 (not exported) type HelperArgumentDescriptor = AuthoringArgumentDescriptor | AuthoringTypeChoiceOption
 (not exported) type IncludedRelations<M, Spec> = Extract<(Spec extends { readonly '+': infer Keep; } ? Keep : never) | keyof Spec, RelationNamesOf<M> & keyof M>
 (not exported) type InputClosedWhenEmpty<Side extends ValueTypeSide, T> = Side extends 'input' ? ClosedWhenEmpty<T> : T
 (not exported) type KeptScalars<M, Spec, Narrow extends boolean> = Narrow extends true ? Spec extends { readonly '+': infer Keep; } ? Pick<Scalars<M>, Extract<Keep, keyof Scalars<M>>> : never : Spec extends { readonly '-': infer Drop extends PropertyKey; } ? Omit<Scalars<M>, Drop> : Scalars<M>
+(not exported) type LaterMember<U, K extends keyof U, Shared extends keyof U> = [K] extends [never] ? string & {} : Omit<Pick<U, Shared>, K> & { readonly [P in K]: FutureCase; } extends (infer Member) ? { [P in keyof Member]: Member[P]; } : never
 (not exported) type Listed<Base, Many> = [Many] extends [{ readonly elementNullable: infer ElementNullable; }] ? ReadonlyArray<(ElementNullable extends true ? null : never) | Base> : Base
 (not exported) type Lookup<T, Key> = Key extends keyof T ? T[Key] : never
 (not exported) type MemberNames<Members> = { readonly [I in keyof Members]: Members[I] extends EnumMemberEntry ? Members[I]['name'] : never; }
@@ -5761,9 +5761,9 @@
 ./utils/text: function counted(count: number, noun: string): string
 ./utils/text: function utf8ByteLength(text: string): number
 ./utils/text: function withoutTrailing(text: string, character: string): string
-./utils/types: enum FutureCase, member Value = "a value a later 8.x release adds"
+./utils/types: enum FutureCase, member Case = "a case a later 8.x release adds"
 ./utils/types: export type enum FutureCase
-./utils/types: type NonExhaustive<U, K extends keyof U = never, Shared extends keyof U = keyof U> = [K] extends [never] ? (string & {}) | U : FutureMember<U, K, Shared> | U
+./utils/types: type NonExhaustive<U extends [K] extends [never] ? string : object, K extends keyof U = never, Shared extends keyof U = keyof U> = LaterMember<U, K, Shared> | U
 ./utils/types: type Simplify<T> = { [K in keyof T]: T[K]; } & {}
 ./utils/types: type UnionToIntersection<U> = (U extends unknown ? (k: U) => void : never) extends ((k: infer I) => void) ? I : never
 ./utils/upgrade-guides: const APP_UPGRADE_GUIDES_URL = "https://github.com/prisma/orm/tree/main/skills/prisma-8/upgrading/app"

@@ -1278,7 +1278,7 @@
     "file": "test/queries.e2e.test.ts",
     "line": 78,
     "code": "TS2339",
-    "message": "Property 'coordinates' does not exist on type 'NonNullable<Geometry>'. Property 'coordinates' does not exist on type '{ readonly type: \"%future added value\"; readonly srid?: number; }'.",
+    "message": "Property 'coordinates' does not exist on type 'NonNullable<Geometry>'. Property 'coordinates' does not exist on type '{ readonly srid?: number; readonly type: FutureCase; }'.",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "reason": "A PostGIS geometry's type is now open, so a geometry of a type a later 8.x release adds, which has no coordinates, may arrive: code reads coordinates after checking the type; see the upgrade instructions."
