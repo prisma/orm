@@ -172,3 +172,19 @@ test('a list expression in a projection resolves to an array of the element outp
     name: string;
   }>();
 });
+
+test('a list column carries its element nullability, so its elements resolve as the contract declares', () => {
+  type Column<E extends boolean> = {
+    codecId: 'pg/text@1';
+    nullable: false;
+    many: { readonly elementNullable: E };
+  };
+  type Row = ResolveRow<
+    {
+      withNulls: StorageColumnScopeField<Column<true>>;
+      noNulls: StorageColumnScopeField<Column<false>>;
+    },
+    CT
+  >;
+  expectTypeOf<Row>().toEqualTypeOf<{ withNulls: (string | null)[]; noNulls: string[] }>();
+});

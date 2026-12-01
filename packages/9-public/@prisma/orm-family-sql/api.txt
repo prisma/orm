@@ -4223,7 +4223,7 @@
 ./relational-core/expression: type RowReturningStatement<RowType extends Record<string, ScopeField>> = { readonly [RowReturningStatementMarker]?: RowType; buildAst(): DeleteAst | InsertAst | UpdateAst; }
 ./relational-core/expression: type ScalarListExpression<CodecId extends string, Nullable extends boolean> = Expression<{ codecId: CodecId; nullable: Nullable; many: true; }>
 ./relational-core/expression: type ScopeField = { codecId: string; nullable: boolean; many?: boolean; codec?: CodecRef; input?: unknown; }
-./relational-core/expression: type StorageColumnScopeField<Column extends { readonly codecId: string; readonly nullable: boolean; }, Input = never> = { codecId: Column['codecId']; nullable: Column['nullable']; } & (Column extends { readonly many: true | { readonly elementNullable: boolean; }; } ? { many: true; } : Record<never, never>) & ([Input] extends [never] ? Record<never, never> : { input?: Input; })
+./relational-core/expression: type StorageColumnScopeField<Column extends { readonly codecId: string; readonly nullable: boolean; }, Input = never> = { codecId: Column['codecId']; nullable: Column['nullable']; } & (Column extends { readonly many: { readonly elementNullable: infer E extends boolean; }; } ? { many: true; elementNullable: E; } : Column extends { readonly many: true; } ? { many: true; } : Record<never, never>) & ([Input] extends [never] ? Record<never, never> : { input?: Input; })
 ./relational-core/expression: type TraitExpression<Traits extends readonly string[], Nullable extends boolean, CT extends Record<string, { readonly input: unknown; }>> = CodecExpression<CodecIdsWithTrait<CT, Traits>, Nullable, CT>
 ./relational-core/index-reference: function createIndexReferences(input: IndexReferencesInput): Readonly<Record<string, IndexReference>>
 ./relational-core/index-reference: function uniqueIndexNamesOfType(indexes: ReadonlyArray<NamedIndex>, type: string): readonly string[]
@@ -5214,7 +5214,7 @@
 ./relational-core: type SqlDriverState = 'closed' | 'connected' | 'unbound'
 ./relational-core: type SqlOrmPlan<Row = unknown> = SqlExecutionPlan<Row> | SqlQueryPlan<Row>
 ./relational-core: type SqlPlan<Row = unknown> = SqlExecutionPlan<Row>
-./relational-core: type StorageColumnScopeField<Column extends { readonly codecId: string; readonly nullable: boolean; }, Input = never> = { codecId: Column['codecId']; nullable: Column['nullable']; } & (Column extends { readonly many: true | { readonly elementNullable: boolean; }; } ? { many: true; } : Record<never, never>) & ([Input] extends [never] ? Record<never, never> : { input?: Input; })
+./relational-core: type StorageColumnScopeField<Column extends { readonly codecId: string; readonly nullable: boolean; }, Input = never> = { codecId: Column['codecId']; nullable: Column['nullable']; } & (Column extends { readonly many: { readonly elementNullable: infer E extends boolean; }; } ? { many: true; elementNullable: E; } : Column extends { readonly many: true; } ? { many: true; } : Record<never, never>) & ([Input] extends [never] ? Record<never, never> : { input?: Input; })
 ./relational-core: type TableKey<TContract> = Extract<keyof TablesOf<TContract>, string>
 ./relational-core: type TablesOf<TContract> = TContract extends { storage: { tables: infer U; }; } ? U : never
 ./relational-core: type TraitExpression<Traits extends readonly string[], Nullable extends boolean, CT extends Record<string, { readonly input: unknown; }>> = CodecExpression<CodecIdsWithTrait<CT, Traits>, Nullable, CT>

@@ -615,9 +615,11 @@ function renderBinary(expr: BinaryExpr, contract: PostgresContract, pim: ParamIn
     case 'prepared-param-ref':
       right = renderParamRef(rightNode, pim);
       break;
-    default:
-      right = renderExpr(rightNode, contract, pim);
+    default: {
+      const rendered = renderExpr(rightNode, contract, pim);
+      right = isAtomicExpressionKind(rightNode.kind) ? rendered : `(${rendered})`;
       break;
+    }
   }
 
   const operatorMap: Record<BinaryExpr['op'], string> = {

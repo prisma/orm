@@ -6,6 +6,7 @@ import {
   ExistsExpr,
   InsertAst,
   ListExpression,
+  NullCheckExpr,
   OperationExpr,
   ParamRef,
   PreparedParamRef,
@@ -140,6 +141,14 @@ describe('in and notIn with a list expression', () => {
       'SELECT "item"."id" AS "id" FROM "item" WHERE (NOT EXISTS (SELECT "item"."id" AS "id" FROM "item")) = ANY($1::bool[])',
       'SELECT "item"."id" AS "id" FROM "item" WHERE (NOT EXISTS (SELECT "item"."id" AS "id" FROM "item")) IN ($1)',
     ]);
+  });
+
+  it('groups a right operand that is not atomic', () => {
+    const flag = ColumnRef.of('item', 'flag');
+
+    expect(render(selectWhere(BinaryExpr.eq(flag, NullCheckExpr.isNull(id))))).toBe(
+      'SELECT "item"."id" AS "id" FROM "item" WHERE "item"."flag" = ("item"."id" IS NULL)',
+    );
   });
 
   it('keeps the fixed list and subquery forms', () => {
