@@ -8,15 +8,16 @@
 // by a `kind` (a declaration with a `kind` property, or an object type written inline), where the
 // `kind` is a literal, a union of literals, a finite template, or a template with fixed text such as
 // `x-${string}`, written directly or through a type parameter's constraint; a finite template
-// member counts as one more value. A member whose `kind` is the sentinel `'%future added value'`
-// makes the set open, and so does one whose other property is, when every member has the same
-// `kind`. Or
+// member counts as one more value. A member whose `kind` is `FutureCase` makes the set open, and
+// so does one whose other property is, when every member has the same `kind`. `NonExhaustive<U>`
+// is read as `U | (string & {})`, and `NonExhaustive<U, 'p'>` as `U` with a member whose `p` is
+// `FutureCase` and whose other properties are those the members share. Or
 // a property of an exported class, interface or object-type alias whose type is written as a union of literals, named
 // `Type.property`. A member may name another such alias of the same package, or be the values or
 // keys of a constant (`(typeof X)[number]`, `(typeof X)[keyof typeof X]`, `keyof typeof X`). Or a
 // union of literals on a property of the members of one `kind` of a union told apart by `kind`,
 // named `Type.kind.property`: the values of every member of that kind together, open when one of
-// them is the placeholder. Or a union of objects whose members do not all have a literal `kind`, read
+// them is `FutureCase`. Or a union of objects whose members do not all have a literal `kind`, read
 // by the property that tells them apart and named `Type.property`, with the sets on the members of
 // one of its values named `Type.value.property`. Types that are not exported count too, since an exported type that refers
 // to one hands its values to users; a numbered name such as `Foo_2` is refused, because the
@@ -52,7 +53,8 @@ const FINITE_TEMPLATE = /^\(?`[^`$]*`(?: & \{\s*\})?\)?$/;
 const DECLARATION_PARAMS =
   /^(?:abstract )?(?:class|interface) ([A-Za-z_$][\w$]*)<(.*?)>(?: extends .*| implements .*)?$/;
 const OPEN_LITERALS = /^\(?(?:string|number|`[^`]*\$\{(?:string|number)\}[^`]*`) & \{\s*\}\)?$/;
-const SENTINEL = /^(['"])%future added value\1$/;
+const SENTINEL = /^FutureCase$/;
+const NON_EXHAUSTIVE = /(?<![\w$.])NonExhaustive</g;
 const NOT_EXPORTED = '(not exported)';
 const NUMBERED = /_\d+$/;
 
@@ -83,6 +85,39 @@ function splitTopLevel(text, separator) {
   return members.filter((member) => member !== '');
 }
 
+// The members of a union, with a parenthesized union among them read as its own members, as
+// `NonExhaustive<…>` is read as `(… | catch-all)`.
+function splitUnion(text) {
+  return splitTopLevel(text, '|').flatMap((member) => {
+    const inner = member.slice(1, -1);
+    return member.startsWith('(') &&
+      member.endsWith(')') &&
+      closesAtEnd(member) &&
+      splitTopLevel(inner, '|').length > 1
+      ? splitUnion(inner)
+      : [member];
+  });
+}
+
+// Whether the bracket that opens `text` is the one that closes it.
+function closesAtEnd(text) {
+  let depth = 0;
+  let quote;
+  for (let i = 0; i < text.length; i++) {
+    const char = text[i];
+    if (quote) {
+      if (char === '\\') i++;
+      else if (char === quote) quote = undefined;
+    } else if (char === "'" || char === '"' || char === '`') quote = char;
+    else if ('<([{'.includes(char)) depth++;
+    else if ('>)]}'.includes(char) && text[i - 1] !== '=') {
+      depth--;
+      if (depth === 0 && i < text.length - 1) return false;
+    }
+  }
+  return true;
+}
+
 function aliasOf(declaration) {
   const head = /^type ([A-Za-z_$][\w$]*)/.exec(declaration);
   if (!head) return undefined;
@@ -111,15 +146,15 @@ function inlineKinds(member) {
     if (!part.startsWith('{') || !part.endsWith('}')) continue;
     for (const property of splitTopLevel(part.slice(1, -1), ';')) {
       const kind = KIND_MEMBER.exec(property);
-      const values = kind && splitTopLevel(kind[1], '|');
-      if (values?.every((value) => LITERAL.test(value))) return values;
+      const values = kind && splitUnion(kind[1]);
+      if (values?.every((value) => LITERAL.test(value) || SENTINEL.test(value))) return values;
     }
   }
   return undefined;
 }
 
-// Whether an object type written inline has a property, other than `kind`, whose type is the
-// sentinel, as in `{ readonly kind: 'rename'; readonly entity: '%future added value' }`: the open
+// Whether an object type written inline has a property, other than `kind`, whose type is
+// `FutureCase`, as in `{ readonly kind: 'rename'; readonly entity: FutureCase }`: the open
 // member of a union told apart by that property as well as by `kind`.
 function hasSentinelProperty(member) {
   return [...inlineProperties(member).values()].some((type) => SENTINEL.test(type));
@@ -128,9 +163,7 @@ function hasSentinelProperty(member) {
 // Several members of one `kind` may carry the property, as a second property tells them apart, so
 // the values of each are merged under the one name.
 function addProperty(properties, name, type, path) {
-  const members = splitTopLevel(type, '|').filter(
-    (member) => member !== 'undefined' && member !== 'null',
-  );
+  const members = splitUnion(type).filter((member) => member !== 'undefined' && member !== 'null');
   const entry = properties.get(name) ?? { members: [], paths: [] };
   for (const member of members) if (!entry.members.includes(member)) entry.members.push(member);
   if (!entry.paths.includes(path)) entry.paths.push(path);
@@ -158,8 +191,8 @@ function writtenProperties(part) {
 }
 
 // The properties of the members of a union, by `Type.kind.property`, with the values every member
-// of that kind gives them. A member written for several kinds counts for each. The placeholder
-// `'%future added value'` on the property, as on a migration statement's `entity`, makes the set
+// of that kind gives them. A member written for several kinds counts for each. `FutureCase` on the
+// property, as on a migration statement's `entity`, makes the set
 // open; a property that tells several members of one kind apart without it is a set like any other.
 function memberProperties(name, members) {
   const found = new Map();
@@ -176,7 +209,85 @@ function memberProperties(name, members) {
   return found;
 }
 
+// The position of the `>` that closes the `<` at `open`.
+function closingAngle(text, open) {
+  let depth = 0;
+  let quote;
+  for (let i = open; i < text.length; i++) {
+    const char = text[i];
+    if (quote) {
+      if (char === '\\') i++;
+      else if (char === quote) quote = undefined;
+    } else if (char === "'" || char === '"' || char === '`') quote = char;
+    else if ('<([{'.includes(char)) depth++;
+    else if ('>)]}'.includes(char) && text[i - 1] !== '=' && --depth === 0) return i;
+  }
+  return undefined;
+}
+
+// The properties `Shared` names, or undefined for every property the members share.
+function sharedNames(shared, list) {
+  if (shared === undefined) return undefined;
+  if (shared === 'never') return [];
+  const keyOf = /^keyof ([A-Za-z_$][\w$]*)$/.exec(shared);
+  if (keyOf) {
+    const properties = declarationProperties(keyOf[1], list, new Set());
+    return properties === undefined ? undefined : [...properties.keys()];
+  }
+  return splitUnion(shared).map((name) => name.slice(1, -1));
+}
+
+// The member `NonExhaustive<U, K, Shared>` adds for a later value: `K` is `FutureCase`, with the
+// properties every member of `U` has, or those `Shared` names, typed as the members type them.
+function laterMember(union, key, shared, list) {
+  const properties = new Map();
+  const members = objectMembers(
+    splitUnion(union).filter((member) => member !== 'undefined' && member !== 'null'),
+    list,
+    new Set(),
+  );
+  const names = sharedNames(shared, list);
+  for (const name of members?.[0]?.properties.keys() ?? []) {
+    if (name === key || (names !== undefined && !names.includes(name))) continue;
+    if (!members.every((member) => member.properties.has(name))) continue;
+    const types = new Set(members.flatMap((member) => splitUnion(member.properties.get(name))));
+    properties.set(name, [...types].join(' | '));
+  }
+  properties.set(key, 'FutureCase');
+  return `{ ${[...properties].map(([name, type]) => `readonly ${name}: ${type};`).join(' ')} }`;
+}
+
+// The declaration with each `NonExhaustive<…>` written out as the union it stands for, with its
+// catch-all member: `(string & {})`, or the member for a later value of the property it names.
+function expandNonExhaustive(declaration, list) {
+  if (declaration.startsWith('type NonExhaustive<')) return declaration;
+  let written = '';
+  let index = 0;
+  for (;;) {
+    NON_EXHAUSTIVE.lastIndex = index;
+    const found = NON_EXHAUSTIVE.exec(declaration);
+    const open = found && found.index + found[0].length - 1;
+    const close = found && closingAngle(declaration, open);
+    if (!found || close === undefined) return written + declaration.slice(index);
+    const [union, key, shared] = splitTopLevel(declaration.slice(open + 1, close), ',').map(
+      (argument) => expandNonExhaustive(argument, list),
+    );
+    const catchAll =
+      key === undefined ? '(string & {})' : laterMember(union, key.slice(1, -1), shared, list);
+    written += `${declaration.slice(index, found.index)}(${union} | ${catchAll})`;
+    index = close + 1;
+  }
+}
+
+// Read twice more with each `NonExhaustive<…>` written out, so that a member for a later value
+// can take its properties from members that are themselves written with it.
 function readList(text) {
+  let list = readLines(text, undefined);
+  for (let pass = 0; pass < 3; pass++) list = readLines(text, list);
+  return list;
+}
+
+function readLines(text, known) {
   const aliases = new Map();
   const withKind = new Map();
   const params = new Map();
@@ -187,10 +298,11 @@ function readList(text) {
   for (const line of text.split('\n')) {
     const prefix = LINE_PREFIX.exec(line);
     if (!prefix) continue;
-    const declaration = line.slice(prefix[0].length);
+    const written = line.slice(prefix[0].length);
+    const declaration = known === undefined ? written : expandNonExhaustive(written, known);
     const path = prefix[1] ?? NOT_EXPORTED;
     const kind = KIND_PROPERTY.exec(declaration);
-    if (kind) withKind.set(kind[1], splitTopLevel(kind[2], '|'));
+    if (kind) withKind.set(kind[1], splitUnion(kind[2]));
     const declared = DECLARATION_PARAMS.exec(declaration);
     if (declared && !params.has(declared[1])) {
       const constraints = new Map();
@@ -222,7 +334,7 @@ function readList(text) {
     const alias = aliasOf(declaration);
     if (!alias) continue;
     const [name, body] = alias;
-    const members = splitTopLevel(body, '|').filter(
+    const members = splitUnion(body).filter(
       (member) => member !== 'undefined' && member !== 'null',
     );
     const entry = aliases.get(name) ?? { members, paths: [] };
@@ -268,7 +380,7 @@ function shapeOf(name, list, seen = new Set()) {
   return shapeOfMembers(alias.members, list, new Set([...seen, name]));
 }
 
-// A member whose second property is the sentinel opens the set only when every member has the same
+// A member whose second property is `FutureCase` opens the set only when every member has the same
 // `kind`: with several kinds, a switch over `kind` still checks exhaustively.
 function shapeOfMembers(members, list, seen) {
   const shapes = new Set();
@@ -402,8 +514,8 @@ const valueKey = (value) =>
   /^['"]/.test(value) ? JSON.stringify(value.slice(1, -1).replace(/\\(['"\\])/g, '$1')) : value;
 
 // Each property that tells the members of a union of objects apart, with the values each member
-// gives it. A property qualifies when every member gives it a literal, a union of literals or the
-// placeholder. One whose values do not overlap between members is taken; failing that, one whose
+// gives it. A property qualifies when every member gives it a literal, a union of literals or
+// `FutureCase`. One whose values do not overlap between members is taken; failing that, one whose
 // values repeat only where each member that shares a value gives that value alone, the one with
 // the most values.
 function discriminants(members) {
@@ -411,7 +523,7 @@ function discriminants(members) {
   for (const property of members[0].properties.keys()) {
     if (property === 'kind') continue;
     const values = members.map(({ properties }) =>
-      splitTopLevel(properties.get(property) ?? '', '|').map(valueKey),
+      splitUnion(properties.get(property) ?? '').map(valueKey),
     );
     if (
       values.some(
@@ -553,7 +665,7 @@ export function checkValueSets(lists, declarations) {
     }
     if (declared.has(key)) continue;
     problems.push(
-      `${key} (${set.paths.join(', ')}) is neither open nor declared: add ${set.shape === 'literals' ? '`(string & {})`' : `\`{ readonly ${set.property ?? 'kind'}: '%future added value' }\``} to its type, or list it in ${DECLARATIONS_FILE} as ${STATUSES.join(', ')}, with its reason`,
+      `${key} (${set.paths.join(', ')}) is neither open nor declared: write its type as ${set.shape === 'literals' ? '`NonExhaustive<…>`' : `\`NonExhaustive<…, '${set.property ?? 'kind'}'>\``}, or list it in ${DECLARATIONS_FILE} as ${STATUSES.join(', ')}, with its reason`,
     );
   }
   return problems;
