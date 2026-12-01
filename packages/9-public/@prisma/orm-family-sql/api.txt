@@ -3009,7 +3009,11 @@
 ./family/verify: function parseContractSignatureRow(row: unknown): ContractSignatureRecord
 ./family/verify: type ContractSignatureRow = { core_hash: string; profile_hash: string; contract_json: null | unknown; canonical_version: null | number; updated_at: Date | string; app_tag: null | string; meta: null | unknown; invariants: unknown; }
 ./operations: const reservedQueryOperationNames: ReadonlySet<string>
+./operations: function assertExtensionAggregatesBesideQueryOperations(extensionAggregates: readonly ContributedName[], queryOperations: readonly ContributedName[]): void
 ./operations: function createSqlOperationRegistry(): SqlOperationRegistry
+./operations: interface ContributedName
+./operations: interface ContributedName, readonly required property contributorId: string
+./operations: interface ContributedName, readonly required property name: string
 ./operations: interface SqlLoweringSpec
 ./operations: interface SqlLoweringSpec, readonly required property targetFamily: 'sql'
 ./operations: interface SqlLoweringSpec, readonly required property template: string
