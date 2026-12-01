@@ -320,7 +320,7 @@ describe('MongoMigrationPlanner, a field of a time-series collection', () => {
         kind: 'statementRefused',
         summary:
           'Cannot rename field "Reading.value" to "Reading.reading": collection "readings" is a time-series collection',
-        why: 'MongoDB updates the documents of a time-series collection only through its metaField, so a statement cannot move the values of a field in them. Keep the stored name: store the field as "value" (with @map("value") in PSL), then run this command again without this statement.',
+        why: 'MongoDB updates the documents of a time-series collection only through its metaField, so a statement cannot move the values of a field in them. Keep the stored name: store the field as "value" (with @map("value") in PSL), run contract emit, then run this command again without this statement.',
       },
     ]);
   });
@@ -339,7 +339,7 @@ describe('MongoMigrationPlanner, a field of a time-series collection', () => {
         kind: 'fieldRemovalRefused',
         summary:
           'Cannot remove field "value" from collection "readings": it is a time-series collection',
-        why: 'MongoDB updates the documents of a time-series collection only through its metaField, so the field cannot be removed from the documents that hold it. Keep the field in the contract, as an optional field if new documents leave it out, then run this command again.',
+        why: 'MongoDB updates the documents of a time-series collection only through its metaField, so the field cannot be removed from the documents that hold it. Keep the field in the contract source, as an optional field if new documents leave it out, run contract emit, then run this command again.',
       },
     ]);
   });

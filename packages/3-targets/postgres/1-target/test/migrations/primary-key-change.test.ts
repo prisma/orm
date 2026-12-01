@@ -304,7 +304,7 @@ describe('a primary key moved off a column the same plan drops', () => {
 const dbUpdateAdvice =
   'With db update, drop that foreign key yourself, run db update, then add the foreign key back if you still want it.';
 const declaredDbUpdateAdvice =
-  'With db update, drop that foreign key yourself and leave it out of the contract, run db update, then add the foreign key back to both if you still want it and run db update again.';
+  'With db update, drop that foreign key yourself and leave it out of the contract source, run contract emit and db update, then add the foreign key back to both if you still want it, run contract emit, and run db update again.';
 const migrationNewAdvice =
   'write the change as its own migration with prisma migration new, dropping that foreign key before the key change and adding it back after it.';
 
@@ -314,7 +314,7 @@ describe('a primary key change the plan cannot make', () => {
     kind: 'foreignKeyConflict',
     summary:
       'Primary key "user_pkey" on "public"."user" cannot change while foreign key "entry_userId_fkey" on "audit"."entry" references it, and the control policy does not let this plan change "audit"."entry".',
-    why: `With migration plan, give "audit"."entry" a control policy that lets this plan change it and plan again, or ${migrationNewAdvice} ${declaredDbUpdateAdvice}`,
+    why: `With migration plan, give "audit"."entry" a control policy that lets this plan change it in the contract source, run contract emit, and plan again, or ${migrationNewAdvice} ${declaredDbUpdateAdvice}`,
     location: { entityKind: 'table', entityName: 'entry', constraint: 'entry_userId_fkey' },
   };
 
@@ -459,7 +459,7 @@ describe('a primary key change the plan cannot make', () => {
           kind: 'foreignKeyConflict',
           summary:
             'Primary key "user_pkey" on "public"."user" cannot change while foreign key "entry_userId_fkey" on "audit"."entry" references it, and the contract does not declare schema "audit", whose tables a plan never drops.',
-          why: `With migration plan, declare "audit"."entry" in the contract and plan again, or ${migrationNewAdvice} ${dbUpdateAdvice}`,
+          why: `With migration plan, declare "audit"."entry" in the contract source, run contract emit, and plan again, or ${migrationNewAdvice} ${dbUpdateAdvice}`,
           location: { entityKind: 'table', entityName: 'entry', constraint: 'entry_userId_fkey' },
         },
       ],
@@ -517,7 +517,7 @@ describe('a primary key change the plan cannot make', () => {
       conflicts: [
         {
           ...controlPolicyRefusal,
-          why: `With migration plan, give "audit"."entry" a control policy that lets this plan change it and plan again, or ${migrationNewAdvice} ${dbUpdateAdvice}`,
+          why: `With migration plan, give "audit"."entry" a control policy that lets this plan change it in the contract source, run contract emit, and plan again, or ${migrationNewAdvice} ${dbUpdateAdvice}`,
         },
       ],
     });

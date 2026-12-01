@@ -192,8 +192,8 @@ function keepAppProtected(
     return [
       KEEP_APPLIED_MIGRATION,
       setting === 'accessWidening'
-        ? `${unapplied}, delete the migration and any later ones no database has applied, put the contract's access rules back as they were, and plan again.`
-        : `${unapplied}, delete the migration and any later ones no database has applied, and plan again: with --rename if a model or field was only renamed, with --convert if its type changed, or after putting back in the contract what the migration removes.`,
+        ? `${unapplied}, delete the migration and any later ones no database has applied, put the access rules back in the contract source as they were, run \`${cliCommand(invocation, 'contract emit')}\`, and plan again.`
+        : `${unapplied}, delete the migration and any later ones no database has applied, and plan again: with --rename if a model or field was only renamed, with --convert if its type changed, or after putting back in the contract source what the migration removes and running \`${cliCommand(invocation, 'contract emit')}\`.`,
     ];
   }
   if (setting === 'accessWidening') {

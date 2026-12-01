@@ -40,7 +40,7 @@ describe('MongoMigrationPlanner, an embedded relation whose stored name changes'
         kind: 'unsupportedOperation',
         summary:
           'Cannot rename field "items" to "lineItems" in collection "orders": the field is an embedded relation',
-        why: 'The stored name of embedded relation "Order.items" changes from "items" to "lineItems", and renaming an embedded relation is not supported in this release. Keep the stored name "items" in the contract, then run this command again.',
+        why: 'The stored name of embedded relation "Order.items" changes from "items" to "lineItems", and renaming an embedded relation is not supported in this release. Keep the stored name "items" in the contract source, run contract emit, then run this command again.',
       },
     ]);
   });

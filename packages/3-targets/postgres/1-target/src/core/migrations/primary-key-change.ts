@@ -146,13 +146,13 @@ function blockedKeyChange(
 function controlPolicyRefusal(change: KeyChange, at: ForeignKeyAt, declared: boolean) {
   const table = quotedTable(at);
   const dbUpdateAdvice = declared
-    ? 'With db update, drop that foreign key yourself and leave it out of the contract, run db update, then add the foreign key back to both if you still want it and run db update again.'
+    ? 'With db update, drop that foreign key yourself and leave it out of the contract source, run contract emit and db update, then add the foreign key back to both if you still want it, run contract emit, and run db update again.'
     : 'With db update, drop that foreign key yourself, run db update, then add the foreign key back if you still want it.';
   return blockedKeyChange(
     change,
     at,
     `the control policy does not let this plan change ${table}`,
-    `With migration plan, give ${table} a control policy that lets this plan change it and plan again, or ${migrationNewAdvice} ${dbUpdateAdvice}`,
+    `With migration plan, give ${table} a control policy that lets this plan change it in the contract source, run contract emit, and plan again, or ${migrationNewAdvice} ${dbUpdateAdvice}`,
   );
 }
 
@@ -191,7 +191,7 @@ function undeclaredSchemaRefusal(change: KeyChange, at: ForeignKeyAt) {
     change,
     at,
     `the contract does not declare schema "${at.ddlSchemaName}", whose tables a plan never drops`,
-    `With migration plan, declare ${table} in the contract and plan again, or ${migrationNewAdvice} With db update, drop that foreign key yourself, run db update, then add the foreign key back if you still want it.`,
+    `With migration plan, declare ${table} in the contract source, run contract emit, and plan again, or ${migrationNewAdvice} With db update, drop that foreign key yourself, run db update, then add the foreign key back if you still want it.`,
   );
 }
 

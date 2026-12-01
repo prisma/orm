@@ -391,7 +391,7 @@ describe('MongoMigrationPlanner, a name both contracts keep whose storage MongoD
           kind: 'unsupportedOperation',
           summary:
             'Cannot rename collection "readings" to "measurements": collection "readings" is a time-series collection',
-          why: 'The collection of model "Reading" changes from "readings" to "measurements", and MongoDB cannot rename a time-series collection. Keep the collection\'s name: store the models in "readings" (with @@map("readings") in PSL), then run this command again. To start the collection under its new name without its documents, remove the model in one change and add it back in a second.',
+          why: 'The collection of model "Reading" changes from "readings" to "measurements", and MongoDB cannot rename a time-series collection. Keep the collection\'s name: store the models in "readings" (with @@map("readings") in PSL), run contract emit, then run this command again. To start the collection under its new name without its documents, remove the model in one change and add it back in a second.',
         },
       ],
     });
@@ -411,7 +411,7 @@ describe('MongoMigrationPlanner, a name both contracts keep whose storage MongoD
           kind: 'unsupportedOperation',
           summary:
             'Cannot rename field "value" to "reading" in collection "readings": collection "readings" is a time-series collection',
-          why: 'The stored name of field "Reading.value" changes from "value" to "reading", and MongoDB updates the documents of a time-series collection only through its metaField, so the plan cannot move the values of a field in them. Keep the stored name: store the field as "value" (with @map("value") in PSL), then run this command again.',
+          why: 'The stored name of field "Reading.value" changes from "value" to "reading", and MongoDB updates the documents of a time-series collection only through its metaField, so the plan cannot move the values of a field in them. Keep the stored name: store the field as "value" (with @map("value") in PSL), run contract emit, then run this command again.',
         },
       ],
     });
@@ -431,7 +431,7 @@ describe('MongoMigrationPlanner, a name both contracts keep whose storage MongoD
           kind: 'unsupportedOperation',
           summary:
             'Cannot rename field "contact.email" to "email" in collection "users": the stored name "contact.email" cannot be rewritten',
-          why: 'The stored name of field "User.email" changes from "contact.email" to "email". MongoDB reads a name containing "." as a path into embedded documents, so the plan cannot move its values. Keep the stored name "contact.email" (with @map("contact.email") in PSL), then run this command again.',
+          why: 'The stored name of field "User.email" changes from "contact.email" to "email". MongoDB reads a name containing "." as a path into embedded documents, so the plan cannot move its values. Keep the stored name "contact.email" (with @map("contact.email") in PSL), run contract emit, then run this command again.',
         },
       ],
     });

@@ -270,7 +270,7 @@ export function unrewritableTypeChangeRefusals(
       {
         kind: 'typeChangeRefused',
         summary: `Cannot change the type of field "${fieldText(change, contract)}" in collection "${change.collection}": its stored name ${JSON.stringify(change.field)} cannot be rewritten: ${reason}`,
-        why: 'A cast or a conversion would have to rewrite the field. Keep its type, or store it under a name without "." that does not start with "$", then run this command again.',
+        why: 'A cast or a conversion would have to rewrite the field. Keep its type in the contract source, or store it there under a name without "." that does not start with "$", run contract emit, then run this command again.',
       },
     ];
   });

@@ -149,7 +149,7 @@ describe('MongoMigrationPlanner, an enum value change with no statement that a c
         kind: 'unsupportedOperation',
         summary:
           'Cannot replace enum value "Status.ARCHIVED" inside field "status" in collection "users": it is a time-series collection',
-        why: "MongoDB updates the documents of a time-series collection only through its metaField, so the stored value cannot be replaced in the documents. Keep the enum value's stored value in the contract, then run this command again.",
+        why: "MongoDB updates the documents of a time-series collection only through its metaField, so the stored value cannot be replaced in the documents. Keep the enum value's stored value in the contract source, run contract emit, then run this command again.",
       },
     ]);
   });
