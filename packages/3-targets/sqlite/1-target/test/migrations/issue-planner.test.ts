@@ -71,6 +71,7 @@ describe('mapNodeIssueToCall — table', () => {
     'prisma_ledger',
     '_prisma_marker',
     '_prisma_ledger',
+    'PRISMA_LEDGER',
   ])("skips Prisma's own table %s without emitting a drop or a conflict", (name) => {
     const t = table({ name, columns: {} });
     const result = mapNodeIssueToCall(issue({ path: ['database', name], actual: t }), emptyCtx);

@@ -154,8 +154,12 @@ function nullability(column: ExpectedColumn): string {
   return column.notNull ? 'NOT NULL' : 'nullable';
 }
 
+function columnNames(table: TableForm<string>): readonly string[] {
+  return table.columns.map(({ name }) => name);
+}
+
 function columnNamesJson(table: TableForm<string>): string {
-  return JSON.stringify(table.columns.map(({ name }) => name));
+  return JSON.stringify(columnNames(table));
 }
 
 function checkColumns(
@@ -207,11 +211,13 @@ export default class M extends Migration {
             description: `Table "${table.name}", which the release candidates of Prisma 8 created, must have no columns but theirs, ${table.columns.map(({ name }) => `"${name}"`).join(', ')}, because Prisma copies its rows into its own tables, which keep only some of those columns, and then drops it, so the data in any other column would be lost. Copy the data of each other column to a table of the project's own, drop the column with ALTER TABLE "${table.name}" DROP COLUMN <column>, then run the command again.`,
             sql: absentOrHasOnlyColumns,
             params: [table.name, columnNamesJson(table)],
+            meta: { tableHoldsOnlyColumns: { table: table.name, columns: columnNames(table) } },
           },
           {
             description: `No view or trigger may name table "${table.name}", which the release candidates of Prisma 8 created, because Prisma drops it once its rows are moved into its own tables, and SQLite would drop a trigger on it with it and leave a view over it broken. Drop each such view or trigger, then create it again over Prisma's own tables once the command has run.`,
             sql: absentOrNothingNamesTable,
             params: [table.name],
+            meta: { tableDependents: { table: table.name } },
           },
         ]),
         execute: [],
@@ -223,9 +229,10 @@ export default class M extends Migration {
         operationClass: 'additive',
         target: { id: 'sqlite' },
         precheck: tables.map((table) => ({
-          description: `Table "${table.name}" must have no columns but Prisma's, ${table.columns.map(({ name }) => `"${name}"`).join(', ')}, while table "prisma_signatures" does not hold Prisma's contract signatures, because this release keeps its own records in "${table.name}" and never mixes them with a project's own. A table "${table.name}" with other columns is the project's own. Rename it with ALTER TABLE "${table.name}" RENAME TO <other table>, change the contract and every other place that names it to the new name, then run the command again.`,
+          description: `Table "${table.name}" must have no columns but Prisma's, ${table.columns.map(({ name }) => `"${name}"`).join(', ')}, because Prisma keeps its own records in a table of this name and never mixes them with a project's own, so a table "${table.name}" with other columns is the project's own. Rename it with ALTER TABLE "${table.name}" RENAME TO <other table>, change the contract and every other place that names it to the new name, then run the command again.`,
           sql: `SELECT ${holdsPrismaSignatures} OR ${hasOnlyColumns} AS "result"`,
           params: [table.name, columnNamesJson(table)],
+          meta: { tableHoldsOnlyColumns: { table: table.name, columns: columnNames(table) } },
         })),
         execute: [],
         postcheck: [],

@@ -1230,7 +1230,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "On SQLite, Prisma's own tables are now `prisma_signatures`, `prisma_config` and `prisma_ledger`, created by the first migration of the target's `_prisma` contract space; the table names are `PRISMA_TABLE_NAMES` and `PRISMA_OWNED_TABLE_NAMES` in `./target/contract-free`. The `./target/control-tables` path, which exported only the release candidates' names, is gone."
+    "reason": "On SQLite, Prisma's own tables are now `prisma_signatures`, `prisma_config` and `prisma_ledger`, created by the first migration of the target's `_prisma` contract space; the table names are `PRISMA_TABLE_NAMES` and `RESERVED_TABLE_NAMES` in `./target/contract-free`. The `./target/control-tables` path, which exported only the release candidates' names, is gone."
   },
   {
     "path": "./target",
@@ -1239,7 +1239,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "On SQLite, Prisma's own tables are now `prisma_signatures`, `prisma_config` and `prisma_ledger`, created by the first migration of the target's `_prisma` contract space; the table names are `PRISMA_TABLE_NAMES` and `PRISMA_OWNED_TABLE_NAMES` in `./target/contract-free`. `CONTROL_TABLE_NAMES` is `PRISMA_OWNED_TABLE_NAMES`."
+    "reason": "On SQLite, Prisma's own tables are now `prisma_signatures`, `prisma_config` and `prisma_ledger`, created by the first migration of the target's `_prisma` contract space; the table names are `PRISMA_TABLE_NAMES` and `RESERVED_TABLE_NAMES` in `./target/contract-free`. `CONTROL_TABLE_NAMES` is `RESERVED_TABLE_NAMES`."
   },
   {
     "path": "./target",
@@ -1248,7 +1248,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "On SQLite, Prisma's own tables are now `prisma_signatures`, `prisma_config` and `prisma_ledger`, created by the first migration of the target's `_prisma` contract space; the table names are `PRISMA_TABLE_NAMES` and `PRISMA_OWNED_TABLE_NAMES` in `./target/contract-free`. `LEDGER_TABLE_NAME` is `PRISMA_TABLE_NAMES.ledger`."
+    "reason": "On SQLite, Prisma's own tables are now `prisma_signatures`, `prisma_config` and `prisma_ledger`, created by the first migration of the target's `_prisma` contract space; the table names are `PRISMA_TABLE_NAMES` and `RESERVED_TABLE_NAMES` in `./target/contract-free`. `LEDGER_TABLE_NAME` is `PRISMA_TABLE_NAMES.ledger`."
   },
   {
     "path": "./target",
@@ -1257,7 +1257,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "On SQLite, Prisma's own tables are now `prisma_signatures`, `prisma_config` and `prisma_ledger`, created by the first migration of the target's `_prisma` contract space; the table names are `PRISMA_TABLE_NAMES` and `PRISMA_OWNED_TABLE_NAMES` in `./target/contract-free`. `MARKER_TABLE_NAME` is `PRISMA_TABLE_NAMES.signatures`."
+    "reason": "On SQLite, Prisma's own tables are now `prisma_signatures`, `prisma_config` and `prisma_ledger`, created by the first migration of the target's `_prisma` contract space; the table names are `PRISMA_TABLE_NAMES` and `RESERVED_TABLE_NAMES` in `./target/contract-free`. `MARKER_TABLE_NAME` is `PRISMA_TABLE_NAMES.signatures`."
   },
   {
     "path": "./target",

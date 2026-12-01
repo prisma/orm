@@ -150,12 +150,33 @@
         "params": [
           "_prisma_marker",
           "[\"space\",\"core_hash\",\"profile_hash\",\"contract_json\",\"canonical_version\",\"updated_at\",\"app_tag\",\"meta\",\"invariants\"]"
-        ]
+        ],
+        "meta": {
+          "tableHoldsOnlyColumns": {
+            "table": "_prisma_marker",
+            "columns": [
+              "space",
+              "core_hash",
+              "profile_hash",
+              "contract_json",
+              "canonical_version",
+              "updated_at",
+              "app_tag",
+              "meta",
+              "invariants"
+            ]
+          }
+        }
       },
       {
         "description": "No view or trigger may name table \"_prisma_marker\", which the release candidates of Prisma 8 created, because Prisma drops it once its rows are moved into its own tables, and SQLite would drop a trigger on it with it and leave a view over it broken. Drop each such view or trigger, then create it again over Prisma's own tables once the command has run.",
         "sql": "SELECT NOT EXISTS (SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?1 COLLATE NOCASE)\n  OR NOT EXISTS (\n    SELECT 1 FROM sqlite_master\n    WHERE type IN ('view', 'trigger')\n      AND (tbl_name = ?1 COLLATE NOCASE OR ' ' || lower(sql) || ' ' GLOB '*[^a-z0-9_$]' || lower(?1) || '[^a-z0-9_$]*')\n  ) AS \"result\"",
-        "params": ["_prisma_marker"]
+        "params": ["_prisma_marker"],
+        "meta": {
+          "tableDependents": {
+            "table": "_prisma_marker"
+          }
+        }
       },
       {
         "description": "Table \"_prisma_ledger\", which the release candidates of Prisma 8 created, must have no columns but theirs, \"id\", \"created_at\", \"space\", \"migration_name\", \"migration_hash\", \"origin_core_hash\", \"origin_profile_hash\", \"destination_core_hash\", \"destination_profile_hash\", \"contract_json_before\", \"contract_json_after\", \"operations\", because Prisma copies its rows into its own tables, which keep only some of those columns, and then drops it, so the data in any other column would be lost. Copy the data of each other column to a table of the project's own, drop the column with ALTER TABLE \"_prisma_ledger\" DROP COLUMN <column>, then run the command again.",
@@ -163,12 +184,36 @@
         "params": [
           "_prisma_ledger",
           "[\"id\",\"created_at\",\"space\",\"migration_name\",\"migration_hash\",\"origin_core_hash\",\"origin_profile_hash\",\"destination_core_hash\",\"destination_profile_hash\",\"contract_json_before\",\"contract_json_after\",\"operations\"]"
-        ]
+        ],
+        "meta": {
+          "tableHoldsOnlyColumns": {
+            "table": "_prisma_ledger",
+            "columns": [
+              "id",
+              "created_at",
+              "space",
+              "migration_name",
+              "migration_hash",
+              "origin_core_hash",
+              "origin_profile_hash",
+              "destination_core_hash",
+              "destination_profile_hash",
+              "contract_json_before",
+              "contract_json_after",
+              "operations"
+            ]
+          }
+        }
       },
       {
         "description": "No view or trigger may name table \"_prisma_ledger\", which the release candidates of Prisma 8 created, because Prisma drops it once its rows are moved into its own tables, and SQLite would drop a trigger on it with it and leave a view over it broken. Drop each such view or trigger, then create it again over Prisma's own tables once the command has run.",
         "sql": "SELECT NOT EXISTS (SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?1 COLLATE NOCASE)\n  OR NOT EXISTS (\n    SELECT 1 FROM sqlite_master\n    WHERE type IN ('view', 'trigger')\n      AND (tbl_name = ?1 COLLATE NOCASE OR ' ' || lower(sql) || ' ' GLOB '*[^a-z0-9_$]' || lower(?1) || '[^a-z0-9_$]*')\n  ) AS \"result\"",
-        "params": ["_prisma_ledger"]
+        "params": ["_prisma_ledger"],
+        "meta": {
+          "tableDependents": {
+            "table": "_prisma_ledger"
+          }
+        }
       }
     ],
     "execute": [],
@@ -183,25 +228,54 @@
     },
     "precheck": [
       {
-        "description": "Table \"prisma_signatures\" must have no columns but Prisma's, \"space\", \"core_hash\", \"profile_hash\", \"invariants\", \"signed_at\", while table \"prisma_signatures\" does not hold Prisma's contract signatures, because this release keeps its own records in \"prisma_signatures\" and never mixes them with a project's own. A table \"prisma_signatures\" with other columns is the project's own. Rename it with ALTER TABLE \"prisma_signatures\" RENAME TO <other table>, change the contract and every other place that names it to the new name, then run the command again.",
+        "description": "Table \"prisma_signatures\" must have no columns but Prisma's, \"space\", \"core_hash\", \"profile_hash\", \"invariants\", \"signed_at\", because Prisma keeps its own records in a table of this name and never mixes them with a project's own, so a table \"prisma_signatures\" with other columns is the project's own. Rename it with ALTER TABLE \"prisma_signatures\" RENAME TO <other table>, change the contract and every other place that names it to the new name, then run the command again.",
         "sql": "SELECT (\n  SELECT count(*) FROM pragma_table_info('prisma_signatures')\n  WHERE (lower(name), upper(type)) IN (VALUES ('space', 'TEXT'), ('core_hash', 'TEXT'), ('profile_hash', 'TEXT'), ('invariants', 'TEXT'))\n) = 4 OR NOT EXISTS (\n  SELECT 1 FROM pragma_table_info(?1) WHERE lower(name) NOT IN (SELECT lower(value) FROM json_each(?2))\n) AS \"result\"",
         "params": [
           "prisma_signatures",
           "[\"space\",\"core_hash\",\"profile_hash\",\"invariants\",\"signed_at\"]"
-        ]
+        ],
+        "meta": {
+          "tableHoldsOnlyColumns": {
+            "table": "prisma_signatures",
+            "columns": ["space", "core_hash", "profile_hash", "invariants", "signed_at"]
+          }
+        }
       },
       {
-        "description": "Table \"prisma_config\" must have no columns but Prisma's, \"id\", \"policies\", while table \"prisma_signatures\" does not hold Prisma's contract signatures, because this release keeps its own records in \"prisma_config\" and never mixes them with a project's own. A table \"prisma_config\" with other columns is the project's own. Rename it with ALTER TABLE \"prisma_config\" RENAME TO <other table>, change the contract and every other place that names it to the new name, then run the command again.",
+        "description": "Table \"prisma_config\" must have no columns but Prisma's, \"id\", \"policies\", because Prisma keeps its own records in a table of this name and never mixes them with a project's own, so a table \"prisma_config\" with other columns is the project's own. Rename it with ALTER TABLE \"prisma_config\" RENAME TO <other table>, change the contract and every other place that names it to the new name, then run the command again.",
         "sql": "SELECT (\n  SELECT count(*) FROM pragma_table_info('prisma_signatures')\n  WHERE (lower(name), upper(type)) IN (VALUES ('space', 'TEXT'), ('core_hash', 'TEXT'), ('profile_hash', 'TEXT'), ('invariants', 'TEXT'))\n) = 4 OR NOT EXISTS (\n  SELECT 1 FROM pragma_table_info(?1) WHERE lower(name) NOT IN (SELECT lower(value) FROM json_each(?2))\n) AS \"result\"",
-        "params": ["prisma_config", "[\"id\",\"policies\"]"]
+        "params": ["prisma_config", "[\"id\",\"policies\"]"],
+        "meta": {
+          "tableHoldsOnlyColumns": {
+            "table": "prisma_config",
+            "columns": ["id", "policies"]
+          }
+        }
       },
       {
-        "description": "Table \"prisma_ledger\" must have no columns but Prisma's, \"id\", \"created_at\", \"space\", \"migration_name\", \"migration_hash\", \"origin_core_hash\", \"origin_profile_hash\", \"destination_core_hash\", \"destination_profile_hash\", \"operations\", while table \"prisma_signatures\" does not hold Prisma's contract signatures, because this release keeps its own records in \"prisma_ledger\" and never mixes them with a project's own. A table \"prisma_ledger\" with other columns is the project's own. Rename it with ALTER TABLE \"prisma_ledger\" RENAME TO <other table>, change the contract and every other place that names it to the new name, then run the command again.",
+        "description": "Table \"prisma_ledger\" must have no columns but Prisma's, \"id\", \"created_at\", \"space\", \"migration_name\", \"migration_hash\", \"origin_core_hash\", \"origin_profile_hash\", \"destination_core_hash\", \"destination_profile_hash\", \"operations\", because Prisma keeps its own records in a table of this name and never mixes them with a project's own, so a table \"prisma_ledger\" with other columns is the project's own. Rename it with ALTER TABLE \"prisma_ledger\" RENAME TO <other table>, change the contract and every other place that names it to the new name, then run the command again.",
         "sql": "SELECT (\n  SELECT count(*) FROM pragma_table_info('prisma_signatures')\n  WHERE (lower(name), upper(type)) IN (VALUES ('space', 'TEXT'), ('core_hash', 'TEXT'), ('profile_hash', 'TEXT'), ('invariants', 'TEXT'))\n) = 4 OR NOT EXISTS (\n  SELECT 1 FROM pragma_table_info(?1) WHERE lower(name) NOT IN (SELECT lower(value) FROM json_each(?2))\n) AS \"result\"",
         "params": [
           "prisma_ledger",
           "[\"id\",\"created_at\",\"space\",\"migration_name\",\"migration_hash\",\"origin_core_hash\",\"origin_profile_hash\",\"destination_core_hash\",\"destination_profile_hash\",\"operations\"]"
-        ]
+        ],
+        "meta": {
+          "tableHoldsOnlyColumns": {
+            "table": "prisma_ledger",
+            "columns": [
+              "id",
+              "created_at",
+              "space",
+              "migration_name",
+              "migration_hash",
+              "origin_core_hash",
+              "origin_profile_hash",
+              "destination_core_hash",
+              "destination_profile_hash",
+              "operations"
+            ]
+          }
+        }
       }
     ],
     "execute": [],

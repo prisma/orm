@@ -656,7 +656,7 @@ export class SqliteControlAdapter implements SqlControlAdapter<'sqlite'> {
       `SELECT name, sql FROM sqlite_master
        WHERE type = 'table'
          AND name NOT LIKE 'sqlite_%'
-         AND name NOT IN (SELECT value FROM json_each(?1))
+         AND lower(name) NOT IN (SELECT lower(value) FROM json_each(?1))
        ORDER BY name`,
       [JSON.stringify([...RESERVED_TABLE_NAMES])],
     );

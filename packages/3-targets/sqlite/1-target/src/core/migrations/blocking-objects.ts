@@ -1,0 +1,71 @@
+import type { SqlMigrationPlanOperationStep } from '@internal/family-sql/control';
+import type { BlockingObject } from '@internal/framework-components/control';
+import { type } from 'arktype';
+
+/** What a step's `meta.tableDependents` holds in an `ops.json`: the table whose views and triggers the runner names when the step fails. */
+export const TableDependentsJson = type({ '+': 'reject', table: 'string' });
+
+/** What a step's `meta.tableHoldsOnlyColumns` holds in an `ops.json`: the table and the only columns it may have, whose other columns the runner names when the step fails. */
+export const TableHoldsOnlyColumnsJson = type({
+  '+': 'reject',
+  table: 'string',
+  columns: 'string[]',
+});
+
+const TableDependentsMeta = type({ tableDependents: TableDependentsJson });
+const TableHoldsOnlyColumnsMeta = type({ tableHoldsOnlyColumns: TableHoldsOnlyColumnsJson });
+
+export function tableDependentsOf(
+  step: SqlMigrationPlanOperationStep,
+): typeof TableDependentsJson.infer | undefined {
+  const meta = TableDependentsMeta(step.meta ?? {});
+  return meta instanceof type.errors ? undefined : meta.tableDependents;
+}
+
+export function tableHoldsOnlyColumnsOf(
+  step: SqlMigrationPlanOperationStep,
+): typeof TableHoldsOnlyColumnsJson.infer | undefined {
+  const meta = TableHoldsOnlyColumnsMeta(step.meta ?? {});
+  return meta instanceof type.errors ? undefined : meta.tableHoldsOnlyColumns;
+}
+
+/**
+ * The views and triggers that name table `?1` where the name stands alone, or are triggers on it, as the first migration of the `_prisma` space finds them, with their kind and name.
+ */
+export const TABLE_DEPENDENTS_SQL = `SELECT type AS "kind", name AS "name" FROM sqlite_master
+WHERE type IN ('view', 'trigger')
+  AND (tbl_name = ?1 COLLATE NOCASE OR ' ' || lower(sql) || ' ' GLOB '*[^a-z0-9_$]' || lower(?1) || '[^a-z0-9_$]*')
+ORDER BY type, name`;
+
+/** The columns of table `?1`, under the name the database gives it, other than those the JSON array `?2` names. */
+export const UNEXPECTED_COLUMNS_SQL = `SELECT m.name AS "table", p.name AS "column"
+FROM sqlite_master m, pragma_table_info(m.name) p
+WHERE m.type = 'table' AND m.name = ?1 COLLATE NOCASE
+  AND lower(p.name) NOT IN (SELECT lower(value) FROM json_each(?2))
+ORDER BY p.cid`;
+
+export interface UnexpectedColumn {
+  readonly table: string;
+  readonly column: string;
+}
+
+function listed(items: readonly string[]): string {
+  if (items.length === 1) return items[0] ?? '';
+  return `${items.slice(0, -1).join(', ')} and ${items.at(-1)}`;
+}
+
+export function dependentsSummary(table: string, dependents: readonly BlockingObject[]): string {
+  const named = listed(dependents.map(({ kind, name }) => `${kind} ${name}`));
+  return `Table "${table}" cannot be dropped while ${named} ${dependents.length === 1 ? 'depends' : 'depend'} on it.`;
+}
+
+export function unexpectedColumnsSummary(columns: readonly UnexpectedColumn[]): string {
+  const noun = columns.length === 1 ? 'column' : 'columns';
+  return `Table "${columns[0]?.table ?? ''}" has ${noun} ${listed(columns.map(({ column }) => column))}, which Prisma did not create and does not keep.`;
+}
+
+export function unexpectedColumnObjects(
+  columns: readonly UnexpectedColumn[],
+): readonly BlockingObject[] {
+  return columns.map(({ table, column }) => ({ kind: 'table column', name: `${table}.${column}` }));
+}

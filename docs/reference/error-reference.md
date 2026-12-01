@@ -695,7 +695,7 @@ The records Prisma keeps for itself in the database are not up to date with the 
 
 The payload is `spaceId` and `situation`, which names what was found, and the `why` says it in words:
 
-- `releaseCandidateSchema`: on PostgreSQL, the records are in the schema `prisma_contract`, where the release candidates of Prisma 8 kept them, and there is no `prisma.signatures`. A command that only reads the database (`db verify`, including `db verify --schema-only`, `migration status`, `migration log`, `db migrate --show`, or a dry run of `db init` or `db update`) cannot read which contract the database matches, so it stops with this error instead of reporting an unsigned database.
+- `releaseCandidateSchema`: on PostgreSQL, the records are in the schema `prisma_contract`, where the release candidates of Prisma 8 kept them, and there is no `prisma.signatures`. A command that only reads the database (`db verify`, including `db verify --schema-only`, `migration status`, `migration log`, `db migrate --show`, or a dry run of `db init` or `db update`) cannot read which contract the database matches, so it stops with this error instead of reporting an unsigned database. On SQLite the same `situation` means the records are in the release candidates' tables `_prisma_marker` and `_prisma_ledger`, and there is no `prisma_signatures`.
 - `missingRow`: `db verify` found the application's row but no row of the `_prisma` space, which records the form of what Prisma keeps for itself in the database. Reported as a finding on a completed run that exits `4`.
 - `olderContract`: `db verify` found the row of the `_prisma` space at a contract that the installed release's migrations of that space lead on from: Prisma was upgraded and no command that changes the database has run since. Reported as a finding on a completed run that exits `4`.
 
@@ -2086,6 +2086,13 @@ No command offers a default: one value in every row breaks a unique field, and a
   - the role that runs the command has the privileges of the owner of `prisma`, when `prisma` exists too, because it drops the empty `prisma` before the rename;
   - the role has the privileges of the owner of `prisma_contract`, and of the owner of each of its tables;
   - the role has the `CREATE` privilege on the database.
+
+On SQLite these checks are:
+
+- A release candidate's `_prisma_marker` and `_prisma_ledger`, when they exist, have their columns and no other, since the command copies their rows and drops them. A column a project added is named, for example `Table "_prisma_ledger" has column note, which Prisma did not create and does not keep.`
+- No view or trigger uses `_prisma_marker` or `_prisma_ledger` while it exists. Each one is named, for example `Table "_prisma_marker" cannot be dropped while view marker_view depends on it.`
+- A table `prisma_signatures`, `prisma_config` or `prisma_ledger`, in any letter case, has no columns but Prisma's, unless `prisma_signatures` already has the four columns every release reads. Another column makes it the project's table: it is named, and the description says to rename the table.
+- Each of those tables has the columns this release creates.
 
 **A schema still holds objects.** On Postgres a schema drop checks that the schema holds no table, view, sequence, type or function, since it drops without `CASCADE`. When it does, the summary names them, such as `Schema "billing" still holds view billing.v_const, so it cannot be dropped.`, and the advice says to drop or move them in the database and re-run the same command with the same `--to` and statements.
 

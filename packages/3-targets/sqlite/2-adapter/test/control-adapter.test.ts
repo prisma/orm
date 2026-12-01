@@ -428,6 +428,28 @@ describe("SqliteControlAdapter.introspect and Prisma's own tables", () => {
   });
 });
 
+describe("SqliteControlAdapter's read of the _prisma space's own row", () => {
+  it('reads the row through columns whose names differ only in case, as SQLite compares them', async () => {
+    const driver = createMemoryDriver();
+    driver.db.exec(`
+      CREATE TABLE prisma_signatures (
+        SPACE TEXT NOT NULL PRIMARY KEY,
+        CORE_HASH TEXT NOT NULL,
+        PROFILE_HASH TEXT NOT NULL,
+        INVARIANTS TEXT NOT NULL DEFAULT '[]',
+        SIGNED_AT TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+      )
+    `);
+    driver.db.exec(
+      `INSERT INTO prisma_signatures (space, core_hash, profile_hash) VALUES ('_prisma', 'abc', 'def')`,
+    );
+    const adapter = createTestSqliteControlAdapter(createSqliteBuiltinCodecLookup());
+
+    expect((await adapter.readSignature(driver, '_prisma'))?.storageHash).toBe('abc');
+    await driver.close();
+  });
+});
+
 describe('SqliteControlAdapter.readSignature', () => {
   it('throws CONTRACT.SIGNATURE_ROW_CORRUPT when signature row fails validation', async () => {
     const driver = createMemoryDriver();

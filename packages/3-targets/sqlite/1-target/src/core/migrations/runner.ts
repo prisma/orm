@@ -26,6 +26,7 @@ import {
   unconvertedFieldOf,
 } from '@internal/family-sql/control';
 import type {
+  BlockingObject,
   FailedConversion,
   MigrationRunnerResult,
 } from '@internal/framework-components/control';
@@ -53,6 +54,16 @@ import {
   prismaTablesMissingSummary,
 } from '../prisma-tables';
 import { quoteIdentifier } from '../sql-utils';
+import {
+  dependentsSummary,
+  TABLE_DEPENDENTS_SQL,
+  tableDependentsOf,
+  tableHoldsOnlyColumnsOf,
+  UNEXPECTED_COLUMNS_SQL,
+  type UnexpectedColumn,
+  unexpectedColumnObjects,
+  unexpectedColumnsSummary,
+} from './blocking-objects';
 import { verifySqliteDatabaseSchema } from './diff-database-schema';
 import { holdingStoredValue } from './operations/stored-values';
 import { affinityStorageClasses, conversionCopyOf, rebuiltTableName } from './operations/tables';
@@ -473,6 +484,14 @@ class SqliteMigrationRunner implements SqlMigrationRunner<SqlitePlanTargetDetail
           description: step.description,
           ...ifDefined('expectation', step.expectation),
         };
+        const blocking =
+          phase === 'precheck' ? await this.blockingObjectsFailure(driver, step) : undefined;
+        if (blocking !== undefined) {
+          return runnerFailure(code, blocking.summary, {
+            why: `Operation ${operation.id} failed during ${phase}: ${step.description}`,
+            meta: { failedCheck, blockingObjects: blocking.objects },
+          });
+        }
         const holding =
           phase === 'precheck' && plan !== undefined
             ? await this.rowsHoldingValue(driver, step, operation, plan)
@@ -522,6 +541,33 @@ class SqliteMigrationRunner implements SqlMigrationRunner<SqlitePlanTargetDetail
       }
     }
     return okVoid();
+  }
+
+  /** The objects in the database a failed check of the first migration of the `_prisma` space names in its meta, with a summary that names them, as PostgreSQL's runner gives them. */
+  private async blockingObjectsFailure(
+    driver: SqlMigrationRunnerExecuteOptions<SqlitePlanTargetDetails>['driver'],
+    step: SqlMigrationPlanOperationStep,
+  ): Promise<
+    { readonly summary: string; readonly objects: readonly BlockingObject[] } | undefined
+  > {
+    const dependedOn = tableDependentsOf(step);
+    if (dependedOn !== undefined) {
+      const { rows } = await driver.query<BlockingObject>(TABLE_DEPENDENTS_SQL, [dependedOn.table]);
+      if (rows.length > 0) {
+        return { summary: dependentsSummary(dependedOn.table, rows), objects: rows };
+      }
+    }
+    const holdsOnly = tableHoldsOnlyColumnsOf(step);
+    if (holdsOnly !== undefined) {
+      const { rows } = await driver.query<UnexpectedColumn>(UNEXPECTED_COLUMNS_SQL, [
+        holdsOnly.table,
+        JSON.stringify(holdsOnly.columns),
+      ]);
+      if (rows.length > 0) {
+        return { summary: unexpectedColumnsSummary(rows), objects: unexpectedColumnObjects(rows) };
+      }
+    }
+    return undefined;
   }
 
   /**

@@ -2,6 +2,7 @@ import { PRISMA_SPACE_ID } from '@internal/framework-components/control';
 import { applyInstalledContractSpace } from '@internal/migration-tools/spaces';
 import { timeouts } from '@repo/test-utils';
 import { afterEach, describe, expect, it } from 'vitest';
+import { createTestSqliteControlAdapter } from '../helpers/test-control-adapter';
 import { releaseCandidatePrismaTables } from './fixtures/release-candidate-prisma-tables';
 import {
   createTestDatabase,
@@ -326,6 +327,9 @@ describe("applying the SQLite target's _prisma contract space", {
     );
 
     expect((await apply(driver)).ok).toBe(true);
+    expect(Object.keys((await createTestSqliteControlAdapter().introspect(driver)).tables)).toEqual(
+      [],
+    );
   });
 
   it("leaves Prisma 7's _prisma_migrations alone", async () => {
@@ -365,11 +369,43 @@ describe("applying the SQLite target's _prisma contract space", {
       });
     }
 
+    /** A stop that names, as PostgreSQL's do, each object in the database that keeps the first migration from running. */
+    async function expectStoppedNaming(
+      driver: TestDatabase['driver'],
+      expected: {
+        readonly message: string;
+        readonly why: string;
+        readonly blockingObjects: readonly { readonly kind: string; readonly name: string }[];
+      },
+    ): Promise<void> {
+      const before = rows(driver, 'SELECT sql FROM sqlite_master');
+
+      const result = await apply(driver);
+
+      expect({
+        failure: result.ok ? undefined : result.failure,
+        schema: rows(driver, 'SELECT sql FROM sqlite_master'),
+      }).toEqual({
+        failure: expect.objectContaining({
+          code: 'MIGRATION.PRECHECK_FAILED',
+          message: expected.message,
+          why: expect.stringContaining(expected.why),
+          meta: expect.objectContaining({ blockingObjects: expected.blockingObjects }),
+        }),
+        schema: before,
+      });
+    }
+
     it("on a project's own table named prisma_config", async () => {
       const driver = await emptyDatabase();
       driver.db.exec('CREATE TABLE "prisma_config" ("id" INTEGER PRIMARY KEY, "theme" TEXT)');
 
-      await expectStopped(driver, 'Table "prisma_config" must have no columns but Prisma\'s');
+      await expectStoppedNaming(driver, {
+        message:
+          'Table "prisma_config" has column theme, which Prisma did not create and does not keep.',
+        why: 'Table "prisma_config" must have no columns but Prisma\'s, "id", "policies", because Prisma keeps its own records in a table of this name',
+        blockingObjects: [{ kind: 'table column', name: 'prisma_config.theme' }],
+      });
     });
 
     it("on a project's own table named prisma_ledger whose columns have Prisma's names but other types", async () => {
@@ -389,10 +425,12 @@ describe("applying the SQLite target's _prisma contract space", {
       createReleaseCandidateTables(driver, RC_15_DEFAULT);
       driver.db.exec('ALTER TABLE "_prisma_marker" ADD COLUMN "note" TEXT');
 
-      await expectStopped(
-        driver,
-        'Table "_prisma_marker", which the release candidates of Prisma 8 created, must have no columns but theirs',
-      );
+      await expectStoppedNaming(driver, {
+        message:
+          'Table "_prisma_marker" has column note, which Prisma did not create and does not keep.',
+        why: 'Table "_prisma_marker", which the release candidates of Prisma 8 created, must have no columns but theirs',
+        blockingObjects: [{ kind: 'table column', name: '_prisma_marker.note' }],
+      });
     });
 
     it('on a _prisma_marker in another form', async () => {
@@ -411,8 +449,17 @@ describe("applying the SQLite target's _prisma contract space", {
       const driver = await emptyDatabase();
       createReleaseCandidateTables(driver, RC_15_DEFAULT);
       driver.db.exec('CREATE VIEW "signed" AS SELECT "space" FROM "_prisma_marker"');
+      driver.db.exec('CREATE TRIGGER "audit" AFTER UPDATE ON "_prisma_marker" BEGIN SELECT 1; END');
 
-      await expectStopped(driver, 'No view or trigger may name table "_prisma_marker"');
+      await expectStoppedNaming(driver, {
+        message:
+          'Table "_prisma_marker" cannot be dropped while trigger audit and view signed depend on it.',
+        why: 'No view or trigger may name table "_prisma_marker"',
+        blockingObjects: [
+          { kind: 'trigger', name: 'audit' },
+          { kind: 'view', name: 'signed' },
+        ],
+      });
     });
 
     it("on a release candidate's _prisma_ledger that a project added a column to", async () => {
@@ -420,24 +467,39 @@ describe("applying the SQLite target's _prisma contract space", {
       createReleaseCandidateTables(driver, RC_15_DEFAULT);
       driver.db.exec('ALTER TABLE "_prisma_ledger" ADD COLUMN "note" TEXT');
 
-      await expectStopped(
-        driver,
-        'Table "_prisma_ledger", which the release candidates of Prisma 8 created, must have no columns but theirs',
-      );
+      await expectStoppedNaming(driver, {
+        message:
+          'Table "_prisma_ledger" has column note, which Prisma did not create and does not keep.',
+        why: 'Table "_prisma_ledger", which the release candidates of Prisma 8 created, must have no columns but theirs',
+        blockingObjects: [{ kind: 'table column', name: '_prisma_ledger.note' }],
+      });
     });
 
     it("on a project's own table named prisma_signatures", async () => {
       const driver = await emptyDatabase();
       driver.db.exec('CREATE TABLE "prisma_signatures" ("id" INTEGER PRIMARY KEY, "name" TEXT)');
 
-      await expectStopped(driver, 'Table "prisma_signatures" must have no columns but Prisma\'s');
+      await expectStoppedNaming(driver, {
+        message:
+          'Table "prisma_signatures" has columns id and name, which Prisma did not create and does not keep.',
+        why: 'Table "prisma_signatures" must have no columns but Prisma\'s',
+        blockingObjects: [
+          { kind: 'table column', name: 'prisma_signatures.id' },
+          { kind: 'table column', name: 'prisma_signatures.name' },
+        ],
+      });
     });
 
     it("on a project's own table PRISMA_CONFIG, whose name SQLite takes as prisma_config", async () => {
       const driver = await emptyDatabase();
       driver.db.exec('CREATE TABLE "PRISMA_CONFIG" ("id" INTEGER PRIMARY KEY, "theme" TEXT)');
 
-      await expectStopped(driver, 'Table "prisma_config" must have no columns but Prisma\'s');
+      await expectStoppedNaming(driver, {
+        message:
+          'Table "PRISMA_CONFIG" has column theme, which Prisma did not create and does not keep.',
+        why: 'Table "prisma_config" must have no columns but Prisma\'s',
+        blockingObjects: [{ kind: 'table column', name: 'PRISMA_CONFIG.theme' }],
+      });
     });
   });
 });

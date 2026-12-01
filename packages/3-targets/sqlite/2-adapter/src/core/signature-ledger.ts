@@ -123,7 +123,7 @@ export async function tableExists(
   return rows.length > 0;
 }
 
-/** Whether one of Prisma's own tables has every column in `columns`, by name. */
+/** Whether one of Prisma's own tables has every column in `columns`, comparing names as SQLite does, without regard to the case of ASCII letters. */
 export async function prismaTableHasColumns(
   driver: ContractSignatureDriver,
   table: PrismaTableName,
@@ -133,8 +133,8 @@ export async function prismaTableHasColumns(
     'SELECT name FROM pragma_table_info(?1)',
     [table],
   );
-  const present = new Set(rows.map((row) => row.name));
-  return columns.every((column) => present.has(column));
+  const present = new Set(rows.map((row) => row.name.toLowerCase()));
+  return columns.every((column) => present.has(column.toLowerCase()));
 }
 
 /** A row of `prisma_signatures` in the form the SQL family's signature parser reads: its `signed_at` is the record's `updated_at`, and its invariants, stored as JSON text, are a list. */
