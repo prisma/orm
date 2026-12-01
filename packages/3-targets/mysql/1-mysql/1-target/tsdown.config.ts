@@ -17,6 +17,7 @@ export default defineConfig({
     'src/exports/errors.ts',
     'src/exports/signature-lock.ts',
     'src/exports/migration.ts',
+    'src/exports/operation-types.ts',
     'src/exports/pack.ts',
     'src/exports/runtime.ts',
     'src/exports/sql-utils.ts',

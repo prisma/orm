@@ -1,0 +1,59 @@
+import { timeouts } from '@repo/test-utils';
+import { describe, expect, expectTypeOf, it } from 'vitest';
+import { withSeededDatabase } from '../live-database';
+import type { LiveServer } from '../live-server';
+
+const database = [
+  'CREATE TABLE `Task` (`id` int NOT NULL, `title` varchar(191) NOT NULL, `type` varchar(191) NOT NULL, `parentId` int NULL, `severity` varchar(191) NULL, PRIMARY KEY (`id`))',
+  "INSERT INTO `Task` VALUES (7, 'a', 'bug', NULL, NULL), (10, 'b', 'bug', 4, NULL)",
+  'CREATE TABLE `Ledger` (`id` int NOT NULL, `wide` decimal(65,0) NOT NULL, `cents` decimal(10,2) NOT NULL, PRIMARY KEY (`id`))',
+  "INSERT INTO `Ledger` VALUES (1, 10, '10.00')",
+] as const;
+
+export function describeDivision(server: LiveServer): void {
+  describe(`${server.displayName} division`, { timeout: timeouts.databaseOperation }, () => {
+    it('divides to a decimal, and to an integer with integerDivide', async () => {
+      await withSeededDatabase(server, database, async (url) => {
+        await using db = server.client({ url, verifyMarker: false });
+        const tasks = await db.query(
+          db.sql.Task.select((f, fns) => ({
+            quotient: fns.divide(f.id, 3),
+            truncated: fns.integerDivide(f.id, 3),
+            byParent: fns.integerDivide(f.id, f.parentId),
+          }))
+            .orderBy('id')
+            .build(),
+        );
+        const ledgers = await db.query(
+          db.sql.Ledger.select((f, fns) => ({ cents: fns.divide(f.cents, '3') })).build(),
+        );
+
+        expectTypeOf(tasks).toEqualTypeOf<
+          { quotient: string; truncated: number; byParent: number | null }[]
+        >();
+        expectTypeOf(ledgers).toEqualTypeOf<{ cents: string }[]>();
+        expect({ tasks, ledgers }).toEqual({
+          tasks: [
+            { quotient: '2.3333', truncated: 2, byParent: null },
+            { quotient: '3.3333', truncated: 3, byParent: 2 },
+          ],
+          ledgers: [{ cents: '3.333333' }],
+        });
+      });
+    });
+
+    it('sets an int column from integerDivide in an update', async () => {
+      await withSeededDatabase(server, database, async (url) => {
+        await using db = server.client({ url, verifyMarker: false });
+        await db.query(
+          db.sql.Task.update((f, fns) => ({ parentId: fns.integerDivide(f.id, 4) })).build(),
+        );
+
+        expect(await db.query(db.sql.Task.select('parentId').orderBy('id').build())).toEqual([
+          { parentId: 1 },
+          { parentId: 2 },
+        ]);
+      });
+    });
+  });
+}

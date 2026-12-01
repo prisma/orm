@@ -69,6 +69,7 @@
     "./descriptor-meta-runtime": "./dist/descriptor-meta-runtime.mjs",
     "./errors": "./dist/errors.mjs",
     "./migration": "./dist/migration.mjs",
+    "./operation-types": "./dist/operation-types.mjs",
     "./pack": "./dist/pack.mjs",
     "./runtime": "./dist/runtime.mjs",
     "./signature-lock": "./dist/signature-lock.mjs",

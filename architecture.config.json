@@ -1339,6 +1339,18 @@
       "plane": "shared"
     },
     {
+      "glob": "packages/3-targets/mysql/1-mysql/1-target/src/exports/operation-types.ts",
+      "domain": "extensions",
+      "layer": "targets",
+      "plane": "shared"
+    },
+    {
+      "glob": "packages/3-targets/mysql/1-mysql/1-target/src/types/**",
+      "domain": "extensions",
+      "layer": "targets",
+      "plane": "shared"
+    },
+    {
       "glob": "packages/3-targets/mysql/1-mysql/1-target/src/exports/codecs.ts",
       "domain": "extensions",
       "layer": "targets",

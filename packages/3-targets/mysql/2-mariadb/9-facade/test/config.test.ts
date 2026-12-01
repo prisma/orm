@@ -26,7 +26,7 @@ describe('defineConfig for MariaDB', () => {
       migrations: config.migrations,
     }).toEqual({
       family: sql,
-      target: mariadb,
+      target: restateTypeDeclarations(mariadb, '@internal/mariadb/contract-types'),
       adapter: restateTypeDeclarations(mariadbAdapter, '@internal/mariadb/contract-types'),
       driver: mariadbDriver,
       extensions: [],
