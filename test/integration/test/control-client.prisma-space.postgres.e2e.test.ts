@@ -21,14 +21,16 @@ withTempDir(({ createTempDir }) => {
           expect((await runMigrate(ctx)).exitCode).toBe(0);
 
           const client = createPostgresControlClient({ connection: connectionString });
-          const read = await Promise.all([client.readAllSignatures(), client.readLedger()]).finally(
-            () => client.close(),
-          );
-
-          expect({
-            signatures: [...read[0].keys()],
-            ledger: read[1].map((entry) => entry.space),
-          }).toEqual({ signatures: ['app'], ledger: ['app'] });
+          try {
+            const signatures = await client.readAllSignatures();
+            const ledger = await client.readLedger();
+            expect({
+              signatures: [...signatures.keys()],
+              ledger: ledger.map((entry) => entry.space),
+            }).toEqual({ signatures: ['app'], ledger: ['app'] });
+          } finally {
+            await client.close();
+          }
         });
       },
       timeouts.spinUpPpgDev,

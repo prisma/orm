@@ -595,7 +595,7 @@ class ControlClientImpl implements ControlClient {
     return familyInstance.readDatabaseConfig({ driver });
   }
 
-  /** Reads the per-migration journal; omit `space` to return every space. */
+  /** Reads the per-migration journal of `space`, or, without it, of every recorded space except the Prisma space. */
   async readLedger(space?: string): Promise<readonly LedgerEntryRecord[]> {
     const { driver, familyInstance } = await this.ensureConnected();
     const entries = await familyInstance.readLedger({ driver, ...ifDefined('space', space) });
