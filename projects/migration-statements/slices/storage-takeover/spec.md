@@ -17,7 +17,7 @@ model Account {                    model Person {
 
 ```text
 $ prisma db update
-Your contract removes model "Account" and adds model "Person", stored in the same place as "Account", so the rows of "Account" are still there. Renaming keeps them as rows of "Person". Deleting deletes them, so "Person" starts empty. Your answer counts for every database whose structure matches your contract: db update records it once and will not ask this question on the others. So give it while connected to a database that still holds the data this question is about.
+Your contract removes model "Account" and adds model "Person", stored in the same place as "Account", so the rows of "Account" are still there. Renaming keeps them as rows of "Person". Deleting deletes them, so "Person" starts empty. Your answer counts for all the databases whose structure already matches your contract: db update records it once and will not ask this question on the others. So give it while connected to a database that still holds the data this question is about.
 ✘ [CLI.CONSENT_REQUIRED] This command requires explicit consent, but it was not provided.
 → Run the command again with --rename Account:Person
 → Run the command again with --delete Account
@@ -50,7 +50,7 @@ Why, in the code:
 
 ### The rule
 
-**An origin model or enum member that nothing pairs is asked about as removed, even when the destination still uses its table, collection or stored value for a new model or member.** `--delete` lets its data go, and the new model or member starts empty. `--rename` to the new model or member keeps the data, as a rename statement does today. MongoDB no longer pairs root models by storage.
+**An origin model or enum member that nothing pairs is asked about as removed, even when the destination still uses its table, collection or stored value for a new model or member.** `--delete` lets its data go: a new model starts empty, a new field starts as any new field would (empty, its default, a temporary value, or, where no one value fits, only on an empty table), and the rows that held an enum value lose it, or, in a required field, must stop holding it first. `--rename` to the new model or member keeps the data, as a rename statement does today. MongoDB no longer pairs root models by storage.
 
 Nothing about the plan with a statement is new: `--rename Account:Person` and `--rename Status.CANCELLED:Status.VOIDED` already resolve and plan no operation today (item 3 step 1 shows the enum one: "rename enum value … (no operations)"). The slice adds the question when no statement is given, and the `--delete` plan.
 
@@ -126,7 +126,7 @@ Each is a planner test and a CLI journey with rows, unless it says otherwise. Ru
 
 One fragment per pull request, carrying:
 
-1. A change that removes a model or enum member and adds another stored the same way (the same table, collection or stored value) now asks about the removed one. To keep its data, as before, pass `--rename Old:New` (`--rename Account:Person`, `--rename Status.CANCELLED:Status.VOIDED`). To start the new one empty, pass `--delete`.
+1. A change that removes a model or enum value and adds another stored the same way (the same table, collection or stored value) now asks about the removed one. To keep its data, as before, pass `--rename Old:New` (`--rename Account:Person`, `--rename Status.CANCELLED:Status.VOIDED`). To let the data go, pass `--delete`.
 2. On MongoDB, a root model renamed in the contract source without a statement, in the same collection, used to be matched with its new name silently. It is now asked about; pass `--rename`. With the statement, a field whose `@map` changes is now renamed instead of being removed and asked about.
 3. `--rename Role.A:Role.V` is no longer refused when a new member stores `A`'s old value.
 4. Whatever open questions 1, 2 and 3 change for users (snapshot behaviour, `migration plan` with an unchanged storage hash, MongoDB variants).

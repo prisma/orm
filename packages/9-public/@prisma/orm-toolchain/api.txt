@@ -41,10 +41,10 @@
 (not exported) interface DefaultOriginForks, readonly required property refHash: string
 (not exported) interface DefaultOriginForks, readonly required property refName: string
 (not exported) interface DeletedSubject
+(not exported) interface DeletedSubject, readonly optional property added?: string
 (not exported) interface DeletedSubject, readonly optional property enumValue?: StoredEnumValue
-(not exported) interface DeletedSubject, readonly optional property storedInItsPlaceBy?: string
-(not exported) interface DeletedSubject, readonly required property described: string
 (not exported) interface DeletedSubject, readonly required property subject: MigrationSubjectJson
+(not exported) interface DeletedSubject, readonly required property text: string
 (not exported) interface DeriveStatusEdgeAnnotationsInput
 (not exported) interface DeriveStatusEdgeAnnotationsInput, readonly required property appliedMigrationHashes: ReadonlySet<string>
 (not exported) interface DeriveStatusEdgeAnnotationsInput, readonly required property graph: MigrationGraph
@@ -256,7 +256,6 @@
 (not exported) interface SnapshotRewrite, readonly required property effect: string
 (not exported) interface SnapshotRewrite, readonly required property snapshotDirectory: string
 (not exported) interface StoredEnumValue
-(not exported) interface StoredEnumValue, readonly required property alsoStoredBy: string | undefined
 (not exported) interface StoredEnumValue, readonly required property enumText: string
 (not exported) interface StoredEnumValue, readonly required property fields: readonly EnumField[]
 (not exported) interface StoredEnumValue, readonly required property value: string

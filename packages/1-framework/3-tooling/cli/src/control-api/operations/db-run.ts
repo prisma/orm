@@ -64,14 +64,13 @@ import {
   type AnswerPlanQuestions,
   askPlanQuestions,
   type ConsentedSubject,
-  describedSubject,
   givenConsents,
   type PlannedQuestions,
   refuseUnusedConsents,
   removedNamespaceOf,
-  reusedFieldText,
   type StatementContracts,
   storedEnumValue,
+  storedInItsPlaceText,
   subjectText,
 } from '../statements/plan-questions';
 import {
@@ -605,8 +604,8 @@ export async function executeRun<TFamilyId extends string, TTargetId extends str
       ? [
           {
             subject: migrationSubjectJson(subject),
-            described: describedSubject(subject, text),
-            ...ifDefined('storedInItsPlaceBy', reusedFieldText(subject, contractsAsked)),
+            text,
+            ...ifDefined('added', storedInItsPlaceText(subject, contractsAsked)),
             ...ifDefined('enumValue', storedEnumValue(subject, contractsAsked)),
           },
         ]

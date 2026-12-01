@@ -137,6 +137,7 @@ describe('executeDbUpdate with statements', () => {
         });
         expect(result.ok ? undefined : result.failure).toMatchObject({
           code: 'MIGRATION.CONTRACT_SNAPSHOT_UNREADABLE',
+          message: 'Cannot update the database: its contract snapshot cannot be read',
           why: expect.stringMatching(
             new RegExp(
               `^The contract snapshot \\S+, the copy of the contract the database was last updated to, cannot be read: .*${escaped(reason)}.*\\. ${escaped(WITHOUT_SNAPSHOT)}$`,

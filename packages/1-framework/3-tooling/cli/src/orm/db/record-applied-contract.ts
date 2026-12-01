@@ -3,7 +3,7 @@ import { isInvariantError } from '@internal/utils/invariant-error';
 import type { Diagnostic } from '@prisma/cli-engine/protocol';
 import {
   contractSnapshotFile,
-  MATCHING_DATABASE,
+  MATCHING_DATABASES,
   type RecordedStorageContract,
   recordStorageContract,
 } from '../../control-api/operations/storage-contract';
@@ -26,6 +26,8 @@ export interface AppliedRun {
   readonly answer:
     | {
         readonly applied: readonly AppliedStatementReport[];
+        /** What each `--delete` deleted, as a statement names it, such as `Account`. */
+        readonly deleted: readonly string[];
         /** The run's command again, with the statements it was given. */
         readonly rerun: string;
       }
@@ -57,11 +59,15 @@ function notWritten(
   const reason = error instanceof Error ? error.message : String(error);
   const causeCode = Reflect.get(Object(error), 'code');
   const { answer } = run;
-  const deletes = answer?.applied.some(({ verb }) => verb === 'delete') === true;
+  const deleted = answer?.deleted ?? [];
+  const deletes =
+    deleted.length === 0
+      ? ''
+      : ` Its --delete also deletes anything the app has written since this run where ${andList(deleted.map((text) => `"${text}"`))} ${deleted.length === 1 ? 'was' : 'were'} stored, so run it before the app writes more.`;
   const why =
     answer === undefined
       ? `Could not write it: ${reason}. The next db update needs this snapshot, the copy of the contract the database was last updated to, for example to know what a --rename renames.`
-      : `Could not write it: ${reason}. This run's answer (${andList(answer.applied.map(({ description }) => description))}) is therefore not recorded, and the next db update against any ${MATCHING_DATABASE} asks again. The command below gives the same answer.${deletes ? ' Its --delete also deletes any data the app has written in that place since this run, so run it before the app writes more.' : ''}`;
+      : `Could not write it: ${reason}. This run's answer (${andList(answer.applied.map(({ description }) => description))}) is therefore not recorded, and the next db update against one of ${MATCHING_DATABASES} asks again. The command below gives the same answer.${deletes}`;
   return {
     kind: 'not-written',
     diagnostic: {

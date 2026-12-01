@@ -524,7 +524,7 @@ describe('migration plan', () => {
       expect(actions).toContain('--rename Legacy:Archive');
       expect(actions).not.toContain('--delete');
       expect(envelope.error.why).toContain(
-        'migration plan cannot offer to delete the rows of "Legacy".',
+        'migration plan cannot offer to delete the rows of "Legacy":',
       );
     });
 
@@ -550,10 +550,10 @@ describe('migration plan', () => {
       expect([run.exitCode, envelope.error.code, envelope.error.why]).toEqual([
         2,
         'MIGRATION.PLANNING_FAILED',
-        'Cannot write a migration to delete the rows of "task" that hold value "epic": your contract changes nothing in the structure of the databases that match it, so db migrate would not run that migration on them',
+        'Cannot write a migration to delete the rows of "task" that hold value "epic": your change needs nothing in the database\'s structure to change, so db migrate would run no migration on the databases whose structure already matches your contract',
       ]);
-      expect(envelope.error.nextActions[0]?.label).toContain(
-        'Delete the rows of "task" that hold value "epic" by hand instead, in every database whose structure matches your contract. Then run `prisma-test db update --delete task --db <url>` against one of those databases, so that db update records the answer for all of them and does not ask about it again.',
+      expect(envelope.error.nextActions[0]?.label).toBe(
+        'Delete the rows of "task" that hold value "epic" by hand instead, in each database whose structure already matches your contract. Then run `prisma-test db update --delete task --db <url>` against one of those databases: db update records the deletion for all of them and will not ask about it again.',
       );
     });
 
@@ -572,8 +572,8 @@ describe('migration plan', () => {
       };
       expect([run.exitCode, envelope.error.code]).toEqual([2, 'MIGRATION.PLANNING_FAILED']);
       const route = envelope.error.nextActions[0]?.label ?? '';
-      expect(route).toContain(
-        'Create index "legacy_name_idx" by hand instead, in every database whose structure matches your contract. Then run `prisma-test db update --db <url>` against one of those databases, so that db update records the answer for all of them and does not ask about it again.',
+      expect(route).toBe(
+        'Create index "legacy_name_idx" by hand instead, in each database whose structure already matches your contract. Then run `prisma-test db update --db <url>` against one of those databases: db update records the change for all of them.',
       );
       expect(route).not.toContain('plan again');
     });
@@ -591,7 +591,12 @@ describe('migration plan', () => {
       };
       expect([run.exitCode, envelope.error.code]).toEqual([2, 'CLI.CONSENT_REQUIRED']);
       expect(envelope.error.why).toContain(
-        'Renaming keeps them as rows of "Archive". migration plan cannot offer to delete the rows of "Legacy". Your contract changes nothing in the structure of the databases that match it, so db migrate would run no migration on them. Instead, delete the rows by hand in every database whose structure matches your contract. With the rows gone, a rename and a delete have the same result, so then either answer with `--rename Legacy:Archive`, which migration plan records without connecting to a database, or run `prisma-test db update --delete Legacy --db <url>` against one of those databases, if db update is allowed to change it. Either way, the answer counts for all of those databases.',
+        [
+          'Renaming keeps them as rows of "Archive". migration plan cannot offer to delete the rows of "Legacy": your change needs nothing in the database\'s structure to change, so db migrate would run no migration on the databases whose structure already matches your contract. To delete the rows instead:',
+          '1. Delete them by hand in each of those databases.',
+          '2. Answer with `--rename Legacy:Archive`. With the rows gone, the rename has the same result as a delete, and the answer counts for all of those databases.',
+          'Or, in place of step 2, run `prisma-test db update --delete Legacy --db <url>` against one of those databases.',
+        ].join('\n'),
       );
       expect(await plannedDirs(project)).toEqual(['20260101T0000_initial']);
     });

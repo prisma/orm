@@ -194,33 +194,36 @@ const PROFILE_TO_USER = {
   description: 'rename model "Profile" to "User"',
 };
 
-const STRUCTURE_UNCHANGED =
-  'Your contract changes nothing in the structure of the databases that match it, so this answer counts for all of them, and db update will not ask about it on the others.';
+const STRUCTURE_UNCHANGED = "Your change needs nothing in the database's structure to change, so";
+const COUNTS_FOR_MATCHING =
+  'counts for the databases whose structure already matches your contract, and db update will not ask it again on the others.';
 const deletedAccount = {
   subject: { kind: 'model', model: 'Account' },
-  described: 'model "Account"',
+  text: 'Account',
+  added: 'Person',
 };
 const deletedCancelled = {
   subject: { kind: 'enumValue', enum: 'Status', member: 'CANCELLED' },
-  described: 'enum value "Status.CANCELLED"',
+  text: 'Status.CANCELLED',
+  added: 'Status.VOIDED',
   enumValue: {
     value: '"cancelled"',
-    alsoStoredBy: 'Status.VOIDED',
     enumText: 'Status',
     fields: [{ text: 'Task.status', list: false, optional: false }],
   },
 };
+const ENTITY: Readonly<Record<string, string>> = { enumValue: 'enum value' };
 const deletedStatement = ({
   subject,
-  described,
+  text,
 }: {
   readonly subject: Record<string, string>;
-  readonly described: string;
+  readonly text: string;
 }) => ({
   verb: 'delete',
   statement: { kind: 'delete', subject },
   operationIndexes: [0],
-  description: `delete ${described}`,
+  description: `delete ${ENTITY[subject['kind'] ?? ''] ?? subject['kind']} "${text}"`,
 });
 
 describe('db update --rename', () => {
@@ -249,34 +252,34 @@ describe('db update --rename', () => {
       deleted: [deletedAccount],
       flags: ['--delete', 'Account'],
       byHand:
-        'Any of those databases that still holds the rows of model "Account" needs the same change by hand: delete those rows.',
+        'this run\'s answer, delete the rows of model "Account", counts for the databases whose structure already matches your contract, and db update will not ask it again on the others. Make the same change by hand in each of those databases that still holds rows of "Account".',
     },
     {
       name: 'enum value',
       deleted: [deletedCancelled],
       flags: ['--delete', 'Status.CANCELLED'],
       byHand:
-        'Any of those databases that still holds the stored value "cancelled" needs the same change by hand: change each row whose "Task.status" holds "cancelled" to the stored value of another enum value of "Status", or to no value if "Task.status" is optional. "Status.VOIDED" will not do: it is stored as "cancelled" too.',
+        'this run\'s answer, delete enum value "Status.CANCELLED", counts for the databases whose structure already matches your contract, and db update will not ask it again on the others. Make the same change by hand in each of those databases that still holds "cancelled": change "Task.status" in every row that holds "cancelled" to another of the stored values of "Status". "Status.VOIDED" will not do, because it also stores "cancelled".',
     },
     {
       name: 'field',
       deleted: [
         {
           subject: { kind: 'field', model: 'User', field: 'nick' },
-          described: 'field "User.nick"',
-          storedInItsPlaceBy: 'User.alias',
+          text: 'User.nick',
+          added: 'User.alias',
         },
       ],
       flags: ['--delete', 'User.nick'],
       byHand:
-        'Any of those databases that still holds the values of field "User.nick" needs the same change by hand: change them to what "User.alias" should hold.',
+        'this run\'s answer, delete the values of field "User.nick", counts for the databases whose structure already matches your contract, and db update will not ask it again on the others. Make the same change by hand in each of those databases that still holds values of "User.nick": clear them, or replace them with the values "User.alias" should hold.',
     },
     {
       name: 'several',
       deleted: [deletedCancelled, deletedAccount],
       flags: ['--delete', 'Status.CANCELLED', '--delete', 'Account'],
       byHand:
-        'Any of those databases that still holds the data this run deleted needs the same changes by hand. Change each row whose "Task.status" holds "cancelled" to the stored value of another enum value of "Status", or to no value if "Task.status" is optional. "Status.VOIDED" will not do: it is stored as "cancelled" too. Delete the rows of model "Account".',
+        'this run\'s answers count for the databases whose structure already matches your contract, and db update will not ask them again on the others. Make the same changes by hand in each of those databases that still holds the data they deleted. Change "Task.status" in every row that holds "cancelled" to another of the stored values of "Status". "Status.VOIDED" will not do, because it also stores "cancelled". Delete the rows of model "Account".',
     },
   ])(
     'says another database at an unchanged storage is not asked again, and what to change in it: $name',
@@ -324,7 +327,7 @@ describe('db update --rename', () => {
     expect(readFileSync(join(projectDir, 'migrations', 'app', 'refs', 'db.json'), 'utf-8')).toBe(
       '{ not json',
     );
-    expect(JSON.stringify(run.events)).toContain(STRUCTURE_UNCHANGED);
+    expect(JSON.stringify(run.events)).toContain(COUNTS_FOR_MATCHING);
   });
 
   it('lists the applied statements after the operations, and in the JSON document', async () => {
@@ -1541,7 +1544,7 @@ describe('db update', () => {
       const texts = JSON.stringify(run.events);
       expect([
         texts.includes('Kept the contract snapshot'),
-        texts.includes('so this answer counts for all of them'),
+        texts.includes(COUNTS_FOR_MATCHING),
       ]).toEqual([true, false]);
     });
 

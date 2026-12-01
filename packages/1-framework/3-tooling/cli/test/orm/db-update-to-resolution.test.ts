@@ -469,6 +469,7 @@ describe('db update --to bundle resolution', () => {
             description: 'rename model "Account" to "Person"',
           },
           repeat: ' The command below gives the same answer.',
+          deleted: [],
           prompted: false,
         },
         ...[false, true].map((prompted) => ({
@@ -480,7 +481,8 @@ describe('db update --to bundle resolution', () => {
             description: 'delete model "Account"',
           },
           repeat:
-            ' The command below gives the same answer. Its --delete also deletes any data the app has written in that place since this run, so run it before the app writes more.',
+            ' The command below gives the same answer. Its --delete also deletes anything the app has written since this run where "Account" was stored, so run it before the app writes more.',
+          deleted: [{ subject: { kind: 'model', model: 'Account' }, text: 'Account' }],
           prompted,
         })),
         {
@@ -495,14 +497,20 @@ describe('db update --to bundle resolution', () => {
             description: 'delete model "billing.Invoice"',
           },
           repeat:
-            ' The command below gives the same answer. Its --delete also deletes any data the app has written in that place since this run, so run it before the app writes more.',
+            ' The command below gives the same answer. Its --delete also deletes anything the app has written since this run where "billing.Invoice" was stored, so run it before the app writes more.',
+          deleted: [
+            {
+              subject: { kind: 'model', namespaceId: 'billing', model: 'Invoice' },
+              text: 'billing.Invoice',
+            },
+          ],
           prompted: false,
         },
       ].map((testCase) => ({ ...testCase, mode })),
     ),
   )(
     'says an answer at an unchanged storage was not recorded, and gives the command that records it, when the snapshot cannot be replaced: $statement, answered at the prompt $prompted, store mode $mode',
-    async ({ statement, applied, repeat, prompted, mode }) => {
+    async ({ statement, applied, repeat, deleted, prompted, mode }) => {
       const { cwd } = await setupFixture();
       const stale = {
         storage: { storageHash: HASH_A },
@@ -519,6 +527,7 @@ describe('db update --to bundle resolution', () => {
         ...updatedAt(HASH_A).value,
         originStorageHash: HASH_A,
         appliedStatements: [applied],
+        ...(deleted.length === 0 ? {} : { deletedSubjects: deleted }),
       });
       mocks.dbUpdate.mockImplementation(
         statement[1] === 'billing'
@@ -553,7 +562,7 @@ describe('db update --to bundle resolution', () => {
               ),
               why: expect.stringMatching(
                 new RegExp(
-                  `^Could not write it: .*EACCES.*\\. This run's answer \\(${escapeRegExp(applied.description)}\\) is therefore not recorded, and the next db update against any database whose structure matches your contract asks again\\.${escapeRegExp(repeat)}$`,
+                  `^Could not write it: .*EACCES.*\\. This run's answer \\(${escapeRegExp(applied.description)}\\) is therefore not recorded, and the next db update against one of the databases whose structure already matches your contract asks again\\.${escapeRegExp(repeat)}$`,
                 ),
               ),
               nextActions: [

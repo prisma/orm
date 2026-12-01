@@ -5,6 +5,8 @@ import { SHARED_SNAPSHOT_ANSWER } from '../../../src/control-api/operations/stor
 import {
   consentDescription,
   dataLossQuestion,
+  enumValueByHand,
+  type StoredEnumValue,
 } from '../../../src/control-api/statements/plan-questions';
 import { contractOf } from './statement-fixtures';
 
@@ -262,7 +264,7 @@ describe('dataLossQuestion for storage a new object takes', () => {
       sharedSnapshotAnswer: SHARED_SNAPSHOT_ANSWER,
     });
     expect(question.question).toBe(
-      'Your contract removes model "Account" and adds model "Person", stored in the same place as "Account", so the rows of "Account" are still there. Renaming keeps them as rows of "Person". Deleting deletes them, so "Person" starts empty. Your answer counts for every database whose structure matches your contract: db update records it once and will not ask this question on the others. So give it while connected to a database that still holds the data this question is about.',
+      'Your contract removes model "Account" and adds model "Person", stored in the same place as "Account", so the rows of "Account" are still there. Renaming keeps them as rows of "Person". Deleting deletes them, so "Person" starts empty. Your answer counts for all the databases whose structure already matches your contract: db update records it once and will not ask this question on the others. So give it while connected to a database that still holds the data this question is about.',
     );
   });
 
@@ -300,7 +302,7 @@ describe('dataLossQuestion for storage a new object takes', () => {
     );
     expect(question.question).toBe(
       [
-        'Your contract removes model "Account" and adds model "Person", stored in the same place as "Account", so the rows of "Account" are still there. Renaming keeps them as rows of "Person". Deleting deletes them, so "Person" starts empty. It runs these operations:',
+        'Your contract removes model "Account" and adds model "Person", stored in the same place as "Account", so the rows of "Account" are still there. Renaming keeps them as rows of "Person". Deleting deletes them, so "Person" starts empty. Deleting runs these operations:',
         '- Delete every row of "accounts"',
         '- Drop column "nick" from "accounts"',
       ].join('\n'),
@@ -340,7 +342,10 @@ describe('dataLossQuestion for storage a new object takes', () => {
     const asked = (
       destination: ReturnType<typeof contractOf>,
       more: {
-        readonly temporaryValues?: readonly { readonly subject: MigrationSubject }[];
+        readonly temporaryValues?: readonly {
+          readonly subject: MigrationSubject;
+          readonly value: string;
+        }[];
         readonly statements?: readonly { readonly verb: 'backfill'; readonly text: string }[];
       } = {},
       labels: readonly string[] = ['Drop column "n" from "users"'],
@@ -363,15 +368,17 @@ describe('dataLossQuestion for storage a new object takes', () => {
       ]);
     });
 
-    it('says a required field gets a temporary value in every existing row when the plan gives one', () => {
-      expect(asked(alias(false), { temporaryValues: [{ subject: aliasSubject }] }).question).toBe(
-        `${lead} Deleting deletes them and gives "User.alias" a temporary value in every existing row of "User".`,
+    it('names the temporary value a required field gets in every row when the plan gives one', () => {
+      expect(
+        asked(alias(false), { temporaryValues: [{ subject: aliasSubject, value: "''" }] }).question,
+      ).toBe(
+        `${lead} Deleting deletes them and gives "User.alias" the value '' in every row, which you then replace with real values.`,
       );
     });
 
-    it('says a required field with no temporary value takes its default, or stops the migration while the model has rows', () => {
+    it('says a required field with no temporary value takes its default where every row can hold it, or stops the migration if the model has rows', () => {
       expect(asked(alias(false)).question).toBe(
-        `${lead} Deleting deletes them, and "User.alias" takes its default; if it has none, the migration stops before changing anything while "User" has rows.`,
+        `${lead} Deleting deletes them, and "User.alias" takes its default, if it has one and the database accepts that value in every row; otherwise the migration stops before changing anything if "User" has rows.`,
       );
     });
 
@@ -389,7 +396,7 @@ describe('dataLossQuestion for storage a new object takes', () => {
           .question,
       ).toBe(
         [
-          `${lead} Deleting deletes them, so "User.alias" starts empty, or with its default if it has one. It runs these operations:`,
+          `${lead} Deleting deletes them, so "User.alias" starts empty, or with its default if it has one. Deleting runs these operations:`,
           '- Drop index "users_n_idx"',
           '- Drop column "n" from "users"',
         ].join('\n'),
@@ -464,7 +471,7 @@ describe('dataLossQuestion for storage a new object takes', () => {
       const question = asked({ status: {} });
       expect([question.forms, question.question]).toEqual([
         { rename: 'Status.CANCELLED:Status.VOIDED' },
-        `${lead} Deleting clears "cancelled" from "Task.status" in those rows; where "Task.status" is required, the migration stops before changing anything while any row still holds "cancelled".`,
+        `${lead} Deleting works only once no row holds "cancelled": "Task.status" is required, so until then the migration stops before changing anything.`,
       ]);
     });
 
@@ -482,8 +489,48 @@ describe('dataLossQuestion for storage a new object takes', () => {
 
     it('names the enum when several fields use it', () => {
       expect(asked({ status: {}, previous: { nullable: true } }).question).toBe(
-        `${lead} Deleting clears "cancelled" from the fields that use "Status" in those rows; where such a field is required, the migration stops before changing anything while any row still holds "cancelled".`,
+        `${lead} Deleting clears "cancelled" from the fields that use "Status" in those rows. For a required one of those fields, deleting works only once no row holds "cancelled" in it: until then the migration stops before changing anything.`,
       );
+    });
+
+    describe('says how to stop using the stored value by hand', () => {
+      const stored = (fields: StoredEnumValue['fields']): StoredEnumValue => ({
+        value: '"cancelled"',
+        enumText: 'Status',
+        fields,
+      });
+      const status = { text: 'Task.status', list: false, optional: false };
+
+      it.each([
+        [
+          'a required field',
+          [status],
+          '"Task.status" by hand in every row that holds "cancelled": to another of the stored values of "Status"',
+        ],
+        [
+          'an optional field',
+          [{ ...status, optional: true }],
+          '"Task.status" by hand in every row that holds "cancelled": to another of the stored values of "Status", or to no value',
+        ],
+        [
+          'a list field',
+          [{ text: 'Task.tags', list: true, optional: false }],
+          '"Task.tags" by hand in every row that holds "cancelled": remove "cancelled" from the list, or change it to another of the stored values of "Status"',
+        ],
+        [
+          'several fields',
+          [status, { text: 'Task.previous', list: false, optional: true }],
+          'the fields that use "Status" by hand in every row that holds "cancelled": to another of the stored values of "Status", or to no value where such a field is optional',
+        ],
+      ] as const)('for %s', (_, fields, text) => {
+        expect(enumValueByHand(stored(fields), true)).toBe(text);
+      });
+
+      it('without saying "by hand" where the message already has', () => {
+        expect(enumValueByHand(stored([status, status]), false)).toBe(
+          'the fields that use "Status" in every row that holds "cancelled" to another of the stored values of "Status", or to no value where such a field is optional',
+        );
+      });
     });
   });
 

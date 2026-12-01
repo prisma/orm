@@ -256,16 +256,16 @@ export interface DbInitOptions
 }
 
 /**
- * A subject whose data a `db update --delete` deleted: as the applied statement names it, as its
- * question named it, the new field stored in a removed field's place, and for an enum value, the
- * value it stored, the new enum value that stores it too, its enum and the fields that use it.
+ * A subject whose data a `db update --delete` deleted: as the applied statement names it, as a
+ * statement names it, the new object stored in its place, and for an enum value, the value it
+ * stored, its enum and the fields that use it.
  */
 export interface DeletedSubject {
   readonly subject: MigrationSubjectJson;
-  /** As its question named it, such as `model "Account"`. */
-  readonly described: string;
-  /** For a field whose place a new field takes: that field, as a statement names it. */
-  readonly storedInItsPlaceBy?: string;
+  /** The subject as a statement names it, such as `Account` or `User.nick`. */
+  readonly text: string;
+  /** The new model, field or enum value stored where the subject was, as a statement names it. */
+  readonly added?: string;
   readonly enumValue?: StoredEnumValue;
 }
 

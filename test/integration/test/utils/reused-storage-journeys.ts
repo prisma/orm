@@ -68,7 +68,7 @@ async function expectSameStorageRefusal(
     `${label}: ${JSON.stringify(error)}`,
   ).toEqual(['CLI.CONSENT_REQUIRED', false]);
   expect(error.why, label).toContain(
-    'Your contract changes nothing in the structure of the databases that match it, so db migrate would run no migration on them.',
+    "your change needs nothing in the database's structure to change, so db migrate would run no migration on the databases whose structure already matches your contract.",
   );
 }
 
@@ -97,7 +97,7 @@ const ACCOUNT_TO_PERSON =
   'Your contract removes model "Account" and adds model "Person", stored in the same place as "Account", so the rows of "Account" are still there. Renaming keeps them as rows of "Person".';
 
 const SHARED_ANSWER =
-  'Your answer counts for every database whose structure matches your contract: db update records it once and will not ask this question on the others. So give it while connected to a database that still holds the data this question is about.';
+  'Your answer counts for all the databases whose structure already matches your contract: db update records it once and will not ask this question on the others. So give it while connected to a database that still holds the data this question is about.';
 
 const NICK_TO_ALIAS =
   'Your contract removes field "User.nick" and adds field "User.alias", stored in the same place as "User.nick", so the values of "User.nick" are still there. Renaming keeps them as values of "User.alias".';
@@ -416,6 +416,9 @@ ${kind}model User {
 `;
 };
 
+const DEFAULT_OR_STOP =
+  'Deleting deletes them, and "User.alias" takes its default, if it has one and the database accepts that value in every row; otherwise the migration stops before changing anything if "User" has rows.';
+
 /**
  * Required field `User.nick` removed and required `User.alias` added in its column, on a table
  * with rows. `--delete` drops the column and adds it again: a text column gets a temporary value
@@ -436,12 +439,10 @@ export async function requiredReusedColumnJourney(
   await emit(journey, requiredFieldContract('alias', variant, typeLine), 'F4.02');
   const deleting = {
     'no default':
-      'Deleting deletes them and gives "User.alias" a temporary value in every existing row of "User".',
-    default:
-      'Deleting deletes them, and "User.alias" takes its default; if it has none, the migration stops before changing anything while "User" has rows.',
-    enum: 'Deleting deletes them, and "User.alias" takes its default; if it has none, the migration stops before changing anything while "User" has rows.',
-    unique:
-      'Deleting deletes them, and "User.alias" takes its default; if it has none, the migration stops before changing anything while "User" has rows.',
+      'Deleting deletes them and gives "User.alias" the value \'\' in every row, which you then replace with real values.',
+    default: DEFAULT_OR_STOP,
+    enum: DEFAULT_OR_STOP,
+    unique: DEFAULT_OR_STOP,
   }[variant];
   const question = await refusal(journey, [], 'F4.03');
   expect(question.why, 'F4.03: what deleting does to the required field').toBe(
@@ -464,7 +465,17 @@ export async function requiredReusedColumnJourney(
     ]);
     return;
   }
-  await planAndApply(journey, ['--delete', 'User.nick'], 'F4.04');
+  if (variant === 'no default') {
+    const deleted = await run(journey, ['--delete', 'User.nick']);
+    expect(deleted.exitCode, `F4.04: ${JSON.stringify(engineError(deleted))}`).toBe(0);
+    expect(JSON.stringify(deleted.events), 'F4.04: what another database needs').toContain(
+      JSON.stringify(
+        'Your change needs nothing in the database\'s structure to change, so this run\'s answer, delete the values of field "User.nick", counts for the databases whose structure already matches your contract, and db update will not ask it again on the others. Make the same change by hand in each of those databases that still holds values of "User.nick": clear them, or replace them with the values "User.alias" should hold. A database you already changed needs nothing more.',
+      ),
+    );
+  } else {
+    await planAndApply(journey, ['--delete', 'User.nick'], 'F4.04');
+  }
   const value = variant === 'default' ? 'none' : '';
   expect(await values(), 'F4.05: what "User.alias" starts with').toEqual([
     { id: 1, n: value },
@@ -828,7 +839,7 @@ export async function reusedKeyColumnJourney(journey: StoredNameJourney): Promis
     'MIGRATION.PLANNING_FAILED',
     'Cannot drop column "users"."id": it is the primary key of table "users", and the foreign key of table "posts" references it',
     [
-      'Your contract removes field "User.id" and adds field "User.userId", stored in the same column, "id". Deleting the values of "User.id" would drop the column and add it again empty. "id" is the primary key of table "users", and column "author_id" of table "posts" refers to it, so the column cannot be dropped. To keep the values for "User.userId", pass `--rename User.id:User.userId`. To give "User.userId" its own values, pass that rename, then change the values in column "id" and the values in table "posts" that refer to them yourself, in each database you apply this change to.',
+      'Your contract removes field "User.id" and adds field "User.userId", stored in the same column, "id". Deleting the values of "User.id" would drop the column and add it again empty. "id" is the primary key of table "users", and column "author_id" of table "posts" refers to it, so column "id" cannot be dropped. To keep the values for "User.userId", pass `--rename User.id:User.userId`. To give "User.userId" its own values, pass that rename, then change the values in column "id" and the values in table "posts" that refer to them yourself, in each database you apply this rename to.',
     ],
   ]);
   expect(await applySameStorage(journey, ['--rename', 'User.id:User.userId'], 'K1.04')).toEqual([]);

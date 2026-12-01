@@ -224,7 +224,7 @@ describe('SQLite reused column that a view or trigger names', {
       'a view of the table that a rebuild breaks',
       true,
       ['create view "user_emails" as select email from users'],
-      'view "user_emails" names table "users", which SQLite rebuilds to drop the column, so it would stop the drop',
+      'view "user_emails" names table "users", which SQLite rebuilds to drop the column, so "user_emails" would stop the drop',
     ],
     [
       "the table's own trigger, which a rebuild drops",

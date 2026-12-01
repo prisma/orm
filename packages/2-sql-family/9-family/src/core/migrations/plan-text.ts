@@ -4,11 +4,15 @@ import {
   modelDisplayName,
 } from '@internal/framework-components/control';
 
-/** The databases a refusal's by-hand change is for: the change being planned may alter their structure, so no snapshot is shared yet. */
-export const APPLIED_DATABASES = 'each database you apply this change to';
+/** The databases a refusal's by-hand change is for: the rename it offers may alter their structure, so no snapshot is shared yet. */
+export const APPLIED_DATABASES = 'each database you apply this rename to';
 
-/** The commands a refusal for a narrower command points to, written as the user types them. */
-export const COMMANDS_ALLOWING_EVERY_CHANGE = '`prisma db update` or `prisma migration plan`';
+/**
+ * The commands a refusal for a narrower command points to. `{bin}` stands for the binary the user
+ * ran, which the surface that renders the refusal fills in; the family does not know it, nor the
+ * `--config` and `--db` of the run, so it names commands and never gives one to run as written.
+ */
+export const COMMANDS_ALLOWING_EVERY_CHANGE = '`{bin} db update` or `{bin} migration plan`';
 
 /** Joins items into text: "a", "a and b", "a, b and c". */
 export function joinedList(items: readonly string[]): string {

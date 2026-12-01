@@ -566,7 +566,7 @@ class StatementPlanner<TCall extends StatementPlanningCall> {
       this.#target.dropColumnCalls(location),
       (refused, allowed) => ({
         summary: `Cannot drop column "${current.table}"."${column}": this command allows only ${allowed} changes`,
-        why: `${lead} Deleting the values of ${names.removed} means dropping the column and adding it again, which is a "${refused}" change, and this command allows only ${allowed} changes. To keep the values of column "${column}" for ${names.added}, pass ${rename}, which needs no "${refused}" change. To let them go, make the change with a command that allows "${refused}" changes, such as ${COMMANDS_ALLOWING_EVERY_CHANGE}.`,
+        why: `${lead} Deleting the values of ${names.removed} means dropping the column and adding it again, which is a "${refused}" change. To keep the values of column "${column}" for ${names.added}, pass ${rename}, which needs no "${refused}" change. To let them go, make the change with a command that allows "${refused}" changes, such as ${COMMANDS_ALLOWING_EVERY_CHANGE}.`,
       }),
     );
   }
@@ -738,7 +738,7 @@ class StatementPlanner<TCall extends StatementPlanningCall> {
               uses:
                 dependent.reason === undefined
                   ? `${dependent.object} uses it and would stop the drop`
-                  : `${dependent.object} ${dependent.reason}, so it would stop the drop`,
+                  : `${dependent.object} ${dependent.reason}, so "${dependent.name}" would stop the drop`,
             },
           ]
         : [],
@@ -788,7 +788,7 @@ class StatementPlanner<TCall extends StatementPlanningCall> {
     return renameRefused(
       undefined,
       `${label}: extension "${otherSpace}" may add objects that use it`,
-      `${lead} migration plan cannot see the objects extension "${otherSpace}" adds to the database, so it cannot tell whether dropping ${column} breaks them. Run \`prisma db update ${deletes}\` against a database instead, where they can be seen. ${routes}`,
+      `${lead} migration plan cannot see the objects extension "${otherSpace}" adds to the database, so it cannot tell whether dropping ${column} breaks them. Run db update with \`${deletes}\` against a database instead, where they can be seen. ${routes}`,
       location,
     );
   }
@@ -1269,7 +1269,7 @@ function keyedColumnRefused(
   return renameRefused(
     undefined,
     `Cannot drop column "${location.table}"."${location.column}": ${roles.join(', and ')}`,
-    `${reusedColumnLead(names, reused.column)} Deleting the values of ${names.removed} would drop the column and add it again empty. ${capitalized(keeps.join(', and '))}, so the column cannot be dropped. To keep the values for ${names.added}, pass ${rename}. To give ${names.added} its own values, pass that rename, then ${change}.`,
+    `${reusedColumnLead(names, reused.column)} Deleting the values of ${names.removed} would drop the column and add it again empty. ${capitalized(keeps.join(', and '))}, so column ${column} cannot be dropped. To keep the values for ${names.added}, pass ${rename}. To give ${names.added} its own values, pass that rename, then ${change}.`,
     location,
   );
 }

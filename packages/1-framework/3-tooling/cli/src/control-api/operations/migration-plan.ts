@@ -70,6 +70,7 @@ import {
   dataLossQuestion,
   enumValueByHand,
   labelsText,
+  notTheNewEnumValue,
   type PlannedAccessChange,
   type PlannedDataLoss,
   type PlannedSubject,
@@ -111,7 +112,7 @@ import {
 import { renderSnapshotDeclarations } from './snapshot-declarations';
 import {
   type ContractIR,
-  MATCHING_DATABASE,
+  MATCHING_DATABASES,
   type PendingContractIR,
   recordStorageContract,
   STRUCTURE_UNCHANGED,
@@ -1380,36 +1381,46 @@ async function executeMigrationPlanCommandInner(
  * the values set by hand with the rename alone, since its `--delete` would drop them.
  */
 function sameStorageDelete(invocation: CliInvocation): DeleteUnavailable {
-  const dbUpdate = (verb: 'rename' | 'delete', text: string) =>
-    `\`${cliCommand(invocation, 'db update', [statementFlag({ verb, text })])}\``;
-  const answer = (rename: string, command: string) =>
-    `either answer with \`${statementFlag({ verb: 'rename', text: rename })}\`, which migration plan records without connecting to a database, or run ${command} against one of those databases, if db update is allowed to change it.`;
-  const counts = 'Either way, the answer counts for all of those databases.';
-  const reason = `${STRUCTURE_UNCHANGED}, so db migrate would run no migration on them.`;
-  return ({ kind, described, text, rename, added, stored }) => {
+  const dbUpdateDelete = (text: string) =>
+    `Or, in place of step 2, run \`${cliCommand(invocation, 'db update', [statementFlag({ verb: 'delete', text })])}\` against one of those databases.`;
+  const renameStep = (rename: string, dataGone: string) =>
+    `2. Answer with \`${statementFlag({ verb: 'rename', text: rename })}\`. ${dataGone}, the rename has the same result as a delete, and the answer counts for all of those databases.`;
+  const cannotOffer = (what: string) =>
+    `migration plan cannot offer to delete ${what}: ${lowerFirst(STRUCTURE_UNCHANGED)}, so db migrate would run no migration on ${MATCHING_DATABASES}.`;
+  return ({ kind, text, rename, added, stored }) => {
     switch (kind) {
       case 'field':
       case 'valueObjectField': {
         const newField = added === undefined ? 'the new field' : `"${added}"`;
-        return `migration plan cannot offer to delete the values of "${text}". ${reason} To give ${newField} values of its own, set them by hand in every ${MATCHING_DATABASE}; until then it holds the values of "${text}". Then ${answer(rename, dbUpdate('rename', rename))} That command changes nothing in the database. ${counts}`;
+        return [
+          `${cannotOffer(`the values of "${text}"`)} To give ${newField} values of its own instead:`,
+          `1. Set them by hand in each of those databases. Until you do, ${newField} holds the values of "${text}".`,
+          `2. Answer with \`${statementFlag({ verb: 'rename', text: rename })}\`. The answer counts for all of those databases.`,
+        ].join('\n');
       }
       case 'enumValue': {
         if (stored === undefined) {
           throw new InvariantError(
-            `An enum value whose stored value a new one takes has a stored value: ${described}`,
+            `An enum value whose stored value a new one takes has a stored value: ${text}`,
           );
         }
-        const notTheNewOne =
-          stored.alsoStoredBy === undefined
-            ? ''
-            : ` "${stored.alsoStoredBy}" will not do: it is stored as ${stored.value} too.`;
-        return `migration plan cannot offer to delete the stored value ${stored.value}. ${reason} Instead, in every ${MATCHING_DATABASE}, change ${enumValueByHand(stored, true)}.${notTheNewOne} Once no row holds ${stored.value}, ${answer(rename, dbUpdate('delete', text))} ${counts}`;
+        return [
+          `${cannotOffer(`the stored value ${stored.value}`)} To stop using ${stored.value} instead:`,
+          `1. In each of those databases, change ${enumValueByHand(stored, true)}.${notTheNewEnumValue(stored, added)}`,
+          renameStep(rename, `With no row holding ${stored.value}`),
+          dbUpdateDelete(text),
+        ].join('\n');
       }
       case 'model':
-        return `migration plan cannot offer to delete the rows of "${text}". ${reason} Instead, delete the rows by hand in every ${MATCHING_DATABASE}. With the rows gone, a rename and a delete have the same result, so then ${answer(rename, dbUpdate('delete', text))} ${counts}`;
+        return [
+          `${cannotOffer(`the rows of "${text}"`)} To delete the rows instead:`,
+          '1. Delete them by hand in each of those databases.',
+          renameStep(rename, 'With the rows gone'),
+          dbUpdateDelete(text),
+        ].join('\n');
       case 'storage':
         throw new InvariantError(
-          `Unreachable: data no model stores is never renamed, so its question has no answer to route: ${described}`,
+          `Unreachable: data no model stores is never renamed, so its question has no answer to route: ${text}`,
         );
       default: {
         const later: FutureCase = kind;
@@ -1452,8 +1463,8 @@ function sameStorageRefusal(
     conflicts: [
       {
         kind: 'unsupportedOperation',
-        summary: `Cannot write a migration to ${change}: ${lowerFirst(STRUCTURE_UNCHANGED)}, so db migrate would not run that migration on them`,
-        why: `${labels} by hand instead, in every ${MATCHING_DATABASE}. Then run \`${cliCommand(invocation, 'db update', flags)}\` against one of those databases, so that db update records the answer for all of them and does not ask about it again.`,
+        summary: `Cannot write a migration to ${change}: ${lowerFirst(STRUCTURE_UNCHANGED)}, so db migrate would run no migration on ${MATCHING_DATABASES}`,
+        why: `${labels} by hand instead, in each database whose structure already matches your contract. Then run \`${cliCommand(invocation, 'db update', flags)}\` against one of those databases: ${deleted.length === 0 ? 'db update records the change for all of them.' : 'db update records the deletion for all of them and will not ask about it again.'}`,
       },
     ],
   });

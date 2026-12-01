@@ -41,13 +41,22 @@ import {
 import type { RefPointerWriter } from '../../control-api/operations/ref-advancement';
 import { retryCommandFor } from '../../control-api/operations/ref-resolution';
 import {
+  MATCHING_DATABASES,
   prepareAppliedSnapshot,
   STRUCTURE_UNCHANGED,
 } from '../../control-api/operations/storage-contract';
-import { enumValueByHand, matchConsents } from '../../control-api/statements/plan-questions';
+import {
+  enumValueByHand,
+  matchConsents,
+  notTheNewEnumValue,
+} from '../../control-api/statements/plan-questions';
 import { renamedAndDeleted } from '../../control-api/statements/resolve-statements';
 import { statementFlag } from '../../control-api/statements/statement-flag';
-import { isStatementVerb, type StatementText } from '../../control-api/statements/statement-text';
+import {
+  ENTITY_WORDS,
+  isStatementVerb,
+  type StatementText,
+} from '../../control-api/statements/statement-text';
 import type {
   AskedDataLoss,
   AskedSubject,
@@ -113,59 +122,64 @@ function unchangedStorageDeleteWarning(deleted: readonly DeletedSubject[]): stri
   const [only] = edits;
   const byHand =
     edits.length === 1 && only !== undefined
-      ? `Any of those databases that still holds ${only.data} needs the same change by hand: ${only.change}.`
-      : `Any of those databases that still holds the data this run deleted needs the same changes by hand. ${edits.map(({ alone }) => `${capitalized(alone)}.`).join(' ')}`;
-  return `${STRUCTURE_UNCHANGED}, so this answer counts for all of them, and db update will not ask about it on the others. ${byHand} A database you already changed needs nothing more.`;
+      ? `this run's answer, ${only.answer}, counts for ${MATCHING_DATABASES}, and db update will not ask it again on the others. Make the same change by hand in each of those databases that still holds ${only.data}${only.how === undefined ? '.' : `: ${only.how}`}`
+      : `this run's answers count for ${MATCHING_DATABASES}, and db update will not ask them again on the others. Make the same changes by hand in each of those databases that still holds the data they deleted. ${edits.map(({ alone }) => alone).join(' ')}`;
+  return `${STRUCTURE_UNCHANGED}, so ${byHand} A database you already changed needs nothing more.`;
 }
 
 function capitalized(text: string): string {
   return `${text.charAt(0).toUpperCase()}${text.slice(1)}`;
 }
 
-/** The data a deleted subject leaves in another database, and the change that deletes it there, also said on its own. */
+/**
+ * A deleted subject's answer as the warning quotes it, the data it leaves in another database, how
+ * to change that data by hand when "the same change" does not say it, and that change as sentences
+ * of their own.
+ */
 interface ByHandEdit {
+  readonly answer: string;
   readonly data: string;
-  readonly change: string;
+  readonly how?: string;
   readonly alone: string;
 }
 
 function byHandEdit(deleted: DeletedSubject): ByHandEdit {
-  const { subject, described, enumValue } = deleted;
+  const { subject, text, added, enumValue } = deleted;
+  const named = (kind: keyof typeof ENTITY_WORDS) => `${ENTITY_WORDS[kind]} "${text}"`;
   switch (subject.kind) {
     case 'model':
       return {
-        data: `the rows of ${described}`,
-        change: 'delete those rows',
-        alone: `delete the rows of ${described}`,
+        answer: `delete the rows of ${named(subject.kind)}`,
+        data: `rows of "${text}"`,
+        alone: `Delete the rows of ${named(subject.kind)}.`,
       };
     case 'enumValue': {
       if (enumValue === undefined) {
-        throw new InvariantError(`A deleted enum value has a stored value: ${described}`);
+        throw new InvariantError(`A deleted enum value has a stored value: ${text}`);
       }
-      const notTheNewOne =
-        enumValue.alsoStoredBy === undefined
-          ? ''
-          : `. "${enumValue.alsoStoredBy}" will not do: it is stored as ${enumValue.value} too`;
-      const change = `change ${enumValueByHand(enumValue, false)}${notTheNewOne}`;
-      return { data: `the stored value ${enumValue.value}`, change, alone: change };
+      const how = `change ${enumValueByHand(enumValue, false)}.${notTheNewEnumValue(enumValue, added)}`;
+      return {
+        answer: `delete ${named(subject.kind)}`,
+        data: enumValue.value,
+        how,
+        alone: capitalized(how),
+      };
     }
     case 'field':
     case 'valueObjectField': {
-      const newField =
-        deleted.storedInItsPlaceBy === undefined
-          ? 'the new field'
-          : `"${deleted.storedInItsPlaceBy}"`;
+      const newField = added === undefined ? 'the new field' : `"${added}"`;
       return {
-        data: `the values of ${described}`,
-        change: `change them to what ${newField} should hold`,
-        alone: `change the values of ${described} to what ${newField} should hold`,
+        answer: `delete the values of ${named(subject.kind)}`,
+        data: `values of "${text}"`,
+        how: `clear them, or replace them with the values ${newField} should hold.`,
+        alone: `Clear the values of "${text}", or replace them with the values ${newField} should hold.`,
       };
     }
     case 'storage':
       return {
-        data: `the data of ${described}`,
-        change: 'delete it',
-        alone: `delete the data of ${described}`,
+        answer: `delete the data of ${named(subject.kind)}`,
+        data: `data of ${named(subject.kind)}`,
+        alone: `Delete the data of ${named(subject.kind)}.`,
       };
     default: {
       const later: FutureCase = subject.kind;
@@ -682,6 +696,7 @@ export function createDbUpdateCommand(
                   ? undefined
                   : {
                       applied: result.value.appliedStatements,
+                      deleted: (result.value.deletedSubjects ?? []).map(({ text }) => text),
                       rerun: cliCommand(
                         cliInvocation(ctx, args.flags.db),
                         'db update',
