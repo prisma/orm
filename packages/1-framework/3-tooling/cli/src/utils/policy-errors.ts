@@ -258,6 +258,7 @@ function rerunToEmitted(
           invocation,
           'the refused run',
           command === 'db update' ? dbUpdateRerun(invocation, []) : undefined,
+          command === 'db update' ? 'advanceRef' : 'refSet',
         );
   const verbs = refused.map((setting) => CONSENT_VERB[setting]);
   if (command === 'db update') {

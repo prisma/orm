@@ -93,7 +93,7 @@ function dbMigrateAgain(invocation: CliInvocation): string {
 
 /** What becomes of the failed run's `--to` when advice applies to the emitted contract, as sentences. */
 function afterFailedRun(invocation: CliInvocation): readonly string[] {
-  return afterRunToEmitted(invocation, 'the failed run', dbMigrateRerun(invocation));
+  return afterRunToEmitted(invocation, 'the failed run', dbMigrateRerun(invocation), 'refSet');
 }
 
 /**
@@ -200,7 +200,7 @@ export function dbUpdateRowsWithoutValueAdvice(
   const [first] = reports;
   const updateAgain = withSentences(
     `; then ${emitStep(invocation)}; then run ${quoted(dbUpdateToEmitted(invocation))}`,
-    afterRunToEmitted(invocation, 'the failed run', dbUpdateRerun(invocation, [])),
+    afterRunToEmitted(invocation, 'the failed run', dbUpdateRerun(invocation, []), 'advanceRef'),
   );
   if (first?.reason === 'nullValues') {
     const keep = optionalFields([first], 'the field');

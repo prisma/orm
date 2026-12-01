@@ -134,16 +134,20 @@ function statementsWithout(
 /**
  * What becomes of the stopped run's `--to` when advice runs again to the emitted contract after a
  * change of the contract source, as sentences without a final period: where this run goes instead;
- * what becomes of the ref that `--to` named, with the `migration ref set` that points it at the
- * emitted contract; and, when the stopped run had `--permit-policy-change`, how to record the ref's
- * policies with `recordPolicies`, the command that ran, without its statements. `stoppedRun` names the
- * run that stopped, such as "the refused run". After a dry run it says what an apply would do. Empty
- * when the stopped run had no `--to`.
+ * what becomes of the ref that `--to` named; and, when the stopped run had `--permit-policy-change`,
+ * how to record the ref's policies with `recordPolicies`, the command that ran, without its
+ * statements. `stoppedRun` names the run that stopped, such as "the refused run". After a dry run it
+ * says what an apply would do. Empty when the stopped run had no `--to`.
+ *
+ * `migration ref set` takes only a contract a migration on disk ends at. After `db migrate` or
+ * `migration plan` the emitted contract is one, once planned; after `db update` it usually is not,
+ * so there the advice says to add `--advance-ref` to the run instead (`refMovesBy`).
  */
 export function afterRunToEmitted(
   invocation: CliInvocation,
   stoppedRun: string,
   recordPolicies: string | undefined,
+  refMovesBy: 'refSet' | 'advanceRef',
 ): readonly string[] {
   const ref = invocation.targetRef;
   const named =
@@ -173,7 +177,9 @@ export function afterRunToEmitted(
           dryRun
             ? `\`${ref}\` would still name the contract ${stoppedRun} was going to`
             : `\`${ref}\` still names the contract ${stoppedRun} was going to`,
-          `To point it at the emitted contract, run \`${refSet}\` with the emitted contract's hash`,
+          refMovesBy === 'advanceRef'
+            ? `To also point it at the emitted contract, add \`--advance-ref ${ref}\` to that run`
+            : `To point it at the emitted contract, run \`${refSet}\` with the emitted contract's hash`,
         ];
   const policies =
     recordPolicies !== undefined && (invocation.rerunArgs ?? []).includes('--permit-policy-change')

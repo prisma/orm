@@ -54,7 +54,7 @@ describe('the advice for rows a required field has no value for', () => {
     const advances =
       'That run goes to the emitted contract, not to the one `production` names. Once it succeeds, it moves `production` to the emitted contract';
     const keeps =
-      "That run goes to the emitted contract, not to the one `production` names. `production` still names the contract the failed run was going to. To point it at the emitted contract, run `{bin} migration ref set production <contract>` with the emitted contract's hash";
+      'That run goes to the emitted contract, not to the one `production` names. `production` still names the contract the failed run was going to. To also point it at the emitted contract, add `--advance-ref production` to that run';
     expect([
       fix('nullValues', 'production'),
       fix('newField', 'production'),

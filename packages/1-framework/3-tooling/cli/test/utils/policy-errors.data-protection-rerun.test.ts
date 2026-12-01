@@ -52,6 +52,8 @@ describe('errorDataProtectionForbids, the re-run to the emitted contract', () =>
       }).toEnvelope().fix;
     const keptRef =
       "`production` still names the contract the refused run was going to. To point it at the emitted contract, run `{bin} migration ref set production <contract>` with the emitted contract's hash.";
+    const keptRefUpdate =
+      '`production` still names the contract the refused run was going to. To also point it at the emitted contract, add `--advance-ref production` to that run.';
 
     it("refused by the database's own policy, runs to the emitted contract and says what becomes of the ref --to named", () => {
       expect([
@@ -59,9 +61,9 @@ describe('errorDataProtectionForbids, the re-run to the emitted contract', () =>
         fix('db update', 'dataLoss', 'database', { ...toProduction, refToAdvance: 'production' }),
         fix('db update', 'accessWidening', 'database', toProduction),
       ]).toEqual([
-        `${lossForbidden} If a model or field was only renamed, state the rename with --rename <old>:<new>. Otherwise put back in the contract source what these operations remove; then run \`{bin} contract emit\`; then run \`{bin} db update --db <url>\`. That run goes to the emitted contract, not to the one \`production\` names. ${keptRef}`,
+        `${lossForbidden} If a model or field was only renamed, state the rename with --rename <old>:<new>. Otherwise put back in the contract source what these operations remove; then run \`{bin} contract emit\`; then run \`{bin} db update --db <url>\`. That run goes to the emitted contract, not to the one \`production\` names. ${keptRefUpdate}`,
         `${lossForbidden} If a model or field was only renamed, state the rename with --rename <old>:<new>. Otherwise put back in the contract source what these operations remove; then run \`{bin} contract emit\`; then run \`{bin} db update --db <url>\`. That run goes to the emitted contract, not to the one \`production\` names. Once it succeeds, it moves \`production\` to the emitted contract.`,
-        `This database's data protection policy forbids changing who can read or write data, so these operations cannot run on it. Put the access rules back in the contract source as they were; then run \`{bin} contract emit\`; then run \`{bin} db update --db <url>\`. That run goes to the emitted contract, not to the one \`production\` names. ${keptRef}`,
+        `This database's data protection policy forbids changing who can read or write data, so these operations cannot run on it. Put the access rules back in the contract source as they were; then run \`{bin} contract emit\`; then run \`{bin} db update --db <url>\`. That run goes to the emitted contract, not to the one \`production\` names. ${keptRefUpdate}`,
       ]);
     });
 
@@ -117,7 +119,7 @@ describe('errorDataProtectionForbids, the re-run to the emitted contract', () =>
           rerunArgs: ['--to', 'production', '--permit-policy-change'],
         }),
       ).toBe(
-        "production declares a data protection policy that forbids losing data, so these operations cannot run on the database it describes. If a model or field was only renamed, state the rename with --rename <old>:<new>. Otherwise put back in the contract source what these operations remove; then run `{bin} contract emit`; then run `{bin} db update --db <url>`. That run goes to the emitted contract, not to the one `production` names. `production` still names the contract the refused run was going to. To point it at the emitted contract, run `{bin} migration ref set production <contract>` with the emitted contract's hash. That run records none of `production`'s policies. Once `production` names the emitted contract, run `{bin} db update --to production --permit-policy-change --db <url>` to record them.",
+        "production declares a data protection policy that forbids losing data, so these operations cannot run on the database it describes. If a model or field was only renamed, state the rename with --rename <old>:<new>. Otherwise put back in the contract source what these operations remove; then run `{bin} contract emit`; then run `{bin} db update --db <url>`. That run goes to the emitted contract, not to the one `production` names. `production` still names the contract the refused run was going to. To also point it at the emitted contract, add `--advance-ref production` to that run. That run records none of `production`'s policies. Once `production` names the emitted contract, run `{bin} db update --to production --permit-policy-change --db <url>` to record them.",
       );
     });
 
