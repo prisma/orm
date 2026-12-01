@@ -15,6 +15,14 @@ changes:
       matches:
         - '(?<![\w$])(?:objectSchemaKeys|requiredSchemaKeys|schemaKeysAllowing)(?![\w$])'
         - '\.params\s*(?:\?\.)?\s*\('
+  - id: data-type-params-not-arktype
+    summary: |
+      `DataType.params`, `SqlDataType.params`, `DataTypeSpec.params` and `SqlDataTypeSpec.params` are a Standard Schema, not arktype's `Type`, so arktype's members on them no longer type-check: `dataType.params.and(...)`, `typeof dataType.params.infer`, `.allows(...)`, `.json` and the rest. `DataTypeSpec` from `@prisma/orm-framework/components/codec` and `SqlDataTypeSpec` from `@prisma/orm-family-sql/contract/data-type` are type aliases, so an interface can no longer extend them.
+    detection:
+      glob: "**/*.{ts,mts,cts}"
+      matches:
+        - '\.params\s*(?:\?\.|\.)\s*(?:and|or|merge|pipe|narrow|infer|inferIn|inferOut|json|expression|allows|assert|keyof|omit|pick|partial|describe|configure|onUndeclaredKey|onDeepUndeclaredKey|toJsonSchema|brand|satisfying)(?![\w$])'
+        - '\bextends\s+(?:Sql)?DataTypeSpec(?![\w$])'
 ---
 
 # Data types declare their parameter keys
@@ -23,7 +31,7 @@ changes:
 
 Add `paramKeys` beside every `params` in a data type declaration. List each key of the parameter schema, in the schema's order, as `'required'` when the schema requires it and `'optional'` when the key ends in `?`. Leave out arktype's `'+'` key, which is not a parameter. A declaration without `params` needs no change.
 
-When `params` names a schema declared as a constant, such as `geometryParams`, declare its keys once, right after that constant's statement, as a constant named after it with `Params` replaced by `ParamKeys`, and write `paramKeys` on the line after `params`:
+When `params` names a schema declared as a constant, such as `geometryParams`, declare its keys once, right after that constant's statement, as a constant named after it with `Params` replaced by `ParamKeys`, written `as const satisfies DataTypeParamKeysOf<typeof geometryParams.infer>`, and write `paramKeys` on the line after `params`. Import `DataTypeParamKeysOf` as a type from `@prisma/orm-framework/components/codec`, in the file's existing import from that module when it has one. For a schema that is not built with arktype, write `DataTypeParamKeysOf<StandardSchemaV1.InferInput<typeof geometryParams>>`.
 
 ```ts
 // before
@@ -38,7 +46,7 @@ export const geometry = sqlDataType('acme/geometry', {
 // after
 export const geometryParams = arktype({ '+': 'reject', 'srid?': 'number.integer >= 1' });
 
-const geometryParamKeys = { srid: 'optional' } as const;
+const geometryParamKeys = { srid: 'optional' } as const satisfies DataTypeParamKeysOf<typeof geometryParams.infer>;
 
 export const geometry = sqlDataType('acme/geometry', {
   params: geometryParams,
@@ -48,11 +56,11 @@ export const geometry = sqlDataType('acme/geometry', {
 });
 ```
 
-When `params` is written inline, write the keys inline on the next line: `paramKeys: { srid: 'optional' },`. The compiler checks `paramKeys` against the schema: a missing key, an extra key, or `'optional'` for a required key is a type error.
+When `params` is written inline, write the keys inline on the next line: `paramKeys: { srid: 'optional' },`. The compiler checks `paramKeys` against the schema, inline or through `satisfies`: a missing key, an extra key, or `'optional'` for a required key is a type error. A constant without `satisfies` is not checked for an extra key.
 
 Remove any cast that made a schema from another copy of arktype fit `params`, such as `as unknown as Type<…>`. The cast is no longer needed, and parameters that schema refuses are now refused with `CONTRACT.TYPE_PARAMS_INVALID`.
 
-A type constructor that maps an argument onto a parameter only the codec's own `paramsSchema` declares is now refused when the stack is assembled. Declare that parameter in the data type's `params` and `paramKeys`.
+A type-constructor argument gives a parameter of the data type. A key a codec keeps for itself is set by the codec's TypeScript column helper, never by a PSL type constructor, so a type constructor that maps an argument onto a key only the codec's own `paramsSchema` declares is now refused when the stack is assembled. Remove that argument from the type constructor and set the key through the codec's column helper. Do not add the key to the data type's `params` and `paramKeys`: the data type's parameters are the ones in its database type name, so the key would have to appear in a written text, and the migration planner would treat a change to it as a change of column type.
 
 A file this change's detection matches can also contain an unrelated `params` property; change only data type declarations.
 
@@ -83,3 +91,45 @@ const refused = dataTypeParamsProblem(type, params) !== undefined;
 ```
 
 `dataTypeParamsProblem` is exported by `@prisma/orm-framework/components/codec`. A file this change's detection matches can also call an unrelated `params(...)` function; leave those calls alone.
+
+## `data-type-params-not-arktype`
+
+A codec with keys of its own built its `paramsSchema` from its data type's schema with `dataType.params.and(ownKeys)`. `dataType.params` is a Standard Schema and has no `and`. Join the data type's exported arktype schema constant with the codec's own keys instead:
+
+```ts
+// before
+override readonly paramsSchema = acmeText.params.and(type({ 'collation?': 'string' }));
+
+// after
+override readonly paramsSchema = acmeTextParams.and(type({ 'collation?': 'string' }));
+```
+
+When the data type's schema is not exported, or is built by another library or another copy of arktype than the codec's, write one arktype object schema that holds both the data type's parameters, with the same bounds, and the codec's own keys. The codec's own keys stay in its `paramsSchema` only; they never go into the data type's `params` or `paramKeys`.
+
+Replace other arktype members read from a data type's `params` with the same members of the exported schema constant, or with the Standard Schema interface:
+
+```ts
+// before
+type Params = typeof acmeText.params.infer;
+const ok = acmeText.params.allows(params);
+
+// after
+type Params = typeof acmeTextParams.infer;
+const ok = dataTypeParamsProblem(acmeText, params) === undefined;
+```
+
+An interface that extends `DataTypeSpec` or `SqlDataTypeSpec` becomes a type alias of an intersection, because both are now type aliases that make `params` and `paramKeys` come together:
+
+```ts
+// before
+interface AcmeDataTypeSpec extends SqlDataTypeSpec<AcmeParams> {
+  readonly flavour: string;
+}
+
+// after
+type AcmeDataTypeSpec = SqlDataTypeSpec<AcmeParams> & {
+  readonly flavour: string;
+};
+```
+
+A file this change's detection matches can also read `.params` of something that is not a data type, such as a route; change only reads of a data type's `params`.
