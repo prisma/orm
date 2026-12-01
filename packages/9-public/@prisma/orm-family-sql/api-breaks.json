@@ -266,7 +266,7 @@
     "test": "constructor",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "832282a4a885ed96",
+    "fingerprint": "c77521f6fc6e9db5",
     "reason": "It uses AccessWideningLevel, ChangeStrategy, ColumnDefault, ContractFieldType, DataLossLevel, RelationModelSource, RelationState and TargetFieldRefSource, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. The member of RelationModelSource for a later kind carries only its kind, since a later kind may name its model another way, so code reads source after narrowing on kind. Its types also changed when query operations became keyed by name and codec (ADR 342)."
   },
   {
@@ -275,7 +275,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "832282a4a885ed96",
+    "fingerprint": "c77521f6fc6e9db5",
     "reason": "It uses AccessWideningLevel, ChangeStrategy, ColumnDefault, ContractFieldType, DataLossLevel, RelationModelSource, RelationState and TargetFieldRefSource, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. The member of RelationModelSource for a later kind carries only its kind, since a later kind may name its model another way, so code reads source after narrowing on kind. Its types also changed when query operations became keyed by name and codec (ADR 342)."
   },
   {
@@ -392,7 +392,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "1c412b9459c755a5",
+    "fingerprint": "8d23c97f00c326c0",
     "reason": "It uses AccessWideningLevel, ChangeStrategy, ColumnDefault, ContractFieldType, DataLossLevel, RelationModelSource, RelationState and TargetFieldRefSource, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. The member of RelationModelSource for a later kind carries only its kind, since a later kind may name its model another way, so code reads source after narrowing on kind. Its types also changed when query operations became keyed by name and codec (ADR 342)."
   },
   {
@@ -1391,7 +1391,7 @@
     "test": "constructor",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "28df48ad05a77ef6",
+    "fingerprint": "c3d63555af2ad79b",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It uses AccessWideningLevel, ChangeStrategy, ColumnDefault, ContractFieldType, DataLossLevel and IncludeCombineBranch, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. Its types also changed when query operations became keyed by name and codec (ADR 342)."
   },
   {
@@ -1400,7 +1400,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "28df48ad05a77ef6",
+    "fingerprint": "c3d63555af2ad79b",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It uses AccessWideningLevel, ChangeStrategy, ColumnDefault, ContractFieldType, DataLossLevel and IncludeCombineBranch, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. Its types also changed when query operations became keyed by name and codec (ADR 342)."
   },
   {
@@ -1409,7 +1409,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "28df48ad05a77ef6",
+    "fingerprint": "c3d63555af2ad79b",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It uses AccessWideningLevel, ChangeStrategy, ColumnDefault, ContractFieldType, DataLossLevel and IncludeCombineBranch, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. Its types also changed when query operations became keyed by name and codec (ADR 342)."
   },
   {
@@ -1427,7 +1427,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "78dab919e4bfd7d1",
+    "fingerprint": "cca742fe8f4d6ca4",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It uses ColumnDefault and ContractFieldType, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. Its types also changed when query operations became keyed by name and codec (ADR 342)."
   },
   {
@@ -1436,7 +1436,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "50a7b484f6fb07b7",
+    "fingerprint": "c8c8b4bae0344b55",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It uses ColumnDefault and ContractFieldType, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. Its types also changed when query operations became keyed by name and codec (ADR 342)."
   },
   {
@@ -1463,7 +1463,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "f4857fd5619cd640",
+    "fingerprint": "341bcfeb3d08e75f",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It uses ColumnDefault and ContractFieldType, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. Its types also changed when query operations became keyed by name and codec (ADR 342)."
   },
   {
@@ -1499,7 +1499,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "50a7b484f6fb07b7",
+    "fingerprint": "c8c8b4bae0344b55",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It uses ColumnDefault and ContractFieldType, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. Its types also changed when query operations became keyed by name and codec (ADR 342)."
   },
   {
@@ -1517,7 +1517,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "f4857fd5619cd640",
+    "fingerprint": "341bcfeb3d08e75f",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It uses ColumnDefault and ContractFieldType, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. Its types also changed when query operations became keyed by name and codec (ADR 342)."
   },
   {
@@ -1553,7 +1553,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "50a7b484f6fb07b7",
+    "fingerprint": "c8c8b4bae0344b55",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It uses ColumnDefault and ContractFieldType, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. Its types also changed when query operations became keyed by name and codec (ADR 342)."
   },
   {
@@ -1607,7 +1607,7 @@
     "test": "constructor",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "b5300fb3ef3230c6",
+    "fingerprint": "11935567126fd2eb",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It uses Activity, ActivityContext.mode, ActivityContext.scope, ActivityEndedResult, ActivityFinalizedResult.outcome, ClientActivityEnded.outcome, ClientActivityEnded.source, ColumnDefault, ContractFieldType, DecodeContext.aliasSource, StatementActivity.returns, StatementEnded and TransactionEnded.outcome, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It uses `RuntimeExecutionOptions`, `AdapterProfile`, `VerifyContractSignatureOption` and `ContractSignatureReadResult`, which changed because the contract marker is now called the contract signature, after the command that writes it, `db sign`: `verifyMarker` is `verifyContractSignature`, `VerifyMarkerOption` is `VerifyContractSignatureOption`, `MarkerReadResult` is `ContractSignatureReadResult`, `readMarker` is `readSignature` and `ContractMarkerRecord` is `ContractSignatureRecord`. Its types also changed when query operations became keyed by name and codec (ADR 342)."
   },
   {
@@ -1616,7 +1616,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "b5300fb3ef3230c6",
+    "fingerprint": "11935567126fd2eb",
     "reason": "The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. The protected members only the Supabase extension uses, `beginTransactionOn`, `connectionActivitySource`, `connectionRoute` and `startActivityOnRoute`, are renamed with the `ea_` prefix, because that seam is Early Access. It also uses Activity, ActivityContext.mode, ActivityContext.scope, ActivityEndedResult, ActivityFinalizedResult.outcome, ClientActivityEnded.outcome, ClientActivityEnded.source, ColumnDefault, ContractFieldType, StatementActivity.returns, StatementEnded and TransactionEnded.outcome, which now carry one too. It also uses DecodeContext.aliasSource, which now carries a catch-all member. It uses `RuntimeExecutionOptions`, `AdapterProfile`, `VerifyContractSignatureOption` and `ContractSignatureReadResult`, which changed because the contract marker is now called the contract signature, after the command that writes it, `db sign`: `verifyMarker` is `verifyContractSignature`, `VerifyMarkerOption` is `VerifyContractSignatureOption`, `MarkerReadResult` is `ContractSignatureReadResult`, `readMarker` is `readSignature` and `ContractMarkerRecord` is `ContractSignatureRecord`. Its types also changed when query operations became keyed by name and codec (ADR 342)."
   },
   {
@@ -1625,7 +1625,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "b5300fb3ef3230c6",
+    "fingerprint": "11935567126fd2eb",
     "reason": "The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. The protected members only the Supabase extension uses, `beginTransactionOn`, `connectionActivitySource`, `connectionRoute` and `startActivityOnRoute`, are renamed with the `ea_` prefix, because that seam is Early Access. It also uses DecodeContext.aliasSource, which now carries a catch-all member. It uses `RuntimeExecutionOptions`, `AdapterProfile`, `VerifyContractSignatureOption` and `ContractSignatureReadResult`, which changed because the contract marker is now called the contract signature, after the command that writes it, `db sign`: `verifyMarker` is `verifyContractSignature`, `VerifyMarkerOption` is `VerifyContractSignatureOption`, `MarkerReadResult` is `ContractSignatureReadResult`, `readMarker` is `readSignature` and `ContractMarkerRecord` is `ContractSignatureRecord`. Its types also changed when query operations became keyed by name and codec (ADR 342)."
   },
   {
@@ -1823,7 +1823,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "d0437940836ca81c",
+    "fingerprint": "4a4c54748f0a2764",
     "reason": "A column name that several joined tables share must now name its table (prisma/orm#31150). A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. Its types also changed when query operations became keyed by name and codec (ADR 342)."
   },
   {
@@ -1832,7 +1832,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "003ac27b7e8738ce",
+    "fingerprint": "fe8c6d1b401c4518",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. Its types also changed when query operations became keyed by name and codec (ADR 342)."
   },
   {
@@ -1841,7 +1841,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "e0880d6917c81e75",
+    "fingerprint": "08574fdf527db0b3",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. Its types also changed when query operations became keyed by name and codec (ADR 342)."
   },
   {
@@ -1850,7 +1850,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "2511fefd16936323",
+    "fingerprint": "4f55c154a5fbf78a",
     "reason": "A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other. Its types also changed when query operations became keyed by name and codec (ADR 342)."
   },
   {
@@ -1859,7 +1859,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "3def11499a2e9f9b",
+    "fingerprint": "6a2edece83c5da84",
     "reason": "A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other. Its types also changed when query operations became keyed by name and codec (ADR 342)."
   },
   {
@@ -1868,7 +1868,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "d0437940836ca81c",
+    "fingerprint": "4a4c54748f0a2764",
     "reason": "A column name that several joined tables share must now name its table (prisma/orm#31150). A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. Its types also changed when query operations became keyed by name and codec (ADR 342)."
   },
   {
@@ -1877,7 +1877,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "0bc4aab01cc93d18",
+    "fingerprint": "05e82ef8eaea2308",
     "reason": "A column name that several joined tables share must now name its table (prisma/orm#31150). A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. Its types also changed when query operations became keyed by name and codec (ADR 342)."
   },
   {
@@ -1886,7 +1886,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "0bc4aab01cc93d18",
+    "fingerprint": "05e82ef8eaea2308",
     "reason": "A column name that several joined tables share must now name its table (prisma/orm#31150). A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. Its types also changed when query operations became keyed by name and codec (ADR 342)."
   },
   {
@@ -1976,7 +1976,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "2ffcad72985c7244",
+    "fingerprint": "1a4d6e3ac591d20e",
     "reason": "The SQL contract builder takes the capabilities a contract requires as its own `requiredCapabilities`, and an adapter's contribution no longer has to declare capabilities. It uses AccessWideningLevel, ChangeStrategy, ColumnDefault, ContractFieldType, DataLossLevel, RelationModelSource, RelationState, SyntaxKind, TargetFieldRefSource and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. The member of RelationModelSource for a later kind carries only its kind, since a later kind may name its model another way, so code reads source after narrowing on kind. Its types also changed when query operations became keyed by name and codec (ADR 342)."
   },
   {
@@ -1985,7 +1985,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "a8a9f200bdc624b4",
+    "fingerprint": "deab1ca405064ae7",
     "reason": "An extension declares no capabilities: an extension descriptor or pack ref that declares `capabilities` no longer type-checks, and emit no longer adds an extension’s capabilities to the contract. It also uses RelationModelSource, RelationState and TargetFieldRefSource, which now carry a catch-all member. The member of RelationModelSource for a later kind carries only its kind, since a later kind may name its model another way, so code reads source after narrowing on kind. Its types also changed when query operations became keyed by name and codec (ADR 342)."
   },
   {
@@ -2183,7 +2183,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "136ecf24965368cc",
+    "fingerprint": "bc4c3c98693aa380",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It also uses IncludeCombineBranch, which now carries a catch-all member. Its types also changed when query operations became keyed by name and codec (ADR 342)."
   },
   {
@@ -2192,7 +2192,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "136ecf24965368cc",
+    "fingerprint": "bc4c3c98693aa380",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It also uses IncludeCombineBranch, which now carries a catch-all member. Its types also changed when query operations became keyed by name and codec (ADR 342)."
   },
   {
@@ -2255,7 +2255,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "e18bb9cc0724581e",
+    "fingerprint": "2a95b9e54a78ff71",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It also uses IncludeCombineBranch, which now carries a catch-all member. Its types also changed when query operations became keyed by name and codec (ADR 342)."
   },
   {
@@ -2273,7 +2273,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "e18bb9cc0724581e",
+    "fingerprint": "2a95b9e54a78ff71",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It also uses IncludeCombineBranch, which now carries a catch-all member. Its types also changed when query operations became keyed by name and codec (ADR 342)."
   },
   {
@@ -2300,7 +2300,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "9efc109bbf77b5d7",
+    "fingerprint": "9991bc773a3b2200",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. Its types also changed when query operations became keyed by name and codec (ADR 342)."
   },
   {
@@ -2309,8 +2309,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "e2fa454115e3bdbc",
-    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It also uses IncludeCombineBranch, which now carries a catch-all member. It also changes because `fragment` moved from the ORM client to the facade's client (ADR 342)."
+    "fingerprint": "f259b8b3628ae661",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It also uses IncludeCombineBranch, which now carries a catch-all member. It also changes because `fragment` moved from the ORM client to the facade's client (ADR 342). Its types also changed when query operations became keyed by name and codec (ADR 342)."
   },
   {
     "path": "./orm-client",
@@ -2318,7 +2318,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "d3ca0c8dfc425334",
+    "fingerprint": "443600b566b0e361",
     "reason": "A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other. Its types also changed when query operations became keyed by name and codec (ADR 342)."
   },
   {
@@ -2327,7 +2327,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "b110bed17335f4a8",
+    "fingerprint": "e65589649ab5343c",
     "reason": "A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other. Its types also changed when query operations became keyed by name and codec (ADR 342)."
   },
   {
@@ -3029,7 +3029,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "b4f6eae49d9dc778",
+    "fingerprint": "5adc08ad685ba975",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. A marker read can now report that Prisma's own tables are in a release candidate's schema (prisma/orm#31234). It uses `RuntimeExecutionOptions`, `AdapterProfile`, `VerifyContractSignatureOption` and `ContractSignatureReadResult`, which changed because the contract marker is now called the contract signature, after the command that writes it, `db sign`: `verifyMarker` is `verifyContractSignature`, `VerifyMarkerOption` is `VerifyContractSignatureOption`, `MarkerReadResult` is `ContractSignatureReadResult`, `readMarker` is `readSignature` and `ContractMarkerRecord` is `ContractSignatureRecord`. Its types also changed when query operations became keyed by name and codec (ADR 342)."
   },
   {
@@ -3065,7 +3065,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "bdb5278d705e3284",
+    "fingerprint": "788f6ee384e826ba",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It uses `AdapterProfile`, which changed because the contract marker is now called the contract signature, after the command that writes it, `db sign`: `MarkerReadResult` is `ContractSignatureReadResult` and `readMarker` is `readSignature`. Its types also changed when query operations became keyed by name and codec (ADR 342)."
   },
   {
@@ -3092,7 +3092,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "158cff0d69c7f334",
+    "fingerprint": "73bfb46b74c78553",
     "reason": "An extension declares no capabilities: an extension descriptor or pack ref that declares `capabilities` no longer type-checks, and emit no longer adds an extension’s capabilities to the contract. An index type's options validator, which these types carry, is now typed as a Standard Schema (`StandardSchemaV1`) of the options an author writes; a registration written with arktype's `type(...)` still compiles, and code that calls a registered entry's `options` directly calls `options['~standard'].validate(value)` instead. It also uses RelationModelSource, RelationState and TargetFieldRefSource, which now carry a catch-all member. The member of RelationModelSource for a later kind carries only its kind, since a later kind may name its model another way, so code reads source after narrowing on kind. Its types also changed when query operations became keyed by name and codec (ADR 342)."
   },
   {
@@ -3101,7 +3101,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "f5dc56b0041ae8dc",
+    "fingerprint": "c18eac9cf4096f0a",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. The option or input that gives that list is named `requiredCapabilities` too. An index type's options validator, which these types carry, is now typed as a Standard Schema (`StandardSchemaV1`) of the options an author writes; a registration written with arktype's `type(...)` still compiles, and code that calls a registered entry's `options` directly calls `options['~standard'].validate(value)` instead. It also uses RelationModelSource, RelationState and TargetFieldRefSource, which now carry a catch-all member. It uses `AdapterProfile`, which changed because the contract marker is now called the contract signature, after the command that writes it, `db sign`: `MarkerReadResult` is `ContractSignatureReadResult` and `readMarker` is `readSignature`. The member of RelationModelSource for a later kind carries only its kind, since a later kind may name its model another way, so code reads source after narrowing on kind. Its types also changed when query operations became keyed by name and codec (ADR 342)."
   },
   {
@@ -4415,7 +4415,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "cbb92bcc935513ab",
+    "fingerprint": "5123e57c4359bebe",
     "reason": "It uses RelationModelSource, RelationState and TargetFieldRefSource, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. The member of RelationModelSource for a later kind carries only its kind, since a later kind may name its model another way, so code reads source after narrowing on kind. Its types also changed when query operations became keyed by name and codec (ADR 342)."
   },
   {
@@ -4496,7 +4496,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "832282a4a885ed96",
+    "fingerprint": "c77521f6fc6e9db5",
     "reason": "It uses RelationModelSource, RelationState and TargetFieldRefSource, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. The member of RelationModelSource for a later kind carries only its kind, since a later kind may name its model another way, so code reads source after narrowing on kind. Its types also changed when query operations became keyed by name and codec (ADR 342)."
   },
   {
@@ -4721,8 +4721,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "d266440f684a1614",
-    "reason": "`createFunctions` and `createAggregateFunctions` take the query operations settled by name and codec (`ExecutionContext.queryOperations`, `{ byCodecId, byName }`) in place of a record keyed by name (ADR 342)."
+    "fingerprint": "00b9b3ada03cf7e8",
+    "reason": "`createFunctions` and `createAggregateFunctions` take the query operations settled by name and codec (`ExecutionContext.queryOperations`, `{ byCodecId, byName, fromExtensions }`) in place of a record keyed by name (ADR 342)."
   },
   {
     "path": "./builder/types",
@@ -4730,7 +4730,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "13fa9db886771a03",
+    "fingerprint": "7f9bef04e01c74ac",
     "reason": "A contract's query operations are a union of one record for each package, and the types of fields and `fns` read each package's record on its own, so one name may be given on two codecs (ADR 342)."
   },
   {
@@ -4739,7 +4739,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "3148e00a7eb77888",
+    "fingerprint": "a7987dd4c7d30b5e",
     "reason": "A contract's query operations are a union of one record for each package, and the types of fields and `fns` read each package's record on its own, so one name may be given on two codecs (ADR 342)."
   },
   {
@@ -4748,7 +4748,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "37a30a999acc16b2",
+    "fingerprint": "9c7aab5b9dfea120",
     "reason": "A contract's query operations are a union of one record for each package, and the types of fields and `fns` read each package's record on its own, so one name may be given on two codecs (ADR 342)."
   },
   {
@@ -4757,7 +4757,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "86608fe3d1ff0010",
+    "fingerprint": "aaad42b429911125",
     "reason": "A contract's query operations are a union of one record for each package, and the types of fields and `fns` read each package's record on its own, so one name may be given on two codecs (ADR 342)."
   },
   {
@@ -4766,7 +4766,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "7e77bb8ce3411dec",
+    "fingerprint": "4dffcaaef0e7297d",
     "reason": "A contract's query operations are a union of one record for each package, and the types of fields and `fns` read each package's record on its own, so one name may be given on two codecs (ADR 342)."
   },
   {
@@ -4775,7 +4775,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "ce094c49e2d6a8a8",
+    "fingerprint": "649690454eea67fe",
     "reason": "A contract's query operations are a union of one record for each package, and the types of fields and `fns` read each package's record on its own, so one name may be given on two codecs (ADR 342)."
   },
   {
@@ -4784,8 +4784,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "3465f2439baefb7a",
-    "reason": "`register` takes the id of the package that provides the operation and `settle(codecs)` replaces `entries()`, because query operations are keyed by name and codec (ADR 342)."
+    "fingerprint": "3fd1eee2e3b090e9",
+    "reason": "`register` takes the id of the package that provides the operation (`contributedBy`) and `settle(codecs)` replaces `entries()`, because query operations are keyed by name and codec (ADR 342)."
   },
   {
     "path": "./operations",
@@ -4793,8 +4793,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "b13fb785fa0c517a",
-    "reason": "`register` takes the id of the package that provides the operation and `settle(codecs)` replaces `entries()`, because query operations are keyed by name and codec (ADR 342)."
+    "fingerprint": "e107b3ad8b27ad3e",
+    "reason": "`register` takes the id of the package that provides the operation (`contributedBy`) and `settle(codecs)` replaces `entries()`, because query operations are keyed by name and codec (ADR 342)."
   },
   {
     "path": "./orm-client",
@@ -4802,7 +4802,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "144cefd262c5022c",
+    "fingerprint": "cf6e776fe4a7bc4f",
     "reason": "A contract's query operations are a union of one record for each package, and the types of fields and `fns` read each package's record on its own, so one name may be given on two codecs (ADR 342)."
   },
   {
@@ -4811,7 +4811,97 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "96c7aa75cfc0b537",
-    "reason": "`createFunctions` and `createAggregateFunctions` take the query operations settled by name and codec (`ExecutionContext.queryOperations`, `{ byCodecId, byName }`) in place of a record keyed by name (ADR 342)."
+    "fingerprint": "6cc5c69b70679278",
+    "reason": "`createFunctions` and `createAggregateFunctions` take the query operations settled by name and codec (`ExecutionContext.queryOperations`, `{ byCodecId, byName, fromExtensions }`) in place of a record keyed by name (ADR 342)."
+  },
+  {
+    "path": "./orm-client",
+    "export": "CodecField",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "649581c746e3b53b",
+    "reason": "A contract's query operations are a union of one record for each package, and the types of fields and `fns` read each package's record on its own, so one name may be given on two codecs; a contract without query operations no longer gives fields and `fns` an index signature typed `never`, so a name no package gives is a type error (ADR 342)."
+  },
+  {
+    "path": "./orm-client",
+    "export": "CodecListField",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "eea44b5e3f3211f2",
+    "reason": "A contract's query operations are a union of one record for each package, and the types of fields and `fns` read each package's record on its own, so one name may be given on two codecs; a contract without query operations no longer gives fields and `fns` an index signature typed `never`, so a name no package gives is a type error (ADR 342)."
+  },
+  {
+    "path": "./orm-client",
+    "export": "DeclaredFieldsFragmentCallbackTools",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "ad8511900581a02c",
+    "reason": "A contract's query operations are a union of one record for each package, and the types of fields and `fns` read each package's record on its own, so one name may be given on two codecs; a contract without query operations no longer gives fields and `fns` an index signature typed `never`, so a name no package gives is a type error (ADR 342)."
+  },
+  {
+    "path": "./orm-client",
+    "export": "ModelAccessor",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e6323bed8dfca3f2",
+    "reason": "A contract's query operations are a union of one record for each package, and the types of fields and `fns` read each package's record on its own, so one name may be given on two codecs; a contract without query operations no longer gives fields and `fns` an index signature typed `never`, so a name no package gives is a type error (ADR 342)."
+  },
+  {
+    "path": "./orm-client",
+    "export": "ModelCallbackTools",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "286ab205be01bbc9",
+    "reason": "A contract's query operations are a union of one record for each package, and the types of fields and `fns` read each package's record on its own, so one name may be given on two codecs; a contract without query operations no longer gives fields and `fns` an index signature typed `never`, so a name no package gives is a type error (ADR 342)."
+  },
+  {
+    "path": "./orm-client",
+    "export": "OrmFunctions",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e5d1c69551d9fd47",
+    "reason": "A contract's query operations are a union of one record for each package, and the types of fields and `fns` read each package's record on its own, so one name may be given on two codecs; a contract without query operations no longer gives fields and `fns` an index signature typed `never`, so a name no package gives is a type error (ADR 342)."
+  },
+  {
+    "path": "./orm-client",
+    "export": "PreparedCollection",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "d7ae2c2ca060ed48",
+    "reason": "A contract's query operations are a union of one record for each package, and the types of fields and `fns` read each package's record on its own, so one name may be given on two codecs; a contract without query operations no longer gives fields and `fns` an index signature typed `never`, so a name no package gives is a type error (ADR 342)."
+  },
+  {
+    "path": "./orm-client",
+    "export": "RelationFilterAccessor",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e6323bed8dfca3f2",
+    "reason": "A contract's query operations are a union of one record for each package, and the types of fields and `fns` read each package's record on its own, so one name may be given on two codecs; a contract without query operations no longer gives fields and `fns` an index signature typed `never`, so a name no package gives is a type error (ADR 342)."
+  },
+  {
+    "path": "./orm-client",
+    "export": "ToManyRelationAccessor",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e6323bed8dfca3f2",
+    "reason": "A contract's query operations are a union of one record for each package, and the types of fields and `fns` read each package's record on its own, so one name may be given on two codecs; a contract without query operations no longer gives fields and `fns` an index signature typed `never`, so a name no package gives is a type error (ADR 342)."
+  },
+  {
+    "path": "./orm-client",
+    "export": "ToOneRelationAccessor",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e6323bed8dfca3f2",
+    "reason": "A contract's query operations are a union of one record for each package, and the types of fields and `fns` read each package's record on its own, so one name may be given on two codecs; a contract without query operations no longer gives fields and `fns` an index signature typed `never`, so a name no package gives is a type error (ADR 342)."
   }
 ]
