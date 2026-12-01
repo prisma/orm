@@ -14,7 +14,7 @@ import {
 import { chooseAction } from './next-actions';
 import {
   type CliInvocation,
-  migrationPlanStatementFlags,
+  migrationPlanFlagsOfStatements,
   printedWayToTarget,
   quotedPlan,
 } from './printed-command';
@@ -52,7 +52,7 @@ export function planningRefusedError(
   const plan = printedWayToTarget(
     context.invocation,
     context.migrationPlan,
-    migrationPlanStatementFlags(kept),
+    migrationPlanFlagsOfStatements(kept),
   );
   const action = chooseAction(
     plan.kind === 'on-disk'

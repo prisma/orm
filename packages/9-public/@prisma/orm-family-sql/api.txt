@@ -2505,10 +2505,11 @@
 ./family/control: interface FillValueCheck, readonly required property types: FillValueTypes
 ./family/control: interface FillValueTypes extends TypeLookups
 ./family/control: interface FillValueTypes, readonly required property scalarTypeName: (codecRef: CodecRef) => string | undefined
-./family/control: interface ForeignKeyChecksByHand
-./family/control: interface ForeignKeyChecksByHand, readonly required property enforcedWhen: string
-./family/control: interface ForeignKeyChecksByHand, readonly required property off: string
-./family/control: interface ForeignKeyChecksByHand, readonly required property on: readonly string[]
+./family/control: interface ForeignKeyChecksOffByHand
+./family/control: interface ForeignKeyChecksOffByHand, readonly required property caveat: string | undefined
+./family/control: interface ForeignKeyChecksOffByHand, readonly required property check: string | undefined
+./family/control: interface ForeignKeyChecksOffByHand, readonly required property off: string
+./family/control: interface ForeignKeyChecksOffByHand, readonly required property on: string
 ./family/control: interface JsonKeyPath
 ./family/control: interface JsonKeyPath, readonly required property key: string
 ./family/control: interface JsonKeyPath, readonly required property objects: readonly JsonPathStep[]
@@ -2767,7 +2768,7 @@
 ./family/control: interface StatementPlanningCall extends SingleOperationCall
 ./family/control: interface StatementPlanningCall, readonly optional property companions?: readonly SingleOperationCall[]
 ./family/control: interface StatementPlanningTarget, readonly optional property namespaces?: NamespaceStatementTarget<TCall> | undefined
-./family/control: interface StatementPlanningTarget, readonly required property foreignKeyChecksByHand: ForeignKeyChecksByHand | undefined
+./family/control: interface StatementPlanningTarget, readonly required property foreignKeyChecksOffByHand: ForeignKeyChecksOffByHand | undefined
 ./family/control: interface StatementPlanningTarget, required method apply(call: TCall): void
 ./family/control: interface StatementPlanningTarget, required method columnDependents(column: SchemaColumn): ColumnDependents
 ./family/control: interface StatementPlanningTarget, required method dropColumnCalls(column: SchemaColumn): readonly TCall[]

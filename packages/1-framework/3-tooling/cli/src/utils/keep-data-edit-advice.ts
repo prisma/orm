@@ -4,7 +4,7 @@ import type { KeepDataAdvice, KeepDataEditAdvice } from '../control-api/statemen
 import { statementFlag } from '../control-api/statements/statement-flag';
 import {
   type CliInvocation,
-  migrationPlanStatements,
+  migrationPlanFlagsAmong,
   printedWayToTarget,
   quotedPlan,
 } from './printed-command';
@@ -63,7 +63,7 @@ export function dbUpdateKeepDataEditAdvice(
     const plan = printedWayToTarget(
       invocation,
       migrationPlan,
-      migrationPlanStatements([
+      migrationPlanFlagsAmong([
         ...otherStatements(invocation, [subject.text]).filter((flag) => !deletes.includes(flag)),
         ...deletes,
       ]),

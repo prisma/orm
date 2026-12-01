@@ -303,7 +303,7 @@ export function fakeTarget(
       },
     ],
     columnDependents: () => ({ objects: [], complete: true }),
-    foreignKeyChecksByHand: undefined,
+    foreignKeyChecksOffByHand: undefined,
     apply: ({ text }) => {
       const [kind, from, , to] = text.split(' ');
       if (kind === 'drop' && from !== undefined) {

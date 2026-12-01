@@ -26,7 +26,7 @@ import {
   dbMigrateRerun,
   dbMigrateToEmitted,
   dbUpdateRerun,
-  migrationPlanStatements,
+  migrationPlanFlagsAmong,
   type PrintedPlan,
   printedPath,
   printedPlan,
@@ -176,7 +176,7 @@ export function dbUpdateRowsWithoutValueAdvice(
 ): RunnerAdvice {
   const backfills = backfillFlags(reports);
   const flags = distinct([...(invocation.statementArgs ?? []), ...backfills]);
-  const plan = printedWayToTarget(invocation, migrationPlan, migrationPlanStatements(flags));
+  const plan = printedWayToTarget(invocation, migrationPlan, migrationPlanFlagsAmong(flags));
   const planned =
     backfills.length === 0
       ? []
@@ -331,7 +331,7 @@ export function dbUpdateRowsHoldingValueAdvice(
   const plan = printedWayToTarget(
     invocation,
     migrationPlan,
-    migrationPlanStatements([...others, ...deletes]),
+    migrationPlanFlagsAmong([...others, ...deletes]),
   );
   if (plan.kind === 'on-disk') return [rename, chooseAction(plan.text)];
   if (plan.kind === 'none' || plan.kind === 'at-target') {
@@ -437,7 +437,7 @@ export function dbUpdateRowsFailingCheckAdvice(
   const plan = printedWayToTarget(
     invocation,
     migrationPlan,
-    migrationPlanStatements(invocation.statementArgs ?? []),
+    migrationPlanFlagsAmong(invocation.statementArgs ?? []),
   );
   if (plan.kind === 'on-disk') return [chooseAction(`${cannotKeep}. ${plan.text}`)];
   if (plan.kind === 'none' || plan.kind === 'at-target') {

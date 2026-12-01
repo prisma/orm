@@ -45,7 +45,7 @@ import {
   CONTRACT_PLACEHOLDER,
   cliCommand,
   dbMigrateRerun,
-  migrationPlanStatementFlags,
+  migrationPlanFlagsOfStatements,
   noSignatureText,
   onlyWhenEmpty,
   planAction,
@@ -808,7 +808,7 @@ export function errorStatementNeedsMigrationFile(
   const plan = printedWayToTarget(
     invocation,
     migrationPlan,
-    migrationPlanStatementFlags(statements),
+    migrationPlanFlagsOfStatements(statements),
   );
   if (plan.kind === 'on-disk') {
     const edit =
@@ -1009,7 +1009,10 @@ export interface UnreadableSnapshot {
   readonly remedy?: { readonly fix: string; readonly nextActions: readonly NextAction[] };
 }
 
-/** What the contract snapshot is, as the refusal of an unreadable one defines it: the one the database was last brought to. */
+/**
+ * What the contract snapshot is, as the refusal of an unreadable one defines it: the one the
+ * database was last brought to.
+ */
 const CONTRACT_SNAPSHOT_IS =
   'an earlier version of your contract that db update compares your contract with';
 

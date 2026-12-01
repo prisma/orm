@@ -980,7 +980,7 @@ export class PostgresMigrationPlanner implements MigrationPlanner<'sql', 'postgr
             rename,
             frameworkComponents: options.frameworkComponents,
           }),
-        foreignKeyChecksByHand: undefined,
+        foreignKeyChecksOffByHand: undefined,
         columnDependents: ({ namespaceId, table, column }) => {
           const first = droppedBeforeColumn(working.current, {
             schemaName: ddlSchemaOf(namespaceId),

@@ -103,11 +103,11 @@ export async function reusedKeyColumnRouteJourney(journey: StoredNameJourney): P
   await emit(journey, keyColumnContract('userId Int @id @map("id")', 'userId'), 'K2.02');
   const error = await refusal(journey, [], 'K2.03');
   expect(
-    (error.nextActions ?? []).map(({ label }) => label).join('\n'),
+    (error.nextActions ?? []).map(({ label }) => label),
     'K2.03: the route',
-  ).toContain(
-    'To give "User.userId" its own values, pass that rename, then, in each database you run it against, make these changes yourself, in this order: drop the foreign key of column "author_id" of table "posts", give column "id" its new values, set column "author_id" of table "posts" to the new value of the row it referred to, and add that foreign key again. While that foreign key is in place, it stops either value change.',
-  );
+  ).toEqual([
+    'Your contract removes field "User.id" and adds field "User.userId", stored in the same column, "id". Deleting the values of "User.id" would drop the column and add it again empty. "id" is the primary key of table "users", and column "author_id" of table "posts" refers to it, so column "id" cannot be dropped. To keep the values for "User.userId", pass `--rename User.id:User.userId`. To give "User.userId" its own values, pass that rename, then, in each database you run it against, make these changes yourself, in this order: drop the foreign key of column "author_id" of table "posts", give column "id" its new values, set column "author_id" of table "posts" to the new value of the row it referred to, and add that foreign key again. While that foreign key is in place, it stops either value change.',
+  ]);
   if (journey.command === 'db update') {
     await planAndApply(journey, ['--rename', 'User.id:User.userId'], 'K2.04');
   } else {

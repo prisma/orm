@@ -116,16 +116,16 @@ export function dbUpdateApplyCommand(
   return cliCommand(invocation, 'db migrate', [...target, ...given]);
 }
 
-/** The statements of a run that `migration plan` takes, as flags: it has no `--allow`. */
-export function migrationPlanStatements(flags: readonly string[]): readonly string[] {
+/** The flags among `flags`, as printed, that `migration plan` takes: it has no `--allow`. */
+export function migrationPlanFlagsAmong(flags: readonly string[]): readonly string[] {
   return flags.filter((flag) => {
     const verb = /^--(\w+)[ =]/.exec(flag)?.[1];
     return verb === undefined || Object.hasOwn(migrationPlanStatementVerbs, verb);
   });
 }
 
-/** The statements that `migration plan` takes, as flags: it has no `--allow`. */
-export function migrationPlanStatementFlags(
+/** The flags of `statements` that `migration plan` takes: it has no `--allow`. */
+export function migrationPlanFlagsOfStatements(
   statements: readonly StatementText[],
 ): readonly string[] {
   return statements

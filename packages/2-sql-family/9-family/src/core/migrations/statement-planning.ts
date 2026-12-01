@@ -240,17 +240,22 @@ export interface NamespaceStatementTarget<TCall extends StatementPlanningCall> {
 }
 
 /**
- * How a user makes value changes by hand that foreign keys would stop or act on, on a target that
- * cannot drop one foreign key and add it again: steps that turn every foreign key's checks off and
- * on again, which also stop a foreign key from cascading while they are off.
+ * The statements a user runs to turn a database's foreign key checks off and on again, so that they
+ * can change values a foreign key would stop or act on. While checks are off, no foreign key stops
+ * a change or cascades one. The family writes the sentences around these statements.
  */
-export interface ForeignKeyChecksByHand {
-  /** The step before the changes. */
+export interface ForeignKeyChecksOffByHand {
+  /** The statement that turns foreign key checks off, such as `PRAGMA foreign_keys = OFF`. */
   readonly off: string;
-  /** The steps after the changes, ending with one that finds a row that refers to no row. */
-  readonly on: readonly string[];
-  /** When a foreign key stops or cascades a change, written to lead the step it applies to. */
-  readonly enforcedWhen: string;
+  /** The statement that turns foreign key checks on again. */
+  readonly on: string;
+  /** The statement that lists every row that refers to no row, or `undefined` if there is none. */
+  readonly check: string | undefined;
+  /**
+   * Whole sentences, each ending with a full stop, that a user needs to run these statements, such
+   * as when the database ignores them; `undefined` if there are none.
+   */
+  readonly caveat: string | undefined;
 }
 
 /** What a target supplies for planning statements against its working schema. */
@@ -275,10 +280,11 @@ export interface StatementPlanningTarget<TCall extends StatementPlanningCall> {
    */
   columnDependents(column: SchemaColumn): ColumnDependents;
   /**
-   * How a user turns foreign key checks off to make changes a foreign key would stop, or
-   * `undefined` on a target where a user drops each such foreign key and adds it again.
+   * How a user turns foreign key checks off and on again, when that is the route the target gives
+   * users to change values a foreign key would stop or act on; `undefined` when the route is to
+   * drop each such foreign key and add it again.
    */
-  readonly foreignKeyChecksByHand: ForeignKeyChecksByHand | undefined;
+  readonly foreignKeyChecksOffByHand: ForeignKeyChecksOffByHand | undefined;
   /** Applies a call to the working schema. */
   apply(call: TCall): void;
 }
@@ -575,7 +581,7 @@ class StatementPlanner<TCall extends StatementPlanningCall> {
         table: (origin) => this.#current(origin),
         column: (origin, column) => this.#currentColumn(origin, column),
       },
-      this.#target.foreignKeyChecksByHand,
+      this.#target.foreignKeyChecksOffByHand,
     );
     if (keyed !== undefined) return notOk(keyed);
     const names = reusedColumnNames(this.#fromContract, this.#contract, reused);
@@ -1248,7 +1254,7 @@ function keyedColumnRefused(
   location: ConflictLocation & { readonly column: string },
   rename: string,
   current: CurrentNames,
-  checks: ForeignKeyChecksByHand | undefined,
+  checks: ForeignKeyChecksOffByHand | undefined,
 ): SqlPlannerConflict | undefined {
   const { origin: fromContract, destination: contract } = contracts;
   const { namespaceId, table } = reused.origin;
@@ -1262,22 +1268,29 @@ function keyedColumnRefused(
         other.foreignKeys.flatMap((foreignKey) => {
           const at = foreignKey.target.columns.indexOf(reused.column);
           const source = foreignKey.source.columns[at];
-          return foreignKey.target.namespaceId === namespaceId &&
-            foreignKey.target.tableName === table &&
-            source !== undefined
-            ? [
-                {
-                  table: otherNamespaceId === namespaceId ? name : `${otherNamespaceId}.${name}`,
-                  column: source,
-                  applied: appliedForeignKey(
-                    contract,
-                    { namespaceId: otherNamespaceId, table: name },
-                    foreignKey,
-                    current,
-                  ),
-                },
-              ]
-            : [];
+          if (
+            foreignKey.target.namespaceId !== namespaceId ||
+            foreignKey.target.tableName !== table ||
+            source === undefined
+          ) {
+            return [];
+          }
+          const origin = { namespaceId: otherNamespaceId, table: name };
+          const renamed = current.table(origin);
+          return [
+            {
+              table: otherNamespaceId === namespaceId ? name : `${otherNamespaceId}.${name}`,
+              column: source,
+              renamed: {
+                table:
+                  renamed.namespaceId === location.namespaceId
+                    ? renamed.table
+                    : `${renamed.namespaceId}.${renamed.table}`,
+                column: current.column(origin, source),
+              },
+              applied: appliedForeignKey(contract, origin, foreignKey, current),
+            },
+          ];
         }),
       ),
   );
@@ -1298,17 +1311,18 @@ function keyedColumnRefused(
       : [`${referringColumns} ${refer} to ${primaryKey ? 'it' : `column ${column}`}`]),
   ];
   const names = reusedColumnNames(fromContract, contract, reused);
-  const applied = referencing.flatMap(({ applied: foreignKey, ...each }) =>
-    foreignKey === undefined ? [] : [{ ...each, onUpdate: foreignKey.onUpdate }],
+  const applied = referencing.flatMap(({ applied: foreignKey, renamed }) =>
+    foreignKey === undefined ? [] : [{ ...renamed, onUpdate: foreignKey.onUpdate }],
   );
+  const renamedColumn = `"${location.column}"`;
   const change =
     applied.length === 0
-      ? `change the values in column ${column} yourself`
-      : newKeyValuesRoute(column, applied, checks);
+      ? `change the values in column ${renamedColumn} yourself.`
+      : newKeyValuesRoute(renamedColumn, applied, checks);
   return renameRefused(
     undefined,
     `Cannot drop column "${location.table}"."${location.column}": ${roles.join(', and ')}`,
-    `${reusedColumnLead(names, reused.column)} Deleting the values of ${names.removed} would drop the column and add it again empty. ${capitalized(keeps.join(', and '))}, so column ${column} cannot be dropped. To keep the values for ${names.added}, pass ${rename}. To give ${names.added} its own values, pass that rename, then, ${APPLIED_DATABASES}, ${change}.`,
+    `${reusedColumnLead(names, reused.column)} Deleting the values of ${names.removed} would drop the column and add it again empty. ${capitalized(keeps.join(', and '))}, so column ${column} cannot be dropped. To keep the values for ${names.added}, pass ${rename}. To give ${names.added} its own values, pass that rename, then, ${APPLIED_DATABASES}, ${change}`,
     location,
   );
 }
@@ -1347,11 +1361,11 @@ function appliedForeignKey(
 }
 
 /**
- * How to give a key column new values by hand while foreign keys refer to it. A foreign key that
- * cascades on update carries the new values to its column. Any other stops the change, or, set to
- * set null or a default, overwrites the references, so it is dropped first and added again after;
- * on a target with `checks`, every foreign key's checks are turned off instead, which stops the
- * cascading ones too, so every referring column is set by hand.
+ * How to give a key column new values by hand while foreign keys refer to it, as sentences that end
+ * with a full stop. A foreign key that cascades on update carries the new values to its column. Any
+ * other stops the change, or, set to set null or a default, overwrites the references, so it is
+ * dropped first and added again after; on a target with `checks`, every foreign key's checks are
+ * turned off instead, which stops the cascading ones too, so every referring column is set by hand.
  */
 function newKeyValuesRoute(
   column: string,
@@ -1360,7 +1374,7 @@ function newKeyValuesRoute(
     readonly column: string;
     readonly onUpdate: ReferentialAction | undefined;
   }[],
-  checks: ForeignKeyChecksByHand | undefined,
+  checks: ForeignKeyChecksOffByHand | undefined,
 ): string {
   const referring = (each: { readonly table: string; readonly column: string }) =>
     `column "${each.column}" of table "${each.table}"`;
@@ -1368,6 +1382,11 @@ function newKeyValuesRoute(
     list.length === 1 ? singular : plural;
   const keysOf = (list: readonly { readonly table: string; readonly column: string }[]) =>
     `the foreign ${one(list, 'key', 'keys')} of ${joinedList(list.map(referring))}`;
+  const sentences = (...lines: readonly string[]) =>
+    [
+      ...lines.map((line) => `${line}.`),
+      ...(checks?.caveat === undefined ? [] : [checks.caveat]),
+    ].join(' ');
   const cascading = referencing.filter(({ onUpdate }) => onUpdate === 'cascade');
   const blocking = referencing.filter(({ onUpdate }) => onUpdate !== 'cascade');
   const overwriting = blocking.filter(
@@ -1376,16 +1395,25 @@ function newKeyValuesRoute(
   const cascades = `${keysOf(cascading)} ${one(cascading, 'cascades', 'cascade')} the new values to ${one(cascading, 'that column', 'those columns')}`;
   if (blocking.length === 0) {
     const give = `give column ${column} its new values yourself; ${cascades}`;
-    return checks === undefined ? give : `${checks.enforcedWhen}, ${give}`;
+    return sentences(
+      checks === undefined ? give : `with foreign key checks on (\`${checks.on}\`), ${give}`,
+    );
   }
   const set = checks === undefined ? blocking : referencing;
   const steps = [
-    checks === undefined ? `drop ${keysOf(blocking)}` : checks.off,
+    checks === undefined
+      ? `drop ${keysOf(blocking)}`
+      : `turn foreign key checks off with \`${checks.off}\``,
     `give column ${column} its new values`,
     `set ${joinedList(set.map(referring))} to the new value of the row ${one(set, 'it', 'each')} referred to`,
     ...(checks === undefined
       ? [`add ${one(blocking, 'that foreign key', 'those foreign keys')} again`]
-      : checks.on),
+      : [
+          `turn them on again with \`${checks.on}\``,
+          ...(checks.check === undefined
+            ? []
+            : [`run \`${checks.check}\`, which lists every row that refers to no row`]),
+        ]),
   ];
   const named =
     checks !== undefined && cascading.length > 0
@@ -1400,19 +1428,20 @@ function newKeyValuesRoute(
       ? overwriting.length === 0
         ? `While ${one(blocking, 'that foreign key is', 'those foreign keys are')} in place, ${one(blocking, 'it stops', 'they stop')} either value change`
         : `Left in place, ${effect}`
-      : `${capitalized(checks.enforcedWhen)}, ${effect}`;
+      : `With foreign key checks on, ${effect}`;
   const after =
     cascading.length === 0
       ? []
       : checks === undefined
         ? [capitalized(cascades)]
         : [
-            `With them off, ${keysOf(cascading)} ${one(cascading, 'cascades', 'cascade')} nothing, so ${one(cascading, 'its column is', 'their columns are')} set too`,
+            `With foreign key checks off, ${keysOf(cascading)} ${one(cascading, 'cascades', 'cascade')} nothing, so ${one(cascading, 'its column is', 'their columns are')} set too`,
           ];
-  return [
-    `make these changes yourself, in this order: ${steps.slice(0, -1).join(', ')}, and ${steps.at(-1)}. ${reason}`,
+  return sentences(
+    `make these changes yourself, in this order: ${steps.slice(0, -1).join(', ')}, and ${steps.at(-1)}`,
+    reason,
     ...after,
-  ].join('. ');
+  );
 }
 
 /**
