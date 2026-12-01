@@ -3,6 +3,7 @@ import {
   type TaggedLiteralCanonicalization,
 } from '@internal/framework-components/authoring';
 import { resolvePslBacktickEscapes } from '@internal/framework-components/control';
+import type { NonExhaustive } from '@internal/utils/types';
 import { isTerminatedStringLiteral } from '../../tokenizer';
 import type { AstNode } from '../ast-helpers';
 import { filterChildren, findChildToken, findFirstChild } from '../ast-helpers';
@@ -202,7 +203,7 @@ function decodeStringLiteral(raw: string): string {
   return out;
 }
 
-export type StringLiteralQuote = '"' | "'" | '`' | (string & {});
+export type StringLiteralQuote = NonExhaustive<'"' | "'" | '`'>;
 
 export class StringLiteralExprAst implements AstNode {
   readonly syntax: SyntaxNode;

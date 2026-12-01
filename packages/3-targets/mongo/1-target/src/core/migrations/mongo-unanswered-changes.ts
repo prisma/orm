@@ -13,6 +13,7 @@ import {
   valueObjectFieldStatementText,
 } from '@internal/framework-components/control';
 import { InvariantError } from '@internal/utils/invariant-error';
+import type { FutureCase } from '@internal/utils/types';
 import { statementFlag } from './mongo-statement-flags';
 import { modelAt } from './mongo-statement-planning';
 import type { FieldRename } from './mongo-storage-renames';
@@ -257,16 +258,17 @@ function answerOf(subject: MigrationSubject, text: string, contracts: Contracts)
   }
 }
 
-const ORDER: Readonly<Record<MigrationSubject['kind'], number>> = {
+const ORDER: Readonly<Record<string, number>> = {
   field: 0,
   valueObjectField: 1,
   enumValue: 2,
   storage: 3,
   model: 4,
-  '%future added value': 5,
-};
+} satisfies Record<Exclude<MigrationSubject['kind'], FutureCase>, number>;
 
-function laterSubject(subject: { readonly kind: '%future added value' }): InvariantError {
+const orderOf = (kind: string) => (Object.hasOwn(ORDER, kind) ? ORDER[kind] : 5) ?? 5;
+
+function laterSubject(subject: { readonly kind: FutureCase }): InvariantError {
   return new InvariantError(`The planner gave a subject of the kind "${subject.kind}".`);
 }
 
@@ -296,7 +298,7 @@ export function unansweredChangesAdvice(
         kind === 'removed' &&
         (subject.kind !== 'field' || destinationModelOf(subject, contracts) !== undefined),
     )
-    .sort((a, b) => ORDER[a.subject.kind] - ORDER[b.subject.kind])
+    .sort((a, b) => orderOf(a.subject.kind) - orderOf(b.subject.kind))
     .map(({ subject }) => {
       const text = subjectText(subject, contracts);
       return {

@@ -1,4 +1,5 @@
 import { isPrisma8Schema } from '@prisma/orm-framework/psl-parser';
+import type { FutureCase } from '@prisma/orm-framework/utils/types';
 import type { ContractComparison } from '../contract/compare';
 import type { ContractSourceFile } from './edit-contract-source';
 import { notChanged } from './refusal';
@@ -70,7 +71,19 @@ async function contractInputs(
   if (source === undefined) {
     throw notChanged(comparison, `prisma.config.ts names no contract. ${passOutput}`);
   }
-  if (source.format !== 'psl') throw notChanged(comparison, typeScriptContract);
+  switch (source.format) {
+    case 'psl':
+      break;
+    case 'typescript':
+      throw notChanged(comparison, typeScriptContract);
+    default: {
+      const later: FutureCase = source.format;
+      throw notChanged(
+        comparison,
+        `its contract source is of the format "${later}", which this release of the adapter does not read. ${passOutput}`,
+      );
+    }
+  }
   if (source.parserOptions?.grammar === 'prisma-7') {
     throw notChanged(
       comparison,

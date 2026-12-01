@@ -1,5 +1,6 @@
 import type { JsonValue } from '@internal/contract/types';
 import { InvariantError } from '@internal/utils/invariant-error';
+import type { FutureCase, NonExhaustive } from '@internal/utils/types';
 import type { CodecLookupWithDescriptors, CodecRef } from './codec-types';
 import type { DataTypeId } from './data-type';
 import { storedValueKey } from './enum-stored-members';
@@ -21,7 +22,7 @@ export interface DiscriminatorField {
 }
 
 /** Why a field cannot be a discriminator, or why a variant's discriminator value is refused. `Key` names the variant a value belongs to. */
-export type DiscriminatorRefusal<Key> =
+export type DiscriminatorRefusal<Key> = NonExhaustive<
   | { readonly kind: 'optional' }
   | { readonly kind: 'list' }
   | {
@@ -34,8 +35,9 @@ export type DiscriminatorRefusal<Key> =
       readonly key: Key;
       readonly stored: JsonValue;
       readonly members: readonly JsonValue[];
-    }
-  | { readonly kind: '%future added value' };
+    },
+  'kind'
+>;
 
 /**
  * The refusals of a discriminator: the field must be required, hold one value, and have one of the stack's text data types; and when an enum types it, each variant's value, as the field stores it, must be one of the enum's members, compared by the field's data type's equality. Returns no refusals for a discriminator that is valid.
@@ -103,7 +105,7 @@ export function describeDiscriminatorRefusal<Key>(
     case 'not-a-member':
       return `Model "${subject.variantName(refusal.key)}" declares @@base value ${JSON.stringify(refusal.stored)}, which is not a member of enum "${subject.enumName}", the type of discriminator field "${subject.modelName}.${subject.fieldName}". Write one of: ${refusal.members.map((member) => JSON.stringify(member)).join(', ')}`;
     default: {
-      const later: '%future added value' = refusal.kind;
+      const later: FutureCase = refusal.kind;
       throw new InvariantError(`A discriminator refusal of kind "${later}" has no wording.`);
     }
   }

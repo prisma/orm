@@ -8,6 +8,7 @@ import {
 } from '@internal/framework-components/authoring';
 import type { GeneratorFunctionRegistry } from '@internal/framework-components/components';
 import type { ControlMutationDefaultRegistry } from '@internal/framework-components/control';
+import type { NonExhaustive } from '@internal/utils/types';
 import type { TypeAttributeSpecContext } from './attribute-spec/spec-context';
 import { type Binder, contributedTypeOf, type Resolution, typeReferenceNode } from './binder';
 import {
@@ -37,7 +38,7 @@ export const TYPE_ALIAS_ATTRIBUTE_NAMES: ReadonlySet<string> = new Set([
 ]);
 
 /** What a type alias is written as: a type constructor, called or bare, or a block such as an enum, which its family reads. */
-export type TypeAliasBase =
+export type TypeAliasBase = NonExhaustive<
   | {
       readonly kind: 'typeConstructor';
       readonly descriptor: AuthoringTypeConstructorDescriptor;
@@ -50,8 +51,9 @@ export type TypeAliasBase =
       /** `undefined` when the type choice is written bare. */
       readonly call: ResolvedTypeConstructorCall | undefined;
     }
-  | { readonly kind: 'block'; readonly symbol: BlockSymbol }
-  | { readonly kind: '%future added value' };
+  | { readonly kind: 'block'; readonly symbol: BlockSymbol },
+  'kind'
+>;
 
 /** A `types {}` declaration read as a type alias: its base, one level deep, and the attributes its fields take. */
 export interface TypeAlias {

@@ -1,8 +1,9 @@
 import { type StructuredError, structuredError } from '@internal/utils/structured-error';
+import type { NonExhaustive } from '@internal/utils/types';
 import type { LockStrength, LockWaitPolicy } from './types';
 
 /** What a row lock was combined with when it was refused, as `meta.conflict` of `ORM.LOCK_INCOMPATIBLE`. */
-export type LockConflict =
+export type LockConflict = NonExhaustive<
   | 'distinct'
   | 'distinctOn'
   | 'groupBy'
@@ -12,7 +13,7 @@ export type LockConflict =
   | 'include'
   | 'includeRefinement'
   | 'mutation'
-  | (string & {});
+>;
 
 /** The `ORM.LOCK_INCOMPATIBLE` error for a lock refused because of `conflict`. */
 export function lockIncompatible(conflict: LockConflict, message: string): StructuredError {

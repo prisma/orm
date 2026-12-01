@@ -1825,5 +1825,23 @@
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "e3b0c44298fc1c14",
     "reason": "Removed: the ORM client returned by orm() holds only the contract's namespaces or models. `fragment` is a member of the facade's client, `db.fragment(...)`, so a namespace or model named `fragment` no longer hides it."
+  },
+  {
+    "path": "./migration",
+    "export": "MysqlOpFactoryCall",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`MysqlOpFactoryCall` is no longer published: nothing published refers to it, and the MySQL target's planner already hands out the framework's `OpFactoryCall` from `@prisma/orm-framework/components/control`, which code should use instead."
+  },
+  {
+    "path": "./target/migration",
+    "export": "MysqlOpFactoryCall",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`MysqlOpFactoryCall` is no longer published: nothing published refers to it, and the MySQL target's planner already hands out the framework's `OpFactoryCall` from `@prisma/orm-framework/components/control`, which code should use instead."
   }
 ]

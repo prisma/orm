@@ -37,6 +37,7 @@ import type { NamedRef } from '@internal/migration-tools/refs';
 import { ifDefined } from '@internal/utils/defined';
 import { InvariantError } from '@internal/utils/invariant-error';
 import { notOk, ok, type Result } from '@internal/utils/result';
+import type { FutureCase } from '@internal/utils/types';
 import { join } from 'pathe';
 import { appliedSummary } from '../../utils/applied-summary';
 import { withEditsAsWritten } from '../../utils/calls-as-written';
@@ -813,7 +814,7 @@ export function spacePathOfRecordedPath(
     };
   }
   if (walked.kind !== 'ok') {
-    const later: '%future added value' = walked.kind;
+    const later: FutureCase = walked.kind;
     throw new InvariantError(`Resolving a recorded path gave an outcome of kind "${later}".`);
   }
   return { kind: 'ok', plan: walked.result };

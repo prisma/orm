@@ -1,4 +1,5 @@
 import { InvariantError } from '@internal/utils/invariant-error';
+import type { NonExhaustive } from '@internal/utils/types';
 import { join } from 'pathe';
 import { EMPTY_CONTRACT_HASH } from './constants';
 import { readMigrationPackage, readMigrationsDir } from './io';
@@ -16,7 +17,7 @@ import { spaceMigrationDirectory } from './space-layout';
  * can map structural / invariant failures to their preferred CLI envelope
  * without re-running pathfinding.
  */
-export type ExtensionSpaceApplyPathOutcome =
+export type ExtensionSpaceApplyPathOutcome = NonExhaustive<
   | {
       readonly kind: 'ok';
       readonly contractSpaceHeadRef: ContractSpaceHeadRef;
@@ -45,8 +46,9 @@ export type ExtensionSpaceApplyPathOutcome =
       readonly missing: readonly string[];
       readonly structuralPath: readonly { readonly dirName: string; readonly to: string }[];
     }
-  | { readonly kind: 'contractSpaceHeadRefMissing' }
-  | { readonly kind: '%future added value' };
+  | { readonly kind: 'contractSpaceHeadRefMissing' },
+  'kind'
+>;
 
 /**
  * Inputs to {@link computeExtensionSpaceApplyPath}. The helper is

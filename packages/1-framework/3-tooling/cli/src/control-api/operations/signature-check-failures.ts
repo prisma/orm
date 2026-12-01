@@ -1,5 +1,6 @@
 import type { ContractSignatureCheckResult } from '@internal/migration-tools/aggregate';
 import { InvariantError } from '@internal/utils/invariant-error';
+import type { FutureCase } from '@internal/utils/types';
 import { CliStructuredError } from '../../utils/cli-errors';
 import { type CliInvocation, cliCommand } from '../../utils/printed-command';
 
@@ -39,7 +40,7 @@ export function mapSignatureCheckFailures(
       });
       continue;
     }
-    const later: '%future added value' = result.kind;
+    const later: FutureCase = result.kind;
     throw new InvariantError(`The signature check gave a result of kind "${later}".`);
   }
   for (const orphan of section.orphanSignatures) {

@@ -10,7 +10,7 @@ Value logic that more than one target's codecs, data types and `now()` generator
 - **Layer**: shared
 - **Plane**: shared
 
-The target packs (domain `extensions`) and the adapters (domain `targets`) can both import it. Its only dependency is `temporal-spec`, for types; `isDate` uses Node's `node:util`.
+The target packs (domain `extensions`) and the adapters (domain `targets`) can both import it. It depends on `temporal-spec`, for types, and on `@internal/utils`, the framework's lowest layer, whose `NonExhaustive` type its open results are written with. Neither is a database or a family package, so both target packs and adapters can import it without a cycle. `isDate` uses Node's `node:util`.
 
 ## What belongs here
 

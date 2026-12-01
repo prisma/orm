@@ -1,3 +1,4 @@
+import type { NonExhaustive } from '@internal/utils/types';
 import type { MigrationEdge, MigrationGraph } from '../graph';
 import type { Refs } from '../refs';
 import type { MigrationDirResolution } from './migration-dir-path';
@@ -16,7 +17,7 @@ export interface RefResolutionContext {
   readonly migrationDirResolution?: MigrationDirResolution;
 }
 
-export type ContractRefProvenance =
+export type ContractRefProvenance = NonExhaustive<
   | { readonly kind: 'hash'; readonly input: string }
   | { readonly kind: 'ref'; readonly refName: string }
   | { readonly kind: 'migration-to'; readonly dirName: string }
@@ -37,8 +38,9 @@ export type ContractRefProvenance =
    * (`EMPTY_CONTRACT_HASH`), the origin with no prior storage state.
    * Offline-resolvable.
    */
-  | { readonly kind: 'reserved-empty' }
-  | { readonly kind: '%future added value' };
+  | { readonly kind: 'reserved-empty' },
+  'kind'
+>;
 
 /** A resolved contract reference: the target hash and how it was derived. */
 export interface ContractRef {
@@ -46,10 +48,11 @@ export interface ContractRef {
   readonly provenance: ContractRefProvenance;
 }
 
-export type MigrationRefProvenance =
+export type MigrationRefProvenance = NonExhaustive<
   | { readonly kind: 'dir-name'; readonly dirName: string }
-  | { readonly kind: 'hash'; readonly input: string }
-  | { readonly kind: '%future added value' };
+  | { readonly kind: 'hash'; readonly input: string },
+  'kind'
+>;
 
 /** A resolved migration reference. */
 export interface MigrationRef {
@@ -63,7 +66,7 @@ export interface MigrationRef {
 export interface RefResolutionNotFound {
   readonly kind: 'not-found';
   readonly input: string;
-  readonly grammar: 'contract' | 'migration' | (string & {});
+  readonly grammar: NonExhaustive<'contract' | 'migration'>;
   /** Why a path names nothing, when the input looks like one. */
   readonly reason?: string;
 }
@@ -72,13 +75,13 @@ export interface RefResolutionAmbiguous {
   readonly kind: 'ambiguous';
   readonly input: string;
   readonly candidates: readonly string[];
-  readonly grammar: 'contract' | 'migration' | (string & {});
+  readonly grammar: NonExhaustive<'contract' | 'migration'>;
 }
 
 export interface RefResolutionWrongGrammar {
   readonly kind: 'wrong-grammar';
   readonly input: string;
-  readonly expectedGrammar: 'contract' | 'migration' | (string & {});
+  readonly expectedGrammar: NonExhaustive<'contract' | 'migration'>;
   readonly message: string;
   readonly fix: string;
 }
@@ -89,12 +92,13 @@ export interface RefResolutionInvalidFormat {
   readonly reason: string;
 }
 
-export type RefResolutionError =
+export type RefResolutionError = NonExhaustive<
   | RefResolutionNotFound
   | RefResolutionAmbiguous
   | RefResolutionWrongGrammar
-  | RefResolutionInvalidFormat
-  | { readonly kind: '%future added value'; readonly input: string };
+  | RefResolutionInvalidFormat,
+  'kind'
+>;
 
 const FULL_HASH_PATTERN = /^([0-9a-f]{64}|empty)$/;
 const HEX_PREFIX_PATTERN = /^[0-9a-f]{6,}$/;

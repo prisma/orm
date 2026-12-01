@@ -52,8 +52,9 @@ function writtenScalarOf(value: JsonValue): WrittenScalar {
 function memberValueOf(written: WrittenScalar): MemberValue {
   if (written.kind === 'tag') return written;
   if (written.kind === 'boolean') return written.value;
-  if (written.kind === '%future added value') throw new Error('no fixture writes a later kind');
-  return written.kind === 'number' ? Number(written.text) : written.text;
+  if (written.kind === 'number') return Number(written.text);
+  if (written.kind === 'string') return written.text;
+  throw new Error('no fixture writes a later kind');
 }
 
 export function enumBlock(input: {

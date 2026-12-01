@@ -1,6 +1,7 @@
 import { ifDefined } from '@internal/utils/defined';
+import type { NonExhaustive } from '@internal/utils/types';
 
-export type OperationClass =
+export type OperationClass = NonExhaustive<
   | 'dependency'
   | 'type'
   | 'table'
@@ -12,7 +13,7 @@ export type OperationClass =
   | 'checkConstraint'
   | 'rlsPolicy'
   | 'rowLevelSecurity'
-  | (string & {});
+>;
 
 /** The target of an operation that names its schema: every operation except creating or dropping an extension the contract leaves to the search path. */
 export interface PostgresSchemaTargetDetails {

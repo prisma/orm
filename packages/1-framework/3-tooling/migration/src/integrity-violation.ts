@@ -1,4 +1,5 @@
 import type { DeclaredDatabasePoliciesIssue } from '@internal/framework-components/control';
+import type { NonExhaustive } from '@internal/utils/types';
 /**
  * Every structural problem the migration model can carry.
  *
@@ -17,7 +18,7 @@ import type { DeclaredDatabasePoliciesIssue } from '@internal/framework-componen
  * `checkIntegrity()` on `ContractSpaceAggregate` returns the full set —
  * all violations across all spaces — never bailing at the first hit.
  */
-export type IntegrityViolation =
+export type IntegrityViolation = NonExhaustive<
   // recoverable — package/space retained, surfaced for policy
   | {
       readonly kind: 'sameSourceAndTarget';
@@ -82,8 +83,9 @@ export type IntegrityViolation =
       readonly spaceId: string;
       readonly dirName: string;
       readonly detail: string;
-    }
-  | { readonly kind: '%future added value' };
+    },
+  'kind'
+>;
 
 /**
  * One declared extension entry, drawn from `Config.extensions`.

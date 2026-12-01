@@ -1274,6 +1274,16 @@
     "reason": "The facade no longer forwards @prisma/orm-sqlite/utils/casts; the upgrade instructions change the import to the platform package that publishes the module, or drop a general helper."
   },
   {
+    "app": "prisma-8-postgis-demo",
+    "file": "test/queries.e2e.test.ts",
+    "line": 78,
+    "code": "TS2339",
+    "message": "Property 'coordinates' does not exist on type 'NonNullable<Geometry>'. Property 'coordinates' does not exist on type '{ readonly srid?: number; readonly type: FutureCase; }'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "A PostGIS geometry's type is now open, so a geometry of a type a later 8.x release adds, which has no coordinates, may arrive: code reads coordinates after checking the type; see the upgrade instructions."
+  },
+  {
     "app": "retail-store",
     "file": "app/checkout/checkout-form.tsx",
     "line": 3,
