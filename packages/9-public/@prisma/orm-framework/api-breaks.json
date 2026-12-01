@@ -7448,8 +7448,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "d447843f8bc11eea",
-    "reason": "A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other. `DataTypeSpec` is now a type alias of an intersection with a union that makes `params` and `paramKeys` come together, and an interface cannot extend a union, so an interface that extended it no longer compiles even with `paramKeys` added: write it as a type alias of an intersection, `type AcmeSpec = DataTypeSpec<AcmeParams> & { readonly flavour: string }`."
+    "fingerprint": "d9cb3b45143addfa",
+    "reason": "A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other. `DataTypeSpec` now depends on its parameter type: for parameters that name no keys, `params` and `paramKeys` come together or not at all, and parameters that name keys or narrow their values need both, since nothing else checks them, so a spec whose `normalize` or other hooks take narrowed parameters must declare `params`. An interface that extends `DataTypeSpec` with no type argument, or with a type parameter, no longer compiles: write it as a type alias of an intersection, `type AcmeSpec<P extends DataTypeParams> = DataTypeSpec<P> & { readonly flavour: string }`. An interface that extends it over concrete parameters, as `DataTypeSpec<AcmeParams>`, still compiles. A function generic over the parameters that removes its own fields from such a spec by rest destructuring and passes the rest on no longer compiles; pass the whole spec, since `dataType`, `sqlDataType` and `mongoDataType` read only their own fields."
   },
   {
     "path": "./components",
@@ -7556,7 +7556,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "fbc8abdf76c37dcc",
+    "fingerprint": "87d50dd2ac6a1a36",
     "reason": "A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
   },
   {
@@ -8069,8 +8069,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "d447843f8bc11eea",
-    "reason": "A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other. `DataTypeSpec` is now a type alias of an intersection with a union that makes `params` and `paramKeys` come together, and an interface cannot extend a union, so an interface that extended it no longer compiles even with `paramKeys` added: write it as a type alias of an intersection, `type AcmeSpec = DataTypeSpec<AcmeParams> & { readonly flavour: string }`."
+    "fingerprint": "d9cb3b45143addfa",
+    "reason": "A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other. `DataTypeSpec` now depends on its parameter type: for parameters that name no keys, `params` and `paramKeys` come together or not at all, and parameters that name keys or narrow their values need both, since nothing else checks them, so a spec whose `normalize` or other hooks take narrowed parameters must declare `params`. An interface that extends `DataTypeSpec` with no type argument, or with a type parameter, no longer compiles: write it as a type alias of an intersection, `type AcmeSpec<P extends DataTypeParams> = DataTypeSpec<P> & { readonly flavour: string }`. An interface that extends it over concrete parameters, as `DataTypeSpec<AcmeParams>`, still compiles. A function generic over the parameters that removes its own fields from such a spec by rest destructuring and passes the rest on no longer compiles; pass the whole spec, since `dataType`, `sqlDataType` and `mongoDataType` read only their own fields."
   },
   {
     "path": "./components/codec",
@@ -8114,7 +8114,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "fbc8abdf76c37dcc",
+    "fingerprint": "87d50dd2ac6a1a36",
     "reason": "A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
   },
   {

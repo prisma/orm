@@ -76,18 +76,23 @@ export type DataTypeParamKeysOf<Params> =
           : 'required';
       };
 
+type NamedKeysOf<Params> = string extends KeysOfAnyMember<Params> ? never : KeysOfAnyMember<Params>;
+
 type ParamsSchemaDeclaration<Params extends DataTypeParams> = {
   readonly params: StandardSchemaV1<Params>;
   readonly paramKeys: DataTypeParamKeysOf<Params>;
 };
 
-/** A data type's parameter schema, a Standard Schema of its parameters from any library, with the keys it declares; or neither, for a type without parameters. Parameters narrower than {@link DataTypeParams} come only with a schema, since nothing else checks them. */
-export type DataTypeParamsDeclaration<Params extends DataTypeParams = DataTypeParams> =
-  DataTypeParams extends Params
+/** A data type's parameter schema, a Standard Schema of its parameters from any library, with the keys it declares; or neither, for a type without parameters. Parameters narrower than {@link DataTypeParams}, including any that name their keys, come only with a schema, since nothing else checks them. */
+export type DataTypeParamsDeclaration<Params extends DataTypeParams = DataTypeParams> = [
+  NamedKeysOf<Params>,
+] extends [never]
+  ? DataTypeParams extends Params
     ?
         | { readonly params?: undefined; readonly paramKeys?: undefined }
         | ParamsSchemaDeclaration<Params>
-    : ParamsSchemaDeclaration<Params>;
+    : ParamsSchemaDeclaration<Params>
+  : ParamsSchemaDeclaration<Params>;
 
 class DataTypeValueRecord<J extends JsonValue> {
   readonly #constructedByItsType = true;
@@ -151,7 +156,7 @@ export type DataTypeSpec<Params extends DataTypeParams = DataTypeParams> = {
   /** See {@link DataType.equalityKey}. */
   readonly equalityKey?: (json: JsonValue) => string;
   /** The one form of parameters that mean the same type, such as `numeric(10)` and `numeric(10,0)`; a value stores its parameters in it. It is called only with parameters `params` accepts; a value keeps other parameters as written, so the error that refuses them names what was written. A type whose parameters have one form only declares none. */
-  normalize?(params: Params): Params;
+  readonly normalize?: (params: Params) => Params;
 } & DataTypeParamsDeclaration<Params>;
 
 /** The assembled types of one stack, by id. */
