@@ -556,6 +556,14 @@ function isAtomicExpressionKind(kind: AnyExpression['kind']): boolean {
   }
 }
 
+/** `rendered` ready to stand as an operand: grouped unless it is atomic or, as `AND` and `OR` are, already renders its own parentheses. */
+function groupedOperand(node: AnyExpression, rendered: string): string {
+  if (isAtomicExpressionKind(node.kind) || node.kind === 'and' || node.kind === 'or') {
+    return rendered;
+  }
+  return `(${rendered})`;
+}
+
 function renderListOperandMembership(
   expr: BinaryExpr,
   contract: PostgresContract,
@@ -569,7 +577,7 @@ function renderListOperandMembership(
     );
   }
   const left = renderExpr(expr.left, contract, pim);
-  const leftRendered = isAtomicExpressionKind(expr.left.kind) ? left : `(${left})`;
+  const leftRendered = groupedOperand(expr.left, left);
   const right = renderExpr(expr.right, contract, pim);
   return expr.op === 'in' ? `${leftRendered} = ANY(${right})` : `${leftRendered} <> ALL(${right})`;
 }
@@ -589,7 +597,7 @@ function renderBinary(expr: BinaryExpr, contract: PostgresContract, pim: ParamIn
 
   const leftExpr = expr.left;
   const left = renderExpr(leftExpr, contract, pim);
-  const leftRendered = isAtomicExpressionKind(leftExpr.kind) ? left : `(${left})`;
+  const leftRendered = groupedOperand(leftExpr, left);
 
   const rightNode = expr.right;
   let right: string;
@@ -617,7 +625,7 @@ function renderBinary(expr: BinaryExpr, contract: PostgresContract, pim: ParamIn
       break;
     default: {
       const rendered = renderExpr(rightNode, contract, pim);
-      right = isAtomicExpressionKind(rightNode.kind) ? rendered : `(${rendered})`;
+      right = groupedOperand(rightNode, rendered);
       break;
     }
   }

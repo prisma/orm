@@ -1,5 +1,6 @@
 import { createDataTypeLookup } from '@internal/framework-components/codec';
 import {
+  AndExpr,
   type AnyExpression,
   BinaryExpr,
   ColumnRef,
@@ -8,6 +9,7 @@ import {
   ListExpression,
   NullCheckExpr,
   OperationExpr,
+  OrExpr,
   ParamRef,
   PreparedParamRef,
   ProjectionItem,
@@ -149,6 +151,20 @@ describe('in and notIn with a list expression', () => {
     expect(render(selectWhere(BinaryExpr.eq(flag, NullCheckExpr.isNull(id))))).toBe(
       'SELECT "item"."id" AS "id" FROM "item" WHERE "item"."flag" = ("item"."id" IS NULL)',
     );
+  });
+
+  it('adds no second pair of parentheses around AND and OR operands', () => {
+    const one = BinaryExpr.eq(id, ParamRef.of(1n, { codec: { codecId: 'pg/int8@1' } }));
+    const two = BinaryExpr.eq(id, ParamRef.of(2n, { codec: { codecId: 'pg/int8@1' } }));
+    const flag = ColumnRef.of('item', 'flag');
+
+    expect([
+      render(selectWhere(BinaryExpr.eq(flag, AndExpr.of([one, two])))),
+      render(selectWhere(BinaryExpr.eq(OrExpr.of([one, two]), flag))),
+    ]).toEqual([
+      'SELECT "item"."id" AS "id" FROM "item" WHERE "item"."flag" = ("item"."id" = $1 AND "item"."id" = $2)',
+      'SELECT "item"."id" AS "id" FROM "item" WHERE ("item"."id" = $1 OR "item"."id" = $2) = "item"."flag"',
+    ]);
   });
 
   it('keeps the fixed list and subquery forms', () => {
