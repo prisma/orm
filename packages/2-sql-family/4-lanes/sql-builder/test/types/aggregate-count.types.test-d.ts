@@ -23,7 +23,7 @@ type CT = {
 
 type QC = {
   codecTypes: CT;
-  capabilities: Record<string, Record<string, boolean>>;
+  capabilities: readonly string[];
   queryOperationTypes: Record<string, never>;
   resolvedColumnOutputTypes: Record<string, never>;
   aggregateTypes: {

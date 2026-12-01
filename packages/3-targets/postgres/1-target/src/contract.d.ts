@@ -23,7 +23,7 @@ export type StorageHash =
   StorageHashBase<'a09d73074364119375be59dce815cc2d47ce9c1789ea2fd977d20c6f51735307'>;
 export type ExecutionHash = ExecutionHashBase<string>;
 export type ProfileHash =
-  ProfileHashBase<'41c00c32433e4c4eb4e57ed1b4414346a730d61687747fb8ec792f4a77b87b52'>;
+  ProfileHashBase<'9e1fe9908700f7b1d5db6392e0e42a993cfd54ad34843fb7b30a3a5b069d0204'>;
 
 export type CodecTypes = PgTypes;
 export type LaneCodecTypes = CodecTypes;
@@ -723,9 +723,7 @@ type ContractBase = Omit<
       };
     };
   };
-  readonly requiredCapabilities: {
-    readonly db: { readonly checkConstraint: true; readonly scalarList: true };
-  };
+  readonly requiredCapabilities: readonly ('db.checkConstraint' | 'db.scalarList')[];
   readonly extensions: {};
   readonly meta: {};
   readonly profileHash: ProfileHash;

@@ -8,7 +8,13 @@ import { createMockRuntime, getTestContext, withCapabilities } from './helpers';
 
 const allFlags = baseContract.requiredCapabilities;
 
-function postsWith<Caps extends Record<string, Record<string, boolean>>>(capabilities: Caps) {
+function without<const Removed extends string>(removed: Removed) {
+  return allFlags.filter(
+    (key): key is Exclude<(typeof allFlags)[number], Removed> => key !== removed,
+  );
+}
+
+function postsWith<Caps extends readonly string[]>(capabilities: Caps) {
   const contract = withCapabilities(baseContract, capabilities);
   return new Collection(
     { runtime: createMockRuntime(), context: { ...getTestContext(), contract } },
@@ -98,7 +104,7 @@ describe('row-locking methods', () => {
         method: 'forUpdate',
         capability: 'db.forUpdate',
         call: () => {
-          const posts = postsWith({ ...allFlags, db: { ...allFlags.db, forUpdate: false } });
+          const posts = postsWith(without('db.forUpdate'));
           // @ts-expect-error forUpdate needs db.forUpdate
           return posts.forUpdate();
         },
@@ -107,7 +113,7 @@ describe('row-locking methods', () => {
         method: 'forShare',
         capability: 'db.forShare',
         call: () => {
-          const posts = postsWith({ ...allFlags, db: { ...allFlags.db, forShare: false } });
+          const posts = postsWith(without('db.forShare'));
           // @ts-expect-error forShare needs db.forShare
           return posts.forShare();
         },
@@ -116,10 +122,7 @@ describe('row-locking methods', () => {
         method: 'forNoKeyUpdate',
         capability: 'db.forNoKeyUpdate',
         call: () => {
-          const posts = postsWith({
-            ...allFlags,
-            db: { ...allFlags.db, forNoKeyUpdate: false },
-          });
+          const posts = postsWith(without('db.forNoKeyUpdate'));
           // @ts-expect-error forNoKeyUpdate needs db.forNoKeyUpdate
           return posts.forNoKeyUpdate();
         },
@@ -128,10 +131,7 @@ describe('row-locking methods', () => {
         method: 'forKeyShare',
         capability: 'db.forKeyShare',
         call: () => {
-          const posts = postsWith({
-            ...allFlags,
-            db: { ...allFlags.db, forKeyShare: false },
-          });
+          const posts = postsWith(without('db.forKeyShare'));
           // @ts-expect-error forKeyShare needs db.forKeyShare
           return posts.forKeyShare();
         },
@@ -143,7 +143,7 @@ describe('row-locking methods', () => {
     it.each(['forUpdate', 'forNoKeyUpdate', 'forShare', 'forKeyShare'] as const)(
       '%s throws without db.lockOf, because the ORM always renders OF',
       (method) => {
-        const posts = postsWith({ ...allFlags, db: { ...allFlags.db, lockOf: false } });
+        const posts = postsWith(without('db.lockOf'));
 
         // @ts-expect-error every locking method needs db.lockOf
         expect(() => posts[method]()).toThrow(capabilityMissing(method, 'db.lockOf'));
@@ -151,18 +151,14 @@ describe('row-locking methods', () => {
     );
 
     it('checks the flag in its own group', () => {
-      const collection = postsWith({
-        ...allFlags,
-        db: { ...allFlags.db, forUpdate: false },
-        conn: { forUpdate: true },
-      });
+      const collection = postsWith([...without('db.forUpdate'), 'conn.forUpdate']);
 
       // @ts-expect-error forUpdate is gated out without db.forUpdate
       expect(() => collection.forUpdate()).toThrow(capabilityMissing('forUpdate', 'db.forUpdate'));
     });
 
     it('nowait throws without db.lockNowait', () => {
-      const collection = postsWith({ ...allFlags, db: { ...allFlags.db, lockNowait: false } });
+      const collection = postsWith(without('db.lockNowait'));
 
       expect(collection.forUpdate().state.locking).toEqual([
         LockingClause.of('forUpdate', { of: ['posts'] }),
@@ -174,10 +170,7 @@ describe('row-locking methods', () => {
     });
 
     it('skipLocked throws without db.lockSkipLocked', () => {
-      const collection = postsWith({
-        ...allFlags,
-        db: { ...allFlags.db, lockSkipLocked: false },
-      });
+      const collection = postsWith(without('db.lockSkipLocked'));
 
       expect(collection.forUpdate().state.locking).toEqual([
         LockingClause.of('forUpdate', { of: ['posts'] }),

@@ -84,11 +84,8 @@ export interface WithPostgresPortOptions {
 function enableReturning<T extends Contract<SqlStorage>>(contract: T): T {
   return {
     ...contract,
-    requiredCapabilities: {
-      ...contract.requiredCapabilities,
-      db: { ...contract.requiredCapabilities['db'], returning: true },
-    },
-  } as T;
+    requiredCapabilities: [...new Set([...contract.requiredCapabilities, 'db.returning'])].sort(),
+  } as unknown as T;
 }
 
 async function clearRows(connectionString: string): Promise<void> {

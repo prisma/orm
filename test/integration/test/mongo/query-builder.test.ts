@@ -185,7 +185,7 @@ const contractJson = {
       },
     },
   },
-  requiredCapabilities: {},
+  requiredCapabilities: [],
   extensions: {},
   profileHash: 'test-profile',
   meta: {},

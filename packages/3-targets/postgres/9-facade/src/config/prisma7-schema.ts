@@ -1,9 +1,9 @@
 import type { ContractConfig } from '@internal/config/config-types';
+import type { RequiredCapabilities } from '@internal/sql-contract/capability-providers';
 import { prisma7Contract } from '@internal/sql-contract-prisma7/provider';
 import { prisma7PostgresBinding } from '@internal/target-postgres/prisma7-binding';
 import {
   defaultRequiredCapabilities,
-  type RequiredCapabilities,
   requiredCapabilitiesFor,
 } from '../contract/contract-capabilities';
 import { Prisma7SchemaContractEntry } from './contract-entry-nodes';

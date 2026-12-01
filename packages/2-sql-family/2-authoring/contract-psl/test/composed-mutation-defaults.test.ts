@@ -39,7 +39,7 @@ describe('composed mutation default registries', () => {
       composedExtensionContracts: new Map(),
       createNamespace: createTestSqlNamespace,
       ...fixtureInterpreterTypes,
-      requiredCapabilities: { db: { scalarList: true } },
+      requiredCapabilities: ['db.scalarList'],
       ...input,
     });
 

@@ -30,7 +30,7 @@ function makeContract(
     storage,
     domain: applicationDomainOf({ models: {} }),
     roots: {},
-    requiredCapabilities: {},
+    requiredCapabilities: [],
     extensions: {},
     meta: {},
     ...(defaultControlPolicy !== undefined ? { defaultControlPolicy } : {}),

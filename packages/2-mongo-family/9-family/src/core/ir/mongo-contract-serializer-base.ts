@@ -60,35 +60,20 @@ function withMongoToOneRelationNullability(contract: MongoContract): MongoContra
 
 const WRITTEN_BY_EARLIER_RELEASE = `This contract was written by an earlier release of Prisma, in a format this release no longer reads. Prisma includes a tool that brings your stored contracts up to date. How to run it: ${docsUrlFor('CONTRACT.VALIDATION_FAILED')}`;
 
-const CAPABILITY_PROVIDERS: readonly string[] = ['db', 'conn'];
-
-function namespacesNamingNoProvider(json: object): readonly string[] {
+/** Whether `json` stores its required capabilities as an earlier release or a development build wrote them: under `capabilities`, or grouped by provider. */
+function storesCapabilitiesInAnEarlierForm(json: object): boolean {
   const required: unknown = Reflect.get(json, 'requiredCapabilities');
-  if (typeof required !== 'object' || required === null) return [];
-  return Object.keys(required).filter((namespace) => !CAPABILITY_PROVIDERS.includes(namespace));
+  return (
+    Object.hasOwn(json, 'capabilities') ||
+    (typeof required === 'object' && required !== null && !Array.isArray(required))
+  );
 }
 
-function namespacesNamingNoProviderMessage(namespaces: readonly string[]): string {
-  const listed = namespaces.map((namespace) => `\`${namespace}\``);
-  const text =
-    listed.length <= 1 ? listed.join('') : `${listed.slice(0, -1).join(', ')} and ${listed.at(-1)}`;
-  const [use, name] =
-    namespaces.length === 1 ? ['the namespace', 'names'] : ['the namespaces', 'name'];
-  return `This contract's required capabilities use ${use} ${text}, which ${name} no provider. A capability key starts with \`db.\` for a capability the database provides, or \`conn.\` for one the connection provides.`;
-}
-
-/** Refuses required capabilities this release cannot read: stored as `capabilities` by an earlier release, or in a namespace that names no provider. */
+/** Refuses required capabilities this release cannot read: stored by an earlier release or a development build in an earlier form. */
 function assertRequiredCapabilitiesReadable(json: unknown): void {
   if (typeof json !== 'object' || json === null) return;
-  if (Object.hasOwn(json, 'capabilities')) {
+  if (storesCapabilitiesInAnEarlierForm(json)) {
     throw structuredError('CONTRACT.VALIDATION_FAILED', WRITTEN_BY_EARLIER_RELEASE);
-  }
-  const unknownNamespaces = namespacesNamingNoProvider(json);
-  if (unknownNamespaces.length > 0) {
-    throw structuredError(
-      'CONTRACT.VALIDATION_FAILED',
-      namespacesNamingNoProviderMessage(unknownNamespaces),
-    );
   }
 }
 

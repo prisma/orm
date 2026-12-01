@@ -1,4 +1,4 @@
-import type { StorageHashBase } from '@internal/contract/types';
+import { profileHash, type StorageHashBase } from '@internal/contract/types';
 import { SqlStorage, StorageTable } from '@internal/sql-contract/types';
 import type { RawSqlLiteral } from '@internal/sql-relational-core/ast';
 import {
@@ -31,9 +31,9 @@ import { createTestPostgresControlAdapter } from './helpers/test-control-adapter
 const contract = {
   target: 'postgres',
   targetFamily: 'sql',
-  profileHash: 'test-profile',
+  profileHash: profileHash('test-profile'),
   roots: {},
-  requiredCapabilities: {},
+  requiredCapabilities: [],
   extensions: {},
   meta: {},
   storage: new SqlStorage({

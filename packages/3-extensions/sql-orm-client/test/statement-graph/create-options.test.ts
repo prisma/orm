@@ -466,15 +466,13 @@ describe('onConflict in a row with a callback on a relation whose foreign key is
         Category,
       },
     }),
-    requiredCapabilities: {
-      db: {
-        defaultInInsert: true,
-        returning: true,
-        insertOnConflictSkip: true,
-        insertOnConflictTarget: true,
-        insertOnConflictWithoutTarget: true,
-      },
-    },
+    requiredCapabilities: [
+      'db.defaultInInsert',
+      'db.insertOnConflictSkip',
+      'db.insertOnConflictTarget',
+      'db.insertOnConflictWithoutTarget',
+      'db.returning',
+    ],
   };
   const context = { ...buildTestContextFromContract(contract), contract };
 

@@ -46,7 +46,7 @@ function createBinderFor(symbolTable: SymbolTable, sources: PslSources) {
     generatorFunctions: EMPTY_GENERATOR_FUNCTIONS,
     dataTypes: EMPTY_DATA_TYPES,
     resolvedInputs: [],
-    capabilities: {},
+    capabilities: [],
   };
   return createBinder({ symbolTable, sources, context }).binder;
 }

@@ -111,7 +111,7 @@ function tasks(
       },
     },
     roots: {},
-    requiredCapabilities: {},
+    requiredCapabilities: [],
     extensions: {},
     meta: {},
   };

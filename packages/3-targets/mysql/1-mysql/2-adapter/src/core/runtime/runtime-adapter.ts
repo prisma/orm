@@ -66,7 +66,7 @@ export function createMysqlRuntimeAdapterDescriptor<TargetId extends string>(
     create(stack): MysqlRuntimeAdapterInstance<TargetId> {
       return createMysqlAdapter({
         targetId: descriptorMeta.targetId,
-        capabilities: descriptorMeta.capabilities ?? {},
+        capabilities: descriptorMeta.capabilities ?? [],
         renderer: options.renderer(
           assembleMysqlCodecRegistry(stack.target, stack.extensions),
           target,

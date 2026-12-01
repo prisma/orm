@@ -115,7 +115,7 @@ function buildContractFromPsl(psl: string, control: ControlPolicy): Contract<Sql
         dataTypeOfCodec: () => undefined,
       },
       resolvedInputs: [],
-      capabilities: { db: { scalarList: true } },
+      capabilities: ['db.scalarList'],
     },
   });
   const result = withSeedDiagnostics(
@@ -131,7 +131,7 @@ function buildContractFromPsl(psl: string, control: ControlPolicy): Contract<Sql
         targetId: 'postgres' as const,
         id: 'postgres',
         version: postgresTargetDescriptor.version,
-        capabilities: {},
+        capabilities: [],
         defaultNamespaceId: 'public',
         ...ifDefined('authoring', postgresTargetDescriptor.authoring),
       },

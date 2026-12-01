@@ -47,7 +47,8 @@ export interface Contract<TStorage extends StorageBase = StorageBase> {
    */
   readonly domain: ApplicationDomain;
   readonly storage: TStorage;
-  readonly requiredCapabilities: Record<string, Record<string, boolean>>;
+  /** The keys of the capabilities the contract requires, such as `db.returning`, sorted and without duplicates. */
+  readonly requiredCapabilities: readonly string[];
   readonly extensions: Record<string, unknown>;
   readonly execution?: ContractExecutionSection;
   readonly profileHash: ProfileHashBase<string>;

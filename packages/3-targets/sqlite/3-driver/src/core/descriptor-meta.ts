@@ -4,5 +4,5 @@ export const sqliteDriverDescriptorMeta = {
   targetId: 'sqlite',
   id: 'sqlite',
   version: '0.0.1',
-  capabilities: {},
+  capabilities: [],
 } as const;

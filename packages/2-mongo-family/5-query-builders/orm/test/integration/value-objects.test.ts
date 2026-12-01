@@ -91,7 +91,7 @@ const contractJson = {
       },
     },
   },
-  requiredCapabilities: {},
+  requiredCapabilities: [],
   extensions: {},
   profileHash: 'value-objects-profile',
   meta: {},

@@ -102,7 +102,7 @@ describe('buildContractCodecRegistry — per-column codec instance context', () 
         },
       }),
       extensions: {},
-      requiredCapabilities: {},
+      requiredCapabilities: [],
       meta: {},
     };
   }
@@ -234,7 +234,7 @@ describe('buildContractCodecRegistry — forCodecRef content-keyed cache', () =>
       roots: {},
       storage,
       extensions: {},
-      requiredCapabilities: {},
+      requiredCapabilities: [],
       meta: {},
     };
   }
@@ -435,7 +435,7 @@ describe('buildContractCodecRegistry — forColumn delegates to forCodecRef', ()
         },
       }),
       extensions: {},
-      requiredCapabilities: {},
+      requiredCapabilities: [],
       meta: {},
     };
   }

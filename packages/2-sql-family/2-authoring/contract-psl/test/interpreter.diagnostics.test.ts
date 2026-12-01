@@ -32,7 +32,7 @@ const baseInput = {
   ...fixtureInterpreterTypes,
   composedExtensionContracts: new Map(),
   createNamespace: createTestSqlNamespace,
-  requiredCapabilities: { db: { scalarList: true } },
+  requiredCapabilities: ['db.scalarList'],
 } as const;
 
 const builtinControlMutationDefaults = createBuiltinLikeControlMutationDefaults();
@@ -1288,7 +1288,7 @@ namespace auth {}`,
           controlMutationDefaults: builtinControlMutationDefaults,
           createNamespace: createTestSqlNamespace,
           ...fixtureInterpreterTypes,
-          requiredCapabilities: { db: { scalarList: true } },
+          requiredCapabilities: ['db.scalarList'],
         },
       );
 
@@ -1323,7 +1323,7 @@ namespace auth {}`,
           controlMutationDefaults: builtinControlMutationDefaults,
           createNamespace: createTestSqlNamespace,
           ...fixtureInterpreterTypes,
-          requiredCapabilities: { db: { scalarList: true } },
+          requiredCapabilities: ['db.scalarList'],
         },
       );
 

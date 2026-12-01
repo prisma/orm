@@ -81,7 +81,7 @@ function contextForInterpretOptions(
     },
     generatorFunctions: options.generatorFunctions ?? EMPTY_GENERATOR_FUNCTIONS,
     resolvedInputs: [],
-    capabilities: {},
+    capabilities: [],
     ...(options.reportWarning ? { reportWarning: options.reportWarning } : {}),
   };
 }
