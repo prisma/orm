@@ -86,6 +86,7 @@ export const pgNumeric: DataType = sqlDataType('pg/numeric', {
     'precision?': 'number.integer >= 1 & number.integer <= 1000',
     'scale?': 'number.integer >= -1000 & number.integer <= 1000',
   }),
+  paramKeys: { precision: 'optional', scale: 'optional' },
   texts: [
     { text: 'numeric', written: true },
     { text: 'numeric({precision})', written: true },
@@ -120,6 +121,7 @@ const length = type({ 'length?': 'number.integer >= 1 & number.integer <= 104857
 export const pgChar: DataType = sqlDataType('pg/char', {
   read: (json) => json,
   params: length,
+  paramKeys: { length: 'optional' },
   texts: [
     { text: 'character', written: true },
     { text: 'character({length})', written: true },
@@ -129,6 +131,7 @@ export const pgChar: DataType = sqlDataType('pg/char', {
 export const pgVarchar: DataType = sqlDataType('pg/varchar', {
   read: (json) => json,
   params: length,
+  paramKeys: { length: 'optional' },
   texts: [
     { text: 'character varying', written: true },
     { text: 'character varying({length})', written: true },
@@ -148,30 +151,35 @@ export const pgDate: DataType = sqlDataType('pg/date', {
 export const pgTime: DataType = sqlDataType('pg/time', {
   read: (json) => json,
   params: precision,
+  paramKeys: { precision: 'optional' },
   texts: temporalTexts('time'),
   casts: fromText,
 });
 export const pgTimetz: DataType = sqlDataType('pg/timetz', {
   read: (json) => json,
   params: precision,
+  paramKeys: { precision: 'optional' },
   texts: temporalTexts('timetz'),
   casts: fromText,
 });
 export const pgTimestamp: DataType = sqlDataType('pg/timestamp', {
   read: (json) => json,
   params: precision,
+  paramKeys: { precision: 'optional' },
   texts: temporalTexts('timestamp'),
   casts: fromText,
 });
 export const pgTimestamptz: DataType = sqlDataType('pg/timestamptz', {
   read: (json) => json,
   params: precision,
+  paramKeys: { precision: 'optional' },
   texts: temporalTexts('timestamptz'),
   casts: fromText,
 });
 export const pgEnum: DataType = sqlDataType('pg/enum', {
   read: (json) => json,
   params: type({ typeName: 'string > 0' }),
+  paramKeys: { typeName: 'required' },
   claimsKind: 'enum',
   render: ({ typeName }) => `"${typeName}"`,
 });
@@ -180,6 +188,7 @@ export const pgEnum: DataType = sqlDataType('pg/enum', {
 export const pgvectorVector: DataType = sqlDataType('pgvector/vector', {
   read: (json) => json,
   params: type({ length: 'number.integer >= 1 & number.integer <= 2000' }),
+  paramKeys: { length: 'required' },
   texts: [{ text: 'vector({length})', written: true }],
   listCast: {
     of: [pgInt2.id, pgInt4.id, pgInt8.id, pgNumeric.id],

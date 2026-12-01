@@ -691,19 +691,17 @@
 ./contract/data-type: function codecStoresValue(codecId: string, json: JsonValue, lookups: TypeLookups): boolean
 ./contract/data-type: function codecTypeParamsProblem(codecId: string, typeParams: Readonly<Record<string, unknown>>, lookups: TypeLookups): DataTypeParamsProblem | undefined
 ./contract/data-type: function isMongoDataType(type: DataType): type is MongoDataType
-./contract/data-type: function mongoDataType(id: string, spec: MongoDataTypeSpec): MongoDataType
+./contract/data-type: function mongoDataType<Params extends DataTypeParams = DataTypeParams>(id: string, spec: MongoDataTypeSpec<Params>): MongoDataType
 ./contract/data-type: function temporaryValueOfCodec(codecId: string, lookups: TypeLookups): MongoTemporaryValue | undefined
 ./contract/data-type: interface MongoDataType extends DataType
 ./contract/data-type: interface MongoDataType, readonly required property mongo: MongoDataTypeFacts
 ./contract/data-type: interface MongoDataTypeFacts
 ./contract/data-type: interface MongoDataTypeFacts, readonly optional property temporaryValue?: MongoTemporaryValue
 ./contract/data-type: interface MongoDataTypeFacts, readonly required property bsonTypes: readonly string[]
-./contract/data-type: interface MongoDataTypeSpec extends DataTypeSpec
-./contract/data-type: interface MongoDataTypeSpec, readonly optional property temporaryValue?: MongoTemporaryValue
-./contract/data-type: interface MongoDataTypeSpec, readonly required property bsonTypes: readonly string[]
 ./contract/data-type: interface MongoTemporaryValue
 ./contract/data-type: interface MongoTemporaryValue, readonly required property expression: JsonValue
 ./contract/data-type: interface MongoTemporaryValue, readonly required property text: string
+./contract/data-type: type MongoDataTypeSpec<Params extends DataTypeParams = DataTypeParams> = DataTypeSpec<Params> & { readonly bsonTypes: readonly string[]; readonly temporaryValue?: MongoTemporaryValue; }
 ./contract/entity-kinds: const collectionEntityKind: EntityKindDescriptor<MongoCollectionInput, MongoCollection>
 ./contract/entity-kinds: const valueObjectEntityKind: EntityKindDescriptor<MongoValueObjectInput, MongoValueObject>
 ./contract/entity-kinds: const valueSetEntityKind: EntityKindDescriptor<MongoValueSetInput, MongoValueSet>

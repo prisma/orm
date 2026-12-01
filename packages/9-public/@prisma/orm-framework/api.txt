@@ -181,6 +181,7 @@
 (not exported) type IncludedRelations<M, Spec> = Extract<(Spec extends { readonly '+': infer Keep; } ? Keep : never) | keyof Spec, RelationNamesOf<M> & keyof M>
 (not exported) type InputClosedWhenEmpty<Side extends ValueTypeSide, T> = Side extends 'input' ? ClosedWhenEmpty<T> : T
 (not exported) type KeptScalars<M, Spec, Narrow extends boolean> = Narrow extends true ? Spec extends { readonly '+': infer Keep; } ? Pick<Scalars<M>, Extract<Keep, keyof Scalars<M>>> : never : Spec extends { readonly '-': infer Drop extends PropertyKey; } ? Omit<Scalars<M>, Drop> : Scalars<M>
+(not exported) type KeysOfAnyMember<Params> = Params extends unknown ? keyof Params & string : never
 (not exported) type Listed<Base, Many> = [Many] extends [{ readonly elementNullable: infer ElementNullable; }] ? ReadonlyArray<(ElementNullable extends true ? null : never) | Base> : Base
 (not exported) type Lookup<T, Key> = Key extends keyof T ? T[Key] : never
 (not exported) type MemberNames<Members> = { readonly [I in keyof Members]: Members[I] extends EnumMemberEntry ? Members[I]['name'] : never; }
@@ -189,6 +190,7 @@
 (not exported) type MembersAccessorMap<Members extends readonly EnumMember<string, unknown>[]> = { readonly [M in Members[number] as M['name']]: M['value']; }
 (not exported) type MembersToNames<Members extends readonly EnumMember<string, unknown>[]> = { readonly [K in keyof Members]: Members[K] extends EnumMember<infer N, unknown> ? N : never; }
 (not exported) type MembersToValues<Members extends readonly EnumMember<string, unknown>[]> = { readonly [K in keyof Members]: Members[K] extends EnumMember<string, infer V> ? V : never; }
+(not exported) type NamedKeysOf<Params> = string extends KeysOfAnyMember<Params> ? never : KeysOfAnyMember<Params>
 (not exported) type NamespaceEnumEntries<TNamespace> = TNamespace extends { readonly enumMemberTypes?: infer MemberTuples; } ? unknown extends MemberTuples ? DomainEnumEntries<TNamespace> : { readonly [K in keyof Present<MemberTuples>]: { readonly members: Present<MemberTuples>[K]; }; } : DomainEnumEntries<TNamespace>
 (not exported) type NamespaceFieldTypes<Models, NamespaceOverrides, Parts, CodecTypes, ParameterizedOutputs extends ParameterizedOutputTypesFunction, Side extends ValueTypeSide> = { readonly [M in keyof Models]: Lookup<Models[M], 'fields'> extends (infer Fields) ? [Fields] extends [never] ? never : InputClosedWhenEmpty<Side, { readonly [F in keyof Fields]: FieldValueType<Fields[F], Lookup<Lookup<Lookup<NamespaceOverrides, 'models'>, M>, F>, Parts, CodecTypes, ParameterizedOutputs, Side>; }> : never; }
 (not exported) type NamespaceOfDeclaration<D extends EntityDeclaration> = D extends NamedTypeSymbol ? undefined : NamespaceSymbol
@@ -198,6 +200,8 @@
 (not exported) type NonEmptyTypeParams<TypeParams> = TypeParams extends Record<string, unknown> ? keyof TypeParams extends never ? undefined : TypeParams : undefined
 (not exported) type NullableFlag<Entry> = Entry extends { readonly nullable: true; } ? true : false
 (not exported) type OptionalMarker = SignatureOptionalArgument
+(not exported) type ParamKindIn<Params, K extends string> = Params extends unknown ? K extends keyof Params ? Partial<Pick<Params, K>> extends Pick<Params, K> ? 'optional' : 'required' : 'optional' : never
+(not exported) type ParamsSchemaDeclaration<Params extends DataTypeParams> = { readonly params: StandardSchemaV1<Params>; readonly paramKeys: DataTypeParamKeysOf<Params>; }
 (not exported) type PlainCodecType<CodecTypes, CodecId, Side extends ValueTypeSide> = CodecId extends keyof CodecTypes ? CodecTypes[CodecId] extends { readonly [S in Side]: infer Plain; } ? Plain : unknown : unknown
 (not exported) type PlusNames<M, Spec> = '-' extends keyof Spec ? RelationNamesOf<M> : RelationNamesOf<M> | ScalarNamesOf<M>
 (not exported) type PlusNamesAScalar<M, Spec> = Spec extends { readonly '+': infer Keep; } ? [Extract<Keep, ScalarNamesOf<M>>] extends [never] ? false : true : false
@@ -579,9 +583,10 @@
 ./components/codec: function assertDataTypeParams(type: DataType, params: Readonly<Record<string, unknown>>, meta?: Readonly<Record<string, unknown>>): void
 ./components/codec: function codecForRef(lookup: Pick<CodecLookupWithDescriptors, 'descriptorFor'>, ref: CodecRef): Codec | undefined
 ./components/codec: function column<R, P extends Record<string, unknown> | undefined>(codecFactory: (ctx: CodecInstanceContext) => R, codecId: string, typeParams: P): ColumnSpec<R, P>
+./components/codec: function contributedSchemaIssues(schema: StandardSchemaV1, value: unknown, validator: ValidatorDescription): readonly StandardSchemaV1.Issue[] | undefined
 ./components/codec: function createDataTypeLookup(types: readonly DataType[]): DataTypeLookup
 ./components/codec: function createNumberClassifier(spec: NumberClassifierSpec): (text: string) => undefined | { readonly type: DataTypeId; readonly value: JsonValue; }
-./components/codec: function dataType(id: string, spec: DataTypeSpec): DataType
+./components/codec: function dataType<Params extends DataTypeParams = DataTypeParams>(id: string, spec: DataTypeSpec<Params>): DataType
 ./components/codec: function dataTypeId(id: string): DataTypeId
 ./components/codec: function dataTypeParams(type: DataType, typeParams: unknown): DataTypeParams
 ./components/codec: function dataTypeParamsProblem(type: DataType, params: Readonly<Record<string, unknown>>): DataTypeParamsProblem | undefined
@@ -599,7 +604,6 @@
 ./components/codec: function isoDateStringText(text: string, ownerId: string): string
 ./components/codec: function materializeCodec(descriptor: AnyCodecDescriptor, ref: CodecRef, ctx: CodecInstanceContext): Codec
 ./components/codec: function numeralText(value: number): string
-./components/codec: function objectSchemaKeys(schema: unknown): readonly string[] | undefined
 ./components/codec: function parseJsonText(text: string): JsonValue
 ./components/codec: function printJsonText(value: JsonValue): string
 ./components/codec: function readContractValue(codec: Pick<Codec, 'dataType' | 'fromDataTypeValue'>, json: JsonValue, typeParams: unknown): unknown
@@ -614,9 +618,7 @@
 ./components/codec: function renderTsLiteral(value: JsonValue): string | undefined
 ./components/codec: function requireValueOf(type: DataTypeId, value: DataTypeValue, holder: string): DataTypeValue
 ./components/codec: function requiredParamKeys(type: DataType): readonly string[]
-./components/codec: function requiredSchemaKeys(schema: unknown): readonly string[] | undefined
 ./components/codec: function resolveCodecDescriptorOrThrow(descriptorFor: (codecId: string) => AnyCodecDescriptor | undefined, ref: CodecRef, code: 'CONTRACT.CODEC_DESCRIPTOR_MISSING' | 'RUNTIME.CODEC_DESCRIPTOR_MISSING'): AnyCodecDescriptor
-./components/codec: function schemaKeysAllowing(schema: unknown, value: unknown): readonly string[] | undefined
 ./components/codec: function signedRange(bits: number): { readonly min: bigint; readonly max: bigint; }
 ./components/codec: function storedNumeralText(text: string): string
 ./components/codec: function validateCodecTypeParams(descriptor: AnyCodecDescriptor, ref: CodecRef): unknown
@@ -670,7 +672,8 @@
 ./components/codec: interface DataType
 ./components/codec: interface DataType, readonly optional property equalityKey?: (json: JsonValue) => string
 ./components/codec: interface DataType, readonly optional property listCast?: ListCast
-./components/codec: interface DataType, readonly optional property params?: Type<unknown>
+./components/codec: interface DataType, readonly optional property paramKeys?: DataTypeParamKeys
+./components/codec: interface DataType, readonly optional property params?: StandardSchemaV1
 ./components/codec: interface DataType, readonly required property casts: Readonly<Record<DataTypeId, Cast>>
 ./components/codec: interface DataType, readonly required property id: DataTypeId
 ./components/codec: interface DataType, required method fromContract(json: JsonValue, params: DataTypeParams): DataTypeValue
@@ -683,14 +686,6 @@
 ./components/codec: interface DataTypeParamsProblem, readonly required property dataType: DataTypeId
 ./components/codec: interface DataTypeParamsProblem, readonly required property message: string
 ./components/codec: interface DataTypeParamsProblem, readonly required property parameters: readonly string[]
-./components/codec: interface DataTypeSpec
-./components/codec: interface DataTypeSpec, optional method normalize?(params: DataTypeParams): DataTypeParams
-./components/codec: interface DataTypeSpec, readonly optional property casts?: Readonly<Record<string, Cast>>
-./components/codec: interface DataTypeSpec, readonly optional property equalityKey?: (json: JsonValue) => string
-./components/codec: interface DataTypeSpec, readonly optional property listCast?: { readonly of: readonly string[]; readonly cast: ListCast['cast']; }
-./components/codec: interface DataTypeSpec, readonly optional property params?: Type<unknown>
-./components/codec: interface DataTypeSpec, readonly optional property spell?: DataTypeSpelling
-./components/codec: interface DataTypeSpec, readonly required property read: DataTypeReader
 ./components/codec: interface DateTimeStoredTextOptions
 ./components/codec: interface DateTimeStoredTextOptions, readonly optional property maxFractionDigits?: 3 | 6
 ./components/codec: interface DateTimeStoredTextOptions, readonly optional property maxOffsetHours?: number
@@ -723,6 +718,9 @@
 ./components/codec: interface TypeLookups, readonly required property codecLookup: Codecs
 ./components/codec: interface TypeLookups, readonly required property dataTypeLookup: DataTypes
 ./components/codec: interface TypeLookups<Codecs extends Pick<CodecLookupWithDescriptors, 'descriptorFor'> = Pick<CodecLookupWithDescriptors, 'descriptorFor'>, DataTypes extends Pick<DataTypeLookup, 'get'> = Pick<DataTypeLookup, 'get'>>
+./components/codec: interface ValidatorDescription
+./components/codec: interface ValidatorDescription, readonly required property description: string
+./components/codec: interface ValidatorDescription, readonly required property meta: Readonly<Record<string, unknown>>
 ./components/codec: type AnyCodecDescriptor = CodecDescriptor<any>
 ./components/codec: type AnyCodecDescriptorTemplate = CodecDescriptorTemplate<any>
 ./components/codec: type Cast = (value: JsonValue) => JsonValue
@@ -731,8 +729,13 @@
 ./components/codec: type ColumnHelperForStrict<D extends CodecDescriptorTemplate<any>> = (...args: any[]) => ColumnSpec<ReturnType<ReturnType<D['factory']>>, ColumnHelperParams<D>>
 ./components/codec: type ColumnTypeDescriptor<TCodecId extends string = string> = { readonly codecId: TCodecId; readonly typeParams?: Record<string, unknown> | undefined; readonly valueSet?: ValueSetRef; readonly entityRef?: EntityRef; }
 ./components/codec: type DataTypeId = string & { readonly __dataTypeId: 'DataTypeId'; }
+./components/codec: type DataTypeParamKeys = Readonly<Record<string, DataTypeParamKind>>
+./components/codec: type DataTypeParamKeysOf<Params> = string extends KeysOfAnyMember<Params> ? DataTypeParamKeys : { readonly [K in KeysOfAnyMember<Params>]: 'optional' extends ParamKindIn<Params, K> ? 'optional' : 'required'; }
+./components/codec: type DataTypeParamKind = 'optional' | 'required'
 ./components/codec: type DataTypeParams = Readonly<Record<string, unknown>>
+./components/codec: type DataTypeParamsDeclaration<Params extends DataTypeParams = DataTypeParams> = [NamedKeysOf<Params>] extends [never] ? DataTypeParams extends Params ? ParamsSchemaDeclaration<Params> | { readonly params?: undefined; readonly paramKeys?: undefined; } : ParamsSchemaDeclaration<Params> : ParamsSchemaDeclaration<Params>
 ./components/codec: type DataTypeReader = (json: JsonValue, params: DataTypeParams) => JsonValue
+./components/codec: type DataTypeSpec<Params extends DataTypeParams = DataTypeParams> = { readonly casts?: Readonly<Record<string, Cast>>; readonly listCast?: { readonly of: readonly string[]; readonly cast: ListCast['cast']; }; readonly read: DataTypeReader; readonly spell?: DataTypeSpelling; readonly equalityKey?: (json: JsonValue) => string; readonly normalize?: (params: Params) => Params; } & DataTypeParamsDeclaration<Params>
 ./components/codec: type DataTypeSpelling = (json: JsonValue, params: DataTypeParams) => JsonValue
 ./components/codec: type DataTypeValue<J extends JsonValue = JsonValue> = DataTypeValueRecord<J>
 ./components/codec: type DateTimeShape = 'date' | 'dateTime' | 'instant' | 'time' | 'timeWithOffset'
@@ -1169,7 +1172,7 @@
 ./components/control: interface FieldCoordinateJson extends ModelCoordinateJson
 ./components/control: interface FieldCoordinateJson, readonly required property field: string
 ./components/control: interface HelperCodecInvariantInput
-./components/control: interface HelperCodecInvariantInput, readonly required property codecDescriptorFor: (codecId: string) => Pick<AnyCodecDescriptor, 'dataType' | 'paramsSchema'> | undefined
+./components/control: interface HelperCodecInvariantInput, readonly required property codecDescriptorFor: (codecId: string) => Pick<AnyCodecDescriptor, 'dataType'> | undefined
 ./components/control: interface HelperCodecInvariantInput, readonly required property helpers: ReadonlyArray<ContributedHelper>
 ./components/control: interface HelperCodecInvariantInput, readonly required property lookup: DataTypeLookup
 ./components/control: interface ImportRequirement
@@ -2128,6 +2131,7 @@
 ./components: function compareDatabasePolicies(config: DatabaseConfigRecord, checked: DatabasePolicies): DatabasePoliciesComparison
 ./components: function contractSnapshotJsonSpecifier(snapshotsImportPath: string, storageHash: string): string
 ./components: function contractSnapshotTypesSpecifier(snapshotsImportPath: string, storageHash: string): string
+./components: function contributedSchemaIssues(schema: StandardSchemaV1, value: unknown, validator: ValidatorDescription): readonly StandardSchemaV1.Issue[] | undefined
 ./components: function coordinateKey(coordinate: Pick<EntityCoordinate, 'entityKind' | 'entityName' | 'namespaceId'>): string
 ./components: function createContextBeneath<TContext extends ActivityContext>(fields: ActivityContextFields<TContext>, parent: ActivityParent | undefined): TContext
 ./components: function createControlStack<TFamilyId extends string, TTargetId extends string>(input: CreateControlStackInput<TFamilyId, TTargetId>): ControlStack<TFamilyId, TTargetId>
@@ -2137,7 +2141,7 @@
 ./components: function createMetaBuilder<K extends OperationKind>(kind: K, terminalName: string): LaneMetaBuilder<K>
 ./components: function createNumberClassifier(spec: NumberClassifierSpec): (text: string) => undefined | { readonly type: DataTypeId; readonly value: JsonValue; }
 ./components: function createStateStore(): ActivityStateStore
-./components: function dataType(id: string, spec: DataTypeSpec): DataType
+./components: function dataType<Params extends DataTypeParams = DataTypeParams>(id: string, spec: DataTypeSpec<Params>): DataType
 ./components: function dataTypeId(id: string): DataTypeId
 ./components: function dataTypeParams(type: DataType, typeParams: unknown): DataTypeParams
 ./components: function dataTypeParamsProblem(type: DataType, params: Readonly<Record<string, unknown>>): DataTypeParamsProblem | undefined
@@ -2247,7 +2251,6 @@
 ./components: function movedDatabasePoliciesWhy(actor: string, checked: DatabasePolicies, found: DatabasePolicies): string
 ./components: function namespacePslExtensionBlocks(ns: PslNamespace): readonly PslExtensionBlock[]
 ./components: function numeralText(value: number): string
-./components: function objectSchemaKeys(schema: unknown): readonly string[] | undefined
 ./components: function orderIssuesByDependencies<TNode extends DiffableNode = DiffableNode>(issues: readonly SchemaDiffIssue<TNode>[]): readonly SchemaDiffIssue<TNode>[]
 ./components: function parseDeclaredDatabasePolicies(value: unknown): Result<DeclaredDatabasePolicies, readonly DeclaredDatabasePoliciesIssue[]>
 ./components: function parseJsonText(text: string): JsonValue
@@ -2273,7 +2276,6 @@
 ./components: function renderTsLiteral(value: JsonValue): string | undefined
 ./components: function requireValueOf(type: DataTypeId, value: DataTypeValue, holder: string): DataTypeValue
 ./components: function requiredParamKeys(type: DataType): readonly string[]
-./components: function requiredSchemaKeys(schema: unknown): readonly string[] | undefined
 ./components: function resolveAuthoringTemplateValue(template: AuthoringTemplateValue | undefined, args: readonly unknown[]): unknown
 ./components: function resolveAuthoringTypeChoice(input: { readonly helperPath: string; readonly descriptor: AuthoringTypeChoiceDescriptor; readonly args: readonly unknown[]; readonly constructorNamed: (name: string) => AuthoringTypeConstructorDescriptor | undefined; }): ResolvedAuthoringTypeChoice
 ./components: function resolveCodecDescriptorOrThrow(descriptorFor: (codecId: string) => AnyCodecDescriptor | undefined, ref: CodecRef, code: 'CONTRACT.CODEC_DESCRIPTOR_MISSING' | 'RUNTIME.CODEC_DESCRIPTOR_MISSING'): AnyCodecDescriptor
@@ -2286,7 +2288,6 @@
 ./components: function sameContractSignatureHashes(a: ContractSignatureHashes | null, b: ContractSignatureHashes | null): boolean
 ./components: function schemaCheckWhy(issues: readonly SchemaDiffIssue[]): string
 ./components: function schemaIssuesWhy(opening: string, issues: readonly SchemaDiffIssue[]): string
-./components: function schemaKeysAllowing(schema: unknown, value: unknown): readonly string[] | undefined
 ./components: function settleAggregateOverloads<TDescriptor extends AggregateDescriptor>(descriptors: readonly TDescriptor[], codecs: Iterable<AggregateCodecTraits>): SettledAggregateOverloads<TDescriptor>
 ./components: function signedRange(bits: number): { readonly min: bigint; readonly max: bigint; }
 ./components: function singleGeneratorBinding(input: { readonly codecIds: readonly string[]; readonly generatorId: string; readonly paramsFromField?: (field: GeneratorFunctionField) => Readonly<Record<string, unknown>> | undefined; }): GeneratorFunctionBinding
@@ -2722,7 +2723,8 @@
 ./components: interface DataType
 ./components: interface DataType, readonly optional property equalityKey?: (json: JsonValue) => string
 ./components: interface DataType, readonly optional property listCast?: ListCast
-./components: interface DataType, readonly optional property params?: Type<unknown>
+./components: interface DataType, readonly optional property paramKeys?: DataTypeParamKeys
+./components: interface DataType, readonly optional property params?: StandardSchemaV1
 ./components: interface DataType, readonly required property casts: Readonly<Record<DataTypeId, Cast>>
 ./components: interface DataType, readonly required property id: DataTypeId
 ./components: interface DataType, required method fromContract(json: JsonValue, params: DataTypeParams): DataTypeValue
@@ -2744,14 +2746,6 @@
 ./components: interface DataTypeParamsProblem, readonly required property dataType: DataTypeId
 ./components: interface DataTypeParamsProblem, readonly required property message: string
 ./components: interface DataTypeParamsProblem, readonly required property parameters: readonly string[]
-./components: interface DataTypeSpec
-./components: interface DataTypeSpec, optional method normalize?(params: DataTypeParams): DataTypeParams
-./components: interface DataTypeSpec, readonly optional property casts?: Readonly<Record<string, Cast>>
-./components: interface DataTypeSpec, readonly optional property equalityKey?: (json: JsonValue) => string
-./components: interface DataTypeSpec, readonly optional property listCast?: { readonly of: readonly string[]; readonly cast: ListCast['cast']; }
-./components: interface DataTypeSpec, readonly optional property params?: Type<unknown>
-./components: interface DataTypeSpec, readonly optional property spell?: DataTypeSpelling
-./components: interface DataTypeSpec, readonly required property read: DataTypeReader
 ./components: interface DataTypeSupport
 ./components: interface DataTypeSupport, readonly optional property textDataTypes?: readonly DataTypeId[]
 ./components: interface DataTypeSupport, readonly required property dataTypeOfCodec: (codecId: string) => DataTypeId | undefined
@@ -2939,7 +2933,7 @@
 ./components: interface GeneratorFunctionSummary, readonly required property name: string
 ./components: interface GeneratorFunctionSummary, readonly required property signature: unknown
 ./components: interface HelperCodecInvariantInput
-./components: interface HelperCodecInvariantInput, readonly required property codecDescriptorFor: (codecId: string) => Pick<AnyCodecDescriptor, 'dataType' | 'paramsSchema'> | undefined
+./components: interface HelperCodecInvariantInput, readonly required property codecDescriptorFor: (codecId: string) => Pick<AnyCodecDescriptor, 'dataType'> | undefined
 ./components: interface HelperCodecInvariantInput, readonly required property helpers: ReadonlyArray<ContributedHelper>
 ./components: interface HelperCodecInvariantInput, readonly required property lookup: DataTypeLookup
 ./components: interface IRNode
@@ -3565,6 +3559,9 @@
 ./components: interface TypesImportSpec, readonly required property alias: string
 ./components: interface TypesImportSpec, readonly required property named: string
 ./components: interface TypesImportSpec, readonly required property package: string
+./components: interface ValidatorDescription
+./components: interface ValidatorDescription, readonly required property description: string
+./components: interface ValidatorDescription, readonly required property meta: Readonly<Record<string, unknown>>
 ./components: interface ValueObjectFieldCoordinate
 ./components: interface ValueObjectFieldCoordinate, readonly required property field: string
 ./components: interface ValueObjectFieldCoordinate, readonly required property namespaceId: NamespaceId
@@ -3635,8 +3632,13 @@
 ./components: type CrossFamilyMiddleware<TPlan extends QueryPlan = QueryPlan> = RuntimeMiddleware<TPlan> & { readonly familyId?: undefined; readonly targetId?: undefined; }
 ./components: type DataLossLevel = (string & {}) | (typeof DATA_LOSS_LEVELS)[number]
 ./components: type DataTypeId = string & { readonly __dataTypeId: 'DataTypeId'; }
+./components: type DataTypeParamKeys = Readonly<Record<string, DataTypeParamKind>>
+./components: type DataTypeParamKeysOf<Params> = string extends KeysOfAnyMember<Params> ? DataTypeParamKeys : { readonly [K in KeysOfAnyMember<Params>]: 'optional' extends ParamKindIn<Params, K> ? 'optional' : 'required'; }
+./components: type DataTypeParamKind = 'optional' | 'required'
 ./components: type DataTypeParams = Readonly<Record<string, unknown>>
+./components: type DataTypeParamsDeclaration<Params extends DataTypeParams = DataTypeParams> = [NamedKeysOf<Params>] extends [never] ? DataTypeParams extends Params ? ParamsSchemaDeclaration<Params> | { readonly params?: undefined; readonly paramKeys?: undefined; } : ParamsSchemaDeclaration<Params> : ParamsSchemaDeclaration<Params>
 ./components: type DataTypeReader = (json: JsonValue, params: DataTypeParams) => JsonValue
+./components: type DataTypeSpec<Params extends DataTypeParams = DataTypeParams> = { readonly casts?: Readonly<Record<string, Cast>>; readonly listCast?: { readonly of: readonly string[]; readonly cast: ListCast['cast']; }; readonly read: DataTypeReader; readonly spell?: DataTypeSpelling; readonly equalityKey?: (json: JsonValue) => string; readonly normalize?: (params: Params) => Params; } & DataTypeParamsDeclaration<Params>
 ./components: type DataTypeSpelling = (json: JsonValue, params: DataTypeParams) => JsonValue
 ./components: type DataTypeValue<J extends JsonValue = JsonValue> = DataTypeValueRecord<J>
 ./components: type DataTypeWrittenForm = { readonly kind: 'plain'; readonly syntax: 'boolean' | 'string'; readonly parse: (text: string) => JsonValue; } | { readonly kind: 'plain'; readonly syntax: 'number'; readonly types: readonly DataTypeId[]; readonly classify: (text: string) => undefined | { readonly type: DataTypeId; readonly value: JsonValue; }; } | { readonly kind: 'tag'; readonly tag: string; readonly parse: (text: string) => JsonValue; }

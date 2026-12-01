@@ -63,6 +63,7 @@ function fixtureDataType(name: string) {
 const verbatimDataType = sqlDataType<{ name: string }>('demo/verbatim', {
   read: (json) => json,
   params: type({ name: 'string' }),
+  paramKeys: { name: 'required' },
   nameIsCatalogText: true,
   render: ({ name }) => name,
 });

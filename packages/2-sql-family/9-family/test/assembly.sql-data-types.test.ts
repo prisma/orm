@@ -18,6 +18,7 @@ const int4 = sqlDataType('pg/int4', {
 const numeric = sqlDataType('pg/numeric', {
   read: (json) => json,
   params: type({ 'precision?': 'number.integer >= 1' }),
+  paramKeys: { precision: 'optional' },
   texts: [
     { text: 'numeric', written: true, catalog: true },
     { text: 'numeric({precision})', written: true, catalog: true },
@@ -26,6 +27,7 @@ const numeric = sqlDataType('pg/numeric', {
 const enumType = sqlDataType('pg/enum', {
   read: (json) => json,
   params: type({ typeName: 'string > 0' }),
+  paramKeys: { typeName: 'required' },
   claimsKind: 'enum',
   render: ({ typeName }) => `"${typeName}"`,
 });
@@ -82,6 +84,7 @@ describe('enforceSqlDataTypeInvariants', () => {
       const other = sqlDataType('ext/enum', {
         read: (json) => json,
         params: type({ typeName: 'string > 0' }),
+        paramKeys: { typeName: 'required' },
         claimsKind: 'enum',
         render: ({ typeName }) => typeName,
       });

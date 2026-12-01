@@ -12,7 +12,6 @@ import type { Codec } from '../shared/codec';
 import type { AnyCodecDescriptor } from '../shared/codec-descriptor';
 import type { CodecRef, CodecRegistry } from '../shared/codec-types';
 import type { DataType, DataTypeLookup } from '../shared/data-type';
-import { objectSchemaKeys } from '../shared/data-type';
 import {
   assembleAuthoringDataTypes,
   assembleDataTypeSupport,
@@ -380,7 +379,7 @@ export interface HelperCodecInvariantInput {
   readonly helpers: ReadonlyArray<ContributedHelper>;
   readonly codecDescriptorFor: (
     codecId: string,
-  ) => Pick<AnyCodecDescriptor, 'dataType' | 'paramsSchema'> | undefined;
+  ) => Pick<AnyCodecDescriptor, 'dataType'> | undefined;
 }
 
 function argumentMappedKeys(descriptor: AuthoringTypeConstructorDescriptor): readonly string[] {
@@ -393,7 +392,7 @@ function argumentMappedKeys(descriptor: AuthoringTypeConstructorDescriptor): rea
  * The checks on type constructors that read the stack's codecs, each naming the component and the id at fault:
  *
  * 1. every type constructor names a registered codec;
- * 2. a type constructor maps its arguments only onto parameters its data type or codec declares;
+ * 2. a type constructor maps its arguments only onto parameters its data type declares;
  * 3. at most one type constructor per data type is marked inferred.
  *
  * {@link assembleDataTypeSupport} checks data types, their entries and casts, and the value arguments of type constructors.
@@ -409,18 +408,12 @@ export function enforceHelperCodecInvariants(input: HelperCodecInvariantInput): 
         `Type constructor "${path}" contributed by "${contributedBy}" names codec "${codecId}", which no component registers.`,
       );
     }
-    const codecKeys = codec.paramsSchema === undefined ? [] : objectSchemaKeys(codec.paramsSchema);
-    if (codecKeys !== undefined) {
-      const declared = new Set([
-        ...codecKeys,
-        ...(objectSchemaKeys(input.lookup.get(codec.dataType)?.params) ?? []),
-      ]);
-      for (const key of argumentMappedKeys(descriptor)) {
-        if (!declared.has(key)) {
-          throw new InvariantError(
-            `Type constructor "${path}" contributed by "${contributedBy}" maps an argument onto the parameter "${key}", which neither data type "${codec.dataType}" nor codec "${codecId}" declares.`,
-          );
-        }
+    const declared = input.lookup.get(codec.dataType)?.paramKeys ?? {};
+    for (const key of argumentMappedKeys(descriptor)) {
+      if (!Object.hasOwn(declared, key)) {
+        throw new InvariantError(
+          `Type constructor "${path}" contributed by "${contributedBy}" maps an argument onto the parameter "${key}", which data type "${codec.dataType}" does not declare.`,
+        );
       }
     }
 

@@ -842,6 +842,12 @@
     },
     {
       "package": "@prisma/orm-framework",
+      "type": "DataTypeParamKind",
+      "status": "closed",
+      "reason": "A data type's parameter is either required or optional; the framework and every reader of DataType.paramKeys branch on exactly these two, so another kind would change what every reader must handle, a major change."
+    },
+    {
+      "package": "@prisma/orm-framework",
       "type": "DataTypeWrittenForm",
       "status": "input",
       "reason": "A data type's authoring entry declares how its values are written; the framework's cast rule reads it."

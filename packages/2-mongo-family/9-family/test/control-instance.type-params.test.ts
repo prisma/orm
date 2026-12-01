@@ -20,6 +20,7 @@ const vectorType = mongoDataType('test/vector', {
   read: (json) => json,
   bsonTypes: ['array'],
   params: type({ '+': 'reject', length: 'number' }),
+  paramKeys: { length: 'required' },
 });
 
 const PLAIN_CODEC_ID = 'test/plain@1';

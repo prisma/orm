@@ -152,3 +152,11 @@ export async function prepareMigrationRun(inputs: {
     refsDir: appRefsDirFor(config),
   });
 }
+
+/** The storage hash a contract's JSON names, when it names one. */
+export function storageHashOf(contractJson: Record<string, unknown>): string | undefined {
+  const storage = contractJson['storage'];
+  if (typeof storage !== 'object' || storage === null) return undefined;
+  const hash = 'storageHash' in storage ? storage.storageHash : undefined;
+  return typeof hash === 'string' ? hash : undefined;
+}
