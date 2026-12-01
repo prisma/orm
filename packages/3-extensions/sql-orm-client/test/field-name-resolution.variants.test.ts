@@ -6,8 +6,8 @@ import { describe, expect, it } from 'vitest';
 import { Collection } from '../src/collection';
 import { mapSelectedFieldsToColumns } from '../src/collection-column-mapping';
 import { createCollectionTables } from '../src/collection-tables';
+import { fragmentMember } from '../src/fragments';
 import { createModelAccessor } from '../src/model-accessor';
-import { orm } from '../src/orm';
 import { compileSelect } from '../src/query-plan-select';
 import type { Contract as PolyContract } from './fixtures/polymorphism/generated/contract';
 import polyContractJson from './fixtures/polymorphism/generated/contract.json' with {
@@ -64,12 +64,9 @@ describe('a relation shorthand filter', () => {
 
 describe('a fragment', () => {
   it('applies to a collection of a variant through a field the variant inherits', () => {
-    const client = orm({
-      runtime: createMockRuntime(),
-      context: buildTestContextFromContract(poly),
-    });
-    const titled = client.fragment({ title: field.column(textColumn) }, (rows) =>
-      rows.where((r) => r.title.eq('x')),
+    const titled = fragmentMember<PolyContract>().fragment(
+      { title: field.column(textColumn) },
+      (rows) => rows.where((r) => r.title.eq('x')),
     );
     const bugs = new Collection(
       { runtime: createMockRuntime(), context: buildTestContextFromContract(poly) } as never,

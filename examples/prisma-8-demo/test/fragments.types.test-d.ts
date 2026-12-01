@@ -67,7 +67,7 @@ describe('CodecField', () => {
   });
 });
 
-describe('db.orm.fragment', () => {
+describe('db.fragment', () => {
   test('fits every model with the field, keeps its class and records the filter', () => {
     expectTypeOf(db.User.with(createdSince(since))).toEqualTypeOf<Filtered<typeof db.User>>();
     expectTypeOf(db.Post.with(createdSince(since))).toEqualTypeOf<Filtered<typeof db.Post>>();
@@ -86,11 +86,11 @@ describe('db.orm.fragment', () => {
     db.Task.with(ownedBy('u'));
     // @ts-expect-error User has no userId
     db.User.with(ownedBy('u'));
-    const titled = dbFacade.orm.fragment({ title: field.column(type.String()) }, (rows) =>
+    const titled = dbFacade.fragment({ title: field.column(type.String()) }, (rows) =>
       rows.where((r) => r.title.eq('x')),
     );
     db.Post.with(titled);
-    const nullableTitle = dbFacade.orm.fragment(
+    const nullableTitle = dbFacade.fragment(
       { title: field.column(type.String()).optional() },
       (rows) => rows.limit(1),
     );
