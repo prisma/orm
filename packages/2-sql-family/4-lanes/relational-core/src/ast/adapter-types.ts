@@ -21,7 +21,8 @@ export type ContractSignatureReadResult =
 export interface AdapterProfile<TTarget extends AdapterTarget = AdapterTarget> {
   readonly id: string;
   readonly target: TTarget;
-  readonly capabilities: Record<string, unknown>;
+  /** The keys of the capabilities the adapter provides, such as `conn.interactiveTransactions`. */
+  readonly capabilities: readonly string[];
   /**
    * Reads the contract signature via the supplied queryable. The adapter owns the full flow — probing for the signature storage, issuing the read, and decoding the row — so callers receive a tagged result rather than a raw driver error when the signature storage is absent.
    */

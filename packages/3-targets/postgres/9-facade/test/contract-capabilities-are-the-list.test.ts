@@ -49,9 +49,9 @@ const capabilityMissing = expect.objectContaining({ code: 'ORM.CAPABILITY_MISSIN
 
 describe("a client goes by the contract's capabilities, not its stack's", () => {
   it('keeps the contract’s list as it is', () => {
-    expect(
-      clientFor(withoutLocking).context.contract.requiredCapabilities['db'],
-    ).not.toHaveProperty('forUpdate');
+    expect(clientFor(withoutLocking).context.contract.requiredCapabilities).not.toContain(
+      'db.forUpdate',
+    );
   });
 
   it('offers locking to a contract that lists it', () => {

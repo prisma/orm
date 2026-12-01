@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "targetFamily": "sql",
   "target": "mysql",
-  "profileHash": "ac878e7102bc582331223f66ff3bee03656c0df5bcc413513682b60aa6121d04",
+  "profileHash": "3a8231013646194c3910ee1157d6e6926718ba174954abea45b57a333c236279",
   "roots": {
     "Post": {
       "model": "Post",
@@ -273,18 +273,16 @@
     },
     "storageHash": "ea6044a890bc269bc48128d193095a1e52303c067584cf75752c12aeacf07415"
   },
-  "requiredCapabilities": {
-    "db": {
-      "defaultInInsert": true,
-      "enums": true,
-      "foreignKeys": true,
-      "jsonAgg": true,
-      "jsonAggWithoutTruncation": true,
-      "limit": true,
-      "orderBy": true,
-      "outerReferencesInDerivedTables": true
-    }
-  },
+  "requiredCapabilities": [
+    "db.defaultInInsert",
+    "db.enums",
+    "db.foreignKeys",
+    "db.jsonAgg",
+    "db.jsonAggWithoutTruncation",
+    "db.limit",
+    "db.orderBy",
+    "db.outerReferencesInDerivedTables"
+  ],
   "extensions": {},
   "meta": {},
   "_generated": {

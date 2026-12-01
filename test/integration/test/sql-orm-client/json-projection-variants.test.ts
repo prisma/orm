@@ -29,7 +29,7 @@ const sqliteContract = new TestSqlContractSerializer().deserializeContract({
   targetFamily: 'sql',
   profileHash: 'test-profile',
   roots: {},
-  requiredCapabilities: {},
+  requiredCapabilities: [],
   extensions: {},
   meta: {},
   storage: {

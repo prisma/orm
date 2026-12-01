@@ -61,7 +61,7 @@ function usersContract(): MongoContract {
     target: 'mongo',
     targetFamily: 'mongo',
     profileHash: 'p1',
-    requiredCapabilities: {},
+    requiredCapabilities: [],
     extensions: {},
     meta: {},
     roots: {},

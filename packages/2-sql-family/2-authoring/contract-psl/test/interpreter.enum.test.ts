@@ -113,7 +113,7 @@ function interpret(schema: string, overrides?: Partial<InterpretPslDocumentToSql
     codecLookup: testCodecLookup,
     createNamespace: createTestSqlNamespace,
     enumInferenceCodecs: postgresEnumInferenceCodecs,
-    requiredCapabilities: { db: { scalarList: true } },
+    requiredCapabilities: ['db.scalarList'],
     ...overrides,
   });
 }

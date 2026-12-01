@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "targetFamily": "sql",
   "target": "postgres",
-  "profileHash": "41c00c32433e4c4eb4e57ed1b4414346a730d61687747fb8ec792f4a77b87b52",
+  "profileHash": "9e1fe9908700f7b1d5db6392e0e42a993cfd54ad34843fb7b30a3a5b069d0204",
   "roots": {
     "config": {
       "model": "Config",
@@ -481,12 +481,10 @@
     },
     "storageHash": "a09d73074364119375be59dce815cc2d47ce9c1789ea2fd977d20c6f51735307"
   },
-  "requiredCapabilities": {
-    "db": {
-      "checkConstraint": true,
-      "scalarList": true
-    }
-  },
+  "requiredCapabilities": [
+    "db.checkConstraint",
+    "db.scalarList"
+  ],
   "extensions": {},
   "meta": {},
   "_generated": {

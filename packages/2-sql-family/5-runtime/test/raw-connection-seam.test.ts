@@ -46,7 +46,7 @@ const testContract: Contract<SqlStorage> = {
     },
   }),
   extensions: {},
-  requiredCapabilities: {},
+  requiredCapabilities: [],
   meta: {},
 };
 
@@ -64,7 +64,7 @@ function createStubAdapter() {
     profile: {
       id: 'test-profile',
       target: 'postgres',
-      capabilities: {},
+      capabilities: [],
       readSignature: async (_queryable: SqlQueryable): Promise<ContractSignatureReadResult> => ({
         kind: 'absent',
       }),

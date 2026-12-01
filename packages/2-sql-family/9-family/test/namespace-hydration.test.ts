@@ -100,7 +100,7 @@ describe('SqlContractSerializer — fail-closed at hydration boundary', () => {
         namespaces: {},
         models: {},
         valueObjects: {},
-        capabilities: {},
+        capabilities: [],
       },
     };
     const serializer = new TestSqlContractSerializer();

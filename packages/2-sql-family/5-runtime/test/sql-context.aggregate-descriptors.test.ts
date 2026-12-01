@@ -32,7 +32,7 @@ const testContract: Contract<SqlStorage> = {
     },
   }),
   extensions: {},
-  requiredCapabilities: {},
+  requiredCapabilities: [],
   meta: {},
 };
 

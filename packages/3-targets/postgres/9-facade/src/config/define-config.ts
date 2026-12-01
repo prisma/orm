@@ -4,6 +4,7 @@ import {
   defaultContractOutputPath,
 } from '@internal/config/config-types';
 import type { ControlExtensionDescriptor } from '@internal/framework-components/control';
+import type { RequiredCapabilities } from '@internal/sql-contract/capability-providers';
 import { isSourceGivenNoCapabilities, prismaContract } from '@internal/sql-contract-psl/provider';
 import {
   refuseOtherTargetOnLoad,
@@ -17,7 +18,6 @@ import { extname, join } from 'pathe';
 import {
   defaultRequiredCapabilities,
   hasDefaultRequiredCapabilities,
-  type RequiredCapabilities,
   requiredCapabilitiesFor,
 } from '../contract/contract-capabilities';
 import { postgresError } from '../errors';

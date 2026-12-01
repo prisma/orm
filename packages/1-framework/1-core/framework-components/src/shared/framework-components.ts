@@ -14,11 +14,11 @@ export interface ComponentMetadata {
   readonly version: string;
 
   /**
-   * Capabilities this component provides.
+   * The keys of the capabilities this component provides, such as `db.returning`.
    *
    * For adapters, capabilities must be declared on the adapter descriptor (so they are emitted into the contract) and also exposed in runtime adapter code (e.g. `adapter.profile.capabilities`); keep these declarations in sync. Targets are identifiers/descriptors and typically do not declare capabilities. Extensions declare none: a contract's required capabilities are what its author writes and its target and adapter provide.
    */
-  readonly capabilities?: Record<string, unknown>;
+  readonly capabilities?: readonly string[];
 
   /** Type imports for contract.d.ts generation */
   readonly types?: {

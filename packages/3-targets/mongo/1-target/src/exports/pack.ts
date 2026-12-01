@@ -11,7 +11,7 @@ export interface MongoTargetPack {
   readonly targetId: 'mongo';
   readonly id: 'mongo';
   readonly version: '0.0.1';
-  readonly capabilities: Record<string, never>;
+  readonly capabilities: readonly [];
   readonly defaultNamespaceId: '__unbound__';
   readonly types: {
     readonly codecTypes: { readonly codecDescriptors: ReadonlyArray<AnyCodecDescriptor> };

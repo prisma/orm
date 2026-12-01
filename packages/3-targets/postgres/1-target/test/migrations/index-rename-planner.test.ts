@@ -82,7 +82,7 @@ function buildContract(looseIndexes: readonly LooseIndexInput[]): Contract<SqlSt
     }),
     roots: {},
     domain: applicationDomainOf({ models: {} }),
-    requiredCapabilities: {},
+    requiredCapabilities: [],
     extensions: {},
     meta: {},
   };

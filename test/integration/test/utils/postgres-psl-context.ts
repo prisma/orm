@@ -1,10 +1,6 @@
 import type { ContractSourceContext } from '@internal/config/config-types';
 import type { ControlStack } from '@internal/framework-components/control';
-import {
-  postgres18,
-  postgresDriver,
-  postgresRequiredCapabilities,
-} from '@internal/postgres/config';
+import { postgres18, postgresDriver } from '@internal/postgres/config';
 import { contractSourceContextFromControlStack } from '@internal/psl-parser/test';
 
 /**
@@ -12,6 +8,6 @@ import { contractSourceContextFromControlStack } from '@internal/psl-parser/test
  */
 export function postgresPslContext(stack: ControlStack): ContractSourceContext {
   return contractSourceContextFromControlStack(stack, {
-    capabilities: postgresRequiredCapabilities([...postgres18, ...postgresDriver]),
+    capabilities: [...postgres18, ...postgresDriver],
   });
 }

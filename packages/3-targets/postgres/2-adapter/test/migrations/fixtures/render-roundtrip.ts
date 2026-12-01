@@ -92,7 +92,7 @@ function snapshotContractJson(
     storage: new SqlStorage({ storageHash: coreHash(storageHash), namespaces }),
     roots: {},
     domain: applicationDomainOf({ models: {} }),
-    requiredCapabilities: {},
+    requiredCapabilities: [],
     extensions: {},
     meta: {},
   });

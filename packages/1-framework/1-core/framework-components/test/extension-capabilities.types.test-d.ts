@@ -13,7 +13,7 @@ const extension = {
   version: '0.0.1',
 } as const;
 
-const declaredCapabilities = { capabilities: { db: { 'pgvector.cosine': true } } } as const;
+const declaredCapabilities = { capabilities: ['db.pgvector.cosine'] } as const;
 
 test('an extension descriptor declares no capabilities', () => {
   expectTypeOf(extension).toExtend<ExtensionDescriptor<'sql', 'postgres'>>();
@@ -29,8 +29,13 @@ test('an extension pack ref declares no capabilities', () => {
   >();
 });
 
-test('an adapter descriptor still declares capabilities', () => {
+test('an adapter descriptor still declares capabilities, as a list of keys', () => {
   expectTypeOf({ ...extension, kind: 'adapter', ...declaredCapabilities } as const).toExtend<
     AdapterDescriptor<'sql', 'postgres'>
   >();
+  expectTypeOf({
+    ...extension,
+    kind: 'adapter',
+    capabilities: { db: { returning: true } },
+  } as const).not.toExtend<AdapterDescriptor<'sql', 'postgres'>>();
 });

@@ -53,21 +53,17 @@ function catalogDriver(tables: readonly string[], rows: readonly Record<string, 
 
 describe('MysqlControlAdapter', () => {
   it('reports the capabilities of MySQL 8.4', () => {
-    expect(mysqlAdapterCapabilities).toEqual({
-      db: {
-        orderBy: true,
-        limit: true,
-        foreignKeys: true,
-        enums: true,
-        defaultInInsert: true,
-        jsonAgg: true,
-        outerReferencesInDerivedTables: true,
-        jsonAggWithoutTruncation: true,
-      },
-      conn: {
-        interactiveTransactions: true,
-      },
-    });
+    expect(mysqlAdapterCapabilities).toEqual([
+      'conn.interactiveTransactions',
+      'db.defaultInInsert',
+      'db.enums',
+      'db.foreignKeys',
+      'db.jsonAgg',
+      'db.jsonAggWithoutTruncation',
+      'db.limit',
+      'db.orderBy',
+      'db.outerReferencesInDerivedTables',
+    ]);
   });
 
   it('names its signature table', () => {

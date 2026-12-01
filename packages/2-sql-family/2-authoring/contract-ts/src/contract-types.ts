@@ -29,7 +29,6 @@ import type {
   ReferentialAction,
 } from '@internal/sql-contract/types';
 import type { UnionToIntersection } from './authoring-type-utils';
-import type { EnabledCapabilities, OverrideCapabilities } from './capabilities';
 import type {
   AttributeStageIdFieldNames,
   FieldStateOf,
@@ -98,33 +97,27 @@ type DefinitionExtensions<Definition> = Definition extends {
   : Record<never, never>;
 
 type ExtractPackCapabilities<P> = P extends {
-  readonly capabilities?: infer Caps extends Record<string, Record<string, boolean>>;
+  readonly capabilities?: infer Caps extends readonly string[];
 }
-  ? Caps
+  ? Caps[number]
   : never;
-
-type Defaulted<T, Fallback> = [T] extends [never] ? Fallback : T;
 
 type DefinitionAdapter<Definition> = Definition extends { readonly adapter?: infer Adapter }
   ? Present<Adapter>
   : never;
 
 type DefinitionRequiredCapabilities<Definition> = Definition extends {
-  readonly requiredCapabilities?: infer Caps extends Record<string, Record<string, boolean>>;
+  readonly requiredCapabilities?: infer Caps extends readonly string[];
 }
-  ? Caps
+  ? Caps[number]
   : never;
 
-// The enabled capabilities of the target, then its adapter, then the definition's required capabilities, each replacing the flags it sets, as `prisma contract emit` and the build merge them. Extensions declare none. A disabled capability is left out, as in an emitted contract.
-type DerivedCapabilities<Definition> = EnabledCapabilities<
-  OverrideCapabilities<
-    OverrideCapabilities<
-      Defaulted<ExtractPackCapabilities<DefinitionTarget<Definition>>, Record<never, never>>,
-      Defaulted<ExtractPackCapabilities<DefinitionAdapter<Definition>>, Record<never, never>>
-    >,
-    Defaulted<DefinitionRequiredCapabilities<Definition>, Record<never, never>>
-  >
->;
+// The keys of the target's capabilities, its adapter's and the definition's required capabilities, joined as `prisma contract emit` and the build join them. Extensions declare none.
+type DerivedCapabilities<Definition> = readonly (
+  | ExtractPackCapabilities<DefinitionTarget<Definition>>
+  | ExtractPackCapabilities<DefinitionAdapter<Definition>>
+  | DefinitionRequiredCapabilities<Definition>
+)[];
 
 type ExtractQueryOperationTypesFromPack<
   P,

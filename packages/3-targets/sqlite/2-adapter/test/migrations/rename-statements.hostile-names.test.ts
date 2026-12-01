@@ -85,7 +85,7 @@ function contractOf(seed: string, names: Names): Contract<SqlStorage> {
         },
       },
     }),
-    requiredCapabilities: {},
+    requiredCapabilities: [],
     extensions: {},
     meta: {},
   };

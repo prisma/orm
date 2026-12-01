@@ -59,12 +59,7 @@ const contextWithoutReturning = {
   ...context,
   contract: {
     ...polyContract,
-    requiredCapabilities: Object.fromEntries(
-      Object.entries(polyContract.requiredCapabilities).map(([target, flags]) => [
-        target,
-        Object.fromEntries(Object.entries(flags).filter(([flag]) => flag !== 'returning')),
-      ]),
-    ),
+    requiredCapabilities: polyContract.requiredCapabilities.filter((key) => key !== 'db.returning'),
   },
 };
 

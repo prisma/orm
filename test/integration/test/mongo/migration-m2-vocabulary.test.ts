@@ -64,7 +64,7 @@ function makeContract(
       },
       storageHash: coreHash(`${hashSeed}`),
     },
-    requiredCapabilities: {},
+    requiredCapabilities: [],
     extensions: {},
     profileHash: profileHash('test'),
     meta: {},

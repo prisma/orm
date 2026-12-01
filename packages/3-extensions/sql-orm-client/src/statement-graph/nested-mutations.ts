@@ -1150,7 +1150,7 @@ function conflictOf(
   if (resolved.onConflict === 'skip') {
     return { conflict: { columns: resolved.columns }, relation: name };
   }
-  const targeted = hasContractCapability(contract, 'insertOnConflictTarget');
+  const targeted = hasContractCapability(contract, 'db.insertOnConflictTarget');
   if (!targeted) {
     for (const value of values) {
       requireOnlyCollidingKey(context, model, value, connectColumns, call.action);

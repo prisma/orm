@@ -50,7 +50,7 @@ function contractWith(defaults: Readonly<Record<string, string>>): Contract<SqlS
     }),
     roots: {},
     domain: applicationDomainOf({ models: {} }),
-    requiredCapabilities: {},
+    requiredCapabilities: [],
     extensions: {},
     meta: {},
   };

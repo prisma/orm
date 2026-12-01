@@ -27,7 +27,7 @@ describe('emitter + postgres target descriptor', () => {
           }),
         },
       },
-      requiredCapabilities: {},
+      requiredCapabilities: [],
       extensions: {},
       profileHash: 'profile:test' as never,
       meta: {},

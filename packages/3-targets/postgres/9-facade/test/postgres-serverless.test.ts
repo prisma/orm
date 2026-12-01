@@ -537,7 +537,7 @@ describe('postgresServerless checks its stack against the contract', () => {
   it('warns of a connection capability its driver lacks once for each connection, and not when the client is created', async () => {
     const log = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
     const requiringPipelining = createContract<SqlStorage>({
-      requiredCapabilities: { conn: { interactiveTransactions: true, pipelining: true } },
+      requiredCapabilities: ['conn.interactiveTransactions', 'conn.pipelining'],
     });
     const capabilityWarnings = () =>
       log.warn.mock.calls.filter(([entry]) => entry?.code === 'CONTRACT.CAPABILITIES_NOT_PROVIDED');

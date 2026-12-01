@@ -239,7 +239,7 @@ function createTestContract(tables: Record<string, StorageTableInput> = {}): Con
     }),
     roots: {},
     domain: applicationDomainOf({ models: {} }),
-    requiredCapabilities: {},
+    requiredCapabilities: [],
     extensions: {},
     meta: {},
   };

@@ -14,7 +14,7 @@ import { createMockRuntime, getTestContext, withCapabilities } from './helpers';
 // unused, the cast is accepted and the type gate is castable; kept here so a
 // future TypeScript upgrade can't silently flip the answer unnoticed.
 test('distinctOn capability gates unsupported contracts', () => {
-  const contract = withCapabilities(baseContract, { db: { defaultInInsert: true } });
+  const contract = withCapabilities(baseContract, ['db.defaultInInsert']);
   const context = { ...getTestContext(), contract };
   const runtime = createMockRuntime();
   const collection = new Collection({ runtime, context }, 'Post', {

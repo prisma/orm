@@ -22,7 +22,7 @@ function pslConfig(): string {
   return `import postgresAdapter from '@prisma/orm-target-postgres/adapter/control';
 import { definePrismaConfig } from '@prisma/cli-engine';
 import sql from '@prisma/orm-postgres/family/control';
-import { postgresRequiredCapabilities, postgres18, postgresDriver } from '@prisma/orm-postgres/config';
+import { postgres18, postgresDriver } from '@prisma/orm-postgres/config';
 import { prismaContract } from '@prisma/orm-family-sql/contract-psl/provider';
 import postgres from '@prisma/orm-target-postgres/target/control';
 import { postgresCreateNamespace } from '@prisma/orm-target-postgres/target/types';
@@ -35,7 +35,7 @@ export default definePrismaConfig({
   extensions: [],
   formatter: { newline: 'LF' },
   contract: prismaContract('./contract.prisma', {
-    requiredCapabilities: postgresRequiredCapabilities([...postgres18, ...postgresDriver]),
+    requiredCapabilities: [...postgres18, ...postgresDriver],
     output: 'output/contract.json',
     target: postgres,
     createNamespace: postgresCreateNamespace,

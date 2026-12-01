@@ -18,7 +18,6 @@ import {
 } from '@internal/framework-components/authoring';
 import type { CodecLookupWithDescriptors } from '@internal/framework-components/codec';
 import {
-  type CapabilityMatrix,
   EMPTY_GENERATOR_FUNCTIONS,
   type GeneratorFunctionRegistry,
 } from '@internal/framework-components/components';
@@ -157,7 +156,7 @@ export interface InterpretPrisma7DocumentsInput {
   readonly composedExtensionContracts: ReadonlyMap<string, Contract>;
   readonly defaultNamespaceId: string;
   /** The capabilities the contract requires, as one list. */
-  readonly requiredCapabilities: CapabilityMatrix;
+  readonly requiredCapabilities: readonly string[];
 }
 
 const SUMMARY = 'Prisma 7 schema interpretation failed';
