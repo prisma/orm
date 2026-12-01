@@ -480,7 +480,7 @@ function temporaryNamesRoute(
   return twoPlansText(
     `give ${give(({ through }) => through)}, ${noun}s nothing uses`,
     `give ${give(({ to }) => to)}`,
-    { statements: withStatements ? 'statements' : undefined },
+    withStatements,
   );
 }
 

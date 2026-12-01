@@ -355,7 +355,7 @@ function cycleTwoPlans(
   return twoPlansText(
     `give ${member} a stored value no member stores, such as ${enums.text(swap)}, and give ${others}`,
     `give ${member} the stored value ${enums.text(first.to)}`,
-    { statements: withStatements ? 'statements' : undefined },
+    withStatements,
   );
 }
 
