@@ -52,8 +52,11 @@ describe('updateAll with a callback', () => {
     ).toEqualTypeOf(objectForm);
   });
 
-  test('takes an empty object and a block body', () => {
+  test('takes an empty object', () => {
     expectTypeOf(matching.updateAll(() => ({}))).toEqualTypeOf(objectForm);
+  });
+
+  test('takes a block body', () => {
     expectTypeOf(
       matching.updateAll((p) => {
         return { title: p.title };
@@ -106,9 +109,12 @@ describe('updateAll with a callback', () => {
     matching.updateAll((p, { fns }) => ({ views: fns.raw`${p.title}`.returns('pg/text@1') }));
   });
 
-  test('refuses a wrong plain value and null for a non-null field', () => {
+  test('refuses a wrong plain value', () => {
     // @ts-expect-error views takes a number
     matching.updateAll(() => ({ views: 'many' }));
+  });
+
+  test('refuses null for a non-null field', () => {
     // @ts-expect-error title is not nullable
     matching.updateAll(() => ({ title: null }));
   });
@@ -132,9 +138,14 @@ describe('updateAll with a callback', () => {
 });
 
 describe('updateAll with a callback, edge cases', () => {
-  test('takes raw SQL for a list column and refuses a copy between a list and a scalar column', () => {
+  test('takes raw SQL for a list column', () => {
+    lists
+      .where({ id: 1 })
+      .updateAll((u, { fns }) => ({ name: fns.raw`ARRAY[${u.email}]`.returns('pg/text@1') }));
+  });
+
+  test('refuses a copy between a list and a scalar column', () => {
     const listed = lists.where({ id: 1 });
-    listed.updateAll((u, { fns }) => ({ name: fns.raw`ARRAY[${u.email}]`.returns('pg/text@1') }));
     // @ts-expect-error name is a list column, email is not
     listed.updateAll((u) => ({ name: u.email }));
     // @ts-expect-error email is not a list column, name is

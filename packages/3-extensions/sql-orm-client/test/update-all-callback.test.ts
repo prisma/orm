@@ -131,7 +131,7 @@ describe('updateAll and updateAndCount with a callback', () => {
     ).rejects.toMatchObject({ code: 'ORM.CAPABILITY_MISSING' });
   });
 
-  it('refuses the discriminator and an unknown field as the object form does', () => {
+  it('refuses the discriminator as the object form does', () => {
     const poly = new PostgresContractSerializer().deserializeContract<PolyContract>(
       polyContractJson,
     );
@@ -139,11 +139,15 @@ describe('updateAll and updateAndCount with a callback', () => {
       runtime: createMockRuntime(),
       context: buildTestContextFromContract(poly),
     }).public.Task.where({ id: 1 });
-    const { collection: users } = createReturningCollectionFor('User');
 
     expect(() =>
       tasks.updateAll((t) => ({ type: t.type }) as unknown as Record<string, never>),
     ).toThrow(expect.objectContaining({ code: 'ORM.FIELD_IMMUTABLE' }));
+  });
+
+  it('refuses an unknown field as the object form does', () => {
+    const { collection: users } = createReturningCollectionFor('User');
+
     expect(() =>
       users
         .where({ id: 1 })
