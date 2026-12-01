@@ -150,8 +150,31 @@ describe('the advice for rows a required field has no value for', () => {
         FROM_PROJECT,
       ).fix,
     ).toBe(
-      `Set a value in those 3 rows and re-run \`{bin} db migrate\`. Or: Delete \`migrations/app/20261012T1200_note\` (copy any code you wrote in its migration.ts first), plan it again with \`{bin} migration plan --from ${FROM} --name note --backfill Item.note\`, adding any other statements you planned it with, fill in the migration.ts it writes, run that migration.ts with the \`node\` command \`migration plan\` prints, and run \`{bin} db migrate\`. Or: Keep the field optional: make it optional in the contract source again, run \`{bin} contract emit\`, delete \`migrations/app/20261012T1200_note\` (copy any code you wrote in its migration.ts first), and plan it again with \`{bin} migration plan --from ${FROM} --name note\`, adding any other statements you planned it with. If it prints \`No changes detected\`, the failed migration made no other change, so there is nothing to apply. Otherwise put back any code you copied, run that migration.ts with the \`node\` command \`migration plan\` prints, and apply it with \`{bin} db migrate\`.`,
+      `Set a value in those 3 rows and re-run \`{bin} db migrate\`. Or: Delete \`migrations/app/20261012T1200_note\` (copy any code you wrote in its migration.ts first), plan it again with \`{bin} migration plan --from ${FROM} --name note --backfill Item.note\`, adding any other statements you planned it with, fill in the migration.ts it writes, run that migration.ts with the \`node\` command \`migration plan\` prints, and run \`{bin} db migrate\`. Or: Keep the field optional: make it optional in the contract source again, run \`{bin} contract emit\`, delete \`migrations/app/20261012T1200_note\` (copy any code you wrote in its migration.ts first), and plan it again with \`{bin} migration plan --from ${FROM} --name note\`, adding any other statements you planned it with. If it prints \`No changes detected\`, the failed migration made no other change, so no new migration is needed: run \`{bin} db migrate\`, which applies the migrations the database still lacks. Otherwise put back any code you copied, run that migration.ts with the \`node\` command \`migration plan\` prints, and apply it with \`{bin} db migrate\`.`,
     );
+  });
+
+  it('on db migrate --to a ref, keeping the field optional applies to the emitted contract and says what becomes of the ref', () => {
+    const keep = (refToAdvance: string | undefined) =>
+      migrateError(
+        {
+          ...runnerFailed,
+          rowsWithoutValue: [
+            { field: 'Item.note', reason: 'nullValues', rows: 3, discriminator: false },
+          ],
+          failedMigration,
+        },
+        {
+          ...FROM_PROJECT,
+          rerunArgs: ['--to', 'production'],
+          targetRef: 'production',
+          ...(refToAdvance === undefined ? {} : { refToAdvance }),
+        },
+      ).nextActions?.at(-1)?.label;
+    expect([keep(undefined), keep('production')]).toEqual([
+      `Keep the field optional: make it optional in the contract source again, run \`{bin} contract emit\`, delete \`migrations/app/20261012T1200_note\` (copy any code you wrote in its migration.ts first), and plan it again with \`{bin} migration plan --from ${FROM} --name note\`, adding any other statements you planned it with. If it prints \`No changes detected\`, the failed migration made no other change, so no new migration is needed: run \`{bin} db migrate\`, which applies the migrations the database still lacks. It goes to the emitted contract and not to the one \`production\` names; \`production\` keeps naming the contract the run was going to, so if it should name the emitted contract, run \`{bin} migration ref set production <contract>\` with the emitted contract's hash. Otherwise put back any code you copied, run that migration.ts with the \`node\` command \`migration plan\` prints, and apply it with \`{bin} db migrate\`, which goes to the new migration's contract and not to the one \`production\` names; \`production\` keeps naming the contract the run was going to, so if it should name the new one, run \`{bin} migration ref set production <contract>\` with the contract the new migration ends at`,
+      `Keep the field optional: make it optional in the contract source again, run \`{bin} contract emit\`, delete \`migrations/app/20261012T1200_note\` (copy any code you wrote in its migration.ts first), and plan it again with \`{bin} migration plan --from ${FROM} --name note\`, adding any other statements you planned it with. If it prints \`No changes detected\`, the failed migration made no other change, so no new migration is needed: run \`{bin} db migrate\`, which applies the migrations the database still lacks. It goes to the emitted contract and not to the one \`production\` names, and then moves \`production\` to the emitted contract. Otherwise put back any code you copied, run that migration.ts with the \`node\` command \`migration plan\` prints, and apply it with \`{bin} db migrate\`, which goes to the new migration's contract and not to the one \`production\` names, and then moves \`production\` to the new migration's contract`,
+    ]);
   });
 
   it('on db migrate, gives each way out its own next action', () => {
@@ -205,7 +228,7 @@ describe('the advice for rows a required field has no value for', () => {
         { cwd: '/work', configPath: 'app/prisma.config.ts', dbGiven: false },
       ).fix,
     ).toBe(
-      `Set a value in those 3 rows and re-run \`{bin} db migrate --config app/prisma.config.ts\`. Or: Delete \`app/migrations/app/20261012T1200_note\` (copy any code you wrote in its migration.ts first), plan it again with \`{bin} migration plan --from ${FROM} --name note --backfill Item.note --config app/prisma.config.ts\`, adding any other statements you planned it with, fill in the migration.ts it writes, run that migration.ts with the \`node\` command \`migration plan\` prints, and run \`{bin} db migrate --config app/prisma.config.ts\`. Or: Keep the field optional: make it optional in the contract source again, run \`{bin} contract emit --config app/prisma.config.ts\`, delete \`app/migrations/app/20261012T1200_note\` (copy any code you wrote in its migration.ts first), and plan it again with \`{bin} migration plan --from ${FROM} --name note --config app/prisma.config.ts\`, adding any other statements you planned it with. If it prints \`No changes detected\`, the failed migration made no other change, so there is nothing to apply. Otherwise put back any code you copied, run that migration.ts with the \`node\` command \`migration plan\` prints, and apply it with \`{bin} db migrate --config app/prisma.config.ts\`.`,
+      `Set a value in those 3 rows and re-run \`{bin} db migrate --config app/prisma.config.ts\`. Or: Delete \`app/migrations/app/20261012T1200_note\` (copy any code you wrote in its migration.ts first), plan it again with \`{bin} migration plan --from ${FROM} --name note --backfill Item.note --config app/prisma.config.ts\`, adding any other statements you planned it with, fill in the migration.ts it writes, run that migration.ts with the \`node\` command \`migration plan\` prints, and run \`{bin} db migrate --config app/prisma.config.ts\`. Or: Keep the field optional: make it optional in the contract source again, run \`{bin} contract emit --config app/prisma.config.ts\`, delete \`app/migrations/app/20261012T1200_note\` (copy any code you wrote in its migration.ts first), and plan it again with \`{bin} migration plan --from ${FROM} --name note --config app/prisma.config.ts\`, adding any other statements you planned it with. If it prints \`No changes detected\`, the failed migration made no other change, so no new migration is needed: run \`{bin} db migrate --config app/prisma.config.ts\`, which applies the migrations the database still lacks. Otherwise put back any code you copied, run that migration.ts with the \`node\` command \`migration plan\` prints, and apply it with \`{bin} db migrate --config app/prisma.config.ts\`.`,
     );
   });
 

@@ -92,16 +92,47 @@ function dbMigrateAgain(invocation: CliInvocation): string {
  */
 function applyToEmitted(invocation: CliInvocation): string {
   const apply = quoted(dbMigrateToEmitted(invocation));
+  const ref = refAfterApply(invocation, {
+    contract: "the new migration's contract",
+    named: 'the new one',
+    hash: 'the contract the new migration ends at',
+  });
+  return ref === undefined ? apply : `${apply}, which ${ref}`;
+}
+
+/**
+ * What the `db migrate` that goes to the emitted contract does to the ref the run's `--to` named,
+ * after it says where it goes; undefined when the run named no ref.
+ */
+function refAfterApply(
+  invocation: CliInvocation,
+  destination: { readonly contract: string; readonly named: string; readonly hash: string },
+): string | undefined {
   const ref = invocation.targetRef;
-  if (ref === undefined) return apply;
-  const goes = `${apply}, which goes to the new migration's contract and not to the one \`${ref}\` names`;
+  if (ref === undefined) return undefined;
+  const goes = `goes to ${destination.contract} and not to the one \`${ref}\` names`;
   if (invocation.refToAdvance === ref) {
-    return `${goes}, and then moves \`${ref}\` to the new migration's contract`;
+    return `${goes}, and then moves \`${ref}\` to ${destination.contract}`;
   }
   const refSet = quoted(
     cliCommand(invocation, 'migration ref set', [shellQuoted(ref), CONTRACT_PLACEHOLDER]),
   );
-  return `${goes}; \`${ref}\` keeps naming the contract the run was going to, so if it should name the new one, run ${refSet} with the contract the new migration ends at`;
+  return `${goes}; \`${ref}\` keeps naming the contract the run was going to, so if it should name ${destination.named}, run ${refSet} with ${destination.hash}`;
+}
+
+/**
+ * After a plan that replaces the failed migration prints `No changes detected`: no new migration is
+ * needed, but the failed run may have undone migrations before the failed one, so the database
+ * still applies to the emitted contract.
+ */
+function applyWithoutNewMigration(invocation: CliInvocation): string {
+  const ref = refAfterApply(invocation, {
+    contract: 'the emitted contract',
+    named: 'the emitted contract',
+    hash: "the emitted contract's hash",
+  });
+  const apply = `run ${quoted(dbMigrateToEmitted(invocation))}, which applies the migrations the database still lacks`;
+  return ref === undefined ? apply : `${apply}. It ${ref}`;
 }
 
 /**
@@ -731,7 +762,7 @@ function keepOptional(
   const plan = replacingPlan(failedMigration, []);
   if (plan.kind === 'none') return undefined;
   return editFileAction(
-    `Keep ${fields} optional: make ${pronoun} optional in the contract source again, ${emitStep(invocation)}, delete \`${failedMigration.directory}\` (copy any code you wrote in its migration.ts first), and plan it again with ${quotedPlan(plan)}, ${OTHER_STATEMENTS}. If it prints \`No changes detected\`, the failed migration made no other change, so there is nothing to apply. Otherwise put back any code you copied, ${RUN_PLANNED_FILE}, and apply it with ${applyToEmitted(invocation)}`,
+    `Keep ${fields} optional: make ${pronoun} optional in the contract source again, ${emitStep(invocation)}, delete \`${failedMigration.directory}\` (copy any code you wrote in its migration.ts first), and plan it again with ${quotedPlan(plan)}, ${OTHER_STATEMENTS}. If it prints \`No changes detected\`, the failed migration made no other change, so no new migration is needed: ${applyWithoutNewMigration(invocation)}. Otherwise put back any code you copied, ${RUN_PLANNED_FILE}, and apply it with ${applyToEmitted(invocation)}`,
   );
 }
 
