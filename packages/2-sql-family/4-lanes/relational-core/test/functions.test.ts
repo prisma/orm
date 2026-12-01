@@ -63,6 +63,14 @@ function makeSubquery(idNullable = false) {
 const stubInferer = { inferCodec: () => 'pg/text@1' };
 const booleanCodecId = 'test/boolean@1';
 
+type BooleanCodecQC = {
+  readonly codecTypes: {
+    readonly 'test/boolean@1': { input: boolean; output: boolean; traits: 'equality' | 'boolean' };
+  };
+  readonly queryOperationTypes: Record<string, never>;
+};
+const booleanFns = createFunctions<BooleanCodecQC>({}, stubInferer, booleanCodecId);
+
 describe('createFunctions', () => {
   let fns: ReturnType<typeof createFunctions>;
 
@@ -156,7 +164,7 @@ describe('createFunctions', () => {
 
   describe('logical operators', () => {
     it('and inlines a boolean value as a literal', () => {
-      const ast = fns.and(true, fns.eq(f().id, 1)).buildAst() as AndExpr;
+      const ast = booleanFns.and(true, fns.eq(f().id, 1)).buildAst() as AndExpr;
 
       expect(ast.exprs[0]).toEqual(new LiteralExpr(true));
     });
@@ -463,32 +471,11 @@ describe('the returnType of a condition', () => {
     ['notIn(id, maybeIds)', () => fns.notIn(id, maybeIds), true],
     ['exists(maybeIds)', () => fns.exists(maybeIds), false],
     ['notExists(maybeIds)', () => fns.notExists(maybeIds), false],
-    ['and(gt(id, 1), true)', () => fns.and(fns.gt(id, 1), true), false],
+    ['and(gt(id, 1), true)', () => booleanFns.and(fns.gt(id, 1), true), false],
     ['or(gt(id, 1), eq(maybeId, 1))', () => fns.or(fns.gt(id, 1), fns.eq(maybeId, 1)), true],
     ['and(gt(id, 1), null)', () => fns.and(fns.gt(id, 1), null), true],
     ['or()', () => fns.or(), false],
   ])('%s has the boolean codec and nullable %s', (_call, build, nullable) => {
     expect(build().returnType).toEqual({ codecId: booleanCodecId, nullable });
-  });
-});
-
-describe('a stack without a codec with the boolean trait', () => {
-  const operations = {
-    identity: { self: { codecId: 'pg/int4@1' } as const, impl: (a: ExpressionImpl) => a },
-  };
-  const fns = createFunctions(operations, stubInferer, undefined);
-
-  it('cannot build a condition', () => {
-    expect(() => fns.eq(f().id, 1)).toThrow(
-      expect.objectContaining({ code: 'RUNTIME.BOOLEAN_CODEC_MISSING' }),
-    );
-  });
-
-  it('still builds raw SQL and a registered operation', () => {
-    const id = f().id;
-    expect({
-      raw: fns.raw`1`.returns('pg/int4@1').returnType,
-      operation: (fns as unknown as { identity: typeof operations.identity.impl }).identity(id),
-    }).toEqual({ raw: { codecId: 'pg/int4@1', nullable: false }, operation: id });
   });
 });

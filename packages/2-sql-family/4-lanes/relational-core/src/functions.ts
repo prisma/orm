@@ -1,4 +1,3 @@
-import { runtimeError } from '@internal/framework-components/runtime';
 import type { QueryOperationTypesBase } from '@internal/sql-contract/types';
 import type { SqlOperationEntry } from '@internal/sql-operations';
 import { blindCast } from '@internal/utils/casts';
@@ -50,7 +49,9 @@ type OperandNullable<T> = T extends null
 
 type OperandsNullable<T> = AnyTrue<OperandNullable<T>>;
 
-type Condition<CT extends CodecTypes, N extends boolean> = Expression<BooleanCodecType<CT, N>>;
+export type FunctionCondition<CT extends CodecTypes, N extends boolean = boolean> = Expression<
+  BooleanCodecType<CT, N>
+>;
 
 export declare const SubqueryMarker: unique symbol;
 
@@ -78,33 +79,33 @@ type CodecInput<
 
 type Comparison<CT extends Record<string, { readonly input: unknown }>> = <
   CodecId extends string,
-  N extends boolean = false,
+  N extends boolean,
   Input = CodecInput<CodecId, CT>,
 >(
   a: ComparisonOperand<CodecId, N, Input>,
   b: ComparisonOperand<CodecId, N, Input>,
-) => Condition<CT, AnyTrue<N>>;
+) => FunctionCondition<CT, AnyTrue<N>>;
 
 type Equality<CT extends CodecTypes> = {
   <CodecId extends string, Input = CodecInput<CodecId, CT>>(
     a: ComparisonOperand<CodecId, boolean, Input>,
     b: null,
-  ): Condition<CT, false>;
+  ): FunctionCondition<CT, false>;
   <CodecId extends string, Input = CodecInput<CodecId, CT>>(
     a: null,
     b: ComparisonOperand<CodecId, boolean, Input>,
-  ): Condition<CT, false>;
-  <CodecId extends string, N extends boolean = false, Input = CodecInput<CodecId, CT>>(
+  ): FunctionCondition<CT, false>;
+  <CodecId extends string, N extends boolean, Input = CodecInput<CodecId, CT>>(
     a: ComparisonOperand<CodecId, N, Input> | null,
     b: ComparisonOperand<CodecId, N, Input> | null,
-  ): Condition<CT, AnyTrue<N>>;
+  ): FunctionCondition<CT, AnyTrue<N>>;
 };
 
 type MembershipTest<CT extends Record<string, { readonly input: unknown }>> = {
   <CodecId extends string, N extends boolean, M extends boolean>(
     expr: Expression<{ codecId: CodecId; nullable: N }>,
     subquery: Subquery<Record<string, { codecId: CodecId; nullable: M }>>,
-  ): Condition<CT, AnyTrue<N | M>>;
+  ): FunctionCondition<CT, AnyTrue<N | M>>;
   <
     CodecId extends string,
     N extends boolean,
@@ -113,14 +114,14 @@ type MembershipTest<CT extends Record<string, { readonly input: unknown }>> = {
   >(
     expr: Expression<{ codecId: CodecId; nullable: N; input?: Input }>,
     values: V[],
-  ): Condition<CT, AnyTrue<N | OperandsNullable<V>>>;
+  ): FunctionCondition<CT, AnyTrue<N | OperandsNullable<V>>>;
 };
 
 type Logical<CT extends CodecTypes> = <
   T extends CodecExpression<BooleanCodecId<CT>, boolean, CT>[],
 >(
   ...operands: T
-) => Condition<CT, OperandsNullable<T[number]>>;
+) => FunctionCondition<CT, OperandsNullable<T[number]>>;
 
 export type BuiltinFunctions<CT extends Record<string, { readonly input: unknown }>> = {
   eq: Equality<CT>;
@@ -132,8 +133,8 @@ export type BuiltinFunctions<CT extends Record<string, { readonly input: unknown
   and: Logical<CT>;
   or: Logical<CT>;
 
-  exists: (subquery: Subquery<Record<string, ScopeField>>) => Condition<CT, false>;
-  notExists: (subquery: Subquery<Record<string, ScopeField>>) => Condition<CT, false>;
+  exists: (subquery: Subquery<Record<string, ScopeField>>) => FunctionCondition<CT, false>;
+  notExists: (subquery: Subquery<Record<string, ScopeField>>) => FunctionCondition<CT, false>;
 
   in: MembershipTest<CT>;
   notIn: MembershipTest<CT>;
@@ -252,17 +253,8 @@ function inOrNotIn(
   return binaryFn(left, right);
 }
 
-function createBuiltinFunctions(
-  rawCodecInferer: RawCodecInferer,
-  booleanCodecId: string | undefined,
-) {
+function createBuiltinFunctions(rawCodecInferer: RawCodecInferer, booleanCodecId: string) {
   const condition = (nullable: boolean, build: () => AstExpression) => {
-    if (booleanCodecId === undefined) {
-      throw runtimeError(
-        'RUNTIME.BOOLEAN_CODEC_MISSING',
-        "A condition cannot be built: neither the target nor an extension of this stack registers a codec with the 'boolean' trait.",
-      );
-    }
     return new ExpressionImpl(build(), { codecId: booleanCodecId, nullable });
   };
   const equality = (a: ExprOrVal, b: ExprOrVal) => a !== null && b !== null && anyNullable([a, b]);
@@ -309,7 +301,7 @@ function createBuiltinFunctions(
 export function createFunctions<QC extends FunctionsContext>(
   operations: Readonly<Record<string, SqlOperationEntry>>,
   rawCodecInferer: RawCodecInferer,
-  booleanCodecId: string | undefined,
+  booleanCodecId: string,
 ): Functions<QC> {
   const builtins = createBuiltinFunctions(rawCodecInferer, booleanCodecId);
 

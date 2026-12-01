@@ -4,6 +4,7 @@ import type { AggregateResultNullability } from '@internal/framework-components/
 import type { MutationDefaults } from '@internal/framework-components/runtime';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import type { SqlOperationRegistry } from '@internal/sql-operations';
+import { assertDefined } from '@internal/utils/assertions';
 import type { SqlAggregateDescriptor, SqlAggregateLowering } from './aggregate-descriptor';
 import type { ContractCodecRegistry } from './ast/codec-types';
 import type { CollectionMethodContribution } from './collection-methods';
@@ -36,11 +37,10 @@ export interface CodecDescriptorRegistry {
   values(): IterableIterator<CodecDescriptor<unknown>>;
 }
 
-export function booleanCodecIdOf(registry: CodecDescriptorRegistry): string | undefined {
-  for (const descriptor of registry.values()) {
-    if (descriptor.traits.includes('boolean')) return descriptor.codecId;
-  }
-  return undefined;
+export function booleanCodecIdOf(registry: CodecDescriptorRegistry): string {
+  const descriptor = [...registry.values()].find(({ traits }) => traits.includes('boolean'));
+  assertDefined(descriptor, 'The stack registers no codec with the boolean trait');
+  return descriptor.codecId;
 }
 
 /**

@@ -76,7 +76,7 @@ type CodecIdsWithTrait<
 }[keyof CT & string];
 
 export type BooleanCodecId<CT extends Record<string, { readonly input: unknown }>> =
-  string extends keyof CT ? string : CodecIdsWithTrait<CT, ['boolean']>;
+  CodecIdsWithTrait<CT, ['boolean']>;
 
 type NullSuffix<N> = N extends true ? null : never;
 

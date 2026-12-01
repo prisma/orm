@@ -107,7 +107,12 @@ type ContributedQC = Omit<QueryContext, 'aggregateTypes'> & {
 const f = () => createFieldProxy(usersScope);
 
 function fns() {
-  return createAggregateFunctions<ContributedQC>({}, stubInferer, contributedRegistry(), undefined);
+  return createAggregateFunctions<ContributedQC>(
+    {},
+    stubInferer,
+    contributedRegistry(),
+    'pg/bool@1',
+  );
 }
 
 const sqlContract = validateSqlContractFully<Contract>(contractJson);

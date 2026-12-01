@@ -34,7 +34,7 @@ import {
   isExpression,
   type RawSqlInterpolation,
 } from '@internal/sql-relational-core/expression';
-import type { BooleanCodecType, BuiltinFunctions } from '@internal/sql-relational-core/functions';
+import type { BuiltinFunctions, FunctionCondition } from '@internal/sql-relational-core/functions';
 import type {
   IndexReference,
   TableIndexReferences,
@@ -753,12 +753,6 @@ export type VariantAwareModelAccessor<
         >
     : ModelAccessor<TContract, ModelName, NsId>
   : ModelAccessor<TContract, ModelName, NsId>;
-
-/** A condition from `fns`. */
-export type FunctionCondition<
-  CT extends Record<string, { readonly input: unknown }>,
-  N extends boolean = boolean,
-> = Expression<BooleanCodecType<CT, N>>;
 
 /** A condition: an ORM filter expression, or a condition from `fns`. */
 export type Condition =

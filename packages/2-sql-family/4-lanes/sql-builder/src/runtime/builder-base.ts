@@ -124,7 +124,7 @@ export interface BuilderContext {
    * Whether the composed stack can build the codec from its id alone: a descriptor is registered and needs no type parameters. A computed result names its codec id but no codec ref; the lane stamps a ref from that id only when the runtime can resolve it.
    */
   readonly materializesWithoutTypeParams: (codecId: string) => boolean;
-  readonly booleanCodecId: string | undefined;
+  readonly booleanCodecId: string;
 }
 
 /**

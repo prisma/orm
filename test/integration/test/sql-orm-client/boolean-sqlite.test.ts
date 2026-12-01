@@ -154,6 +154,16 @@ describe('integration/Boolean on sqlite', () => {
     });
   });
 
+  it("builds the ORM's fns.and with a filter operand as a nullable condition of SQLite's boolean codec", () => {
+    let returnType: unknown;
+    accounts().where((account, { fns }) => {
+      const condition = fns.and(account.active, account.id.eq(1));
+      returnType = condition.returnType;
+      return condition;
+    });
+    expect(returnType).toEqual({ codecId: 'sqlite/boolean@1', nullable: true });
+  });
+
   it('refuses to write a value that is not a boolean', async () => {
     const shape = await rejectionShape(
       accounts().create({ id: 4, active: 1 as unknown as boolean, admin: null }),

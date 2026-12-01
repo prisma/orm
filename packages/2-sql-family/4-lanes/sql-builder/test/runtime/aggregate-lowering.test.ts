@@ -107,7 +107,7 @@ describe('aggregate() with a lowering descriptor', () => {
       {},
       stubInferer,
       loweringAggregateRegistry(),
-      undefined,
+      'pg/bool@1',
     );
     const result = fns.count() as ExpressionImpl;
 

@@ -1397,10 +1397,6 @@ A client (`postgres()`, `sqlite()`, `mongo()`) received a connection binding who
 
 A client (`postgres()`, `sqlite()`, `mongo()`) was asked to connect with no binding at all (no connection string, no environment fallback). Payload: `expected`.
 
-### RUNTIME.BOOLEAN_CODEC_MISSING
-
-A query built a condition from `fns`, such as `fns.eq` or `fns.and`, but neither the target nor an extension of the stack registers a codec with the `boolean` trait, so the condition has no codec to carry. `fns.raw` and registered operations are not affected. Compose the stack with a target or an extension that registers such a codec.
-
 ### RUNTIME.CACHE_STORE_META_UNSUPPORTED
 
 The default in-memory cache store was asked to remove entries by `meta`, through `invalidate({ meta })` or a write annotated with `invalidateAnnotation({ meta })` on a cache middleware that uses it. That store ignores `meta` when it stores an entry, so it cannot tell which entries match. The call removes nothing, including the keys passed with it. From `invalidate` the error rejects the call; from an annotated write it goes only to the client's `log` as `middleware.activityFinalized.error`, and the write keeps its own outcome. Use a `CacheStore` that indexes `meta` in `set` and honours it in `unset`, or pass only `keys`.

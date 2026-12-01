@@ -2,6 +2,7 @@ export {
   type BooleanCodecType,
   type BuiltinFunctions,
   createFunctions,
+  type FunctionCondition,
   type Functions,
   type FunctionsContext,
   type Subquery,
