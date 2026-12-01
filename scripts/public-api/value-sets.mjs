@@ -55,6 +55,8 @@ const DECLARATION_PARAMS =
 const OPEN_LITERALS = /^\(?(?:string|number|`[^`]*\$\{(?:string|number)\}[^`]*`) & \{\s*\}\)?$/;
 const SENTINEL = /^FutureCase$/;
 const NON_EXHAUSTIVE = /(?<![\w$.])NonExhaustive</g;
+const STRING_CATCH_ALL = /^\(?string & \{\s*\}\)?$/;
+const HELPERS = new Set(['NonExhaustive', 'LaterMember']);
 const NOT_EXPORTED = '(not exported)';
 const NUMBERED = /_\d+$/;
 
@@ -613,11 +615,57 @@ export function findValueSets(text) {
   return sets.sort((a, b) => compareCodeUnits(a.name, b.name));
 }
 
+// Whether one member of a union is a catch-all written by hand: `(string & {})`, or an object type
+// with a property typed `FutureCase`.
+function isHandWrittenCatchAll(member) {
+  if (STRING_CATCH_ALL.test(member)) return true;
+  return (
+    inlineKinds(member)?.some((kind) => SENTINEL.test(kind)) === true || hasSentinelProperty(member)
+  );
+}
+
+// The unions of strings or objects whose catch-all member is written by hand, outside
+// `NonExhaustive<…>`: on a type alias, on a property of a class or interface, or on a property of
+// an object type an alias is made of. A prefix template and `(number & {})` stay allowed.
+function handWrittenCatchAlls(text) {
+  const found = new Map();
+  const note = (name, path, members) => {
+    if (members.length < 2 || !members.some(isHandWrittenCatchAll)) return;
+    const paths = found.get(name) ?? [];
+    if (!paths.includes(path)) paths.push(path);
+    found.set(name, paths);
+  };
+  for (const line of text.split('\n')) {
+    const prefix = LINE_PREFIX.exec(line);
+    if (!prefix) continue;
+    const path = prefix[1] ?? NOT_EXPORTED;
+    const declaration = line.slice(prefix[0].length).replace(NON_EXHAUSTIVE, 'Wrapped<');
+    const property = PROPERTY.exec(declaration);
+    if (property) note(`${property[1]}.${property[2]}`, path, splitUnion(property[3]));
+    const alias = aliasOf(declaration);
+    if (!alias || HELPERS.has(alias[0])) continue;
+    const [name, body] = alias;
+    const members = splitUnion(body);
+    note(name, path, members);
+    for (const member of members) {
+      for (const [key, type] of inlineProperties(member)) {
+        note(`${name}.${key}`, path, splitUnion(type));
+      }
+    }
+  }
+  return found;
+}
+
 export function checkValueSets(lists, declarations) {
   const problems = [];
   const exported = new Map();
   for (const { package: pkg, text } of lists) {
     for (const set of findValueSets(text)) exported.set(`${pkg}: ${set.name}`, set);
+    for (const [name, paths] of handWrittenCatchAlls(text)) {
+      problems.push(
+        `${pkg}: ${name} (${paths.sort(compareCodeUnits).join(', ')}) writes its catch-all member by hand: write its type with \`NonExhaustive<…>\` from @internal/utils/types`,
+      );
+    }
   }
   const declared = new Set();
   for (const declaration of declarations) {

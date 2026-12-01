@@ -658,7 +658,7 @@ describe('checkValueSets', () => {
     {
       package: PACKAGE,
       text: api(
-        "./a: type Code = 'A' | 'B' | (string & {})",
+        "./a: type Code = NonExhaustive<'A' | 'B'>",
         "./a: type Direction = 'asc' | 'desc'",
         "./a: type Unmarked = 'x' | 'y'",
       ),
@@ -768,6 +768,43 @@ describe('checkValueSets', () => {
     );
   });
 
+  it('fails on a catch-all member written by hand on a union of strings or of objects', () => {
+    const problems = checkValueSets(
+      [
+        {
+          package: PACKAGE,
+          text: api(
+            "./a: type Code = 'A' | 'B' | (string & {})",
+            "./a: type Change = { readonly kind: 'a'; } | { readonly kind: FutureCase; }",
+            "./a: type Rename = { readonly kind: 'rename'; readonly entity: 'field'; } | { readonly kind: 'rename'; readonly entity: FutureCase; }",
+            "./a: type Shape = { readonly mode: 'x' | (string & {}); }",
+            "./a: interface Options, readonly required property mode: 'x' | 'y' | (string & {})",
+            "./a: type Wrapped = NonExhaustive<'A' | 'B'>",
+            "./a: type Prefixed = 'MIGRATION.A' | (`MIGRATION.${string}` & {})",
+            './a: type Width = 1 | 2 | (number & {})',
+          ),
+        },
+      ],
+      [],
+    );
+    deepStrictEqual(
+      problems
+        .filter((problem) => problem.includes('by hand'))
+        .map((problem) => problem.split(' (')[0]),
+      [
+        '@prisma/orm-example: Code',
+        '@prisma/orm-example: Change',
+        '@prisma/orm-example: Rename',
+        '@prisma/orm-example: Shape.mode',
+        '@prisma/orm-example: Options.mode',
+      ],
+    );
+    match(
+      problems[0],
+      /writes its catch-all member by hand: write its type with `NonExhaustive<…>`/,
+    );
+  });
+
   it('passes when every set is open or declared', () => {
     deepStrictEqual(
       checkValueSets(lists, [closedDirection, { ...closedDirection, type: 'Unmarked' }]),
@@ -830,7 +867,7 @@ describe('what each catch-all member allows', () => {
     '  return neverObject;',
     '}',
     "export const forged: Sentinel = { kind: 'update' };",
-    "export const forgedLater: Sentinel = { kind: 'a value a later 8.x release adds' };",
+    "export const forgedLater: Sentinel = { kind: 'a case a later 8.x release adds' };",
     'export function laterKind(x: Sentinel): string {',
     "  if (x.kind === 'select' || x.kind === 'insert') return x.kind;",
     '  const later: FutureCase = x.kind;',
@@ -869,7 +906,7 @@ describe('what each catch-all member allows', () => {
       'const neverVersion: never = x;',
       "export const completeKind = sentinel.kind === '';",
       "export const forged: Sentinel = { kind: 'update' };",
-      "export const forgedLater: Sentinel = { kind: 'a value a later 8.x release adds' };",
+      "export const forgedLater: Sentinel = { kind: 'a case a later 8.x release adds' };",
       "export const keepsPrefix: Codes = 'X.A';",
       "export const narrowsWide = wide.kind === 'select' ? wide.table : '';",
     ]);
