@@ -578,11 +578,12 @@ function createTargetExistsRefusal(
  * a message, so it names the route and points to the error reference, which holds them. `--to`
  * names an application contract, so an extension's migration is run with the command as it is.
  */
-function movedAsideText(name: string, migration: MigrationOfOperation): string {
+function movedAsideText(
+  name: string,
+  migration: { readonly space: string; readonly dirName: string },
+): string {
   const app = migration.space === APP_SPACE_ID;
-  const command = app
-    ? `db migrate --to ${migration.dirName ?? "<the name of this migration's directory>"}`
-    : 'the command again';
+  const command = app ? `db migrate --to ${migration.dirName}` : 'the command again';
   const part = app ? '' : ", with its part for an extension's migration";
   return `If ${name} holds documents you need, you can keep them by moving the collection aside: stop the application's writes to it until every step is done, move it to ${name}_kept, run ${command} so this migration creates ${name} with its options, apply to the documents in ${name}_kept the changes that the operations after the create make, and copy them back. Follow every step under "Moving a MongoDB collection aside" in the error reference for MIGRATION.PRECHECK_FAILED${part}, which keep the documents until the copy back is checked.`;
 }
@@ -670,16 +671,23 @@ function uncheckedCreateTargetExistsRefusal(
   migration: MigrationOfOperation,
 ): MongoMigrationRunnerResult {
   const name = create.collection;
-  const skipped = `the creation is then skipped if ${name} has ${createOptionsText(create, 'appMigration')}`;
+  const { dirName } = migration;
+  if (dirName === undefined) {
+    throw new InvariantError(
+      `Operation ${op.id} creates collection ${name} with no after-check, which only an ops.json written before creates had one carries, so it belongs to a migration directory; this one has none.`,
+    );
+  }
+  const source = sourceOf(migration);
+  const skipped = `the creation is then skipped if ${name} has ${createOptionsText(create, source)}`;
   const emittedAgain =
-    migration.space === APP_SPACE_ID
+    source === 'appMigration'
       ? `If no other database has applied this migration, run its migration.ts with node, which writes its ops.json again with the after-check and changes the migration's hash, then run the command again${before.skips ? `: ${skipped}.` : ` with postchecks and idempotency checks on, since only they skip it: ${skipped}.`}`
       : `${EXTENSION_MIGRATION_TEXT}, so its ops.json cannot be written again here.`;
   return runnerFailure(
     'MIGRATION.PRECHECK_FAILED',
     `Operation ${op.id} stopped: collection ${name} already exists, and this migration's create has no after-check that lets a run skip it`,
     {
-      why: `This migration's ops.json was written before a creation had an after-check, so the runner cannot tell whether an earlier run of this migration made collection ${name}. ${emittedAgain} ${droppedText(name, before)} ${movedAsideText(name, migration)}${signedByHandText(policies)}${NEXT_STOP_TEXT}`,
+      why: `This migration's ops.json was written before a creation had an after-check, so the runner cannot tell whether an earlier run of this migration made collection ${name}. ${emittedAgain} ${droppedText(name, before)} ${movedAsideText(name, { space: migration.space, dirName })}${signedByHandText(policies)}${NEXT_STOP_TEXT}`,
       meta: { operationId: op.id },
     },
   );
