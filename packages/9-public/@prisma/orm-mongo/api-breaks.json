@@ -60,7 +60,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "The facade no longer forwards this path; import `@prisma/orm-framework/components/components`, which publishes the same module. It also no longer exports `CapabilityMatrix` or `mergeCapabilityMatrices`: capabilities are lists of keys, which `CapabilityKeys` types and `mergeCapabilityKeys` merges."
+    "reason": "The facade no longer forwards this path; import `@prisma/orm-framework/components/components`, which publishes the same module. It also no longer exports `CapabilityMatrix` or `mergeCapabilityMatrices`: capabilities are lists of keys, typed `readonly string[]`, which `unionCapabilityKeys` merges."
   },
   {
     "path": "./components/control",

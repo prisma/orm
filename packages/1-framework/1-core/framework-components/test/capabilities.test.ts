@@ -55,4 +55,21 @@ describe('capabilityKeysDeclaredBy', () => {
       }),
     );
   });
+
+  it('names a component that has no id by its name, and gives no pack id', () => {
+    expect(() =>
+      capabilityKeysDeclaredBy({
+        name: 'sql postgres driver',
+        capabilities: { db: { returning: true } } as unknown as readonly string[],
+      }),
+    ).toThrow(
+      expect.objectContaining({
+        code: 'CONTRACT.PACK_CONTRIBUTION_INVALID',
+        message: expect.stringContaining(
+          'The component "sql postgres driver" declares capabilities',
+        ),
+        meta: { reason: 'capabilities-not-a-list' },
+      }),
+    );
+  });
 });

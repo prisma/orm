@@ -30,11 +30,17 @@ interface ConnectionProviders {
   };
 }
 
-/** A descriptor has an id; a driver instance does not, so it is named by its family and target. */
-function driverName(driver: ConnectionProviders['driver']): string {
-  if (driver.id !== undefined) return driver.id;
-  if (driver.familyId === undefined || driver.targetId === undefined) return 'driver';
-  return `${driver.familyId} ${driver.targetId} driver`;
+/** A descriptor has an id; a driver instance does not, so it is named by its family and target, and has no id to report. */
+function driverDeclaring(
+  driver: ConnectionProviders['driver'],
+): Parameters<typeof capabilityKeysDeclaredBy>[0] {
+  const { capabilities } = driver;
+  if (driver.id !== undefined) return { id: driver.id, capabilities };
+  const name =
+    driver.familyId === undefined || driver.targetId === undefined
+      ? 'driver'
+      : `${driver.familyId} ${driver.targetId} driver`;
+  return { name, capabilities };
 }
 
 /** The connection capabilities `contract` requires, as `conn.flag`, that neither the adapter nor the driver provides. */
@@ -44,10 +50,7 @@ export function capabilitiesNotProvided(
 ): readonly string[] {
   const provided = new Set([
     ...capabilityKeysDeclaredBy(providers.adapter),
-    ...capabilityKeysDeclaredBy({
-      id: driverName(providers.driver),
-      capabilities: providers.driver.capabilities,
-    }),
+    ...capabilityKeysDeclaredBy(driverDeclaring(providers.driver)),
   ]);
   return capabilityKeysProvidedBy(contract.requiredCapabilities, CONNECTION).filter(
     (key) => !provided.has(key),

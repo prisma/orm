@@ -107,7 +107,7 @@ describe('capabilitiesNotProvided', () => {
     );
   });
 
-  it('names a driver instance that has no id by its family and target', () => {
+  it('names a driver instance that has no id by its family and target, and gives no pack id', () => {
     const contract = contractRequiring(['conn.interactiveTransactions']);
     const stack = stackDeclaring({});
     const driver = {
@@ -122,6 +122,7 @@ describe('capabilitiesNotProvided', () => {
         message: expect.stringContaining(
           'The component "sql postgres driver" declares capabilities that are not a list of capability keys',
         ),
+        meta: { reason: 'capabilities-not-a-list' },
       }),
     );
   });

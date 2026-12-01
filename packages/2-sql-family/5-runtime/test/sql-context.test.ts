@@ -281,7 +281,7 @@ describe('contract/stack validation errors', () => {
     const contractWithExtension: Contract<SqlStorage> = {
       ...testContract,
       extensions: {
-        'required-extension': { id: 'required-extension', version: '1.0.0', capabilities: {} },
+        'required-extension': { id: 'required-extension', version: '1.0.0' },
       },
     };
 
@@ -303,8 +303,8 @@ describe('contract/stack validation errors', () => {
     const contractWithExtensions: Contract<SqlStorage> = {
       ...testContract,
       extensions: {
-        'ext-a': { id: 'ext-a', version: '1.0.0', capabilities: {} },
-        'ext-b': { id: 'ext-b', version: '1.0.0', capabilities: {} },
+        'ext-a': { id: 'ext-a', version: '1.0.0' },
+        'ext-b': { id: 'ext-b', version: '1.0.0' },
       },
     };
 

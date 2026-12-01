@@ -742,7 +742,7 @@
 ./components/components: const EMPTY_GENERATOR_FUNCTIONS: GeneratorFunctionRegistry
 ./components/components: function aggregateDescriptorKey(descriptor: AggregateDescriptor): string
 ./components/components: function assembleGeneratorFunctions(descriptors: ReadonlyArray<GeneratorFunctionComponent>): GeneratorFunctionRegistry
-./components/components: function capabilityKeysDeclaredBy(component: { readonly id: string; readonly capabilities?: readonly string[] | undefined; }): readonly string[]
+./components/components: function capabilityKeysDeclaredBy(component: ({ readonly id: string; } | { readonly name: string; }) & { readonly capabilities?: readonly string[] | undefined; }): readonly string[]
 ./components/components: function checkContractComponentRequirements(input: ContractComponentRequirementsCheckInput): ContractComponentRequirementsCheckResult
 ./components/components: function createGeneratorHelpers<const Component extends GeneratorFunctionComponent>(components: readonly Component[]): GeneratorHelpersOf<Component>
 ./components/components: function isAggregateDescriptor(value: unknown): value is AggregateDescriptor
@@ -2117,7 +2117,7 @@
 ./components: function buildSingleNamespaceView<TView>(storage: Storage, builtinKinds: readonly string[]): TView
 ./components: function canonicalizeJson(value: unknown): string
 ./components: function canonicalizeTaggedLiteralBody(resolved: string): TaggedLiteralCanonicalization
-./components: function capabilityKeysDeclaredBy(component: { readonly id: string; readonly capabilities?: readonly string[] | undefined; }): readonly string[]
+./components: function capabilityKeysDeclaredBy(component: ({ readonly id: string; } | { readonly name: string; }) & { readonly capabilities?: readonly string[] | undefined; }): readonly string[]
 ./components: function castTypedValue(support: DataTypeSupport, receivingType: DataTypeId, receivingParams: DataTypeParams, value: DataTypeValue): Result<DataTypeValue, CastRefusal>
 ./components: function changedElementCoordinates(from: Pick<StorageBase, 'namespaces'> | null, to: Pick<StorageBase, 'namespaces'>): EntityCoordinate[]
 ./components: function checkAborted(ctx: { readonly signal?: AbortSignal; }, phase: RuntimeAbortedPhase): void
