@@ -1008,7 +1008,8 @@ describe('ControlClient progress emission', () => {
         appliedAt: new Date('2026-12-02T00:00:00.000Z'),
         operationCount: 1,
       };
-      mockFamilyInstance.readLedger = async () => [entry];
+      mockFamilyInstance.readLedger = async ({ space }) =>
+        space === PRISMA_SPACE_ID ? [entry] : [];
       const client = createControlClient({
         family: mockFamily,
         target: mockTarget,
