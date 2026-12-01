@@ -120,15 +120,17 @@ export type ComparisonOperand<CodecId extends string, Nullable extends boolean, 
   | NullSuffix<Nullable>;
 
 /**
- * A list-typed expression: an {@link Expression} whose element codec is
- * `CodecId` and whose `returnType` carries `many: true`. The element identity
- * is the codec id, so list operations stay generic over the element type while
- * tying any element argument back to this list's `CodecId`.
+ * A list-typed expression: an {@link Expression} whose element codec is `CodecId` and whose `returnType` carries `many: true`. The element identity is the codec id, so list operations stay generic over the element type while tying any element argument back to this list's `CodecId`. `ElementNullable` defaults to `boolean`, which reads as elements that may be `null`.
  */
-export type ScalarListExpression<CodecId extends string, Nullable extends boolean> = Expression<{
+export type ScalarListExpression<
+  CodecId extends string,
+  Nullable extends boolean,
+  ElementNullable extends boolean = boolean,
+> = Expression<{
   codecId: CodecId;
   nullable: Nullable;
   many: true;
+  elementNullable: ElementNullable;
 }>;
 
 /**
