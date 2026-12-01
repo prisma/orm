@@ -381,11 +381,12 @@ ORDER BY l.\`id\``,
         execute: [
           {
             description:
-              'copy each row of "_prisma_marker" that an earlier run did not copy into "prisma_signatures", with its hashes, its invariants and when it was written',
+              'copy each row of "_prisma_marker" that an earlier run did not copy into "prisma_signatures", with its hashes, its invariants and when it was written, except a row of the space "_prisma", whose row in "prisma_signatures" only the runner writes, once the move has finished',
             sql: `INSERT INTO \`prisma_signatures\` (\`space\`, \`core_hash\`, \`profile_hash\`, \`invariants\`, \`signed_at\`)
 SELECT m.\`space\`, m.\`core_hash\`, m.\`profile_hash\`, m.\`invariants\`, m.\`updated_at\`
 FROM \`_prisma_marker\` m
-WHERE NOT EXISTS (SELECT 1 FROM \`prisma_signatures\` s WHERE s.\`space\` = m.\`space\`)`,
+WHERE m.\`space\` <> '_prisma'
+  AND NOT EXISTS (SELECT 1 FROM \`prisma_signatures\` s WHERE s.\`space\` = m.\`space\`)`,
           },
           {
             description: `copy the policies recorded on the application's row of "_prisma_marker", when it records them and an earlier run did not copy them, into "prisma_config"; a "meta" that is not JSON is copied as it is, so the policies read as unreadable instead of as the defaults`,

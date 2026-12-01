@@ -3,14 +3,17 @@ import type { CliStructuredError } from '@internal/errors/control';
 import { withSignatureReadErrorHandling } from '@internal/errors/execution';
 import { errorPrismaTablesFromEarlierRelease } from '@internal/family-sql/control';
 import { parseContractSignatureRow } from '@internal/family-sql/verify';
-import { isPrismaSpace, PRISMA_SPACE_ID } from '@internal/framework-components/control';
+import { isPrismaSpace } from '@internal/framework-components/control';
 import type { ContractSignatureReadResult } from '@internal/sql-relational-core/ast';
 import { decodeMysqlDatetime } from '@internal/target-mysql/codecs';
 import {
   PRISMA_TABLE_NAMES,
   PRISMA_TABLES_LOCATIONS,
   type PrismaTableName,
-  RELEASE_CANDIDATE_TABLE_NAMES,
+  type RELEASE_CANDIDATE_TABLE_NAMES,
+  releaseCandidateTablesNamed,
+  type UnfinishedMove,
+  unfinishedMove,
 } from '@internal/target-mysql/contract-free';
 import { quoteIdentifier } from '@internal/target-mysql/sql-utils';
 import { structuredError } from '@internal/utils/structured-error';
@@ -65,39 +68,6 @@ export async function prismaTableHasColumns(
   return columns.every((column) => present.has(column.toLowerCase()));
 }
 
-/** A move of Prisma's records out of the release candidates' tables that has not finished: the release candidates' tables still there, and whether this release's tables exist beside them, so a run of the move stopped part way. */
-export interface UnfinishedMove {
-  readonly left: readonly string[];
-  readonly stoppedPartWay: boolean;
-}
-
-/**
- * The move of Prisma's records out of the release candidates' `_prisma_marker` and `_prisma_ledger` when it has not finished, or `undefined`. MySQL commits each statement of the `_prisma` space's first migration as it runs, so a run that stopped part way leaves a release candidate's table beside the new ones. The move has finished once `prisma_signatures` has the `_prisma` space's row, which is written after the last statement drops `_prisma_marker`; a release candidate's table seen after that was created again by a release candidate's tool, which creates both tables whenever it changes or signs a database, and holds nothing this release reads.
- */
-export async function unfinishedMove(
-  driver: ContractSignatureQuery,
-): Promise<UnfinishedMove | undefined> {
-  const left: string[] = [];
-  for (const table of Object.values(RELEASE_CANDIDATE_TABLE_NAMES)) {
-    if (await tableExists(driver, table)) left.push(table);
-  }
-  if (left.length === 0) return undefined;
-  const signaturesExist = await tableExists(driver, PRISMA_TABLE_NAMES.signatures);
-  if (signaturesExist && (await prismaSpaceRowExists(driver))) return undefined;
-  return { left, stoppedPartWay: signaturesExist };
-}
-
-async function prismaSpaceRowExists(driver: ContractSignatureQuery): Promise<boolean> {
-  if (!(await prismaTableHasColumns(driver, PRISMA_TABLE_NAMES.signatures, ['space']))) {
-    return false;
-  }
-  const { rows } = await driver.query(
-    `SELECT 1 AS found FROM ${quoteIdentifier(PRISMA_TABLE_NAMES.signatures)} WHERE ${quoteIdentifier('space')} = ?`,
-    [PRISMA_SPACE_ID],
-  );
-  return rows.length > 0;
-}
-
 /** `CONTRACT.PRISMA_SPACE_BEHIND` for a move that has not finished, naming only the release candidates' tables still there. */
 export function errorUnfinishedMove(move: UnfinishedMove): CliStructuredError {
   return errorPrismaTablesFromEarlierRelease(
@@ -107,14 +77,6 @@ export function errorUnfinishedMove(move: UnfinishedMove): CliStructuredError {
     },
     { stoppedPartWay: move.stoppedPartWay },
   );
-}
-
-/** The release candidates' tables as messages name them, ``the table `_prisma_marker` `` or ``the tables `_prisma_marker` and `_prisma_ledger` ``. */
-export function releaseCandidateTablesNamed(tables: readonly string[]): string {
-  const quoted = tables.map((table) => `\`${table}\``);
-  return quoted.length === 1
-    ? `the table ${quoted[0]}`
-    : `the tables ${quoted.slice(0, -1).join(', ')} and ${quoted.at(-1)}`;
 }
 
 export function parseJsonColumn(column: string, text: unknown): unknown {

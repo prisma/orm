@@ -32,7 +32,11 @@ import {
 } from '@internal/sql-relational-core/ast';
 import type { SqlSchemaIR } from '@internal/sql-schema-ir/types';
 import { assembleMysqlCodecRegistry, type MysqlCodecRegistry } from '@internal/target-mysql/codecs';
-import { PRISMA_TABLE_NAMES, PRISMA_TABLES_LOCATIONS } from '@internal/target-mysql/contract-free';
+import {
+  PRISMA_TABLE_NAMES,
+  PRISMA_TABLES_LOCATIONS,
+  unfinishedMove,
+} from '@internal/target-mysql/contract-free';
 import type { MysqlCreateTable, MysqlDdlNode, MysqlDdlVisitor } from '@internal/target-mysql/ddl';
 import { mysqlQueryNotYetSupported } from '@internal/target-mysql/errors';
 import { withSignatureLock } from '@internal/target-mysql/signature-lock';
@@ -43,7 +47,6 @@ import {
   readSignatureResult,
   readSignatureRows,
   tableExists,
-  unfinishedMove,
 } from '../signature-read';
 import { renderMysqlColumnDefault, renderMysqlCreateTable } from './ddl-renderer';
 import { declaredIndexes } from './declared-indexes';

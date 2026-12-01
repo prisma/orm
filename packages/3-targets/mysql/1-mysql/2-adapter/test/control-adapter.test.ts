@@ -46,6 +46,7 @@ function catalogDriver(tables: readonly string[], rows: readonly Record<string, 
     if (sql.includes('information_schema.TABLES')) {
       return tables.includes(String(params[0])) ? [{ TABLE_NAME: params[0] }] : [];
     }
+    if (sql.includes('AS result')) return [{ result: '0' }];
     return rows;
   });
 }

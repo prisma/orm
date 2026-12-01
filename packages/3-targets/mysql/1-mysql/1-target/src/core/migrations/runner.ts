@@ -25,7 +25,6 @@ import {
   type MigrationRunnerFailure,
   type MigrationRunnerResult,
   migrationRunnerFailure,
-  PRISMA_SPACE_ID,
   schemaCheckWhy,
   withDatabaseUnchanged,
   withFailingSpace,
@@ -36,13 +35,9 @@ import { InvariantError, isInvariantError } from '@internal/utils/invariant-erro
 import { notOk, ok, okVoid, type Result } from '@internal/utils/result';
 import { isStructuredError, type StructuredError } from '@internal/utils/structured-error';
 import { mysqlError } from '../errors';
-import {
-  PRISMA_TABLE_NAMES,
-  PRISMA_TABLES_LOCATIONS,
-  RELEASE_CANDIDATE_TABLE_NAMES,
-} from '../prisma-tables';
+import { PRISMA_TABLE_NAMES, PRISMA_TABLES_LOCATIONS } from '../prisma-tables';
 import { withSignatureLock } from '../signature-lock';
-import { quoteIdentifier } from '../sql-utils';
+import { releaseCandidateTablesNamed, unfinishedMove } from '../unfinished-move';
 import {
   blockingObjects,
   CONSTRAINT_NAME_TAKEN_SQL,
@@ -112,29 +107,6 @@ function ensureNoSpaceDeclaresReservedTable(perSpaceOptions: ReadonlyArray<Optio
       meta: { space, table },
     });
   }
-}
-
-/** Whether `prisma_signatures` has the `_prisma` space's row, which the space's first migration has written once the move from the release candidates' tables has finished. A release candidate's table seen after that was created again by a release candidate's tool. */
-async function prismaSpaceRowExists(driver: Driver): Promise<boolean> {
-  const { rows } = await driver.query(
-    "SELECT EXISTS (SELECT 1 FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'prisma_signatures' AND LOWER(COLUMN_NAME) = 'space') AS result",
-  );
-  if (!stepHolds(rows)) return false;
-  return stepHolds(
-    (
-      await driver.query(
-        `SELECT EXISTS (SELECT 1 FROM ${quoteIdentifier(PRISMA_TABLE_NAMES.signatures)} WHERE ${quoteIdentifier('space')} = ?) AS result`,
-        [PRISMA_SPACE_ID],
-      )
-    ).rows,
-  );
-}
-
-function releaseCandidateTablesNamed(tables: readonly string[]): string {
-  const quoted = tables.map((table) => `\`${table}\``);
-  return quoted.length === 1
-    ? `the table ${quoted[0]}`
-    : `the tables ${quoted.slice(0, -1).join(', ')} and ${quoted.at(-1)}`;
 }
 
 function releaseCandidateTablesLeftSummary(left: readonly string[]): string {
@@ -328,36 +300,29 @@ class MysqlMigrationRunner implements SqlMigrationRunner<MysqlPlanTargetDetails>
    * The target's `_prisma` contract space creates the tables the runner writes. Without them a space's operations would run, and stay applied, and its signature write would then fail; on a database a release candidate set up, the runner would read no row and plan from an empty database. A release candidate's table left beside them means the space's first migration stopped part way, MySQL having committed each statement it ran, so the rows the runner would read may not have moved yet.
    */
   async #ensurePrismaTablesExist(driver: Driver): Promise<Checked> {
-    const tables: readonly string[] = Object.values(PRISMA_TABLE_NAMES);
-    const releaseCandidateTables: readonly string[] = Object.values(RELEASE_CANDIDATE_TABLE_NAMES);
-    const names = [...tables, ...releaseCandidateTables];
-    const { rows } = await driver.query<{ readonly name: string }>(
-      `SELECT TABLE_NAME AS name FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_TYPE = 'BASE TABLE' AND TABLE_NAME IN (${names.map(() => '?').join(', ')})`,
-      names,
-    );
-    const found = new Set(rows.map((row) => String(row.name)));
-    const missing = tables.filter((table) => !found.has(table));
-    const present = releaseCandidateTables.filter((table) => found.has(table));
-    const moved =
-      present.length > 0 &&
-      found.has(PRISMA_TABLE_NAMES.signatures) &&
-      (await prismaSpaceRowExists(driver));
-    const left = moved ? [] : present;
-    if (left.length === 0 && missing.length === 0) return okVoid();
     const meta = { signatureLocation: this.family.signatureLocation };
-    if (left.length > 0 && missing.length < tables.length) {
+    const move = await unfinishedMove(driver);
+    if (move?.stoppedPartWay === true) {
       return runnerFailure(
         'MIGRATION.PRISMA_TABLES_MISSING',
-        releaseCandidateTablesLeftSummary(left),
+        releaseCandidateTablesLeftSummary(move.left),
         {
           why: prismaTablesMoveUnfinishedWhy({
             ...PRISMA_TABLES_LOCATIONS,
-            releaseCandidateLocation: releaseCandidateTablesNamed(left),
+            releaseCandidateLocation: releaseCandidateTablesNamed(move.left),
           }),
           meta,
         },
       );
     }
+    const tables: readonly string[] = Object.values(PRISMA_TABLE_NAMES);
+    const { rows } = await driver.query<{ readonly name: string }>(
+      `SELECT TABLE_NAME AS name FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_TYPE = 'BASE TABLE' AND TABLE_NAME IN (${tables.map(() => '?').join(', ')})`,
+      tables,
+    );
+    const found = new Set(rows.map((row) => String(row.name)));
+    const missing = tables.filter((table) => !found.has(table));
+    if (missing.length === 0) return okVoid();
     return runnerFailure('MIGRATION.PRISMA_TABLES_MISSING', prismaTablesMissingSummary(missing), {
       why: prismaTablesMissingWhy(PRISMA_TABLES_LOCATIONS),
       meta,

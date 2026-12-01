@@ -21,10 +21,12 @@ function recorder(options: RecorderOptions = {}) {
   const driver = {
     familyId: 'sql',
     targetId: 'mysql',
-    async query(sql: string) {
+    async query(sql: string, params: readonly unknown[] = []) {
       if (sql.includes('information_schema.TABLES')) {
         return {
-          rows: ['prisma_signatures', 'prisma_config', 'prisma_ledger'].map((name) => ({ name })),
+          rows: ['prisma_signatures', 'prisma_config', 'prisma_ledger']
+            .filter((name) => params.includes(name))
+            .map((name) => ({ name })),
         };
       }
       const name = sql.startsWith('SELECT GET_LOCK')

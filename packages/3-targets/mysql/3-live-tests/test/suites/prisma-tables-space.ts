@@ -281,6 +281,7 @@ export function describePrismaTablesSpace(server: LiveServer): void {
               named: ['_prisma_marker', '_prisma_ledger'].filter((table) =>
                 why.includes(`\`${table}\``),
               ),
+              stoppedPartWay: why.includes('the move stopped part way'),
               signature: await behind(() => adapter.readSignature(driver, 'app')),
               signatures: await behind(() => adapter.readAllSignatures(driver)),
               ledger: await behind(() => adapter.readLedger(driver, 'app')),
@@ -301,6 +302,7 @@ export function describePrismaTablesSpace(server: LiveServer): void {
             }).toEqual({
               reads: {
                 named: left,
+                stoppedPartWay: true,
                 signature: 'CONTRACT.PRISMA_SPACE_BEHIND',
                 signatures: 'CONTRACT.PRISMA_SPACE_BEHIND',
                 ledger: 'CONTRACT.PRISMA_SPACE_BEHIND',
@@ -321,6 +323,60 @@ export function describePrismaTablesSpace(server: LiveServer): void {
           });
         },
       );
+    });
+
+    it("says a release candidate's records are in its tables, not that a move stopped, while nothing has moved them", async () => {
+      await withDatabase(async (driver) => {
+        await createReleaseCandidateTables(driver);
+
+        const why = await server
+          .controlAdapter()
+          .readSignature(driver, 'app')
+          .then(
+            () => '',
+            (error: { why?: string }) => error.why ?? '',
+          );
+
+        expect(why).toBe(
+          'They are in the tables `_prisma_marker` and `_prisma_ledger`, where the release candidates of Prisma 8 kept them. This release keeps them in `prisma_signatures`, `prisma_config` and `prisma_ledger`, so it cannot read which contract the database matches until they are brought up to date.',
+        );
+      });
+    });
+
+    it('never copies a _prisma row of _prisma_marker, so a move that stopped after copying the signatures still reads as behind', async () => {
+      await withDatabase(async (driver) => {
+        await createReleaseCandidateTables(driver);
+        await driver.query(
+          "INSERT INTO `_prisma_marker` (space, core_hash, profile_hash) VALUES ('_prisma', 'stray-core', 'stray-profile')",
+        );
+        await runFirstMigrationUntil(driver, [
+          ...CREATE_TABLES,
+          ['_prisma.move-ledger', 2],
+          ['_prisma.move-marker', 1],
+        ]);
+
+        const read = await server
+          .controlAdapter()
+          .readSignature(driver, 'app')
+          .then(
+            () => 'read',
+            (error: { code?: string }) => error.code,
+          );
+        const result = await server.applyPrismaSpace(driver);
+        const after = await contents(driver);
+
+        expect({
+          read,
+          outcome: result.ok && result.value.outcome,
+          prismaRow: after.signatures
+            ?.filter((row) => row['space'] === '_prisma')
+            .map((row) => row['core_hash']),
+        }).toEqual({
+          read: 'CONTRACT.PRISMA_SPACE_BEHIND',
+          outcome: 'applied',
+          prismaRow: [server.prismaSpace.headRef.hash],
+        });
+      });
     });
 
     /** The application's records as the adapter reads them, whatever else the database holds. */

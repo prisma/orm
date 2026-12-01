@@ -45,11 +45,15 @@ function setup(scenario: Scenario) {
   const driver = {
     familyId: 'sql',
     targetId: 'mysql',
-    async query(sql: string) {
+    async query(sql: string, params: readonly unknown[] = []) {
       events.push(sql.split('(')[0] ?? sql);
       if (sql.startsWith('SELECT GET_LOCK')) return { rows: [{ acquired: '1' }] };
       if (sql.includes('information_schema.TABLES')) {
-        return { rows: (scenario.prismaTables ?? PRISMA_TABLES).map((name) => ({ name })) };
+        return {
+          rows: (scenario.prismaTables ?? PRISMA_TABLES)
+            .filter((name) => params.includes(name))
+            .map((name) => ({ name })),
+        };
       }
       if (sql.includes('FROM `prisma_signatures`')) {
         return { rows: [{ result: scenario.prismaRow === true ? '1' : '0' }] };
@@ -290,6 +294,17 @@ describe('the MySQL migration runner, refusing an apply', () => {
       });
     },
   );
+
+  it("refuses a release candidate's database that nothing has moved, saying Prisma's tables are missing, not that a move stopped", async () => {
+    const result = await run({ prismaTables: ['_prisma_marker', '_prisma_ledger'] }).execute();
+    expect(
+      result.ok ? undefined : { message: result.failure.message, why: result.failure.why },
+    ).toEqual({
+      message:
+        "Prisma's own tables are missing from this database: prisma_signatures, prisma_config and prisma_ledger do not exist.",
+      why: expect.stringContaining('and nothing has applied it to this database.'),
+    });
+  });
 
   it.each(['_prisma_marker', '_prisma_ledger'])(
     "applies the application's space when a release candidate's tool created its %s again after the move had finished",
