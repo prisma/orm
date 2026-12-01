@@ -3,6 +3,7 @@ import { Error as DriverAdapterErrorObject, MappedError } from '@prisma/driver-a
 
 const SQLITE_BUSY = 5
 const PRIMARY_ERROR_CODE_MASK = 0xff
+const CHECK_CONSTRAINT_FAILED = 'CHECK constraint failed: '
 
 export function convertDriverError(error: unknown): DriverAdapterErrorObject {
   if (isDriverError(error)) {
@@ -43,6 +44,8 @@ export function mapDriverError(error: LibsqlError): MappedError {
         constraint: fields !== undefined ? { fields } : undefined,
       }
     }
+    case 275:
+      return mapCheckConstraintViolation(error.message)
     case 787:
     case 1811:
       return {
@@ -79,6 +82,14 @@ export function mapDriverError(error: LibsqlError): MappedError {
   }
 }
 
+function mapCheckConstraintViolation(message: string): MappedError {
+  const index = message.split(CHECK_CONSTRAINT_FAILED).at(1)
+  return {
+    kind: 'CheckConstraintViolation',
+    constraint: index !== undefined ? { index } : undefined,
+  }
+}
+
 function isDriverError(error: any): error is LibsqlError {
   return (
     typeof error.code === 'string' &&
@@ -92,6 +103,7 @@ const CONSTRAINT_CODES_BY_MESSAGE: [header: string, extendedCode: number][] = [
   ['PRIMARY KEY constraint failed', 1555],
   ['NOT NULL constraint failed', 1299],
   ['FOREIGN KEY constraint failed', 787],
+  ['CHECK constraint failed', 275],
 ]
 
 const REMOTE_ERROR_PREFIX = /^(?:[A-Z_]+: )*(?:SQLite error: )?/
