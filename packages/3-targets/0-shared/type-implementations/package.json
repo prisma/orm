@@ -16,6 +16,7 @@
     "clean": "rm -rf dist dist-tsc dist-tsc-prod coverage .tmp-output"
   },
   "dependencies": {
+    "@formatjs/bigdecimal": "0.2.12",
     "@internal/utils": "workspace:8.0.0-rc.25",
     "temporal-spec": "1.0.1"
   },
@@ -40,6 +41,7 @@
     "src"
   ],
   "exports": {
+    "./big-decimal": "./dist/big-decimal.mjs",
     "./boolean": "./dist/boolean.mjs",
     "./date": "./dist/date.mjs",
     "./decimal": "./dist/decimal.mjs",

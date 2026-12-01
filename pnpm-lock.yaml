@@ -3965,6 +3965,9 @@ importers:
 
   packages/3-targets/0-shared/type-implementations:
     dependencies:
+      '@formatjs/bigdecimal':
+        specifier: 0.2.12
+        version: 0.2.12
       '@internal/utils':
         specifier: workspace:8.0.0-rc.25
         version: link:../../../1-framework/0-foundation/utils
@@ -6136,6 +6139,9 @@ importers:
 
   packages/9-public/@prisma/orm-framework:
     dependencies:
+      '@formatjs/bigdecimal':
+        specifier: 0.2.12
+        version: 0.2.12
       '@standard-schema/spec':
         specifier: ^1.1.0
         version: 1.1.0
@@ -8996,6 +9002,9 @@ packages:
 
   '@floating-ui/utils@0.2.12':
     resolution: {integrity: sha512-HpCo8tmWzLVad5s2d19EhAz5zqrrQ6s69qd6moPMQvkOuSwDT1YgRfWSVuc4ennqrgv3OHppiOGMQ7oC13yIww==}
+
+  '@formatjs/bigdecimal@0.2.12':
+    resolution: {integrity: sha512-KSFLj/KBZfanDW3BpMytGLrZFB8gGvxbtJkB2NBkw3SW0nR8Yno2Ea2s62vCFaJ4GHfGMWDoXfBxzpfKwOfgAg==}
 
   '@hexagon/base64@1.1.28':
     resolution: {integrity: sha512-lhqDEAvWixy3bZ+UOYbPwUbBkwBq5C1LAJ/xPC8Oi+lL54oyakv/npbA0aU2hgCsx/1NUd4IBvV03+aUBWxerw==}
@@ -15754,6 +15763,8 @@ snapshots:
       react-dom: 19.3.1(react@19.3.1)
 
   '@floating-ui/utils@0.2.12': {}
+
+  '@formatjs/bigdecimal@0.2.12': {}
 
   '@hexagon/base64@1.1.28': {}
 
