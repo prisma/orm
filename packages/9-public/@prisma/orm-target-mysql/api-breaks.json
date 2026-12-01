@@ -392,8 +392,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "dd97be7b28892138",
-    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It uses AccessWideningLevel, ChangeStrategy, ColumnDefault, ContractFieldType, DataLossLevel, DatabaseCapabilitiesNotProvidedFinding, FailedCast.reason, FailedCheck.phase, FailedConversion.reason, MigrationDataLossKind, MigrationOperationClass, MigrationSubject, MismatchExplanation, MysqlObjectType, PslAttributeArgument, PslAttributeTarget, ResolvedMigrationStatement, ResolvedRenameStatement, RowsWithoutValue.reason, SchemaLabelPartRole, SchemaViewNodeKind, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "89db7f5a78fd0bfe",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It uses AccessWideningLevel, ChangeStrategy, ColumnDefault, ContractFieldType, DataLossLevel, DatabaseCapabilitiesNotProvidedFinding, FailedCast.reason, FailedCheck.phase, FailedConversion.reason, MigrationDataLossKind, MigrationOperationClass, MigrationSubject, MismatchExplanation, MysqlObjectType, PslAttributeArgument, PslAttributeTarget, ResolvedMigrationStatement, ResolvedRenameStatement, RowsWithoutValue.reason, SchemaLabelPartRole, SchemaViewNodeKind, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. The control target MySQL builds now carries the `_prisma` contract space of Prisma's own tables, which MariaDB's carries too, so `contractSpace` is one of the keys a target that extends MySQL does not supply."
   },
   {
     "path": "./target",
@@ -563,8 +563,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "dd97be7b28892138",
-    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It uses AccessWideningLevel, ChangeStrategy, ColumnDefault, ContractFieldType, DataLossLevel, DatabaseCapabilitiesNotProvidedFinding, FailedCast.reason, FailedCheck.phase, FailedConversion.reason, MigrationDataLossKind, MigrationOperationClass, MigrationSubject, MismatchExplanation, MysqlObjectType, PslAttributeArgument, PslAttributeTarget, ResolvedMigrationStatement, ResolvedRenameStatement, RowsWithoutValue.reason, SchemaLabelPartRole, SchemaViewNodeKind, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "89db7f5a78fd0bfe",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It uses AccessWideningLevel, ChangeStrategy, ColumnDefault, ContractFieldType, DataLossLevel, DatabaseCapabilitiesNotProvidedFinding, FailedCast.reason, FailedCheck.phase, FailedConversion.reason, MigrationDataLossKind, MigrationOperationClass, MigrationSubject, MismatchExplanation, MysqlObjectType, PslAttributeArgument, PslAttributeTarget, ResolvedMigrationStatement, ResolvedRenameStatement, RowsWithoutValue.reason, SchemaLabelPartRole, SchemaViewNodeKind, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. The control target MySQL builds now carries the `_prisma` contract space of Prisma's own tables, which MariaDB's carries too, so `contractSpace` is one of the keys a target that extends MySQL does not supply."
   },
   {
     "path": "./target/default-normalizer",
@@ -1103,8 +1103,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "e6c591bd28333f92",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). The descriptor also gives `readOperations`, which reads a migration's `ops.json` and refuses a key the format does not define (prisma/orm#31200). The shared SQL-family type for a runner's error codes gained `MIGRATION.PRISMA_TABLES_MISSING`, which only PostgreSQL returns today (prisma/orm#31234). It also uses MysqlObjectType, which now carries a catch-all member."
+    "fingerprint": "a32fbef6b1fcd1ad",
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). The descriptor also gives `readOperations`, which reads a migration's `ops.json` and refuses a key the format does not define (prisma/orm#31200). The shared SQL-family type for a runner's error codes gained `MIGRATION.PRISMA_TABLES_MISSING`, which only PostgreSQL returns today (prisma/orm#31234). It also uses MysqlObjectType, which now carries a catch-all member. The control target MySQL builds now carries the `_prisma` contract space of Prisma's own tables, which MariaDB's carries too, so `contractSpace` is one of the keys a target that extends MySQL does not supply."
   },
   {
     "path": "./target",
@@ -1121,8 +1121,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "e6c591bd28333f92",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). The descriptor also gives `readOperations`, which reads a migration's `ops.json` and refuses a key the format does not define (prisma/orm#31200). The shared SQL-family type for a runner's error codes gained `MIGRATION.PRISMA_TABLES_MISSING`, which only PostgreSQL returns today (prisma/orm#31234). It also uses MysqlObjectType, which now carries a catch-all member."
+    "fingerprint": "a32fbef6b1fcd1ad",
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). The descriptor also gives `readOperations`, which reads a migration's `ops.json` and refuses a key the format does not define (prisma/orm#31200). The shared SQL-family type for a runner's error codes gained `MIGRATION.PRISMA_TABLES_MISSING`, which only PostgreSQL returns today (prisma/orm#31234). It also uses MysqlObjectType, which now carries a catch-all member. The control target MySQL builds now carries the `_prisma` contract space of Prisma's own tables, which MariaDB's carries too, so `contractSpace` is one of the keys a target that extends MySQL does not supply."
   },
   {
     "path": "./target/control",
@@ -1798,5 +1798,59 @@
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "8d4576482aed0752",
     "reason": "A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
+  },
+  {
+    "path": "./target/control-tables",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "On MySQL and MariaDB, Prisma's own tables are now `prisma_signatures`, `prisma_config` and `prisma_ledger`, created by the target's `_prisma` contract space: `MARKER_TABLE_NAME`, `LEDGER_TABLE_NAME`, `CONTROL_TABLE_NAMES` and the path `./target/control-tables` give way to `PRISMA_TABLE_NAMES`, `RELEASE_CANDIDATE_TABLE_NAMES`, `RESERVED_TABLE_NAMES` and `isReservedTableName` in `./target/contract-free`, and `buildControlTableBootstrapQueries` and `buildSignBootstrapQueries` are gone."
+  },
+  {
+    "path": "./target",
+    "export": "CONTROL_TABLE_NAMES",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "On MySQL and MariaDB, Prisma's own tables are now `prisma_signatures`, `prisma_config` and `prisma_ledger`, created by the target's `_prisma` contract space: `MARKER_TABLE_NAME`, `LEDGER_TABLE_NAME`, `CONTROL_TABLE_NAMES` and the path `./target/control-tables` give way to `PRISMA_TABLE_NAMES`, `RELEASE_CANDIDATE_TABLE_NAMES`, `RESERVED_TABLE_NAMES` and `isReservedTableName` in `./target/contract-free`, and `buildControlTableBootstrapQueries` and `buildSignBootstrapQueries` are gone."
+  },
+  {
+    "path": "./target",
+    "export": "LEDGER_TABLE_NAME",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "On MySQL and MariaDB, Prisma's own tables are now `prisma_signatures`, `prisma_config` and `prisma_ledger`, created by the target's `_prisma` contract space: `MARKER_TABLE_NAME`, `LEDGER_TABLE_NAME`, `CONTROL_TABLE_NAMES` and the path `./target/control-tables` give way to `PRISMA_TABLE_NAMES`, `RELEASE_CANDIDATE_TABLE_NAMES`, `RESERVED_TABLE_NAMES` and `isReservedTableName` in `./target/contract-free`, and `buildControlTableBootstrapQueries` and `buildSignBootstrapQueries` are gone."
+  },
+  {
+    "path": "./target",
+    "export": "MARKER_TABLE_NAME",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "On MySQL and MariaDB, Prisma's own tables are now `prisma_signatures`, `prisma_config` and `prisma_ledger`, created by the target's `_prisma` contract space: `MARKER_TABLE_NAME`, `LEDGER_TABLE_NAME`, `CONTROL_TABLE_NAMES` and the path `./target/control-tables` give way to `PRISMA_TABLE_NAMES`, `RELEASE_CANDIDATE_TABLE_NAMES`, `RESERVED_TABLE_NAMES` and `isReservedTableName` in `./target/contract-free`, and `buildControlTableBootstrapQueries` and `buildSignBootstrapQueries` are gone."
+  },
+  {
+    "path": "./target",
+    "export": "buildControlTableBootstrapQueries",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "On MySQL and MariaDB, Prisma's own tables are now `prisma_signatures`, `prisma_config` and `prisma_ledger`, created by the target's `_prisma` contract space: `MARKER_TABLE_NAME`, `LEDGER_TABLE_NAME`, `CONTROL_TABLE_NAMES` and the path `./target/control-tables` give way to `PRISMA_TABLE_NAMES`, `RELEASE_CANDIDATE_TABLE_NAMES`, `RESERVED_TABLE_NAMES` and `isReservedTableName` in `./target/contract-free`, and `buildControlTableBootstrapQueries` and `buildSignBootstrapQueries` are gone."
+  },
+  {
+    "path": "./target/contract-free",
+    "export": "buildControlTableBootstrapQueries",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "On MySQL and MariaDB, Prisma's own tables are now `prisma_signatures`, `prisma_config` and `prisma_ledger`, created by the target's `_prisma` contract space: `MARKER_TABLE_NAME`, `LEDGER_TABLE_NAME`, `CONTROL_TABLE_NAMES` and the path `./target/control-tables` give way to `PRISMA_TABLE_NAMES`, `RELEASE_CANDIDATE_TABLE_NAMES`, `RESERVED_TABLE_NAMES` and `isReservedTableName` in `./target/contract-free`, and `buildControlTableBootstrapQueries` and `buildSignBootstrapQueries` are gone."
   }
 ]

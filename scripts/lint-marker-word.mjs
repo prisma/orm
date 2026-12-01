@@ -29,8 +29,10 @@ import { extractCodes } from './list-error-codes.mjs';
 
 /** Published names that contain the word in another sense, each with why. */
 export const PUBLISHED_ALLOWED = new Map([
-  ['MARKER_TABLE_NAME', 'names the table SQLite and MySQL store signatures in, `_prisma_marker`'],
-  ['_prisma_marker', 'the name of the table SQLite and MySQL store signatures in'],
+  [
+    '_prisma_marker',
+    "the table the release candidates of Prisma 8 kept signatures in on SQLite, MySQL and MariaDB, which the Prisma space's first migration moves into prisma_signatures",
+  ],
   ['OptionalMarker', 'PSL syntax: the `?` that marks a field optional'],
   ['RowReturningStatementMarker', 'a type brand'],
   ['SubqueryMarker', 'a type brand'],

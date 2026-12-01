@@ -695,7 +695,7 @@ The records Prisma keeps for itself in the database are not up to date with the 
 
 The payload is `spaceId` and `situation`, which names what was found, and the `why` says it in words:
 
-- `releaseCandidateSchema`: on PostgreSQL, the records are in the schema `prisma_contract`, where the release candidates of Prisma 8 kept them, and there is no `prisma.signatures`. A command that only reads the database (`db verify`, including `db verify --schema-only`, `migration status`, `migration log`, `db migrate --show`, or a dry run of `db init` or `db update`) cannot read which contract the database matches, so it stops with this error instead of reporting an unsigned database. On SQLite the same `situation` means the records are in the release candidates' tables `_prisma_marker` and `_prisma_ledger`, and there is no `prisma_signatures`.
+- `releaseCandidateSchema`: on PostgreSQL, the records are in the schema `prisma_contract`, where the release candidates of Prisma 8 kept them, and there is no `prisma.signatures`. A command that only reads the database (`db verify`, including `db verify --schema-only`, `migration status`, `migration log`, `db migrate --show`, or a dry run of `db init` or `db update`) cannot read which contract the database matches, so it stops with this error instead of reporting an unsigned database. On SQLite, MySQL and MariaDB the same `situation` means the records are in the release candidates' tables `_prisma_marker` and `_prisma_ledger`, and there is no `prisma_signatures`.
 - `missingRow`: `db verify` found the application's row but no row of the `_prisma` space, which records the form of what Prisma keeps for itself in the database. Reported as a finding on a completed run that exits `4`.
 - `olderContract`: `db verify` found the row of the `_prisma` space at a contract that the installed release's migrations of that space lead on from: Prisma was upgraded and no command that changes the database has run since. Reported as a finding on a completed run that exits `4`.
 
@@ -744,7 +744,7 @@ A CLI or control operation could not read the contract signature, because of con
 
 - On PostgreSQL it is also raised when a read of `prisma.ledger` fails, as in `migration status` and `migration log`. The summary still says "Could not read the contract signature".
 - On PostgreSQL, a refused read names the table and the grant the role needs: `USAGE` on the schema `prisma`, `SELECT` on the table, or both. A role with no privilege at all gets this error, never a report that the database is unsigned or has no migrations.
-- A failed read of the database's policies is `CONTRACT.DATABASE_POLICIES_READ_FAILED` on PostgreSQL and SQLite, which keep them in `prisma.config` and `prisma_config`. MySQL, MariaDB and MongoDB keep them in the signature, so there it is this code.
+- A failed read of the database's policies is `CONTRACT.DATABASE_POLICIES_READ_FAILED` on PostgreSQL, SQLite, MySQL and MariaDB, which keep them in `prisma.config` and `prisma_config`. MongoDB keeps them in the signature, so there it is this code.
 - An error in the `DRIVER` namespace, such as `DRIVER.NOT_CONNECTED`, is raised as itself.
 - The SQL runtime never raises it. If its signature check before its first query (the default `verifyContractSignature`) fails for a reason other than a corrupt row, which logs `CONTRACT.SIGNATURE_ROW_CORRUPT`, it logs this code as a warning with `expected`, `actual: null` and `error`, the call proceeds, and it does not check again. If the check cannot reach the database, it logs nothing: the call fails with the driver error and the next call checks again.
 
@@ -2100,6 +2100,16 @@ On SQLite these checks are:
 - A table `prisma_signatures`, `prisma_config` or `prisma_ledger`, in any letter case, has no columns but Prisma's, unless `prisma_signatures` already has the four columns every release reads. Another column makes it the project's table: it is named, and the description says to rename the table.
 - No index or view has one of those names, in any letter case; SQLite keeps trigger names apart. One that does is named, for example `Table "prisma_config" cannot be created while index prisma_config has its name.` SQLite cannot rename an index or a view: drop it and create it again under another name.
 - Each of those tables has the columns this release creates.
+
+On MySQL and MariaDB these checks are:
+
+- A release candidate's `_prisma_marker` and `_prisma_ledger`, when they exist, have their columns and no other, generated and invisible columns included, since the command copies their rows and drops them. `_prisma_marker.space` and `_prisma_ledger.id` are each their table's only primary key column, since the copy keeps each row by that key. A column a project added is named, for example ``Table "_prisma_ledger" has column `note`, which Prisma did not create and does not keep.``
+- No view, trigger or routine names `_prisma_marker` or `_prisma_ledger`, no trigger is on either, and no table's foreign key references either while it exists, since MySQL drops a trigger with its table, leaves a view or routine pointing at nothing, and refuses to drop a referenced table. Each one is named, for example ``Table "_prisma_marker" cannot be dropped while view `marker_view` depends on it.`` A name counts only where it stands alone, so a view `my_prisma_marker_view` does not.
+- A table `prisma_signatures`, `prisma_config` or `prisma_ledger` has no columns but Prisma's, unless `prisma_signatures` already has the four columns every release reads. Another column makes it the project's table: it is named, and the description says to rename the table with `RENAME TABLE`.
+- No view or other object that is not a table has one of those names, since MySQL gives tables and views names from one set. One that does is named, for example ``Table "prisma_ledger" cannot be created while view `prisma_ledger` has its name.``
+- Each of those tables has the columns this release creates.
+
+MySQL commits each DDL statement as it runs, so a command that stops after some of the first migration has run leaves it there; running the command again finishes it, and copies no row twice.
 
 **A schema still holds objects.** On Postgres a schema drop checks that the schema holds no table, view, sequence, type or function, since it drops without `CASCADE`. When it does, the summary names them, such as `Schema "billing" still holds view billing.v_const, so it cannot be dropped.`, and the advice says to drop or move them in the database and re-run the same command with the same `--to` and statements.
 

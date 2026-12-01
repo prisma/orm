@@ -5,8 +5,8 @@
  */
 
 import { readFileSync, writeFileSync } from 'node:fs';
-import { PRISMA_SPACE_ID } from '@internal/framework-components/control';
-import mysqlTargetDescriptor from '@internal/target-mysql/control';
+import { PRISMA_SPACE_ID } from '@prisma/orm-framework/components/control';
+import mysqlTargetDescriptor from '@prisma/orm-target-mysql/target/control';
 import { queryMysqlDatabase, withMysqlDatabase } from '@repo/test-utils/mysql-database';
 import { join } from 'pathe';
 import { describe, expect, it } from 'vitest';
@@ -151,9 +151,9 @@ async function state(url: string) {
     policies: (await queryMysqlDatabase(url, 'SELECT policies FROM prisma_config')).map((row) =>
       JSON.parse(String(row['policies'])),
     ),
-    signatures: (
-      await queryMysqlDatabase(url, 'SELECT space, core_hash FROM prisma_signatures')
-    ).toSorted((a, b) => (String(a['space']) < String(b['space']) ? -1 : 1)),
+    signatures: [
+      ...(await queryMysqlDatabase(url, 'SELECT space, core_hash FROM prisma_signatures')),
+    ].sort((a, b) => (String(a['space']) < String(b['space']) ? -1 : 1)),
     ledger: await queryMysqlDatabase(
       url,
       'SELECT space, migration_name, origin_core_hash, destination_core_hash FROM prisma_ledger ORDER BY id',

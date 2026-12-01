@@ -115,7 +115,14 @@ The runner takes its lock before it applies anything, and the phase read the spa
 
 ## Where this stands
 
-PostgreSQL and SQLite follow this record. MySQL, MariaDB and MongoDB still create their tables with `CREATE … IF NOT EXISTS` or on first write, and their descriptors carry no space, so the phase does nothing for them. They move to it in a later change, and this section is removed when they have.
+PostgreSQL, SQLite, MySQL and MariaDB follow this record. MongoDB still creates its collection on first write, and its descriptor carries no space, so the phase does nothing for it. It moves to it in a later change, and this section is removed when it has.
+
+### MySQL and MariaDB
+
+MariaDB's descriptor is built from MySQL's, so both carry the same space and the same first migration. Two things differ from PostgreSQL and SQLite:
+
+- **MySQL commits each DDL statement as it runs**, so the first migration cannot happen together or not at all. Each step is written so a run that stopped part way finishes when the command runs again: a table is created only when absent, each copy skips the rows an earlier run copied (a signature by its space, the policies when `prisma_config` has its row, a ledger row by its id), and each old table is dropped only after its rows are copied. The runner applies the Prisma space under its lock, as any space.
+- **The MySQL runner checks the schema of every space it applies**, not only the application's, because on MySQL a space's signature is written when that space ends and is the point at which it counts as applied. It skips that check for the Prisma space alone: introspection hides Prisma's tables from every contract, so the space's own contract could never match, and its first migration checks the tables' columns itself.
 
 ## Consequences
 

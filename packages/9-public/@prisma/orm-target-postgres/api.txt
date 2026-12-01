@@ -598,8 +598,6 @@
 ./adapter/control: class PostgresControlAdapter, readonly required property familyId: "sql"
 ./adapter/control: class PostgresControlAdapter, readonly required property signatureLocation: string
 ./adapter/control: class PostgresControlAdapter, readonly required property targetId: "postgres"
-./adapter/control: class PostgresControlAdapter, required method bootstrapControlTableQueries(): readonly DdlNode[]
-./adapter/control: class PostgresControlAdapter, required method bootstrapSignQueries(): readonly DdlNode[]
 ./adapter/control: class PostgresControlAdapter, required method initSignature(driver: SqlControlDriverInstance<'postgres'>, space: string, destination: ContractSignatureDestination): Promise<void>
 ./adapter/control: class PostgresControlAdapter, required method insertSignature(driver: SqlControlDriverInstance<'postgres'>, space: string, destination: ContractSignatureInsert): Promise<void>
 ./adapter/control: class PostgresControlAdapter, required method introspect(driver: SqlControlDriverInstance<'postgres'>, contract?: unknown, schema?: string): Promise<PostgresDatabaseSchemaNode>

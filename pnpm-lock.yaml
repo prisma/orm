@@ -7263,6 +7263,9 @@ importers:
       '@prisma/orm-target-mongo':
         specifier: workspace:8.0.0-rc.25
         version: link:../../../../packages/9-public/@prisma/orm-target-mongo
+      '@prisma/orm-target-mysql':
+        specifier: workspace:8.0.0-rc.25
+        version: link:../../../../packages/9-public/@prisma/orm-target-mysql
       '@prisma/orm-target-postgres':
         specifier: workspace:8.0.0-rc.25
         version: link:../../../../packages/9-public/@prisma/orm-target-postgres

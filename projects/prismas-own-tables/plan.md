@@ -14,7 +14,7 @@ Eight slices, one pull request each, in this order. PostgreSQL comes first becau
 | 2. PostgreSQL: split the marker into signatures and configuration | Merged into slice 1's branch by [prisma/orm#31242](https://github.com/prisma/orm/pull/31242), and into `main` with it |
 | 3. Commands read the policies from the database's configuration | Merged in [prisma/orm#31287](https://github.com/prisma/orm/pull/31287). Spec: [slices/3-policies-path/spec.md](slices/3-policies-path/spec.md) |
 | 4. Rename the concept from "marker" to "signature" | Merged in [prisma/orm#31297](https://github.com/prisma/orm/pull/31297). Spec: [slices/4-signature-rename/spec.md](slices/4-signature-rename/spec.md) |
-| 5. SQLite, MySQL, MariaDB and MongoDB | SQLite merged in [prisma/orm#31317](https://github.com/prisma/orm/pull/31317). MySQL and MariaDB, then MongoDB, not started. Spec: [slices/5-other-targets/spec.md](slices/5-other-targets/spec.md) |
+| 5. SQLite, MySQL, MariaDB and MongoDB | SQLite merged in [prisma/orm#31317](https://github.com/prisma/orm/pull/31317). MySQL and MariaDB in review, on the branch `mysql-prisma-space`. MongoDB not started. Spec: [slices/5-other-targets/spec.md](slices/5-other-targets/spec.md) |
 | 6. Prisma Studio reads the new names | Done: [prisma/studio#1615](https://github.com/prisma/studio/pull/1615) reads `prisma`, released in Studio 0.37.0. Console (`prisma/pdp-control-plane`) still moves to that release |
 | 7. Decide whether PostgreSQL's contract table becomes a documented feature | Not started |
 | 8. Where an extension pack's extension is installed | Not started. Design with the operator first |
@@ -69,10 +69,10 @@ Eight slices, one pull request each, in this order. PostgreSQL comes first becau
 
 **Known before starting.** MySQL's and MongoDB's runners check every space's schema, and their introspection hides Prisma's own tables by name, so the `_prisma` contract would fail its own check until that filter changes. SQLite changed a column default at `rc.15`, so its first migration accepts both. These targets are at Early Access; one that cannot be finished before `8.0.0` gets a ticket that stands alone.
 
-**Deferred to the MySQL and MariaDB pull request,** from the review of the SQLite part:
+**Done in the MySQL and MariaDB pull request,** from the review of the SQLite part: `bootstrapControlTableQueries` and `bootstrapSignQueries` are gone from `SqlControlAdapter`, and the SQL family's sign path creates no table; the Prisma-space error helpers that PostgreSQL and SQLite each held are in the SQL family, and each target passes where it keeps the tables.
 
-- Remove `bootstrapControlTableQueries` and `bootstrapSignQueries` from `SqlControlAdapter`, and the table-creation step (`createSignatureTable`) from the SQL family's sign path. PostgreSQL and SQLite return no statements from them; MySQL is the last target that uses them.
-- Move the Prisma-space error helpers (the target's `prismaTablesMissingSummary` and `PRISMA_TABLES_MISSING_WHY`, and the adapter's `prisma-tables-state.ts`) into the SQL family, with the clause that says where the release candidates kept the tables as a parameter. PostgreSQL and SQLite hold near-copies of them, and MySQL would add a third. The change touches PostgreSQL, so it waits for a pull request that may.
+**Still deferred,** from the same review:
+
 - The next action "Follow the upgrade instructions" is shown even when the first migration of Prisma's tables stops on a fresh database that was never upgraded. It comes from the framework's `prismaSpaceRunnerFailureError`, and PostgreSQL shows the same, so changing it is a framework change to raise with Will.
 - A second command racing the first can leave a duplicate `_prisma` ledger row for the first migration, on PostgreSQL and SQLite alike, because a plan from the empty contract always runs. It harms nothing; decide on it with the framework's `applyInstalledContractSpace` in the project's last slice.
 

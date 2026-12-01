@@ -2297,8 +2297,6 @@
 ./family/control-adapter: interface SqlControlAdapter, optional method holdSignatureLock?<T>(driver: SqlControlDriverInstance<TTarget>, work: () => Promise<T>): Promise<T>
 ./family/control-adapter: interface SqlControlAdapter, readonly required property databaseConfigLocation: string
 ./family/control-adapter: interface SqlControlAdapter, readonly required property signatureLocation: string
-./family/control-adapter: interface SqlControlAdapter, required method bootstrapControlTableQueries(): readonly DdlNode[]
-./family/control-adapter: interface SqlControlAdapter, required method bootstrapSignQueries(): readonly DdlNode[]
 ./family/control-adapter: interface SqlControlAdapter, required method initSignature(driver: SqlControlDriverInstance<TTarget>, space: string, destination: ContractSignatureDestination): Promise<void>
 ./family/control-adapter: interface SqlControlAdapter, required method insertSignature(driver: SqlControlDriverInstance<TTarget>, space: string, destination: ContractSignatureInsert): Promise<void>
 ./family/control-adapter: interface SqlControlAdapter, required method introspect(driver: SqlControlDriverInstance<TTarget>, contract?: unknown, schema?: string): Promise<SqlSchemaIRNode>
@@ -2375,6 +2373,8 @@
 ./family/control: function detectDestructiveChanges(from: SqlStorage | null, to: SqlStorage): readonly MigrationPlannerConflict[]
 ./family/control: function detectTableNameCaseChanges(input: { readonly issues: readonly SchemaDiffIssue[]; readonly tableOf: (issue: SchemaDiffIssue) => TableNameCaseGuardTable | undefined; readonly namespaceIdOf: (issue: SchemaDiffIssue) => string; readonly renameByHandStatements: (rename: TableRename) => readonly string[]; readonly renameTableCall: (rename: TableRenameRequest) => string; readonly contract: Contract<SqlStorage>; readonly defaultNamespaceId: string; }): SqlPlannerConflict[]
 ./family/control: function encodeStoredValue(value: StoredEnumValue, codec: StoredValueCodec | undefined): Promise<StoredEnumValue>
+./family/control: function errorPrismaTablesFromEarlierRelease(locations: PrismaTablesLocations): CliStructuredError
+./family/control: function errorPrismaTablesMissing(options: { readonly missing: readonly string[]; readonly locations: PrismaTablesLocations; readonly signatureLocation: string; }): CliStructuredError
 ./family/control: function extractCodecControlHooks(descriptors: ReadonlyArray<TargetBoundComponentDescriptor<'sql', string>>): Map<string, CodecControlHooks>
 ./family/control: function fieldEventStorage(field: { readonly namespaceId: string; readonly tableName: string; readonly columnName: string; }): SubjectStorage
 ./family/control: function fieldOfColumn(contract: ContractWithDomain, table: string, column: string): MigrationSubject | undefined
@@ -2401,6 +2401,9 @@
 ./family/control: function planVariantRowRewrites(input: { readonly statements: readonly ResolvedMigrationStatement[]; readonly fromContract: Contract<SqlStorage> | null; readonly contract: Contract<SqlStorage>; readonly tables: SchemaTables; }): Result<readonly VariantRowRewrite[], SqlPlannerConflict>
 ./family/control: function plannerFailure(conflicts: readonly SqlPlannerConflict[]): SqlPlannerFailureResult
 ./family/control: function plannerSuccess<TTargetDetails>(plan: SqlMigrationPlan<TTargetDetails>, appliedStatements: readonly AppliedMigrationStatement[], subjects: MigrationPlanSubjects, warnings?: readonly SqlPlannerConflict[]): SqlPlannerSuccessResult<TTargetDetails>
+./family/control: function prismaTablesFromEarlierRelease(space: string | undefined, releaseCandidateTablesExist: () => Promise<boolean>): Promise<boolean>
+./family/control: function prismaTablesMissingSummary(missing: readonly string[]): string
+./family/control: function prismaTablesMissingWhy(locations: PrismaTablesLocations): string
 ./family/control: function probeUnknownKeys(document: unknown, read: (document: unknown) => unknown, openPlaces: readonly DocumentPlace[]): UnknownKeyProbe
 ./family/control: function readColumnDefault(codec: @prisma/orm-framework.Codec, reported: { readonly literal: ReportedLiteralDefault; readonly raw: string; }, written: undefined | { readonly literal: ReportedLiteralDefault; readonly expression: string; }): Promise<ReadColumnDefault>
 ./family/control: function readReportedDefault(codec: @prisma/orm-framework.Codec, literal: ReportedLiteralDefault, raw: string): Promise<ReadReportedDefault>
@@ -2562,6 +2565,10 @@
 ./family/control: interface PlannedStoredRewrites, readonly required property variantRows: ReadonlyMap<OpFactoryCall, ModelCoordinate>
 ./family/control: interface PlannedStoredRewrites, required method operationIndexes(planCalls: readonly OpFactoryCall[], statement: ResolvedMigrationStatement): readonly number[]
 ./family/control: interface PlannedStoredRewrites<TCall extends OpFactoryCall>
+./family/control: interface PrismaTablesLocations
+./family/control: interface PrismaTablesLocations, readonly required property location: string
+./family/control: interface PrismaTablesLocations, readonly required property releaseCandidateLocation: string
+./family/control: interface PrismaTablesLocations, readonly required property releaseCandidateSource: string
 ./family/control: interface RequiredColumn
 ./family/control: interface RequiredColumn, readonly required property column: string
 ./family/control: interface RequiredColumn, readonly required property reason: RowsWithoutValue['reason']
@@ -2598,7 +2605,6 @@
 ./family/control: interface SqlControlExtensionDescriptor, readonly optional property queryOperations?: () => SqlOperationDescriptors
 ./family/control: interface SqlControlExtensionDescriptor<TTargetId extends string> extends ControlExtensionDescriptor<'sql', TTargetId>
 ./family/control: interface SqlControlFamilyInstance extends ControlFamilyInstance<'sql', SqlSchemaIRNode>, SchemaViewCapable<SqlSchemaIRNode>, PslContractInferCapable<SqlSchemaIRNode>, PslContractBuildCapable<Contract<SqlStorage>>, OperationPreviewCapable, SqlFamilyInstanceState
-./family/control: interface SqlControlFamilyInstance, required method bootstrapControlTableQueries(): readonly DdlNode[]
 ./family/control: interface SqlControlFamilyInstance, required method classifyEntityKind(issue: SchemaDiffIssue): string | undefined
 ./family/control: interface SqlControlFamilyInstance, required method classifySubjectGranularity(issue: SchemaDiffIssue): DiffSubjectGranularity | undefined
 ./family/control: interface SqlControlFamilyInstance, required method deserializeContract(contractJson: unknown): Contract

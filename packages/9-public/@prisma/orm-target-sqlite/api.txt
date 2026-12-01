@@ -787,8 +787,6 @@
 ./adapter/control: class SqliteControlAdapter, readonly required property familyId: "sql"
 ./adapter/control: class SqliteControlAdapter, readonly required property signatureLocation: "prisma_signatures"
 ./adapter/control: class SqliteControlAdapter, readonly required property targetId: "sqlite"
-./adapter/control: class SqliteControlAdapter, required method bootstrapControlTableQueries(): readonly DdlNode[]
-./adapter/control: class SqliteControlAdapter, required method bootstrapSignQueries(): readonly DdlNode[]
 ./adapter/control: class SqliteControlAdapter, required method initSignature(driver: SqlControlDriverInstance<'sqlite'>, space: string, destination: ContractSignatureDestination): Promise<void>
 ./adapter/control: class SqliteControlAdapter, required method insertSignature(driver: SqlControlDriverInstance<'sqlite'>, space: string, destination: ContractSignatureInsert): Promise<void>
 ./adapter/control: class SqliteControlAdapter, required method introspect(driver: SqlControlDriverInstance<'sqlite'>, contract?: unknown): Promise<SqlSchemaIR>
@@ -826,8 +824,6 @@
 ./adapter: class SqliteControlAdapter, readonly required property familyId: "sql"
 ./adapter: class SqliteControlAdapter, readonly required property signatureLocation: "prisma_signatures"
 ./adapter: class SqliteControlAdapter, readonly required property targetId: "sqlite"
-./adapter: class SqliteControlAdapter, required method bootstrapControlTableQueries(): readonly DdlNode[]
-./adapter: class SqliteControlAdapter, required method bootstrapSignQueries(): readonly DdlNode[]
 ./adapter: class SqliteControlAdapter, required method initSignature(driver: SqlControlDriverInstance<'sqlite'>, space: string, destination: ContractSignatureDestination): Promise<void>
 ./adapter: class SqliteControlAdapter, required method insertSignature(driver: SqlControlDriverInstance<'sqlite'>, space: string, destination: ContractSignatureInsert): Promise<void>
 ./adapter: class SqliteControlAdapter, required method introspect(driver: SqlControlDriverInstance<'sqlite'>, contract?: unknown): Promise<SqlSchemaIR>
@@ -1106,7 +1102,7 @@
 ./target/codecs: function sqliteNowExpressionFor(dataTypeId: string | undefined): string | undefined
 ./target/codecs: type JsonValue = boolean | null | number | readonly JsonValue[] | string | { readonly [key: string]: JsonValue; }
 ./target/codecs: type SqliteCodecRegistry = CodecRegistry & SqliteCodecDescriptorRegistry
-./target/contract-free: const PRISMA_TABLES_MISSING_WHY: string
+./target/contract-free: const PRISMA_TABLES_LOCATIONS: { readonly releaseCandidateLocation: "the tables `_prisma_marker` and `_prisma_ledger`"; readonly releaseCandidateSource: "the tables _prisma_marker and _prisma_ledger"; readonly location: "`prisma_signatures`, `prisma_config` and `prisma_ledger`"; }
 ./target/contract-free: const PRISMA_TABLE_NAMES: { readonly signatures: "prisma_signatures"; readonly config: "prisma_config"; readonly ledger: "prisma_ledger"; }
 ./target/contract-free: const RELEASE_CANDIDATE_TABLE_NAMES: { readonly signaturesAndPolicies: "_prisma_marker"; readonly ledger: "_prisma_ledger"; }
 ./target/contract-free: const RESERVED_TABLE_NAMES: ReadonlySet<string>
@@ -1117,7 +1113,6 @@
 ./target/contract-free: function columnExistsAst(table: string, column: string): ColumnExistsCheckBuilder
 ./target/contract-free: function createTable(options: { readonly table: string; readonly schema?: string; readonly ifNotExists?: boolean; readonly columns: readonly DdlColumn[]; readonly constraints?: readonly DdlTableConstraint[]; }): SqliteCreateTable
 ./target/contract-free: function indexExistsAst(indexName: string): IndexExistsCheckBuilder
-./target/contract-free: function prismaTablesMissingSummary(missing: readonly PrismaTableName[]): string
 ./target/contract-free: function sqliteTable<Schema extends ColumnSchema>(name: string, columns: Schema): TableHandle<Schema>
 ./target/contract-free: function tableExistsAst(tableName: string): TableExistsCheckBuilder
 ./target/contract-free: interface ColumnExistsCheckBuilder
@@ -1849,7 +1844,7 @@
 ./target: class TypeScriptRenderableSqliteMigration, readonly required property get spaceId(): string
 ./target: class TypeScriptRenderableSqliteMigration, required method describe(): MigrationMeta
 ./target: class TypeScriptRenderableSqliteMigration, required method renderTypeScript(migrationModule: string): string
-./target: const PRISMA_TABLES_MISSING_WHY: string
+./target: const PRISMA_TABLES_LOCATIONS: { readonly releaseCandidateLocation: "the tables `_prisma_marker` and `_prisma_ledger`"; readonly releaseCandidateSource: "the tables _prisma_marker and _prisma_ledger"; readonly location: "`prisma_signatures`, `prisma_config` and `prisma_ledger`"; }
 ./target: const PRISMA_TABLE_NAMES: { readonly signatures: "prisma_signatures"; readonly config: "prisma_config"; readonly ledger: "prisma_ledger"; }
 ./target: const RELEASE_CANDIDATE_TABLE_NAMES: { readonly signaturesAndPolicies: "_prisma_marker"; readonly ledger: "_prisma_ledger"; }
 ./target: const RESERVED_TABLE_NAMES: ReadonlySet<string>
@@ -1962,7 +1957,6 @@
 ./target: function escapeLiteral(value: string): string
 ./target: function indexExistsAst(indexName: string): IndexExistsCheckBuilder
 ./target: function isSqliteCodecDescriptor(value: unknown): value is AnySqliteCodecDescriptor
-./target: function prismaTablesMissingSummary(missing: readonly PrismaTableName[]): string
 ./target: function quoteIdentifier(identifier: string): string
 ./target: function rawSql(op: Op): Op
 ./target: function readSqliteDefault(rawDefault: string, declaredType: string): SqliteReportedDefault
