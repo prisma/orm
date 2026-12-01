@@ -26,7 +26,7 @@ changes:
         - 'pgvector\.cosine|postgis\.geometry|paradedb/bm25'
   - id: extension-client-goes-by-the-contract
     summary: |
-      The SQL runtime no longer adds the target's, adapter's, driver's and extensions' capabilities to the contract's. `createExecutionContext` ignores its `driver` option, and Prisma 8.0 removes it. A contract stores what it requires as `requiredCapabilities`, with every flag under `db` or `conn`. A contract built by hand, as in a test, lists every capability the code uses there, and `transaction()` needs it to require `conn.interactiveTransactions`.
+      The SQL runtime no longer adds the target's, adapter's, driver's and extensions' capabilities to the contract's. `createExecutionContext` ignores its `driver` option, and Prisma 8.0 removes it. A contract stores what it requires as `requiredCapabilities`, a sorted list of keys prefixed `db.` or `conn.`, such as `db.returning`. A contract built by hand, as in a test, lists every capability the code uses there, and `transaction()` needs it to require `conn.interactiveTransactions`.
     detection:
       glob: "**/*.{ts,mts,cts}"
       matches:
@@ -258,7 +258,7 @@ Change these, if the extension has them. The old import paths and the ignored la
 | Before | After |
 | --- | --- |
 | `postgresAdapterCapabilities` from `@prisma/orm-target-postgres/adapter/adapter` | Nothing: it is empty. Remove the import and the code that reads it |
-| The flags that `postgresAdapterCapabilities` listed | `postgres15` to `postgres18` from `@prisma/orm-postgres/contract-builder` or `@prisma/orm-postgres/config`, or the table they are built from, `postgresCapabilitiesByVersion` (one row per version, each with its flags under `db`) from `@prisma/orm-target-postgres/target/server-version` |
+| The capabilities that `postgresAdapterCapabilities` listed | `postgres15` to `postgres18` from `@prisma/orm-postgres/contract-builder` or `@prisma/orm-postgres/config`, or the table they are built from, `postgresCapabilitiesByVersion` (one row per version, each a list of keys such as `db.returning`) from `@prisma/orm-target-postgres/target/server-version` |
 | `renderLoweredSql(ast, contract, codecs, dataTypeLookup, capabilities)` from `@prisma/orm-target-postgres/adapter/sql-renderer` | `renderLoweredSql(ast, contract, codecs, dataTypeLookup)`: drop the last argument, which is ignored. The `platform-paths-an-extension-uses` change then stops publishing it, so an extension that rendered SQL itself copies what it needs |
 | `POSTGRES_MIN_SERVER_VERSION` from `@prisma/orm-target-postgres/target/server-version` | `POSTGRES_MIN_SERVER_VERSION` from `@prisma/orm-target-postgres/target/server-version-range` |
 | `pgVersion` (text) on `PostgresDatabaseSchemaNode` and `PostgresDatabaseSchemaNodeInput` from `@prisma/orm-target-postgres/target/types` | `serverVersionNumber`: the server's `server_version_num` as a number, such as `150004` for 15.4, or `undefined` when it could not be read |

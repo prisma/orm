@@ -6954,7 +6954,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "08915fa6a72c09c9",
-    "reason": "Takes the capabilities a contract requires as `requiredCapabilities`, in place of `capabilities`, and no longer takes `target` or `targetFamily`: the profile hash covers only the capabilities that are on. Its required capabilities, and the capabilities components declare, are now a sorted list of keys such as `db.returning`."
+    "reason": "Takes the capabilities a contract requires as `requiredCapabilities`, in place of `capabilities`, and no longer takes `target` or `targetFamily`: the profile hash covers only the sorted list of required capability keys, such as `db.returning`. The capabilities components declare are lists of keys too."
   },
   {
     "path": "./contract/apply-specifier-default-control-policy",
@@ -6999,7 +6999,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "08915fa6a72c09c9",
-    "reason": "Takes the capabilities a contract requires as `requiredCapabilities`, in place of `capabilities`, and no longer takes `target` or `targetFamily`: the profile hash covers only the capabilities that are on. Its required capabilities, and the capabilities components declare, are now a sorted list of keys such as `db.returning`."
+    "reason": "Takes the capabilities a contract requires as `requiredCapabilities`, in place of `capabilities`, and no longer takes `target` or `targetFamily`: the profile hash covers only the sorted list of required capability keys, such as `db.returning`. The capabilities components declare are lists of keys too."
   },
   {
     "path": "./contract/types",

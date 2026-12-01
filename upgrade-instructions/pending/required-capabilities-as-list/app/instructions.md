@@ -9,6 +9,7 @@ changes:
         - 'requiredCapabilities\??\.(db|conn)\b'
         - 'requiredCapabilities(\?\.)?\[\s*[''"](db|conn)[''"]'
         - '\b[Pp]ostgresRequiredCapabilities\b'
+        - 'Object\.(?:entries|keys|values)\(\s*[\w.?]*\.(?:required)?[cC]apabilities\b'
   - id: stored-required-capabilities-as-list
     summary: |
       This release refuses a `contract.json` or migration snapshot whose `requiredCapabilities` is grouped by prefix, as a development build wrote it, with `CONTRACT.VALIDATION_FAILED`. The `contract-hash-inputs` script of this release, which every project runs, rewrites it to the sorted list of keys and computes its profile hash again; then each database is signed as the `contract-hash-inputs` instructions say. A contract already in the list form keeps its profile hash.
@@ -27,6 +28,7 @@ changes:
 In each file the detection matches:
 
 - Replace a read of one capability, `X.requiredCapabilities.db.returning` or `X.requiredCapabilities.db?.returning`, with `X.requiredCapabilities.includes('db.returning')`. Do the same for `conn.` keys.
+- Code that walks the groups and their flags, such as `Object.entries(X.requiredCapabilities).flatMap(([namespace, flags]) => Object.entries(flags)…)`, iterates `X.requiredCapabilities` directly: each entry is a key such as `db.returning`.
 - Replace `prismaContract(path, { requiredCapabilities: postgresRequiredCapabilities([...]) })` with `prismaContract(path, { requiredCapabilities: [...] })`, passing the list directly, and remove the `postgresRequiredCapabilities` import. Do the same for `prisma7Contract`. A type annotation `PostgresRequiredCapabilities` becomes `RequiredCapabilities`, from the same entry.
 
 ## `stored-required-capabilities-as-list`
