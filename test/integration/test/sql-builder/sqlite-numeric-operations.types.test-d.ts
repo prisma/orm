@@ -19,6 +19,7 @@ declare const total: Column<'sqlite/bigint@1', false>;
 declare const amount: Column<'sqlite/decimal@1', false>;
 declare const maybeVisits: Column<'sqlite/integer@1', true>;
 declare const ratio: Column<'sqlite/real@1', false>;
+declare const count: Column<'sqlite/bigintnumber@1', false>;
 declare const db: SqliteClient<Contract>;
 
 test('a SQLite contract types the operations by the first argument codec', () => {
@@ -31,6 +32,9 @@ test('a SQLite contract types the operations by the first argument codec', () =>
 test('divide returns a real and integerDivide the first argument codec', () => {
   expectTypeOf(fns.divide(visits, 3)).toEqualTypeOf<Column<'sqlite/real@1', false>>();
   expectTypeOf(fns.divide(total, 2n)).toEqualTypeOf<Column<'sqlite/real@1', false>>();
+  expectTypeOf(fns.divide(count, 3)).toEqualTypeOf<Column<'sqlite/real@1', false>>();
+  expectTypeOf(fns.divide(ratio, 2)).toEqualTypeOf<Column<'sqlite/real@1', false>>();
+  expectTypeOf(fns.integerDivide(count, 3)).toEqualTypeOf<Column<'sqlite/bigintnumber@1', false>>();
   expectTypeOf(fns.integerDivide(visits, 3)).toEqualTypeOf<Column<'sqlite/integer@1', false>>();
   expectTypeOf(fns.integerDivide(total, 2n)).toEqualTypeOf<Column<'sqlite/bigint@1', false>>();
   expectTypeOf(fns.integerDivide(maybeVisits, 3)).toEqualTypeOf<Column<'sqlite/integer@1', true>>();
