@@ -201,3 +201,35 @@ With a view on `_prisma_marker` and a trigger on `_prisma_ledger` (projects `t4m
 Smaller: the constraint message tells a MySQL user that "MariaDB keeps them per table, so it passes there", which does not help them. `MIGRATION.PRECHECK_FAILED` links to `error-reference#MIGRATION.PRECHECK_FAILED` while other codes link to `error-reference/<code>`; the SQLite report shows the same.
 
 Not about this change: the storage hashes differ between the release candidates and this branch (see Setup), and `migration log` prints its tab-separated rows on both output streams, so with `2>&1` they appear twice.
+
+## Follow-up on c42c8db3f4
+
+The branch moved on to `c42c8db3f4`, which includes `f12e9ab1e0`. I rebuilt once under the lock (exit 0, 103 of 103 tasks, 91 from cache, `wip/qa-mysql/build-2.log`) and ran four more checks on MySQL and MariaDB, with the same setup and the same hash alignment as above. Result: all four pass. Findings 1 and 2 above are fixed.
+
+| Check | MySQL | MariaDB |
+| --- | --- | --- |
+| 1. A move stopped part way, at two points | Pass | Pass |
+| 2. A release candidate runs again on an upgraded database | Pass | Pass |
+| 3. A view on `_prisma_marker` and a trigger on `_prisma_ledger` together | Pass | Pass |
+| 4. A project foreign key named `prisma_config_single_row` | Pass | Not run (MariaDB keeps constraint names per table) |
+
+**1. A move stopped part way** (projects `f1a`, `f1b`, `f1mcopy`, `f1mdrop`). On an rc.25 database with a migrate-only policy, I ran the first migration's own statements by hand: once up to the copy of the ledger (`wip/qa-mysql/stop-after-copy.sql`), once up to and including `DROP TABLE _prisma_ledger` (`stop-after-drop.sql`). No `_prisma` row is written at either point. `db verify`, `migration status` and `migration log` each exit 2 with `CONTRACT.PRISMA_SPACE_BEHIND` and change nothing. After the copy, both old tables are still there:
+
+```
+  why: They were being moved from the tables `_prisma_marker` and `_prisma_ledger`, where the release candidates of Prisma 8 kept them, into `prisma_signatures`, `prisma_config` and `prisma_ledger`, and the move stopped part way, so this release cannot read which contract the database matches until it has finished.
+```
+
+After the drop, only `_prisma_marker` is left, and the message names only it: "They were being moved from the table `_prisma_marker`, …". The same text on MariaDB. In all four, `db migrate` then printed "brought up to date" and applied `add_name`. Afterwards no old table is left, `prisma_signatures` holds `_prisma` and `app`, `prisma_config` holds `{"change": ["migrate"]}`, the ledger rows keep their order, and `db verify` passes.
+
+**2. A release candidate runs again on an upgraded database** (`f1a` with `f2rc`, `f1mcopy` with `f2mrc`). From a separate folder with the release candidate's packages and its own contract, I ran its `db sign` on the upgraded database. It signed ("(no marker before)") and created `_prisma_marker` with an `app` row. It did not create `_prisma_ledger`. Its `db update` wanted to drop `prisma_config` as a table no model stores, and stopped to ask for consent, which I did not give. So I created `_prisma_ledger` with the release candidate's own definition and one row by SQL. With both old tables beside the new ones, this branch's `db verify` passed, `migration status` said "✔ Up to date" and `migration log` listed the history, all exit 0, and nothing changed. `db migrate` said "✔ Already up to date". A new migration (`add_bio` on MariaDB; `add_bio` and `add_tag` on MySQL) was planned and applied normally, and `db verify` passed afterwards. The old tables are left as they are, with the release candidate's rows.
+
+**3. A view and a trigger together** (`f3mysql`, `f3maria`). One run names both, on both databases, and changes nothing:
+
+```
+✘ [MIGRATION.PRECHECK_FAILED] Table "_prisma_marker" cannot be dropped while view `marker_view` depends on it, and table "_prisma_ledger" cannot be dropped while trigger `ledger_touch` depends on it.
+  … In this database, those objects are view `marker_view` and trigger `ledger_touch`.
+```
+
+After dropping both, the next run brought the tables up to date. A small wording point: the `why` still begins "No view, trigger, routine or scheduled event may name table \"_prisma_marker\"", naming only the first table, though the summary and the list cover both.
+
+**4. A foreign key named `prisma_config_single_row` on MySQL** (`f4`). On an rc.25 database with `pets.owner_id` referencing `owners.id` under that constraint name, `db migrate` brought the tables up to date and applied `add_name`, exit 0. The database then has both the project's foreign key and Prisma's check constraint under that name. `db verify` passes.
