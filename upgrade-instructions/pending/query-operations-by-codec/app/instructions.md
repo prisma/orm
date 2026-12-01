@@ -27,4 +27,15 @@ becomes
 export type QueryOperationTypes = PgTargetQueryOps<CodecTypes> | PgVectorQueryOperationTypes<CodecTypes>;
 ```
 
-If the application now stops at start-up or at `prisma contract emit` with `CONTRACT.PACK_CONTRIBUTION_INVALID`, two of its packages provide an operation with one name for one codec, or an extension provides an operation named like a built-in function, field method or aggregate (`eq`, `and`, `like`, `count` and the others the message names), or an extension's aggregate has the name of another package's operation, or two packages provide overloads of one aggregate operation for one codec. These used to replace each other without an error. The message names both packages: compose only one of them, or upgrade the extension to a version that renames its operation.
+If the application now stops at start-up or at `prisma contract emit` with `CONTRACT.PACK_CONTRIBUTION_INVALID`, the message names the packages and the reason. These used to replace each other without an error, or to stop on a less helpful error:
+
+- two packages provide an operation with one name for one codec;
+- an extension provides an operation named like a built-in function, field method, or an aggregate or query operation the target has (`eq`, `and`, `like`, `count`, `ilike`, `fullTextMatches` and the others the message names);
+- a package provides an operation named like a member every JavaScript object or promise has, such as `toString`, `valueOf` or `then`;
+- two packages provide an operation of one name that `fns` has no codec to choose between: both for list fields, or one without a field to apply to;
+- an extension's aggregate has the name of a query operation, its own or another package's;
+- two packages provide overloads of one aggregate operation for one codec.
+
+Compose only one of the packages, or upgrade the extension to a version that renames its operation.
+
+On a contract without query operations, such as every SQLite, MySQL and MariaDB contract, a misspelt `fns` function or field method now fails to compile where it used to type as `never`. Correct the name.

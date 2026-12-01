@@ -23,8 +23,9 @@ This package provides SQL-specific operation types that extend the generic `Oper
   - `SqlQueryOperations`: The settled operations of a composed stack, keyed by name and codec, with `fromExtensions`, the operations extensions provide under each name; `ExecutionContext.queryOperations` has this type
 
 - **Registry Factory**: Typed factory for creating SQL operation registries
-  - `createSqlOperationRegistry()`: Creates a `SqlOperationRegistry`. Beyond the framework's refusal of two packages on one codec, it refuses a name in `reservedQueryOperationNames` or one every JavaScript object or promise has, two operations of one name for list fields, and an operation without `self` beside another of its name, since `fns.<name>` has no codec to choose by among them. The SQL stack settles through `settleSqlQueryOperations` in `@internal/sql-relational-core/query-operation-settlement`, which start-up and `contract emit` both call
-  - `reservedQueryOperationNames`: The names of the built-in `fns` functions, ORM field members and SQL target aggregates in 8.0, which no operation may take. A function, field method or target aggregate added after 8.0.0 does not join it; an operation with its name wins over it (ADR 342)
+  - `createSqlOperationRegistry()`: Creates a `SqlOperationRegistry`. Beyond the framework's refusal of two packages on one codec, it refuses a name in `objectMemberNames` from any package and an extension's name in `reservedQueryOperationNames`, two operations of one name for list fields, and an operation without `self` beside another of its name, since `fns.<name>` has no codec to choose by among them. The SQL stack settles through `settleSqlQueryOperations` in `@internal/sql-relational-core/query-operation-settlement`, which start-up and `contract emit` both call
+  - `objectMemberNames`: Every `Object.prototype` name and `then`, which no query operation and no aggregate operation may take
+  - `reservedQueryOperationNames`: The names of the built-in `fns` functions, ORM field members, and SQL target aggregates and query operations in 8.0, which no extension's operation may take. A name of these kinds added after 8.0.0 does not join it; an operation with its name wins over it (ADR 342)
 
 ## Architecture
 
