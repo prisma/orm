@@ -1,4 +1,5 @@
 import { readdir, stat } from 'node:fs/promises';
+import type { FutureCase, NonExhaustive } from '@internal/utils/types';
 import { join } from 'pathe';
 import { MANIFEST_FILE } from './io';
 import { APP_SPACE_ID, RESERVED_SPACE_SUBDIR_NAMES } from './space-layout';
@@ -120,7 +121,7 @@ export interface VerifyContractSpacesInputs {
   readonly signatureLocation: string;
 }
 
-export type SpaceVerifierViolation =
+export type SpaceVerifierViolation = NonExhaustive<
   | {
       readonly kind: 'declaredButUnmigrated';
       readonly spaceId: string;
@@ -149,12 +150,9 @@ export type SpaceVerifierViolation =
       readonly onDiskInvariants: readonly string[];
       readonly signatureInvariants: readonly string[];
       readonly remediation: string;
-    }
-  | {
-      readonly kind: '%future added value';
-      readonly spaceId: string;
-      readonly remediation: string;
-    };
+    },
+  'kind'
+>;
 
 export type VerifyContractSpacesResult =
   | { readonly ok: true }
@@ -263,17 +261,17 @@ export function verifyContractSpaces(
     return { ok: true };
   }
 
-  const kindOrder: Record<SpaceVerifierViolation['kind'], number> = {
+  const kindOrder: Readonly<Record<string, number>> = {
     declaredButUnmigrated: 0,
     orphanSignature: 1,
     orphanSpaceDir: 2,
     hashMismatch: 3,
     invariantsMismatch: 4,
-    '%future added value': 5,
-  };
+  } satisfies Record<Exclude<SpaceVerifierViolation['kind'], FutureCase>, number>;
+  const orderOf = (kind: string) => (Object.hasOwn(kindOrder, kind) ? kindOrder[kind] : 5) ?? 5;
 
   violations.sort((a, b) => {
-    const k = kindOrder[a.kind] - kindOrder[b.kind];
+    const k = orderOf(a.kind) - orderOf(b.kind);
     if (k !== 0) return k;
     if (a.spaceId < b.spaceId) return -1;
     if (a.spaceId > b.spaceId) return 1;

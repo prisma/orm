@@ -1488,6 +1488,9 @@ importers:
       '@repo/tsdown':
         specifier: workspace:8.0.0-rc.25
         version: link:../../../0-config/tsdown
+      arktype-second-copy:
+        specifier: npm:arktype@2.2.9
+        version: arktype@2.2.9
       tsdown:
         specifier: 'catalog:'
         version: 0.22.14(tsx@4.23.15)(typescript@5.9.3)
@@ -1716,9 +1719,6 @@ importers:
       arktype:
         specifier: ^2.2.9
         version: 2.2.10
-      ci-info:
-        specifier: ^4.3.1
-        version: 4.4.0
       clipanion:
         specifier: 4.0.0-rc.4
         version: 4.0.0-rc.4(typanion@3.14.0)
@@ -3965,6 +3965,9 @@ importers:
 
   packages/3-targets/0-shared/type-implementations:
     dependencies:
+      '@internal/utils':
+        specifier: workspace:8.0.0-rc.25
+        version: link:../../../1-framework/0-foundation/utils
       temporal-spec:
         specifier: 1.0.1
         version: 1.0.1
@@ -5503,6 +5506,9 @@ importers:
       '@internal/sql-errors':
         specifier: workspace:8.0.0-rc.25
         version: link:../../../2-sql-family/1-core/errors
+      '@prisma/cli-engine':
+        specifier: 0.10.4
+        version: 0.10.4(@prisma/management-api-sdk@1.76.0)(magicast@0.5.4)
       '@repo/test-utils':
         specifier: workspace:8.0.0-rc.25
         version: link:../../../../test/utils
@@ -6765,9 +6771,6 @@ importers:
       c12:
         specifier: ^3.3.4
         version: 3.3.4(magicast@0.5.4)
-      ci-info:
-        specifier: ^4.3.1
-        version: 4.4.0
       clipanion:
         specifier: 4.0.0-rc.4
         version: 4.0.0-rc.4(typanion@3.14.0)
@@ -7248,6 +7251,9 @@ importers:
       '@prisma/orm-target-postgres':
         specifier: workspace:8.0.0-rc.25
         version: link:../../../../packages/9-public/@prisma/orm-target-postgres
+      '@prisma/orm-target-sqlite':
+        specifier: workspace:8.0.0-rc.25
+        version: link:../../../../packages/9-public/@prisma/orm-target-sqlite
       '@prisma/orm-toolchain':
         specifier: workspace:8.0.0-rc.25
         version: link:../../../../packages/9-public/@prisma/orm-toolchain

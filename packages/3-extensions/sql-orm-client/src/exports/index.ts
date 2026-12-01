@@ -31,6 +31,8 @@ export {
   type DeclaredFieldsFragment,
   type DeclaredFieldsFragmentCallbackTools,
   type FragmentFacts,
+  type FragmentMember,
+  fragmentMember,
   orderByField,
 } from '../fragments';
 export { GroupedCollection } from '../grouped-collection';
@@ -38,7 +40,6 @@ export { createModelAccessor } from '../model-accessor';
 export type {
   CollectionClasses,
   NoCollectionClasses,
-  OrmClientRootMembers,
   OrmOptions,
 } from '../orm';
 export { checkCollectionClasses, orm } from '../orm';
@@ -92,6 +93,7 @@ export type {
   RelationsOf,
   RuntimeQueryable,
   ScalarUpdateInput,
+  ScalarUpdateValues,
   ShorthandWhereFilter,
   ToManyRelationAccessor,
   ToOneRelationAccessor,

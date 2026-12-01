@@ -4,7 +4,7 @@ Work this project found and did not do. Each item says what is wrong today and w
 
 ## A contract source given no capabilities is not refused
 
-A config built without the PostgreSQL package's `defineConfig` that forgets `postgresRequiredCapabilities` emits a contract with no database capabilities, and nothing refuses it. Refusing it needs the SQL family to know that a target expects some. Done is a refusal at emit that names the missing call.
+A config built without the PostgreSQL package's `defineConfig` that forgets `requiredCapabilities` in the source options, or gives an empty list, emits a contract with no capabilities, and nothing refuses it. Refusing it needs the SQL family to know that a target expects some. Done is a refusal at emit that names the missing option.
 
 ## What the ORM client does without interactive transactions
 

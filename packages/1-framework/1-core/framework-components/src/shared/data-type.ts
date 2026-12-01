@@ -16,8 +16,9 @@ import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
 import { InvariantError, isInvariantError } from '@internal/utils/invariant-error';
 import { structuredError } from '@internal/utils/structured-error';
-import { type as arktype, type Type } from 'arktype';
+import type { StandardSchemaV1 } from '@standard-schema/spec';
 import { canonicalizeJson } from '../utils/canonicalize-json';
+import { contributedSchemaIssues } from './contributed-schema-issues';
 import { DATA_TYPE_ID_PATTERN } from './data-type-id-pattern';
 import { refuseJsonValue } from './json-readers';
 import { runtimeError } from './runtime-error';
@@ -48,6 +49,50 @@ export interface ListCast {
 
 /** A data type's parameters: an empty object for a type without any. */
 export type DataTypeParams = Readonly<Record<string, unknown>>;
+
+/** Whether a data type's parameter must be given or may be left out. */
+export type DataTypeParamKind = 'required' | 'optional';
+
+/** Each parameter a data type declares, and whether it is required. */
+export type DataTypeParamKeys = Readonly<Record<string, DataTypeParamKind>>;
+
+type KeysOfAnyMember<Params> = Params extends unknown ? keyof Params & string : never;
+
+type ParamKindIn<Params, K extends string> = Params extends unknown
+  ? K extends keyof Params
+    ? Partial<Pick<Params, K>> extends Pick<Params, K>
+      ? 'optional'
+      : 'required'
+    : 'optional'
+  : never;
+
+/** The parameter keys of a schema of `Params`: every key any member of `Params` lists, required only when every member requires it. Any record of keys when `Params` does not list its keys. */
+export type DataTypeParamKeysOf<Params> =
+  string extends KeysOfAnyMember<Params>
+    ? DataTypeParamKeys
+    : {
+        readonly [K in KeysOfAnyMember<Params>]: 'optional' extends ParamKindIn<Params, K>
+          ? 'optional'
+          : 'required';
+      };
+
+type NamedKeysOf<Params> = string extends KeysOfAnyMember<Params> ? never : KeysOfAnyMember<Params>;
+
+type ParamsSchemaDeclaration<Params extends DataTypeParams> = {
+  readonly params: StandardSchemaV1<Params>;
+  readonly paramKeys: DataTypeParamKeysOf<Params>;
+};
+
+/** A data type's parameter schema, a Standard Schema of its parameters from any library, with the keys it declares; or neither, when the parameters name no keys and narrow no values ({@link DataTypeParams}, `{}` or `Record<never, never>`). Any other parameters, given as a type argument or inferred from a hook, come only with a schema, since nothing else checks them. A hook generic over its parameters, or typed `DataTypeParams & {…}`, is not caught, and still needs one. */
+export type DataTypeParamsDeclaration<Params extends DataTypeParams = DataTypeParams> = [
+  NamedKeysOf<Params>,
+] extends [never]
+  ? DataTypeParams extends Params
+    ?
+        | { readonly params?: undefined; readonly paramKeys?: undefined }
+        | ParamsSchemaDeclaration<Params>
+    : ParamsSchemaDeclaration<Params>
+  : ParamsSchemaDeclaration<Params>;
 
 class DataTypeValueRecord<J extends JsonValue> {
   readonly #constructedByItsType = true;
@@ -83,8 +128,10 @@ export type DataTypeSpelling = (json: JsonValue, params: DataTypeParams) => Json
 
 export interface DataType {
   readonly id: DataTypeId;
-  /** An arktype object schema of the type's parameters. A type without one has no parameters. */
-  readonly params?: Type<unknown>;
+  /** A Standard Schema of the type's parameters, from any library. A type without one has no parameters. */
+  readonly params?: StandardSchemaV1;
+  /** Each parameter `params` declares, and whether it is required; present exactly when `params` is. */
+  readonly paramKeys?: DataTypeParamKeys;
   /** Keyed by the id of the type each cast takes values of. */
   readonly casts: Readonly<Record<DataTypeId, Cast>>;
   readonly listCast?: ListCast;
@@ -98,8 +145,8 @@ export interface DataType {
   readonly equalityKey?: (json: JsonValue) => string;
 }
 
-export interface DataTypeSpec {
-  readonly params?: Type<unknown>;
+/** A data type's declaration: how it reads, spells and casts its values, and its parameter schema with the keys it declares, or neither. */
+export type DataTypeSpec<Params extends DataTypeParams = DataTypeParams> = {
   readonly casts?: Readonly<Record<string, Cast>>;
   readonly listCast?: { readonly of: readonly string[]; readonly cast: ListCast['cast'] };
   /** Accepts every spelling of a value the type holds, and refuses anything else. */
@@ -108,9 +155,9 @@ export interface DataTypeSpec {
   readonly spell?: DataTypeSpelling;
   /** See {@link DataType.equalityKey}. */
   readonly equalityKey?: (json: JsonValue) => string;
-  /** The one form of parameters that mean the same type, such as `numeric(10)` and `numeric(10,0)`; a value stores its parameters in it. A type whose parameters have one form only declares none. */
-  normalize?(params: DataTypeParams): DataTypeParams;
-}
+  /** The one form of parameters that mean the same type, such as `numeric(10)` and `numeric(10,0)`; a value stores its parameters in it. It is called only with parameters `params` accepts; a value keeps other parameters as written, so the error that refuses them names what was written. A type whose parameters have one form only declares none. */
+  readonly normalize?: (params: Params) => Params;
+} & DataTypeParamsDeclaration<Params>;
 
 /** The assembled types of one stack, by id. */
 export interface DataTypeLookup {
@@ -131,14 +178,24 @@ export function dataTypeId(id: string): DataTypeId {
 }
 
 /** Declare a data type. Every id it names, its own and each cast's source, is validated here. */
-export function dataType(id: string, spec: DataTypeSpec): DataType {
+export function dataType<Params extends DataTypeParams = DataTypeParams>(
+  id: string,
+  spec: DataTypeSpec<Params>,
+): DataType {
   const typeId = dataTypeId(id);
+  checkParamsDeclaration(`Data type ${typeId}`, spec);
   const casts: Record<string, Cast> = {};
   for (const [source, cast] of Object.entries(spec.casts ?? {})) {
     casts[dataTypeId(source)] = cast;
   }
   const listCast = spec.listCast;
-  const { read, spell, normalize } = spec;
+  const { read, spell } = spec;
+  const declaredNormalize = spec.normalize;
+  const normalize =
+    declaredNormalize === undefined
+      ? undefined
+      : (params: DataTypeParams): DataTypeParams =>
+          isParamsOf(typeId, spec.params, params) ? declaredNormalize(params) : params;
   const construct = (json: JsonValue, params: DataTypeParams): DataTypeValue =>
     new DataTypeValueRecord(
       typeId,
@@ -174,6 +231,7 @@ export function dataType(id: string, spec: DataTypeSpec): DataType {
   return {
     id: typeId,
     ...ifDefined('params', spec.params),
+    ...ifDefined('paramKeys', spec.paramKeys),
     casts,
     ...(listCast === undefined
       ? {}
@@ -188,6 +246,64 @@ export function dataType(id: string, spec: DataTypeSpec): DataType {
   };
 }
 
+function isParamsOf<Params extends DataTypeParams>(
+  id: DataTypeId,
+  schema: StandardSchemaV1<Params> | undefined,
+  params: DataTypeParams,
+): params is Params {
+  return schema === undefined || paramsIssues(id, schema, params) === undefined;
+}
+
+function paramsIssues(
+  id: DataTypeId,
+  schema: StandardSchemaV1,
+  params: Readonly<Record<string, unknown>>,
+): readonly StandardSchemaV1.Issue[] | undefined {
+  return contributedSchemaIssues(schema, params, {
+    description: `The parameter schema of data type ${id}`,
+    meta: { dataType: id },
+  });
+}
+
+function checkParamsDeclaration(
+  subject: string,
+  declaration: { readonly params?: unknown; readonly paramKeys?: unknown },
+): void {
+  const { params, paramKeys } = declaration;
+  if (params !== undefined && paramKeys === undefined) {
+    throw new InvariantError(`${subject} declares params without paramKeys.`);
+  }
+  if (paramKeys === undefined) return;
+  if (params === undefined) {
+    throw new InvariantError(`${subject} declares paramKeys without params.`);
+  }
+  if (!isStandardSchema(params)) {
+    throw new InvariantError(`${subject} declares params that are not a Standard Schema.`);
+  }
+  if (typeof paramKeys !== 'object' || paramKeys === null || Array.isArray(paramKeys)) {
+    throw new InvariantError(
+      `${subject} declares paramKeys that are not an object of parameter keys.`,
+    );
+  }
+  for (const [key, kind] of Object.entries(paramKeys)) {
+    if (kind !== 'required' && kind !== 'optional') {
+      throw new InvariantError(
+        `${subject} declares the parameter "${key}" as ${JSON.stringify(kind)}; a parameter is "required" or "optional".`,
+      );
+    }
+  }
+}
+
+function isStandardSchema(value: unknown): boolean {
+  if ((typeof value !== 'object' && typeof value !== 'function') || value === null) return false;
+  const standard: unknown = Reflect.get(value, '~standard');
+  return (
+    typeof standard === 'object' &&
+    standard !== null &&
+    typeof Reflect.get(standard, 'validate') === 'function'
+  );
+}
+
 /** What is wrong with the parameters given a data type: the message to report and each parameter it refuses. */
 export interface DataTypeParamsProblem {
   readonly dataType: DataTypeId;
@@ -200,13 +316,20 @@ export function dataTypeParamsProblem(
   type: DataType,
   params: Readonly<Record<string, unknown>>,
 ): DataTypeParamsProblem | undefined {
-  const result = type.params?.(params);
-  if (!(result instanceof arktype.errors)) return undefined;
+  if (type.params === undefined) return undefined;
+  const issues = paramsIssues(type.id, type.params, params);
+  if (issues === undefined) return undefined;
   return {
     dataType: type.id,
-    message: `${type.id}: ${result.summary}`,
-    parameters: [...new Set(result.map((error) => error.path.map(String).join('.')))],
+    message: `${type.id}: ${issues.map((issue) => issue.message).join('\n')}`,
+    parameters: [...new Set(issues.map(issuePath))],
   };
+}
+
+function issuePath(issue: StandardSchemaV1.Issue): string {
+  return (issue.path ?? [])
+    .map((segment) => String(typeof segment === 'object' ? segment.key : segment))
+    .join('.');
 }
 
 /** Refuses `params` that `type` does not accept with `CONTRACT.TYPE_PARAMS_INVALID`, naming the data type and each parameter it refuses, plus the facts in `meta`. */
@@ -245,7 +368,7 @@ export function requireValueOf(
 export function dataTypeParams(type: DataType, typeParams: unknown): DataTypeParams {
   if (typeof typeParams !== 'object' || typeParams === null) return {};
   const kept: Record<string, unknown> = {};
-  for (const key of objectSchemaKeys(type.params) ?? []) {
+  for (const key of Object.keys(type.paramKeys ?? {})) {
     if (Object.hasOwn(typeParams, key)) kept[key] = Reflect.get(typeParams, key);
   }
   return kept;
@@ -260,72 +383,11 @@ export function dataTypeValuesEqual(a: DataTypeValue, b: DataTypeValue): boolean
   );
 }
 
-type SchemaProp = { readonly key: PropertyKey; readonly kind?: unknown; readonly value?: unknown };
-
-function isSchemaPropList(value: unknown): value is readonly SchemaProp[] {
-  return (
-    Array.isArray(value) &&
-    value.every(
-      (prop) =>
-        prop !== null && (typeof prop === 'object' || typeof prop === 'function') && 'key' in prop,
-    )
-  );
-}
-
-function describesObjects(schema: object): boolean {
-  const extendsType: unknown = Reflect.get(schema, 'extends');
-  return typeof extendsType === 'function' && extendsType.call(schema, 'object') === true;
-}
-
-function objectSchemaProps(schema: unknown): readonly SchemaProp[] | undefined {
-  if (schema === null || (typeof schema !== 'object' && typeof schema !== 'function')) {
-    return undefined;
-  }
-  if (!describesObjects(schema)) return undefined;
-  const props = readProps(schema);
-  return isSchemaPropList(props) ? props : undefined;
-}
-
-/** Arktype throws from `props` for a union or a morph, whose keys it cannot list. */
-function readProps(schema: object): unknown {
-  try {
-    return Reflect.get(schema, 'props');
-  } catch {
-    return undefined;
-  }
-}
-
-/** The keys an arktype object schema declares, or undefined when `schema` is not one. */
-export function objectSchemaKeys(schema: unknown): readonly string[] | undefined {
-  return objectSchemaProps(schema)?.flatMap((prop) =>
-    typeof prop.key === 'string' ? [prop.key] : [],
-  );
-}
-
-/** The required keys an arktype object schema declares, or undefined when `schema` is not one. */
-export function requiredSchemaKeys(schema: unknown): readonly string[] | undefined {
-  return objectSchemaProps(schema)?.flatMap((prop) =>
-    prop.kind === 'required' && typeof prop.key === 'string' ? [prop.key] : [],
-  );
-}
-
-function propAllows(prop: SchemaProp, value: unknown): boolean {
-  const schema = prop.value;
-  if (schema === null || (typeof schema !== 'object' && typeof schema !== 'function')) return false;
-  const allows: unknown = Reflect.get(schema, 'allows');
-  return typeof allows === 'function' && allows.call(schema, value) === true;
-}
-
-/** The keys of an arktype object schema whose own schema accepts `value`, or undefined when `schema` is not one. */
-export function schemaKeysAllowing(schema: unknown, value: unknown): readonly string[] | undefined {
-  return objectSchemaProps(schema)?.flatMap((prop) =>
-    typeof prop.key === 'string' && propAllows(prop, value) ? [prop.key] : [],
-  );
-}
-
 /** The parameters a data type requires. */
 export function requiredParamKeys(type: DataType): readonly string[] {
-  return requiredSchemaKeys(type.params) ?? [];
+  return Object.entries(type.paramKeys ?? {}).flatMap(([key, kind]) =>
+    kind === 'required' ? [key] : [],
+  );
 }
 
 export function createDataTypeLookup(types: readonly DataType[]): DataTypeLookup {
@@ -361,6 +423,7 @@ export function assembleDataTypes(
           { dataType: type.id, contributedBy, owner: existingOwner },
         );
       }
+      checkParamsDeclaration(`Data type ${type.id}, registered by "${contributedBy}",`, type);
       owners.set(type.id, contributedBy);
       declared.push({ type, contributedBy });
     }

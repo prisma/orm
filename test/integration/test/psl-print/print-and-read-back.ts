@@ -13,11 +13,7 @@ import {
   createControlStack,
   type PslSourceSettings,
 } from '@internal/framework-components/control';
-import {
-  postgres18,
-  postgresDriver,
-  postgresRequiredCapabilities,
-} from '@internal/postgres/config';
+import { postgres18, postgresDriver } from '@internal/postgres/config';
 import { printPsl } from '@internal/psl-printer';
 import { normalizeSqlStorage } from '@internal/sql-contract/normal-form';
 import type { SqlStorage } from '@internal/sql-contract/types';
@@ -105,7 +101,7 @@ export async function readPsl(
     const path = join(directory, 'contract.prisma');
     writeFileSync(path, text);
     const result = await prismaContract(path, {
-      requiredCapabilities: postgresRequiredCapabilities([...postgres18, ...postgresDriver]),
+      requiredCapabilities: [...postgres18, ...postgresDriver],
       target: postgresPackRef,
       createNamespace: postgresCreateNamespace,
       enumInferenceCodecs: { text: PG_TEXT_CODEC_ID, int: PG_INT_CODEC_ID },

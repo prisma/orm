@@ -6,6 +6,7 @@ import {
 } from '@internal/framework-components/control';
 import { createSqliteBuiltinCodecLookup } from '@internal/target-sqlite/codecs';
 import { describe, expect, it } from 'vitest';
+import { PRISMA_TABLES_SQL } from './helpers/prisma-tables';
 import { createTestSqliteControlAdapter } from './helpers/test-control-adapter';
 
 const MIGRATE_ONLY: DatabasePolicies = {
@@ -49,24 +50,24 @@ function createMemoryDriver() {
     async close() {
       db.close();
     },
+    db,
   };
 }
 
 describe('SqliteControlAdapter signature/ledger write lowering', () => {
   const adapter = createTestSqliteControlAdapter(createSqliteBuiltinCodecLookup());
 
-  it('insertSignature lowers to a plain insert with DB-side updated_at', async () => {
-    const driver = createCapturingDriver();
+  it('insertSignature lowers to a plain insert with DB-side signed_at', async () => {
+    const driver = createCapturingDriver([{ name: 'prisma_signatures' }]);
     await adapter.insertSignature(driver, 'app', {
       storageHash: 'core',
       profileHash: 'prof',
     });
 
-    const { sql, params } = driver.calls[0]!;
+    const { sql, params } = driver.calls.at(-1)!;
     expect(sql).toBe(
-      'INSERT INTO "_prisma_marker" ("space", "core_hash", "profile_hash", "contract_json", ' +
-        '"canonical_version", "updated_at", "app_tag", "meta", "invariants") ' +
-        "VALUES (?1, ?2, ?3, ?4, ?5, strftime('%Y-%m-%dT%H:%M:%fZ','now'), ?6, ?7, ?8)",
+      'INSERT INTO "prisma_signatures" ("space", "core_hash", "profile_hash", "invariants", "signed_at") ' +
+        "VALUES (?1, ?2, ?3, ?4, strftime('%Y-%m-%dT%H:%M:%fZ','now'))",
     );
     expect(sql).not.toContain('ON CONFLICT');
     expect(params[0]).toBe('app');
@@ -74,7 +75,7 @@ describe('SqliteControlAdapter signature/ledger write lowering', () => {
     expect(params[2]).toBe('prof');
   });
 
-  it('initSignature lowers to an upsert keyed on space with DB-side updated_at', async () => {
+  it('initSignature lowers to an upsert keyed on space with DB-side signed_at', async () => {
     const driver = createCapturingDriver();
     await adapter.initSignature(driver, 'app', {
       storageHash: 'core',
@@ -84,19 +85,14 @@ describe('SqliteControlAdapter signature/ledger write lowering', () => {
 
     const { sql, params } = driver.calls[0]!;
     expect(sql).toBe(
-      'INSERT INTO "_prisma_marker" ("space", "core_hash", "profile_hash", "contract_json", ' +
-        '"canonical_version", "updated_at", "app_tag", "meta", "invariants") ' +
-        "VALUES (?1, ?2, ?3, ?4, ?5, strftime('%Y-%m-%dT%H:%M:%fZ','now'), ?6, ?7, ?8) " +
+      'INSERT INTO "prisma_signatures" ("space", "core_hash", "profile_hash", "invariants", "signed_at") ' +
+        "VALUES (?1, ?2, ?3, ?4, strftime('%Y-%m-%dT%H:%M:%fZ','now')) " +
         'ON CONFLICT ("space") DO UPDATE SET "core_hash" = excluded."core_hash", ' +
-        '"profile_hash" = excluded."profile_hash", "contract_json" = excluded."contract_json", ' +
-        '"canonical_version" = excluded."canonical_version", ' +
-        '"updated_at" = strftime(\'%Y-%m-%dT%H:%M:%fZ\',\'now\'), "app_tag" = excluded."app_tag", ' +
+        '"profile_hash" = excluded."profile_hash", ' +
+        "\"signed_at\" = strftime('%Y-%m-%dT%H:%M:%fZ','now'), " +
         '"invariants" = excluded."invariants"',
     );
-    expect(params[0]).toBe('app');
-    expect(params[1]).toBe('core');
-    expect(params[2]).toBe('prof');
-    expect(params[7]).toBe('["inv-a","inv-b"]');
+    expect(params).toEqual(['app', 'core', 'prof', '["inv-a","inv-b"]']);
   });
 
   it('updateSignature reads the current invariants and writes the deduped union (no overwrite)', async () => {
@@ -114,9 +110,9 @@ describe('SqliteControlAdapter signature/ledger write lowering', () => {
 
     const update = driver.calls.at(-1)!;
     expect(update.sql).toBe(
-      'UPDATE "_prisma_marker" SET "core_hash" = ?1, "profile_hash" = ?2, ' +
-        '"updated_at" = strftime(\'%Y-%m-%dT%H:%M:%fZ\',\'now\'), "invariants" = ?3 ' +
-        'WHERE ("_prisma_marker"."space" = ?4 AND "_prisma_marker"."core_hash" = ?5) ' +
+      'UPDATE "prisma_signatures" SET "core_hash" = ?1, "profile_hash" = ?2, ' +
+        '"signed_at" = strftime(\'%Y-%m-%dT%H:%M:%fZ\',\'now\'), "invariants" = ?3 ' +
+        'WHERE ("prisma_signatures"."space" = ?4 AND "prisma_signatures"."core_hash" = ?5) ' +
         'RETURNING "space"',
     );
     // union({a,b}, {b,c}) deduped + sorted, JSON-encoded — not the incoming set verbatim.
@@ -133,9 +129,9 @@ describe('SqliteControlAdapter signature/ledger write lowering', () => {
 
     const { sql, params } = driver.calls[0]!;
     expect(sql).toBe(
-      'UPDATE "_prisma_marker" SET "core_hash" = ?1, "profile_hash" = ?2, ' +
-        "\"updated_at\" = strftime('%Y-%m-%dT%H:%M:%fZ','now') " +
-        'WHERE ("_prisma_marker"."space" = ?3 AND "_prisma_marker"."core_hash" = ?4) ' +
+      'UPDATE "prisma_signatures" SET "core_hash" = ?1, "profile_hash" = ?2, ' +
+        "\"signed_at\" = strftime('%Y-%m-%dT%H:%M:%fZ','now') " +
+        'WHERE ("prisma_signatures"."space" = ?3 AND "prisma_signatures"."core_hash" = ?4) ' +
         'RETURNING "space"',
     );
     expect(params).toEqual(['to', 'prof', 'app', 'from']);
@@ -155,7 +151,7 @@ describe('SqliteControlAdapter signature/ledger write lowering', () => {
 
     const { sql, params } = driver.calls[0]!;
     expect(sql).toBe(
-      'INSERT INTO "_prisma_ledger" ("space", "migration_name", "migration_hash", ' +
+      'INSERT INTO "prisma_ledger" ("space", "migration_name", "migration_hash", ' +
         '"origin_core_hash", "destination_core_hash", "operations") VALUES (?1, ?2, ?3, ?4, ?5, ?6)',
     );
     expect(params).toEqual(['app', '001_init', 'mig', 'from', 'to', '[{"id":"op-1"}]']);
@@ -169,10 +165,7 @@ describe('SqliteControlAdapter signature/ledger writes (end-to-end)', () => {
 
   async function withDb(fn: (driver: ReturnType<typeof createMemoryDriver>) => Promise<void>) {
     const driver = createMemoryDriver();
-    for (const ddl of adapter.bootstrapControlTableQueries()) {
-      const lowered = await adapter.lowerToExecuteRequest(ddl, { contract: undefined });
-      await driver.query(lowered.sql);
-    }
+    driver.db.exec(PRISMA_TABLES_SQL);
     try {
       await fn(driver);
     } finally {
@@ -191,8 +184,6 @@ describe('SqliteControlAdapter signature/ledger writes (end-to-end)', () => {
       let signature = await adapter.readSignature(driver, 'app');
       expect(signature!.storageHash).toBe('core');
       expect(signature!.invariants).toEqual(['inv-a', 'inv-b']);
-      expect(signature!.contractJson).toBeNull();
-      expect(signature!.meta).toEqual({});
 
       await adapter.initSignature(driver, 'app', {
         storageHash: 'core2',
@@ -207,16 +198,14 @@ describe('SqliteControlAdapter signature/ledger writes (end-to-end)', () => {
     });
   });
 
-  it('initSignature records databasePolicies, and later writes without them leave meta', async () => {
+  it('initSignature records databasePolicies in prisma_config, and later writes without them leave them', async () => {
     await withDb(async (driver) => {
       await adapter.initSignature(driver, 'app', {
         storageHash: 'core',
         profileHash: 'prof',
         databasePolicies: MIGRATE_ONLY,
       });
-      expect((await adapter.readSignature(driver, 'app'))!.meta).toEqual({
-        policies: MIGRATE_ONLY,
-      });
+      expect((await adapter.readDatabaseConfig(driver)).policies).toEqual(MIGRATE_ONLY);
 
       await adapter.initSignature(driver, 'app', { storageHash: 'core2', profileHash: 'prof' });
       await adapter.updateSignature(driver, 'app', 'core2', {
@@ -226,10 +215,10 @@ describe('SqliteControlAdapter signature/ledger writes (end-to-end)', () => {
       });
 
       const signature = await adapter.readSignature(driver, 'app');
-      expect({ storageHash: signature!.storageHash, meta: signature!.meta }).toEqual({
-        storageHash: 'core3',
-        meta: { policies: MIGRATE_ONLY },
-      });
+      expect({
+        storageHash: signature!.storageHash,
+        policies: (await adapter.readDatabaseConfig(driver)).policies,
+      }).toEqual({ storageHash: 'core3', policies: MIGRATE_ONLY });
     });
   });
 
@@ -247,9 +236,9 @@ describe('SqliteControlAdapter signature/ledger writes (end-to-end)', () => {
         databasePolicies: DEFAULT_DATABASE_POLICIES,
       });
 
-      expect((await adapter.readSignature(driver, 'app'))!.meta).toEqual({
-        policies: DEFAULT_DATABASE_POLICIES,
-      });
+      expect((await adapter.readDatabaseConfig(driver)).policies).toEqual(
+        DEFAULT_DATABASE_POLICIES,
+      );
     });
   });
 

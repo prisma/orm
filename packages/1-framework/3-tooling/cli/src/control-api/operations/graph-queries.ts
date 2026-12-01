@@ -9,6 +9,7 @@ import {
 import type { MigrationGraph } from '@internal/migration-tools/graph';
 import { findPath, findPathWithInvariants } from '@internal/migration-tools/migration-graph';
 import { ifDefined } from '@internal/utils/defined';
+import type { NonExhaustive } from '@internal/utils/types';
 
 /** True when the on-disk graph contains a path fromHash → toHash. */
 export function hasMigrationPath(graph: MigrationGraph, fromHash: string, toHash: string): boolean {
@@ -40,7 +41,7 @@ function missingInvariants(
  *
  * @internal
  */
-export type MigrationsToTarget =
+export type MigrationsToTarget = NonExhaustive<
   | { readonly kind: 'none-needed' }
   | { readonly kind: 'on-disk' }
   | {
@@ -48,8 +49,9 @@ export type MigrationsToTarget =
       readonly missingInvariants: readonly string[];
       readonly newMigration?: { readonly from: string; readonly emitFirst: boolean };
     }
-  | { readonly kind: 'plan-needed'; readonly missingInvariants: readonly string[] }
-  | { readonly kind: '%future added value' };
+  | { readonly kind: 'plan-needed'; readonly missingInvariants: readonly string[] },
+  'kind'
+>;
 
 /** `space.emittedHash` is the contract the caller takes as emitted, as `PlanSpace.emittedHash` describes. */
 export function migrationsToTarget(

@@ -249,6 +249,7 @@ describe('planFieldEventOperations', () => {
   describe('parameters of a data type the stack declares', () => {
     const numeric = sqlDataType('t/numeric', {
       params: type({ 'precision?': 'number', 'scale?': 'number' }),
+      paramKeys: { precision: 'optional', scale: 'optional' },
       read: (json) => json,
       texts: [
         { text: 'numeric', written: true, catalog: true },

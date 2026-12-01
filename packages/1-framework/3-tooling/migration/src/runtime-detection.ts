@@ -1,6 +1,7 @@
+import type { NonExhaustive } from '@internal/utils/types';
 import { errorScaffoldRuntimeUnknown } from './errors';
 
-export type ScaffoldRuntime = 'node' | 'bun' | 'deno' | (string & {});
+export type ScaffoldRuntime = NonExhaustive<'node' | 'bun' | 'deno'>;
 
 export function detectScaffoldRuntime(): ScaffoldRuntime {
   if (typeof (globalThis as { Bun?: unknown }).Bun !== 'undefined') return 'bun';

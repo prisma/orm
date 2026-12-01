@@ -1,15 +1,13 @@
 import type { Contract } from '@internal/contract/types';
 import type { DataTypeSupport } from '@internal/framework-components/authoring';
 import type { CodecLookupWithDescriptors } from '@internal/framework-components/codec';
-import type {
-  CapabilityMatrix,
-  GeneratorFunctionRegistry,
-} from '@internal/framework-components/components';
+import type { GeneratorFunctionRegistry } from '@internal/framework-components/components';
 import type {
   AssembledAuthoringContributions,
   ControlMutationDefaults,
 } from '@internal/framework-components/control';
 import type { Result } from '@internal/utils/result';
+import type { NonExhaustive } from '@internal/utils/types';
 
 export interface ContractSourceDiagnosticPosition {
   readonly offset: number;
@@ -28,7 +26,7 @@ export interface ContractSourceDiagnostic {
   readonly sourceId: string;
   readonly span?: ContractSourceDiagnosticSpan;
   /** `'warning'` for a finding that does not stop the source from producing a contract; absent means `'error'`. */
-  readonly severity?: 'error' | 'warning' | (string & {});
+  readonly severity?: NonExhaustive<'error' | 'warning'>;
   /**
    * Optional structured payload for machine-readable consumers (agents,
    * IDE extensions, CLI auto-fix). Human-readable prose lives in `message`;
@@ -61,7 +59,7 @@ export interface ContractSourceContext {
    * not mirror `source.inputs` entry-for-entry.
    */
   readonly resolvedInputs: readonly string[];
-  readonly capabilities: CapabilityMatrix;
+  readonly capabilities: readonly string[];
   readonly defaultNamespaceId: string;
   /**
    * Receives a warning the source reports while it still produces a contract, such as a deprecated name. Callers that show diagnostics supply it; a source reports through it when present and otherwise drops the warning.
@@ -80,7 +78,7 @@ export interface ContractSourceContext {
  * one. Tooling that reads the inputs itself, such as `contract format` and the
  * language server, checks this instead of guessing from file extensions.
  */
-export type ContractSourceFormat = 'psl' | 'typescript' | (string & {});
+export type ContractSourceFormat = NonExhaustive<'psl' | 'typescript'>;
 
 export interface ContractSourceProviderBase {
   /**
@@ -113,4 +111,7 @@ export interface TypeScriptContractSourceProvider extends ContractSourceProvider
   readonly format: 'typescript';
 }
 
-export type ContractSourceProvider = PslContractSourceProvider | TypeScriptContractSourceProvider;
+export type ContractSourceProvider = NonExhaustive<
+  PslContractSourceProvider | TypeScriptContractSourceProvider,
+  'format'
+>;

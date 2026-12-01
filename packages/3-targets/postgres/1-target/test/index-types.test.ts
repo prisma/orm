@@ -76,7 +76,7 @@ function interpret(source: string) {
         dataTypeOfCodec: () => undefined,
       },
       resolvedInputs: [],
-      capabilities: {},
+      capabilities: [],
     },
   });
   return withSeedDiagnostics(

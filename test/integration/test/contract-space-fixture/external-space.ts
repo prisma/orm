@@ -60,7 +60,7 @@ const testExternalSpaceContract: Contract<SqlStorage> = {
       },
     },
   },
-  requiredCapabilities: {},
+  requiredCapabilities: [],
   extensions: {},
   meta: {},
   profileHash: profileHash('synthetic-test-external-space-profile-v1'),

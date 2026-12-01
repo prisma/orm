@@ -319,7 +319,7 @@ function keepRowsTheDeleteRemoved(
   const { graph } = b;
   if (
     graph.result === deleted ||
-    !hasContractCapability(collection.context.contract, 'returning')
+    !hasContractCapability(collection.context.contract, 'db.returning')
   ) {
     return;
   }
@@ -511,7 +511,7 @@ export function upsertGraph(
   const { root } = state.tables;
   const b = builderOf(collection);
   requireIdentityColumnsForIncludes(collection);
-  const targeted = hasContractCapability(contract, 'insertOnConflictTarget');
+  const targeted = hasContractCapability(contract, 'db.insertOnConflictTarget');
   if (!targeted) {
     requireOnlyCollidingKey(context, modelOf(collection), create, conflictColumns, 'upsert()');
   }

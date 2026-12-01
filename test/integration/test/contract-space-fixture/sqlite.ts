@@ -54,7 +54,7 @@ const testSqliteSpaceContract: Contract<SqlStorage> = {
       },
     },
   },
-  requiredCapabilities: {},
+  requiredCapabilities: [],
   extensions: {},
   meta: {},
   profileHash: profileHash('synthetic-test-sqlite-space-profile-v1'),

@@ -234,11 +234,7 @@ type GeneratedLikeContractBase = Omit<Contract<GeneratedLikeStorage>, 'domain' |
   };
   // Only the one capability this file's inference assertions exercise —
   // deliberately minimal, not a stand-in for a real contract's full set.
-  readonly requiredCapabilities: {
-    readonly db: {
-      readonly distinctOn: true;
-    };
-  };
+  readonly requiredCapabilities: readonly 'db.distinctOn'[];
 };
 
 type GeneratedLikeContract = ContractWithTypeMaps<GeneratedLikeContractBase, GeneratedLikeTypeMaps>;
@@ -636,7 +632,7 @@ type VOContractBase = Omit<
       };
     };
   };
-  readonly requiredCapabilities: Record<string, never>;
+  readonly requiredCapabilities: readonly never[];
   readonly extensions: Record<string, never>;
   readonly profileHash: string;
 };

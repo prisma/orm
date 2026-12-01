@@ -16,7 +16,7 @@ import {
   assembleGeneratorFunctions,
   type ExtensionPackRef,
   type GeneratorFunctionRegistry,
-  mergeCapabilityMatrices,
+  unionCapabilityKeys,
 } from '@internal/framework-components/components';
 import { sqlColumnLength } from '@internal/sql-contract/data-type';
 import {
@@ -36,6 +36,7 @@ import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
 import { InvariantError } from '@internal/utils/invariant-error';
 import { isStructuredError } from '@internal/utils/structured-error';
+import type { FutureCase } from '@internal/utils/types';
 import type {
   AttachedEntities,
   CheckNode,
@@ -652,17 +653,20 @@ function resolveRelationNode(
     return lowerManyToManyRelation(relationName, relation, currentSpec, allSpecs);
   }
 
-  const later: '%future added value' = relation.kind;
+  const later: FutureCase = relation.kind;
   throw new InvariantError(
     `Relation "${currentSpec.modelName}.${relationName}" is of kind "${later}".`,
   );
 }
 
-const RELATION_KINDS: Readonly<
-  Record<Exclude<RelationState['kind'], '%future added value'>, true>
-> = { belongsTo: true, hasMany: true, hasOne: true, manyToMany: true };
+const RELATION_KINDS: Readonly<Record<Exclude<RelationState['kind'], FutureCase>, true>> = {
+  belongsTo: true,
+  hasMany: true,
+  hasOne: true,
+  manyToMany: true,
+};
 const RELATION_MODEL_FORMS: Readonly<
-  Record<Exclude<RelationState['toModel']['kind'], '%future added value'>, true>
+  Record<Exclude<RelationState['toModel']['kind'], FutureCase>, true>
 > = { relationModelName: true, lazyRelationModelName: true };
 
 /**
@@ -979,21 +983,34 @@ function resolveGeneratorCalls(input: {
       continue;
     }
     const meta = { modelName, fieldName, codecId: column.codecId, function: call.name };
-    if (resolution.reason === 'unknown-function') {
-      throw contractError(
-        'CONTRACT.DEFAULT_INVALID',
-        `Field "${modelName}.${fieldName}": no pack in the contract declares the generator function "${call.name}".`,
-        { meta: { ...meta, reason: 'generator-unknown' } },
-      );
+    const applying = () =>
+      generatorFunctions.functionsFor(column.codecId).map(({ name }) => `${name}()`);
+    switch (resolution.reason) {
+      case 'unknown-function':
+        throw contractError(
+          'CONTRACT.DEFAULT_INVALID',
+          `Field "${modelName}.${fieldName}": no pack in the contract declares the generator function "${call.name}".`,
+          { meta: { ...meta, reason: 'generator-unknown' } },
+        );
+      case 'refused':
+        throw contractError(
+          'CONTRACT.DEFAULT_INVALID',
+          `Field "${modelName}.${fieldName}": ${resolution.message}`,
+          { meta: { ...meta, reason: 'generator-not-applicable' } },
+        );
+      case 'not-bound': {
+        const functions = applying();
+        throw contractError(
+          'CONTRACT.DEFAULT_INVALID',
+          `Field "${modelName}.${fieldName}": ${call.name}() does not apply to codec "${column.codecId}". ${functions.length === 0 ? 'No generator function applies to this codec.' : `Functions that apply: ${functions.join(', ')}.`}`,
+          { meta: { ...meta, reason: 'generator-not-applicable' } },
+        );
+      }
+      default: {
+        const later: FutureCase = resolution.reason;
+        throw new InvariantError(`A generator function did not resolve for the reason "${later}".`);
+      }
     }
-    const applying = generatorFunctions.functionsFor(column.codecId).map(({ name }) => `${name}()`);
-    throw contractError(
-      'CONTRACT.DEFAULT_INVALID',
-      resolution.reason === 'refused'
-        ? `Field "${modelName}.${fieldName}": ${resolution.message}`
-        : `Field "${modelName}.${fieldName}": ${call.name}() does not apply to codec "${column.codecId}". ${applying.length === 0 ? 'No generator function applies to this codec.' : `Functions that apply: ${applying.join(', ')}.`}`,
-      { meta: { ...meta, reason: 'generator-not-applicable' } },
-    );
   }
   return phases;
 }
@@ -1413,7 +1430,7 @@ function requiredCapabilitiesOf(
   const { adapter, requiredCapabilities } = definition;
   if (adapter?.capabilities === undefined) return requiredCapabilities;
   if (requiredCapabilities === undefined) return adapter.capabilities;
-  return mergeCapabilityMatrices({}, [adapter, { capabilities: requiredCapabilities }]);
+  return unionCapabilityKeys(requiredCapabilities, adapter.capabilities);
 }
 
 export function buildContractDefinition(definition: LoweringInput): ContractDefinition {

@@ -124,6 +124,7 @@ describe('renderSqlTypeName', () => {
     const labelled = sqlDataType('t/labelled', {
       read: (json) => json,
       params: type({ label: 'string' }),
+      paramKeys: { label: 'required' },
       texts: [{ text: 'labelled({label})', written: true }],
     });
     expect(() => renderSqlTypeName(labelled, { label: '1); DROP TABLE users; --' })).toThrow(
@@ -188,6 +189,7 @@ describe('renderSqlCatalogText', () => {
     const named = sqlDataType<{ name: string }>('t/named', {
       read: (json) => json,
       params: type({ name: 'string' }),
+      paramKeys: { name: 'required' },
       nameIsCatalogText: true,
       render: ({ name }) => name,
     });

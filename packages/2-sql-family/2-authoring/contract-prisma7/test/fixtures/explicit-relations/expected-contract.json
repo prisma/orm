@@ -261,8 +261,8 @@
     }
   },
   "extensions": {},
-  "requiredCapabilities": {},
-  "profileHash": "e9f7d6f93fc72335323ff9f24f34aa6f21aabcc3ceec6ac4848a3a5e8322b3d5",
+  "requiredCapabilities": [],
+  "profileHash": "67feb08173c52ded68d78fc12ab21d028c4bb9a0b90d162f518e67a8bad4c589",
   "meta": {},
   "storage": {
     "storageHash": "96d2f8d44104681541f395902570f831d35f5a52c8051b764df795f8711eb76e",

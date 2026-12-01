@@ -34,33 +34,24 @@ function stateWithInclude(
 }
 
 function withSingleQueryCapabilities(contract: TestContract) {
-  return withCapabilities(contract, {
+  return withCapabilities(contract, [
     ...contract.requiredCapabilities,
-    db: {
-      ...(contract.requiredCapabilities['db'] ?? {}),
-      jsonAgg: true,
-      outerReferencesInDerivedTables: true,
-      jsonAggWithoutTruncation: true,
-    },
-  });
+    'db.jsonAgg',
+    'db.outerReferencesInDerivedTables',
+    'db.jsonAggWithoutTruncation',
+    'db.lateral',
+  ]);
 }
 
-/**
- * Mirrors the shape produced by the contract emitter: capability flags
- * nested under the `db` provider, with no top-level entries, including the
- * three the one-query include needs. Used to assert "single-query path is
- * selected for an emitted-shape contract".
- */
+/** A contract that lists, as an emitted contract does, the three capabilities the one-query include needs. */
 function withEmittedSqlCapabilities(contract: TestContract) {
-  return withCapabilities(contract, {
-    db: {
-      jsonAgg: true,
-      outerReferencesInDerivedTables: true,
-      jsonAggWithoutTruncation: true,
-      returning: true,
-      lateral: true,
-    },
-  });
+  return withCapabilities(contract, [
+    'db.jsonAgg',
+    'db.jsonAggWithoutTruncation',
+    'db.lateral',
+    'db.outerReferencesInDerivedTables',
+    'db.returning',
+  ]);
 }
 
 function addConnection(

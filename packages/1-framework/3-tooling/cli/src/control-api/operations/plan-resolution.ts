@@ -12,7 +12,9 @@ import {
 } from '@internal/migration-tools/ref-resolution';
 import type { NamedRef, Refs } from '@internal/migration-tools/refs';
 import { ifDefined } from '@internal/utils/defined';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { notOk, ok, type Result } from '@internal/utils/result';
+import type { FutureCase, NonExhaustive } from '@internal/utils/types';
 import {
   CliStructuredError,
   errorPlanForgotTheFlag,
@@ -45,7 +47,7 @@ export interface DefaultOriginForks {
   readonly outgoingTo: readonly string[];
 }
 
-export type FromResolution =
+export type FromResolution = NonExhaustive<
   | { kind: 'greenfield'; fromHash: null; fromContract: null; defaulted: boolean }
   | {
       kind: 'graph-node';
@@ -59,8 +61,9 @@ export type FromResolution =
       fromContract: Contract;
       defaultOriginForks?: DefaultOriginForks;
     }
-  | { kind: 'auto-baseline'; fromHash: string; fromContract: Contract }
-  | { kind: '%future added value'; fromHash: string | null; fromContract: Contract | null };
+  | { kind: 'auto-baseline'; fromHash: string; fromContract: Contract },
+  'kind'
+>;
 
 export interface ResolveFromForPlanInput {
   readonly optionsFrom?: string | undefined;
@@ -174,19 +177,16 @@ async function resolveContractRef(
   try {
     const at = await space.contractAt(hash, refName !== undefined ? { refName } : undefined);
 
-    if (at.provenance === 'ref') {
-      return ok({
-        kind: 'ref',
-        hash: at.hash,
-        contract: at.contract,
-      });
+    switch (at.provenance) {
+      case 'ref':
+        return ok({ kind: 'ref', hash: at.hash, contract: at.contract });
+      case 'graph-node':
+        return ok({ kind: 'graph-node', hash: at.hash, contract: at.contract });
+      default: {
+        const later: FutureCase = at.provenance;
+        throw new InvariantError(`A contract was found by a lookup of the kind "${later}".`);
+      }
     }
-
-    return ok({
-      kind: 'graph-node',
-      hash: at.hash,
-      contract: at.contract,
-    });
   } catch (error) {
     return mapContractAtError(error, {
       ...ifDefined('artifactRole', options.artifactRole),

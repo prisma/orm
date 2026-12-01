@@ -166,7 +166,7 @@ describe('LedgerEntryRecord.operationCount parity across targets', {
 }, () => {
   let pgDatabase: Awaited<ReturnType<typeof createPgTestDatabase>>;
   let pgDriver: Awaited<ReturnType<typeof createDriver>> | undefined;
-  let sqliteTestDb: ReturnType<typeof createSqliteTestDatabase> | undefined;
+  let sqliteTestDb: Awaited<ReturnType<typeof createSqliteTestDatabase>> | undefined;
   let mongoReplSet: MongoMemoryReplSet;
   let mongoClient: MongoClient;
   let mongoDb: Db;
@@ -192,7 +192,7 @@ describe('LedgerEntryRecord.operationCount parity across targets', {
   beforeEach(async () => {
     pgDriver = await createDriver(pgDatabase.connectionString);
     await resetDatabase(pgDriver);
-    sqliteTestDb = createSqliteTestDatabase();
+    sqliteTestDb = await createSqliteTestDatabase();
     const collections = await mongoDb.listCollections().toArray();
     for (const col of collections) {
       await mongoDb.dropCollection(col['name'] as string);

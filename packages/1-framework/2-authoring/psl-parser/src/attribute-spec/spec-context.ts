@@ -2,6 +2,7 @@ import type { DataTypeSupport } from '@internal/framework-components/authoring';
 import { createDataTypeLookup } from '@internal/framework-components/codec';
 import type { GeneratorFunctionRegistry } from '@internal/framework-components/components';
 import type { ControlMutationDefaultRegistry } from '@internal/framework-components/control';
+import type { NonExhaustive } from '@internal/utils/types';
 import type { Resolution } from '../binder';
 import type { BlockSpecContext } from '../block-spec/types';
 import type { ContributedTypeUse } from '../contributed-type-scope';
@@ -37,7 +38,7 @@ export interface FieldAttributeSpecContext extends AttributeSpecContext {
 
 /** The declaration an attribute that reads its type is written on: a field, or a type alias whose fields take the attribute. */
 export interface TypeAttributeSubject {
-  readonly kind: 'field' | 'type alias' | (string & {});
+  readonly kind: NonExhaustive<'field' | 'type alias'>;
   /** `Model.field` for a field; the alias's name for a type alias. */
   readonly name: string;
 }

@@ -603,7 +603,6 @@ import {
   defineConfig as ormConfig,
   postgres18,
   postgresDriver,
-  postgresRequiredCapabilities,
 } from '@prisma/orm-postgres/config';
 import { PG_INT_CODEC_ID, PG_TEXT_CODEC_ID } from '@prisma/orm-postgres/target/codec-ids';
 import postgresPack from '@prisma/orm-postgres/target';
@@ -615,7 +614,7 @@ export default definePrismaConfig({
       target: postgresPack,
       createNamespace: postgresCreateNamespace,
       enumInferenceCodecs: { text: PG_TEXT_CODEC_ID, int: PG_INT_CODEC_ID },
-      requiredCapabilities: postgresRequiredCapabilities([...postgres18, ...postgresDriver]),
+      requiredCapabilities: [...postgres18, ...postgresDriver],
       defaultControlPolicy: 'external',
     }),
     db: { connection: process.env['DATABASE_URL']! },
@@ -911,7 +910,7 @@ interface ControlFamilyInstance {
 }
 ```
 
-`signSpaces` writes the signature of each space it is given with its contract's hashes, if the signature still holds `expected`, and returns one `SpaceSignOutcome` per space: `{ status, space, contract }`, where `status` is `created`, `updated` (with `previous`, the hashes the signature held) or `unchanged`, or `{ status: 'conflict', reason: 'storageHash', space, contract, expected, found }` for a space whose signature no longer holds `expected` when it is read or when it is written. Given `expectedDatabasePolicies`, the policies the command checked, it compares them with the application space's signature before it writes any signature; when they no longer hold it signs nothing further and returns `{ status: 'conflict', reason: 'databasePolicies', space, checked, comparison }` for the application space, and `db sign` then fails with `MIGRATION.CONCURRENT_CHANGE`, naming each setting that moved. It does not verify; the command verifies every space first, and gives the spaces in the order `migrate` applies them, extension spaces first. The SQL family implements it through `SqlControlAdapter.withTransaction` and `SqlControlAdapter.lockSignature`, which takes the one lock the migration runner holds while it reads and writes signatures, whatever the space. The Mongo family writes each signature on its own.
+`signSpaces` writes the signature of each space it is given with its contract's hashes, if the signature still holds `expected`, and returns one `SpaceSignOutcome` per space: `{ status, space, contract }`, where `status` is `created`, `updated` (with `previous`, the hashes the signature held) or `unchanged`, or `{ status: 'conflict', reason: 'storageHash', space, contract, expected, found }` for a space whose signature no longer holds `expected` when it is read or when it is written. Given `expectedDatabasePolicies`, the policies the command checked, it compares them with the application space's signature before it writes any signature; when they no longer hold it signs nothing further and returns `{ status: 'conflict', reason: 'databasePolicies', space, checked, comparison }` for the application space, and `db sign` then fails with `MIGRATION.CONCURRENT_CHANGE`, naming each setting that moved. It does not verify; the command verifies every space first, and gives the spaces in the order `migrate` applies them, extension spaces first. The SQL family implements it through `SqlControlAdapter.withTransaction` and `SqlControlAdapter.lockSignature`, which takes the one lock the migration runner holds while it reads and writes signatures, whatever the space. The Mongo family writes each signature on its own. When `signSpaces` returns an outcome this CLI does not know, from a family of a later release, `db sign` fails with `CLI.UNEXPECTED` and advances no ref; the spaces it reported signed keep their written signatures, which the error names, and running `db sign` again once every Prisma package is of the same release leaves those signatures unchanged and advances the refs.
 
 ### `prisma db init`
 
@@ -919,11 +918,13 @@ Initialize a database schema from the contract. This command plans and applies *
 
 **Command:**
 ```bash
-prisma db init [--db <url>] [--config <path>] [--dry-run] [--json] [-v] [-q] [--color/--no-color]
+prisma db init [--db <url>] [--advance-ref <name> | --no-advance-ref] [--config <path>] [--dry-run] [--json] [-v] [-q] [--color/--no-color]
 ```
 
 Options:
 - `--db <url>`: Database connection string (optional; defaults to `config.db.connection` if set)
+- `--advance-ref <name>`: After a successful run, advance the named ref instead of `db`, whether or not `--db` is given and in CI too
+- `--no-advance-ref`: Advance no ref and write no snapshot. Combining it with `--advance-ref` is refused with `CLI.ADVANCE_REF_ARG_CONFLICT`
 - `--config <path>`: Optional. Path to `prisma.config.ts` (defaults to `./prisma.config.ts` if present)
 - `--dry-run`: Only show the migration plan, do not apply it
 - `--json [format]`: Output as JSON (`object` only; `ndjson` is not supported for this command)
@@ -946,6 +947,22 @@ prisma db init --db postgresql://user:pass@localhost/db
 # JSON output
 prisma db init --json
 ```
+
+**Ref advancement:** after a successful run, `db init` advances a ref to the contract the database is at, so the next `migration plan` starts there. `db update` and `db migrate` follow the same rule.
+
+| Situation | Ref advanced |
+| --- | --- |
+| Connection from `config.db.connection` (no `--db`), CI not detected | `db` |
+| Connection from the config, CI detected | None; the run reports `MIGRATION.REF_NOT_ADVANCED_IN_CI` |
+| `--db <url>` | None |
+| `--advance-ref <name>` | `<name>`, also with `--db` and in CI |
+| `--no-advance-ref` | None, and no notice |
+
+- Unless the `CI` environment variable is `false`, which turns detection off whatever else is set, the CLI detects CI when `CI` is set or when a variable that CI services set is present, such as `BUILD_NUMBER`, `BUILD_ID` or `GITHUB_ACTIONS`.
+- `MIGRATION.REF_NOT_ADVANCED_IN_CI` appears only when CI is the only reason no ref moves. It is one line: `Ref db not advanced because CI was detected. Silence this warning with --no-advance-ref.` A pipeline silences it with `--no-advance-ref`. On a development machine, see the error reference entry the code links to: unset the variable or set `CI=false`, or run the command again with `--advance-ref db`.
+- A ref that cannot be written is the warning `MIGRATION.REF_NOT_WRITTEN`, and the command still exits 0. Its next action is the command the warning prints: `migration ref set <name> <hash>` when a migration on disk ends at the contract the database is at and its snapshot is stored; otherwise the run's command with `--advance-ref <name>` and without its statements (`--rename`, `--delete`, `--allow`), which applies nothing if the contract has not changed since and writes the ref; or, when the snapshot store could not be read, repairing that entry first.
+- Without a ref the run also stores no snapshot of the contract it applied, which a later `db update` with statements such as `--rename` reads.
+- `--dry-run` reports the ref an apply would advance as `plannedAdvanceRef` and writes nothing. When CI is the only reason no ref would move, it reports the same line, worded for a preview (`Ref db would not be advanced because CI was detected. …`).
 
 **Config File Requirements:**
 
@@ -1092,10 +1109,26 @@ Update your database schema to match the currently emitted contract.
 
 **Command:**
 ```bash
-prisma db update [--db <url>] [--to <contract>] [--advance-ref <name>] [--config <path>] [--dry-run] [--rename <old:new>]... [--delete <subject>]... [--convert <Variant>]... [--allow <subject>]... [--interactive|--no-interactive] [--json] [-v] [-q] [--color/--no-color]
+prisma db update [--db <url>] [--to <contract>] [--advance-ref <name> | --no-advance-ref] [--config <path>] [--dry-run] [--rename <old:new>]... [--delete <subject>]... [--convert <Variant>]... [--allow <subject>]... [--interactive|--no-interactive] [--json] [-v] [-q] [--color/--no-color]
 ```
 
-**Rename statements (`--rename <old>:<new>`, repeatable):** tell `db update` that a model or field was renamed, so it renames the table or column, or on MongoDB the collection or the field in every document, instead of dropping and creating it. The statements work exactly as they do for `migration plan` (see below), and produce the same operations. The origin contract they resolve against is the contract the database's contract signature names, read from the local snapshot store (`migrations/snapshots/<hash>/`). The snapshot is read on every run, so the planner sees the prior contract whenever one is stored; a missing or unreadable snapshot fails only a run with `--rename`. Either way the plan applies from whatever state the database is in, as `db update` always has. `db update` keeps a snapshot of the contract it applies whenever it advances a ref: the `db` ref by default, or with `--db <url>` only the ref you name with `--advance-ref <name>`. So to use renames against a database you update with `--db <url>`, give that earlier run `--advance-ref <name>`. Without a readable snapshot, a run with statements fails with `MIGRATION.STATEMENT_ORIGIN_UNKNOWN`, naming the hash and the directory it looked in, and gives the steps that store the missing snapshot: emit the contract the database is at, run `db update --advance-ref <name> --dry-run` against it and check that it plans no operations, then run it without `--dry-run`, which changes nothing in the database and stores the snapshot, then emit the new contract and run the rename. A database with no signature has nothing to rename, and fails the same way. Running the same statements a second time fails with `MIGRATION.STATEMENT_UNRESOLVED`, because the database is now at a contract that no longer has the old names. The statements the plan applied are listed under `Statements applied` after the operations (dry run and apply), and as `appliedStatements` in `--json` output, each with its `description` and `operationIndexes`, the positions in `operations` of the operations it accounts for.
+**Ref advancement:** as for `db init` (see its table):
+
+- `db update` advances the `db` ref when the connection comes from `config.db.connection` and the CLI does not detect CI.
+- It reports `MIGRATION.REF_NOT_ADVANCED_IN_CI` when CI detection alone stops it.
+- It advances the ref `--advance-ref <name>` names in every case, and none with `--no-advance-ref`.
+- It reports a ref it cannot write as the warning `MIGRATION.REF_NOT_WRITTEN`, exiting 0.
+
+**Rename statements (`--rename <old>:<new>`, repeatable):** tell `db update` that a model or field was renamed, so it renames the table or column, or on MongoDB the collection or the field in every document, instead of dropping and creating it. The statements work exactly as they do for `migration plan` (see below), and produce the same operations.
+
+Where the origin of the statements comes from:
+
+- The origin contract they resolve against is the contract the database's contract signature names, read from the local snapshot store (`migrations/snapshots/<hash>/`). The snapshot is read on every run, so the planner sees the prior contract whenever one is stored; a missing or unreadable snapshot fails only a run with `--rename`. Either way the plan applies from whatever state the database is in, as `db update` always has.
+- `db update` keeps a snapshot of the contract it applies whenever it advances a ref: the `db` ref by default, or with `--db <url>` or in CI only the ref you name with `--advance-ref <name>`. So to use renames against a database you update with `--db <url>` or in CI, give that earlier run `--advance-ref <name>`.
+- Without a readable snapshot, a run with statements fails with `MIGRATION.STATEMENT_ORIGIN_UNKNOWN`, naming the hash and the directory it looked in, and gives the steps that store the missing snapshot: emit the contract the database is at, run `db update --advance-ref <name> --dry-run` against it and check that it plans no operations, then run it without `--dry-run`, which changes nothing in the database and stores the snapshot, then emit the new contract and run the rename. A database with no signature has nothing to rename, and fails the same way.
+- Running the same statements a second time fails with `MIGRATION.STATEMENT_UNRESOLVED`, because the database is now at a contract that no longer has the old names.
+
+The statements the plan applied are listed under `Statements applied` after the operations (dry run and apply), and as `appliedStatements` in `--json` output, each with its `description` and `operationIndexes`, the positions in `operations` of the operations it accounts for.
 
 **Questions before an apply:** an apply asks one question per model, field or storage name whose data an operation would lose (dropping a table or a column, or a type change that can change values), and one per operation that would change who can read or write a model's data (disabling row-level security or dropping a policy, for example). It asks before it applies anything. Subjects are named through the origin contract read from the snapshot store, as `migration plan` names them; without a readable snapshot each subject is its storage name, which can only be deleted or allowed, and the question says the origin contract is unknown. Recorded migrations of extension spaces are asked about in the same way, for the data they would lose and for the access changes their target recognises in them. Each question is answered with a statement:
 
@@ -1104,7 +1137,20 @@ prisma db update [--db <url>] [--to <contract>] [--advance-ref <name>] [--config
 - `--convert Bug` keeps the rows of a variant whose discriminator value changed by rewriting the value, and the question offers it before `--delete Bug`. It needs no file to fill, so `db update` runs it, unlike `--convert` of a field.
 - `--allow <subject>` lets the update change who can read or write that model's data, for example `--allow User`. Each such operation is its own question, and the question says whether the operation widens access or changes it either way. On Postgres, dropping a policy and disabling row-level security on one model take two `--allow User` flags: disabling row-level security widens access, and dropping a policy changes it, since a permissive policy grants access.
 
-Where nobody can answer (the run is not interactive, or `--yes` is set), the command fails with `CLI.CONSENT_REQUIRED` and lists every unanswered question with the flags that answer it. In a terminal it asks each question in turn; a typed rename is planned again, and when the plan still loses the subject's data the command fails with `MIGRATION.STATEMENT_DID_NOT_RESOLVE_LOSS`. A `--delete` or `--allow` that answers no question fails with `CLI.CONSENT_UNUSED` before anything is applied. `--confirm` no longer consents to anything here. A dry run asks nothing: it lists the questions an apply would ask under `An apply asks about`, each with the flag that answers it, and as `dataLoss` and `accessChanges` in `--json` output, each entry's `text` being the subject as `--delete` or `--allow` takes it, and each `dataLoss` entry's `loss` saying whether the operation drops its subject (`drop`) or changes its type (`typeChange`); an operation of a recorded migration, such as an extension space's, has no `loss`, since nothing says which it does. A dry run checks its `--delete` and `--allow` values against those subjects and refuses one that matches none with `MIGRATION.STATEMENT_ANSWERS_NO_QUESTION`, so the exact command an apply will run can be previewed first. A question the dry run's flags answer is marked `(answered)` (`answered: true` in JSON), and the apply it suggests repeats the statement flags it was given, `--to` and `--advance-ref`, and `--db <url>` as a placeholder when the dry run named its database (the URL is never printed). The answers are listed under `Statements applied` after the renames, for example `delete field "User.nickname" (1 operation)`, and as `appliedStatements` entries with `verb` `delete` or `allow`. Programmatic callers of `dbUpdate` pass `answerQuestions`, which answers every question in order or throws to refuse. It is called at least once per apply, with an empty list when nothing is in question, even under `acceptDataLoss: true`; return `[]` then. `delete` and `allow` statements in `statements` answer their questions without asking (an `allow` answers one operation, so two operations on one model take two `allow` statements, as on the command line), and one that answers no question fails with `MIGRATION.STATEMENT_ANSWERS_NO_QUESTION`, in plan mode as in apply mode, before anything is applied. `acceptDataLoss: true` answers every data-loss question, and `acceptAccessChanges: true` every access question.
+Answering the questions:
+
+- Where nobody can answer (the run is not interactive, or `--yes` is set), the command fails with `CLI.CONSENT_REQUIRED` and lists every unanswered question with the flags that answer it.
+- In a terminal it asks each question in turn; a typed rename is planned again, and when the plan still loses the subject's data the command fails with `MIGRATION.STATEMENT_DID_NOT_RESOLVE_LOSS`.
+- A `--delete` or `--allow` that answers no question fails with `CLI.CONSENT_UNUSED` before anything is applied. `--confirm` no longer consents to anything here.
+
+On a dry run:
+
+- A dry run asks nothing: it lists the questions an apply would ask under `An apply asks about`, each with the flag that answers it, and as `dataLoss` and `accessChanges` in `--json` output, each entry's `text` being the subject as `--delete` or `--allow` takes it, and each `dataLoss` entry's `loss` saying whether the operation drops its subject (`drop`) or changes its type (`typeChange`); an operation of a recorded migration, such as an extension space's, has no `loss`, since nothing says which it does.
+- A dry run checks its `--delete` and `--allow` values against those subjects and refuses one that matches none with `MIGRATION.STATEMENT_ANSWERS_NO_QUESTION`, so the exact command an apply will run can be previewed first.
+- A question the dry run's flags answer is marked `(answered)` (`answered: true` in JSON), and the apply it suggests repeats the statement flags it was given, `--to`, `--advance-ref`, `--no-advance-ref` and `--permit-policy-change`, and `--db <url>` as a placeholder when the dry run named its database (the URL is never printed).
+- The answers are listed under `Statements applied` after the renames, for example `delete field "User.nickname" (1 operation)`, and as `appliedStatements` entries with `verb` `delete` or `allow`.
+
+Programmatic callers of `dbUpdate` pass `answerQuestions`, which answers every question in order or throws to refuse. It is called at least once per apply, with an empty list when nothing is in question, even under `acceptDataLoss: true`; return `[]` then. `delete` and `allow` statements in `statements` answer their questions without asking (an `allow` answers one operation, so two operations on one model take two `allow` statements, as on the command line), and one that answers no question fails with `MIGRATION.STATEMENT_ANSWERS_NO_QUESTION`, in plan mode as in apply mode, before anything is applied. `acceptDataLoss: true` answers every data-loss question, and `acceptAccessChanges: true` every access question.
 
 **The database's data protection policy decides whether a question is asked at all.** Under the default, `with-consent`, the questions are asked as above. Under `data-loss-forbidden` or `access-widening-forbidden` the update fails with `MIGRATION.DATA_PROTECTION_FORBIDS` before it applies anything, in a dry run too, and no `--delete`, `--allow` or typed answer permits the change; a `--rename` still applies, because a rename loses nothing. Under `data-loss-permitted` or `access-widening-permitted` nothing is asked about that setting: a loss nobody answered is a delete, and a `--rename` still applies. A `--delete` or `--allow` that names a subject the policy already answered is accepted; one that names nothing in the plan still fails with `CLI.CONSENT_UNUSED`. A dry run does not list those questions under `An apply asks about`; in `--json` output it marks their entries `answered: true` and names the settings in `permitted`, and the apply command it prints carries no flag for them. An apply that deleted or changed access without asking says the policy permitted it, and its `--json` output names the settings in `permitted` too. Each setting is separate: a database that permits data loss and asks about access still asks about access. With `--to <ref> --permit-policy-change` the update is checked against the ref's settings.
 
@@ -1490,7 +1536,7 @@ See `.cursor/rules/config-validation-and-normalization.mdc` for detailed pattern
 - Families expose component descriptors (target, adapter, driver, extensions) as plain TypeScript objects. Each descriptor includes **declarative fields**: metadata that describes what the component *provides* (independent of its runtime implementation), and that the CLI can safely copy into emitted artifacts.
   - Common declarative keys:
     - **`version`**: Component version included in emitted metadata (useful for debugging and reproducibility).
-    - **`capabilities`**: Feature flags the component declares, namespaced by who provides them: `db` for the database and `conn` for the connection (e.g., `{ conn: { interactiveTransactions: true } }` on the PostgreSQL runtime driver). Emit adds the flags that the config's target and adapter declare to the contract's `requiredCapabilities`; it takes none from the driver. An extension declares none: its descriptor type has no `capabilities` field, and emit takes nothing from it. On PostgreSQL, the control descriptors in the config declare none: the author lists every capability the contract requires in `requiredCapabilities`, from the lists the facade exports for each database version and for the driver. See `docs/reference/capabilities.md`.
+    - **`capabilities`**: The capability keys the component declares, each prefixed by who provides it: `db.` for the database and `conn.` for the connection (e.g., `['conn.interactiveTransactions']` on the PostgreSQL runtime driver). Emit adds the keys that the config's target and adapter declare to the contract's `requiredCapabilities`; it takes none from the driver. An extension declares none: its descriptor type has no `capabilities` field, and emit takes nothing from it. On PostgreSQL, the control descriptors in the config declare none: the author lists every capability the contract requires in `requiredCapabilities`, from the lists the facade exports for each database version and for the driver. See `docs/reference/capabilities.md`.
     - **`types`**: Type import specs and type IDs contributed by the component. Common examples:
       - `types.codecTypes.import`: Where to import codec type mappings for `contract.d.ts`.
       - `types.queryOperationTypes.import`: Where to import flat query-builder operation type signatures for `contract.d.ts` (adapters/extensions).

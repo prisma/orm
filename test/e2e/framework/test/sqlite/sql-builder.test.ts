@@ -332,7 +332,7 @@ describe('e2e: sql-builder on SQLite', { timeout: timeouts.databaseOperation }, 
   });
 
   describe('capability gating', () => {
-    it('lateralJoin is not available (db.lateral: false)', async () => {
+    it("lateralJoin is not available (db.lateral is not in SQLite's list)", async () => {
       await withSqliteTestRuntime<Contract>(contractJsonPath, async ({ db }) => {
         const table = db[UNBOUND_NAMESPACE_ID].users;
         // @ts-expect-error lateralJoin is gated out for SQLite
@@ -352,7 +352,7 @@ describe('e2e: sql-builder on SQLite', { timeout: timeouts.databaseOperation }, 
       });
     });
 
-    it('returning is available (db.returning: true)', async () => {
+    it("returning is available (db.returning is in SQLite's list)", async () => {
       await withSqliteTestRuntime<Contract>(contractJsonPath, async ({ db }) => {
         expectTypeOf(
           db[UNBOUND_NAMESPACE_ID].users.insert([{ id: 1, name: 'a', email: 'a@a.com' }]).returning,

@@ -25,7 +25,7 @@ describe('interpretPslDocumentToSqlContract scalar list storage', () => {
         composedExtensionContracts: new Map(),
         createNamespace: createTestSqlNamespace,
         ...fixtureInterpreterTypes,
-        requiredCapabilities: { db: { scalarList: true } },
+        requiredCapabilities: ['db.scalarList'],
         controlMutationDefaults: createBuiltinLikeControlMutationDefaults(),
       },
     );

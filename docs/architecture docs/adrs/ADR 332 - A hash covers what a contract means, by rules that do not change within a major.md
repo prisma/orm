@@ -36,7 +36,7 @@ and the rules that compute it do not change from `8.0.0` to the last `8.x` relea
 | Hash | Covers | Tells Prisma |
 | --- | --- | --- |
 | Storage hash | `storage`, in its family's normal form | Which contract a database matches; where each migration starts and ends; the name of each saved copy |
-| Profile hash | the capabilities in `requiredCapabilities` that are on | Which features the contract requires of the database and the connection, such as `RETURNING` |
+| Profile hash | the sorted list of capability keys in `requiredCapabilities` | Which features the contract requires of the database and the connection, such as `RETURNING` |
 | Execution hash | `execution` | Which defaults the client applies when it writes rows, such as an `id` it generates |
 
 The input keeps the section's key (`{ "storage": … }`, not the section alone), so the three hashes of an empty section differ from each other. A **family** is a kind of database Prisma supports (SQL or MongoDB), and a **target** is one database in it (such as PostgreSQL). Neither is in a hash, so the same `storage` gives the same storage hash under any target of its family. The family's **normal form** of `storage` leaves out the fields the family defines as defaults and orders the lists whose order means nothing; [ADR 010](ADR%20010%20-%20Canonicalization%20Rules.md) gives the full computation. Nothing else in the file enters a hash, not even its `formatVersion` ([ADR 331](ADR%20331%20-%20Stored%20files%20carry%20a%20format%20version%2C%20and%20a%20reader%20refuses%20one%20it%20does%20not%20know.md)).
@@ -47,7 +47,7 @@ What is frozen is the step from a contract to its hashes, not what a release wri
 
 A later format version within the major may change how a stored file is laid out, but not what its sections hold once converted to the newest layout. Prisma checks a stored contract by converting it and then hashing it, so a layout change that altered the sections would change its hash.
 
-**3. What the `requiredCapabilities` section lists belongs to [ADR 335](ADR%20335%20-%20A%20contract%20lists%20the%20capabilities%20it%20requires.md).** This record says only that the profile hash covers it. A flag that is off counts as absent, so a list that writes it as `false` and one that leaves it out have the same hash.
+**3. What the `requiredCapabilities` section lists belongs to [ADR 335](ADR%20335%20-%20A%20contract%20lists%20the%20capabilities%20it%20requires.md).** This record says only that the profile hash covers it, as the list sorted and without duplicates, so two lists that name the same keys in another order have the same hash.
 
 ## Why
 
@@ -80,7 +80,7 @@ A saved copy of a contract is named by its storage hash, so it identifies only i
         name: 'a table with every kind of index',
         contract: savedContract, // a parsed contract.json the target emitted
         storageHash: '1f5b83bc…', // 64 lowercase hexadecimal digits
-        profileHash: 'f4faf93e…',
+        profileHash: 'acce1918…',
         executionHash: '5fef4d20…',
       },
     ],

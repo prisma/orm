@@ -66,7 +66,7 @@ export function contractOf(
     }),
     roots: {},
     domain: applicationDomainOf({ models: {} }),
-    requiredCapabilities: {},
+    requiredCapabilities: [],
     extensions: {},
     meta: {},
   } as unknown as Contract<SqlStorage>;

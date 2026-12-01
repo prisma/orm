@@ -1,4 +1,5 @@
 import { asNamespaceId } from '@internal/contract/types';
+import type { FutureCase } from '@internal/utils/types';
 import { describe, expect, it } from 'vitest';
 import {
   contract,
@@ -362,5 +363,16 @@ describe('MongoMigrationPlanner, a model with no collection', () => {
     ).toEqual([
       'Cannot rename model "Orphan" to "Lonely": model "Orphan" names no collection, and neither does a base or an owner',
     ]);
+  });
+
+  it('treats a rename of an entity its own release cannot produce as a bug', () => {
+    expect(() =>
+      plan({
+        from: profiles,
+        to: profiles,
+        schema: profilesSchema,
+        statements: [{ kind: 'rename', entity: 'later' as unknown as FutureCase }],
+      }),
+    ).toThrow('A rename statement has the entity "later".');
   });
 });

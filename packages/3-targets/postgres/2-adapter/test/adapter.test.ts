@@ -49,7 +49,7 @@ const contract = new SqlContractSerializer().deserializeContract({
   targetFamily: 'sql',
   profileHash: 'test-profile',
   roots: {},
-  requiredCapabilities: {},
+  requiredCapabilities: [],
   extensions: {},
   meta: {},
   storage: {
@@ -703,7 +703,7 @@ describe('Postgres adapter', () => {
   it('exposes profile metadata: capabilities and readSignature', () => {
     expect(adapter.profile.target).toBe('postgres');
     expect(adapter.profile.id).toBe('postgres/default@1');
-    expect(adapter.profile.capabilities).toEqual({});
+    expect(adapter.profile.capabilities).toEqual([]);
     expect(typeof adapter.profile.readSignature).toBe('function');
   });
 
@@ -721,9 +721,9 @@ describe('Postgres adapter', () => {
 
     expect(result).toEqual({ kind: 'no-table' });
     expect(calls).toHaveLength(2);
-    expect(calls[0]?.sql).toContain('"information_schema"."tables"');
+    expect(calls[0]?.sql).toContain('pg_catalog.pg_class');
     expect(calls[0]?.params).toEqual(['prisma', 'signatures']);
-    expect(calls[1]?.sql).toContain('"information_schema"."tables"');
+    expect(calls[1]?.sql).toContain('pg_catalog.pg_class');
     expect(calls[1]?.params).toEqual(['prisma_contract', 'marker']);
   });
 

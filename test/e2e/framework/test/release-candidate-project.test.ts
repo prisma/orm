@@ -22,11 +22,7 @@ import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import arktypeJson from '@prisma/orm-extension-arktype-json/runtime';
 import pgvector from '@prisma/orm-extension-pgvector/runtime';
-import {
-  postgres18,
-  postgresDriver,
-  postgresRequiredCapabilities,
-} from '@prisma/orm-postgres/config';
+import { postgres18, postgresDriver } from '@prisma/orm-postgres/config';
 import postgres from '@prisma/orm-postgres/runtime';
 import { contractFromJson } from '@prisma/orm-postgres/static';
 import { timeouts, withDevDatabase } from '@repo/test-utils';
@@ -105,8 +101,8 @@ const projects = {
     contractJson: 'src/contract.json',
     warning: `src/contract.prisma ${notListed(
       'in the options of the contract source given to defineConfig',
-      'requiredCapabilities: postgresRequiredCapabilities([...postgres18, ...postgresDriver])',
-      "import { postgres18, postgresDriver, postgresRequiredCapabilities } from '@prisma/orm-postgres/config';",
+      'requiredCapabilities: [...postgres18, ...postgresDriver]',
+      "import { postgres18, postgresDriver } from '@prisma/orm-postgres/config';",
     )}`,
   },
 } as const;
@@ -132,7 +128,7 @@ const fixtureHashes = {
   'typescript/prisma.config.ts': 'c648ca42c27e9e298db037511c2e84b7603afb255be91b65d358709b7ab72b68',
 };
 
-const defaultCapabilities = postgresRequiredCapabilities([...postgres18, ...postgresDriver]);
+const defaultCapabilities = [...postgresDriver, ...postgres18];
 
 const scratchDirs: string[] = [];
 
@@ -222,7 +218,7 @@ describe('a project as the last release candidate left it', {
       );
       expect(emitted.contract).toHaveProperty('requiredCapabilities', defaultCapabilities);
       expect(emitted.contract).not.toHaveProperty('capabilities');
-      expect(Object.keys(defaultCapabilities).sort()).toEqual(['conn', 'db']);
+      expect(defaultCapabilities[0]).toBe('conn.interactiveTransactions');
     },
   );
 
@@ -262,13 +258,11 @@ describe('a project as the last release candidate left it', {
           readJson(join(scratch, 'migrations/snapshots', hash, 'contract.json')),
         ),
       );
-      expect(stdout).toContain('"capabilities" became "requiredCapabilities"');
+      expect(stdout).toContain('capabilities became "requiredCapabilities"');
       expect(snapshots).toHaveLength(1);
       for (const contract of [rewritten, ...snapshots]) {
         expect(contract).not.toHaveProperty('capabilities');
-        expect(contractFromJson(contract).requiredCapabilities).toEqual({
-          db: postgresRequiredCapabilities(postgres18).db,
-        });
+        expect(contractFromJson(contract).requiredCapabilities).toEqual(postgres18);
       }
     },
   );

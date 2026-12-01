@@ -4,14 +4,16 @@ import {
   DATABASE_POLICIES_META_KEY,
   type DatabasePolicies,
 } from '@internal/framework-components/control';
+import type { NonExhaustive } from '@internal/utils/types';
 
 /** Why a signature's compare-and-swap failed, read from the signature as it is afterwards. */
-export type ContractSignatureSwapFailure =
+export type ContractSignatureSwapFailure = NonExhaustive<
   | { readonly kind: 'storageHashMoved'; readonly found: ContractSignatureRecord | null }
   | { readonly kind: 'policiesMoved'; readonly found: DatabasePolicies }
   | { readonly kind: 'policiesUnreadable'; readonly why: string }
-  | { readonly kind: 'signatureChanged'; readonly found: ContractSignatureRecord }
-  | { readonly kind: '%future added value' };
+  | { readonly kind: 'signatureChanged'; readonly found: ContractSignatureRecord },
+  'kind'
+>;
 
 /**
  * Why the swap of a signature expected at `expectedStorageHash`, guarded by `checkedPolicies` when given,

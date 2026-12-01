@@ -75,7 +75,7 @@ function createParamTypesTestContract(
       ...ifDefined('types', options?.types),
     }),
     extensions: {},
-    requiredCapabilities: {},
+    requiredCapabilities: [],
     meta: {},
   };
 }

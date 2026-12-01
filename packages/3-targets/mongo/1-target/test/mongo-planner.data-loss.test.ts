@@ -28,7 +28,7 @@ function contractWith(
     target: 'mongo',
     targetFamily: 'mongo',
     profileHash: 'test-profile',
-    requiredCapabilities: {},
+    requiredCapabilities: [],
     extensions: {},
     meta: {},
     roots: {},

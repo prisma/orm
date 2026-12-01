@@ -8,6 +8,7 @@ import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
 import { InvariantError } from '@internal/utils/invariant-error';
 import { notOk, ok, type Result } from '@internal/utils/result';
+import type { FutureCase } from '@internal/utils/types';
 import type { StandardSchemaV1 } from '@standard-schema/spec';
 import type { Type } from 'arktype';
 import type {
@@ -20,6 +21,7 @@ import type {
   GeneratorFunctionCall,
   GeneratorFunctionField,
   GeneratorFunctionRegistry,
+  GeneratorFunctionResolution,
 } from './generator-functions';
 import type { ParsedPslExtensionBlock, PslSpan } from './psl-extension-block';
 import { runtimeError } from './runtime-error';
@@ -1577,14 +1579,30 @@ export function resolveTypeAliasGenerators(input: {
     const written = `Type alias "${input.path}" calls ${call.name}() ${GENERATOR_PHASE_TEXT[phase]}`;
     throw runtimeError(
       'CONTRACT.PACK_CONTRIBUTION_INVALID',
-      resolution.reason === 'refused'
-        ? `${written}, which its codec "${type.codecId}" refuses: ${resolution.message}`
-        : resolution.reason === 'not-bound'
-          ? `${written}, which does not apply to its codec "${type.codecId}".`
-          : `${written}, but no component declares the generator function "${call.name}".`,
+      unresolvedGeneratorText(resolution, written, type.codecId, call.name),
     );
   }
   return phases.onCreate === undefined && phases.onUpdate === undefined ? undefined : phases;
+}
+
+function unresolvedGeneratorText(
+  resolution: Extract<GeneratorFunctionResolution, { readonly ok: false }>,
+  written: string,
+  codecId: string,
+  functionName: string,
+): string {
+  switch (resolution.reason) {
+    case 'refused':
+      return `${written}, which its codec "${codecId}" refuses: ${resolution.message}`;
+    case 'not-bound':
+      return `${written}, which does not apply to its codec "${codecId}".`;
+    case 'unknown-function':
+      return `${written}, but no component declares the generator function "${functionName}".`;
+    default: {
+      const later: FutureCase = resolution.reason;
+      throw new InvariantError(`A generator function did not resolve for the reason "${later}".`);
+    }
+  }
 }
 
 /** What assembly checks a contributed type alias against: the stack's generator functions, each codec's parameter schema, and the length the family gives a field of a type. */

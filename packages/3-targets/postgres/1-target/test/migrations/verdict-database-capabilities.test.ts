@@ -24,10 +24,7 @@ const observingContract: Contract<SqlStorageType> = {
   }),
   roots: {},
   domain: applicationDomainOf({ models: {} }),
-  requiredCapabilities: {
-    ...postgresCapabilitiesByVersion[15],
-    conn: { interactiveTransactions: true },
-  },
+  requiredCapabilities: [...postgresCapabilitiesByVersion[15], 'conn.interactiveTransactions'],
   extensions: {},
   meta: {},
 };
@@ -62,10 +59,7 @@ describe('PostgreSQL verification checks the database provides what the contract
   it('fails a contract that requires a database capability no row of the table provides, even under an observing policy', () => {
     const withUnknownCapability = {
       ...observingContract,
-      requiredCapabilities: {
-        ...observingContract.requiredCapabilities,
-        db: { ...observingContract.requiredCapabilities['db'], someNewThing: true },
-      },
+      requiredCapabilities: [...observingContract.requiredCapabilities, 'db.someNewThing'],
     };
 
     expect(verify(150004, withUnknownCapability)).toMatchObject({

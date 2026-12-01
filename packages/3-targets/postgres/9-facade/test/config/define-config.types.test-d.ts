@@ -21,8 +21,7 @@ it('reads prisma7Schema from the schema path and the required capabilities, whic
   prisma7Schema('x.prisma', { requiredCapabilities: ['db.returning'] });
   prisma7Schema('x.prisma');
   prisma7Schema('x.prisma', {});
-  // @ts-expect-error a capability is a key with a namespace
-  prisma7Schema('x.prisma', { requiredCapabilities: ['returning'] });
+  prisma7Schema('x.prisma', { requiredCapabilities: ['any.key'] });
   // @ts-expect-error the database version is not an option
   prisma7Schema('x.prisma', { databaseVersion: 18 });
 });

@@ -15,9 +15,9 @@ import { PostgresSchema } from '../../src/core/postgres-schema';
 
 // Every row of the shipped table is the same, so no supported server passes one contract and fails another. This table has a flag only from 17.
 const table = {
-  15: { db: { returning: true } },
-  16: { db: { returning: true } },
-  17: { db: { returning: true, mergeReturning: true } },
+  15: ['db.returning'],
+  16: ['db.returning'],
+  17: ['db.mergeReturning', 'db.returning'],
 } as const;
 
 function contractRequiring(
@@ -114,10 +114,10 @@ describe('the PostgreSQL runner and the database capabilities', () => {
     const result = await runner.execute({
       driver,
       perSpaceOptions: [
-        spaceCreatingTable('ext', contractRequiring('ext', { db: { returning: true } }), driver),
+        spaceCreatingTable('ext', contractRequiring('ext', ['db.returning']), driver),
         spaceCreatingTable(
           'app',
-          contractRequiring('app', { db: { returning: true, mergeReturning: true } }),
+          contractRequiring('app', ['db.mergeReturning', 'db.returning']),
           driver,
         ),
       ],
@@ -163,7 +163,7 @@ describe('the PostgreSQL runner and the database capabilities', () => {
       perSpaceOptions: [
         spaceCreatingTable(
           'app',
-          contractRequiring('app', { db: { returning: true, someNewThing: true } }),
+          contractRequiring('app', ['db.returning', 'db.someNewThing']),
           driver,
         ),
       ],

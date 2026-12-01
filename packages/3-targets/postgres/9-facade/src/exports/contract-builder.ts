@@ -10,6 +10,7 @@ export type {
   StorageHashBase,
 } from '@internal/contract/types';
 export type { CodecDescriptor, DataType } from '@internal/framework-components/codec';
+export type { RequiredCapabilities } from '@internal/sql-contract/capability-providers';
 export type { IndexTypeBuilder, IndexTypeRegistration } from '@internal/sql-contract/index-types';
 export type { ForeignKeyIndex, ReferentialAction } from '@internal/sql-contract/types';
 export type {
@@ -64,13 +65,11 @@ export type {
 } from '@internal/target-postgres/operation-types';
 export type { Temporal } from 'temporal-spec';
 export {
-  type PostgresRequiredCapabilities,
   postgres15,
   postgres16,
   postgres17,
   postgres18,
   postgresDriver,
-  type RequiredCapabilities,
 } from '../contract/contract-capabilities';
 export { defineContract } from '../contract/define-contract';
 export { enumType } from '../contract/enum-type';

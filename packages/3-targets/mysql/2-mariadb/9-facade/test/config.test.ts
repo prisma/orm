@@ -83,19 +83,15 @@ describe('defineConfig for MariaDB', () => {
         ),
     }).toEqual({
       target: 'mariadb',
-      capabilities: {
-        db: {
-          defaultInInsert: true,
-          enums: true,
-          foreignKeys: true,
-          jsonAgg: true,
-          limit: true,
-          orderBy: true,
-        },
-        conn: {
-          interactiveTransactions: true,
-        },
-      },
+      capabilities: [
+        'conn.interactiveTransactions',
+        'db.defaultInInsert',
+        'db.enums',
+        'db.foreignKeys',
+        'db.jsonAgg',
+        'db.limit',
+        'db.orderBy',
+      ],
       codecTypes: true,
     });
   });

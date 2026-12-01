@@ -1,4 +1,5 @@
 import type { Contract } from '@internal/contract/types';
+import type { NonExhaustive } from '@internal/utils/types';
 import type { DatabasePolicies, DatabasePoliciesComparison } from './database-policies';
 import type { SchemaDiffIssue } from './schema-diff';
 
@@ -169,7 +170,10 @@ export interface SpaceDatabasePoliciesConflict {
   readonly comparison: Exclude<DatabasePoliciesComparison, { readonly kind: 'held' }>;
 }
 
-export type SpaceSignConflict = SpaceSignatureHashConflict | SpaceDatabasePoliciesConflict;
+export type SpaceSignConflict = NonExhaustive<
+  SpaceSignatureHashConflict | SpaceDatabasePoliciesConflict,
+  'reason'
+>;
 
 /** What signing did to one contract space's signature. */
-export type SpaceSignOutcome = SpaceSigned | SpaceSignConflict;
+export type SpaceSignOutcome = NonExhaustive<SpaceSigned | SpaceSignConflict, 'status', 'space'>;

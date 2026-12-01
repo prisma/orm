@@ -35,10 +35,20 @@
 (not exported) type UnboundOrm<TContract extends Contract<SqlStorage>, TCollections extends CollectionClasses> = OrmClient<TContract, TCollections>[typeof UNBOUND_NAMESPACE_ID]
 (not exported) type UnboundSql<TContract extends Contract<SqlStorage>> = Db<TContract>[typeof UNBOUND_NAMESPACE_ID]
 ./adapter/codec-types: everything from @prisma/orm-target-mysql/adapter/codec-types
+./adapter/codec-types: export type FutureCase from @prisma/orm-framework/utils/types
+./adapter/codec-types: export type NonExhaustive from @prisma/orm-framework/utils/types
 ./builder/runtime: everything from @prisma/orm-family-sql/builder/runtime
+./builder/runtime: export type FutureCase from @prisma/orm-framework/utils/types
+./builder/runtime: export type NonExhaustive from @prisma/orm-framework/utils/types
 ./builder/types: everything from @prisma/orm-family-sql/builder/types
+./builder/types: export type FutureCase from @prisma/orm-framework/utils/types
+./builder/types: export type NonExhaustive from @prisma/orm-framework/utils/types
 ./components/runtime: everything from @prisma/orm-framework/components/runtime
+./components/runtime: export type FutureCase from @prisma/orm-framework/utils/types
+./components/runtime: export type NonExhaustive from @prisma/orm-framework/utils/types
 ./config: const defineConfig: (options: MysqlConfigOptions) => PrismaConfig<'sql', 'mysql'>
+./config: export type FutureCase from @prisma/orm-framework/utils/types
+./config: export type NonExhaustive from @prisma/orm-framework/utils/types
 ./config: function createMysqlDefineConfig<TargetId extends string>(components: MysqlConfigComponents<TargetId>): (options: MysqlConfigOptions<TargetId>) => PrismaConfig<'sql', TargetId>
 ./config: interface MysqlConfigComponents, readonly required property adapter: PrismaConfig<'sql', TargetId>['adapter']
 ./config: interface MysqlConfigComponents, readonly required property contractBuilderModule: string
@@ -80,6 +90,7 @@
 ./contract-builder: export type FieldNode from @prisma/orm-family-sql/contract-ts/contract-builder
 ./contract-builder: export type ForeignKeyIndex from @prisma/orm-family-sql/contract/types
 ./contract-builder: export type ForeignKeyNode from @prisma/orm-family-sql/contract-ts/contract-builder
+./contract-builder: export type FutureCase from @prisma/orm-framework/utils/types
 ./contract-builder: export type IndexNode from @prisma/orm-family-sql/contract-ts/contract-builder
 ./contract-builder: export type IndexTypeBuilder from @prisma/orm-family-sql/contract/index-types
 ./contract-builder: export type IndexTypeRegistration from @prisma/orm-family-sql/contract/index-types
@@ -87,6 +98,7 @@
 ./contract-builder: export type ModelLike from @prisma/orm-family-sql/contract-ts/contract-builder
 ./contract-builder: export type ModelNode from @prisma/orm-family-sql/contract-ts/contract-builder
 ./contract-builder: export type NamespaceId from @prisma/orm-framework/contract/types
+./contract-builder: export type NonExhaustive from @prisma/orm-framework/utils/types
 ./contract-builder: export type PrimaryKeyNode from @prisma/orm-family-sql/contract-ts/contract-builder
 ./contract-builder: export type ReferentialAction from @prisma/orm-family-sql/contract/types
 ./contract-builder: export type RelationNode from @prisma/orm-family-sql/contract-ts/contract-builder
@@ -98,12 +110,20 @@
 ./contract-types: everything from @prisma/orm-family-sql/contract/types, as types
 ./contract-types: everything from @prisma/orm-framework/contract/types, as types
 ./contract-types: everything from @prisma/orm-target-mysql/adapter/codec-types, as types
+./contract-types: export type FutureCase from @prisma/orm-framework/utils/types
+./contract-types: export type NonExhaustive from @prisma/orm-framework/utils/types
 ./contract/types: everything from @prisma/orm-framework/contract/types
+./contract/types: export type FutureCase from @prisma/orm-framework/utils/types
+./contract/types: export type NonExhaustive from @prisma/orm-framework/utils/types
 ./control: export type ControlClient from @prisma/orm-toolchain/cli/control-api
+./control: export type FutureCase from @prisma/orm-framework/utils/types
+./control: export type NonExhaustive from @prisma/orm-framework/utils/types
 ./control: function createMysqlControlClient(options?: MysqlControlClientOptions): ControlClient
 ./control: interface MysqlControlClientOptions
 ./control: interface MysqlControlClientOptions, readonly optional property connection?: string
 ./control: interface MysqlControlClientOptions, readonly optional property extensions?: ControlClientOptions['extensions']
+./define-contract: export type FutureCase from @prisma/orm-framework/utils/types
+./define-contract: export type NonExhaustive from @prisma/orm-framework/utils/types
 ./define-contract: function createMysqlDefineContract<const Pack extends SqlTargetPack, const Adapter extends CapabilityContributor>(options: MysqlDefineContractOptions<Pack, Adapter>): MysqlDefineContract<Pack, Adapter>
 ./define-contract: interface MysqlDefineContract, call signature <const DatabaseTypes extends DatabaseTypesConstraint = Record<never, never>, const Models extends ModelsConstraint = Record<never, never>, const Extensions extends Record<string, ExtensionPackRef<'sql', string>> | undefined = undefined, const Enums extends EnumsConstraint = Record<never, never>, const ForeignKeyDefaults extends ForeignKeyDefaultsConstraint = undefined>(definition: MysqlDefinition<Pack, DatabaseTypes, Models, Extensions, Enums, ForeignKeyDefaults>): MysqlResult<Pack, Adapter, DatabaseTypes, Models, Extensions, Enums, ForeignKeyDefaults>
 ./define-contract: interface MysqlDefineContract, call signature <const DatabaseTypes extends DatabaseTypesConstraint = Record<never, never>, const Models extends ModelsConstraint = Record<never, never>, const Extensions extends Record<string, ExtensionPackRef<'sql', string>> | undefined = undefined, const ScaffoldEnums extends EnumsConstraint = Record<never, never>, const FactoryEnums extends EnumsConstraint = Record<never, never>, const ForeignKeyDefaults extends ForeignKeyDefaultsConstraint = undefined>(scaffold: MysqlScaffold<Pack, Extensions, ScaffoldEnums, ForeignKeyDefaults>, factory: (helpers: ComposedAuthoringHelpers<SqlFamily, Pack, Extensions>) => { readonly databaseTypes?: DatabaseTypes; readonly models?: Models; readonly enums?: FactoryEnums; }): MysqlResult<Pack, Adapter, DatabaseTypes, Models, Extensions, MergeEnums<ScaffoldEnums, FactoryEnums>, ForeignKeyDefaults>
@@ -112,24 +132,48 @@
 ./define-contract: interface MysqlDefineContractOptions, readonly required property target: Pack
 ./define-contract: interface MysqlDefineContractOptions<Pack extends SqlTargetPack, Adapter extends CapabilityContributor>
 ./family-contract/types: everything from @prisma/orm-family-sql/contract/types
+./family-contract/types: export type FutureCase from @prisma/orm-framework/utils/types
+./family-contract/types: export type NonExhaustive from @prisma/orm-framework/utils/types
 ./family-runtime: everything from @prisma/orm-family-sql/runtime
+./family-runtime: export type FutureCase from @prisma/orm-framework/utils/types
+./family-runtime: export type NonExhaustive from @prisma/orm-framework/utils/types
 ./family/control: everything from @prisma/orm-family-sql/family/control
 ./family/control: export default from @prisma/orm-family-sql/family/control
+./family/control: export type FutureCase from @prisma/orm-framework/utils/types
+./family/control: export type NonExhaustive from @prisma/orm-framework/utils/types
 ./init: export default = const contribution: InitContribution
+./init: export type FutureCase from @prisma/orm-framework/utils/types
+./init: export type NonExhaustive from @prisma/orm-framework/utils/types
 ./migration-tools/aggregate: everything from @prisma/orm-toolchain/migration-tools/aggregate
+./migration-tools/aggregate: export type FutureCase from @prisma/orm-framework/utils/types
+./migration-tools/aggregate: export type NonExhaustive from @prisma/orm-framework/utils/types
 ./migration-tools/hash: everything from @prisma/orm-toolchain/migration-tools/hash
+./migration-tools/hash: export type FutureCase from @prisma/orm-framework/utils/types
+./migration-tools/hash: export type NonExhaustive from @prisma/orm-framework/utils/types
 ./migration-tools/io: everything from @prisma/orm-toolchain/migration-tools/io
+./migration-tools/io: export type FutureCase from @prisma/orm-framework/utils/types
+./migration-tools/io: export type NonExhaustive from @prisma/orm-framework/utils/types
 ./migration-tools/spaces: everything from @prisma/orm-toolchain/migration-tools/spaces
+./migration-tools/spaces: export type FutureCase from @prisma/orm-framework/utils/types
+./migration-tools/spaces: export type NonExhaustive from @prisma/orm-framework/utils/types
 ./migration: everything from @prisma/orm-target-mysql/target/migration
+./migration: export type FutureCase from @prisma/orm-framework/utils/types
+./migration: export type NonExhaustive from @prisma/orm-framework/utils/types
 ./orm-client: everything from @prisma/orm-family-sql/orm-client
+./orm-client: export type FutureCase from @prisma/orm-framework/utils/types
+./orm-client: export type NonExhaustive from @prisma/orm-framework/utils/types
 ./relational-core/ast: everything from @prisma/orm-family-sql/relational-core/ast
+./relational-core/ast: export type FutureCase from @prisma/orm-framework/utils/types
+./relational-core/ast: export type NonExhaustive from @prisma/orm-framework/utils/types
 ./runtime: class MysqlRuntimeImpl<TContract extends Contract<SqlStorage> = Contract<SqlStorage>> extends SqlRuntimeBase<TContract>
 ./runtime: const mysqlUrlSchemes: readonly string[]
 ./runtime: export IsolationLevel = mysqlIsolationLevels from @prisma/orm-target-mysql/target/runtime
 ./runtime: export default = const mysql: MysqlClientFactory<MysqlTargetId>
 ./runtime: export isStructuredError from @prisma/orm-framework/utils/structured-error
 ./runtime: export param from @prisma/orm-family-sql/relational-core/expression
+./runtime: export type FutureCase from @prisma/orm-framework/utils/types
 ./runtime: export type MysqlPoolOptions from @prisma/orm-target-mysql/driver/runtime
+./runtime: export type NonExhaustive from @prisma/orm-framework/utils/types
 ./runtime: function createMysqlClient<TargetId extends string, TAdapterInstance extends SqlRuntimeAdapterInstance<TargetId>>(components: MysqlClientComponents<TargetId, TAdapterInstance>): MysqlClientFactory<TargetId>
 ./runtime: interface MysqlClient, required method [Symbol.asyncDispose](): Promise<void>
 ./runtime: interface MysqlClient, required method close(): Promise<void>
@@ -149,7 +193,7 @@
 ./runtime: interface MysqlQueryMembers, readonly required property orm: MysqlOrm<TContract, TCollections>
 ./runtime: interface MysqlQueryMembers, readonly required property raw: RawLane<TContract>
 ./runtime: interface MysqlQueryMembers, readonly required property sql: UnboundSql<TContract>
-./runtime: interface MysqlQueryMembers<TContract extends Contract<SqlStorage>, TCollections extends CollectionClasses = NoCollectionClasses> extends PrepareMember<TContract>, RuntimeScope, ToSqlMember
+./runtime: interface MysqlQueryMembers<TContract extends Contract<SqlStorage>, TCollections extends CollectionClasses = NoCollectionClasses> extends PrepareMember<TContract>, FragmentMember<TContract>, RuntimeScope, ToSqlMember
 ./runtime: interface MysqlRuntime extends Runtime
 ./runtime: interface MysqlStaticMembers, readonly required property stack: SqlExecutionStackWithDriver<TargetId>
 ./runtime: interface MysqlStaticMembers<TContract extends Contract<SqlStorage>, TargetId extends string = MysqlTargetId> extends MysqlStaticContext<TContract>
@@ -162,9 +206,11 @@
 ./runtime: type MysqlBindingInput = { readonly url: string; }
 ./runtime: type MysqlClientFactory<TargetId extends string> = <TContract extends Contract<SqlStorage>, TCollections extends CollectionClasses = NoCollectionClasses>(options: MysqlOptions<TContract, TCollections, TargetId>) => MysqlClient<TContract, TCollections, TargetId>
 ./runtime: type MysqlOptions<TContract extends Contract<SqlStorage>, TCollections extends CollectionClasses = NoCollectionClasses, TargetId extends string = MysqlTargetId> = MysqlOptionsBase<TargetId> & { readonly contract: TContract; readonly collections?: TCollections; readonly url?: string; }
-./runtime: type MysqlOrm<TContract extends Contract<SqlStorage>, TCollections extends CollectionClasses = NoCollectionClasses> = 'fragment' extends keyof UnboundOrm<TContract, TCollections> ? UnboundOrm<TContract, TCollections> : UnboundOrm<TContract, TCollections> & OrmClientRootMembers<TContract>
+./runtime: type MysqlOrm<TContract extends Contract<SqlStorage>, TCollections extends CollectionClasses = NoCollectionClasses> = UnboundOrm<TContract, TCollections>
 ./runtime: type MysqlTargetId = 'mysql'
 ./static: export default = const mysqlStatic: MysqlStaticFactory<'mysql'>
+./static: export type FutureCase from @prisma/orm-framework/utils/types
+./static: export type NonExhaustive from @prisma/orm-framework/utils/types
 ./static: function contractFromJson<TContract extends Contract<SqlStorage>>(json: unknown): TContract
 ./static: function createMysqlStatic<TargetId extends string, TAdapterInstance extends SqlRuntimeAdapterInstance<TargetId>>(components: MysqlStaticComponents<TargetId, TAdapterInstance>): MysqlStaticEntry<TargetId>
 ./static: interface MysqlContractValidation
@@ -178,14 +224,24 @@
 ./static: interface MysqlStaticContext, readonly required property enums: UnboundEnums<TContract>
 ./static: interface MysqlStaticContext, readonly required property raw: RawLane<TContract>
 ./static: interface MysqlStaticContext, readonly required property sql: UnboundSql<TContract>
-./static: interface MysqlStaticContext<TContract extends Contract<SqlStorage>> extends ToSqlMember
+./static: interface MysqlStaticContext<TContract extends Contract<SqlStorage>> extends ToSqlMember, FragmentMember<TContract>
 ./static: interface MysqlStaticEntry, readonly required property contractFromJson: MysqlContractValidation['contractFromJson']
 ./static: interface MysqlStaticEntry, readonly required property staticContext: MysqlStaticFactory<TargetId>
 ./static: interface MysqlStaticEntry<TargetId extends string>
 ./static: type MysqlStaticFactory<TargetId extends string> = <TContract extends Contract<SqlStorage>>(options: { readonly contract: TContract; readonly extensions?: readonly SqlRuntimeExtensionDescriptor<TargetId>[]; }) => MysqlStaticContext<TContract>
 ./target/codec-ids: everything from @prisma/orm-target-mysql/target/codec-ids
+./target/codec-ids: export type FutureCase from @prisma/orm-framework/utils/types
+./target/codec-ids: export type NonExhaustive from @prisma/orm-framework/utils/types
 ./target/codec-types: everything from @prisma/orm-target-mysql/target/codec-types
+./target/codec-types: export type FutureCase from @prisma/orm-framework/utils/types
+./target/codec-types: export type NonExhaustive from @prisma/orm-framework/utils/types
 ./target/migration: everything from @prisma/orm-target-mysql/target/migration
+./target/migration: export type FutureCase from @prisma/orm-framework/utils/types
+./target/migration: export type NonExhaustive from @prisma/orm-framework/utils/types
 ./target/runtime: everything from @prisma/orm-target-mysql/target/runtime
 ./target/runtime: export default from @prisma/orm-target-mysql/target/runtime
+./target/runtime: export type FutureCase from @prisma/orm-framework/utils/types
+./target/runtime: export type NonExhaustive from @prisma/orm-framework/utils/types
 ./vite-plugin-contract-emit: everything from @prisma/orm-toolchain/vite-plugin-contract-emit
+./vite-plugin-contract-emit: export type FutureCase from @prisma/orm-framework/utils/types
+./vite-plugin-contract-emit: export type NonExhaustive from @prisma/orm-framework/utils/types

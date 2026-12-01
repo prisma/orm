@@ -88,7 +88,7 @@ describe('the MySQL runtime adapter', () => {
         ...mysqlAdapterDescriptorMeta,
         targetId: 'other',
         id: 'other',
-        capabilities: {},
+        capabilities: [],
       },
       target: other,
       renderer: (codecs, target) => new MysqlSqlRenderer(codecs, target),
@@ -119,7 +119,7 @@ describe('the MySQL runtime adapter', () => {
       },
     }).toEqual({
       targetId: 'other',
-      profile: { id: 'other/default@1', target: 'other', capabilities: {} },
+      profile: { id: 'other/default@1', target: 'other', capabilities: [] },
     });
     expect(() => adapter.lower(fullJoin, { contract: undefined as never })).toThrow(
       expect.objectContaining({

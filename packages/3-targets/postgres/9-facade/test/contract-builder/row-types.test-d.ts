@@ -35,7 +35,7 @@ const contract = defineContract(
 
 test('the client returns rows of a TypeScript contract with the codec output types', async () => {
   const client = postgres({ contract, url: 'postgres://localhost/db' });
-  expectTypeOf<keyof typeof client.orm>().toEqualTypeOf<'public' | 'fragment'>();
+  expectTypeOf<keyof typeof client.orm>().toEqualTypeOf<'public'>();
   const row = await client.orm.public.Reading.first();
   expectTypeOf(row).toEqualTypeOf<{
     id: Char<36>;

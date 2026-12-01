@@ -4,10 +4,7 @@ import type {
   DataTypeSupport,
 } from '@internal/framework-components/authoring';
 import type { CodecLookupWithDescriptors } from '@internal/framework-components/codec';
-import type {
-  CapabilityMatrix,
-  GeneratorFunctionRegistry,
-} from '@internal/framework-components/components';
+import type { GeneratorFunctionRegistry } from '@internal/framework-components/components';
 import type { ControlMutationDefaultRegistry } from '@internal/framework-components/control';
 import type {
   Binder,
@@ -35,6 +32,7 @@ import {
 } from '@internal/sql-contract-ts/contract-builder';
 import { ifDefined } from '@internal/utils/defined';
 import { InvariantError } from '@internal/utils/invariant-error';
+import type { FutureCase } from '@internal/utils/types';
 import type { DeprecatedTypeNameWarner } from './deprecated-type-names';
 import { getAttribute, storageName } from './psl-attribute-parsing';
 import type { ColumnDescriptor } from './psl-column-resolution';
@@ -111,7 +109,7 @@ export interface CollectResolvedFieldsInput {
   readonly binder: Binder;
   readonly scalarColumnDescriptors: ReadonlyMap<string, ColumnDescriptor>;
   readonly enumHandles: ReadonlyMap<BlockSymbol, EnumTypeHandle>;
-  readonly capabilities: CapabilityMatrix;
+  readonly capabilities: readonly string[];
   /** The model's resolved namespace id — forwarded to `resolveFieldTypeDescriptor` for entity-ref value-set scoping. */
   readonly namespaceId?: string;
   /** Extension entities already lowered, keyed by namespace id — forwarded to `resolveFieldTypeDescriptor` for entity-ref type-constructor resolution (e.g. `pg.enum(Ref)`). */
@@ -162,7 +160,7 @@ export function describeUnsupportedSqlAttribute(sources: PslSources): DescribeUn
     if (owner.kind === 'mixin' && owner.keyword === 'type') return undefined;
     if (level === 'model') {
       if (owner.kind !== 'model' && owner.kind !== 'mixin') {
-        const later: '%future added value' = owner.kind;
+        const later: FutureCase = owner.kind;
         throw new InvariantError(
           `The binder reported an unsupported attribute on a declaration of kind "${later}".`,
         );
@@ -338,7 +336,7 @@ export function collectResolvedFields(input: CollectResolvedFieldsInput): Resolv
         );
       }
     } else if (isListField) {
-      if (capabilities[DATABASE]?.['scalarList'] !== true) {
+      if (!capabilities.includes(`${DATABASE}.scalarList`)) {
         diagnostics.push({
           code: 'PSL_SCALAR_LIST_UNSUPPORTED_TARGET',
           message: capabilityUnavailableMessage(

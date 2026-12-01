@@ -5,6 +5,7 @@ import type {
   OperationKind,
 } from '@internal/framework-components/runtime';
 import { AsyncIterableResult, createMetaBuilder } from '@internal/framework-components/runtime';
+import type { HasCapabilities } from '@internal/sql-contract/capability-providers';
 import type { ExtractCodecTypes, SqlStorage } from '@internal/sql-contract/types';
 import {
   BinaryExpr,
@@ -172,6 +173,7 @@ import {
   type DefaultCollectionTypeState,
   type DefaultModelRow,
   type DiscriminatorValues,
+  type ExactUpdateValues,
   emptyGroupPagingState,
   emptyState,
   type IncludeCombine,
@@ -217,12 +219,13 @@ type OrderBySelector<
   tools: ModelCallbackTools<TContract, ModelName, NsId>,
 ) => OrderByItem;
 
-type LockMethodArgs<
-  Capabilities,
-  Strength extends LockStrength,
-> = Capabilities extends LockStrengthCapabilities[Strength] & LockOptionCapabilities['of']
-  ? [options?: LockWaitOptions<Capabilities>]
-  : never;
+type LockMethodArgs<Capabilities, Strength extends LockStrength> =
+  HasCapabilities<
+    Capabilities,
+    LockStrengthCapabilities[Strength] | LockOptionCapabilities['of']
+  > extends true
+    ? [options?: LockWaitOptions<Capabilities>]
+    : never;
 
 function isToWhereExprInput(value: unknown): value is ToWhereExpr {
   return (
@@ -245,6 +248,16 @@ function isWhereDirectInput(value: unknown): value is WhereDirectInput {
 }
 
 type WriteConfigure = (meta: MetaBuilder<'write'>) => void;
+
+type UpdateCallback<
+  TContract extends Contract<SqlStorage>,
+  ModelName extends string,
+  VariantValue extends string | undefined,
+  NsId extends string,
+> = (
+  model: VariantAwareModelAccessor<TContract, ModelName, VariantValue, NsId>,
+  tools: ModelCallbackTools<TContract, ModelName, NsId>,
+) => Readonly<Record<string, unknown>>;
 
 /**
  * Ask the database to skip rows that collide with a unique constraint
@@ -383,26 +396,18 @@ export class CollectionBase<
   }
 
   /**
-   * Install one include-scalar reducer per operation the composed registry
-   * contributes — the runtime mirror of the contract's emitted aggregate map,
-   * which is what types the reducers as {@link AggregateIncludeReducers} on
-   * the public {@link Collection} surface. The reducers live on the instance
-   * because their names are the registry's, not the class declaration's.
+   * Install one include-scalar reducer per operation the composed registry contributes — the runtime mirror of the contract's emitted aggregate map, which types the reducers as {@link AggregateIncludeReducers} on the public {@link Collection} surface. The reducers live on the instance because their names are the registry's, not the class declaration's.
    *
-   * A name the collection already carries is skipped, and which member holds
-   * it decides what the skip means. A `CollectionBase` member is rejected at
-   * ORM composition with `ORM.AGGREGATE_OPERATION_RESERVED`, since
-   * {@link reservedCollectionMemberNames} scans this class. A member declared
-   * by a custom collection class registered through `orm({ collections })`
-   * falls outside that set, so it keeps the name and the operation gets no
-   * reducer. The type level is what guards that case: {@link Collection}
-   * intersects the class with {@link AggregateIncludeReducers}, so for any
-   * contract whose emitted map carries the operation, a subclass member that
-   * does not match the reducer's signature is a type error.
+   * A name in {@link reservedCollectionMemberNames} gets no reducer; ORM composition refuses it with `ORM.AGGREGATE_OPERATION_RESERVED`. So does a name in {@link objectMemberNames}, which ORM composition refuses too. A member a custom collection class declares, at any depth, keeps its name, and the operation gets no reducer there. A method of this class that is not reserved, which a later 8.x release may add, is shadowed by the reducer, so an extension that already used the name keeps working; such a member must be a method, because an instance field is already the instance's own property here and keeps its name.
    */
   #installAggregateReducers(): void {
     for (const operation of aggregateOperationNames(this.ctx.context.aggregateDescriptors)) {
-      if (operation in this) {
+      if (
+        reservedCollectionMemberNames.has(operation) ||
+        objectMemberNames.has(operation) ||
+        Object.hasOwn(this, operation) ||
+        this.#declaredByCustomClass(operation)
+      ) {
         continue;
       }
       Object.defineProperty(this, operation, {
@@ -412,6 +417,17 @@ export class CollectionBase<
         configurable: true,
       });
     }
+  }
+
+  #declaredByCustomClass(name: string): boolean {
+    for (
+      let prototype: unknown = Object.getPrototypeOf(this);
+      typeof prototype === 'object' && prototype !== null && prototype !== CollectionBase.prototype;
+      prototype = Object.getPrototypeOf(prototype)
+    ) {
+      if (Object.hasOwn(prototype, name)) return true;
+    }
+    return false;
   }
 
   /**
@@ -1404,7 +1420,7 @@ export class CollectionBase<
     Self extends HasOrderBy & WithoutUniqueFilter<Self>,
   >(
     this: Self,
-    ...fields: TContract['requiredCapabilities'] extends { db: { distinctOn: true } }
+    ...fields: HasCapabilities<TContract['requiredCapabilities'], 'db.distinctOn'> extends true
       ? Fields
       : never
   ): Self;
@@ -1416,7 +1432,7 @@ export class CollectionBase<
     Self extends HasOrderBy,
   >(
     this: Self & HasNoUniqueFilter,
-    ...fields: TContract['requiredCapabilities'] extends { db: { distinctOn: true } }
+    ...fields: HasCapabilities<TContract['requiredCapabilities'], 'db.distinctOn'> extends true
       ? Fields
       : never
   ): Self;
@@ -1426,7 +1442,7 @@ export class CollectionBase<
       ...(keyof DefaultModelRow<TContract, ModelName, State['nsId']> & string)[],
     ],
   >(
-    ...fields: TContract['requiredCapabilities'] extends { db: { distinctOn: true } }
+    ...fields: HasCapabilities<TContract['requiredCapabilities'], 'db.distinctOn'> extends true
       ? Fields
       : never
   ): this {
@@ -2467,13 +2483,25 @@ export class CollectionBase<
    * Accepts an optional `configure` callback that receives a
    * `MetaBuilder<'write'>` for attaching typed annotations.
    */
-  updateAll<Self extends HasWhere>(
+  updateAll<Self extends HasWhere, Values>(
     this: Self & HasNoUniqueFilter,
-    data: ScalarUpdateInput<TContract, ModelName, State['nsId']>,
+    data:
+      | ScalarUpdateInput<TContract, ModelName, State['nsId']>
+      | ((
+          model: VariantAwareModelAccessor<
+            TContract,
+            ModelName,
+            State['variantValue'],
+            State['nsId']
+          >,
+          tools: ModelCallbackTools<TContract, ModelName, State['nsId']>,
+        ) => ExactUpdateValues<Values, TContract, ModelName, State['nsId']>),
     configure?: (meta: MetaBuilder<'write'>) => void,
   ): AsyncIterableResult<CollectionRowOf<Self & HasRow<CollectionRowOf<this>>>>;
   updateAll(
-    data: ScalarUpdateInput<TContract, ModelName, State['nsId']>,
+    data:
+      | ScalarUpdateInput<TContract, ModelName, State['nsId']>
+      | UpdateCallback<TContract, ModelName, State['variantValue'], State['nsId']>,
     configure?: (meta: MetaBuilder<'write'>) => void,
   ): AsyncIterableResult<unknown> {
     assertBulkWriteIgnoresNothing(this.state, this.modelName, 'updateAll');
@@ -2481,10 +2509,31 @@ export class CollectionBase<
     const annotations = this.#collectAnnotationsFromMeta(configure, 'write', 'updateAll');
     const graph = updateAllGraph(
       this.#descriptionOptions(),
-      updateValuesOf(this.#descriptionOptions(), data),
+      updateValuesOf(this.#descriptionOptions(), this.#updateData(data)),
       'rows',
     );
     return this.#rowsCall('updateAll', annotations, graph);
+  }
+
+  #updateData(
+    data:
+      | ScalarUpdateInput<TContract, ModelName, State['nsId']>
+      | UpdateCallback<TContract, ModelName, State['variantValue'], State['nsId']>,
+  ): Readonly<Record<string, unknown>> {
+    if (typeof data !== 'function') {
+      return data;
+    }
+    const tables = withScopeCopy(this.state.tables);
+    return data(
+      createModelAccessor<TContract, ModelName, State['variantValue'], State['nsId']>(
+        this.ctx.context,
+        this.namespaceId,
+        this.modelName,
+        tables,
+        this.state.variantValue,
+      ),
+      this.#callbackTools(tables),
+    );
   }
 
   #rowsCall(method: string, annotations: Annotations | undefined, graph: Graph) {
@@ -2518,18 +2567,30 @@ export class CollectionBase<
    *   .updateAndCount({ published: true });
    * ```
    */
-  async updateAndCount<Self extends HasWhere>(
+  async updateAndCount<Self extends HasWhere, Values>(
     this: Self & HasNoUniqueFilter,
-    data: ScalarUpdateInput<TContract, ModelName, State['nsId']>,
+    data:
+      | ScalarUpdateInput<TContract, ModelName, State['nsId']>
+      | ((
+          model: VariantAwareModelAccessor<
+            TContract,
+            ModelName,
+            State['variantValue'],
+            State['nsId']
+          >,
+          tools: ModelCallbackTools<TContract, ModelName, State['nsId']>,
+        ) => ExactUpdateValues<Values, TContract, ModelName, State['nsId']>),
     configure?: (meta: MetaBuilder<'write'>) => void,
   ): Promise<number>;
   async updateAndCount(
-    data: ScalarUpdateInput<TContract, ModelName, State['nsId']>,
+    data:
+      | ScalarUpdateInput<TContract, ModelName, State['nsId']>
+      | UpdateCallback<TContract, ModelName, State['variantValue'], State['nsId']>,
     configure?: (meta: MetaBuilder<'write'>) => void,
   ): Promise<number> {
     assertBulkWriteIgnoresNothing(this.state, this.modelName, 'updateAndCount');
     assertLockCompatible(this.state, 'mutation');
-    const values = updateValuesOf(this.#descriptionOptions(), data);
+    const values = updateValuesOf(this.#descriptionOptions(), this.#updateData(data));
     const graph =
       Object.keys(values).length === 0
         ? new Graph(this.contract)
@@ -2745,7 +2806,43 @@ export class CollectionBase<
   }
 }
 
-const collectionInstanceMemberNames = [
+const reservedCollectionMembers = [
+  'aggregate',
+  'all',
+  'combine',
+  'constructor',
+  'create',
+  'createAll',
+  'createAndCount',
+  'cursor',
+  'delete',
+  'deleteAll',
+  'deleteAndCount',
+  'distinct',
+  'distinctOn',
+  'first',
+  'firstOrThrow',
+  'forKeyShare',
+  'forNoKeyUpdate',
+  'forShare',
+  'forUpdate',
+  'fragment',
+  'groupBy',
+  'include',
+  'limit',
+  'offset',
+  'orderBy',
+  'prepared',
+  'select',
+  'update',
+  'updateAll',
+  'updateAndCount',
+  'upsert',
+  'using',
+  'variant',
+  'where',
+  'whereUnique',
+  'with',
   'ctx',
   'contract',
   'modelName',
@@ -2754,20 +2851,24 @@ const collectionInstanceMemberNames = [
   'state',
   'registry',
   'includeRefinementMode',
+  '_row',
 ] as const;
 
+export type ReservedCollectionMemberName = (typeof reservedCollectionMembers)[number];
+
 /**
- * Every member name the collection surface owns: the prototype's methods plus
- * the declared instance fields. A contributed aggregate operation may not
- * take one of these names — reducers install into the same flat namespace —
- * so ORM composition rejects any operation this set contains.
+ * The members every collection has in Prisma 8.0. A contributed aggregate operation may not take one of these names. The list never grows: a name on it refuses every extension that uses it.
  */
-export function reservedCollectionMemberNames(): ReadonlySet<string> {
-  return new Set([
-    ...Object.getOwnPropertyNames(CollectionBase.prototype),
-    ...collectionInstanceMemberNames,
-  ]);
-}
+export const reservedCollectionMemberNames: ReadonlySet<string> = new Set(
+  reservedCollectionMembers,
+);
+
+/**
+ * The members every object inherits from `Object.prototype`, such as `valueOf` and `toString`. A contributed aggregate operation may not take one of these names either: a reducer of that name would replace the member for any code that reads it from the collection.
+ */
+export const objectMemberNames: ReadonlySet<string> = new Set(
+  Object.getOwnPropertyNames(Object.prototype),
+);
 
 /**
  * The public collection surface: the chainable builder and terminal methods

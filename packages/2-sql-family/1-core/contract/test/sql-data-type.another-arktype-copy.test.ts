@@ -50,6 +50,7 @@ describe.each(copies)(
       const declared = sqlDataType<SqlTypeParams & LengthParams>('t/bit', {
         read: (json) => json,
         params: fromCopy(params),
+        paramKeys: { length: 'optional' },
         texts: [
           { text: 'bit', written: true },
           { text: 'bit({length})', written: true, catalog: true },
