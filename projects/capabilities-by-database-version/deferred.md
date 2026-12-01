@@ -44,3 +44,7 @@ ADR 065's "Capability schema" section and its profile hash formula describe an e
 ## A driver instance that does not declare its capabilities
 
 The compile-time check reads a driver's descriptor and the runtime check reads its instance (`SqlDriver.capabilities`, optional). A third-party driver whose descriptor declares a connection capability but whose instance does not gets a type check that passes and a warning at run time that is wrong. It is never silent, and Prisma's own drivers declare both from one constant. Making the field required would change every driver class and about 50 test files for that case, so it is left optional, and the SQL runtime README says the two must match. On MySQL, MariaDB and SQLite the adapter declares the connection's capabilities, so their drivers declare none; that moves when each target is rebuilt the PostgreSQL way.
+
+## Signing does not notice a MySQL stack on a MariaDB server, or the reverse
+
+The MySQL and MariaDB targets read the leading version numbers of `SELECT VERSION()`. A MariaDB server reports `10.11.6-MariaDB…`, which the MySQL target reads as version 10.11, newer than its newest row, so signing passes with MySQL's capabilities. Done is each target refusing a server of the other family, which needs a new kind of finding and its wording in the framework.
