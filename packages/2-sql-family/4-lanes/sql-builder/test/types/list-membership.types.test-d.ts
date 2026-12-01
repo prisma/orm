@@ -151,6 +151,10 @@ test('a list column made nullable by an outer join stays a list', () => {
   type Joined = NullableScopeTable<PostColumns>;
   expectTypeOf<Joined['tags']>().toExtend<{ codecId: 'pg/text@1'; nullable: true; many: true }>();
   expectTypeOf<Joined['name']>().not.toHaveProperty('many');
+  type WithNulls = NullableScopeTable<{
+    tags: { codecId: 'pg/text@1'; nullable: false; many: true; elementNullable: true };
+  }>;
+  expectTypeOf<ResolveRow<WithNulls, CT>>().toEqualTypeOf<{ tags: (string | null)[] | null }>();
 });
 
 test('a list expression in a projection resolves to an array of the element output', () => {

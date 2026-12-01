@@ -556,12 +556,24 @@ function isAtomicExpressionKind(kind: AnyExpression['kind']): boolean {
   }
 }
 
-/** `rendered` ready to stand as an operand: grouped unless it is atomic or, as `AND` and `OR` are, already renders its own parentheses. */
-function groupedOperand(node: AnyExpression, rendered: string): string {
-  if (isAtomicExpressionKind(node.kind) || node.kind === 'and' || node.kind === 'or') {
-    return rendered;
-  }
-  return `(${rendered})`;
+/** Predicates that bind looser than a comparison, so an operand of one kind is grouped. `AND` and `OR` render their own parentheses. */
+const PREDICATE_KINDS: ReadonlySet<AnyExpression['kind']> = new Set([
+  'binary',
+  'not',
+  'null-check',
+  'exists',
+]);
+
+/** A comparison's left operand, grouped when it is a predicate, an operation or a subquery. */
+function groupedLeftOperand(node: AnyExpression, rendered: string): string {
+  return PREDICATE_KINDS.has(node.kind) || node.kind === 'operation' || node.kind === 'subquery'
+    ? `(${rendered})`
+    : rendered;
+}
+
+/** A comparison's right operand, grouped when it is a predicate. Operations and raw SQL render as written, as the stored migration checks expect. */
+function groupedRightOperand(node: AnyExpression, rendered: string): string {
+  return PREDICATE_KINDS.has(node.kind) ? `(${rendered})` : rendered;
 }
 
 function renderListOperandMembership(
@@ -577,7 +589,7 @@ function renderListOperandMembership(
     );
   }
   const left = renderExpr(expr.left, contract, pim);
-  const leftRendered = groupedOperand(expr.left, left);
+  const leftRendered = groupedLeftOperand(expr.left, left);
   const right = renderExpr(expr.right, contract, pim);
   return expr.op === 'in' ? `${leftRendered} = ANY(${right})` : `${leftRendered} <> ALL(${right})`;
 }
@@ -597,7 +609,7 @@ function renderBinary(expr: BinaryExpr, contract: PostgresContract, pim: ParamIn
 
   const leftExpr = expr.left;
   const left = renderExpr(leftExpr, contract, pim);
-  const leftRendered = groupedOperand(leftExpr, left);
+  const leftRendered = groupedLeftOperand(leftExpr, left);
 
   const rightNode = expr.right;
   let right: string;
@@ -625,7 +637,7 @@ function renderBinary(expr: BinaryExpr, contract: PostgresContract, pim: ParamIn
       break;
     default: {
       const rendered = renderExpr(rightNode, contract, pim);
-      right = groupedOperand(rightNode, rendered);
+      right = groupedRightOperand(rightNode, rendered);
       break;
     }
   }

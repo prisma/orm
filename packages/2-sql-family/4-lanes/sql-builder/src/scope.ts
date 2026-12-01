@@ -78,7 +78,10 @@ export type NullableScopeTable<S extends ScopeTable> = {
   [K in keyof S]: { codecId: S[K]['codecId']; nullable: true } & ('input' extends keyof S[K]
     ? { input?: Exclude<S[K]['input'], undefined> | null }
     : Record<never, never>) &
-    (S[K] extends { many: true } ? { many: true } : Record<never, never>);
+    (S[K] extends { many: true } ? { many: true } : Record<never, never>) &
+    (S[K] extends { elementNullable: infer E extends boolean }
+      ? { elementNullable: E }
+      : Record<never, never>);
 };
 
 export type NullableScope<S extends Scope> = {

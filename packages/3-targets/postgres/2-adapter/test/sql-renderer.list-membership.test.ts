@@ -13,6 +13,7 @@ import {
   ParamRef,
   PreparedParamRef,
   ProjectionItem,
+  RawExpr,
   SelectAst,
   SubqueryExpr,
   TableSource,
@@ -151,6 +152,28 @@ describe('in and notIn with a list expression', () => {
     expect(render(selectWhere(BinaryExpr.eq(flag, NullCheckExpr.isNull(id))))).toBe(
       'SELECT "item"."id" AS "id" FROM "item" WHERE "item"."flag" = ("item"."id" IS NULL)',
     );
+  });
+
+  it('leaves an operation or raw SQL on the right as written', () => {
+    const lower = new OperationExpr({
+      method: 'lower',
+      self: ColumnRef.of('item', 'code'),
+      args: [],
+      returns: { codecId: 'pg/text@1', nullable: false },
+      lowering: { targetFamily: 'sql', template: 'lower({{self}})' },
+    });
+    const schema = new RawExpr({
+      parts: ['current_schema()'],
+      returns: { codecId: 'pg/text@1', nullable: false },
+    });
+
+    expect([
+      render(selectWhere(BinaryExpr.eq(ColumnRef.of('item', 'code'), lower))),
+      render(selectWhere(BinaryExpr.eq(ColumnRef.of('item', 'code'), schema))),
+    ]).toEqual([
+      'SELECT "item"."id" AS "id" FROM "item" WHERE "item"."code" = lower("item"."code")',
+      'SELECT "item"."id" AS "id" FROM "item" WHERE "item"."code" = current_schema()',
+    ]);
   });
 
   it('adds no second pair of parentheses around AND and OR operands', () => {
