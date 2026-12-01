@@ -7,6 +7,7 @@ import {
   type ExpressionAst,
   TaggedLiteralExprAst,
 } from '../../syntax/ast/expressions';
+import { taggedLiteralFailureCode } from '../../tagged-literal-failure-code';
 import type { ArgType, AttributeCtx } from '../types';
 import { bool } from './bool';
 import { leafDiagnostic } from './diagnostic';
@@ -15,11 +16,6 @@ import { num } from './num';
 import { oneOf } from './one-of';
 import { str } from './str';
 import { taggedLiteral } from './tagged-literal';
-
-const TAGGED_LITERAL_FAILURE_CODES = {
-  nul: 'PSL_TAGGED_LITERAL_NUL',
-  'too-large': 'PSL_TAGGED_LITERAL_TOO_LARGE',
-} as const;
 
 /** A tagged literal as the written value it holds, refused when its text cannot be canonicalized. */
 function writtenTaggedLiteral(): ArgType<WrittenScalar, AttributeCtx> {
@@ -35,7 +31,7 @@ function writtenTaggedLiteral(): ArgType<WrittenScalar, AttributeCtx> {
             ctx,
             arg,
             describeTaggedLiteralFailure(canonicalization.reason),
-            TAGGED_LITERAL_FAILURE_CODES[canonicalization.reason],
+            taggedLiteralFailureCode(canonicalization.reason),
           ),
         ]);
   };

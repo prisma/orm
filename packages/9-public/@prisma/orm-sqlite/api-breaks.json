@@ -933,7 +933,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "The facade no longer forwards this path; import `@prisma/orm-target-sqlite/target/op-factory-call`, which publishes the same module."
+    "reason": "The facade no longer forwards this path; import `@prisma/orm-target-sqlite/target/op-factory-call`, which publishes the same module, except `SqliteOpFactoryCall`, which is no longer published; use the framework's `OpFactoryCall` from `@prisma/orm-framework/components/control`."
   },
   {
     "path": "./target/pack",

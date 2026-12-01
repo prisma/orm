@@ -15,6 +15,7 @@ import type {
 import { blindCast } from '@internal/utils/casts';
 import { isInvariantError } from '@internal/utils/invariant-error';
 import { isStructuredError } from '@internal/utils/structured-error';
+import type { NonExhaustive } from '@internal/utils/types';
 
 type ColumnRef = { table: string; column: string };
 
@@ -48,7 +49,7 @@ export interface DecodeContext {
    * runtime's own doing, while a row spec is the author's declaration about a
    * statement the runtime never inspected.
    */
-  readonly aliasSource: 'projection' | 'row-spec' | (string & {});
+  readonly aliasSource: NonExhaustive<'projection' | 'row-spec'>;
 }
 
 const WIRE_PREVIEW_LIMIT = 100;

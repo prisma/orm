@@ -6,6 +6,7 @@ import {
 import { coordinateKey } from '@internal/framework-components/ir';
 import type { Result } from '@internal/utils/result';
 import { notOk, ok } from '@internal/utils/result';
+import type { NonExhaustive } from '@internal/utils/types';
 import { requireHeadRef } from './aggregate';
 import type { ContractSignatureRecordLike } from './signature-types';
 import type { AggregateContractSpace, ContractSpaceAggregate } from './types';
@@ -63,7 +64,7 @@ export interface VerifierInput {
  * case for greenfield spaces (no signature row written yet — `db init`
  * not run).
  */
-export type ContractSignatureCheckResult =
+export type ContractSignatureCheckResult = NonExhaustive<
   | { readonly kind: 'ok' }
   | { readonly kind: 'absent' }
   | {
@@ -71,8 +72,9 @@ export type ContractSignatureCheckResult =
       readonly signatureHash: string;
       readonly expected: string;
     }
-  | { readonly kind: 'missingInvariants'; readonly missing: readonly string[] }
-  | { readonly kind: '%future added value' };
+  | { readonly kind: 'missingInvariants'; readonly missing: readonly string[] },
+  'kind'
+>;
 
 export interface ContractSignatureCheckSection {
   readonly perSpace: ReadonlyMap<string, ContractSignatureCheckResult>;

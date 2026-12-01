@@ -37,10 +37,22 @@
 (not exported) type UnboundOrm<TContract extends Contract<SqlStorage>, TCollections extends CollectionClasses> = OrmClient<TContract, TCollections>[typeof UNBOUND_NAMESPACE_ID]
 (not exported) type UnboundSql<TContract extends Contract<SqlStorage>> = Db<TContract>[typeof UNBOUND_NAMESPACE_ID]
 ./adapter/codec-types: everything from @prisma/orm-target-sqlite/adapter/codec-types
+./adapter/codec-types: export type FutureCase from @prisma/orm-framework/utils/types
+./adapter/codec-types: export type NonExhaustive from @prisma/orm-framework/utils/types
 ./adapter/column-types: everything from @prisma/orm-target-sqlite/adapter/column-types
+./adapter/column-types: export type FutureCase from @prisma/orm-framework/utils/types
+./adapter/column-types: export type NonExhaustive from @prisma/orm-framework/utils/types
 ./builder/runtime: everything from @prisma/orm-family-sql/builder/runtime
+./builder/runtime: export type FutureCase from @prisma/orm-framework/utils/types
+./builder/runtime: export type NonExhaustive from @prisma/orm-framework/utils/types
 ./builder/types: everything from @prisma/orm-family-sql/builder/types
+./builder/types: export type FutureCase from @prisma/orm-framework/utils/types
+./builder/types: export type NonExhaustive from @prisma/orm-framework/utils/types
 ./components/runtime: everything from @prisma/orm-framework/components/runtime
+./components/runtime: export type FutureCase from @prisma/orm-framework/utils/types
+./components/runtime: export type NonExhaustive from @prisma/orm-framework/utils/types
+./config: export type FutureCase from @prisma/orm-framework/utils/types
+./config: export type NonExhaustive from @prisma/orm-framework/utils/types
 ./config: function defineConfig(options: SqliteConfigOptions): PrismaConfig<'sql', 'sqlite'>
 ./config: interface SqliteConfigOptions
 ./config: interface SqliteConfigOptions, readonly optional property db?: { readonly connection?: string; }
@@ -73,6 +85,7 @@
 ./contract-builder: export type FieldNode from @prisma/orm-family-sql/contract-ts/contract-builder
 ./contract-builder: export type ForeignKeyIndex from @prisma/orm-family-sql/contract/types
 ./contract-builder: export type ForeignKeyNode from @prisma/orm-family-sql/contract-ts/contract-builder
+./contract-builder: export type FutureCase from @prisma/orm-framework/utils/types
 ./contract-builder: export type IndexNode from @prisma/orm-family-sql/contract-ts/contract-builder
 ./contract-builder: export type IndexTypeBuilder from @prisma/orm-family-sql/contract/index-types
 ./contract-builder: export type IndexTypeRegistration from @prisma/orm-family-sql/contract/index-types
@@ -80,6 +93,7 @@
 ./contract-builder: export type ModelLike from @prisma/orm-family-sql/contract-ts/contract-builder
 ./contract-builder: export type ModelNode from @prisma/orm-family-sql/contract-ts/contract-builder
 ./contract-builder: export type NamespaceId from @prisma/orm-framework/contract/types
+./contract-builder: export type NonExhaustive from @prisma/orm-framework/utils/types
 ./contract-builder: export type PrimaryKeyNode from @prisma/orm-family-sql/contract-ts/contract-builder
 ./contract-builder: export type ReferentialAction from @prisma/orm-family-sql/contract/types
 ./contract-builder: export type RelationNode from @prisma/orm-family-sql/contract-ts/contract-builder
@@ -93,30 +107,60 @@
 ./contract-types: everything from @prisma/orm-family-sql/contract/types, as types
 ./contract-types: everything from @prisma/orm-framework/contract/types, as types
 ./contract-types: everything from @prisma/orm-target-sqlite/adapter/codec-types, as types
+./contract-types: export type FutureCase from @prisma/orm-framework/utils/types
 ./contract-types: export type JsonValue from @prisma/orm-target-sqlite/adapter/codec-types
+./contract-types: export type NonExhaustive from @prisma/orm-framework/utils/types
 ./contract/types: everything from @prisma/orm-framework/contract/types
+./contract/types: export type FutureCase from @prisma/orm-framework/utils/types
+./contract/types: export type NonExhaustive from @prisma/orm-framework/utils/types
 ./control: export type ControlClient from @prisma/orm-toolchain/cli/control-api
+./control: export type FutureCase from @prisma/orm-framework/utils/types
+./control: export type NonExhaustive from @prisma/orm-framework/utils/types
 ./control: function createSqliteControlClient(options?: SqliteControlClientOptions): ControlClient
 ./control: interface SqliteControlClientOptions
 ./control: interface SqliteControlClientOptions, readonly optional property connection?: string
 ./control: interface SqliteControlClientOptions, readonly optional property extensions?: ControlClientOptions['extensions']
 ./family-contract/types: everything from @prisma/orm-family-sql/contract/types
+./family-contract/types: export type FutureCase from @prisma/orm-framework/utils/types
+./family-contract/types: export type NonExhaustive from @prisma/orm-framework/utils/types
 ./family-runtime: everything from @prisma/orm-family-sql/runtime
+./family-runtime: export type FutureCase from @prisma/orm-framework/utils/types
+./family-runtime: export type NonExhaustive from @prisma/orm-framework/utils/types
 ./family/control: everything from @prisma/orm-family-sql/family/control
 ./family/control: export default from @prisma/orm-family-sql/family/control
+./family/control: export type FutureCase from @prisma/orm-framework/utils/types
+./family/control: export type NonExhaustive from @prisma/orm-framework/utils/types
 ./init: export default = const contribution: InitContribution
+./init: export type FutureCase from @prisma/orm-framework/utils/types
+./init: export type NonExhaustive from @prisma/orm-framework/utils/types
 ./migration-tools/aggregate: everything from @prisma/orm-toolchain/migration-tools/aggregate
+./migration-tools/aggregate: export type FutureCase from @prisma/orm-framework/utils/types
+./migration-tools/aggregate: export type NonExhaustive from @prisma/orm-framework/utils/types
 ./migration-tools/hash: everything from @prisma/orm-toolchain/migration-tools/hash
+./migration-tools/hash: export type FutureCase from @prisma/orm-framework/utils/types
+./migration-tools/hash: export type NonExhaustive from @prisma/orm-framework/utils/types
 ./migration-tools/io: everything from @prisma/orm-toolchain/migration-tools/io
+./migration-tools/io: export type FutureCase from @prisma/orm-framework/utils/types
+./migration-tools/io: export type NonExhaustive from @prisma/orm-framework/utils/types
 ./migration-tools/spaces: everything from @prisma/orm-toolchain/migration-tools/spaces
+./migration-tools/spaces: export type FutureCase from @prisma/orm-framework/utils/types
+./migration-tools/spaces: export type NonExhaustive from @prisma/orm-framework/utils/types
 ./migration: everything from @prisma/orm-target-sqlite/target/migration
+./migration: export type FutureCase from @prisma/orm-framework/utils/types
+./migration: export type NonExhaustive from @prisma/orm-framework/utils/types
 ./orm-client: everything from @prisma/orm-family-sql/orm-client
+./orm-client: export type FutureCase from @prisma/orm-framework/utils/types
+./orm-client: export type NonExhaustive from @prisma/orm-framework/utils/types
 ./relational-core/ast: everything from @prisma/orm-family-sql/relational-core/ast
+./relational-core/ast: export type FutureCase from @prisma/orm-framework/utils/types
+./relational-core/ast: export type NonExhaustive from @prisma/orm-framework/utils/types
 ./runtime: class SqliteRuntimeImpl<TContract extends Contract<SqlStorage> = Contract<SqlStorage>> extends SqlRuntimeBase<TContract>
 ./runtime: export IsolationLevel = sqliteIsolationLevels from @prisma/orm-target-sqlite/target/runtime
 ./runtime: export default = function sqlite<TContract extends Contract<SqlStorage>, TCollections extends CollectionClasses = NoCollectionClasses>(options: SqliteOptions<TContract, TCollections>): SqliteClient<TContract, TCollections>
 ./runtime: export isStructuredError from @prisma/orm-framework/utils/structured-error
 ./runtime: export param from @prisma/orm-family-sql/relational-core/expression
+./runtime: export type FutureCase from @prisma/orm-framework/utils/types
+./runtime: export type NonExhaustive from @prisma/orm-framework/utils/types
 ./runtime: interface SqliteClient, required method [Symbol.asyncDispose](): Promise<void>
 ./runtime: interface SqliteClient, required method close(): Promise<void>
 ./runtime: interface SqliteClient, required method connect(bindingInput?: { readonly path: string; }): Promise<Runtime>
@@ -143,6 +187,8 @@
 ./runtime: type SqliteOrm<TContract extends Contract<SqlStorage>, TCollections extends CollectionClasses = NoCollectionClasses> = UnboundOrm<TContract, TCollections>
 ./runtime: type SqliteTargetId = 'sqlite'
 ./static: export default = function sqliteStatic<TContract extends Contract<SqlStorage>>(options: { readonly contract: TContract; readonly extensions?: readonly SqlRuntimeExtensionDescriptor<SqliteTargetId>[]; }): SqliteStaticContext<TContract>
+./static: export type FutureCase from @prisma/orm-framework/utils/types
+./static: export type NonExhaustive from @prisma/orm-framework/utils/types
 ./static: function contractFromJson<TContract extends Contract<SqlStorage>>(json: unknown): TContract
 ./static: interface SqliteStaticContext, readonly required property context: ExecutionContext<TContract>
 ./static: interface SqliteStaticContext, readonly required property contract: TContract
@@ -151,9 +197,21 @@
 ./static: interface SqliteStaticContext, readonly required property sql: UnboundSql<TContract>
 ./static: interface SqliteStaticContext<TContract extends Contract<SqlStorage>> extends ToSqlMember, FragmentMember<TContract>
 ./target/codec-ids: everything from @prisma/orm-target-sqlite/target/codec-ids
+./target/codec-ids: export type FutureCase from @prisma/orm-framework/utils/types
+./target/codec-ids: export type NonExhaustive from @prisma/orm-framework/utils/types
 ./target/codec-types: everything from @prisma/orm-target-sqlite/target/codec-types
+./target/codec-types: export type FutureCase from @prisma/orm-framework/utils/types
+./target/codec-types: export type NonExhaustive from @prisma/orm-framework/utils/types
 ./target/migration: everything from @prisma/orm-target-sqlite/target/migration
+./target/migration: export type FutureCase from @prisma/orm-framework/utils/types
+./target/migration: export type NonExhaustive from @prisma/orm-framework/utils/types
 ./target/planner-target-details: everything from @prisma/orm-target-sqlite/target/planner-target-details
+./target/planner-target-details: export type FutureCase from @prisma/orm-framework/utils/types
+./target/planner-target-details: export type NonExhaustive from @prisma/orm-framework/utils/types
 ./target/runtime: everything from @prisma/orm-target-sqlite/target/runtime
 ./target/runtime: export default from @prisma/orm-target-sqlite/target/runtime
+./target/runtime: export type FutureCase from @prisma/orm-framework/utils/types
+./target/runtime: export type NonExhaustive from @prisma/orm-framework/utils/types
 ./vite-plugin-contract-emit: everything from @prisma/orm-toolchain/vite-plugin-contract-emit
+./vite-plugin-contract-emit: export type FutureCase from @prisma/orm-framework/utils/types
+./vite-plugin-contract-emit: export type NonExhaustive from @prisma/orm-framework/utils/types

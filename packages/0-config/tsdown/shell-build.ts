@@ -8,6 +8,7 @@ import {
   planRelease,
 } from '@internal/publish-surface/release-plan';
 import {
+  entryTypeReexports,
   excludedSubpaths,
   publicShells,
   type ShellDefinition,
@@ -316,6 +317,17 @@ function shellExports(
   return out;
 }
 
+/** The type re-exports `entryTypeReexports` declares for every entry of `shellName`, as lines of the entry module. */
+export function entryTypeReexportLines(shellName: ShellName): string[] {
+  const kind = publicShells.get(shellName)?.kind;
+  return entryTypeReexports
+    .filter((reexport) => kind !== undefined && reexport.kinds.includes(kind))
+    .map((reexport) => {
+      const module = publishedSpecifier(`${reexport.package}/${reexport.subpath}`, shellName).id;
+      return `export type { ${reexport.names.join(', ')} } from '${module}';`;
+    });
+}
+
 /**
  * The dts bundler keeps `export type *` only for a star to an external module written in the entry module with the specifier it resolves to, so the entry restates each such type-only star of the internal module under the name the build gives it.
  */
@@ -328,6 +340,7 @@ function entryModuleSource(shellName: ShellName, specifier: string, distFile: st
     const external = isExternalPackage(source) ? source : otherShellModule(source, shellName);
     if (external !== undefined) lines.push(`export type * from '${external}';`);
   }
+  lines.push(...entryTypeReexportLines(shellName));
   return `${lines.join('\n')}\n`;
 }
 
@@ -653,6 +666,16 @@ function checkShellManifest(
   for (const mapping of shell.reexports ?? []) {
     const source = lookup.get(mapping.package);
     if (source !== undefined && source.shell !== shellName) siblings.add(source.shell);
+  }
+  for (const reexport of entryTypeReexports) {
+    if (!reexport.kinds.includes(shell.kind)) continue;
+    const source = lookup.get(reexport.package);
+    if (source === undefined) {
+      throw new ShellConfigError(
+        `${shellName} re-exports types of ${reexport.package}, which has no public shell mapping`,
+      );
+    }
+    if (source.shell !== shellName) siblings.add(source.shell);
   }
   // Some internal packages declare an optional peer on a third-party package
   // they also depend on; there the dependency wins.

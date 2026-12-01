@@ -12,6 +12,7 @@ import {
 } from '@internal/sql-relational-core/ast';
 import type { SqlColumnIR, SqlTableIR, SqlUniqueIR } from '@internal/sql-schema-ir/types';
 import { InvariantError } from '@internal/utils/invariant-error';
+import type { FutureCase } from '@internal/utils/types';
 
 /** The type DDL writes for a column node: the type it is stored as, with the parameters the contract writes, as MySQL reports it in `COLUMN_TYPE`. */
 function columnTypeSql(column: SqlColumnIR): string {
@@ -32,7 +33,7 @@ function ddlDefaultOf(columnDefault: ColumnDefault | undefined): DdlColumn['defa
     case 'function':
       return new FunctionColumnDefault(opaqueSql(columnDefault.expression));
     default: {
-      const later: '%future added value' = columnDefault.kind;
+      const later: FutureCase = columnDefault.kind;
       throw new InvariantError(`A column default has the kind "${later}".`);
     }
   }

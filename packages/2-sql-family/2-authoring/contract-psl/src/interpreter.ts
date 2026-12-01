@@ -133,6 +133,7 @@ import { ifDefined } from '@internal/utils/defined';
 import { InvariantError } from '@internal/utils/invariant-error';
 import { notOk, ok, type Result } from '@internal/utils/result';
 import { isStructuredError } from '@internal/utils/structured-error';
+import type { FutureCase } from '@internal/utils/types';
 import { compareStrings } from './compare-strings';
 import { contractError } from './contract-errors';
 import { defaultTableName } from './default-table-name';
@@ -2368,7 +2369,7 @@ function stiRefusalDiagnostic(
     return { code: PSL_FOREIGN_KEY_CONFLICT_ON_STI_VARIANT, message, ...at };
   }
   if (refusal.kind !== 'unique' && refusal.kind !== 'index') {
-    const later: '%future added value' = refusal.kind;
+    const later: FutureCase = refusal.kind;
     throw new InvariantError(
       `The PSL interpreter words every shared-table refusal of its own release, not "${later}".`,
     );

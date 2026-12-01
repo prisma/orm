@@ -1,3 +1,5 @@
+import type { NonExhaustive } from '@internal/utils/types';
+
 /**
  * Core schema view types for family-agnostic schema visualization.
  *
@@ -8,15 +10,9 @@
  * core view via the `toSchemaView` method on `FamilyInstance`.
  */
 
-export type SchemaViewNodeKind =
-  | 'root'
-  | 'namespace'
-  | 'collection'
-  | 'entity'
-  | 'field'
-  | 'index'
-  | 'dependency'
-  | (string & {});
+export type SchemaViewNodeKind = NonExhaustive<
+  'root' | 'namespace' | 'collection' | 'entity' | 'field' | 'index' | 'dependency'
+>;
 
 export interface SchemaTreeVisitor<R> {
   visit(node: SchemaTreeNode): R;
@@ -27,7 +23,7 @@ export interface SchemaTreeVisitor<R> {
  * vocabulary (such as `table` or `collection`), the text that identifies the node (a name or a key
  * list), or a qualifier about it.
  */
-export type SchemaLabelPartRole = 'title' | 'keyword' | 'name' | 'detail' | (string & {});
+export type SchemaLabelPartRole = NonExhaustive<'title' | 'keyword' | 'name' | 'detail'>;
 
 /** One piece of a node's label. Separators and other plain text carry no role. */
 export interface SchemaLabelPart {

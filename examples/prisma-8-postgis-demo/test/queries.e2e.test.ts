@@ -74,8 +74,9 @@ describe.runIf(await isPostgisAvailable())('postgis e2e', () => {
 
     const routeRows = await runtime.query(db.sql.public.route.select('id', 'name', 'path').build());
     const market = routeRows.find((r) => r.name === 'Market Street stroll');
-    expect(market?.path.type).toBe('LineString');
-    expect(market?.path.coordinates).toEqual([
+    const path = market?.path;
+    expect(path?.type).toBe('LineString');
+    expect(path?.type === 'LineString' ? path.coordinates : undefined).toEqual([
       [-122.4194, 37.7793],
       [-122.4106, 37.7857],
       [-122.4015, 37.7894],

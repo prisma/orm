@@ -42,6 +42,7 @@ import type { ExecutionContext } from '@internal/sql-relational-core/query-lane-
 import type { ComputeColumnJsType, RuntimeScope } from '@internal/sql-relational-core/types';
 import { type ActivitySourceTarget, listParameterElementsMayBeNull } from '@internal/sql-runtime';
 import { ifDefined } from '@internal/utils/defined';
+import type { NonExhaustive } from '@internal/utils/types';
 import type { CollectionTables } from './collection-tables';
 import type { HasRow } from './collection-types';
 import { checkedOrderByItem } from './order-by-guards';
@@ -68,10 +69,7 @@ export interface IncludeScalarBranch {
   readonly selector: IncludeScalar<unknown>;
 }
 
-export type IncludeCombineBranch =
-  | IncludeRowsBranch
-  | IncludeScalarBranch
-  | { readonly kind: '%future added value' };
+export type IncludeCombineBranch = NonExhaustive<IncludeRowsBranch | IncludeScalarBranch, 'kind'>;
 
 export interface IncludeCombine<ResultShape extends Record<string, unknown>>
   extends HasRow<ResultShape> {

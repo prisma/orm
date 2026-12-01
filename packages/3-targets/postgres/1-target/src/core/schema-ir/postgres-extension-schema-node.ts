@@ -5,13 +5,14 @@ import { assertNode, SqlSchemaIRNode } from '@internal/sql-schema-ir/types';
 import { invariant } from '@internal/utils/assertions';
 import { blindCast } from '@internal/utils/casts';
 import { InvariantError } from '@internal/utils/invariant-error';
+import type { FutureCase, NonExhaustive } from '@internal/utils/types';
 import { postgresError } from '../errors';
 import { PostgresSchemaNodeKind } from './schema-node-kinds';
 
 /**
  * Where an extension is. A contract declares it in one schema (`declared`) or leaves it to the connection's search path (`searchPath`, the unbound namespace); a node read from the database knows the schema it is installed in and that connection's search path (`installed`).
  */
-export type PostgresExtensionLocation =
+export type PostgresExtensionLocation = NonExhaustive<
   | { readonly kind: 'declared'; readonly schemaName: string }
   | { readonly kind: 'searchPath' }
   | {
@@ -19,13 +20,11 @@ export type PostgresExtensionLocation =
       readonly schemaName: string;
       /** The connection's search path, as `current_schemas(true)` reports it. */
       readonly searchPath: readonly string[];
-    }
-  | { readonly kind: '%future added value' };
-
-type KnownExtensionLocation = Exclude<
-  PostgresExtensionLocation,
-  { readonly kind: '%future added value' }
+    },
+  'kind'
 >;
+
+type KnownExtensionLocation = Exclude<PostgresExtensionLocation, { readonly kind: FutureCase }>;
 
 const KNOWN_LOCATION_KINDS: Readonly<Record<KnownExtensionLocation['kind'], true>> = {
   declared: true,

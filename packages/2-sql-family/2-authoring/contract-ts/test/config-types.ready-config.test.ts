@@ -2,9 +2,12 @@ import type { ContractConfig } from '@internal/config/config-types';
 import type { Contract } from '@internal/contract/types';
 import type { TargetPackRef } from '@internal/framework-components/components';
 import { notOk, ok } from '@internal/utils/result';
+import type { FutureCase } from '@internal/utils/types';
 import { describe, expect, it } from 'vitest';
 import { refuseOtherTargetOnLoad, typescriptContract } from '../src/config-types';
 import { stubContext as context } from './contract-source-context';
+
+const LATER = 'later' as unknown as FutureCase;
 
 const forPostgres = {
   target: {
@@ -65,6 +68,22 @@ describe('refuseOtherTargetOnLoad', () => {
       why: 'The contract config read the schema for target "sqlite".',
       fix: 'Pass the schema\'s path as `contract`, so the config reads it for target "postgres".',
       meta: { contract: './prisma/schema.prisma', expected: 'postgres', actual: 'sqlite' },
+    });
+  });
+
+  it('refuses a contract of a source format a later release adds, built for another target, without assuming its format', async () => {
+    const contract = contractFor('mysql');
+    expect(
+      await refusalOf({
+        source: { format: LATER, load: async () => ok(contract) },
+      }),
+    ).toEqual({
+      code: 'CONTRACT.TARGET_MISMATCH',
+      message:
+        'The contract in the config was built for target "mysql", but the config is for target "postgres".',
+      why: 'The contract source, of format "later", was built for target "mysql".',
+      fix: 'Build the contract for target "postgres".',
+      meta: { expected: 'postgres', actual: 'mysql' },
     });
   });
 

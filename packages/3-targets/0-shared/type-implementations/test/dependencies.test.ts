@@ -11,14 +11,14 @@ function dependencyNames(field: string): readonly string[] {
   return typeof declared === 'object' && declared !== null ? Object.keys(declared) : [];
 }
 
-describe('the package, which depends on no database, family or other Prisma package', () => {
-  it('has temporal-spec as its only runtime dependency', () => {
+describe('the package, which depends on no database or family package', () => {
+  it('depends only on temporal-spec and on the framework utilities its published types use', () => {
     expect({
       dependencies: dependencyNames('dependencies'),
       optionalDependencies: dependencyNames('optionalDependencies'),
       peerDependencies: dependencyNames('peerDependencies'),
     }).toEqual({
-      dependencies: ['temporal-spec'],
+      dependencies: ['@internal/utils', 'temporal-spec'],
       optionalDependencies: [],
       peerDependencies: ['typescript'],
     });

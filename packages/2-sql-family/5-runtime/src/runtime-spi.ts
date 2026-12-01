@@ -1,5 +1,6 @@
 import type { ExecutionPlan } from '@internal/framework-components/runtime';
 import type { ContractSignatureReadResult, SqlQueryable } from '@internal/sql-relational-core/ast';
+import type { NonExhaustive } from '@internal/utils/types';
 
 /**
  * Reader of the SQL contract signature. SQL runtimes call `readSignature` on the driver before their first use of the database (unless `verifyContractSignature` is false). The adapter owns the full signature-read flow — probing for storage, issuing the read, decoding the row — and returns a tagged result so callers can distinguish "signature storage missing", "no row for this space", and "present".
@@ -40,7 +41,7 @@ export interface RuntimeFamilyAdapter<TContract = unknown> {
  */
 export type VerifyContractSignatureOption = 'onFirstUse' | false;
 
-export type TelemetryOutcome = 'success' | 'runtime-error' | (string & {});
+export type TelemetryOutcome = NonExhaustive<'success' | 'runtime-error'>;
 
 export interface RuntimeTelemetryEvent {
   readonly lane: string;

@@ -50,8 +50,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "0743bb5ab99b0c23",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "8af92f50e7b19373",
+    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. This package no longer publishes its own OpFactoryCall union: its calls implement the framework's OpFactoryCall interface, whose factoryName is any string, and planCalls(), renderOps(), renderCallsToTypeScript() and PlannerProducedMongoMigration take and return that interface, as the MySQL and SQLite targets do, so a later 8.x release may add a migration factory; code that needs a call's own properties narrows with instanceof its exported class. planCalls() no longer takes statementCalls, which only the planner itself passed."
   },
   {
     "path": "./target",
@@ -59,8 +59,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "0743bb5ab99b0c23",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "8af92f50e7b19373",
+    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. This package no longer publishes its own OpFactoryCall union: its calls implement the framework's OpFactoryCall interface, whose factoryName is any string, and planCalls(), renderOps(), renderCallsToTypeScript() and PlannerProducedMongoMigration take and return that interface, as the MySQL and SQLite targets do, so a later 8.x release may add a migration factory; code that needs a call's own properties narrows with instanceof its exported class. planCalls() no longer takes statementCalls, which only the planner itself passed."
   },
   {
     "path": "./target",
@@ -77,8 +77,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "421b74ad8abff3df",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "33cd2bd7b0a71e1a",
+    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. This package no longer publishes its own OpFactoryCall union: its calls implement the framework's OpFactoryCall interface, whose factoryName is any string, and planCalls(), renderOps(), renderCallsToTypeScript() and PlannerProducedMongoMigration take and return that interface, as the MySQL and SQLite targets do, so a later 8.x release may add a migration factory; code that needs a call's own properties narrows with instanceof its exported class. planCalls() no longer takes statementCalls, which only the planner itself passed."
   },
   {
     "path": "./target",
@@ -86,8 +86,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "421b74ad8abff3df",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "33cd2bd7b0a71e1a",
+    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. This package no longer publishes its own OpFactoryCall union: its calls implement the framework's OpFactoryCall interface, whose factoryName is any string, and planCalls(), renderOps(), renderCallsToTypeScript() and PlannerProducedMongoMigration take and return that interface, as the MySQL and SQLite targets do, so a later 8.x release may add a migration factory; code that needs a call's own properties narrows with instanceof its exported class. planCalls() no longer takes statementCalls, which only the planner itself passed."
   },
   {
     "path": "./target",
@@ -95,8 +95,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "0e279f233337671a",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "08b11255e9a2a41a",
+    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. This package no longer publishes its own OpFactoryCall union: its calls implement the framework's OpFactoryCall interface, whose factoryName is any string, and planCalls(), renderOps(), renderCallsToTypeScript() and PlannerProducedMongoMigration take and return that interface, as the MySQL and SQLite targets do, so a later 8.x release may add a migration factory; code that needs a call's own properties narrows with instanceof its exported class. planCalls() no longer takes statementCalls, which only the planner itself passed."
   },
   {
     "path": "./target",
@@ -104,8 +104,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "0e279f233337671a",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "08b11255e9a2a41a",
+    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. This package no longer publishes its own OpFactoryCall union: its calls implement the framework's OpFactoryCall interface, whose factoryName is any string, and planCalls(), renderOps(), renderCallsToTypeScript() and PlannerProducedMongoMigration take and return that interface, as the MySQL and SQLite targets do, so a later 8.x release may add a migration factory; code that needs a call's own properties narrows with instanceof its exported class. planCalls() no longer takes statementCalls, which only the planner itself passed."
   },
   {
     "path": "./target",
@@ -113,8 +113,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "77843e40a73feb5a",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "30c7ef95d36a7960",
+    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. This package no longer publishes its own OpFactoryCall union: its calls implement the framework's OpFactoryCall interface, whose factoryName is any string, and planCalls(), renderOps(), renderCallsToTypeScript() and PlannerProducedMongoMigration take and return that interface, as the MySQL and SQLite targets do, so a later 8.x release may add a migration factory; code that needs a call's own properties narrows with instanceof its exported class. planCalls() no longer takes statementCalls, which only the planner itself passed."
   },
   {
     "path": "./target",
@@ -122,8 +122,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "77843e40a73feb5a",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "30c7ef95d36a7960",
+    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. This package no longer publishes its own OpFactoryCall union: its calls implement the framework's OpFactoryCall interface, whose factoryName is any string, and planCalls(), renderOps(), renderCallsToTypeScript() and PlannerProducedMongoMigration take and return that interface, as the MySQL and SQLite targets do, so a later 8.x release may add a migration factory; code that needs a call's own properties narrows with instanceof its exported class. planCalls() no longer takes statementCalls, which only the planner itself passed."
   },
   {
     "path": "./target",
@@ -131,8 +131,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "2e2929e8fc55ea25",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "5c5ab43db0f72d11",
+    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. This package no longer publishes its own OpFactoryCall union: its calls implement the framework's OpFactoryCall interface, whose factoryName is any string, and planCalls(), renderOps(), renderCallsToTypeScript() and PlannerProducedMongoMigration take and return that interface, as the MySQL and SQLite targets do, so a later 8.x release may add a migration factory; code that needs a call's own properties narrows with instanceof its exported class. planCalls() no longer takes statementCalls, which only the planner itself passed."
   },
   {
     "path": "./target",
@@ -140,8 +140,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "2e2929e8fc55ea25",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "5c5ab43db0f72d11",
+    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. This package no longer publishes its own OpFactoryCall union: its calls implement the framework's OpFactoryCall interface, whose factoryName is any string, and planCalls(), renderOps(), renderCallsToTypeScript() and PlannerProducedMongoMigration take and return that interface, as the MySQL and SQLite targets do, so a later 8.x release may add a migration factory; code that needs a call's own properties narrows with instanceof its exported class. planCalls() no longer takes statementCalls, which only the planner itself passed."
   },
   {
     "path": "./target",
@@ -149,8 +149,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "3c7adfefb4d2ccec",
-    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it, in place of `capabilities`. It uses ColumnDefault, ContractFieldType, MigrationDataLossKind, MigrationOperationClass, MigrationSubject, ResolvedMigrationStatement, ResolvedRenameStatement, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "37c5d74d260f4d5e",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it, in place of `capabilities`. It uses ColumnDefault, ContractFieldType, MigrationDataLossKind, MigrationOperationClass, MigrationSubject, ResolvedMigrationStatement, ResolvedRenameStatement, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. This package no longer publishes its own OpFactoryCall union: its calls implement the framework's OpFactoryCall interface, whose factoryName is any string, and planCalls(), renderOps(), renderCallsToTypeScript() and PlannerProducedMongoMigration take and return that interface, as the MySQL and SQLite targets do, so a later 8.x release may add a migration factory; code that needs a call's own properties narrows with instanceof its exported class. planCalls() no longer takes statementCalls, which only the planner itself passed."
   },
   {
     "path": "./target",
@@ -158,8 +158,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "3c7adfefb4d2ccec",
-    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it, in place of `capabilities`. It uses ColumnDefault, ContractFieldType, MigrationDataLossKind, MigrationOperationClass, MigrationSubject, ResolvedMigrationStatement, ResolvedRenameStatement, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "37c5d74d260f4d5e",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it, in place of `capabilities`. It uses ColumnDefault, ContractFieldType, MigrationDataLossKind, MigrationOperationClass, MigrationSubject, ResolvedMigrationStatement, ResolvedRenameStatement, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. This package no longer publishes its own OpFactoryCall union: its calls implement the framework's OpFactoryCall interface, whose factoryName is any string, and planCalls(), renderOps(), renderCallsToTypeScript() and PlannerProducedMongoMigration take and return that interface, as the MySQL and SQLite targets do, so a later 8.x release may add a migration factory; code that needs a call's own properties narrows with instanceof its exported class. planCalls() no longer takes statementCalls, which only the planner itself passed."
   },
   {
     "path": "./target",
@@ -266,8 +266,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "cb029bf43dc70010",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. This package no longer publishes its own OpFactoryCall union: its calls implement the framework's OpFactoryCall interface, whose factoryName is any string, and planCalls(), renderOps(), renderCallsToTypeScript() and PlannerProducedMongoMigration take and return that interface, as the MySQL and SQLite targets do, so a later 8.x release may add a migration factory; code that needs a call's own properties narrows with instanceof its exported class. planCalls() no longer takes statementCalls, which only the planner itself passed."
   },
   {
     "path": "./target",
@@ -275,8 +275,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "fc5221b6c16c30da",
-    "reason": "It uses MigrationOperationClass, ResolvedMigrationStatement and ResolvedRenameStatement, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "636acd25dd279621",
+    "reason": "It uses MigrationOperationClass, ResolvedMigrationStatement and ResolvedRenameStatement, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. This package no longer publishes its own OpFactoryCall union: its calls implement the framework's OpFactoryCall interface, whose factoryName is any string, and planCalls(), renderOps(), renderCallsToTypeScript() and PlannerProducedMongoMigration take and return that interface, as the MySQL and SQLite targets do, so a later 8.x release may add a migration factory; code that needs a call's own properties narrows with instanceof its exported class. planCalls() no longer takes statementCalls, which only the planner itself passed."
   },
   {
     "path": "./target",
@@ -284,8 +284,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "a436a327bb7f8c82",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "8553675572448958",
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. This package no longer publishes its own OpFactoryCall union: its calls implement the framework's OpFactoryCall interface, whose factoryName is any string, and planCalls(), renderOps(), renderCallsToTypeScript() and PlannerProducedMongoMigration take and return that interface, as the MySQL and SQLite targets do, so a later 8.x release may add a migration factory; code that needs a call's own properties narrows with instanceof its exported class. planCalls() no longer takes statementCalls, which only the planner itself passed."
   },
   {
     "path": "./target",
@@ -293,8 +293,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "a436a327bb7f8c82",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
+    "fingerprint": "8553675572448958",
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). This package no longer publishes its own OpFactoryCall union: its calls implement the framework's OpFactoryCall interface, whose factoryName is any string, and planCalls(), renderOps(), renderCallsToTypeScript() and PlannerProducedMongoMigration take and return that interface, as the MySQL and SQLite targets do, so a later 8.x release may add a migration factory; code that needs a call's own properties narrows with instanceof its exported class. planCalls() no longer takes statementCalls, which only the planner itself passed."
   },
   {
     "path": "./target",
@@ -302,8 +302,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "6779a0e1b38a84ee",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "0c6bdb1ba9ab18e4",
+    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. This package no longer publishes its own OpFactoryCall union: its calls implement the framework's OpFactoryCall interface, whose factoryName is any string, and planCalls(), renderOps(), renderCallsToTypeScript() and PlannerProducedMongoMigration take and return that interface, as the MySQL and SQLite targets do, so a later 8.x release may add a migration factory; code that needs a call's own properties narrows with instanceof its exported class. planCalls() no longer takes statementCalls, which only the planner itself passed."
   },
   {
     "path": "./target",
@@ -311,8 +311,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "6779a0e1b38a84ee",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "0c6bdb1ba9ab18e4",
+    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. This package no longer publishes its own OpFactoryCall union: its calls implement the framework's OpFactoryCall interface, whose factoryName is any string, and planCalls(), renderOps(), renderCallsToTypeScript() and PlannerProducedMongoMigration take and return that interface, as the MySQL and SQLite targets do, so a later 8.x release may add a migration factory; code that needs a call's own properties narrows with instanceof its exported class. planCalls() no longer takes statementCalls, which only the planner itself passed."
   },
   {
     "path": "./target",
@@ -320,8 +320,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "436078c3a4de3a18",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "03a9ebe6a4be62d3",
+    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. This package no longer publishes its own OpFactoryCall union: its calls implement the framework's OpFactoryCall interface, whose factoryName is any string, and planCalls(), renderOps(), renderCallsToTypeScript() and PlannerProducedMongoMigration take and return that interface, as the MySQL and SQLite targets do, so a later 8.x release may add a migration factory; code that needs a call's own properties narrows with instanceof its exported class. planCalls() no longer takes statementCalls, which only the planner itself passed."
   },
   {
     "path": "./target",
@@ -329,8 +329,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "436078c3a4de3a18",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "03a9ebe6a4be62d3",
+    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. This package no longer publishes its own OpFactoryCall union: its calls implement the framework's OpFactoryCall interface, whose factoryName is any string, and planCalls(), renderOps(), renderCallsToTypeScript() and PlannerProducedMongoMigration take and return that interface, as the MySQL and SQLite targets do, so a later 8.x release may add a migration factory; code that needs a call's own properties narrows with instanceof its exported class. planCalls() no longer takes statementCalls, which only the planner itself passed."
   },
   {
     "path": "./target",
@@ -338,8 +338,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "c2ded4c0b4a7eec9",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "5586e881895f3f95",
+    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. This package no longer publishes its own OpFactoryCall union: its calls implement the framework's OpFactoryCall interface, whose factoryName is any string, and planCalls(), renderOps(), renderCallsToTypeScript() and PlannerProducedMongoMigration take and return that interface, as the MySQL and SQLite targets do, so a later 8.x release may add a migration factory; code that needs a call's own properties narrows with instanceof its exported class. planCalls() no longer takes statementCalls, which only the planner itself passed."
   },
   {
     "path": "./target",
@@ -347,8 +347,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "c2ded4c0b4a7eec9",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "5586e881895f3f95",
+    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. This package no longer publishes its own OpFactoryCall union: its calls implement the framework's OpFactoryCall interface, whose factoryName is any string, and planCalls(), renderOps(), renderCallsToTypeScript() and PlannerProducedMongoMigration take and return that interface, as the MySQL and SQLite targets do, so a later 8.x release may add a migration factory; code that needs a call's own properties narrows with instanceof its exported class. planCalls() no longer takes statementCalls, which only the planner itself passed."
   },
   {
     "path": "./target",
@@ -527,8 +527,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "118dc553e744619a",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "16dc8c5b177ec0d6",
+    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. This package no longer publishes its own OpFactoryCall union: its calls implement the framework's OpFactoryCall interface, whose factoryName is any string, and planCalls(), renderOps(), renderCallsToTypeScript() and PlannerProducedMongoMigration take and return that interface, as the MySQL and SQLite targets do, so a later 8.x release may add a migration factory; code that needs a call's own properties narrows with instanceof its exported class. planCalls() no longer takes statementCalls, which only the planner itself passed."
   },
   {
     "path": "./target",
@@ -572,8 +572,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "0743bb5ab99b0c23",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "8af92f50e7b19373",
+    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. This package no longer publishes its own OpFactoryCall union: its calls implement the framework's OpFactoryCall interface, whose factoryName is any string, and planCalls(), renderOps(), renderCallsToTypeScript() and PlannerProducedMongoMigration take and return that interface, as the MySQL and SQLite targets do, so a later 8.x release may add a migration factory; code that needs a call's own properties narrows with instanceof its exported class. planCalls() no longer takes statementCalls, which only the planner itself passed."
   },
   {
     "path": "./target/control",
@@ -581,8 +581,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "0743bb5ab99b0c23",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "8af92f50e7b19373",
+    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. This package no longer publishes its own OpFactoryCall union: its calls implement the framework's OpFactoryCall interface, whose factoryName is any string, and planCalls(), renderOps(), renderCallsToTypeScript() and PlannerProducedMongoMigration take and return that interface, as the MySQL and SQLite targets do, so a later 8.x release may add a migration factory; code that needs a call's own properties narrows with instanceof its exported class. planCalls() no longer takes statementCalls, which only the planner itself passed."
   },
   {
     "path": "./target/control",
@@ -599,8 +599,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "421b74ad8abff3df",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "33cd2bd7b0a71e1a",
+    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. This package no longer publishes its own OpFactoryCall union: its calls implement the framework's OpFactoryCall interface, whose factoryName is any string, and planCalls(), renderOps(), renderCallsToTypeScript() and PlannerProducedMongoMigration take and return that interface, as the MySQL and SQLite targets do, so a later 8.x release may add a migration factory; code that needs a call's own properties narrows with instanceof its exported class. planCalls() no longer takes statementCalls, which only the planner itself passed."
   },
   {
     "path": "./target/control",
@@ -608,8 +608,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "421b74ad8abff3df",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "33cd2bd7b0a71e1a",
+    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. This package no longer publishes its own OpFactoryCall union: its calls implement the framework's OpFactoryCall interface, whose factoryName is any string, and planCalls(), renderOps(), renderCallsToTypeScript() and PlannerProducedMongoMigration take and return that interface, as the MySQL and SQLite targets do, so a later 8.x release may add a migration factory; code that needs a call's own properties narrows with instanceof its exported class. planCalls() no longer takes statementCalls, which only the planner itself passed."
   },
   {
     "path": "./target/control",
@@ -617,8 +617,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "0e279f233337671a",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "08b11255e9a2a41a",
+    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. This package no longer publishes its own OpFactoryCall union: its calls implement the framework's OpFactoryCall interface, whose factoryName is any string, and planCalls(), renderOps(), renderCallsToTypeScript() and PlannerProducedMongoMigration take and return that interface, as the MySQL and SQLite targets do, so a later 8.x release may add a migration factory; code that needs a call's own properties narrows with instanceof its exported class. planCalls() no longer takes statementCalls, which only the planner itself passed."
   },
   {
     "path": "./target/control",
@@ -626,8 +626,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "0e279f233337671a",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "08b11255e9a2a41a",
+    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. This package no longer publishes its own OpFactoryCall union: its calls implement the framework's OpFactoryCall interface, whose factoryName is any string, and planCalls(), renderOps(), renderCallsToTypeScript() and PlannerProducedMongoMigration take and return that interface, as the MySQL and SQLite targets do, so a later 8.x release may add a migration factory; code that needs a call's own properties narrows with instanceof its exported class. planCalls() no longer takes statementCalls, which only the planner itself passed."
   },
   {
     "path": "./target/control",
@@ -635,8 +635,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "77843e40a73feb5a",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "30c7ef95d36a7960",
+    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. This package no longer publishes its own OpFactoryCall union: its calls implement the framework's OpFactoryCall interface, whose factoryName is any string, and planCalls(), renderOps(), renderCallsToTypeScript() and PlannerProducedMongoMigration take and return that interface, as the MySQL and SQLite targets do, so a later 8.x release may add a migration factory; code that needs a call's own properties narrows with instanceof its exported class. planCalls() no longer takes statementCalls, which only the planner itself passed."
   },
   {
     "path": "./target/control",
@@ -644,8 +644,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "77843e40a73feb5a",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "30c7ef95d36a7960",
+    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. This package no longer publishes its own OpFactoryCall union: its calls implement the framework's OpFactoryCall interface, whose factoryName is any string, and planCalls(), renderOps(), renderCallsToTypeScript() and PlannerProducedMongoMigration take and return that interface, as the MySQL and SQLite targets do, so a later 8.x release may add a migration factory; code that needs a call's own properties narrows with instanceof its exported class. planCalls() no longer takes statementCalls, which only the planner itself passed."
   },
   {
     "path": "./target/control",
@@ -653,8 +653,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "2e2929e8fc55ea25",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "5c5ab43db0f72d11",
+    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. This package no longer publishes its own OpFactoryCall union: its calls implement the framework's OpFactoryCall interface, whose factoryName is any string, and planCalls(), renderOps(), renderCallsToTypeScript() and PlannerProducedMongoMigration take and return that interface, as the MySQL and SQLite targets do, so a later 8.x release may add a migration factory; code that needs a call's own properties narrows with instanceof its exported class. planCalls() no longer takes statementCalls, which only the planner itself passed."
   },
   {
     "path": "./target/control",
@@ -662,8 +662,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "2e2929e8fc55ea25",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "5c5ab43db0f72d11",
+    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. This package no longer publishes its own OpFactoryCall union: its calls implement the framework's OpFactoryCall interface, whose factoryName is any string, and planCalls(), renderOps(), renderCallsToTypeScript() and PlannerProducedMongoMigration take and return that interface, as the MySQL and SQLite targets do, so a later 8.x release may add a migration factory; code that needs a call's own properties narrows with instanceof its exported class. planCalls() no longer takes statementCalls, which only the planner itself passed."
   },
   {
     "path": "./target/control",
@@ -671,8 +671,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "3c7adfefb4d2ccec",
-    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it, in place of `capabilities`. It uses ColumnDefault, ContractFieldType, MigrationDataLossKind, MigrationOperationClass, MigrationSubject, ResolvedMigrationStatement, ResolvedRenameStatement, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "37c5d74d260f4d5e",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it, in place of `capabilities`. It uses ColumnDefault, ContractFieldType, MigrationDataLossKind, MigrationOperationClass, MigrationSubject, ResolvedMigrationStatement, ResolvedRenameStatement, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. This package no longer publishes its own OpFactoryCall union: its calls implement the framework's OpFactoryCall interface, whose factoryName is any string, and planCalls(), renderOps(), renderCallsToTypeScript() and PlannerProducedMongoMigration take and return that interface, as the MySQL and SQLite targets do, so a later 8.x release may add a migration factory; code that needs a call's own properties narrows with instanceof its exported class. planCalls() no longer takes statementCalls, which only the planner itself passed."
   },
   {
     "path": "./target/control",
@@ -680,8 +680,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "3c7adfefb4d2ccec",
-    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it, in place of `capabilities`. It uses ColumnDefault, ContractFieldType, MigrationDataLossKind, MigrationOperationClass, MigrationSubject, ResolvedMigrationStatement, ResolvedRenameStatement, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "37c5d74d260f4d5e",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it, in place of `capabilities`. It uses ColumnDefault, ContractFieldType, MigrationDataLossKind, MigrationOperationClass, MigrationSubject, ResolvedMigrationStatement, ResolvedRenameStatement, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. This package no longer publishes its own OpFactoryCall union: its calls implement the framework's OpFactoryCall interface, whose factoryName is any string, and planCalls(), renderOps(), renderCallsToTypeScript() and PlannerProducedMongoMigration take and return that interface, as the MySQL and SQLite targets do, so a later 8.x release may add a migration factory; code that needs a call's own properties narrows with instanceof its exported class. planCalls() no longer takes statementCalls, which only the planner itself passed."
   },
   {
     "path": "./target/control",
@@ -788,8 +788,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "cb029bf43dc70010",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. This package no longer publishes its own OpFactoryCall union: its calls implement the framework's OpFactoryCall interface, whose factoryName is any string, and planCalls(), renderOps(), renderCallsToTypeScript() and PlannerProducedMongoMigration take and return that interface, as the MySQL and SQLite targets do, so a later 8.x release may add a migration factory; code that needs a call's own properties narrows with instanceof its exported class. planCalls() no longer takes statementCalls, which only the planner itself passed."
   },
   {
     "path": "./target/control",
@@ -797,8 +797,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "fc5221b6c16c30da",
-    "reason": "It uses MigrationOperationClass, ResolvedMigrationStatement and ResolvedRenameStatement, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "636acd25dd279621",
+    "reason": "It uses MigrationOperationClass, ResolvedMigrationStatement and ResolvedRenameStatement, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. This package no longer publishes its own OpFactoryCall union: its calls implement the framework's OpFactoryCall interface, whose factoryName is any string, and planCalls(), renderOps(), renderCallsToTypeScript() and PlannerProducedMongoMigration take and return that interface, as the MySQL and SQLite targets do, so a later 8.x release may add a migration factory; code that needs a call's own properties narrows with instanceof its exported class. planCalls() no longer takes statementCalls, which only the planner itself passed."
   },
   {
     "path": "./target/control",
@@ -806,8 +806,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "a436a327bb7f8c82",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "8553675572448958",
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. This package no longer publishes its own OpFactoryCall union: its calls implement the framework's OpFactoryCall interface, whose factoryName is any string, and planCalls(), renderOps(), renderCallsToTypeScript() and PlannerProducedMongoMigration take and return that interface, as the MySQL and SQLite targets do, so a later 8.x release may add a migration factory; code that needs a call's own properties narrows with instanceof its exported class. planCalls() no longer takes statementCalls, which only the planner itself passed."
   },
   {
     "path": "./target/control",
@@ -815,8 +815,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "a436a327bb7f8c82",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
+    "fingerprint": "8553675572448958",
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). This package no longer publishes its own OpFactoryCall union: its calls implement the framework's OpFactoryCall interface, whose factoryName is any string, and planCalls(), renderOps(), renderCallsToTypeScript() and PlannerProducedMongoMigration take and return that interface, as the MySQL and SQLite targets do, so a later 8.x release may add a migration factory; code that needs a call's own properties narrows with instanceof its exported class. planCalls() no longer takes statementCalls, which only the planner itself passed."
   },
   {
     "path": "./target/control",
@@ -824,8 +824,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "6779a0e1b38a84ee",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "0c6bdb1ba9ab18e4",
+    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. This package no longer publishes its own OpFactoryCall union: its calls implement the framework's OpFactoryCall interface, whose factoryName is any string, and planCalls(), renderOps(), renderCallsToTypeScript() and PlannerProducedMongoMigration take and return that interface, as the MySQL and SQLite targets do, so a later 8.x release may add a migration factory; code that needs a call's own properties narrows with instanceof its exported class. planCalls() no longer takes statementCalls, which only the planner itself passed."
   },
   {
     "path": "./target/control",
@@ -833,8 +833,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "6779a0e1b38a84ee",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "0c6bdb1ba9ab18e4",
+    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. This package no longer publishes its own OpFactoryCall union: its calls implement the framework's OpFactoryCall interface, whose factoryName is any string, and planCalls(), renderOps(), renderCallsToTypeScript() and PlannerProducedMongoMigration take and return that interface, as the MySQL and SQLite targets do, so a later 8.x release may add a migration factory; code that needs a call's own properties narrows with instanceof its exported class. planCalls() no longer takes statementCalls, which only the planner itself passed."
   },
   {
     "path": "./target/control",
@@ -842,8 +842,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "436078c3a4de3a18",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "03a9ebe6a4be62d3",
+    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. This package no longer publishes its own OpFactoryCall union: its calls implement the framework's OpFactoryCall interface, whose factoryName is any string, and planCalls(), renderOps(), renderCallsToTypeScript() and PlannerProducedMongoMigration take and return that interface, as the MySQL and SQLite targets do, so a later 8.x release may add a migration factory; code that needs a call's own properties narrows with instanceof its exported class. planCalls() no longer takes statementCalls, which only the planner itself passed."
   },
   {
     "path": "./target/control",
@@ -851,8 +851,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "436078c3a4de3a18",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "03a9ebe6a4be62d3",
+    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. This package no longer publishes its own OpFactoryCall union: its calls implement the framework's OpFactoryCall interface, whose factoryName is any string, and planCalls(), renderOps(), renderCallsToTypeScript() and PlannerProducedMongoMigration take and return that interface, as the MySQL and SQLite targets do, so a later 8.x release may add a migration factory; code that needs a call's own properties narrows with instanceof its exported class. planCalls() no longer takes statementCalls, which only the planner itself passed."
   },
   {
     "path": "./target/control",
@@ -860,8 +860,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "c2ded4c0b4a7eec9",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "5586e881895f3f95",
+    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. This package no longer publishes its own OpFactoryCall union: its calls implement the framework's OpFactoryCall interface, whose factoryName is any string, and planCalls(), renderOps(), renderCallsToTypeScript() and PlannerProducedMongoMigration take and return that interface, as the MySQL and SQLite targets do, so a later 8.x release may add a migration factory; code that needs a call's own properties narrows with instanceof its exported class. planCalls() no longer takes statementCalls, which only the planner itself passed."
   },
   {
     "path": "./target/control",
@@ -869,8 +869,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "c2ded4c0b4a7eec9",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "5586e881895f3f95",
+    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. This package no longer publishes its own OpFactoryCall union: its calls implement the framework's OpFactoryCall interface, whose factoryName is any string, and planCalls(), renderOps(), renderCallsToTypeScript() and PlannerProducedMongoMigration take and return that interface, as the MySQL and SQLite targets do, so a later 8.x release may add a migration factory; code that needs a call's own properties narrows with instanceof its exported class. planCalls() no longer takes statementCalls, which only the planner itself passed."
   },
   {
     "path": "./target/control",
@@ -905,8 +905,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "118dc553e744619a",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "16dc8c5b177ec0d6",
+    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. This package no longer publishes its own OpFactoryCall union: its calls implement the framework's OpFactoryCall interface, whose factoryName is any string, and planCalls(), renderOps(), renderCallsToTypeScript() and PlannerProducedMongoMigration take and return that interface, as the MySQL and SQLite targets do, so a later 8.x release may add a migration factory; code that needs a call's own properties narrows with instanceof its exported class. planCalls() no longer takes statementCalls, which only the planner itself passed."
   },
   {
     "path": "./target/migration",

@@ -45,12 +45,13 @@ import type { MysqlRuntimeTargetMeta } from '@internal/target-mysql/runtime';
 import { escapeLiteral, quoteIdentifier } from '@internal/target-mysql/sql-utils';
 import { assertNever, InvariantError } from '@internal/utils/invariant-error';
 import { structuredError } from '@internal/utils/structured-error';
+import type { NonExhaustive } from '@internal/utils/types';
 import { assertPlaceholdersMatchParams } from './placeholders';
 
 export type MysqlContract = Contract<SqlStorage>;
 
 /** A statement that can carry `RETURNING`. */
-export type ReturningStatement = 'insert' | 'update' | 'delete' | (string & {});
+export type ReturningStatement = NonExhaustive<'insert' | 'update' | 'delete'>;
 
 const ARTICLED_STATEMENT: Readonly<Record<ReturningStatement, string>> = {
   insert: 'an insert',

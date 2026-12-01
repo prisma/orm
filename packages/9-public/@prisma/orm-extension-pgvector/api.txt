@@ -27,19 +27,29 @@
 (not exported) type VectorFieldNames<Fields> = { [Name in keyof Fields]: Fields[Name] extends { readonly many: object; } ? never : Fields[Name] extends { readonly type: { readonly codecId: typeof VECTOR_CODEC_ID; }; } ? Name : never; }[keyof Fields]
 (not exported) type VectorLength<Field> = Field extends { readonly type: { readonly typeParams: { readonly length: infer Length extends number; }; }; } ? Length : number
 (not exported) type VectorParams = { readonly length?: number; }
+./codec-types: export type FutureCase from @prisma/orm-framework/utils/types
+./codec-types: export type NonExhaustive from @prisma/orm-framework/utils/types
 ./codec-types: interface ParameterizedOutputTypesForTypeParams extends ParameterizedOutputTypesFunction
 ./codec-types: interface ParameterizedOutputTypesForTypeParams, readonly required property outputTypes: OutputTypeMap<this['typeParams']>
 ./codec-types: type CodecTypes = CodecTypes_2
 ./codec-types: type Vector<N extends number = number> = number[] & { readonly __vectorLength?: N; }
+./column-types: export type FutureCase from @prisma/orm-framework/utils/types
+./column-types: export type NonExhaustive from @prisma/orm-framework/utils/types
 ./column-types: function vector(): ColumnTypeDescriptor<typeof VECTOR_CODEC_ID> & { readonly typeParams: Record<never, never>; }
 ./column-types: function vector(length?: number): ColumnTypeDescriptor<typeof VECTOR_CODEC_ID> & { readonly typeParams: Record<never, never> | { readonly length: number; }; }
 ./column-types: function vector<N extends number>(length: N): ColumnTypeDescriptor<typeof VECTOR_CODEC_ID> & { readonly typeParams: { readonly length: N; }; }
 ./control: const pgvectorExtensionDescriptor: SqlControlExtensionDescriptor<'postgres'>
 ./control: export default = const pgvectorExtensionDescriptor: SqlControlExtensionDescriptor<'postgres'>
+./control: export type FutureCase from @prisma/orm-framework/utils/types
+./control: export type NonExhaustive from @prisma/orm-framework/utils/types
+./operation-types: export type FutureCase from @prisma/orm-framework/utils/types
+./operation-types: export type NonExhaustive from @prisma/orm-framework/utils/types
 ./operation-types: interface QueryOperationTypesForCodecs extends QueryOperationTypesFunction
 ./operation-types: interface QueryOperationTypesForCodecs, readonly required property queryOperationTypes: QueryOperationTypes<this['codecTypes']>
 ./operation-types: type QueryOperationTypes<CT extends CodecTypesBase> = SqlQueryOperationTypes<CT, { readonly cosineDistance: { readonly self: { readonly codecId: 'pg/vector@1'; }; readonly impl: (self: CodecExpression<'pg/vector@1', boolean, CT>, other: CodecExpression<'pg/vector@1', boolean, CT>) => Expression<{ codecId: 'pg/float8@1'; nullable: false; }>; }; readonly cosineSimilarity: { readonly self: { readonly codecId: 'pg/vector@1'; }; readonly impl: (self: CodecExpression<'pg/vector@1', boolean, CT>, other: CodecExpression<'pg/vector@1', boolean, CT>) => Expression<{ codecId: 'pg/float8@1'; nullable: false; }>; }; }>
 ./pack: export default = const pgvectorPackMeta: typeof pgvectorPackMetaBase & { readonly __codecTypes?: CodecTypes; readonly __queryOperationTypes?: QueryOperationTypesForCodecs; readonly __parameterizedOutputTypes?: ParameterizedOutputTypesForTypeParams; }
+./pack: export type FutureCase from @prisma/orm-framework/utils/types
+./pack: export type NonExhaustive from @prisma/orm-framework/utils/types
 ./pack: interface ParameterizedOutputTypesForTypeParams extends ParameterizedOutputTypesFunction
 ./pack: interface ParameterizedOutputTypesForTypeParams, readonly required property outputTypes: OutputTypeMap<this['typeParams']>
 ./pack: interface QueryOperationTypesForCodecs extends QueryOperationTypesFunction
@@ -50,5 +60,7 @@
 ./runtime: augments @prisma/orm-family-sql/relational-core/collection-methods interface CollectionMethodRegistry, readonly required property 'pgvector/nearest': PgvectorNearestMethods
 ./runtime: const pgvectorCodecRegistry: CodecDescriptorRegistry
 ./runtime: export default = const pgvectorRuntimeDescriptor: SqlRuntimeExtensionDescriptor<'postgres'>
+./runtime: export type FutureCase from @prisma/orm-framework/utils/types
+./runtime: export type NonExhaustive from @prisma/orm-framework/utils/types
 ./runtime: interface PgvectorNearestMethods extends CollectionMethodContributionType
 ./runtime: interface PgvectorNearestMethods, readonly required property methods: NearestMethodTable<this['model']>

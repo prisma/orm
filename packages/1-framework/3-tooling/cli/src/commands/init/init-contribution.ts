@@ -1,5 +1,6 @@
 import type { ContractSourceFormat } from '@internal/config/config-types';
 import type { TsExpression } from '@internal/ts-render';
+import type { NonExhaustive } from '@internal/utils/types';
 
 /**
  * What the config's `contract:` entry points at: the starter contract `init` wrote, or the project's
@@ -7,10 +8,11 @@ import type { TsExpression } from '@internal/ts-render';
  * and starting with `./` (or absolute, when the user gave an absolute path); for a Prisma 7 schema,
  * the path the user gave, relative to the project.
  */
-export type ContractEntryInput =
+export type ContractEntryInput = NonExhaustive<
   | { readonly kind: 'starter'; readonly mode: ContractSourceFormat; readonly path: string }
-  | { readonly kind: 'prisma7-schema'; readonly path: string }
-  | { readonly kind: '%future added value'; readonly path: string };
+  | { readonly kind: 'prisma7-schema'; readonly path: string },
+  'kind'
+>;
 
 /** The exports of the contribution's `configModule`, loaded as the project resolves it. */
 export type ConfigModuleExports = Readonly<Record<string, unknown>>;
