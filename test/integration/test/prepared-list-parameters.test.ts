@@ -448,4 +448,31 @@ describe('a prepared list parameter on PostgreSQL', () => {
     },
     timeouts.spinUpPpgDev,
   );
+
+  it(
+    'writes a raw SQL expression declared as a list to a list column',
+    async () => {
+      await withCompanies(async (db) => {
+        const runtime = await db.connect();
+        await runtime.query(
+          db.sql.public.company
+            .update((f, fns) => ({
+              tags: fns.raw`array_append(${f.tags}, 'x')`.returns({
+                codecId: 'pg/text@1',
+                many: { elementNullable: false },
+              }),
+            }))
+            .where((f, fns) => fns.eq(f.id, 2n))
+            .build(),
+        );
+        const stored = await runtime.query(
+          db.raw.sql`SELECT tags::text AS tags FROM company WHERE id = 2`
+            .returnsRow({ tags: 'pg/text@1' })
+            .build(),
+        );
+        expect(stored).toEqual([{ tags: '{green,x}' }]);
+      });
+    },
+    timeouts.spinUpPpgDev,
+  );
 });

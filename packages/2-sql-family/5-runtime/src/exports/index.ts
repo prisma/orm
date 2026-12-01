@@ -49,10 +49,7 @@ export { budgets } from '../middleware/budgets';
 export type { LintsOptions } from '../middleware/lints';
 export { lints } from '../middleware/lints';
 export type { SqlMiddleware, SqlMiddlewareContext } from '../middleware/sql-middleware';
-export {
-  type ListParameterReturnType,
-  listParameterElementsMayBeNull,
-} from '../prepared/bind-site-params';
+export { listParameterElementsMayBeNull } from '../prepared/bind-site-params';
 export {
   type PreparedStatementExecuteTarget as Ea_PreparedStatementExecuteTarget,
   preparedStatementExecute as ea_preparedStatementExecute,

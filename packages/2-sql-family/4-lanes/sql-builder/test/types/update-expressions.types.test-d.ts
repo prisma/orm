@@ -48,3 +48,16 @@ test('an update callback refuses a list for a scalar column and one value for a 
   // @ts-expect-error -- a list of another element codec
   db.public.item.update(() => ({ tags: p.ids }));
 });
+
+test('an update callback writes a raw expression declared as a list to a list column', () => {
+  db.public.item.update((f, fns) => ({
+    tags: fns.raw`array_append(${f.tags}, 'x')`.returns({
+      codecId: 'pg/text@1',
+      many: { elementNullable: false },
+    }),
+  }));
+  // @ts-expect-error -- a raw expression declared as one value cannot be written to a list column
+  db.public.item.update((f, fns) => ({
+    tags: fns.raw`array_append(${f.tags}, 'x')`.returns('pg/text@1'),
+  }));
+});

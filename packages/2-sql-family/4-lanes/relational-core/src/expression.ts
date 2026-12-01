@@ -241,10 +241,20 @@ export interface RawCodecInferer {
 /** The one-method builder returned by a `RawSqlTag` template call before `.returns()` is called. */
 export interface RawSqlBuilder {
   returns<S extends string>(spec: S): Expression<{ codecId: S; nullable: false }>;
+  returns<S extends string, N extends boolean = false, E extends boolean = false>(
+    spec: RawListReturnSpec<S, N, E>,
+  ): Expression<{ codecId: S; nullable: N; many: true; elementNullable: E }>;
   returns<S extends string, N extends boolean = false>(spec: {
     readonly codecId: S;
     readonly nullable?: N;
   }): Expression<{ codecId: S; nullable: N }>;
+}
+
+/** What a raw SQL expression holding an array returns, written as a list column or a prepared list parameter is declared. */
+export interface RawListReturnSpec<S extends string, N extends boolean, E extends boolean> {
+  readonly codecId: S;
+  readonly nullable?: N;
+  readonly many: { readonly elementNullable: E };
 }
 
 /**
@@ -492,19 +502,33 @@ class RawSqlBuilderImpl implements RawSqlBuilder {
   constructor(protected readonly parts: readonly RawPart[]) {}
 
   returns<S extends string>(spec: S): Expression<{ codecId: S; nullable: false }>;
+  returns<S extends string, N extends boolean = false, E extends boolean = false>(
+    spec: RawListReturnSpec<S, N, E>,
+  ): Expression<{ codecId: S; nullable: N; many: true; elementNullable: E }>;
   returns<S extends string, N extends boolean = false>(spec: {
     readonly codecId: S;
     readonly nullable?: N;
   }): Expression<{ codecId: S; nullable: N }>;
   returns(
-    spec: string | { readonly codecId: string; readonly nullable?: boolean },
-  ): Expression<{ codecId: string; nullable: boolean }> {
+    spec:
+      | string
+      | {
+          readonly codecId: string;
+          readonly nullable?: boolean;
+          readonly many?: { readonly elementNullable: boolean };
+        },
+  ): Expression<ScopeField> {
     const codecId = typeof spec === 'string' ? spec : spec.codecId;
     const nullable = typeof spec === 'string' ? false : (spec.nullable ?? false);
     const paramSpec: ParamSpec = { codecId, nullable };
     const node = new RawExpr({ parts: this.parts, returns: paramSpec });
+    const many = typeof spec === 'string' ? undefined : spec.many;
+    const returnType: ScopeField =
+      many === undefined
+        ? { codecId, nullable }
+        : { codecId, nullable, many: true, codec: { codecId, many: true } };
     return {
-      returnType: { codecId, nullable },
+      returnType,
       buildAst: () => node,
     };
   }

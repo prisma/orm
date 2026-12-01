@@ -132,3 +132,16 @@ test('ordered comparisons refuse a list', () => {
   // @ts-expect-error -- lists have no ordered comparison
   fns.gt(f.tags, ['a']);
 });
+
+test('eq compares a list column with a raw expression declared as a list', () => {
+  const raw = fns.raw`ARRAY['a']`.returns({
+    codecId: 'pg/text@1',
+    many: { elementNullable: false },
+  });
+  expectTypeOf(raw).toEqualTypeOf<
+    Expression<{ codecId: 'pg/text@1'; nullable: false; many: true; elementNullable: false }>
+  >();
+  expectTypeOf(fns.eq(f.tags, raw)).toEqualTypeOf<BoolExpr>();
+  // @ts-expect-error -- a raw expression declared as one value is not a list
+  fns.eq(f.tags, fns.raw`'a'`.returns('pg/text@1'));
+});

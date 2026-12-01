@@ -173,6 +173,7 @@
 (not exported) interface ContractColumnRef<CodecId extends string = string, Nullable extends boolean = boolean, Output = unknown>
 (not exported) interface ContractRawBuilder, readonly required property output: unknown
 (not exported) interface ContractRawBuilder, required method affectedCount(): RawAffectedCountQuery
+(not exported) interface ContractRawBuilder, required method returns<S extends keyof CodecTypes & string, N extends boolean = false, E extends boolean = false>(spec: RawListReturnSpec<S, N, E>): Expression<{ codecId: S; nullable: N; many: true; elementNullable: E; }>
 (not exported) interface ContractRawBuilder, required method returns<S extends keyof CodecTypes & string, N extends boolean = false>(spec: { readonly codecId: S; readonly nullable?: N; }): Expression<{ codecId: S; nullable: N; }>
 (not exported) interface ContractRawBuilder, required method returns<S extends keyof CodecTypes & string>(spec: S): Expression<{ codecId: S; nullable: false; }>
 (not exported) interface ContractRawBuilder, required method returnsRow<Spec extends ContractRawRowSpec<CodecTypes>>(spec: Spec): RawRowQuery<RawRowFor<Spec, CodecTypes>, ContractRawRefs<Spec, CodecTypes>>
@@ -4204,6 +4205,10 @@
 ./relational-core/expression: interface RawAffectedCountQuery, required method build(): SqlQueryPlan<AffectedCount>
 ./relational-core/expression: interface RawCodecInferer
 ./relational-core/expression: interface RawCodecInferer, required method inferCodec(value: RawSqlLiteral): string
+./relational-core/expression: interface RawListReturnSpec, readonly optional property nullable?: N
+./relational-core/expression: interface RawListReturnSpec, readonly required property codecId: S
+./relational-core/expression: interface RawListReturnSpec, readonly required property many: { readonly elementNullable: E; }
+./relational-core/expression: interface RawListReturnSpec<S extends string, N extends boolean, E extends boolean>
 ./relational-core/expression: interface RawPlanContext
 ./relational-core/expression: interface RawPlanContext, readonly optional property laneId?: string
 ./relational-core/expression: interface RawPlanContext, readonly required property contract: Contract<SqlStorage>
@@ -4212,6 +4217,7 @@
 ./relational-core/expression: interface RawRowQuery, required method buildAst(): RawQueryAst
 ./relational-core/expression: interface RawRowQuery<Row = unknown, Refs extends Readonly<Record<string, RawQueryColumn>> = Readonly<Record<string, RawQueryColumn>>>
 ./relational-core/expression: interface RawSqlBuilder
+./relational-core/expression: interface RawSqlBuilder, required method returns<S extends string, N extends boolean = false, E extends boolean = false>(spec: RawListReturnSpec<S, N, E>): Expression<{ codecId: S; nullable: N; many: true; elementNullable: E; }>
 ./relational-core/expression: interface RawSqlBuilder, required method returns<S extends string, N extends boolean = false>(spec: { readonly codecId: S; readonly nullable?: N; }): Expression<{ codecId: S; nullable: N; }>
 ./relational-core/expression: interface RawSqlBuilder, required method returns<S extends string>(spec: S): Expression<{ codecId: S; nullable: false; }>
 ./relational-core/expression: interface RawSqlStatementBuilder extends RawSqlBuilder
@@ -5047,6 +5053,10 @@
 ./relational-core: interface RawAffectedCountQuery, required method build(): SqlQueryPlan<AffectedCount>
 ./relational-core: interface RawCodecInferer
 ./relational-core: interface RawCodecInferer, required method inferCodec(value: RawSqlLiteral): string
+./relational-core: interface RawListReturnSpec, readonly optional property nullable?: N
+./relational-core: interface RawListReturnSpec, readonly required property codecId: S
+./relational-core: interface RawListReturnSpec, readonly required property many: { readonly elementNullable: E; }
+./relational-core: interface RawListReturnSpec<S extends string, N extends boolean, E extends boolean>
 ./relational-core: interface RawPlanContext
 ./relational-core: interface RawPlanContext, readonly optional property laneId?: string
 ./relational-core: interface RawPlanContext, readonly required property contract: Contract<SqlStorage>
@@ -5059,6 +5069,7 @@
 ./relational-core: interface RawRowQuery, required method buildAst(): RawQueryAst
 ./relational-core: interface RawRowQuery<Row = unknown, Refs extends Readonly<Record<string, RawQueryColumn>> = Readonly<Record<string, RawQueryColumn>>>
 ./relational-core: interface RawSqlBuilder
+./relational-core: interface RawSqlBuilder, required method returns<S extends string, N extends boolean = false, E extends boolean = false>(spec: RawListReturnSpec<S, N, E>): Expression<{ codecId: S; nullable: N; many: true; elementNullable: E; }>
 ./relational-core: interface RawSqlBuilder, required method returns<S extends string, N extends boolean = false>(spec: { readonly codecId: S; readonly nullable?: N; }): Expression<{ codecId: S; nullable: N; }>
 ./relational-core: interface RawSqlBuilder, required method returns<S extends string>(spec: S): Expression<{ codecId: S; nullable: false; }>
 ./relational-core: interface RawSqlStatementBuilder extends RawSqlBuilder
@@ -5475,7 +5486,6 @@
 ./runtime: type DelegatingRuntime = Pick<Runtime, 'connection' | 'execute' | 'prepare' | 'query'> & ActivitySourceTarget
 ./runtime: type HashablePlan = BoundPreparedStatement | SqlExecutionPlan | SqlQueryPlan
 ./runtime: type InteractiveTransactionsListed<TContract extends Contract<SqlStorage>> = NoneMissing<InteractiveTransactionsNotListed<TContract['requiredCapabilities']>, '`transaction()` is unavailable: your contract declares no dependency on `', '`'>
-./runtime: type ListParameterReturnType = ScopeField & { readonly many: true; readonly elementNullable: boolean; readonly codec: CodecRef; }
 ./runtime: type ParamSpec<CT extends CodecTypesBase = CodecTypesBase> = (keyof CT & string) | { readonly codecId: keyof CT & string; readonly typeParams?: JsonValue; readonly nullable?: boolean; readonly many?: { readonly elementNullable: boolean; }; }
 ./runtime: type ParamsFromDeclaration<D, CT extends CodecTypesBase> = { readonly [K in keyof D]: D[K] extends { readonly many: infer M; } ? (DeclaredNullable<D[K]> extends true ? null : never) | ReadonlyArray<CodecValue<DeclaredCodecId<D[K]>, DeclaredElementNullable<M>, CT>> : CodecValue<DeclaredCodecId<D[K]>, DeclaredNullable<D[K]>, CT>; }
 ./runtime: type PrepareCallback<D, Row> = (params: BindSiteParams<D>) => SqlQueryPlan<Row>

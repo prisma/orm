@@ -28,7 +28,7 @@ function normalizeSpec(spec: ParamSpec): NormalizedSpec {
 }
 
 /** The return type of a prepared list parameter's bind-site expression. */
-export type ListParameterReturnType = ScopeField & {
+type ListParameterReturnType = ScopeField & {
   readonly many: true;
   readonly elementNullable: boolean;
   readonly codec: CodecRef;
