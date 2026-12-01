@@ -93,6 +93,7 @@ export type {
   RelationsOf,
   RuntimeQueryable,
   ScalarUpdateInput,
+  ScalarUpdateValues,
   ShorthandWhereFilter,
   ToManyRelationAccessor,
   ToOneRelationAccessor,

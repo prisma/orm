@@ -612,10 +612,14 @@ type ScalarModelAccessor<
   ModelName extends string,
   NsId extends string = never,
 > = {
-  [K in keyof FieldsOf<TContract, ModelName, NsId> & string]: Expression<{
-    codecId: FieldCodecId<TContract, ModelName, K, NsId>;
-    nullable: FieldNullable<TContract, ModelName, K, NsId>;
-  }> &
+  [K in keyof FieldsOf<TContract, ModelName, NsId> & string]: Expression<
+    {
+      codecId: FieldCodecId<TContract, ModelName, K, NsId>;
+      nullable: FieldNullable<TContract, ModelName, K, NsId>;
+    } & ([NamespaceFieldInputType<TContract, ModelName, K, NsId>] extends [never]
+      ? unknown
+      : { input?: NamespaceFieldInputType<TContract, ModelName, K, NsId> })
+  > &
     ComparisonMethods<
       FieldInputJsType<TContract, ModelName, K, NsId>,
       FieldTraits<TContract, ModelName, K, NsId>,
@@ -1808,6 +1812,32 @@ export type ScalarUpdateInput<
   Partial<DefaultModelInputRow<TContract, ModelName, NsId>> &
     WithoutDiscriminator<TContract, ModelName, NsId>
 >;
+
+export type ScalarUpdateValues<
+  TContract extends Contract<SqlStorage>,
+  ModelName extends string,
+  NsId extends string = never,
+> = ClosedWhenEmpty<
+  {
+    [K in keyof FieldsOf<TContract, ModelName, NsId> & string]?:
+      | FieldInputJsType<TContract, ModelName, K, NsId>
+      | Expression<{
+          codecId: FieldCodecId<TContract, ModelName, K, NsId>;
+          nullable: FieldNullable<TContract, ModelName, K, NsId> extends true ? boolean : false;
+          input?: FieldInputJsType<TContract, ModelName, K, NsId>;
+        }>;
+  } & WithoutDiscriminator<TContract, ModelName, NsId>
+>;
+
+export type ExactUpdateValues<
+  Values,
+  TContract extends Contract<SqlStorage>,
+  ModelName extends string,
+  NsId extends string = never,
+> = Values &
+  ScalarUpdateValues<TContract, ModelName, NsId> & {
+    [K in Exclude<keyof Values, keyof ScalarUpdateValues<TContract, ModelName, NsId>>]: never;
+  };
 
 export type ResolvedCreateInput<
   TContract extends Contract<SqlStorage>,
