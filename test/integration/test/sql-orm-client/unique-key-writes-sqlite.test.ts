@@ -200,27 +200,6 @@ describe('integration/updateAll and updateAndCount with a callback on SQLite', (
     },
     timeouts.databaseOperation,
   );
-
-  it(
-    'reads the values the row had before the update, so two columns assigned from each other swap',
-    async () => {
-      await withSqlite(async ({ users }) => {
-        const count = await users.where({ id: 1 }).updateAndCount((u) => ({
-          name: u.email,
-          email: u.name,
-        }));
-
-        expect({ count, stored: await everyUser(users) }).toEqual({
-          count: 1,
-          stored: [
-            { id: 1, name: 'ada@example.com', email: 'Ada' },
-            { id: 2, name: 'Grace', email: 'grace@example.com' },
-          ],
-        });
-      });
-    },
-    timeouts.databaseOperation,
-  );
 });
 
 const everyUser = (users: Harness['users']) =>

@@ -138,11 +138,9 @@ await db.Post.where({ published: false }).updateAll((p, { fns }) => ({
 }));
 ```
 
-`slug` receives the title the row had before the update. The example is written for Postgres; on another database only the codec id passed to `.returns(...)` changes (codec ids are explained below). On MySQL and MariaDB the result depends on `slug` being assigned before `title`, as the next two paragraphs explain.
+The example is written for Postgres; on another database only the codec id passed to `.returns(...)` changes (codec ids are explained below).
 
-The assignments are sent in the order the callback returns them, followed by the model's update defaults. An update default is a value the contract generates for a field on update, such as a field declared with `@onUpdate(now())` in PSL, or `.onUpdate(gen.now())` in a TypeScript contract; it is generated only for the fields the update does not set.
-
-Each database evaluates the assignments by its own rules. `({ title: p.slug, slug: p.title })` swaps the two columns on Postgres and SQLite, which read the values the row had before the update. MySQL and MariaDB, with their default settings, evaluate `SET` from left to right, so `slug` receives the value just written to `title`, and both columns end with the old value of `slug`. On them, put an assignment that reads a column before the assignment that changes that column; two columns cannot be swapped there with two column copies.
+The assignments are sent in the order the callback returns them, followed by the model's update defaults. An update default is a value the contract generates for a field on update, such as a field declared with `@onUpdate(now())` in PSL, or `.onUpdate(gen.now())` in a TypeScript contract; it is generated only for the fields the update does not set. How the assignments are evaluated is up to the database.
 
 The model's fields and the results of `fns` are expressions. A returned expression becomes SQL; every other value is bound as a parameter. Pass an expression through the callback form: the object form's type refuses one. A value in the returned object can be:
 

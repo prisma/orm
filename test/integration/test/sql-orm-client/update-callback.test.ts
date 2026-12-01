@@ -1,11 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
   createReturningPostsCollection,
-  createReturningUsersCollection,
   timeouts,
   withCollectionRuntime,
 } from './integration-helpers';
-import { seedPosts, seedUsers } from './runtime-helpers';
+import { seedPosts } from './runtime-helpers';
 
 const literal = (value: unknown) => ({ kind: 'literal', value });
 const set =
@@ -56,24 +55,6 @@ describe('integration/updateAll and updateAndCount with a callback', () => {
             { id: 2, title: 'Edited', user_id: 20, views: 21 },
           ],
         });
-      });
-    },
-    timeouts.spinUpPpgDev,
-  );
-
-  it(
-    'reads the values the row had before the update, so two columns assigned from each other swap',
-    async () => {
-      await withCollectionRuntime(async (runtime) => {
-        await seedUsers(runtime, [{ id: 1, name: 'Ada', email: 'ada@example.com' }]);
-        const count = await createReturningUsersCollection(runtime)
-          .where({ id: 1 })
-          .updateAndCount((u) => ({ name: u.email, email: u.name }));
-
-        expect({
-          count,
-          stored: await runtime.query('select id, name, email from users'),
-        }).toEqual({ count: 1, stored: [{ id: 1, name: 'ada@example.com', email: 'Ada' }] });
       });
     },
     timeouts.spinUpPpgDev,

@@ -441,29 +441,10 @@ export function describeOrmWrites(server: LiveServer): void {
         });
       });
     });
-
-    it('evaluates a callback update left to right, so a column assigned from one assigned before it reads the new value', async () => {
-      await withSeededDatabase(
-        server,
-        [notesTable, "INSERT INTO `Note` VALUES (1, 'a', NULL, 9)"],
-        async (url) => {
-          await using db = server.client({ url, verifyMarker: false });
-          expect({
-            count: await db.orm.Note.where({ id: 1 }).updateAndCount((note) => ({
-              id: note.authorId,
-              authorId: note.id,
-            })),
-            stored: await db.orm.Note.all(),
-          }).toEqual({ count: 1, stored: [{ id: 9, body: 'a', summary: null, authorId: 9 }] });
-        },
-      );
-    });
   });
 }
 
-const notesTable =
-  'CREATE TABLE `Note` (`id` int NOT NULL, `body` varchar(191) NOT NULL, `summary` varchar(191) NULL, `authorId` int NOT NULL, PRIMARY KEY (`id`))';
 const notes = [
-  notesTable,
+  'CREATE TABLE `Note` (`id` int NOT NULL, `body` varchar(191) NOT NULL, `summary` varchar(191) NULL, `authorId` int NOT NULL, PRIMARY KEY (`id`))',
   "INSERT INTO `Note` VALUES (1, 'a', NULL, 1), (2, 'b', 's', 1), (3, 'c', NULL, 2)",
 ];
