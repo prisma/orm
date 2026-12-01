@@ -119,8 +119,8 @@ function rename(valueObject: string, from: string, to: string): ResolvedMigratio
 describe('SQLite planner, value object field keys', { timeout: timeouts.databaseOperation }, () => {
   let testDb: TestDatabase;
 
-  beforeEach(() => {
-    testDb = createTestDatabase();
+  beforeEach(async () => {
+    testDb = await createTestDatabase();
   });
 
   afterEach(() => {

@@ -82,7 +82,7 @@ describe('a SQLite rebuild after other changes to its table in the same migratio
     destination: Contract<SqlStorage>,
     statements: readonly ResolvedMigrationStatement[] = [],
   ) {
-    testDb = createTestDatabase();
+    testDb = await createTestDatabase();
     await execute(plan(null, before), before);
     await testDb.driver.query('INSERT INTO "User" (id) VALUES (1)');
     await testDb.driver.query(`INSERT INTO "Post" (id, "authorId", title) VALUES (1, 1, 'Hello')`);

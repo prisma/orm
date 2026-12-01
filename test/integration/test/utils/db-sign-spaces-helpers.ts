@@ -110,7 +110,11 @@ export async function postgresSignatures(connectionString: string): Promise<Sign
 }
 
 export function sqliteSignatures(db: DatabaseSync): Signatures {
-  const rows = db.prepare('SELECT space, core_hash FROM _prisma_marker ORDER BY space').all();
+  const rows = db
+    .prepare(
+      "SELECT space, core_hash FROM prisma_signatures WHERE space <> '_prisma' ORDER BY space",
+    )
+    .all();
   return Object.fromEntries(rows.map((row) => [row['space'], row['core_hash']]));
 }
 
@@ -186,11 +190,11 @@ export async function ageSignaturesOnPostgres(
 /** {@link ageSignaturesOnPostgres} on SQLite, after a sign that refused the test extension's space. */
 export function ageSignaturesOnSqlite(db: DatabaseSync): void {
   const app = db
-    .prepare(`UPDATE _prisma_marker SET core_hash = ? WHERE space = 'app'`)
+    .prepare(`UPDATE prisma_signatures SET core_hash = ? WHERE space = 'app'`)
     .run(OLD_APP_HASH);
   const extension = db
     .prepare(
-      `INSERT INTO _prisma_marker (space, core_hash, profile_hash, updated_at, invariants)
+      `INSERT INTO prisma_signatures (space, core_hash, profile_hash, signed_at, invariants)
        VALUES (?, ?, ?, ?, ?)`,
     )
     .run(

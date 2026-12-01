@@ -71,8 +71,8 @@ describe('SQLite runner, rows that hold a removed stored value', {
 }, () => {
   let testDb: TestDatabase;
 
-  beforeEach(() => {
-    testDb = createTestDatabase();
+  beforeEach(async () => {
+    testDb = await createTestDatabase();
   });
 
   afterEach(() => {

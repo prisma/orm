@@ -7,6 +7,7 @@
   "sideEffects": false,
   "scripts": {
     "build": "tsdown",
+    "emit:prisma-tables": "prisma contract emit --config prisma-tables.config.ts",
     "test": "vitest run",
     "typecheck": "tsc --project tsconfig.json --noEmit && tsc --project tsconfig.test.json --noEmit",
     "lint": "biome check . --error-on-warnings",
@@ -36,8 +37,9 @@
   },
   "devDependencies": {
     "@internal/driver-sqlite": "workspace:8.0.0-rc.25",
-    "@internal/sql-errors": "workspace:8.0.0-rc.25",
     "@internal/migration-tools": "workspace:8.0.0-rc.25",
+    "@internal/sql-errors": "workspace:8.0.0-rc.25",
+    "@prisma/cli-engine": "0.10.4",
     "@repo/test-utils": "workspace:8.0.0-rc.25",
     "@repo/tsconfig": "workspace:8.0.0-rc.25",
     "@repo/tsdown": "workspace:8.0.0-rc.25",
