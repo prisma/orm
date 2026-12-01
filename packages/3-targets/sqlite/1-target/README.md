@@ -62,5 +62,6 @@ This package provides runtime and control entry points for the SQLite target. Al
 
 - `./runtime`: Runtime entry point for `SqlRuntimeTargetDescriptor<'sqlite'>`
 - `./pack`: Pure pack ref for `defineContract().target(sqlitePack)`
+- `./operation-types`: The types of the `divide` and `integerDivide` query operations, which the runtime target contributes
 - `./types`: The storage namespace classes, `SqliteUnboundDatabase` and `sqliteCreateNamespace`, for contract authoring without the control plane
 - `./control`: The control-plane target descriptor, which sets the fallback `Temporal` when it is loaded

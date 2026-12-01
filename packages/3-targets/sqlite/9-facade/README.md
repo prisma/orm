@@ -103,7 +103,7 @@ Re-exports all migration operation helpers from `@internal/target-sqlite/migrati
 
 ### `@internal/sqlite/contract-types`
 
-Re-exports, as types only, the framework contract types, the SQL family contract types and the SQLite codec types: everything a generated `contract.d.ts` imports. `JsonValue` is the SQLite codec types one. `defineConfig` names this module in `contract.typesModule`. Published as `@prisma/orm-sqlite/contract-types`.
+Re-exports, as types only, the framework contract types, the SQL family contract and operation types, and the SQLite codec and operation types: everything a generated `contract.d.ts` imports. `JsonValue` is the SQLite codec types one. `defineConfig` names this module in `contract.typesModule`. Published as `@prisma/orm-sqlite/contract-types`.
 
 ### `@internal/sqlite/runtime`
 

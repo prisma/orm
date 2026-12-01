@@ -368,7 +368,7 @@ MigrationCLI.run(import.meta.url, M);
 
 ### `@internal/postgres/contract-types`
 
-Re-exports, as types only, the framework contract types, the SQL family contract types and the Postgres codec and operation types: everything a generated `contract.d.ts` imports. `defineConfig` names this module in `contract.typesModule`. Published as `@prisma/orm-postgres/contract-types`.
+Re-exports, as types only, the framework contract types, the SQL family contract and operation types, and the Postgres codec and operation types: everything a generated `contract.d.ts` imports. `defineConfig` names this module in `contract.typesModule`. Published as `@prisma/orm-postgres/contract-types`.
 
 ### `@internal/postgres/family`
 
