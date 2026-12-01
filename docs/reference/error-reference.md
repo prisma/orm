@@ -744,7 +744,7 @@ A CLI or control operation could not read the contract signature, because of con
 
 - On PostgreSQL it is also raised when a read of `prisma.ledger` fails, as in `migration status` and `migration log`. The summary still says "Could not read the contract signature".
 - On PostgreSQL, a refused read names the table and the grant the role needs: `USAGE` on the schema `prisma`, `SELECT` on the table, or both. A role with no privilege at all gets this error, never a report that the database is unsigned or has no migrations.
-- A failed read of the database's policies is `CONTRACT.DATABASE_POLICIES_READ_FAILED` on PostgreSQL, which keeps them in `prisma.config`. SQLite, MySQL, MariaDB and MongoDB keep them in the signature, so there it is this code.
+- A failed read of the database's policies is `CONTRACT.DATABASE_POLICIES_READ_FAILED` on PostgreSQL and SQLite, which keep them in `prisma.config` and `prisma_config`. MySQL, MariaDB and MongoDB keep them in the signature, so there it is this code.
 - An error in the `DRIVER` namespace, such as `DRIVER.NOT_CONNECTED`, is raised as itself.
 - The SQL runtime never raises it. If its signature check before its first query (the default `verifyContractSignature`) fails for a reason other than a corrupt row, which logs `CONTRACT.SIGNATURE_ROW_CORRUPT`, it logs this code as a warning with `expected`, `actual: null` and `error`, the call proceeds, and it does not check again. If the check cannot reach the database, it logs nothing: the call fails with the driver error and the next call checks again.
 
@@ -2095,8 +2095,8 @@ No command offers a default: one value in every row breaks a unique field, and a
 
 On SQLite these checks are:
 
-- A release candidate's `_prisma_marker` and `_prisma_ledger`, when they exist, have their columns and no other, generated columns included, since the command copies their rows and drops them. `_prisma_ledger.id` is its only primary key column, so the copy keeps each row's id. A column a project added is named, for example `Table "_prisma_ledger" has column note, which Prisma did not create and does not keep.`
-- No view or trigger uses `_prisma_marker` or `_prisma_ledger` while it exists. Each one is named, for example `Table "_prisma_marker" cannot be dropped while view marker_view depends on it.`
+- A release candidate's `_prisma_marker` and `_prisma_ledger`, when they exist, have their columns and no other, generated columns included, since the command copies their rows and drops them. `_prisma_ledger.id` is its only primary key column, in the `INTEGER PRIMARY KEY` form that makes it the rowid, so the copy keeps each row's id. A column a project added is named, for example `Table "_prisma_ledger" has column note, which Prisma did not create and does not keep.`
+- No view, trigger or other table's foreign key uses `_prisma_marker` or `_prisma_ledger` while it exists. Each one is named, for example `Table "_prisma_marker" cannot be dropped while view marker_view depends on it.`
 - A table `prisma_signatures`, `prisma_config` or `prisma_ledger`, in any letter case, has no columns but Prisma's, unless `prisma_signatures` already has the four columns every release reads. Another column makes it the project's table: it is named, and the description says to rename the table.
 - No index or view has one of those names, in any letter case; SQLite keeps trigger names apart. One that does is named, for example `Table "prisma_config" cannot be created while index prisma_config has its name.` SQLite cannot rename an index or a view: drop it and create it again under another name.
 - Each of those tables has the columns this release creates.

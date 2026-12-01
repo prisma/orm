@@ -879,7 +879,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "The facade no longer forwards this path; import `@prisma/orm-target-sqlite/target/contract-free`, which publishes the same module. Because the contract marker is now called the contract signature, after the command that writes it, `db sign`, that module also renames names: `buildSignMarkerBootstrapQueries` is `buildSignBootstrapQueries`. On SQLite the first migration of the target's `_prisma` contract space now creates Prisma's own tables, so that module no longer exports `buildControlTableBootstrapQueries` or `buildSignBootstrapQueries`: code that ran their statements applies the space instead."
+    "reason": "The facade no longer forwards this path; import `@prisma/orm-target-sqlite/target/contract-free`, which publishes the same module. That module no longer exports `buildControlTableBootstrapQueries` or `buildSignMarkerBootstrapQueries`: on SQLite the first migration of the target's `_prisma` contract space now creates Prisma's own tables, so code that ran their statements applies the space instead."
   },
   {
     "path": "./target/control",

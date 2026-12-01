@@ -41,12 +41,17 @@ export function tableHoldsOnlyColumnsOf(
 }
 
 /**
- * The views and triggers that name table `?1` where the name stands alone, or are triggers on it, as the first migration of the `_prisma` space finds them, with their kind and name.
+ * The views and triggers that name table `?1` where the name stands alone, or are triggers on it, and the other tables whose foreign keys reference it, as the first migration of the `_prisma` space finds them, with their kind and name.
  */
-export const TABLE_DEPENDENTS_SQL = `SELECT type AS "kind", name AS "name" FROM sqlite_master
-WHERE type IN ('view', 'trigger')
-  AND (tbl_name = ?1 COLLATE NOCASE OR ' ' || lower(sql) || ' ' GLOB '*[^a-z0-9_$]' || lower(?1) || '[^a-z0-9_$]*')
-ORDER BY type, name`;
+export const TABLE_DEPENDENTS_SQL = `SELECT "kind", "name" FROM (
+  SELECT type AS "kind", name AS "name" FROM sqlite_master
+  WHERE type IN ('view', 'trigger')
+    AND (tbl_name = ?1 COLLATE NOCASE OR ' ' || lower(sql) || ' ' GLOB '*[^a-z0-9_$]' || lower(?1) || '[^a-z0-9_$]*')
+  UNION
+  SELECT 'table', m.name FROM sqlite_master m, pragma_foreign_key_list(m.name) f
+  WHERE m.type = 'table' AND NOT (m.name = ?1 COLLATE NOCASE) AND f."table" = ?1 COLLATE NOCASE
+)
+ORDER BY "kind", "name"`;
 
 /** The indexes and views named `?1`, compared as SQLite compares names. A trigger has names of its own, so it does not count. */
 export const NAME_TAKEN_SQL = `SELECT type AS "kind", name AS "name" FROM sqlite_master

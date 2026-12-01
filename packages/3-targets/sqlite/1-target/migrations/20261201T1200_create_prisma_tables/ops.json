@@ -145,8 +145,8 @@
     },
     "precheck": [
       {
-        "description": "Table \"_prisma_ledger\", which the release candidates of Prisma 8 created, must have column \"id\" as its primary key, and no other key column, because Prisma copies its rows into \"prisma_ledger\" with their ids, and a row without an id would be given a new one. Prisma brings up to date only the tables the release candidates of Prisma 8 created, and leaves a table in another form as it is.",
-        "sql": "SELECT NOT EXISTS (SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?1 COLLATE NOCASE)\n  OR (\n    EXISTS (SELECT 1 FROM pragma_table_info(?1) WHERE name = 'id' COLLATE NOCASE AND pk = 1)\n    AND (SELECT count(*) FROM pragma_table_info(?1) WHERE pk > 0) = 1\n  ) AS \"result\"",
+        "description": "Table \"_prisma_ledger\", which the release candidates of Prisma 8 created, must have column \"id\" as its primary key, and no other key column, in the form that makes it the rowid of the table (INTEGER PRIMARY KEY, not DESC), which holds no NULL, because Prisma copies its rows into \"prisma_ledger\" with their ids, and a row without an id would be given a new one. Prisma brings up to date only the tables the release candidates of Prisma 8 created, and leaves a table in another form as it is.",
+        "sql": "SELECT NOT EXISTS (SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?1 COLLATE NOCASE)\n  OR (\n    EXISTS (SELECT 1 FROM pragma_table_info(?1) WHERE name = 'id' COLLATE NOCASE AND pk = 1 AND upper(type) = 'INTEGER')\n    AND (SELECT count(*) FROM pragma_table_info(?1) WHERE pk > 0) = 1\n    AND NOT EXISTS (SELECT 1 FROM pragma_index_list(?1) WHERE origin = 'pk')\n  ) AS \"result\"",
         "params": ["_prisma_ledger"]
       },
       {
@@ -174,8 +174,8 @@
         }
       },
       {
-        "description": "No view or trigger may name table \"_prisma_marker\", which the release candidates of Prisma 8 created, because Prisma drops it once its rows are moved into its own tables, and SQLite would drop a trigger on it with it and leave a view over it broken. Drop each such view or trigger, then create it again over Prisma's own tables once the command has run.",
-        "sql": "SELECT NOT EXISTS (SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?1 COLLATE NOCASE)\n  OR NOT EXISTS (\n    SELECT 1 FROM sqlite_master\n    WHERE type IN ('view', 'trigger')\n      AND (tbl_name = ?1 COLLATE NOCASE OR ' ' || lower(sql) || ' ' GLOB '*[^a-z0-9_$]' || lower(?1) || '[^a-z0-9_$]*')\n  ) AS \"result\"",
+        "description": "No view, trigger or foreign key of another table may name table \"_prisma_marker\", which the release candidates of Prisma 8 created, because Prisma drops it once its rows are moved into its own tables, and SQLite would drop a trigger on it with it and leave a view over it, or a foreign key to it, pointing at nothing. Drop each such view or trigger, then create it again over Prisma's own tables once the command has run; remove each such foreign key, which SQLite does by rebuilding the table without it.",
+        "sql": "SELECT NOT EXISTS (SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?1 COLLATE NOCASE)\n  OR NOT EXISTS (\n    SELECT 1 FROM sqlite_master\n    WHERE type IN ('view', 'trigger')\n      AND (tbl_name = ?1 COLLATE NOCASE OR ' ' || lower(sql) || ' ' GLOB '*[^a-z0-9_$]' || lower(?1) || '[^a-z0-9_$]*')\n  )\n  AND NOT EXISTS (\n    SELECT 1 FROM sqlite_master m, pragma_foreign_key_list(m.name) f\n    WHERE m.type = 'table' AND NOT (m.name = ?1 COLLATE NOCASE) AND f.\"table\" = ?1 COLLATE NOCASE\n  ) AS \"result\"",
         "params": ["_prisma_marker"],
         "meta": {
           "tableDependents": {
@@ -211,8 +211,8 @@
         }
       },
       {
-        "description": "No view or trigger may name table \"_prisma_ledger\", which the release candidates of Prisma 8 created, because Prisma drops it once its rows are moved into its own tables, and SQLite would drop a trigger on it with it and leave a view over it broken. Drop each such view or trigger, then create it again over Prisma's own tables once the command has run.",
-        "sql": "SELECT NOT EXISTS (SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?1 COLLATE NOCASE)\n  OR NOT EXISTS (\n    SELECT 1 FROM sqlite_master\n    WHERE type IN ('view', 'trigger')\n      AND (tbl_name = ?1 COLLATE NOCASE OR ' ' || lower(sql) || ' ' GLOB '*[^a-z0-9_$]' || lower(?1) || '[^a-z0-9_$]*')\n  ) AS \"result\"",
+        "description": "No view, trigger or foreign key of another table may name table \"_prisma_ledger\", which the release candidates of Prisma 8 created, because Prisma drops it once its rows are moved into its own tables, and SQLite would drop a trigger on it with it and leave a view over it, or a foreign key to it, pointing at nothing. Drop each such view or trigger, then create it again over Prisma's own tables once the command has run; remove each such foreign key, which SQLite does by rebuilding the table without it.",
+        "sql": "SELECT NOT EXISTS (SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?1 COLLATE NOCASE)\n  OR NOT EXISTS (\n    SELECT 1 FROM sqlite_master\n    WHERE type IN ('view', 'trigger')\n      AND (tbl_name = ?1 COLLATE NOCASE OR ' ' || lower(sql) || ' ' GLOB '*[^a-z0-9_$]' || lower(?1) || '[^a-z0-9_$]*')\n  )\n  AND NOT EXISTS (\n    SELECT 1 FROM sqlite_master m, pragma_foreign_key_list(m.name) f\n    WHERE m.type = 'table' AND NOT (m.name = ?1 COLLATE NOCASE) AND f.\"table\" = ?1 COLLATE NOCASE\n  ) AS \"result\"",
         "params": ["_prisma_ledger"],
         "meta": {
           "tableDependents": {

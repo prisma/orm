@@ -142,6 +142,10 @@ const absentOrNothingNamesTable = `SELECT NOT EXISTS (SELECT 1 FROM sqlite_maste
     SELECT 1 FROM sqlite_master
     WHERE type IN ('view', 'trigger')
       AND (tbl_name = ?1 COLLATE NOCASE OR ' ' || lower(sql) || ' ' GLOB '*[^a-z0-9_$]' || lower(?1) || '[^a-z0-9_$]*')
+  )
+  AND NOT EXISTS (
+    SELECT 1 FROM sqlite_master m, pragma_foreign_key_list(m.name) f
+    WHERE m.type = 'table' AND NOT (m.name = ?1 COLLATE NOCASE) AND f."table" = ?1 COLLATE NOCASE
   ) AS "result"`;
 /**
  * Whether `prisma_signatures` has the columns every release of this major reads the `_prisma` space's row through. A later release of this major may add columns and tables, and this migration runs again when a command cannot see the space's row, so it takes such tables as Prisma's in any later form and leaves each table's form to the checks of its columns.
@@ -210,11 +214,12 @@ export default class M extends Migration {
         precheck: [
           {
             description:
-              'Table "_prisma_ledger", which the release candidates of Prisma 8 created, must have column "id" as its primary key, and no other key column, because Prisma copies its rows into "prisma_ledger" with their ids, and a row without an id would be given a new one. Prisma brings up to date only the tables the release candidates of Prisma 8 created, and leaves a table in another form as it is.',
+              'Table "_prisma_ledger", which the release candidates of Prisma 8 created, must have column "id" as its primary key, and no other key column, in the form that makes it the rowid of the table (INTEGER PRIMARY KEY, not DESC), which holds no NULL, because Prisma copies its rows into "prisma_ledger" with their ids, and a row without an id would be given a new one. Prisma brings up to date only the tables the release candidates of Prisma 8 created, and leaves a table in another form as it is.',
             sql: `SELECT NOT EXISTS (SELECT 1 FROM sqlite_master WHERE ${isTable})
   OR (
-    EXISTS (SELECT 1 FROM pragma_table_info(?1) WHERE name = 'id' COLLATE NOCASE AND pk = 1)
+    EXISTS (SELECT 1 FROM pragma_table_info(?1) WHERE name = 'id' COLLATE NOCASE AND pk = 1 AND upper(type) = 'INTEGER')
     AND (SELECT count(*) FROM pragma_table_info(?1) WHERE pk > 0) = 1
+    AND NOT EXISTS (SELECT 1 FROM pragma_index_list(?1) WHERE origin = 'pk')
   ) AS "result"`,
             params: ['_prisma_ledger'],
           },
@@ -226,7 +231,7 @@ export default class M extends Migration {
               meta: { tableHoldsOnlyColumns: { table: table.name, columns: columnNames(table) } },
             },
             {
-              description: `No view or trigger may name table "${table.name}", which the release candidates of Prisma 8 created, because Prisma drops it once its rows are moved into its own tables, and SQLite would drop a trigger on it with it and leave a view over it broken. Drop each such view or trigger, then create it again over Prisma's own tables once the command has run.`,
+              description: `No view, trigger or foreign key of another table may name table "${table.name}", which the release candidates of Prisma 8 created, because Prisma drops it once its rows are moved into its own tables, and SQLite would drop a trigger on it with it and leave a view over it, or a foreign key to it, pointing at nothing. Drop each such view or trigger, then create it again over Prisma's own tables once the command has run; remove each such foreign key, which SQLite does by rebuilding the table without it.`,
               sql: absentOrNothingNamesTable,
               params: [table.name],
               meta: { tableDependents: { table: table.name } },

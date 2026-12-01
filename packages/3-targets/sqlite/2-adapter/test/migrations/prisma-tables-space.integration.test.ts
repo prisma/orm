@@ -463,7 +463,7 @@ describe("applying the SQLite target's _prisma contract space", {
       await expectStoppedNaming(driver, {
         message:
           'Table "_prisma_marker" cannot be dropped while trigger audit and view signed depend on it.',
-        why: 'No view or trigger may name table "_prisma_marker"',
+        why: 'No view, trigger or foreign key of another table may name table "_prisma_marker"',
         blockingObjects: [
           { kind: 'trigger', name: 'audit' },
           { kind: 'view', name: 'signed' },
@@ -547,6 +547,32 @@ describe("applying the SQLite target's _prisma contract space", {
           'Table "_prisma_marker" has column label, which Prisma did not create and does not keep.',
         why: 'Table "_prisma_marker", which the release candidates of Prisma 8 created, must have no columns but theirs',
         blockingObjects: [{ kind: 'table column', name: '_prisma_marker.label' }],
+      });
+    });
+
+    it('on a _prisma_ledger whose id is INTEGER PRIMARY KEY DESC, which is not the rowid and may hold NULL', async () => {
+      const driver = await emptyDatabase();
+      driver.db.exec(
+        `CREATE TABLE "_prisma_ledger" ("id" INTEGER PRIMARY KEY DESC, "created_at" TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')), "space" TEXT NOT NULL, "migration_name" TEXT NOT NULL, "migration_hash" TEXT NOT NULL, "origin_core_hash" TEXT, "origin_profile_hash" TEXT, "destination_core_hash" TEXT NOT NULL, "destination_profile_hash" TEXT, "contract_json_before" TEXT, "contract_json_after" TEXT, "operations" TEXT NOT NULL)`,
+      );
+
+      await expectStopped(
+        driver,
+        'Table "_prisma_ledger", which the release candidates of Prisma 8 created, must have column "id" as its primary key',
+      );
+    });
+
+    it('on a project table whose foreign key references _prisma_ledger', async () => {
+      const driver = await emptyDatabase();
+      createReleaseCandidateTables(driver, RC_15_DEFAULT);
+      driver.db.exec(
+        'CREATE TABLE "deploys" ("id" INTEGER PRIMARY KEY, "ledger_id" INTEGER REFERENCES "_prisma_ledger" ("id"))',
+      );
+
+      await expectStoppedNaming(driver, {
+        message: 'Table "_prisma_ledger" cannot be dropped while table deploys depends on it.',
+        why: 'No view, trigger or foreign key of another table may name table "_prisma_ledger"',
+        blockingObjects: [{ kind: 'table', name: 'deploys' }],
       });
     });
 
