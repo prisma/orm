@@ -32,7 +32,7 @@ import { notOk, ok, type Result } from '@internal/utils/result';
 import { unrewritableKeyReason } from './migration-factories';
 import { collectionControlOf, collectionControlPolicy } from './mongo-control-policy';
 import { modelCoordinates, sameModel } from './mongo-model-coordinates';
-import { capitalized, changeInContractSource } from './mongo-plan-text';
+import { capitalized, changeInContractSource, thenEmit } from './mongo-plan-text';
 import { fieldRenamesConflict } from './mongo-rename-conflicts';
 import {
   type ArrivalOf,
@@ -251,7 +251,9 @@ function refused(
   return {
     kind: 'statementRefused',
     summary: `Cannot ${describeMigrationStatement(change.statement, contracts.fromContract, contracts.contract)}: ${reason}`,
-    why: why('leave out this statement'),
+    why: why(
+      `${thenEmit(`in the contract source, give ${fieldText(change, contracts)} its stored name "${change.from}" again, or put the field back and leave out this statement`)}; then run the command again`,
+    ),
     refusedStatement: change.statement,
   };
 }
@@ -268,7 +270,7 @@ function unlistedRefusal(
   const byHand = (advice: string) =>
     change.statement === undefined
       ? `So ${advice}.`
-      : `Rewrite ${placeText(place)} yourself, in a dataTransform operation of the migration.ts that migration plan writes or in mongosh, or ${advice}.`;
+      : `Rewrite ${placeText(place)} yourself, in a dataTransform operation of the migration.ts that migration plan writes or in mongosh. Or ${advice}.`;
   if (place.reach.kind === 'containsItself') {
     return refused(
       change,
@@ -299,8 +301,7 @@ function unrewritableKeyRefusal(
       change,
       contracts,
       `the stored name "${key}" cannot be rewritten`,
-      (advice) =>
-        `${reason}, so the plan cannot rewrite the key. ${capitalized(advice)}${change.statement === undefined ? '' : ' and run the command again'}.`,
+      (advice) => `${reason}, so the plan cannot rewrite the key. ${capitalized(advice)}.`,
     );
   }
   if (change.to === undefined) return undefined;
@@ -312,7 +313,7 @@ function unrewritableKeyRefusal(
         contracts,
         `the stored name "${change.to}" cannot be written`,
         (advice) =>
-          `${reason}. Give the field a stored name without "." that does not start with "$", or ${advice}.`,
+          `${reason}. ${thenEmit('In the contract source, give the field, with @map, a stored name without "." that does not start with "$"')}; then run the command again. Or ${advice}.`,
       );
 }
 

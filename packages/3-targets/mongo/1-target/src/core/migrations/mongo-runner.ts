@@ -622,14 +622,21 @@ function sourceOf(migration: MigrationOfOperation): OperationSource {
 const EXTENSION_MIGRATION_TEXT =
   'This migration belongs to an extension, so only a new version of the extension can change its operations';
 
-/** The contract change that frees a temporary collection name a refused rename suggested and the database already has. */
-/** For an operation with no migration.ts in the project, why the advice names none, as a sentence lead. */
+/**
+ * For a data operation of an extension's migration, which has no migration.ts in the project, why
+ * the advice names none, as a sentence lead. Only a dataTransform in a migration.ts makes an
+ * operation of class `data`, so no command plans one from the contract.
+ */
 function noMigrationTs(source: OperationSource): string {
-  return source === 'extensionMigration'
-    ? `${EXTENSION_MIGRATION_TEXT}. `
-    : 'The command planned this operation from the contract, so no migration.ts holds it. ';
+  if (source === 'contract') {
+    throw new InvariantError(
+      'A data operation comes from a dataTransform in a migration.ts, so it belongs to a migration directory; this one has none.',
+    );
+  }
+  return `${EXTENSION_MIGRATION_TEXT}. `;
 }
 
+/** The contract change that frees a temporary collection name a refused rename suggested and the database already has. */
 function newTemporaryName(collection: string): string {
   return `give the model that uses collection ${collection} another temporary name in the contract source, one the database does not have`;
 }

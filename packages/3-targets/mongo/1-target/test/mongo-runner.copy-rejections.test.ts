@@ -10,12 +10,7 @@ import {
   renameCollection,
   setValidation,
 } from '../src/core/migrations/migration-factories';
-import {
-  execute as executeFromContract,
-  executeFromMigrationDirectory,
-  failureFields,
-  makeHarness,
-} from './mongo-runner-harness';
+import { executeFromMigrationDirectory, failureFields, makeHarness } from './mongo-runner-harness';
 
 /** Runs `ops` as an application migration on disk, whose migration.ts the advice can name. */
 const execute = (
@@ -389,38 +384,49 @@ describe('MongoMigrationRunner, a copy in a data transform that the target colle
   });
 });
 
-describe('MongoMigrationRunner, a copy the target rejects where no project migration.ts holds it', () => {
-  const rejected = () =>
+describe("MongoMigrationRunner, a copy that fails in an extension's migration", () => {
+  const fail = (extra: Record<string, unknown>) =>
     new MongoServerError({
       ok: 0,
       code: 121,
       codeName: 'DocumentValidationFailure',
       errmsg: 'PlanExecutor error during aggregation :: caused by :: Document failed validation',
+      ...extra,
     });
   const copy = dataTransform('move User to members', {
     run: () =>
       rawAggregate('users', [{ $match: { kind: 'user' } }, { $merge: { into: 'members' } }]),
   });
+  const whyOf = async (error: MongoServerError) => {
+    const harness = makeHarness();
+    harness.driver.failAggregateWith(error);
+    const result = await executeFromMigrationDirectory(harness, [copy], {
+      dirName: '20261201T0000_audit',
+      spaceId: 'audit',
+    });
+    return failureFields(result.assertNotOk()).why;
+  };
 
-  it('names no migration.ts for an operation planned from the contract, or one an extension ships', async () => {
-    const fromContract = makeHarness();
-    fromContract.driver.failAggregateWith(rejected());
-    const fromExtension = makeHarness();
-    fromExtension.driver.failAggregateWith(rejected());
-
+  it('names no migration.ts, and says to fix the documents in the database', async () => {
     expect([
-      failureFields((await executeFromContract(fromContract, [copy])).assertNotOk()).why,
-      failureFields(
-        (
-          await executeFromMigrationDirectory(fromExtension, [copy], {
-            dirName: '20261201T0000_audit',
-            spaceId: 'audit',
-          })
-        ).assertNotOk(),
-      ).why,
+      await whyOf(fail({})),
+      await whyOf(
+        fail({
+          errInfo: { failingDocumentId: new ObjectId('6650a1b2c3d4e5f6a7b8c9d0'), details: {} },
+        }),
+      ),
+      await whyOf(
+        new MongoServerError({
+          ok: 0,
+          code: 11000,
+          codeName: 'DuplicateKey',
+          errmsg: 'E11000 duplicate key error',
+        }),
+      ),
     ]).toEqual([
-      'MongoDB error 121 (DocumentValidationFailure): Document failed validation. Documents the copy wrote before the error stay in collection members, and the copy runs again on a re-run. The command planned this operation from the contract, so no migration.ts holds it. Fix the documents the copy reads so they fit the validator; then run the command again. The operations that ran before the failure stay applied.',
       'MongoDB error 121 (DocumentValidationFailure): Document failed validation. Documents the copy wrote before the error stay in collection members, and the copy runs again on a re-run. This migration belongs to an extension, so only a new version of the extension can change its operations. Fix the documents the copy reads so they fit the validator; then run the command again. The operations that ran before the failure stay applied.',
+      'MongoDB error 121 (DocumentValidationFailure): Document failed validation. The rejected document has _id ObjectId("6650a1b2c3d4e5f6a7b8c9d0"): find it with db.getCollection("users").find({ _id: ObjectId("6650a1b2c3d4e5f6a7b8c9d0") }) in mongosh. Documents the copy wrote before the error stay in collection members, and the copy runs again on a re-run. This migration belongs to an extension, so only a new version of the extension can change its operations. Fix that document in its source so it fits the validator; then run the command again. The operations that ran before the failure stay applied.',
+      'Documents the copy wrote before the error stay in collection members. This migration belongs to an extension, so only a new version of the extension can change its operations. Fix what MongoDB names in the database. Then run the command again. An operation whose check shows it already ran is skipped; an operation with no check, such as a copy in a dataTransform, runs again. The operations that ran before the failure stay applied.',
     ]);
   });
 });

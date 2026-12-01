@@ -10,8 +10,8 @@ import {
   rawAggregate,
 } from '../src/core/migrations/migration-factories';
 import {
-  execute,
   executeFromMigrationDirectory,
+  execute as executeInSpace,
   failureFields,
   type Harness,
   makeHarness,
@@ -19,6 +19,14 @@ import {
   NOOP_SIGNATURE_OPS,
   type Row,
 } from './mongo-runner-harness';
+
+/** Runs `ops` as an application migration on disk, as every dataTransform comes from a migration.ts. */
+const execute = (
+  harness: Parameters<typeof executeInSpace>[0],
+  ops: Parameters<typeof executeInSpace>[1],
+  executionChecks?: Parameters<typeof executeInSpace>[2],
+  callbacks?: Parameters<typeof executeInSpace>[3],
+) => executeInSpace(harness, ops, executionChecks, callbacks, { dirName: '20261201T0000_change' });
 
 const FILTER = { at: { $exists: true } };
 const unionCopy = dataTransform('move Measurement to measurements', {

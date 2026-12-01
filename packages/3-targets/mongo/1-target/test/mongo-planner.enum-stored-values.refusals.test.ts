@@ -3,6 +3,7 @@ import { flags, live, refused, STATUS, users } from './mongo-enum-fixtures';
 import {
   contract,
   type FieldTypeSpec,
+  NS,
   plan,
   planned,
   schemaCollection,
@@ -318,6 +319,39 @@ describe('MongoMigrationPlanner, a boolean enum swap the plan cannot give a hand
           'Cannot change the stored value of enum value "Status.ARCHIVED" from "archived" to "old": the stored name "st.atus" cannot be rewritten',
         why: 'MongoDB reads a name containing "." as a path into embedded documents, so the plan cannot rewrite the value there. Give the enum value its stored value "archived" again in the contract source; then run `prisma contract emit`; then run the command again.',
       },
+    ]);
+  });
+
+  it('refuses a rename statement under a stored name MongoDB cannot rewrite, and gives the ways that work', () => {
+    const dotted = (seed: string, members: Readonly<Record<string, unknown>>) =>
+      users(seed, members, {
+        models: {
+          User: {
+            collection: 'users',
+            fields: ['_id', 'status'],
+            types: { status: { ...STATUS, nullable: true } },
+            storedAs: { status: 'st.atus' },
+          },
+        },
+      });
+    expect(
+      refused(
+        plan({
+          from: dotted('from', { ACTIVE: 'active', ARCHIVED: 'archived' }),
+          to: dotted('to', { ACTIVE: 'active', RETIRED: 'retired' }),
+          schema: live,
+          statements: [
+            {
+              kind: 'rename',
+              entity: 'enumValue',
+              from: { namespaceId: NS, enum: 'Status', member: 'ARCHIVED' },
+              to: { namespaceId: NS, enum: 'Status', member: 'RETIRED' },
+            },
+          ],
+        }),
+      ).map(({ why }) => why),
+    ).toEqual([
+      'MongoDB reads a name containing "." as a path into embedded documents, so the plan cannot rewrite the value there. In the contract source, give "Status.RETIRED" the stored value "archived", or put the enum value back and leave out this statement; then run `prisma contract emit`; then run the command again.',
     ]);
   });
 });

@@ -20,7 +20,6 @@ import {
   unsetField,
 } from '../src/core/migrations/migration-factories';
 import {
-  execute as executeFromContract,
   executeFromMigrationDirectory,
   failureFields,
   type Harness,
@@ -234,11 +233,16 @@ describe('MongoMigrationRunner, a stop after a copy, which has no check', () => 
   );
 });
 
-describe("MongoMigrationRunner, a data transform's failure where no project migration.ts holds it", () => {
+describe("MongoMigrationRunner, a data transform's failure in an extension's migration", () => {
   const mongoError = (code: number, codeName: string) =>
     new MongoServerError({ ok: 0, code, codeName, errmsg: `${codeName} error` });
+  const fromExtension = (harness: Harness, ops: Parameters<typeof execute>[1]) =>
+    executeFromMigrationDirectory(harness, ops, {
+      dirName: '20261201T0000_audit',
+      spaceId: 'audit',
+    });
 
-  it('names the database, not a migration.ts, for an update planned from the contract', async () => {
+  it('names no migration.ts, and says to fix the documents in the database', async () => {
     const converting = makeHarness();
     converting.driver.failUpdateManyWith(mongoError(241, 'ConversionFailure'));
     const failing = makeHarness();
@@ -263,28 +267,14 @@ describe("MongoMigrationRunner, a data transform's failure where no project migr
       run: () => makeRunPlan(),
     });
 
-    const whys = [
-      failureFields((await executeFromContract(converting, [update])).assertNotOk()).why,
-      failureFields((await executeFromContract(failing, [update])).assertNotOk()).why,
-      failureFields((await executeFromContract(stillMatching, [copy, checked])).assertNotOk()).why,
-    ];
-
-    expect(whys.map((why) => why?.includes('migration.ts holds it'))).toEqual([true, true, true]);
-    expect(whys.map((why) => why?.includes("the migration's migration.ts"))).toEqual([
-      false,
-      false,
-      false,
-    ]);
-    expect(whys).toEqual([
-      expect.stringContaining(
-        'The command planned this operation from the contract, so no migration.ts holds it. Fix the value MongoDB names in the database; then run the command again.',
-      ),
-      expect.stringContaining(
-        'The command planned this operation from the contract, so no migration.ts holds it. Fix what MongoDB names in the database.',
-      ),
-      expect.stringContaining(
-        'The command planned this operation from the contract, so no migration.ts holds it. Change them in mongosh so the check no longer finds them; then run the command again.',
-      ),
+    expect([
+      failureFields((await fromExtension(converting, [update])).assertNotOk()).why,
+      failureFields((await fromExtension(failing, [update])).assertNotOk()).why,
+      failureFields((await fromExtension(stillMatching, [copy, checked])).assertNotOk()).why,
+    ]).toEqual([
+      "MongoDB stopped the data transform's update: ConversionFailure error. Documents it updated before that value stay updated. Until a re-run finishes, a document the update already changed may no longer fit the collection's current validator, so updates to it fail. When the command runs again, this update runs again over every document its filter selects then. If that filter still selects documents it already changed, make the update give the same result when it runs twice, or restore those documents before you run the command again. This migration belongs to an extension, so only a new version of the extension can change its operations. Fix the value MongoDB names in the database; then run the command again. An operation whose check shows it already ran is skipped; an operation with no check, such as a copy in a dataTransform, runs again. The operations that ran before the failure stay applied.",
+      "Documents the update changed before the error stay changed. Until a re-run finishes, a document the update already changed may no longer fit the collection's current validator, so updates to it fail. When the command runs again, this update runs again over every document its filter selects then. If that filter still selects documents it already changed, make the update give the same result when it runs twice, or restore those documents before you run the command again. This migration belongs to an extension, so only a new version of the extension can change its operations. Fix what MongoDB names in the database. Then run the command again. An operation whose check shows it already ran is skipped; an operation with no check, such as a copy in a dataTransform, runs again. The operations that ran before the failure stay applied.",
+      'It has _id 3. Find them all with db.getCollection("users").find({"status":"old"}) in mongosh. This migration belongs to an extension, so only a new version of the extension can change its operations. Change them in mongosh so the check no longer finds them; then run the command again. An operation whose check shows it already ran is skipped; an operation with no check, such as a copy in a dataTransform, runs again. The operations that ran before the failure stay applied.',
     ]);
   });
 });

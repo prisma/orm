@@ -390,7 +390,7 @@ describe('MongoMigrationPlanner, a field of a value object', () => {
         kind: 'statementRefused',
         summary:
           'Cannot rename value object field "Address.street" to "Address.line1": field "tree" of collection "users" holds it inside "Tree", which contains itself, so the documents can hold it at any depth',
-        why: 'The plan rewrites a key at every path from a field to its objects, and a type that contains itself has no last path. Rewrite field "tree" of collection "users" yourself, in a dataTransform operation of the migration.ts that migration plan writes or in mongosh, or leave out this statement.',
+        why: 'The plan rewrites a key at every path from a field to its objects, and a type that contains itself has no last path. Rewrite field "tree" of collection "users" yourself, in a dataTransform operation of the migration.ts that migration plan writes or in mongosh. Or in the contract source, give value object field "Address.street" its stored name "street" again, or put the field back and leave out this statement; then run `prisma contract emit`; then run the command again.',
       },
     ]);
   });
@@ -430,7 +430,7 @@ describe('MongoMigrationPlanner, a field of a value object', () => {
         kind: 'statementRefused',
         summary:
           'Cannot rename value object field "Address.street" to "Address.$line": the stored name "$line" cannot be written',
-        why: 'MongoDB reads a name starting with "$" as an operator. Give the field a stored name without "." that does not start with "$", or leave out this statement.',
+        why: 'MongoDB reads a name starting with "$" as an operator. In the contract source, give the field, with @map, a stored name without "." that does not start with "$"; then run `prisma contract emit`; then run the command again. Or in the contract source, give value object field "Address.street" its stored name "street" again, or put the field back and leave out this statement; then run `prisma contract emit`; then run the command again.',
       },
     ]);
   });
@@ -609,7 +609,7 @@ describe('MongoMigrationPlanner, keys inside fields: order, policies, names and 
         kind: 'statementRefused',
         summary:
           'Cannot rename value object field "Address.street" to "Address.line1": the stored name "home.address" cannot be rewritten',
-        why: 'MongoDB reads a name containing "." as a path into embedded documents, so the plan cannot rewrite the key. Leave out this statement and run the command again.',
+        why: 'MongoDB reads a name containing "." as a path into embedded documents, so the plan cannot rewrite the key. In the contract source, give value object field "Address.street" its stored name "street" again, or put the field back and leave out this statement; then run `prisma contract emit`; then run the command again.',
       },
     ]);
   });
