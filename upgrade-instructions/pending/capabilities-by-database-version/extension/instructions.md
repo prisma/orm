@@ -11,7 +11,7 @@ changes:
         - '\bprisma(?:7)?Contract\s*\('
   - id: extension-descriptor-declares-no-capabilities
     summary: |
-      An extension's descriptors no longer declare capability flags. Remove the `capabilities` field from the extension's pack metadata and descriptors: an extension descriptor or pack ref that declares one no longer type-checks, and `prisma contract emit` no longer adds an extension's flags to the application's contract.
+      An extension's descriptors no longer declare capabilities. Remove the `capabilities` field from the extension's pack metadata and descriptors: an extension descriptor or pack ref that declares one no longer type-checks, and `prisma contract emit` no longer adds an extension's flags to the application's contract.
     detection:
       glob: "**/*.{ts,mts,cts}"
       matches:

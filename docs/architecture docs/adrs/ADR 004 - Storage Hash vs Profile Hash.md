@@ -26,7 +26,7 @@
 
 - Emitter produces `contract.json` and computes both hashes via canonicalization:
   - `storageHash = sha256(canonicalize({ storage: normalizeStorage(storage) }))`
-  - `profileHash = sha256(canonicalize({ requiredCapabilities: flagsThatAreOn(requiredCapabilities) }))`
+  - `profileHash = sha256(canonicalize({ requiredCapabilities: sortedCapabilityKeys(requiredCapabilities) }))`, the sorted list of keys without duplicates
 - Contract signature stores both hashes (plus optional diagnostic JSON and metadata)
   - Note: the Postgres signature table column is still named `core_hash`, but it stores the **contract `storageHash`**
 - Migration edges store complete fromContract and toContract JSON alongside hashes

@@ -12,6 +12,7 @@ changes:
         - '\b(DatabaseCapabilities|ConnectionCapabilities|InteractiveTransactionsCapability)\b'
         - '\bGatedMethod\s*<[^>]*\{\s*[''"]?(db|conn|sql|postgres)\b'
         - '\bcapabilities[''"]?\s*:\s*\{\s*[''"]?(db|conn|sql|postgres)\b'
+        - '[cC]apabilities\s*(?::[^=;]*)?=\s*(?:Object\.freeze\(\s*)?\{\s*[''"]?(?:db|conn|sql|postgres)[''"]?\s*:'
         - 'Object\.(?:entries|keys|values)\(\s*[\w.?]*\.(?:required)?[cC]apabilities\b'
 ---
 
@@ -25,7 +26,7 @@ Capabilities are lists of keys everywhere: what a contract requires and what a t
 | --- | --- |
 | `contract.requiredCapabilities.db.returning === true` (a development build) | `contract.requiredCapabilities.includes('db.returning')` |
 | `Object.entries(contract.requiredCapabilities)` over groups and their flags | iterate `contract.requiredCapabilities` directly: each entry is a key such as `db.returning` |
-| `capabilities: { sql: { returning: true }, postgres: { distinctOn: true } }` (`8.0.0-rc.25`) or `capabilities: { db: { returning: true } }` (a development build) on a target, adapter or driver descriptor | `capabilities: ['db.distinctOn', 'db.returning']` |
+| `capabilities: { sql: { returning: true }, postgres: { distinctOn: true } }` (`8.0.0-rc.25`) or `capabilities: { db: { returning: true } }` (a development build) on a target, adapter or driver descriptor, or in a constant the descriptor names, such as `export const myAdapterCapabilities = Object.freeze({ sql: { returning: true } })` | `capabilities: ['db.distinctOn', 'db.returning']` |
 | `mergeCapabilityMatrices(base, components)` | `unionCapabilityKeys(...lists)` from `@prisma/orm-framework/components` |
 | `missingCapability(capabilities, { sql: { forUpdate: true } })` (`8.0.0-rc.25`) or `missingCapability(capabilities, { db: { forUpdate: true } })` | `!capabilities.includes('db.forUpdate')` |
 | `capabilitiesFromKeys(keys)`, `capabilityKeysOf(matrix)` | the list of keys itself |

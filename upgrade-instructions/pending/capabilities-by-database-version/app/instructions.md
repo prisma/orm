@@ -197,7 +197,7 @@ The `contract-hash-inputs` instructions of this release have you run their scrip
 prisma contract emit
 ```
 
-`contract.json` and `contract.d.ts` change. They store the list as `requiredCapabilities`, with exactly the keys the list names, plus any flags an extension in the config still declares, so they lose the flags in `postgres-capability-flags-removed` and gain `conn.interactiveTransactions` when the list spreads `postgresDriver`. Commit them.
+`contract.json` and `contract.d.ts` change. They store the list as `requiredCapabilities`, with exactly the keys the list names, so they lose the keys in `postgres-capability-flags-removed` and gain `conn.interactiveTransactions` when the list spreads `postgresDriver`. Commit them.
 
 ### 4. Sign each database with the `contract-hash-inputs` steps
 
