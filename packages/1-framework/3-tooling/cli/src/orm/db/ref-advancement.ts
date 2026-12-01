@@ -290,7 +290,8 @@ export async function planOrApplyRefFields(
  * The command that writes the ref later: `migration ref set` when the snapshot is stored and that
  * command accepts the hash, which needs no database; otherwise the run's command with
  * `--advance-ref` and without its statements, which applies nothing if the contract has not changed
- * since, and writes the snapshot and the ref.
+ * since, and writes the snapshot and the ref; or with them when the snapshot could not record their
+ * answer, so the rerun records it.
  */
 function refNotWrittenDiagnostic(inputs: {
   readonly ref: { readonly name: string; readonly hash: string };
