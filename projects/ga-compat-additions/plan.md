@@ -77,7 +77,7 @@ Agreed on 2026-11-29. Recorded in ADR 342.
 - **Types.** The emitter and TypeScript-authored contracts join each package's `QueryOperationTypes` with `|`. `QueryOperationNames` and `QueryOperationsNamed` in the SQL contract types read every package's record; the SQL builder's `fns`, the ORM's `fns` and its field methods use them. An old `contract.d.ts` with `&` reads as before, which a type test checks. How the type of a later name of ours gives way is decided when the first is added (ADR 342).
 - Mongo's `mongoVectorOperationDescriptors` uses the framework's `OperationDescriptors` type only; no Mongo registry consumes it, so nothing changed there.
 - `fns.fullTextMatches(indexes.post_search, query)`, whose first argument has no codec, keeps calling the target: an extension cannot provide `fullTextMatches`, which is a target name of 8.0, and a test composes such an extension and sees it refused. A target cannot give one name two operations. So such a call changes only if a later target release gives its name to another operation in a way our own CI would show.
-- Cost on `examples/prisma-8-demo`, TypeScript 5.9.3, measured twice each: 1,489,164 instantiations before, 1,494,989 after the first review's changes (+0.4%). Recorded in ADR 342.
+- Cost on `examples/prisma-8-demo`, TypeScript 5.9.3, measured twice each: 1,489,164 instantiations before, 1,494,979 after (+0.4%). Recorded in ADR 342.
 - Upgrade instructions: `upgrade-instructions/pending/query-operations-by-codec/`.
 
 ### 4. Interfaces users implement
