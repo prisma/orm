@@ -13,11 +13,13 @@ import { chooseAction, runCommandAction } from './next-actions';
 import { type DataProtectionKey, FORBIDDEN_LEVEL, settingsText } from './policy-settings';
 import {
   type CliInvocation,
-  CONTRACT_PLACEHOLDER,
   cliCommand,
   dbUpdateToEmitted,
+  EMITTED_CONTRACT,
+  givesConsents,
   printedWayToTarget,
   quotedPlan,
+  targetAfterRunToEmitted,
 } from './printed-command';
 
 /** `change: migrate; dataProtection.dataLoss: data-loss-forbidden`: the declared side of each difference. */
@@ -186,7 +188,6 @@ function extensionsOwnMigrations(spaceIds: readonly string[]): string {
 /** What a user can do about refused operations in the application's contract space, for the command that refused them. */
 function keepAppProtected(
   setting: DataProtectionKey,
-  source: PolicySource,
   command: DataProtectionCheckedCommand,
   operations: readonly DataProtectionRefusedOperation[],
   alongsideExtensions: boolean,
@@ -205,12 +206,10 @@ function keepAppProtected(
     ];
   }
   const emit = `\`${cliCommand(invocation, 'contract emit')}\``;
+  const rerun = rerunToEmitted(command, invocation);
   if (setting === 'accessWidening') {
-    const forApp = alongsideExtensions ? "For the application's operations, " : '';
     return [
-      source.kind === 'ref'
-        ? `${forApp}${refNamesForbidden(source.refName, 'changes who can read or write data', `put the access rules back in the contract source, run ${emit}`, 'them', command, invocation)}`
-        : `${alongsideExtensions ? "For the application's operations, keep" : 'Keep'} the contract's access rules as they are: put back any change to them in the contract source, run ${emit}, and run the command again.`,
+      `${alongsideExtensions ? "For the application's operations, keep" : 'Keep'} the contract's access rules as they are: put back any change to them in the contract source, run ${emit}, and ${rerun}.`,
     ];
   }
   const changesType = operations.some(({ loss }) => loss === 'typeChange');
@@ -219,36 +218,35 @@ function keepAppProtected(
       ? "For the application's operations: if a model or field was only renamed, state the rename with --rename <old>:<new>."
       : 'If a model or field was only renamed, state the rename with --rename <old>:<new>.',
     ...(changesType ? [typeChangeSentence(invocation, migrationPlan)] : []),
-    source.kind === 'ref'
-      ? `Otherwise ${refNamesForbidden(source.refName, 'loses this data', `keep the data in the contract source, run ${emit}`, 'the data', command, invocation)}`
-      : `Otherwise keep it in the contract source, run ${emit}, and run the command again.`,
+    `Otherwise keep it in the contract source, run ${emit}, and ${rerun}.`,
   ];
 }
 
 /**
- * The ways out when a ref's policy forbids what the contract the ref names would do: the run's
- * `--to` reads the ref's contract, so a change of the contract source helps only in a run to the
- * emitted contract; or the ref can name a contract that keeps `kept`.
+ * The run after the user keeps the data, or the access rules, in the contract source: it goes to the
+ * emitted contract, since a run's `--to` reads a stored contract the source change does not reach,
+ * and it leaves out the `--delete` and `--allow` that answered the refused questions, which nothing
+ * asks once the data is kept. It says what becomes of the `--to`, and of the ref that `--to` named.
  */
-function refNamesForbidden(
-  refName: string,
-  forbidden: string,
-  sourceChange: string,
-  kept: string,
+function rerunToEmitted(
   command: Exclude<DataProtectionCheckedCommand, 'db migrate'>,
   invocation: CliInvocation | undefined,
 ): string {
-  const ref = `\`${refName}\``;
-  const notTheRef = `to the emitted contract and not to the one ${ref} names`;
-  const rerun =
-    command === 'db update'
-      ? `run \`${invocation === undefined ? cliCommand(undefined, 'db update') : dbUpdateToEmitted(invocation)}\`, which goes ${notTheRef}${invocation?.refToAdvance === refName ? `, and then moves ${ref} to the emitted contract` : ''}`
-      : `run the command again without --to, which plans ${notTheRef}`;
-  const refSet = cliCommand(invocation, 'migration ref set', [
-    shellQuoted(refName),
-    CONTRACT_PLACEHOLDER,
-  ]);
-  return `${ref} names a contract that ${forbidden}: ${sourceChange}, and ${rerun}; or point ${ref} at a contract that keeps ${kept} with \`${refSet}\`, and run the command again.`;
+  const target =
+    invocation === undefined ? undefined : targetAfterRunToEmitted(invocation, EMITTED_CONTRACT);
+  const which = target === undefined ? '' : `, which ${target}`;
+  if (command === 'db update') {
+    const update =
+      invocation === undefined
+        ? cliCommand(undefined, 'db update')
+        : dbUpdateToEmitted(invocation, { withoutConsents: true });
+    return `run \`${update}\`${which}`;
+  }
+  const leftOut = [
+    ...(invocation?.targetArgument === undefined ? [] : ['--to']),
+    ...(givesConsents(invocation) ? ['the --delete and --allow statements'] : []),
+  ];
+  return `run the command again${leftOut.map((left) => ` without ${left}`).join(' and')}${which}`;
 }
 
 function typeChangeSentence(
@@ -292,7 +290,6 @@ function keepProtected(
       ? []
       : keepAppProtected(
           refusal.setting,
-          refusal.source,
           command,
           inApp,
           extensionSpaces.length > 0,

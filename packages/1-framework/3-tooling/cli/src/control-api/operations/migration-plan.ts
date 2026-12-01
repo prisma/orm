@@ -80,6 +80,7 @@ import {
   reportConsentStatement,
 } from '../statements/report-applied-statements';
 import { resolveStatements } from '../statements/resolve-statements';
+import { statementFlag } from '../statements/statement-flag';
 import { isPlannedStatement, type StatementText } from '../statements/statement-text';
 import { reportTemporaryValues, type TemporaryValueReport } from '../statements/temporary-values';
 import type { ControlClient } from '../types';
@@ -170,11 +171,16 @@ function placeholderSummary(
 }
 
 /** The invocation the plan's printed commands repeat: `migration plan` takes no `--db`. */
-function invocationOf(options: MigrationPlanOptions): CliInvocation {
-  return cliInvocation(
-    { cwd: options.cwd, configPath: options.configPath, config: options.config },
-    undefined,
-  );
+/** The command line advice repeats: the run's `--to` as given, and the ref it resolved to once known. */
+function invocationOf(options: MigrationPlanOptions, toRef?: NamedRef): CliInvocation {
+  return {
+    ...cliInvocation(
+      { cwd: options.cwd, configPath: options.configPath, config: options.config },
+      undefined,
+    ),
+    ...ifDefined('targetArgument', options.to),
+    ...ifDefined('targetRef', toRef?.name),
+  };
 }
 
 /** The origin of a plan from an empty database: no models, so no statement resolves. */
@@ -888,7 +894,10 @@ async function executeMigrationPlanCommandInner(
         : refuseForbiddenChanges({
             appSpaceId: aggregate.app.spaceId,
             command: 'migration plan',
-            invocation: invocationOf(options),
+            invocation: {
+              ...invocationOf(options, toRef),
+              statementArgs: statementTexts.map(statementFlag),
+            },
             migrationPlan: {
               from: migrationPlanFromRun(options.from, fromResolution),
               to: migrationPlanTo(

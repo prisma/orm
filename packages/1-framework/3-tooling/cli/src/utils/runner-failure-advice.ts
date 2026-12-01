@@ -8,7 +8,7 @@ import type {
   MigrationPlanArgument,
   MigrationPlanArguments,
 } from '../control-api/operations/plan-arguments';
-import { shellQuoted, statementFlag } from '../control-api/statements/statement-flag';
+import { statementFlag } from '../control-api/statements/statement-flag';
 import type {
   FailedTypeChangeReport,
   RowsFailingCheckReport,
@@ -20,18 +20,19 @@ import { migrateFailedPrecheckAdvice } from './failed-precheck-advice';
 import { chooseAction, editFileAction } from './next-actions';
 import {
   type CliInvocation,
-  CONTRACT_PLACEHOLDER,
   cliCommand,
   dbMigrateRerun,
   dbMigrateToEmitted,
   dbUpdateRerun,
   dbUpdateToEmitted,
+  EMITTED_CONTRACT,
   type PrintedPlan,
   printedPath,
   printedPlan,
   printedWayToTarget,
   quotedPlan,
   selfEmitCommand,
+  targetAfterRunToEmitted,
   writtenMigrationRunCommand,
 } from './printed-command';
 import type { RunnerAdvice } from './runner-advice';
@@ -93,7 +94,7 @@ function dbMigrateAgain(invocation: CliInvocation): string {
  */
 function applyToEmitted(invocation: CliInvocation): string {
   const apply = quoted(dbMigrateToEmitted(invocation));
-  const ref = refAfterApply(invocation, {
+  const ref = targetAfterRunToEmitted(invocation, {
     contract: "the new migration's contract",
     named: 'the new one',
     hash: 'the contract the new migration ends at',
@@ -102,43 +103,12 @@ function applyToEmitted(invocation: CliInvocation): string {
 }
 
 /**
- * Where the `db migrate` or `db update` that goes to the emitted contract goes instead of the run's
- * `--to`, and what it does to the ref that `--to` named; undefined when the run had no `--to`.
- */
-function refAfterApply(
-  invocation: CliInvocation,
-  destination: { readonly contract: string; readonly named: string; readonly hash: string },
-): string | undefined {
-  const ref = invocation.targetRef;
-  if (ref === undefined) {
-    const given = invocation.targetArgument;
-    return given === undefined
-      ? undefined
-      : `goes to ${destination.contract} and not to the one \`--to ${shellQuoted(given)}\` names`;
-  }
-  const goes = `goes to ${destination.contract} and not to the one \`${ref}\` names`;
-  if (invocation.refToAdvance === ref) {
-    return `${goes}, and then moves \`${ref}\` to ${destination.contract}`;
-  }
-  const refSet = quoted(
-    cliCommand(invocation, 'migration ref set', [shellQuoted(ref), CONTRACT_PLACEHOLDER]),
-  );
-  return `${goes}; \`${ref}\` keeps naming the contract the run was going to, so if it should name ${destination.named}, run ${refSet} with ${destination.hash}`;
-}
-
-const TO_EMITTED_CONTRACT = {
-  contract: 'the emitted contract',
-  named: 'the emitted contract',
-  hash: "the emitted contract's hash",
-} as const;
-
-/**
  * After a plan that replaces the failed migration writes no migration: no new migration is
  * needed, but the failed run may have undone migrations before the failed one, so the database
  * still applies to the emitted contract.
  */
 function applyWithoutNewMigration(invocation: CliInvocation): string {
-  const ref = refAfterApply(invocation, TO_EMITTED_CONTRACT);
+  const ref = targetAfterRunToEmitted(invocation, EMITTED_CONTRACT);
   const apply = `run ${quoted(dbMigrateToEmitted(invocation))}, which applies the migrations the database still lacks`;
   return ref === undefined ? apply : `${apply}. It ${ref}`;
 }
@@ -228,7 +198,7 @@ export function dbUpdateRowsWithoutValueAdvice(
               ),
             ];
   const [first] = reports;
-  const ref = refAfterApply(invocation, TO_EMITTED_CONTRACT);
+  const ref = targetAfterRunToEmitted(invocation, EMITTED_CONTRACT);
   const updateAgain = `${emitStep(invocation)}, and run ${quoted(dbUpdateToEmitted(invocation))} again${ref === undefined ? '' : `, which ${ref}`}`;
   if (first?.reason === 'nullValues') {
     const keep = optionalFields([first], 'the field');

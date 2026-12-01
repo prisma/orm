@@ -24,18 +24,24 @@ describe('errorDataProtectionForbids', () => {
     "This database's data protection policy forbids losing data, so these operations cannot run on it.";
   const keepData = `${lossForbidden} If another database has already applied a migration listed here, keep it as it is: this database cannot run it, so report that to whoever owns the database. For a migration no database has applied, delete the migration and any later ones no database has applied, and plan again: with --rename if a model or field was only renamed, with --convert if its type changed, or after putting back in the contract source what the migration removes and running \`{bin} contract emit\`.`;
   const keepAccessBy = (rerun: string) =>
-    `production declares a data protection policy that forbids changing who can read or write data, so these operations cannot run on the database it describes. \`production\` names a contract that changes who can read or write data: put the access rules back in the contract source, run \`{bin} contract emit\`, and ${rerun}, which ${rerun.startsWith('run the command') ? 'plans' : 'goes'} to the emitted contract and not to the one \`production\` names; or point \`production\` at a contract that keeps them with \`{bin} migration ref set production <contract>\`, and run the command again.`;
-  const keepAccessPlanned = keepAccessBy('run the command again without --to');
+    `production declares a data protection policy that forbids changing who can read or write data, so these operations cannot run on the database it describes. Keep the contract's access rules as they are: put back any change to them in the contract source, run \`{bin} contract emit\`, and ${rerun}.`;
+  const keepAccessPlanned = keepAccessBy('run the command again');
   const keepAccessUpdated = keepAccessBy('run `{bin} db update --db <url>`');
-  const keepDataPlanned = `${lossForbidden} If a model or field was only renamed, state the rename with --rename <old>:<new>. Otherwise keep it in the contract source, run \`{bin} contract emit\`, and run the command again.`;
+  const keepDataPlanned = `${lossForbidden} If a model or field was only renamed, state the rename with --rename <old>:<new>. Otherwise keep it in the contract source, run \`{bin} contract emit\`, and run \`{bin} db update --db <url>\`.`;
 
-  describe('on db update and migration plan, when a ref declares the policy', () => {
-    const toProduction: CliInvocation = { ...invocation, rerunArgs: ['--to', 'production'] };
+  describe('on db update and migration plan, a run with --to', () => {
     const { migration: _dropMigration, ...plannedDrop } = dropColumn;
     const { migration: _rlsMigration, ...plannedRls } = disableRls;
+    const toProduction: CliInvocation = {
+      ...invocation,
+      rerunArgs: ['--to', 'production'],
+      targetArgument: 'production',
+      targetRef: 'production',
+    };
     const fix = (
       command: 'db update' | 'migration plan',
       setting: 'dataLoss' | 'accessWidening',
+      source: 'database' | 'ref',
       given: CliInvocation,
     ) =>
       errorDataProtectionForbids({
@@ -44,49 +50,59 @@ describe('errorDataProtectionForbids', () => {
         refusals: [
           {
             setting,
-            source: { kind: 'ref', refName: 'production' },
+            source:
+              source === 'ref' ? { kind: 'ref', refName: 'production' } : { kind: 'database' },
             operations: [setting === 'dataLoss' ? plannedDrop : plannedRls],
           },
         ],
         invocation: given,
       }).toEnvelope().fix;
-    const refSet =
-      'or point `production` at a contract that keeps them with `{bin} migration ref set production <contract>`, and run the command again.';
+    const keptRef =
+      "`production` keeps naming the contract the run was going to, so if it should name the emitted contract, run `{bin} migration ref set production <contract>` with the emitted contract's hash.";
 
-    it('keeps the data in the source and re-runs to the emitted contract, or points the ref elsewhere', () => {
+    it("refused by the database's own policy, runs to the emitted contract and says what becomes of the ref --to named", () => {
       expect([
-        fix('db update', 'dataLoss', toProduction),
-        fix('db update', 'dataLoss', { ...toProduction, refToAdvance: 'production' }),
-        fix('migration plan', 'dataLoss', toProduction),
+        fix('db update', 'dataLoss', 'database', toProduction),
+        fix('db update', 'dataLoss', 'database', { ...toProduction, refToAdvance: 'production' }),
+        fix('db update', 'accessWidening', 'database', toProduction),
       ]).toEqual([
-        'production declares a data protection policy that forbids losing data, so these operations cannot run on the database it describes. If a model or field was only renamed, state the rename with --rename <old>:<new>. Otherwise `production` names a contract that loses this data: keep the data in the contract source, run `{bin} contract emit`, and run `{bin} db update --db <url>`, which goes to the emitted contract and not to the one `production` names; or point `production` at a contract that keeps the data with `{bin} migration ref set production <contract>`, and run the command again.',
-        'production declares a data protection policy that forbids losing data, so these operations cannot run on the database it describes. If a model or field was only renamed, state the rename with --rename <old>:<new>. Otherwise `production` names a contract that loses this data: keep the data in the contract source, run `{bin} contract emit`, and run `{bin} db update --db <url>`, which goes to the emitted contract and not to the one `production` names, and then moves `production` to the emitted contract; or point `production` at a contract that keeps the data with `{bin} migration ref set production <contract>`, and run the command again.',
-        'production declares a data protection policy that forbids losing data, so these operations cannot run on the database it describes. If a model or field was only renamed, state the rename with --rename <old>:<new>. Otherwise `production` names a contract that loses this data: keep the data in the contract source, run `{bin} contract emit`, and run the command again without --to, which plans to the emitted contract and not to the one `production` names; or point `production` at a contract that keeps the data with `{bin} migration ref set production <contract>`, and run the command again.',
+        `${lossForbidden} If a model or field was only renamed, state the rename with --rename <old>:<new>. Otherwise keep it in the contract source, run \`{bin} contract emit\`, and run \`{bin} db update --db <url>\`, which goes to the emitted contract and not to the one \`production\` names; ${keptRef}`,
+        `${lossForbidden} If a model or field was only renamed, state the rename with --rename <old>:<new>. Otherwise keep it in the contract source, run \`{bin} contract emit\`, and run \`{bin} db update --db <url>\`, which goes to the emitted contract and not to the one \`production\` names, and then moves \`production\` to the emitted contract.`,
+        `This database's data protection policy forbids changing who can read or write data, so these operations cannot run on it. Keep the contract's access rules as they are: put back any change to them in the contract source, run \`{bin} contract emit\`, and run \`{bin} db update --db <url>\`, which goes to the emitted contract and not to the one \`production\` names; ${keptRef}`,
       ]);
     });
 
-    it('puts the access rules back in the source and re-runs to the emitted contract, or points the ref elsewhere', () => {
-      expect([
-        fix('db update', 'accessWidening', toProduction),
-        fix('migration plan', 'accessWidening', toProduction),
-      ]).toEqual([
-        `production declares a data protection policy that forbids changing who can read or write data, so these operations cannot run on the database it describes. \`production\` names a contract that changes who can read or write data: put the access rules back in the contract source, run \`{bin} contract emit\`, and run \`{bin} db update --db <url>\`, which goes to the emitted contract and not to the one \`production\` names; ${refSet}`,
-        `production declares a data protection policy that forbids changing who can read or write data, so these operations cannot run on the database it describes. \`production\` names a contract that changes who can read or write data: put the access rules back in the contract source, run \`{bin} contract emit\`, and run the command again without --to, which plans to the emitted contract and not to the one \`production\` names; ${refSet}`,
-      ]);
-    });
-
-    it("tells a database's own access policy to put the access rules back in the source and emit them", () => {
+    it("refused by the database's own policy with --to a migration, runs to the emitted contract and offers no ref set", () => {
       expect(
-        errorDataProtectionForbids({
-          spaceId: 'app',
-          command: 'db update',
-          refusals: [
-            { setting: 'accessWidening', source: { kind: 'database' }, operations: [plannedRls] },
-          ],
-          invocation,
-        }).toEnvelope().fix,
+        fix('db update', 'dataLoss', 'database', {
+          ...invocation,
+          rerunArgs: ['--to', '20261118T0900_drop_legacy'],
+          targetArgument: '20261118T0900_drop_legacy',
+        }),
       ).toBe(
-        "This database's data protection policy forbids changing who can read or write data, so these operations cannot run on it. Keep the contract's access rules as they are: put back any change to them in the contract source, run `{bin} contract emit`, and run the command again.",
+        `${lossForbidden} If a model or field was only renamed, state the rename with --rename <old>:<new>. Otherwise keep it in the contract source, run \`{bin} contract emit\`, and run \`{bin} db update --db <url>\`, which goes to the emitted contract and not to the one \`--to 20261118T0900_drop_legacy\` names.`,
+      );
+    });
+
+    it('on migration plan --to a ref whose policy refuses, says to run without --to and without the consents, and what becomes of the ref', () => {
+      expect(
+        fix('migration plan', 'dataLoss', 'ref', {
+          ...toProduction,
+          statementArgs: ['--delete user.legacy_name'],
+        }),
+      ).toBe(
+        `production declares a data protection policy that forbids losing data, so these operations cannot run on the database it describes. If a model or field was only renamed, state the rename with --rename <old>:<new>. Otherwise keep it in the contract source, run \`{bin} contract emit\`, and run the command again without --to and without the --delete and --allow statements, which goes to the emitted contract and not to the one \`production\` names; ${keptRef}`,
+      );
+    });
+
+    it('prints a db update re-run without the --delete that answered the refused question', () => {
+      expect(
+        fix('db update', 'dataLoss', 'database', {
+          ...invocation,
+          statementArgs: ['--rename User.name:User.fullName', '--delete user.legacy_name'],
+        }),
+      ).toBe(
+        `${lossForbidden} If a model or field was only renamed, state the rename with --rename <old>:<new>. Otherwise keep it in the contract source, run \`{bin} contract emit\`, and run \`{bin} db update --rename User.name:User.fullName --db <url>\`.`,
       );
     });
   });
@@ -171,22 +187,22 @@ describe('errorDataProtectionForbids', () => {
       [
         'db update',
         'dataLoss',
-        `${refusesLoss} If a model or field was only renamed, state the rename with --rename <old>:<new>. Otherwise \`production\` names a contract that loses this data: keep the data in the contract source, run \`{bin} contract emit\`, and run \`{bin} db update --db <url>\`, which goes to the emitted contract and not to the one \`production\` names; or point \`production\` at a contract that keeps the data with \`{bin} migration ref set production <contract>\`, and run the command again.`,
+        `${refusesLoss} If a model or field was only renamed, state the rename with --rename <old>:<new>. Otherwise keep it in the contract source, run \`{bin} contract emit\`, and run \`{bin} db update --db <url>\`.`,
       ],
       [
         'db update',
         'accessWidening',
-        `${refusesAccess} \`production\` names a contract that changes who can read or write data: put the access rules back in the contract source, run \`{bin} contract emit\`, and run \`{bin} db update --db <url>\`, which goes to the emitted contract and not to the one \`production\` names; or point \`production\` at a contract that keeps them with \`{bin} migration ref set production <contract>\`, and run the command again.`,
+        `${refusesAccess} Keep the contract's access rules as they are: put back any change to them in the contract source, run \`{bin} contract emit\`, and run \`{bin} db update --db <url>\`.`,
       ],
       [
         'migration plan',
         'dataLoss',
-        `${refusesLoss} If a model or field was only renamed, state the rename with --rename <old>:<new>. Otherwise \`production\` names a contract that loses this data: keep the data in the contract source, run \`{bin} contract emit\`, and run the command again without --to, which plans to the emitted contract and not to the one \`production\` names; or point \`production\` at a contract that keeps the data with \`{bin} migration ref set production <contract>\`, and run the command again.`,
+        `${refusesLoss} If a model or field was only renamed, state the rename with --rename <old>:<new>. Otherwise keep it in the contract source, run \`{bin} contract emit\`, and run the command again.`,
       ],
       [
         'migration plan',
         'accessWidening',
-        `${refusesAccess} \`production\` names a contract that changes who can read or write data: put the access rules back in the contract source, run \`{bin} contract emit\`, and run the command again without --to, which plans to the emitted contract and not to the one \`production\` names; or point \`production\` at a contract that keeps them with \`{bin} migration ref set production <contract>\`, and run the command again.`,
+        `${refusesAccess} Keep the contract's access rules as they are: put back any change to them in the contract source, run \`{bin} contract emit\`, and run the command again.`,
       ],
     ] as const)('%s refused by its %s', (command, setting, recovery) => {
       const { fix, nextActions } = errorDataProtectionForbids({
@@ -316,14 +332,14 @@ describe('errorDataProtectionForbids', () => {
         'dataLoss',
         dropColumn,
         dropAuditColumn,
-        `${lossForbidden} For the application's operations: if a model or field was only renamed, state the rename with --rename <old>:<new>. Otherwise keep it in the contract source, run \`{bin} contract emit\`, and run the command again. ${extensionOwns}`,
+        `${lossForbidden} For the application's operations: if a model or field was only renamed, state the rename with --rename <old>:<new>. Otherwise keep it in the contract source, run \`{bin} contract emit\`, and run \`{bin} db update --db <url>\`. ${extensionOwns}`,
       ],
       [
         'db update',
         'accessWidening',
         disableRls,
         disableAuditRls,
-        `${accessForbidden} For the application's operations, keep the contract's access rules as they are: put back any change to them in the contract source, run \`{bin} contract emit\`, and run the command again. ${extensionOwns}`,
+        `${accessForbidden} For the application's operations, keep the contract's access rules as they are: put back any change to them in the contract source, run \`{bin} contract emit\`, and run \`{bin} db update --db <url>\`. ${extensionOwns}`,
       ],
     ] as const)(
       'gives a %s user advice for the application and for the extension when one setting refuses both, under %s',
@@ -435,7 +451,7 @@ describe('errorDataProtectionForbids advice', () => {
       {
         kind: 'user-choice',
         label:
-          "This database's data protection policy forbids losing data, so these operations cannot run on it. If a model or field was only renamed, state the rename with --rename <old>:<new>. For a type change, write the conversion with `{bin} migration plan --from db --convert <field> --config app.config.ts`, run `node <migration directory>/migration.ts --config app.config.ts` for the directory it writes, and apply it with `{bin} db migrate --config app.config.ts --db <url>`. Otherwise keep it in the contract source, run `{bin} contract emit --config app.config.ts`, and run the command again.",
+          "This database's data protection policy forbids losing data, so these operations cannot run on it. If a model or field was only renamed, state the rename with --rename <old>:<new>. For a type change, write the conversion with `{bin} migration plan --from db --convert <field> --config app.config.ts`, run `node <migration directory>/migration.ts --config app.config.ts` for the directory it writes, and apply it with `{bin} db migrate --config app.config.ts --db <url>`. Otherwise keep it in the contract source, run `{bin} contract emit --config app.config.ts`, and run `{bin} db update --config app.config.ts --db <url>`.",
       },
     ]);
   });

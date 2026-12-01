@@ -100,11 +100,68 @@ export function dbMigrateToEmitted(invocation: CliInvocation): string {
  * goes to the new emitted contract, so it leaves out the user's `--to` and `--permit-policy-change`,
  * and repeats the run's statements.
  */
-export function dbUpdateToEmitted(invocation: CliInvocation): string {
+export function dbUpdateToEmitted(
+  invocation: CliInvocation,
+  options: { readonly withoutConsents?: boolean } = {},
+): string {
   return cliCommand(invocation, 'db update', [
     ...flagsToEmitted(invocation),
-    ...(invocation.statementArgs ?? []),
+    ...(options.withoutConsents === true
+      ? statementsWithoutConsents(invocation)
+      : (invocation.statementArgs ?? [])),
   ]);
+}
+
+/** Whether the run gave a `--delete` or `--allow`, which answer the questions a change that loses data or widens access asks. */
+export function givesConsents(invocation: CliInvocation | undefined): boolean {
+  return (invocation?.statementArgs ?? []).length !== statementsWithoutConsents(invocation).length;
+}
+
+function statementsWithoutConsents(invocation: CliInvocation | undefined): readonly string[] {
+  return (invocation?.statementArgs ?? []).filter(
+    (flag) => !flag.startsWith('--delete') && !flag.startsWith('--allow'),
+  );
+}
+
+/** Where a run to the emitted contract, after a change of the contract source, goes, and what it does to a ref. */
+export interface RunDestination {
+  readonly contract: string;
+  readonly named: string;
+  readonly hash: string;
+}
+
+export const EMITTED_CONTRACT: RunDestination = {
+  contract: 'the emitted contract',
+  named: 'the emitted contract',
+  hash: "the emitted contract's hash",
+};
+
+/**
+ * Where a run that leaves out the run's `--to` goes instead, to `destination`, and what it does to
+ * the ref that `--to` named: moves it when the run advances that ref, or else leaves it naming the
+ * contract the run was going to, with the `migration ref set` that moves it. Undefined when the run
+ * had no `--to`.
+ */
+export function targetAfterRunToEmitted(
+  invocation: CliInvocation,
+  destination: RunDestination,
+): string | undefined {
+  const ref = invocation.targetRef;
+  if (ref === undefined) {
+    const given = invocation.targetArgument;
+    return given === undefined
+      ? undefined
+      : `goes to ${destination.contract} and not to the one \`--to ${shellQuoted(given)}\` names`;
+  }
+  const goes = `goes to ${destination.contract} and not to the one \`${ref}\` names`;
+  if (invocation.refToAdvance === ref) {
+    return `${goes}, and then moves \`${ref}\` to ${destination.contract}`;
+  }
+  const refSet = cliCommand(invocation, 'migration ref set', [
+    shellQuoted(ref),
+    CONTRACT_PLACEHOLDER,
+  ]);
+  return `${goes}; \`${ref}\` keeps naming the contract the run was going to, so if it should name ${destination.named}, run \`${refSet}\` with ${destination.hash}`;
 }
 
 function flagsToEmitted(invocation: CliInvocation): readonly string[] {
