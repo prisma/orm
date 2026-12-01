@@ -23,8 +23,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "2789feca129ca1e1",
-    "reason": "An extension pack declares no capabilities, because a contract lists the capabilities it requires (prisma/orm#31218). It uses the set GeometryValue.type, which is now open: it has a member whose value is '%future added value', so a later 8.x release may add a value, code that switches over it needs a default branch, and code that reads a geometry's coordinates checks its type first; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "2855d768610cd592",
+    "reason": "An extension pack declares no capabilities, because a contract lists the capabilities it requires (prisma/orm#31218). It uses the set GeometryValue.type, which is now open: it is written with NonExhaustive, which adds a member whose value is a FutureCase, so a later 8.x release may add a value, code that switches over it needs a default branch, and code that reads a geometry's coordinates checks its type first; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./runtime",
@@ -41,8 +41,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "767ad079f52c6fa0",
-    "reason": "It uses the sets Geometry.type and GeometryValue.type, which are now open: each has a member whose value is '%future added value', so a later 8.x release may add a value, code that switches over one needs a default branch, and code that reads a geometry's coordinates checks its type first; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "d0c944d0ef37285c",
+    "reason": "It uses the sets Geometry.type and GeometryValue.type, which are now open: each is written with NonExhaustive, which adds a member whose value is a FutureCase, so a later 8.x release may add a value, code that switches over one needs a default branch, and code that reads a geometry's coordinates checks its type first; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./codec-types",
@@ -50,8 +50,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "5068b798c6725f11",
-    "reason": "It uses the set GeometryValue.type, which is now open: it has a member whose value is '%future added value', so a later 8.x release may add a value, code that switches over it needs a default branch, and code that reads a geometry's coordinates checks its type first; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "47e868e1bb518618",
+    "reason": "It uses the set GeometryValue.type, which is now open: it is written with NonExhaustive, which adds a member whose value is a FutureCase, so a later 8.x release may add a value, code that switches over it needs a default branch, and code that reads a geometry's coordinates checks its type first; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./geojson",
@@ -59,8 +59,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "767ad079f52c6fa0",
-    "reason": "It uses the sets Geometry.type and GeometryValue.type, which are now open: each has a member whose value is '%future added value', so a later 8.x release may add a value, code that switches over one needs a default branch, and code that reads a geometry's coordinates checks its type first; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "d0c944d0ef37285c",
+    "reason": "It uses the sets Geometry.type and GeometryValue.type, which are now open: each is written with NonExhaustive, which adds a member whose value is a FutureCase, so a later 8.x release may add a value, code that switches over one needs a default branch, and code that reads a geometry's coordinates checks its type first; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./pack",
@@ -68,7 +68,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "767ad079f52c6fa0",
-    "reason": "It uses the sets Geometry.type and GeometryValue.type, which are now open: each has a member whose value is '%future added value', so a later 8.x release may add a value, code that switches over one needs a default branch, and code that reads a geometry's coordinates checks its type first; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "d0c944d0ef37285c",
+    "reason": "It uses the sets Geometry.type and GeometryValue.type, which are now open: each is written with NonExhaustive, which adds a member whose value is a FutureCase, so a later 8.x release may add a value, code that switches over one needs a default branch, and code that reads a geometry's coordinates checks its type first; see \"Sets of values\" in docs/Public API Compatibility.md."
   }
 ]

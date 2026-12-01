@@ -22,7 +22,7 @@
 (not exported) type GeometryParams = { readonly srid?: number; }
 ./codec-types: type CodecTypes = CodecTypes_2
 ./codec-types: type Geometry<_Srid extends number = number> = GeometryValue
-./codec-types: type GeometryValue = GeometryLineString | GeometryMultiLineString | GeometryMultiPoint | GeometryMultiPolygon | GeometryPoint | GeometryPolygon | { readonly type: '%future added value'; readonly srid?: number; }
+./codec-types: type GeometryValue = NonExhaustive<GeometryLineString | GeometryMultiLineString | GeometryMultiPoint | GeometryMultiPolygon | GeometryPoint | GeometryPolygon, 'type', 'srid'>
 ./column-types: const geometryColumn: { readonly codecId: "pg/geometry@1"; }
 ./column-types: function geometry<S extends number>(options: { readonly srid: S; }): ColumnTypeDescriptor<typeof POSTGIS_GEOMETRY_CODEC_ID> & { readonly typeParams: { readonly srid: S; }; }
 ./control: const postgisExtensionDescriptor: SqlControlExtensionDescriptor<'postgres'>
@@ -30,7 +30,7 @@
 ./geojson: function bboxPolygon(bbox: readonly [number, number, number, number], srid?: number): GeometryPolygon
 ./geojson: function point(longitude: number, latitude: number, srid?: number): GeometryPoint
 ./geojson: function polygon(ring: ReadonlyArray<Position>, srid?: number): GeometryPolygon
-./geojson: type Geometry = GeometryLineString | GeometryMultiLineString | GeometryMultiPoint | GeometryMultiPolygon | GeometryPoint | GeometryPolygon | { readonly type: '%future added value'; readonly srid?: number; }
+./geojson: type Geometry = NonExhaustive<GeometryLineString | GeometryMultiLineString | GeometryMultiPoint | GeometryMultiPolygon | GeometryPoint | GeometryPolygon, 'type', 'srid'>
 ./geojson: type GeometryLineString = { readonly type: 'LineString'; readonly coordinates: ReadonlyArray<Position>; readonly srid?: number; }
 ./geojson: type GeometryMultiLineString = { readonly type: 'MultiLineString'; readonly coordinates: ReadonlyArray<ReadonlyArray<Position>>; readonly srid?: number; }
 ./geojson: type GeometryMultiPoint = { readonly type: 'MultiPoint'; readonly coordinates: ReadonlyArray<Position>; readonly srid?: number; }
@@ -46,6 +46,6 @@
 ./pack: interface QueryOperationTypesForCodecs extends QueryOperationTypesFunction
 ./pack: interface QueryOperationTypesForCodecs, readonly required property queryOperationTypes: QueryOperationTypes<this['codecTypes']>
 ./pack: type CodecTypes = CodecTypes_2
-./pack: type Geometry = GeometryLineString | GeometryMultiLineString | GeometryMultiPoint | GeometryMultiPolygon | GeometryPoint | GeometryPolygon | { readonly type: '%future added value'; readonly srid?: number; }
+./pack: type Geometry = NonExhaustive<GeometryLineString | GeometryMultiLineString | GeometryMultiPoint | GeometryMultiPolygon | GeometryPoint | GeometryPolygon, 'type', 'srid'>
 ./runtime: const postgisCodecRegistry: CodecDescriptorRegistry
 ./runtime: export default = const postgisRuntimeDescriptor: SqlRuntimeExtensionDescriptor<'postgres'>

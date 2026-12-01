@@ -14,7 +14,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "0164ec24ace3198a",
+    "fingerprint": "3168758e146816e2",
     "reason": "It uses AnsweredWithoutAsking.verb, NamespaceAnswer and PlanQuestionVerb, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -23,8 +23,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "8854e04278eeb4fa",
-    "reason": "It uses MigrationStatementJson and MigrationSubjectJson, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. AppliedStatementReport now also has a member whose verb is '%future added value', for a verb a later 8.x release adds, and the ConsentStatementJson.kind it uses carries a catch-all member."
+    "fingerprint": "2767ad0c0eb55ddb",
+    "reason": "It uses MigrationStatementJson and MigrationSubjectJson, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. AppliedStatementReport now also has a member whose verb is a FutureCase, for a verb a later 8.x release adds, and the ConsentStatementJson.kind it uses carries a catch-all member."
   },
   {
     "path": "./cli/control-api",
@@ -59,7 +59,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "c4eeed52f444fee5",
+    "fingerprint": "d1263fd6effc636c",
     "reason": "It uses MigrationOperationClass, AccessWideningLevel, ChangeStrategy, DataLossLevel and IntegrityViolation, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -68,7 +68,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "7b21e972a5b63b08",
+    "fingerprint": "ae3848cd289fb96b",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). It uses ControlActionName, ControlProgressEvent and ControlProgressEvent.spanEnd.outcome, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -104,7 +104,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "542c2e441ee753e6",
+    "fingerprint": "ddb134cf7808af23",
     "reason": "ContractSpaceSeedPhaseRecord.action now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -113,7 +113,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "33b41dcd5e006f12",
+    "fingerprint": "818a564bbb5ca15c",
     "reason": "It uses ContractSpaceSeedPhaseRecord.action, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -122,7 +122,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "4593e7fca6bdbf2d",
+    "fingerprint": "d06671d12f9ce7a2",
     "reason": "ControlActionName now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -131,7 +131,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "40a32e934d2ecb39",
+    "fingerprint": "3e971d723c0d83a3",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). A type it uses also changes in prisma/orm#31200: an unreadable-contract integrity violation (`contractUnreadable`) carries `hash`, the head whose snapshot could not be read, and the options of `db update` gain the optional `onUnreadableOrigin`. `db sign` also takes `force`, which signs even when the database's change policy permits only migrations, and its success result gains `changePolicy`, the change policy the database records. This release also gives `CliInvocation` the optional `configLacksConnection`, and the verify, plan-target and statement inputs an optional `invocation`, so advice can add `--db <url>` (prisma/orm#31268). `CliInvocation` also gains the optional `refToAdvance`, the ref a `db migrate` run moves once it has applied, so advice after a failure can say whether the printed command moves a ref (prisma/orm#31284). It uses AccessWideningLevel, AnsweredWithoutAsking.verb, AppliedStatementReport, ChangeStrategy, ColumnDefault, ConsentStatementJson.kind, ContractFieldType, ContractSourceDiagnostic.severity, ControlActionName, ControlProgressEvent, ControlProgressEvent.spanEnd.outcome, DataLossLevel, DbInitSuccess.mode, DbUpdateSuccess.mode, EmitFailureCode, MigrationDataLossKind, MigrationOperationClass, MigrationPlanArgument, MigrationStatementJson, MigrationSubject, MigrationSubjectJson, MigrationsToTarget, NamespaceAnswer, PerSpaceExecutionEntry.kind, PlanQuestionVerb, PslAttributeArgument, PslAttributeTarget, RenderContractDtsFailureCode, ResolvedMigrationStatement, ResolvedRenameStatement, SchemaLabelPartRole, SchemaViewNodeKind, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. `ControlClient` gains `readDatabaseConfig`, the commands read the database's policies through the family's `readDatabaseConfig` rather than from the application space's marker, and `db sign`'s result always carries the change policy in force (the default when the database records none). `MigrationPlanArguments` gains the internal `signRefused`, present when the database's change policy refuses `db sign`, so advice for a database with no marker does not offer it. `ControlClient` gains `readDatabaseConfig`, the commands read the database's policies through the family's `readDatabaseConfig` rather than from the application space's contract signature, and `db sign`'s result always carries the change policy in force (the default when the database records none). The contract marker is now called the contract signature, after the command that writes it, `db sign`: `ContractMarkerRecord` is `ContractSignatureRecord`, `readAllMarkers` is `readAllSignatures` and `readMarker` is `readSignature`. It uses `DbVerifyOptions`, `DbInitSuccess`, `DbUpdateSuccess`, `ExecuteDbVerifySuccess`, `MigrateSuccess` and `PerSpaceExecutionEntry`, which changed because the contract marker is now called the contract signature, after the command that writes it, `db sign`: `skipMarker` is `skipSignature`, the property `marker` is `signature`, `markerDrift` is `signatureDrift`, `markerHash` is `signatureHash`, `SpaceSignature` is `SpaceSignOutcome` and `MarkerHashes` is `ContractSignatureHashes`."
   },
   {
@@ -149,7 +149,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "14abfd3bf7c4e62e",
+    "fingerprint": "0a53657c275ed94d",
     "reason": "ControlProgressEvent now carries a catch-all member, and so does ControlActionName, which it uses, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It also uses ControlProgressEvent.spanEnd.outcome, which now carries a catch-all member."
   },
   {
@@ -158,7 +158,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "2cd0743eb1640a07",
+    "fingerprint": "5642d3ff55edbc79",
     "reason": "It uses DbInitSuccess.mode and PerSpaceExecutionEntry.kind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It uses `DbInitSuccess` and `PerSpaceExecutionEntry`, which changed because the contract marker is now called the contract signature, after the command that writes it, `db sign`: the property `marker` is `signature`."
   },
   {
@@ -167,7 +167,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "6731263cdd00cc4c",
+    "fingerprint": "882de255792b6e18",
     "reason": "DbInitSuccess.mode now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It also uses PerSpaceExecutionEntry.kind, which now carries a catch-all member. The contract marker is now called the contract signature, after the command that writes it, `db sign`: the property `marker` is `signature`."
   },
   {
@@ -194,7 +194,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "275b63f09811852e",
+    "fingerprint": "e742f05d03961dc7",
     "reason": "It uses AccessWideningLevel, AnsweredWithoutAsking.verb, ChangeStrategy, ControlActionName, ControlProgressEvent, ControlProgressEvent.spanEnd.outcome, DataLossLevel, MigrationOperationClass, NamespaceAnswer, PlanQuestionVerb, ResolvedMigrationStatement and ResolvedRenameStatement, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -203,7 +203,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "6c9d31000110b3f9",
+    "fingerprint": "c18a9a5a07fd5bac",
     "reason": "It uses AccessWideningLevel, AppliedStatementReport, ChangeStrategy, ConsentStatementJson.kind, DataLossLevel, DbUpdateSuccess.mode, MigrationDataLossKind, MigrationPlanArgument, MigrationStatementJson, MigrationSubject, MigrationSubjectJson, MigrationsToTarget and PerSpaceExecutionEntry.kind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It uses `DbUpdateSuccess` and `PerSpaceExecutionEntry`, which changed because the contract marker is now called the contract signature, after the command that writes it, `db sign`: the property `marker` is `signature`."
   },
   {
@@ -212,7 +212,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "ca3013ece5c46874",
+    "fingerprint": "ac99638c729dc521",
     "reason": "DbUpdateSuccess.mode, and the sets it uses AccessWideningLevel, AppliedStatementReport, ChangeStrategy, ConsentStatementJson.kind, DataLossLevel, MigrationDataLossKind, MigrationPlanArgument, MigrationStatementJson, MigrationSubject, MigrationSubjectJson, MigrationsToTarget and PerSpaceExecutionEntry.kind, now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. The contract marker is now called the contract signature, after the command that writes it, `db sign`: the property `marker` is `signature`."
   },
   {
@@ -230,7 +230,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "f959168596d92c8e",
+    "fingerprint": "471aaafbbc97b6f3",
     "reason": "It uses ContractSourceDiagnostic.severity and EmitFailureCode, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -239,7 +239,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "3a6878767d03b01f",
+    "fingerprint": "25287c07bfb7d6bd",
     "reason": "EmitFailureCode now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -248,7 +248,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "dcefc14b04ff17cf",
+    "fingerprint": "75a5468f05e8dcc9",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It uses ColumnDefault, ContractFieldType, ContractSourceDiagnostic.severity, ControlActionName, ControlProgressEvent, ControlProgressEvent.spanEnd.outcome, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -257,7 +257,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "c75d5c4a01fe600a",
+    "fingerprint": "d86a7a330c22f08e",
     "reason": "It uses ContractSourceDiagnostic.severity and EmitFailureCode, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -275,7 +275,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "cab793f2c8f80b4c",
+    "fingerprint": "f0c6db87451983a4",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). This release also gives `CliInvocation` the optional `configLacksConnection`, and the verify, plan-target and statement inputs an optional `invocation`, so advice can add `--db <url>` (prisma/orm#31268). `CliInvocation` also gains the optional `refToAdvance`, the ref a `db migrate` run moves once it has applied, so advice after a failure can say whether the printed command moves a ref (prisma/orm#31284). It uses AccessWideningLevel, ChangeStrategy, ColumnDefault, ContractFieldType, ControlActionName, ControlProgressEvent, ControlProgressEvent.spanEnd.outcome, DataLossLevel, DatabaseCapabilitiesNotProvidedFinding, FailedCast.reason, FailedCheck.phase, FailedConversion.reason, MigrationDataLossKind, MigrationOperationClass, MigrationSubject, MismatchExplanation, ResolvedMigrationStatement, ResolvedRenameStatement, RowsWithoutValue.reason, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -284,7 +284,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "e0b8aa26c5835718",
+    "fingerprint": "43ad4c1198a2e59b",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). `db sign` also takes `force`, which signs even when the database's change policy permits only migrations. This release also gives `CliInvocation` the optional `configLacksConnection`, and the verify, plan-target and statement inputs an optional `invocation`, so advice can add `--db <url>` (prisma/orm#31268). `CliInvocation` also gains the optional `refToAdvance`, the ref a `db migrate` run moves once it has applied, so advice after a failure can say whether the printed command moves a ref (prisma/orm#31284). It uses AccessWideningLevel, ChangeStrategy, ColumnDefault, ContractFieldType, ControlActionName, ControlProgressEvent, ControlProgressEvent.spanEnd.outcome, DataLossLevel, DatabaseCapabilitiesNotProvidedFinding, MigrationOperationClass, MigrationSubject, MismatchExplanation, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -302,7 +302,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "43b86057d7c596a7",
+    "fingerprint": "0f6a017012929aee",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). A type it uses also changes in prisma/orm#31200: an unreadable-contract integrity violation (`contractUnreadable`) carries `hash`, the head whose snapshot could not be read, and the options of `db update` gain the optional `onUnreadableOrigin`. This release also gives `CliInvocation` the optional `configLacksConnection`, and the verify, plan-target and statement inputs an optional `invocation`, so advice can add `--db <url>` (prisma/orm#31268). `CliInvocation` also gains the optional `refToAdvance`, the ref a `db migrate` run moves once it has applied, so advice after a failure can say whether the printed command moves a ref (prisma/orm#31284). It uses AccessWideningLevel, AnsweredWithoutAsking.verb, ChangeStrategy, ColumnDefault, ContractFieldType, ControlActionName, ControlProgressEvent, ControlProgressEvent.spanEnd.outcome, DataLossLevel, DatabaseCapabilitiesNotProvidedFinding, FailedCast.reason, FailedCheck.phase, FailedConversion.reason, MigrationDataLossKind, MigrationOperationClass, MigrationSubject, MismatchExplanation, NamespaceAnswer, PlanQuestionVerb, ResolvedMigrationStatement, ResolvedRenameStatement, RowsWithoutValue.reason, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -311,7 +311,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "75d92ee3e4d25b1a",
+    "fingerprint": "0613f1925dbed768",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). This release also gives `CliInvocation` the optional `configLacksConnection`, and the verify, plan-target and statement inputs an optional `invocation`, so advice can add `--db <url>` (prisma/orm#31268). `CliInvocation` also gains the optional `refToAdvance`, the ref a `db migrate` run moves once it has applied, so advice after a failure can say whether the printed command moves a ref (prisma/orm#31284). It uses AccessWideningLevel, ChangeStrategy, ColumnDefault, ContractFieldType, ControlActionName, ControlProgressEvent, ControlProgressEvent.spanEnd.outcome, DataLossLevel, DatabaseCapabilitiesNotProvidedFinding, MigrationOperationClass, MigrationSubject, MismatchExplanation, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. The contract marker is now called the contract signature, after the command that writes it, `db sign`: `skipMarker` is `skipSignature`."
   },
   {
@@ -329,7 +329,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "dbc286b2b811673f",
+    "fingerprint": "6954e7416e973a7f",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). A type it uses also changes in prisma/orm#31200: an unreadable-contract integrity violation (`contractUnreadable`) carries `hash`, the head whose snapshot could not be read, and the options of `db update` gain the optional `onUnreadableOrigin`. Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332). This release also gives `CliInvocation` the optional `configLacksConnection`, and the verify, plan-target and statement inputs an optional `invocation`, so advice can add `--db <url>` (prisma/orm#31268). `CliInvocation` also gains the optional `refToAdvance`, the ref a `db migrate` run moves once it has applied, so advice after a failure can say whether the printed command moves a ref (prisma/orm#31284). It uses AccessWideningLevel, AnsweredWithoutAsking.verb, AppliedStatementReport, ChangeStrategy, ColumnDefault, ConsentStatementJson.kind, ContractFieldType, ContractSourceDiagnostic.severity, ControlActionName, ControlProgressEvent, ControlProgressEvent.spanEnd.outcome, DataLossLevel, DatabaseCapabilitiesNotProvidedFinding, DbInitSuccess.mode, DbUpdateSuccess.mode, EmitFailureCode, MigrationDataLossKind, MigrationOperationClass, MigrationPlanArgument, MigrationStatementJson, MigrationSubject, MigrationSubjectJson, MigrationsToTarget, MismatchExplanation, NamespaceAnswer, PerSpaceExecutionEntry.kind, PlanQuestionVerb, PslAttributeArgument, PslAttributeTarget, RenderContractDtsFailureCode, ResolvedMigrationStatement, ResolvedRenameStatement, SchemaLabelPartRole, SchemaViewNodeKind, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. `ControlClient` gains `readDatabaseConfig`, the commands read the database's policies through the family's `readDatabaseConfig` rather than from the application space's marker, and `db sign`'s result always carries the change policy in force (the default when the database records none). `MigrationPlanArguments` gains the internal `signRefused`, present when the database's change policy refuses `db sign`, so advice for a database with no marker does not offer it. `ControlClient` gains `readDatabaseConfig`, the commands read the database's policies through the family's `readDatabaseConfig` rather than from the application space's contract signature, and `db sign`'s result always carries the change policy in force (the default when the database records none). It uses `ControlClient`, `DbVerifyOptions`, `DbInitSuccess`, `DbUpdateSuccess`, `ExecuteDbVerifySuccess` and `MigrateSuccess`, which changed because the contract marker is now called the contract signature, after the command that writes it, `db sign`: `ContractMarkerRecord` is `ContractSignatureRecord`, `readAllMarkers` is `readAllSignatures`, `readMarker` is `readSignature`, `skipMarker` is `skipSignature`, the property `marker` is `signature`, `markerDrift` is `signatureDrift`, `markerHash` is `signatureHash` and `SpaceSignature` is `SpaceSignOutcome`."
   },
   {
@@ -338,7 +338,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "a93eccad5fe5df61",
+    "fingerprint": "05b72743ac327223",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. FromResolution now carries a catch-all member, and so does ContractFieldType, which it uses, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -347,8 +347,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "c2064cee4560d8b8",
-    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It uses MigrationOperationClass, AccessWideningLevel, ChangeStrategy, ContractFieldType, DataLossLevel and IntegrityViolation, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. The contract marker is now called the contract signature, after the command that writes it, `db sign`: `databaseMarkerHashBySpace` is `databaseSignatureHashBySpace`. It uses the set ContractAtResult.provenance, which is now open: it has a member whose value is '%future added value', so a later 8.x release may add a value, code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "4b794a855ecac216",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It uses MigrationOperationClass, AccessWideningLevel, ChangeStrategy, ContractFieldType, DataLossLevel and IntegrityViolation, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. The contract marker is now called the contract signature, after the command that writes it, `db sign`: `databaseMarkerHashBySpace` is `databaseSignatureHashBySpace`. It uses the set ContractAtResult.provenance, which is now open: it is written with NonExhaustive, which adds a member whose value is a FutureCase, so a later 8.x release may add a value, code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./cli/control-api",
@@ -356,7 +356,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "12352bb455487607",
+    "fingerprint": "91b72da88d18817d",
     "reason": "MigrationPlanArgument now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -365,7 +365,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "71dbbc3ea3701733",
+    "fingerprint": "ea5390eac5024f45",
     "reason": "It uses MigrationPlanArgument and MigrationsToTarget, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -374,7 +374,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "f73d9153020c6efe",
+    "fingerprint": "7102aa72996ef7b9",
     "reason": "It uses AppliedStatementReport, ConsentStatementJson.kind, MigrationOperationClass, MigrationStatementJson, MigrationSubjectJson, ResolvedMigrationStatement and ResolvedRenameStatement, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -383,7 +383,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "1094bf162ac5c704",
+    "fingerprint": "0e993357877182cc",
     "reason": "It uses MigrationPlanArgument, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -392,7 +392,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "03eb0ad8acb07e7e",
+    "fingerprint": "39464dfef5cef721",
     "reason": "It uses PlanQuestionVerb, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -401,7 +401,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "e3d2ba9ea340e83a",
+    "fingerprint": "af9f5845374428f5",
     "reason": "It uses NamespaceAnswer and PlanQuestionVerb, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -410,7 +410,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "7456b4a649d9c020",
+    "fingerprint": "f7d3f35c53cc05c1",
     "reason": "PlanQuestionVerb now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -419,7 +419,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "1e523189e63f5e89",
+    "fingerprint": "eaf50a2ff857a66b",
     "reason": "It uses RenderContractDtsFailureCode, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -428,7 +428,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "d0acb320c6bfb02e",
+    "fingerprint": "6f3ddf4197df918e",
     "reason": "RenderContractDtsFailureCode now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -437,7 +437,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "cdc77c8bf4bc29ef",
+    "fingerprint": "95ad90466315ca56",
     "reason": "It uses RenderContractDtsFailureCode, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -455,7 +455,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "f4aebd3e71b7e942",
+    "fingerprint": "b32d2d2c02ec6be8",
     "reason": "ResolveContractRefToSnapshotSuccess.source, and the sets it uses AccessWideningLevel, ChangeStrategy and DataLossLevel, now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -473,7 +473,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "7bc0bccf550ea1dc",
+    "fingerprint": "082c1b609bb241dc",
     "reason": "It uses MigrationOperationClass, AccessWideningLevel, ChangeStrategy, DataLossLevel and IntegrityViolation, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -482,8 +482,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "cc1cd91c5afc7a87",
-    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It uses AccessWideningLevel, ChangeStrategy, ColumnDefault, ContractFieldType, DataLossLevel, IntegrityViolation, MigrationOperationClass, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It uses the set ContractAtResult.provenance, which is now open: it has a member whose value is '%future added value', so a later 8.x release may add a value, code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "d1d201eebc109f45",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It uses AccessWideningLevel, ChangeStrategy, ColumnDefault, ContractFieldType, DataLossLevel, IntegrityViolation, MigrationOperationClass, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It uses the set ContractAtResult.provenance, which is now open: it is written with NonExhaustive, which adds a member whose value is a FutureCase, so a later 8.x release may add a value, code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./cli/control-api",
@@ -491,8 +491,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "6637b03c25daf54f",
-    "reason": "The `contractUnreadable` integrity violation now carries `hash`, the head whose contract snapshot could not be read, so a refusal and `migration check` can name that snapshot and the command that writes it again (prisma/orm#31200). It uses AccessWideningLevel, ChangeStrategy, ContractFieldType, DataLossLevel and IntegrityViolation, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It uses the set ContractAtResult.provenance, which is now open: it has a member whose value is '%future added value', so a later 8.x release may add a value, code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "ed59a22038c2e143",
+    "reason": "The `contractUnreadable` integrity violation now carries `hash`, the head whose contract snapshot could not be read, so a refusal and `migration check` can name that snapshot and the command that writes it again (prisma/orm#31200). It uses AccessWideningLevel, ChangeStrategy, ContractFieldType, DataLossLevel and IntegrityViolation, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It uses the set ContractAtResult.provenance, which is now open: it is written with NonExhaustive, which adds a member whose value is a FutureCase, so a later 8.x release may add a value, code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./cli/control-api",
@@ -500,8 +500,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "af190df767434b13",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). It also takes the option `whenFileUnreadable`: by default a ref or migration file it cannot read fails the load, and `'report'` keeps the aggregate without it for a command that lists and reports each such file, as `migration list`, `graph`, `status` and `check` do (prisma/orm#31200). It uses AccessWideningLevel, ChangeStrategy, ContractFieldType, DataLossLevel, IntegrityViolation, MigrationOperationClass and MigrationSubject, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. `ControlClient` gains `readDatabaseConfig`, the commands read the database's policies through the family's `readDatabaseConfig` rather than from the application space's marker, and `db sign`'s result always carries the change policy in force (the default when the database records none). `ControlClient` gains `readDatabaseConfig`, the commands read the database's policies through the family's `readDatabaseConfig` rather than from the application space's contract signature, and `db sign`'s result always carries the change policy in force (the default when the database records none). The contract marker is now called the contract signature, after the command that writes it, `db sign`: `markerLocation` is `signatureLocation`. It uses the set ContractAtResult.provenance, which is now open: it has a member whose value is '%future added value', so a later 8.x release may add a value, code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "49896bb5f8d4f1dc",
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). It also takes the option `whenFileUnreadable`: by default a ref or migration file it cannot read fails the load, and `'report'` keeps the aggregate without it for a command that lists and reports each such file, as `migration list`, `graph`, `status` and `check` do (prisma/orm#31200). It uses AccessWideningLevel, ChangeStrategy, ContractFieldType, DataLossLevel, IntegrityViolation, MigrationOperationClass and MigrationSubject, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. `ControlClient` gains `readDatabaseConfig`, the commands read the database's policies through the family's `readDatabaseConfig` rather than from the application space's marker, and `db sign`'s result always carries the change policy in force (the default when the database records none). `ControlClient` gains `readDatabaseConfig`, the commands read the database's policies through the family's `readDatabaseConfig` rather than from the application space's contract signature, and `db sign`'s result always carries the change policy in force (the default when the database records none). The contract marker is now called the contract signature, after the command that writes it, `db sign`: `markerLocation` is `signatureLocation`. It uses the set ContractAtResult.provenance, which is now open: it is written with NonExhaustive, which adds a member whose value is a FutureCase, so a later 8.x release may add a value, code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./cli/control-api",
@@ -509,7 +509,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "19eaa9f57224dc77",
+    "fingerprint": "5adfbaf88f497290",
     "reason": "`migration check` now reads, through the family's contract reader, each snapshot a later command interprets (each one a ref names, the space's head, and each one no migration of the space starts from), and reports each migration and ref it could not read, so a check space carries the family's reader, the space's head and the unreadable migrations and refs, all required (prisma/orm#31200). It uses AccessWideningLevel, ChangeStrategy, DataLossLevel and IntegrityViolation, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -518,7 +518,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "6e3c8b4e6fe8965e",
+    "fingerprint": "41ffc63d7d66fcee",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). A type it uses also changes in prisma/orm#31200: an unreadable-contract integrity violation (`contractUnreadable`) carries `hash`, the head whose snapshot could not be read, and the options of `db update` gain the optional `onUnreadableOrigin`. Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332). This release also gives `CliInvocation` the optional `configLacksConnection`, and the verify, plan-target and statement inputs an optional `invocation`, so advice can add `--db <url>` (prisma/orm#31268). `CliInvocation` also gains the optional `refToAdvance`, the ref a `db migrate` run moves once it has applied, so advice after a failure can say whether the printed command moves a ref (prisma/orm#31284). It uses AccessWideningLevel, AnsweredWithoutAsking.verb, AppliedStatementReport, ChangeStrategy, ColumnDefault, ConsentStatementJson.kind, ContractFieldType, ContractSourceDiagnostic.severity, ControlActionName, ControlProgressEvent, ControlProgressEvent.spanEnd.outcome, DataLossLevel, DatabaseCapabilitiesNotProvidedFinding, DbInitSuccess.mode, DbUpdateSuccess.mode, EmitFailureCode, MigrationDataLossKind, MigrationOperationClass, MigrationPlanArgument, MigrationStatementJson, MigrationSubject, MigrationSubjectJson, MigrationsToTarget, MismatchExplanation, NamespaceAnswer, PerSpaceExecutionEntry.kind, PlanQuestionVerb, PslAttributeArgument, PslAttributeTarget, RenderContractDtsFailureCode, ResolvedMigrationStatement, ResolvedRenameStatement, SchemaLabelPartRole, SchemaViewNodeKind, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. `ControlClient` gains `readDatabaseConfig`, the commands read the database's policies through the family's `readDatabaseConfig` rather than from the application space's marker, and `db sign`'s result always carries the change policy in force (the default when the database records none). `MigrationPlanArguments` gains the internal `signRefused`, present when the database's change policy refuses `db sign`, so advice for a database with no marker does not offer it. `ControlClient` gains `readDatabaseConfig`, the commands read the database's policies through the family's `readDatabaseConfig` rather than from the application space's contract signature, and `db sign`'s result always carries the change policy in force (the default when the database records none). It uses `ControlClient`, `DbVerifyOptions`, `DbInitSuccess`, `DbUpdateSuccess`, `ExecuteDbVerifySuccess` and `MigrateSuccess`, which changed because the contract marker is now called the contract signature, after the command that writes it, `db sign`: `ContractMarkerRecord` is `ContractSignatureRecord`, `readAllMarkers` is `readAllSignatures`, `readMarker` is `readSignature`, `skipMarker` is `skipSignature`, the property `marker` is `signature`, `markerDrift` is `signatureDrift`, `markerHash` is `signatureHash`, `SpaceSignature` is `SpaceSignOutcome` and `MarkerHashes` is `ContractSignatureHashes`."
   },
   {
@@ -527,8 +527,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "f9470e4f74f94f52",
-    "reason": "It takes one options object, in which the family's contract reader is required, so a caller cannot get a check that leaves the snapshots unread by leaving out an argument; each check space it returns also carries the space's head and the refs it could not read (prisma/orm#31200). It uses AccessWideningLevel, ChangeStrategy, ContractFieldType, DataLossLevel and IntegrityViolation, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It uses the set ContractAtResult.provenance, which is now open: it has a member whose value is '%future added value', so a later 8.x release may add a value, code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "dcc666a3487dfc8c",
+    "reason": "It takes one options object, in which the family's contract reader is required, so a caller cannot get a check that leaves the snapshots unread by leaving out an argument; each check space it returns also carries the space's head and the refs it could not read (prisma/orm#31200). It uses AccessWideningLevel, ChangeStrategy, ContractFieldType, DataLossLevel and IntegrityViolation, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It uses the set ContractAtResult.provenance, which is now open: it is written with NonExhaustive, which adds a member whose value is a FutureCase, so a later 8.x release may add a value, code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./cli/control-api",
@@ -536,7 +536,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "45fde0dee2bca52e",
+    "fingerprint": "6606fa6335368f82",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332). It uses ColumnDefault, ContractFieldType, ContractSourceDiagnostic.severity, ControlActionName, ControlProgressEvent, ControlProgressEvent.spanEnd.outcome, EmitFailureCode, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -545,7 +545,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "03a7fdee2a4fbd29",
+    "fingerprint": "aab8d05764b8a27e",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). This release also gives `CliInvocation` the optional `configLacksConnection`, and the verify, plan-target and statement inputs an optional `invocation`, so advice can add `--db <url>` (prisma/orm#31268). `CliInvocation` also gains the optional `refToAdvance`, the ref a `db migrate` run moves once it has applied, so advice after a failure can say whether the printed command moves a ref (prisma/orm#31284). It uses AccessWideningLevel, ChangeStrategy, ColumnDefault, ContractFieldType, ControlActionName, ControlProgressEvent, ControlProgressEvent.spanEnd.outcome, DataLossLevel, DatabaseCapabilitiesNotProvidedFinding, DbInitSuccess.mode, FailedCast.reason, FailedCheck.phase, FailedConversion.reason, MigrationDataLossKind, MigrationOperationClass, MigrationSubject, MismatchExplanation, PerSpaceExecutionEntry.kind, ResolvedMigrationStatement, ResolvedRenameStatement, RowsWithoutValue.reason, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It uses `DbInitSuccess` and `PerSpaceExecutionEntry`, which changed because the contract marker is now called the contract signature, after the command that writes it, `db sign`: the property `marker` is `signature`."
   },
   {
@@ -554,7 +554,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "2140c21b20d4132f",
+    "fingerprint": "be31bde2f54845f8",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). `db sign` also takes `force`, which signs even when the database's change policy permits only migrations, and its success result gains `changePolicy`, the change policy the database records. This release also gives `CliInvocation` the optional `configLacksConnection`, and the verify, plan-target and statement inputs an optional `invocation`, so advice can add `--db <url>` (prisma/orm#31268). `CliInvocation` also gains the optional `refToAdvance`, the ref a `db migrate` run moves once it has applied, so advice after a failure can say whether the printed command moves a ref (prisma/orm#31284). It uses AccessWideningLevel, ChangeStrategy, ColumnDefault, ContractFieldType, ControlActionName, ControlProgressEvent, ControlProgressEvent.spanEnd.outcome, DataLossLevel, DatabaseCapabilitiesNotProvidedFinding, MigrationOperationClass, MigrationSubject, MismatchExplanation, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. `ControlClient` gains `readDatabaseConfig`, the commands read the database's policies through the family's `readDatabaseConfig` rather than from the application space's marker, and `db sign`'s result always carries the change policy in force (the default when the database records none). `ControlClient` gains `readDatabaseConfig`, the commands read the database's policies through the family's `readDatabaseConfig` rather than from the application space's contract signature, and `db sign`'s result always carries the change policy in force (the default when the database records none). It uses `DbSignSpaceOutcome`, `DbSignSpaceFailure` and `DbSignSpaceMissingInvariants`, which changed because the contract marker is now called the contract signature, after the command that writes it, `db sign`: `SpaceSignature` is `SpaceSignOutcome` and `MarkerHashes` is `ContractSignatureHashes`."
   },
   {
@@ -563,7 +563,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "f2865d14e95dd717",
+    "fingerprint": "697ac591b8b46855",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). A type it uses also changes in prisma/orm#31200: an unreadable-contract integrity violation (`contractUnreadable`) carries `hash`, the head whose snapshot could not be read, and the options of `db update` gain the optional `onUnreadableOrigin`. This release also gives `CliInvocation` the optional `configLacksConnection`, and the verify, plan-target and statement inputs an optional `invocation`, so advice can add `--db <url>` (prisma/orm#31268). `CliInvocation` also gains the optional `refToAdvance`, the ref a `db migrate` run moves once it has applied, so advice after a failure can say whether the printed command moves a ref (prisma/orm#31284). It uses AccessWideningLevel, AnsweredWithoutAsking.verb, AppliedStatementReport, ChangeStrategy, ColumnDefault, ConsentStatementJson.kind, ContractFieldType, ControlActionName, ControlProgressEvent, ControlProgressEvent.spanEnd.outcome, DataLossLevel, DatabaseCapabilitiesNotProvidedFinding, DbUpdateSuccess.mode, FailedCast.reason, FailedCheck.phase, FailedConversion.reason, MigrationDataLossKind, MigrationOperationClass, MigrationPlanArgument, MigrationStatementJson, MigrationSubject, MigrationSubjectJson, MigrationsToTarget, MismatchExplanation, NamespaceAnswer, PerSpaceExecutionEntry.kind, PlanQuestionVerb, ResolvedMigrationStatement, ResolvedRenameStatement, RowsWithoutValue.reason, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. `MigrationPlanArguments` gains the internal `signRefused`, present when the database's change policy refuses `db sign`, so advice for a database with no marker does not offer it. It uses `DbUpdateSuccess` and `PerSpaceExecutionEntry`, which changed because the contract marker is now called the contract signature, after the command that writes it, `db sign`: the property `marker` is `signature`."
   },
   {
@@ -572,7 +572,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "eae9ce1c6fc3d1cb",
+    "fingerprint": "b410969059ccf9ac",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). This release also gives `CliInvocation` the optional `configLacksConnection`, and the verify, plan-target and statement inputs an optional `invocation`, so advice can add `--db <url>` (prisma/orm#31268). `CliInvocation` also gains the optional `refToAdvance`, the ref a `db migrate` run moves once it has applied, so advice after a failure can say whether the printed command moves a ref (prisma/orm#31284). It uses AccessWideningLevel, ChangeStrategy, ColumnDefault, ContractFieldType, ControlActionName, ControlProgressEvent, ControlProgressEvent.spanEnd.outcome, DataLossLevel, DatabaseCapabilitiesNotProvidedFinding, MigrationOperationClass, MigrationSubject, MismatchExplanation, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It uses `ExecuteDbVerifyOptions` and `ExecuteDbVerifySuccess`, which changed because the contract marker is now called the contract signature, after the command that writes it, `db sign`: `skipMarker` is `skipSignature` and `markerDrift` is `signatureDrift`."
   },
   {
@@ -581,8 +581,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "df4751102032d661",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). A type it uses also changes in prisma/orm#31200: an unreadable-contract integrity violation (`contractUnreadable`) carries `hash`, the head whose snapshot could not be read, and the options of `db update` gain the optional `onUnreadableOrigin`. Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332). This release also gives `CliInvocation` the optional `configLacksConnection`, and the verify, plan-target and statement inputs an optional `invocation`, so advice can add `--db <url>` (prisma/orm#31268). `ControlClient` gains the required method `bringPrismaSpaceUpToDate`, so a `createClient` factory passed to `executeMigrateShowPlan` must return a client that has it (prisma/orm#31234). `CliInvocation` also gains the optional `refToAdvance`, the ref a `db migrate` run moves once it has applied, so advice after a failure can say whether the printed command moves a ref (prisma/orm#31284). It uses AccessWideningLevel, AnsweredWithoutAsking.verb, AppliedStatementReport, ChangeStrategy, ColumnDefault, ConsentStatementJson.kind, ContractFieldType, ContractSourceDiagnostic.severity, ControlActionName, ControlProgressEvent, ControlProgressEvent.spanEnd.outcome, DataLossLevel, DatabaseCapabilitiesNotProvidedFinding, DbInitSuccess.mode, DbUpdateSuccess.mode, EmitFailureCode, IntegrityViolation, MigrationDataLossKind, MigrationOperationClass, MigrationPlanArgument, MigrationStatementJson, MigrationSubject, MigrationSubjectJson, MigrationsToTarget, MismatchExplanation, NamespaceAnswer, PerSpaceExecutionEntry.kind, PlanQuestionVerb, PslAttributeArgument, PslAttributeTarget, RenderContractDtsFailureCode, ResolvedMigrationStatement, ResolvedRenameStatement, SchemaLabelPartRole, SchemaViewNodeKind, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. `ControlClient` gains `readDatabaseConfig`, the commands read the database's policies through the family's `readDatabaseConfig` rather than from the application space's marker, and `db sign`'s result always carries the change policy in force (the default when the database records none). `MigrationPlanArguments` gains the internal `signRefused`, present when the database's change policy refuses `db sign`, so advice for a database with no marker does not offer it. `ControlClient` gains `readDatabaseConfig`, the commands read the database's policies through the family's `readDatabaseConfig` rather than from the application space's contract signature, and `db sign`'s result always carries the change policy in force (the default when the database records none). It uses `MigrateShowPlanSuccess`, `ControlClient`, `DbVerifyOptions`, `DbInitSuccess`, `DbUpdateSuccess` and `ExecuteDbVerifySuccess`, which changed because the contract marker is now called the contract signature, after the command that writes it, `db sign`: `databaseMarkerHashBySpace` is `databaseSignatureHashBySpace`, `ContractMarkerRecord` is `ContractSignatureRecord`, `readAllMarkers` is `readAllSignatures`, `readMarker` is `readSignature`, `skipMarker` is `skipSignature`, the property `marker` is `signature`, `markerDrift` is `signatureDrift` and `markerHash` is `signatureHash`. It uses the set ContractAtResult.provenance, which is now open: it has a member whose value is '%future added value', so a later 8.x release may add a value, code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "856dde9f8ef8863f",
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). A type it uses also changes in prisma/orm#31200: an unreadable-contract integrity violation (`contractUnreadable`) carries `hash`, the head whose snapshot could not be read, and the options of `db update` gain the optional `onUnreadableOrigin`. Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332). This release also gives `CliInvocation` the optional `configLacksConnection`, and the verify, plan-target and statement inputs an optional `invocation`, so advice can add `--db <url>` (prisma/orm#31268). `ControlClient` gains the required method `bringPrismaSpaceUpToDate`, so a `createClient` factory passed to `executeMigrateShowPlan` must return a client that has it (prisma/orm#31234). `CliInvocation` also gains the optional `refToAdvance`, the ref a `db migrate` run moves once it has applied, so advice after a failure can say whether the printed command moves a ref (prisma/orm#31284). It uses AccessWideningLevel, AnsweredWithoutAsking.verb, AppliedStatementReport, ChangeStrategy, ColumnDefault, ConsentStatementJson.kind, ContractFieldType, ContractSourceDiagnostic.severity, ControlActionName, ControlProgressEvent, ControlProgressEvent.spanEnd.outcome, DataLossLevel, DatabaseCapabilitiesNotProvidedFinding, DbInitSuccess.mode, DbUpdateSuccess.mode, EmitFailureCode, IntegrityViolation, MigrationDataLossKind, MigrationOperationClass, MigrationPlanArgument, MigrationStatementJson, MigrationSubject, MigrationSubjectJson, MigrationsToTarget, MismatchExplanation, NamespaceAnswer, PerSpaceExecutionEntry.kind, PlanQuestionVerb, PslAttributeArgument, PslAttributeTarget, RenderContractDtsFailureCode, ResolvedMigrationStatement, ResolvedRenameStatement, SchemaLabelPartRole, SchemaViewNodeKind, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. `ControlClient` gains `readDatabaseConfig`, the commands read the database's policies through the family's `readDatabaseConfig` rather than from the application space's marker, and `db sign`'s result always carries the change policy in force (the default when the database records none). `MigrationPlanArguments` gains the internal `signRefused`, present when the database's change policy refuses `db sign`, so advice for a database with no marker does not offer it. `ControlClient` gains `readDatabaseConfig`, the commands read the database's policies through the family's `readDatabaseConfig` rather than from the application space's contract signature, and `db sign`'s result always carries the change policy in force (the default when the database records none). It uses `MigrateShowPlanSuccess`, `ControlClient`, `DbVerifyOptions`, `DbInitSuccess`, `DbUpdateSuccess` and `ExecuteDbVerifySuccess`, which changed because the contract marker is now called the contract signature, after the command that writes it, `db sign`: `databaseMarkerHashBySpace` is `databaseSignatureHashBySpace`, `ContractMarkerRecord` is `ContractSignatureRecord`, `readAllMarkers` is `readAllSignatures`, `readMarker` is `readSignature`, `skipMarker` is `skipSignature`, the property `marker` is `signature`, `markerDrift` is `signatureDrift` and `markerHash` is `signatureHash`. It uses the set ContractAtResult.provenance, which is now open: it is written with NonExhaustive, which adds a member whose value is a FutureCase, so a later 8.x release may add a value, code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./cli/control-api",
@@ -590,7 +590,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "d5e7a74ceea2da69",
+    "fingerprint": "a4fbd4bc85227d65",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). A type it uses also changes in prisma/orm#31200: an unreadable-contract integrity violation (`contractUnreadable`) carries `hash`, the head whose snapshot could not be read, and the options of `db update` gain the optional `onUnreadableOrigin`. Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332). This release also gives `CliInvocation` the optional `configLacksConnection`, and the verify, plan-target and statement inputs an optional `invocation`, so advice can add `--db <url>` (prisma/orm#31268). `CliInvocation` also gains the optional `refToAdvance`, the ref a `db migrate` run moves once it has applied, so advice after a failure can say whether the printed command moves a ref (prisma/orm#31284). It uses AccessWideningLevel, AnsweredWithoutAsking.verb, AppliedStatementReport, ChangeStrategy, ColumnDefault, ConsentStatementJson.kind, ContractFieldType, ContractSourceDiagnostic.severity, ControlActionName, ControlProgressEvent, ControlProgressEvent.spanEnd.outcome, DataLossLevel, DbInitSuccess.mode, DbUpdateSuccess.mode, EmitFailureCode, MigrationDataLossKind, MigrationOperationClass, MigrationPlanArgument, MigrationStatementJson, MigrationSubject, MigrationSubjectJson, MigrationsToTarget, NamespaceAnswer, PerSpaceExecutionEntry.kind, PlanQuestionVerb, PslAttributeArgument, PslAttributeTarget, RenderContractDtsFailureCode, ResolvedMigrationStatement, ResolvedRenameStatement, SchemaLabelPartRole, SchemaViewNodeKind, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. `ControlClient` gains `readDatabaseConfig`, the commands read the database's policies through the family's `readDatabaseConfig` rather than from the application space's marker, and `db sign`'s result always carries the change policy in force (the default when the database records none). `MigrationPlanArguments` gains the internal `signRefused`, present when the database's change policy refuses `db sign`, so advice for a database with no marker does not offer it. `ControlClient` gains `readDatabaseConfig`, the commands read the database's policies through the family's `readDatabaseConfig` rather than from the application space's contract signature, and `db sign`'s result always carries the change policy in force (the default when the database records none). It uses `ControlClient`, `DbVerifyOptions`, `DbInitSuccess`, `DbUpdateSuccess`, `ExecuteDbVerifySuccess` and `MigrateSuccess`, which changed because the contract marker is now called the contract signature, after the command that writes it, `db sign`: `ContractMarkerRecord` is `ContractSignatureRecord`, `readAllMarkers` is `readAllSignatures`, `readMarker` is `readSignature`, `skipMarker` is `skipSignature`, the property `marker` is `signature`, `markerDrift` is `signatureDrift`, `markerHash` is `signatureHash` and `SpaceSignature` is `SpaceSignOutcome`."
   },
   {
@@ -599,7 +599,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "f50f660788c53bdb",
+    "fingerprint": "2b75c826a295d0cd",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). A type it uses also changes in prisma/orm#31200: an unreadable-contract integrity violation (`contractUnreadable`) carries `hash`, the head whose snapshot could not be read, and the options of `db update` gain the optional `onUnreadableOrigin`. Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332). This release also gives `CliInvocation` the optional `configLacksConnection`, and the verify, plan-target and statement inputs an optional `invocation`, so advice can add `--db <url>` (prisma/orm#31268). `CliInvocation` also gains the optional `refToAdvance`, the ref a `db migrate` run moves once it has applied, so advice after a failure can say whether the printed command moves a ref (prisma/orm#31284). It uses AccessWideningLevel, AnsweredWithoutAsking.verb, AppliedStatementReport, ChangeStrategy, ColumnDefault, ConsentStatementJson.kind, ContractFieldType, ContractSourceDiagnostic.severity, ContractSpaceSeedPhaseRecord.action, ControlActionName, ControlProgressEvent, ControlProgressEvent.spanEnd.outcome, DataLossLevel, DbInitSuccess.mode, DbUpdateSuccess.mode, EmitFailureCode, MigrationDataLossKind, MigrationOperationClass, MigrationPlanArgument, MigrationStatementJson, MigrationSubject, MigrationSubjectJson, MigrationsToTarget, NamespaceAnswer, PerSpaceExecutionEntry.kind, PlanQuestionVerb, PslAttributeArgument, PslAttributeTarget, RenderContractDtsFailureCode, ResolvedMigrationStatement, ResolvedRenameStatement, SchemaLabelPartRole, SchemaViewNodeKind, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. `ControlClient` gains `readDatabaseConfig`, the commands read the database's policies through the family's `readDatabaseConfig` rather than from the application space's marker, and `db sign`'s result always carries the change policy in force (the default when the database records none). `MigrationPlanArguments` gains the internal `signRefused`, present when the database's change policy refuses `db sign`, so advice for a database with no marker does not offer it. `ControlClient` gains `readDatabaseConfig`, the commands read the database's policies through the family's `readDatabaseConfig` rather than from the application space's contract signature, and `db sign`'s result always carries the change policy in force (the default when the database records none). It uses `ControlClient`, `DbVerifyOptions`, `DbInitSuccess`, `DbUpdateSuccess`, `ExecuteDbVerifySuccess` and `MigrateSuccess`, which changed because the contract marker is now called the contract signature, after the command that writes it, `db sign`: `ContractMarkerRecord` is `ContractSignatureRecord`, `readAllMarkers` is `readAllSignatures`, `readMarker` is `readSignature`, `skipMarker` is `skipSignature`, the property `marker` is `signature`, `markerDrift` is `signatureDrift`, `markerHash` is `signatureHash` and `SpaceSignature` is `SpaceSignOutcome`."
   },
   {
@@ -635,7 +635,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "b095c1dacbc2ae28",
+    "fingerprint": "9593e8401a25c3d8",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). A type it uses also changes in prisma/orm#31200: an unreadable-contract integrity violation (`contractUnreadable`) carries `hash`, the head whose snapshot could not be read, and the options of `db update` gain the optional `onUnreadableOrigin`. It uses IntegrityViolation, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -653,8 +653,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "e877b53e609a788f",
-    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It uses AccessWideningLevel, ChangeStrategy, ColumnDefault, ContractFieldType, DataLossLevel, IntegrityViolation, MigrationOperationClass, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It uses the set ContractAtResult.provenance, which is now open: it has a member whose value is '%future added value', so a later 8.x release may add a value, code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "f4a12c3c6b376a8f",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It uses AccessWideningLevel, ChangeStrategy, ColumnDefault, ContractFieldType, DataLossLevel, IntegrityViolation, MigrationOperationClass, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It uses the set ContractAtResult.provenance, which is now open: it is written with NonExhaustive, which adds a member whose value is a FutureCase, so a later 8.x release may add a value, code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./cli/control-api",
@@ -662,7 +662,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "dc594ff2c9dd52ef",
+    "fingerprint": "4f6e55848d028a76",
     "reason": "The `contractUnreadable` integrity violation now carries `hash`, the head whose contract snapshot could not be read, so a refusal and `migration check` can name that snapshot and the command that writes it again (prisma/orm#31200). It uses IntegrityViolation, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -671,8 +671,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "2b63e69fcbbfb0c3",
-    "reason": "The `contractUnreadable` integrity violation now carries `hash`, the head whose contract snapshot could not be read, so a refusal and `migration check` can name that snapshot and the command that writes it again (prisma/orm#31200). It uses AccessWideningLevel, ChangeStrategy, ContractFieldType, DataLossLevel and IntegrityViolation, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It uses the set ContractAtResult.provenance, which is now open: it has a member whose value is '%future added value', so a later 8.x release may add a value, code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "33ee087eca5f436f",
+    "reason": "The `contractUnreadable` integrity violation now carries `hash`, the head whose contract snapshot could not be read, so a refusal and `migration check` can name that snapshot and the command that writes it again (prisma/orm#31200). It uses AccessWideningLevel, ChangeStrategy, ContractFieldType, DataLossLevel and IntegrityViolation, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It uses the set ContractAtResult.provenance, which is now open: it is written with NonExhaustive, which adds a member whose value is a FutureCase, so a later 8.x release may add a value, code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./cli/control-api",
@@ -689,8 +689,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "74578b78dd806eaf",
-    "reason": "The `contractUnreadable` integrity violation now carries `hash`, the head whose contract snapshot could not be read, so a refusal and `migration check` can name that snapshot and the command that writes it again (prisma/orm#31200). It uses AccessWideningLevel, ChangeStrategy, ContractFieldType, DataLossLevel and IntegrityViolation, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It uses the set ContractAtResult.provenance, which is now open: it has a member whose value is '%future added value', so a later 8.x release may add a value, code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "82761e1f182ac59f",
+    "reason": "The `contractUnreadable` integrity violation now carries `hash`, the head whose contract snapshot could not be read, so a refusal and `migration check` can name that snapshot and the command that writes it again (prisma/orm#31200). It uses AccessWideningLevel, ChangeStrategy, ContractFieldType, DataLossLevel and IntegrityViolation, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It uses the set ContractAtResult.provenance, which is now open: it is written with NonExhaustive, which adds a member whose value is a FutureCase, so a later 8.x release may add a value, code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./cli/control-api",
@@ -698,8 +698,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "91546d2fe329ebb6",
-    "reason": "The `contractUnreadable` integrity violation now carries `hash`, the head whose contract snapshot could not be read, so a refusal and `migration check` can name that snapshot and the command that writes it again (prisma/orm#31200). It uses AccessWideningLevel, ChangeStrategy, ContractFieldType, DataLossLevel and IntegrityViolation, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It uses the set ContractAtResult.provenance, which is now open: it has a member whose value is '%future added value', so a later 8.x release may add a value, code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "0effdc8e48c914a4",
+    "reason": "The `contractUnreadable` integrity violation now carries `hash`, the head whose contract snapshot could not be read, so a refusal and `migration check` can name that snapshot and the command that writes it again (prisma/orm#31200). It uses AccessWideningLevel, ChangeStrategy, ContractFieldType, DataLossLevel and IntegrityViolation, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It uses the set ContractAtResult.provenance, which is now open: it is written with NonExhaustive, which adds a member whose value is a FutureCase, so a later 8.x release may add a value, code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./cli/control-api",
@@ -707,7 +707,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "35f34320ee5ea87b",
+    "fingerprint": "1efeaa4c830e6f73",
     "reason": "It uses AccessWideningLevel, ChangeStrategy, ContractRefProvenance and DataLossLevel, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It now requires `migrationDirResolution`, the directory the command ran in and the space's migrations directory, so a contract reference can be a path to a migration directory (prisma/orm#31288)."
   },
   {
@@ -716,7 +716,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "6005d13f7c1c1ce1",
+    "fingerprint": "d3ba2c0d532234c0",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). It uses AccessWideningLevel, ChangeStrategy, DataLossLevel and ResolveContractRefToSnapshotSuccess.source, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It now requires `migrationDirResolution`, the directory the command ran in and the space's migrations directory, so a contract reference can be a path to a migration directory (prisma/orm#31288)."
   },
   {
@@ -725,8 +725,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "20da7f2c0c40c053",
-    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. This release also gives `CliInvocation` the optional `configLacksConnection`, and the verify, plan-target and statement inputs an optional `invocation`, so advice can add `--db <url>` (prisma/orm#31268). `CliInvocation` also gains the optional `refToAdvance`, the ref a `db migrate` run moves once it has applied, so advice after a failure can say whether the printed command moves a ref (prisma/orm#31284). It uses AccessWideningLevel, ChangeStrategy, ContractFieldType, DataLossLevel and FromResolution, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It now requires `migrationDirResolution`, the directory the command ran in and the space's migrations directory, so a contract reference can be a path to a migration directory (prisma/orm#31288). It uses the set ContractAtResult.provenance, which is now open: it has a member whose value is '%future added value', so a later 8.x release may add a value, code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "a23c2a511693962b",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. This release also gives `CliInvocation` the optional `configLacksConnection`, and the verify, plan-target and statement inputs an optional `invocation`, so advice can add `--db <url>` (prisma/orm#31268). `CliInvocation` also gains the optional `refToAdvance`, the ref a `db migrate` run moves once it has applied, so advice after a failure can say whether the printed command moves a ref (prisma/orm#31284). It uses AccessWideningLevel, ChangeStrategy, ContractFieldType, DataLossLevel and FromResolution, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It now requires `migrationDirResolution`, the directory the command ran in and the space's migrations directory, so a contract reference can be a path to a migration directory (prisma/orm#31288). It uses the set ContractAtResult.provenance, which is now open: it is written with NonExhaustive, which adds a member whose value is a FutureCase, so a later 8.x release may add a value, code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./cli/control-api",
@@ -734,7 +734,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "32ffbe2109aab9e2",
+    "fingerprint": "83e1458c974e76a2",
     "reason": "It uses AccessWideningLevel, ChangeStrategy, DataLossLevel and MigrationRefProvenance, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -752,7 +752,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "bbfe6d36ba493272",
+    "fingerprint": "a6ee9dab3266e16f",
     "reason": "It uses ContractSpaceSeedPhaseRecord.action and MigrationOperationClass, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -761,7 +761,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "941196224a08eed2",
+    "fingerprint": "cc108938cde5c2cb",
     "reason": "`migration check` now reads, through the family's contract reader, each snapshot a later command interprets (each one a ref names, the space's head, and each one no migration of the space starts from), and reports each migration and ref it could not read, so a check space carries the family's reader, the space's head and the unreadable migrations and refs, all required (prisma/orm#31200). It uses AccessWideningLevel, ChangeStrategy, DataLossLevel and IntegrityViolation, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -770,7 +770,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "c15364fb91b100a0",
+    "fingerprint": "39530818ad5473d3",
     "reason": "It uses ContractSourceFormat and ContractEntryInput, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -878,8 +878,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "a130cabae8228ef5",
-    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It uses MigrationOperationClass, AccessWideningLevel, ChangeStrategy, ContractFieldType and DataLossLevel, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It uses the set ContractAtResult.provenance, which is now open: it has a member whose value is '%future added value', so a later 8.x release may add a value, code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "801216c68a59a54c",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It uses MigrationOperationClass, AccessWideningLevel, ChangeStrategy, ContractFieldType and DataLossLevel, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It uses the set ContractAtResult.provenance, which is now open: it is written with NonExhaustive, which adds a member whose value is a FutureCase, so a later 8.x release may add a value, code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./migration-tools",
@@ -914,8 +914,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "582ce9520920be1c",
-    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It uses MigrationOperationClass, AccessWideningLevel, ChangeStrategy, ContractFieldType, DataLossLevel and IntegrityViolation, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It uses the set ContractAtResult.provenance, which is now open: it has a member whose value is '%future added value', so a later 8.x release may add a value, code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "eeb3e380bc6a436d",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It uses MigrationOperationClass, AccessWideningLevel, ChangeStrategy, ContractFieldType, DataLossLevel and IntegrityViolation, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It uses the set ContractAtResult.provenance, which is now open: it is written with NonExhaustive, which adds a member whose value is a FutureCase, so a later 8.x release may add a value, code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./migration-tools",
@@ -932,7 +932,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "71d18ba4e121baf3",
+    "fingerprint": "9c9bb7b60026e660",
     "reason": "ExtensionSpaceApplyPathOutcome now carries a catch-all member, and so does MigrationOperationClass, which it uses, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -941,8 +941,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "2c70be7c10658d09",
-    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It uses MigrationOperationClass, AccessWideningLevel, ChangeStrategy, ContractFieldType, DataLossLevel and PackageLoadProblem, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It uses the set ContractAtResult.provenance, which is now open: it has a member whose value is '%future added value', so a later 8.x release may add a value, code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "0a16bce923a734ec",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It uses MigrationOperationClass, AccessWideningLevel, ChangeStrategy, ContractFieldType, DataLossLevel and PackageLoadProblem, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It uses the set ContractAtResult.provenance, which is now open: it is written with NonExhaustive, which adds a member whose value is a FutureCase, so a later 8.x release may add a value, code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./migration-tools",
@@ -950,8 +950,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "542f642ea75af1ba",
-    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It uses MigrationOperationClass, AccessWideningLevel, ChangeStrategy, ContractFieldType, DataLossLevel and PackageLoadProblem, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It uses the set ContractAtResult.provenance, which is now open: it has a member whose value is '%future added value', so a later 8.x release may add a value, code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "b253f01946c211ab",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It uses MigrationOperationClass, AccessWideningLevel, ChangeStrategy, ContractFieldType, DataLossLevel and PackageLoadProblem, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It uses the set ContractAtResult.provenance, which is now open: it is written with NonExhaustive, which adds a member whose value is a FutureCase, so a later 8.x release may add a value, code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./migration-tools",
@@ -959,7 +959,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "0076e7ab602854b6",
+    "fingerprint": "713ef1056e85d058",
     "reason": "IntegrityViolation now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -1076,7 +1076,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "db5258cfd79e0efd",
+    "fingerprint": "07dab0dbf109b047",
     "reason": "PackageLoadProblem now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -1085,7 +1085,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "394d891cbfb59820",
+    "fingerprint": "1b9b38ca7eb69a53",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. PerSpacePlan.strategy, and the sets it uses MigrationOperationClass, ContractFieldType, ResolvedMigrationStatement and ResolvedRenameStatement, now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -1094,7 +1094,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "e5c4c806553294f4",
+    "fingerprint": "3f18d00851bfccbb",
     "reason": "PlannerError, and the sets it uses MigrationOperationClass, ResolvedMigrationStatement and ResolvedRenameStatement, now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -1103,8 +1103,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "6459c926f2ba7e64",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). A type it uses also changes in prisma/orm#31200: an unreadable-contract integrity violation (`contractUnreadable`) carries `hash`, the head whose snapshot could not be read, and the options of `db update` gain the optional `onUnreadableOrigin`. It uses MigrationOperationClass, AccessWideningLevel, ChangeStrategy, ColumnDefault, ContractFieldType, DataLossLevel, DatabaseCapabilitiesNotProvidedFinding, FailedCast.reason, FailedCheck.phase, FailedConversion.reason, IntegrityViolation, MigrationDataLossKind, MigrationSubject, MismatchExplanation, ResolvedMigrationStatement, ResolvedRenameStatement, RowsWithoutValue.reason, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It uses `AggregateCurrentDBState` and `ContractSignatureRecordLike`, which changed because the contract marker is now called the contract signature, after the command that writes it, `db sign`: `ContractMarkerRecordLike` is `ContractSignatureRecordLike` and `markersBySpaceId` is `signaturesBySpaceId`. It uses the set ContractAtResult.provenance, which is now open: it has a member whose value is '%future added value', so a later 8.x release may add a value, code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "a30a86ba48a99366",
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). A type it uses also changes in prisma/orm#31200: an unreadable-contract integrity violation (`contractUnreadable`) carries `hash`, the head whose snapshot could not be read, and the options of `db update` gain the optional `onUnreadableOrigin`. It uses MigrationOperationClass, AccessWideningLevel, ChangeStrategy, ColumnDefault, ContractFieldType, DataLossLevel, DatabaseCapabilitiesNotProvidedFinding, FailedCast.reason, FailedCheck.phase, FailedConversion.reason, IntegrityViolation, MigrationDataLossKind, MigrationSubject, MismatchExplanation, ResolvedMigrationStatement, ResolvedRenameStatement, RowsWithoutValue.reason, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It uses `AggregateCurrentDBState` and `ContractSignatureRecordLike`, which changed because the contract marker is now called the contract signature, after the command that writes it, `db sign`: `ContractMarkerRecordLike` is `ContractSignatureRecordLike` and `markersBySpaceId` is `signaturesBySpaceId`. It uses the set ContractAtResult.provenance, which is now open: it is written with NonExhaustive, which adds a member whose value is a FutureCase, so a later 8.x release may add a value, code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./migration-tools",
@@ -1112,7 +1112,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "d9a5f2562f012c09",
+    "fingerprint": "bc7ba978d066c166",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It uses MigrationOperationClass, ContractFieldType, PerSpacePlan.strategy, PlannerError, ResolvedMigrationStatement and ResolvedRenameStatement, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -1121,7 +1121,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "493fb2f705aa945c",
+    "fingerprint": "0bbfb7081bff5cbf",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It uses MigrationOperationClass, ContractFieldType, PerSpacePlan.strategy, ResolvedMigrationStatement and ResolvedRenameStatement, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -1130,7 +1130,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "580185817e74de86",
+    "fingerprint": "f26fcf1f02b5f701",
     "reason": "It uses MigrationOperationClass and PackageLoadProblem, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -1202,8 +1202,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "9d027ab546e98d55",
-    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. Its `space` now needs only a space's contract, migration graph, head reference and migrations, so the Prisma space, which has no folder on disk, can be passed (prisma/orm#31234). It uses AccessWideningLevel, ChangeStrategy, ContractFieldType, DataLossLevel, MigrationOperationClass and MigrationSubject, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. The contract marker is now called the contract signature, after the command that writes it, `db sign`: `ContractMarkerRecordLike` is `ContractSignatureRecordLike` and `currentMarker` is `currentSignature`. It uses the set ContractAtResult.provenance, which is now open: it has a member whose value is '%future added value', so a later 8.x release may add a value, code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "53213bf56b215ae5",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. Its `space` now needs only a space's contract, migration graph, head reference and migrations, so the Prisma space, which has no folder on disk, can be passed (prisma/orm#31234). It uses AccessWideningLevel, ChangeStrategy, ContractFieldType, DataLossLevel, MigrationOperationClass and MigrationSubject, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. The contract marker is now called the contract signature, after the command that writes it, `db sign`: `ContractMarkerRecordLike` is `ContractSignatureRecordLike` and `currentMarker` is `currentSignature`. It uses the set ContractAtResult.provenance, which is now open: it is written with NonExhaustive, which adds a member whose value is a FutureCase, so a later 8.x release may add a value, code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./migration-tools",
@@ -1211,7 +1211,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "5fe60d2b1f0af8bb",
+    "fingerprint": "ee99ab311a2ffc1d",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. ResolveRecordedPathOutcome, and the sets it uses MigrationOperationClass, ContractFieldType, PerSpacePlan.strategy, ResolvedMigrationStatement and ResolvedRenameStatement, now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -1220,7 +1220,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "1d0ddc57a01589e9",
+    "fingerprint": "dda5de5fbf8d04c8",
     "reason": "ScaffoldRuntime now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -1247,7 +1247,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "39fe58f1ed30f23a",
+    "fingerprint": "fab83ab103f789ed",
     "reason": "SpaceVerifierViolation now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. The contract marker is now called the contract signature, after the command that writes it, `db sign`: `markerHash` is `signatureHash`, `markerInvariants` is `signatureInvariants` and `orphanMarker` is `orphanSignature`."
   },
   {
@@ -1256,8 +1256,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "0fab94c196dd8691",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). A type it uses also changes in prisma/orm#31200: an unreadable-contract integrity violation (`contractUnreadable`) carries `hash`, the head whose snapshot could not be read, and the options of `db update` gain the optional `onUnreadableOrigin`. It uses MigrationOperationClass, AccessWideningLevel, ChangeStrategy, ContractFieldType, DataLossLevel, DatabaseCapabilitiesNotProvidedFinding, IntegrityViolation and MismatchExplanation, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. The contract marker is now called the contract signature, after the command that writes it, `db sign`: `ContractMarkerRecordLike` is `ContractSignatureRecordLike` and `markersBySpaceId` is `signaturesBySpaceId`. It uses the set ContractAtResult.provenance, which is now open: it has a member whose value is '%future added value', so a later 8.x release may add a value, code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "43079aa0b44c6898",
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). A type it uses also changes in prisma/orm#31200: an unreadable-contract integrity violation (`contractUnreadable`) carries `hash`, the head whose snapshot could not be read, and the options of `db update` gain the optional `onUnreadableOrigin`. It uses MigrationOperationClass, AccessWideningLevel, ChangeStrategy, ContractFieldType, DataLossLevel, DatabaseCapabilitiesNotProvidedFinding, IntegrityViolation and MismatchExplanation, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. The contract marker is now called the contract signature, after the command that writes it, `db sign`: `ContractMarkerRecordLike` is `ContractSignatureRecordLike` and `markersBySpaceId` is `signaturesBySpaceId`. It uses the set ContractAtResult.provenance, which is now open: it is written with NonExhaustive, which adds a member whose value is a FutureCase, so a later 8.x release may add a value, code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./migration-tools",
@@ -1265,7 +1265,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "73fd779fb388c406",
+    "fingerprint": "6ba663ebd56be6c4",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). It uses MarkerCheckResult, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It uses ContractSignatureCheckResult, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. The contract marker is now called the contract signature, after the command that writes it, `db sign`: `markerCheck` is `signatureCheck`. It uses `VerifierSuccess`, `ContractSignatureCheckSection`, `ContractSignatureRecordLike` and `ContractSignatureCheckResult`, which changed because the contract marker is now called the contract signature, after the command that writes it, `db sign`: `MarkerCheckSection` is `ContractSignatureCheckSection`, `ContractMarkerRecordLike` is `ContractSignatureRecordLike`, `MarkerCheckResult` is `ContractSignatureCheckResult`, `orphanMarkers` is `orphanSignatures` and `markerHash` is `signatureHash`."
   },
   {
@@ -1274,7 +1274,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "096fa93f07ddf599",
+    "fingerprint": "28602c5dfe2be3e6",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). It uses MarkerCheckResult, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It uses ContractSignatureCheckResult, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. The contract marker is now called the contract signature, after the command that writes it, `db sign`: `markerCheck` is `signatureCheck` and `MarkerCheckSection` is `ContractSignatureCheckSection`. It uses `ContractSignatureCheckSection`, `ContractSignatureRecordLike` and `ContractSignatureCheckResult`, which changed because the contract marker is now called the contract signature, after the command that writes it, `db sign`: `ContractMarkerRecordLike` is `ContractSignatureRecordLike`, `MarkerCheckResult` is `ContractSignatureCheckResult`, `orphanMarkers` is `orphanSignatures` and `markerHash` is `signatureHash`."
   },
   {
@@ -1283,7 +1283,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "c404a6bafebe05a8",
+    "fingerprint": "3cf7f0f1bb16f156",
     "reason": "It uses SpaceVerifierViolation, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. The contract marker is now called the contract signature, after the command that writes it, `db sign`: `markerInvariants` is `signatureInvariants`. It uses `SpaceVerifierViolation`, which changed because the contract marker is now called the contract signature, after the command that writes it, `db sign`: `markerHash` is `signatureHash` and `orphanMarker` is `orphanSignature`."
   },
   {
@@ -1319,8 +1319,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "62c1288b47b7b9ca",
-    "reason": "The `contractUnreadable` integrity violation now carries `hash`, the head whose contract snapshot could not be read, so a refusal and `migration check` can name that snapshot and the command that writes it again (prisma/orm#31200). It uses AccessWideningLevel, ChangeStrategy, ContractFieldType, DataLossLevel and IntegrityViolation, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It uses the set ContractAtResult.provenance, which is now open: it has a member whose value is '%future added value', so a later 8.x release may add a value, code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "c9aed50e680f2e6b",
+    "reason": "The `contractUnreadable` integrity violation now carries `hash`, the head whose contract snapshot could not be read, so a refusal and `migration check` can name that snapshot and the command that writes it again (prisma/orm#31200). It uses AccessWideningLevel, ChangeStrategy, ContractFieldType, DataLossLevel and IntegrityViolation, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It uses the set ContractAtResult.provenance, which is now open: it is written with NonExhaustive, which adds a member whose value is a FutureCase, so a later 8.x release may add a value, code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./migration-tools",
@@ -1328,7 +1328,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "06211a2485763488",
+    "fingerprint": "6fd1a34901bf5ce8",
     "reason": "It uses MigrationOperationClass and ExtensionSpaceApplyPathOutcome, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It uses `ComputeExtensionSpaceApplyPathInputs`, which changed because the contract marker is now called the contract signature, after the command that writes it, `db sign`: `currentMarkerHash` is `currentSignatureHash` and `currentMarkerInvariants` is `currentSignatureInvariants`."
   },
   {
@@ -1337,8 +1337,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "5a94c179aa056e39",
-    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It uses AccessWideningLevel, ChangeStrategy, ContractFieldType, DataLossLevel, IntegrityViolation and PackageLoadProblem, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It uses the set ContractAtResult.provenance, which is now open: it has a member whose value is '%future added value', so a later 8.x release may add a value, code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "b2338e8eec7f0c1d",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It uses AccessWideningLevel, ChangeStrategy, ContractFieldType, DataLossLevel, IntegrityViolation and PackageLoadProblem, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It uses the set ContractAtResult.provenance, which is now open: it is written with NonExhaustive, which adds a member whose value is a FutureCase, so a later 8.x release may add a value, code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./migration-tools",
@@ -1355,8 +1355,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "f491fe7b18991a30",
-    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It uses AccessWideningLevel, ChangeStrategy, ContractFieldType and DataLossLevel, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It uses the set ContractAtResult.provenance, which is now open: it has a member whose value is '%future added value', so a later 8.x release may add a value, code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "7b50d2340b592029",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It uses AccessWideningLevel, ChangeStrategy, ContractFieldType and DataLossLevel, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It uses the set ContractAtResult.provenance, which is now open: it is written with NonExhaustive, which adds a member whose value is a FutureCase, so a later 8.x release may add a value, code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./migration-tools",
@@ -1364,8 +1364,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "165f425833380c3c",
-    "reason": "The `contractUnreadable` integrity violation now carries `hash`, the head whose contract snapshot could not be read, so a refusal and `migration check` can name that snapshot and the command that writes it again (prisma/orm#31200). It uses AccessWideningLevel, ChangeStrategy, ContractFieldType, DataLossLevel and IntegrityViolation, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It uses the set ContractAtResult.provenance, which is now open: it has a member whose value is '%future added value', so a later 8.x release may add a value, code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "861fb247e6a033af",
+    "reason": "The `contractUnreadable` integrity violation now carries `hash`, the head whose contract snapshot could not be read, so a refusal and `migration check` can name that snapshot and the command that writes it again (prisma/orm#31200). It uses AccessWideningLevel, ChangeStrategy, ContractFieldType, DataLossLevel and IntegrityViolation, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It uses the set ContractAtResult.provenance, which is now open: it is written with NonExhaustive, which adds a member whose value is a FutureCase, so a later 8.x release may add a value, code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./migration-tools",
@@ -1382,7 +1382,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "0b73333cce26be6c",
+    "fingerprint": "f76d22c8320296fc",
     "reason": "It uses ScaffoldRuntime, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -1391,8 +1391,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "b849db59d318a206",
-    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It uses AccessWideningLevel, ChangeStrategy, ContractFieldType, DataLossLevel and IntegrityViolation, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It uses the set ContractAtResult.provenance, which is now open: it has a member whose value is '%future added value', so a later 8.x release may add a value, code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "a0c4c38e372c5a02",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It uses AccessWideningLevel, ChangeStrategy, ContractFieldType, DataLossLevel and IntegrityViolation, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It uses the set ContractAtResult.provenance, which is now open: it is written with NonExhaustive, which adds a member whose value is a FutureCase, so a later 8.x release may add a value, code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./migration-tools",
@@ -1400,7 +1400,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "779db94ef5de8276",
+    "fingerprint": "2045eaf4df9a46ca",
     "reason": "It uses IntegrityViolation and PackageLoadProblem, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -1427,8 +1427,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "dfc4345c3199d9a4",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). A type it uses also changes in prisma/orm#31200: an unreadable-contract integrity violation (`contractUnreadable`) carries `hash`, the head whose snapshot could not be read, and the options of `db update` gain the optional `onUnreadableOrigin`. It uses AccessWideningLevel, ChangeStrategy, ColumnDefault, ContractFieldType, DataLossLevel, DatabaseCapabilitiesNotProvidedFinding, FailedCast.reason, FailedCheck.phase, FailedConversion.reason, IntegrityViolation, MigrationDataLossKind, MigrationOperationClass, MigrationSubject, MismatchExplanation, PerSpacePlan.strategy, PlannerError, ResolvedMigrationStatement, ResolvedRenameStatement, RowsWithoutValue.reason, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It uses `AggregateCurrentDBState` and `ContractSignatureRecordLike`, which changed because the contract marker is now called the contract signature, after the command that writes it, `db sign`: `ContractMarkerRecordLike` is `ContractSignatureRecordLike` and `markersBySpaceId` is `signaturesBySpaceId`. It uses the set ContractAtResult.provenance, which is now open: it has a member whose value is '%future added value', so a later 8.x release may add a value, code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "b86bbea15a9d7913",
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). A type it uses also changes in prisma/orm#31200: an unreadable-contract integrity violation (`contractUnreadable`) carries `hash`, the head whose snapshot could not be read, and the options of `db update` gain the optional `onUnreadableOrigin`. It uses AccessWideningLevel, ChangeStrategy, ColumnDefault, ContractFieldType, DataLossLevel, DatabaseCapabilitiesNotProvidedFinding, FailedCast.reason, FailedCheck.phase, FailedConversion.reason, IntegrityViolation, MigrationDataLossKind, MigrationOperationClass, MigrationSubject, MismatchExplanation, PerSpacePlan.strategy, PlannerError, ResolvedMigrationStatement, ResolvedRenameStatement, RowsWithoutValue.reason, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It uses `AggregateCurrentDBState` and `ContractSignatureRecordLike`, which changed because the contract marker is now called the contract signature, after the command that writes it, `db sign`: `ContractMarkerRecordLike` is `ContractSignatureRecordLike` and `markersBySpaceId` is `signaturesBySpaceId`. It uses the set ContractAtResult.provenance, which is now open: it is written with NonExhaustive, which adds a member whose value is a FutureCase, so a later 8.x release may add a value, code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./migration-tools",
@@ -1445,7 +1445,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "a01dcf293e173eba",
+    "fingerprint": "e74bf0243eb4d9a2",
     "reason": "It uses MigrationOperationClass and PackageLoadProblem, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -1472,8 +1472,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "39349c9ef517a391",
-    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It uses AccessWideningLevel, ChangeStrategy, ContractFieldType, DataLossLevel, MigrationOperationClass, MigrationSubject, PerSpacePlan.strategy, ResolveRecordedPathOutcome, ResolvedMigrationStatement and ResolvedRenameStatement, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It uses `ResolveRecordedPathInputs` and `ContractSignatureRecordLike`, which changed because the contract marker is now called the contract signature, after the command that writes it, `db sign`: `ContractMarkerRecordLike` is `ContractSignatureRecordLike` and `currentMarker` is `currentSignature`. It uses the set ContractAtResult.provenance, which is now open: it has a member whose value is '%future added value', so a later 8.x release may add a value, code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "fc6fc1fa01078d88",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It uses AccessWideningLevel, ChangeStrategy, ContractFieldType, DataLossLevel, MigrationOperationClass, MigrationSubject, PerSpacePlan.strategy, ResolveRecordedPathOutcome, ResolvedMigrationStatement and ResolvedRenameStatement, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It uses `ResolveRecordedPathInputs` and `ContractSignatureRecordLike`, which changed because the contract marker is now called the contract signature, after the command that writes it, `db sign`: `ContractMarkerRecordLike` is `ContractSignatureRecordLike` and `currentMarker` is `currentSignature`. It uses the set ContractAtResult.provenance, which is now open: it is written with NonExhaustive, which adds a member whose value is a FutureCase, so a later 8.x release may add a value, code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./migration-tools",
@@ -1490,8 +1490,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "336ba8287bd75544",
-    "reason": "The `contractUnreadable` integrity violation now carries `hash`, the head whose contract snapshot could not be read, so a refusal and `migration check` can name that snapshot and the command that writes it again (prisma/orm#31200). It uses AccessWideningLevel, ChangeStrategy, ContractFieldType, DataLossLevel and IntegrityViolation, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It uses the set ContractAtResult.provenance, which is now open: it has a member whose value is '%future added value', so a later 8.x release may add a value, code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "acb73599d1f4a035",
+    "reason": "The `contractUnreadable` integrity violation now carries `hash`, the head whose contract snapshot could not be read, so a refusal and `migration check` can name that snapshot and the command that writes it again (prisma/orm#31200). It uses AccessWideningLevel, ChangeStrategy, ContractFieldType, DataLossLevel and IntegrityViolation, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It uses the set ContractAtResult.provenance, which is now open: it is written with NonExhaustive, which adds a member whose value is a FutureCase, so a later 8.x release may add a value, code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./migration-tools",
@@ -1499,7 +1499,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "68e841cf04abe459",
+    "fingerprint": "c5eb1dac8ffde88e",
     "reason": "It uses SpaceVerifierViolation, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It uses `VerifyContractSpacesInputs`, `SpaceSignatureRecord` and `SpaceVerifierViolation`, which changed because the contract marker is now called the contract signature, after the command that writes it, `db sign`: `markerLocation` is `signatureLocation`, `markerRowsBySpace` is `signatureRowsBySpace`, `SpaceMarkerRecord` is `SpaceSignatureRecord`, `markerHash` is `signatureHash`, `markerInvariants` is `signatureInvariants` and `orphanMarker` is `orphanSignature`."
   },
   {
@@ -1508,8 +1508,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "2c5628edaa7e0b2a",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). A type it uses also changes in prisma/orm#31200: an unreadable-contract integrity violation (`contractUnreadable`) carries `hash`, the head whose snapshot could not be read, and the options of `db update` gain the optional `onUnreadableOrigin`. It uses AccessWideningLevel, ChangeStrategy, ContractFieldType, DataLossLevel, DatabaseCapabilitiesNotProvidedFinding, IntegrityViolation, MarkerCheckResult and MismatchExplanation, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It uses AccessWideningLevel, ChangeStrategy, ContractFieldType, DataLossLevel, DatabaseCapabilitiesNotProvidedFinding, IntegrityViolation, ContractSignatureCheckResult and MismatchExplanation, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It uses `VerifierInput`, `ContractSignatureRecordLike`, `VerifierSuccess`, `ContractSignatureCheckSection` and `ContractSignatureCheckResult`, which changed because the contract marker is now called the contract signature, after the command that writes it, `db sign`: `ContractMarkerRecordLike` is `ContractSignatureRecordLike`, `markersBySpaceId` is `signaturesBySpaceId`, `markerCheck` is `signatureCheck`, `MarkerCheckSection` is `ContractSignatureCheckSection`, `MarkerCheckResult` is `ContractSignatureCheckResult`, `orphanMarkers` is `orphanSignatures` and `markerHash` is `signatureHash`. It uses the set ContractAtResult.provenance, which is now open: it has a member whose value is '%future added value', so a later 8.x release may add a value, code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "b5c07fe1d414da10",
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). A type it uses also changes in prisma/orm#31200: an unreadable-contract integrity violation (`contractUnreadable`) carries `hash`, the head whose snapshot could not be read, and the options of `db update` gain the optional `onUnreadableOrigin`. It uses AccessWideningLevel, ChangeStrategy, ContractFieldType, DataLossLevel, DatabaseCapabilitiesNotProvidedFinding, IntegrityViolation, MarkerCheckResult and MismatchExplanation, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It uses AccessWideningLevel, ChangeStrategy, ContractFieldType, DataLossLevel, DatabaseCapabilitiesNotProvidedFinding, IntegrityViolation, ContractSignatureCheckResult and MismatchExplanation, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It uses `VerifierInput`, `ContractSignatureRecordLike`, `VerifierSuccess`, `ContractSignatureCheckSection` and `ContractSignatureCheckResult`, which changed because the contract marker is now called the contract signature, after the command that writes it, `db sign`: `ContractMarkerRecordLike` is `ContractSignatureRecordLike`, `markersBySpaceId` is `signaturesBySpaceId`, `markerCheck` is `signatureCheck`, `MarkerCheckSection` is `ContractSignatureCheckSection`, `MarkerCheckResult` is `ContractSignatureCheckResult`, `orphanMarkers` is `orphanSignatures` and `markerHash` is `signatureHash`. It uses the set ContractAtResult.provenance, which is now open: it is written with NonExhaustive, which adds a member whose value is a FutureCase, so a later 8.x release may add a value, code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./migration-tools/aggregate",
@@ -1517,8 +1517,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "a130cabae8228ef5",
-    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It uses MigrationOperationClass, AccessWideningLevel, ChangeStrategy, ContractFieldType and DataLossLevel, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It uses the set ContractAtResult.provenance, which is now open: it has a member whose value is '%future added value', so a later 8.x release may add a value, code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "801216c68a59a54c",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It uses MigrationOperationClass, AccessWideningLevel, ChangeStrategy, ContractFieldType and DataLossLevel, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It uses the set ContractAtResult.provenance, which is now open: it is written with NonExhaustive, which adds a member whose value is a FutureCase, so a later 8.x release may add a value, code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./migration-tools/aggregate",
@@ -1535,8 +1535,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "582ce9520920be1c",
-    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It uses MigrationOperationClass, AccessWideningLevel, ChangeStrategy, ContractFieldType, DataLossLevel and IntegrityViolation, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It uses the set ContractAtResult.provenance, which is now open: it has a member whose value is '%future added value', so a later 8.x release may add a value, code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "eeb3e380bc6a436d",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It uses MigrationOperationClass, AccessWideningLevel, ChangeStrategy, ContractFieldType, DataLossLevel and IntegrityViolation, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It uses the set ContractAtResult.provenance, which is now open: it is written with NonExhaustive, which adds a member whose value is a FutureCase, so a later 8.x release may add a value, code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./migration-tools/aggregate",
@@ -1544,8 +1544,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "2c70be7c10658d09",
-    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It uses MigrationOperationClass, AccessWideningLevel, ChangeStrategy, ContractFieldType, DataLossLevel and PackageLoadProblem, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It uses the set ContractAtResult.provenance, which is now open: it has a member whose value is '%future added value', so a later 8.x release may add a value, code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "0a16bce923a734ec",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It uses MigrationOperationClass, AccessWideningLevel, ChangeStrategy, ContractFieldType, DataLossLevel and PackageLoadProblem, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It uses the set ContractAtResult.provenance, which is now open: it is written with NonExhaustive, which adds a member whose value is a FutureCase, so a later 8.x release may add a value, code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./migration-tools/aggregate",
@@ -1553,8 +1553,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "542f642ea75af1ba",
-    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It uses MigrationOperationClass, AccessWideningLevel, ChangeStrategy, ContractFieldType, DataLossLevel and PackageLoadProblem, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It uses the set ContractAtResult.provenance, which is now open: it has a member whose value is '%future added value', so a later 8.x release may add a value, code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "b253f01946c211ab",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It uses MigrationOperationClass, AccessWideningLevel, ChangeStrategy, ContractFieldType, DataLossLevel and PackageLoadProblem, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It uses the set ContractAtResult.provenance, which is now open: it is written with NonExhaustive, which adds a member whose value is a FutureCase, so a later 8.x release may add a value, code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./migration-tools/aggregate",
@@ -1562,7 +1562,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "0076e7ab602854b6",
+    "fingerprint": "713ef1056e85d058",
     "reason": "IntegrityViolation now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -1589,7 +1589,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "394d891cbfb59820",
+    "fingerprint": "1b9b38ca7eb69a53",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. PerSpacePlan.strategy, and the sets it uses MigrationOperationClass, ContractFieldType, ResolvedMigrationStatement and ResolvedRenameStatement, now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -1598,7 +1598,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "e5c4c806553294f4",
+    "fingerprint": "3f18d00851bfccbb",
     "reason": "PlannerError, and the sets it uses MigrationOperationClass, ResolvedMigrationStatement and ResolvedRenameStatement, now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -1607,8 +1607,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "6459c926f2ba7e64",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). A type it uses also changes in prisma/orm#31200: an unreadable-contract integrity violation (`contractUnreadable`) carries `hash`, the head whose snapshot could not be read, and the options of `db update` gain the optional `onUnreadableOrigin`. It uses MigrationOperationClass, AccessWideningLevel, ChangeStrategy, ColumnDefault, ContractFieldType, DataLossLevel, DatabaseCapabilitiesNotProvidedFinding, FailedCast.reason, FailedCheck.phase, FailedConversion.reason, IntegrityViolation, MigrationDataLossKind, MigrationSubject, MismatchExplanation, ResolvedMigrationStatement, ResolvedRenameStatement, RowsWithoutValue.reason, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It uses `AggregateCurrentDBState` and `ContractSignatureRecordLike`, which changed because the contract marker is now called the contract signature, after the command that writes it, `db sign`: `ContractMarkerRecordLike` is `ContractSignatureRecordLike` and `markersBySpaceId` is `signaturesBySpaceId`. It uses the set ContractAtResult.provenance, which is now open: it has a member whose value is '%future added value', so a later 8.x release may add a value, code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "a30a86ba48a99366",
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). A type it uses also changes in prisma/orm#31200: an unreadable-contract integrity violation (`contractUnreadable`) carries `hash`, the head whose snapshot could not be read, and the options of `db update` gain the optional `onUnreadableOrigin`. It uses MigrationOperationClass, AccessWideningLevel, ChangeStrategy, ColumnDefault, ContractFieldType, DataLossLevel, DatabaseCapabilitiesNotProvidedFinding, FailedCast.reason, FailedCheck.phase, FailedConversion.reason, IntegrityViolation, MigrationDataLossKind, MigrationSubject, MismatchExplanation, ResolvedMigrationStatement, ResolvedRenameStatement, RowsWithoutValue.reason, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It uses `AggregateCurrentDBState` and `ContractSignatureRecordLike`, which changed because the contract marker is now called the contract signature, after the command that writes it, `db sign`: `ContractMarkerRecordLike` is `ContractSignatureRecordLike` and `markersBySpaceId` is `signaturesBySpaceId`. It uses the set ContractAtResult.provenance, which is now open: it is written with NonExhaustive, which adds a member whose value is a FutureCase, so a later 8.x release may add a value, code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./migration-tools/aggregate",
@@ -1616,7 +1616,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "d9a5f2562f012c09",
+    "fingerprint": "bc7ba978d066c166",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It uses MigrationOperationClass, ContractFieldType, PerSpacePlan.strategy, PlannerError, ResolvedMigrationStatement and ResolvedRenameStatement, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -1625,7 +1625,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "493fb2f705aa945c",
+    "fingerprint": "0bbfb7081bff5cbf",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It uses MigrationOperationClass, ContractFieldType, PerSpacePlan.strategy, ResolvedMigrationStatement and ResolvedRenameStatement, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -1634,8 +1634,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "9d027ab546e98d55",
-    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. Its `space` now needs only a space's contract, migration graph, head reference and migrations, so the Prisma space, which has no folder on disk, can be passed (prisma/orm#31234). It uses AccessWideningLevel, ChangeStrategy, ContractFieldType, DataLossLevel, MigrationOperationClass and MigrationSubject, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. The contract marker is now called the contract signature, after the command that writes it, `db sign`: `ContractMarkerRecordLike` is `ContractSignatureRecordLike` and `currentMarker` is `currentSignature`. It uses the set ContractAtResult.provenance, which is now open: it has a member whose value is '%future added value', so a later 8.x release may add a value, code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "53213bf56b215ae5",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. Its `space` now needs only a space's contract, migration graph, head reference and migrations, so the Prisma space, which has no folder on disk, can be passed (prisma/orm#31234). It uses AccessWideningLevel, ChangeStrategy, ContractFieldType, DataLossLevel, MigrationOperationClass and MigrationSubject, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. The contract marker is now called the contract signature, after the command that writes it, `db sign`: `ContractMarkerRecordLike` is `ContractSignatureRecordLike` and `currentMarker` is `currentSignature`. It uses the set ContractAtResult.provenance, which is now open: it is written with NonExhaustive, which adds a member whose value is a FutureCase, so a later 8.x release may add a value, code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./migration-tools/aggregate",
@@ -1643,7 +1643,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "5fe60d2b1f0af8bb",
+    "fingerprint": "ee99ab311a2ffc1d",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. ResolveRecordedPathOutcome, and the sets it uses MigrationOperationClass, ContractFieldType, PerSpacePlan.strategy, ResolvedMigrationStatement and ResolvedRenameStatement, now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -1661,8 +1661,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "0fab94c196dd8691",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). A type it uses also changes in prisma/orm#31200: an unreadable-contract integrity violation (`contractUnreadable`) carries `hash`, the head whose snapshot could not be read, and the options of `db update` gain the optional `onUnreadableOrigin`. It uses MigrationOperationClass, AccessWideningLevel, ChangeStrategy, ContractFieldType, DataLossLevel, DatabaseCapabilitiesNotProvidedFinding, IntegrityViolation and MismatchExplanation, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. The contract marker is now called the contract signature, after the command that writes it, `db sign`: `ContractMarkerRecordLike` is `ContractSignatureRecordLike` and `markersBySpaceId` is `signaturesBySpaceId`. It uses the set ContractAtResult.provenance, which is now open: it has a member whose value is '%future added value', so a later 8.x release may add a value, code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "43079aa0b44c6898",
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). A type it uses also changes in prisma/orm#31200: an unreadable-contract integrity violation (`contractUnreadable`) carries `hash`, the head whose snapshot could not be read, and the options of `db update` gain the optional `onUnreadableOrigin`. It uses MigrationOperationClass, AccessWideningLevel, ChangeStrategy, ContractFieldType, DataLossLevel, DatabaseCapabilitiesNotProvidedFinding, IntegrityViolation and MismatchExplanation, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. The contract marker is now called the contract signature, after the command that writes it, `db sign`: `ContractMarkerRecordLike` is `ContractSignatureRecordLike` and `markersBySpaceId` is `signaturesBySpaceId`. It uses the set ContractAtResult.provenance, which is now open: it is written with NonExhaustive, which adds a member whose value is a FutureCase, so a later 8.x release may add a value, code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./migration-tools/aggregate",
@@ -1670,7 +1670,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "73fd779fb388c406",
+    "fingerprint": "6ba663ebd56be6c4",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). It uses MarkerCheckResult, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It uses ContractSignatureCheckResult, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. The contract marker is now called the contract signature, after the command that writes it, `db sign`: `markerCheck` is `signatureCheck`. It uses `VerifierSuccess`, `ContractSignatureCheckSection`, `ContractSignatureRecordLike` and `ContractSignatureCheckResult`, which changed because the contract marker is now called the contract signature, after the command that writes it, `db sign`: `MarkerCheckSection` is `ContractSignatureCheckSection`, `ContractMarkerRecordLike` is `ContractSignatureRecordLike`, `MarkerCheckResult` is `ContractSignatureCheckResult`, `orphanMarkers` is `orphanSignatures` and `markerHash` is `signatureHash`."
   },
   {
@@ -1679,7 +1679,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "096fa93f07ddf599",
+    "fingerprint": "28602c5dfe2be3e6",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). It uses MarkerCheckResult, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It uses ContractSignatureCheckResult, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. The contract marker is now called the contract signature, after the command that writes it, `db sign`: `markerCheck` is `signatureCheck` and `MarkerCheckSection` is `ContractSignatureCheckSection`. It uses `ContractSignatureCheckSection`, `ContractSignatureRecordLike` and `ContractSignatureCheckResult`, which changed because the contract marker is now called the contract signature, after the command that writes it, `db sign`: `ContractMarkerRecordLike` is `ContractSignatureRecordLike`, `MarkerCheckResult` is `ContractSignatureCheckResult`, `orphanMarkers` is `orphanSignatures` and `markerHash` is `signatureHash`."
   },
   {
@@ -1688,8 +1688,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "62c1288b47b7b9ca",
-    "reason": "The `contractUnreadable` integrity violation now carries `hash`, the head whose contract snapshot could not be read, so a refusal and `migration check` can name that snapshot and the command that writes it again (prisma/orm#31200). It uses AccessWideningLevel, ChangeStrategy, ContractFieldType, DataLossLevel and IntegrityViolation, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It uses the set ContractAtResult.provenance, which is now open: it has a member whose value is '%future added value', so a later 8.x release may add a value, code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "c9aed50e680f2e6b",
+    "reason": "The `contractUnreadable` integrity violation now carries `hash`, the head whose contract snapshot could not be read, so a refusal and `migration check` can name that snapshot and the command that writes it again (prisma/orm#31200). It uses AccessWideningLevel, ChangeStrategy, ContractFieldType, DataLossLevel and IntegrityViolation, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It uses the set ContractAtResult.provenance, which is now open: it is written with NonExhaustive, which adds a member whose value is a FutureCase, so a later 8.x release may add a value, code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./migration-tools/aggregate",
@@ -1697,8 +1697,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "5a94c179aa056e39",
-    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It uses AccessWideningLevel, ChangeStrategy, ContractFieldType, DataLossLevel, IntegrityViolation and PackageLoadProblem, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It uses the set ContractAtResult.provenance, which is now open: it has a member whose value is '%future added value', so a later 8.x release may add a value, code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "b2338e8eec7f0c1d",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It uses AccessWideningLevel, ChangeStrategy, ContractFieldType, DataLossLevel, IntegrityViolation and PackageLoadProblem, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It uses the set ContractAtResult.provenance, which is now open: it is written with NonExhaustive, which adds a member whose value is a FutureCase, so a later 8.x release may add a value, code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./migration-tools/aggregate",
@@ -1706,8 +1706,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "f491fe7b18991a30",
-    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It uses AccessWideningLevel, ChangeStrategy, ContractFieldType and DataLossLevel, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It uses the set ContractAtResult.provenance, which is now open: it has a member whose value is '%future added value', so a later 8.x release may add a value, code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "7b50d2340b592029",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It uses AccessWideningLevel, ChangeStrategy, ContractFieldType and DataLossLevel, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It uses the set ContractAtResult.provenance, which is now open: it is written with NonExhaustive, which adds a member whose value is a FutureCase, so a later 8.x release may add a value, code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./migration-tools/aggregate",
@@ -1715,8 +1715,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "165f425833380c3c",
-    "reason": "The `contractUnreadable` integrity violation now carries `hash`, the head whose contract snapshot could not be read, so a refusal and `migration check` can name that snapshot and the command that writes it again (prisma/orm#31200). It uses AccessWideningLevel, ChangeStrategy, ContractFieldType, DataLossLevel and IntegrityViolation, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It uses the set ContractAtResult.provenance, which is now open: it has a member whose value is '%future added value', so a later 8.x release may add a value, code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "861fb247e6a033af",
+    "reason": "The `contractUnreadable` integrity violation now carries `hash`, the head whose contract snapshot could not be read, so a refusal and `migration check` can name that snapshot and the command that writes it again (prisma/orm#31200). It uses AccessWideningLevel, ChangeStrategy, ContractFieldType, DataLossLevel and IntegrityViolation, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It uses the set ContractAtResult.provenance, which is now open: it is written with NonExhaustive, which adds a member whose value is a FutureCase, so a later 8.x release may add a value, code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./migration-tools/aggregate",
@@ -1724,8 +1724,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "b849db59d318a206",
-    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It uses AccessWideningLevel, ChangeStrategy, ContractFieldType, DataLossLevel and IntegrityViolation, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It uses the set ContractAtResult.provenance, which is now open: it has a member whose value is '%future added value', so a later 8.x release may add a value, code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "a0c4c38e372c5a02",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It uses AccessWideningLevel, ChangeStrategy, ContractFieldType, DataLossLevel and IntegrityViolation, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It uses the set ContractAtResult.provenance, which is now open: it is written with NonExhaustive, which adds a member whose value is a FutureCase, so a later 8.x release may add a value, code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./migration-tools/aggregate",
@@ -1733,7 +1733,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "779db94ef5de8276",
+    "fingerprint": "2045eaf4df9a46ca",
     "reason": "It uses IntegrityViolation and PackageLoadProblem, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -1742,8 +1742,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "dfc4345c3199d9a4",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). A type it uses also changes in prisma/orm#31200: an unreadable-contract integrity violation (`contractUnreadable`) carries `hash`, the head whose snapshot could not be read, and the options of `db update` gain the optional `onUnreadableOrigin`. It uses AccessWideningLevel, ChangeStrategy, ColumnDefault, ContractFieldType, DataLossLevel, DatabaseCapabilitiesNotProvidedFinding, FailedCast.reason, FailedCheck.phase, FailedConversion.reason, IntegrityViolation, MigrationDataLossKind, MigrationOperationClass, MigrationSubject, MismatchExplanation, PerSpacePlan.strategy, PlannerError, ResolvedMigrationStatement, ResolvedRenameStatement, RowsWithoutValue.reason, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It uses `AggregateCurrentDBState` and `ContractSignatureRecordLike`, which changed because the contract marker is now called the contract signature, after the command that writes it, `db sign`: `ContractMarkerRecordLike` is `ContractSignatureRecordLike` and `markersBySpaceId` is `signaturesBySpaceId`. It uses the set ContractAtResult.provenance, which is now open: it has a member whose value is '%future added value', so a later 8.x release may add a value, code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "b86bbea15a9d7913",
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). A type it uses also changes in prisma/orm#31200: an unreadable-contract integrity violation (`contractUnreadable`) carries `hash`, the head whose snapshot could not be read, and the options of `db update` gain the optional `onUnreadableOrigin`. It uses AccessWideningLevel, ChangeStrategy, ColumnDefault, ContractFieldType, DataLossLevel, DatabaseCapabilitiesNotProvidedFinding, FailedCast.reason, FailedCheck.phase, FailedConversion.reason, IntegrityViolation, MigrationDataLossKind, MigrationOperationClass, MigrationSubject, MismatchExplanation, PerSpacePlan.strategy, PlannerError, ResolvedMigrationStatement, ResolvedRenameStatement, RowsWithoutValue.reason, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It uses `AggregateCurrentDBState` and `ContractSignatureRecordLike`, which changed because the contract marker is now called the contract signature, after the command that writes it, `db sign`: `ContractMarkerRecordLike` is `ContractSignatureRecordLike` and `markersBySpaceId` is `signaturesBySpaceId`. It uses the set ContractAtResult.provenance, which is now open: it is written with NonExhaustive, which adds a member whose value is a FutureCase, so a later 8.x release may add a value, code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./migration-tools/aggregate",
@@ -1751,8 +1751,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "39349c9ef517a391",
-    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It uses AccessWideningLevel, ChangeStrategy, ContractFieldType, DataLossLevel, MigrationOperationClass, MigrationSubject, PerSpacePlan.strategy, ResolveRecordedPathOutcome, ResolvedMigrationStatement and ResolvedRenameStatement, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It uses `ResolveRecordedPathInputs` and `ContractSignatureRecordLike`, which changed because the contract marker is now called the contract signature, after the command that writes it, `db sign`: `ContractMarkerRecordLike` is `ContractSignatureRecordLike` and `currentMarker` is `currentSignature`. It uses the set ContractAtResult.provenance, which is now open: it has a member whose value is '%future added value', so a later 8.x release may add a value, code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "fc6fc1fa01078d88",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It uses AccessWideningLevel, ChangeStrategy, ContractFieldType, DataLossLevel, MigrationOperationClass, MigrationSubject, PerSpacePlan.strategy, ResolveRecordedPathOutcome, ResolvedMigrationStatement and ResolvedRenameStatement, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It uses `ResolveRecordedPathInputs` and `ContractSignatureRecordLike`, which changed because the contract marker is now called the contract signature, after the command that writes it, `db sign`: `ContractMarkerRecordLike` is `ContractSignatureRecordLike` and `currentMarker` is `currentSignature`. It uses the set ContractAtResult.provenance, which is now open: it is written with NonExhaustive, which adds a member whose value is a FutureCase, so a later 8.x release may add a value, code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./migration-tools/aggregate",
@@ -1760,8 +1760,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "336ba8287bd75544",
-    "reason": "The `contractUnreadable` integrity violation now carries `hash`, the head whose contract snapshot could not be read, so a refusal and `migration check` can name that snapshot and the command that writes it again (prisma/orm#31200). It uses AccessWideningLevel, ChangeStrategy, ContractFieldType, DataLossLevel and IntegrityViolation, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It uses the set ContractAtResult.provenance, which is now open: it has a member whose value is '%future added value', so a later 8.x release may add a value, code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "acb73599d1f4a035",
+    "reason": "The `contractUnreadable` integrity violation now carries `hash`, the head whose contract snapshot could not be read, so a refusal and `migration check` can name that snapshot and the command that writes it again (prisma/orm#31200). It uses AccessWideningLevel, ChangeStrategy, ContractFieldType, DataLossLevel and IntegrityViolation, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It uses the set ContractAtResult.provenance, which is now open: it is written with NonExhaustive, which adds a member whose value is a FutureCase, so a later 8.x release may add a value, code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./migration-tools/aggregate",
@@ -1769,8 +1769,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "2c5628edaa7e0b2a",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). A type it uses also changes in prisma/orm#31200: an unreadable-contract integrity violation (`contractUnreadable`) carries `hash`, the head whose snapshot could not be read, and the options of `db update` gain the optional `onUnreadableOrigin`. It uses AccessWideningLevel, ChangeStrategy, ContractFieldType, DataLossLevel, DatabaseCapabilitiesNotProvidedFinding, IntegrityViolation, MarkerCheckResult and MismatchExplanation, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It uses AccessWideningLevel, ChangeStrategy, ContractFieldType, DataLossLevel, DatabaseCapabilitiesNotProvidedFinding, IntegrityViolation, ContractSignatureCheckResult and MismatchExplanation, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It uses `VerifierInput`, `ContractSignatureRecordLike`, `VerifierSuccess`, `ContractSignatureCheckSection` and `ContractSignatureCheckResult`, which changed because the contract marker is now called the contract signature, after the command that writes it, `db sign`: `ContractMarkerRecordLike` is `ContractSignatureRecordLike`, `markersBySpaceId` is `signaturesBySpaceId`, `markerCheck` is `signatureCheck`, `MarkerCheckSection` is `ContractSignatureCheckSection`, `MarkerCheckResult` is `ContractSignatureCheckResult`, `orphanMarkers` is `orphanSignatures` and `markerHash` is `signatureHash`. It uses the set ContractAtResult.provenance, which is now open: it has a member whose value is '%future added value', so a later 8.x release may add a value, code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "b5c07fe1d414da10",
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). A type it uses also changes in prisma/orm#31200: an unreadable-contract integrity violation (`contractUnreadable`) carries `hash`, the head whose snapshot could not be read, and the options of `db update` gain the optional `onUnreadableOrigin`. It uses AccessWideningLevel, ChangeStrategy, ContractFieldType, DataLossLevel, DatabaseCapabilitiesNotProvidedFinding, IntegrityViolation, MarkerCheckResult and MismatchExplanation, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It uses AccessWideningLevel, ChangeStrategy, ContractFieldType, DataLossLevel, DatabaseCapabilitiesNotProvidedFinding, IntegrityViolation, ContractSignatureCheckResult and MismatchExplanation, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It uses `VerifierInput`, `ContractSignatureRecordLike`, `VerifierSuccess`, `ContractSignatureCheckSection` and `ContractSignatureCheckResult`, which changed because the contract marker is now called the contract signature, after the command that writes it, `db sign`: `ContractMarkerRecordLike` is `ContractSignatureRecordLike`, `markersBySpaceId` is `signaturesBySpaceId`, `markerCheck` is `signatureCheck`, `MarkerCheckSection` is `ContractSignatureCheckSection`, `MarkerCheckResult` is `ContractSignatureCheckResult`, `orphanMarkers` is `orphanSignatures` and `markerHash` is `signatureHash`. It uses the set ContractAtResult.provenance, which is now open: it is written with NonExhaustive, which adds a member whose value is a FutureCase, so a later 8.x release may add a value, code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./migration-tools/io",
@@ -1778,7 +1778,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "db5258cfd79e0efd",
+    "fingerprint": "07dab0dbf109b047",
     "reason": "PackageLoadProblem now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -1787,7 +1787,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "580185817e74de86",
+    "fingerprint": "f26fcf1f02b5f701",
     "reason": "It uses MigrationOperationClass and PackageLoadProblem, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -1805,7 +1805,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "a01dcf293e173eba",
+    "fingerprint": "e74bf0243eb4d9a2",
     "reason": "It uses MigrationOperationClass and PackageLoadProblem, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -1868,7 +1868,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "1d0ddc57a01589e9",
+    "fingerprint": "dda5de5fbf8d04c8",
     "reason": "ScaffoldRuntime now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -1877,7 +1877,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "0b73333cce26be6c",
+    "fingerprint": "f76d22c8320296fc",
     "reason": "It uses ScaffoldRuntime, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -1976,7 +1976,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "71d18ba4e121baf3",
+    "fingerprint": "9c9bb7b60026e660",
     "reason": "ExtensionSpaceApplyPathOutcome now carries a catch-all member, and so does MigrationOperationClass, which it uses, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -1985,7 +1985,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "39fe58f1ed30f23a",
+    "fingerprint": "fab83ab103f789ed",
     "reason": "SpaceVerifierViolation now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. The contract marker is now called the contract signature, after the command that writes it, `db sign`: `markerHash` is `signatureHash`, `markerInvariants` is `signatureInvariants` and `orphanMarker` is `orphanSignature`."
   },
   {
@@ -1994,7 +1994,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "c404a6bafebe05a8",
+    "fingerprint": "3cf7f0f1bb16f156",
     "reason": "It uses SpaceVerifierViolation, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. The contract marker is now called the contract signature, after the command that writes it, `db sign`: `markerInvariants` is `signatureInvariants`. It uses `SpaceVerifierViolation`, which changed because the contract marker is now called the contract signature, after the command that writes it, `db sign`: `markerHash` is `signatureHash` and `orphanMarker` is `orphanSignature`."
   },
   {
@@ -2012,7 +2012,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "06211a2485763488",
+    "fingerprint": "6fd1a34901bf5ce8",
     "reason": "It uses MigrationOperationClass and ExtensionSpaceApplyPathOutcome, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It uses `ComputeExtensionSpaceApplyPathInputs`, which changed because the contract marker is now called the contract signature, after the command that writes it, `db sign`: `currentMarkerHash` is `currentSignatureHash` and `currentMarkerInvariants` is `currentSignatureInvariants`."
   },
   {
@@ -2030,7 +2030,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "68e841cf04abe459",
+    "fingerprint": "c5eb1dac8ffde88e",
     "reason": "It uses SpaceVerifierViolation, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It uses `VerifyContractSpacesInputs`, `SpaceSignatureRecord` and `SpaceVerifierViolation`, which changed because the contract marker is now called the contract signature, after the command that writes it, `db sign`: `markerLocation` is `signatureLocation`, `markerRowsBySpace` is `signatureRowsBySpace`, `SpaceMarkerRecord` is `SpaceSignatureRecord`, `markerHash` is `signatureHash`, `markerInvariants` is `signatureInvariants` and `orphanMarker` is `orphanSignature`."
   },
   {
@@ -2048,7 +2048,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "0d69ba35a89fa6ae",
+    "fingerprint": "f27944949e37db53",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. This release also gives `CliInvocation` the optional `configLacksConnection`, and the verify, plan-target and statement inputs an optional `invocation`, so advice can add `--db <url>` (prisma/orm#31268). `CliInvocation` also gains the optional `refToAdvance`, the ref a `db migrate` run moves once it has applied, so advice after a failure can say whether the printed command moves a ref (prisma/orm#31284). It uses ControlActionName, ControlProgressEvent and ControlProgressEvent.spanEnd.outcome, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -2075,8 +2075,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "145692341d6de0d9",
-    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It uses the set ContractAtResult.provenance, which is now open: it has a member whose value is '%future added value', so a later 8.x release may add a value, code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "7494611aa33f1a5b",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It uses the set ContractAtResult.provenance, which is now open: it is written with NonExhaustive, which adds a member whose value is a FutureCase, so a later 8.x release may add a value, code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./cli/control-api",
@@ -2093,8 +2093,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "edde48c4026d5c8f",
-    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. This release also gives `CliInvocation` the optional `configLacksConnection`, and the verify, plan-target and statement inputs an optional `invocation`, so advice can add `--db <url>` (prisma/orm#31268). `CliInvocation` also gains the optional `refToAdvance`, the ref a `db migrate` run moves once it has applied, so advice after a failure can say whether the printed command moves a ref (prisma/orm#31284). It now requires `migrationDirResolution`, the directory the command ran in and the space's migrations directory, so a contract reference can be a path to a migration directory (prisma/orm#31288). It uses the set ContractAtResult.provenance, which is now open: it has a member whose value is '%future added value', so a later 8.x release may add a value, code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "834ef11661cfd12b",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. This release also gives `CliInvocation` the optional `configLacksConnection`, and the verify, plan-target and statement inputs an optional `invocation`, so advice can add `--db <url>` (prisma/orm#31268). `CliInvocation` also gains the optional `refToAdvance`, the ref a `db migrate` run moves once it has applied, so advice after a failure can say whether the printed command moves a ref (prisma/orm#31284). It now requires `migrationDirResolution`, the directory the command ran in and the space's migrations directory, so a contract reference can be a path to a migration directory (prisma/orm#31288). It uses the set ContractAtResult.provenance, which is now open: it is written with NonExhaustive, which adds a member whose value is a FutureCase, so a later 8.x release may add a value, code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./migration-tools",
@@ -2102,8 +2102,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "5a5cb7875d886807",
-    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It uses the set ContractAtResult.provenance, which is now open: it has a member whose value is '%future added value', so a later 8.x release may add a value, code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "a7859ad623dee2ed",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It uses the set ContractAtResult.provenance, which is now open: it is written with NonExhaustive, which adds a member whose value is a FutureCase, so a later 8.x release may add a value, code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./migration-tools",
@@ -2129,8 +2129,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "5a5cb7875d886807",
-    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It uses the set ContractAtResult.provenance, which is now open: it has a member whose value is '%future added value', so a later 8.x release may add a value, code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "a7859ad623dee2ed",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It uses the set ContractAtResult.provenance, which is now open: it is written with NonExhaustive, which adds a member whose value is a FutureCase, so a later 8.x release may add a value, code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./migration-tools/aggregate",
