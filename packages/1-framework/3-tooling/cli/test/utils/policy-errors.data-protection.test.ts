@@ -124,7 +124,7 @@ describe('errorDataProtectionForbids', () => {
           rerunArgs: ['--to', 'production', '--permit-policy-change'],
         }),
       ).toBe(
-        "production declares a data protection policy that forbids losing data, so these operations cannot run on the database it describes. If a model or field was only renamed, state the rename with --rename <old>:<new>. Otherwise keep it in the contract source, run `{bin} contract emit`, and run `{bin} db update --db <url>`, which goes to the emitted contract and not to the one `production` names; `production` keeps naming the contract the run was going to, so if it should name the emitted contract, run `{bin} migration ref set production <contract>` with the emitted contract's hash; it records none of `production`'s policies, so once `production` names the emitted contract, run `{bin} db update --to production --permit-policy-change --db <url>` to record them.",
+        "production declares a data protection policy that forbids losing data, so these operations cannot run on the database it describes. If a model or field was only renamed, state the rename with --rename <old>:<new>. Otherwise keep it in the contract source, run `{bin} contract emit`, and run `{bin} db update --db <url>`, which goes to the emitted contract and not to the one `production` names; `production` keeps naming the contract the run was going to, so if it should name the emitted contract, run `{bin} migration ref set production <contract>` with the emitted contract's hash; the run records none of `production`'s policies, so once `production` names the emitted contract, run `{bin} db update --to production --permit-policy-change --db <url>` to record them.",
       );
     });
 

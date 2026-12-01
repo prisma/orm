@@ -264,7 +264,7 @@ describe('the advice for rows a required field has no value for', () => {
     ).nextActions?.at(-1)?.label;
     expect(
       label?.endsWith(
-        "and apply it with `{bin} db migrate`, which goes to the new migration's contract and not to the one `production` names, and then moves `production` to the new migration's contract; it records none of `production`'s policies, so once `production` names the new one, run `{bin} db update --to production --permit-policy-change` to record them",
+        "and apply it with `{bin} db migrate`, which goes to the new migration's contract and not to the one `production` names, and then moves `production` to the new migration's contract; the run records none of `production`'s policies, so once `production` names the new one, run `{bin} db migrate --to production --permit-policy-change` to record them",
       ),
     ).toBe(true);
   });

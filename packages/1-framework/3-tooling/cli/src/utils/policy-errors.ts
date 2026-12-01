@@ -19,6 +19,7 @@ import {
 import {
   type CliInvocation,
   cliCommand,
+  dbUpdateRerun,
   dbUpdateToEmitted,
   EMITTED_CONTRACT,
   givesStatement,
@@ -241,7 +242,13 @@ function rerunToEmitted(
   refused: readonly DataProtectionKey[],
 ): string {
   const target =
-    invocation === undefined ? undefined : targetAfterRunToEmitted(invocation, EMITTED_CONTRACT);
+    invocation === undefined
+      ? undefined
+      : targetAfterRunToEmitted(
+          invocation,
+          EMITTED_CONTRACT,
+          command === 'db update' ? dbUpdateRerun(invocation, []) : undefined,
+        );
   const which = target === undefined ? '' : `, which ${target}`;
   const verbs = refused.map((setting) => CONSENT_VERB[setting]);
   if (command === 'db update') {

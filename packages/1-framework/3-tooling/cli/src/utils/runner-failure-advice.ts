@@ -94,11 +94,15 @@ function dbMigrateAgain(invocation: CliInvocation): string {
  */
 function applyToEmitted(invocation: CliInvocation): string {
   const apply = quoted(dbMigrateToEmitted(invocation));
-  const ref = targetAfterRunToEmitted(invocation, {
-    contract: "the new migration's contract",
-    named: 'the new one',
-    hash: 'the contract the new migration ends at',
-  });
+  const ref = targetAfterRunToEmitted(
+    invocation,
+    {
+      contract: "the new migration's contract",
+      named: 'the new one',
+      hash: 'the contract the new migration ends at',
+    },
+    dbMigrateRerun(invocation),
+  );
   return ref === undefined ? apply : `${apply}, which ${ref}`;
 }
 
@@ -108,7 +112,7 @@ function applyToEmitted(invocation: CliInvocation): string {
  * still applies to the emitted contract.
  */
 function applyWithoutNewMigration(invocation: CliInvocation): string {
-  const ref = targetAfterRunToEmitted(invocation, EMITTED_CONTRACT);
+  const ref = targetAfterRunToEmitted(invocation, EMITTED_CONTRACT, dbMigrateRerun(invocation));
   const apply = `run ${quoted(dbMigrateToEmitted(invocation))}, which applies the migrations the database still lacks`;
   return ref === undefined ? apply : `${apply}. It ${ref}`;
 }
@@ -198,7 +202,7 @@ export function dbUpdateRowsWithoutValueAdvice(
               ),
             ];
   const [first] = reports;
-  const ref = targetAfterRunToEmitted(invocation, EMITTED_CONTRACT);
+  const ref = targetAfterRunToEmitted(invocation, EMITTED_CONTRACT, dbUpdateRerun(invocation, []));
   const updateAgain = `${emitStep(invocation)}, and run ${quoted(dbUpdateToEmitted(invocation))} again${ref === undefined ? '' : `, which ${ref}`}`;
   if (first?.reason === 'nullValues') {
     const keep = optionalFields([first], 'the field');

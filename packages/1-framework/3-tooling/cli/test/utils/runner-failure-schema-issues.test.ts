@@ -175,7 +175,7 @@ describe('a failed schema check after apply', () => {
         [contractCause('`{bin} db migrate --advance-ref staging`'), migrationCause],
         [
           contractCause(
-            "`{bin} db migrate --advance-ref staging`, which goes to the new migration's contract and not to the one `production` names; `production` keeps naming the contract the run was going to, so if it should name the new one, run `{bin} migration ref set production <contract>` with the contract the new migration ends at; it records none of `production`'s policies, so once `production` names the new one, run `{bin} db update --to production --permit-policy-change` to record them",
+            "`{bin} db migrate --advance-ref staging`, which goes to the new migration's contract and not to the one `production` names; `production` keeps naming the contract the run was going to, so if it should name the new one, run `{bin} migration ref set production <contract>` with the contract the new migration ends at; the run records none of `production`'s policies, so once `production` names the new one, run `{bin} db migrate --to production --advance-ref staging --permit-policy-change` to record them",
           ),
           migrationCause,
         ],
