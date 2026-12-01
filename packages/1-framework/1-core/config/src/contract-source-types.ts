@@ -7,6 +7,7 @@ import type {
   ControlMutationDefaults,
 } from '@internal/framework-components/control';
 import type { Result } from '@internal/utils/result';
+import type { NonExhaustive } from '@internal/utils/types';
 
 export interface ContractSourceDiagnosticPosition {
   readonly offset: number;
@@ -25,7 +26,7 @@ export interface ContractSourceDiagnostic {
   readonly sourceId: string;
   readonly span?: ContractSourceDiagnosticSpan;
   /** `'warning'` for a finding that does not stop the source from producing a contract; absent means `'error'`. */
-  readonly severity?: 'error' | 'warning' | (string & {});
+  readonly severity?: NonExhaustive<'error' | 'warning'>;
   /**
    * Optional structured payload for machine-readable consumers (agents,
    * IDE extensions, CLI auto-fix). Human-readable prose lives in `message`;
@@ -77,7 +78,7 @@ export interface ContractSourceContext {
  * one. Tooling that reads the inputs itself, such as `contract format` and the
  * language server, checks this instead of guessing from file extensions.
  */
-export type ContractSourceFormat = 'psl' | 'typescript' | (string & {});
+export type ContractSourceFormat = NonExhaustive<'psl' | 'typescript'>;
 
 export interface ContractSourceProviderBase {
   /**
@@ -110,4 +111,7 @@ export interface TypeScriptContractSourceProvider extends ContractSourceProvider
   readonly format: 'typescript';
 }
 
-export type ContractSourceProvider = PslContractSourceProvider | TypeScriptContractSourceProvider;
+export type ContractSourceProvider = NonExhaustive<
+  PslContractSourceProvider | TypeScriptContractSourceProvider,
+  'format'
+>;

@@ -1,4 +1,5 @@
 import type { ContractSpace } from '@internal/framework-components/control';
+import type { NonExhaustive } from '@internal/utils/types';
 import type { ContractSignatureRecordLike } from './aggregate/signature-types';
 import { reconstructGraph } from './migration-graph';
 
@@ -16,7 +17,7 @@ export type InstalledSpacePosition =
   | { readonly kind: 'ahead' }
   | {
       readonly kind: 'unreachable';
-      readonly reason: 'laterMajor' | 'unknownContract' | (string & {});
+      readonly reason: NonExhaustive<'laterMajor' | 'unknownContract'>;
       readonly signatureHash: string;
     };
 

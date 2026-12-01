@@ -28,7 +28,10 @@ import type {
   AnyCodecDescriptor,
   CodecLookupWithDescriptors,
 } from '@internal/framework-components/codec';
-import type { GeneratorFunctionRegistry } from '@internal/framework-components/components';
+import type {
+  GeneratorFunctionRegistry,
+  GeneratorFunctionResolution,
+} from '@internal/framework-components/components';
 import type {
   ControlMutationDefaultRegistry,
   DefaultFunctionLoweringContext,
@@ -81,11 +84,11 @@ import type {
 import { invariant } from '@internal/utils/assertions';
 import { blindCast } from '@internal/utils/casts';
 import { InvariantError, isInvariantError } from '@internal/utils/invariant-error';
+import type { FutureCase } from '@internal/utils/types';
 import { contractError } from './contract-errors';
 import { type DefaultSpans, lowerDataTypeDefault } from './data-type-default';
 import { lowerDefaultFunctionWithRegistry } from './default-function-registry';
 import type { DeprecatedTypeNameWarner } from './deprecated-type-names';
-
 import { getAttribute } from './psl-attribute-parsing';
 import {
   fieldSpecContext,
@@ -536,8 +539,16 @@ export function resolveFieldTypeDescriptor(
       throw new InvariantError(
         `The type of ${entityLabel} resolved to a ${resolution.kind}; a type reference never names one. This is a binder bug.`,
       );
-    case '%future added value':
-      throw new InvariantError(`The type of ${entityLabel} resolved to a ${resolution.kind}.`);
+    case 'model':
+    case 'compositeType':
+    case 'namedType':
+    case 'block':
+    case 'crossSpace':
+      break;
+    default: {
+      const later: FutureCase = resolution.kind;
+      throw new InvariantError(`The type of ${entityLabel} resolved to a ${later}.`);
+    }
   }
 
   if (call !== undefined) {
@@ -961,10 +972,11 @@ export function lowerTypeGenerators(input: {
     }
     input.diagnostics.push({
       code: 'PSL_GENERATOR_NOT_APPLICABLE',
-      message:
-        resolution.reason === 'refused'
-          ? `${label}: ${resolution.message}`
-          : `${label}: ${call.fn}() does not apply to codec "${input.columnDescriptor.codecId}".`,
+      message: unresolvedGeneratorMessage(
+        resolution,
+        label,
+        `${label}: ${call.fn}() does not apply to codec "${input.columnDescriptor.codecId}".`,
+      ),
       ...diagnosticSource(input.sources, node.syntax).at(call.span),
     });
   }
@@ -1034,4 +1046,23 @@ export function lowerEnumDefault(input: {
       >(match.value),
     },
   };
+}
+
+/** The message for a generator call that does not resolve: the generator's own reason when it refuses the field, else `notApplicable`. */
+function unresolvedGeneratorMessage(
+  resolution: Extract<GeneratorFunctionResolution, { readonly ok: false }>,
+  label: string,
+  notApplicable: string,
+): string {
+  switch (resolution.reason) {
+    case 'refused':
+      return `${label}: ${resolution.message}`;
+    case 'not-bound':
+    case 'unknown-function':
+      return notApplicable;
+    default: {
+      const later: FutureCase = resolution.reason;
+      throw new InvariantError(`A generator function did not resolve for the reason "${later}".`);
+    }
+  }
 }

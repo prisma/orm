@@ -1,4 +1,5 @@
 import { InvariantError } from '@internal/utils/invariant-error';
+import type { FutureCase } from '@internal/utils/types';
 import {
   type ContractModelBuilder,
   type ModelAttributesSpec,
@@ -73,7 +74,7 @@ function formatRelationModelDisplay(
         ? `'${relationModel.modelName}'`
         : relationModel.modelName;
     default: {
-      const later: '%future added value' = relationModel.kind;
+      const later: FutureCase = relationModel.kind;
       throw new InvariantError(`A relation names its model in a form of kind "${later}".`);
     }
   }
@@ -92,7 +93,7 @@ function formatRelationCall(relation: RelationState, targetModelDisplay: string)
   }
 
   if (relation.kind !== 'manyToMany') {
-    const later: '%future added value' = relation.kind;
+    const later: FutureCase = relation.kind;
     throw new InvariantError(`A relation of kind "${later}" has no call to suggest.`);
   }
 

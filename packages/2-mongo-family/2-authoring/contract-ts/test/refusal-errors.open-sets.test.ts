@@ -1,6 +1,9 @@
+import type { FutureCase } from '@internal/utils/types';
 import { describe, expect, it } from 'vitest';
 import { validatorRefusalKey } from '../src/build-refusals';
 import { refusalError } from '../src/refusal-errors';
+
+const LATER = 'later' as unknown as FutureCase;
 
 describe('refusalError for a value a later release adds', () => {
   it('words an index rule it has no message for by its name', () => {
@@ -97,13 +100,13 @@ describe('refusalError for a value a later release adds', () => {
   });
 
   it('treats a refusal of a kind its own release cannot produce as a bug', () => {
-    expect(() => refusalError({ kind: '%future added value', key: undefined })).toThrow(
+    expect(() => refusalError({ kind: LATER, key: undefined })).toThrow(
       /words every refusal of its own release/,
     );
   });
 
   it('places no key for, and treats as a bug, a validator refusal its release cannot produce', () => {
-    const refusal = { kind: '%future added value' } as const;
+    const refusal = { kind: LATER } as const;
     expect(validatorRefusalKey(refusal)).toBeUndefined();
     expect(() => refusalError({ kind: 'validator', key: undefined, refusal })).toThrow(
       /words every validator refusal of its own release/,
@@ -120,7 +123,7 @@ describe('refusalError for a value a later release adds', () => {
           owner: { kind: 'model', name: 'User' },
           fieldName: 'email',
           codecId: 'acme/email@1',
-          refusal: { kind: '%future added value', reason: 'has a codec this version cannot read.' },
+          refusal: { kind: LATER, reason: 'has a codec this version cannot read.' },
         },
       });
     expect(refuse).toThrow(/words every codec refusal of its own release/);

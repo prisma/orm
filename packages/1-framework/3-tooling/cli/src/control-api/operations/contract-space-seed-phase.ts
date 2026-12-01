@@ -9,6 +9,7 @@ import {
   type SpacePlanOutput,
   spaceMigrationDirectory,
 } from '@internal/migration-tools/spaces';
+import type { NonExhaustive } from '@internal/utils/types';
 import { join } from 'pathe';
 
 /**
@@ -62,7 +63,7 @@ export interface ContractSpaceSeedPhaseInputs {
  */
 export interface ContractSpaceSeedPhaseRecord {
   readonly spaceId: string;
-  readonly action: 'updated' | 'unchanged' | (string & {});
+  readonly action: NonExhaustive<'updated' | 'unchanged'>;
   readonly priorHash: string | null;
   readonly newHash: string;
   readonly newMigrationDirs: readonly string[];

@@ -1,3 +1,5 @@
+import type { NonExhaustive } from '@internal/utils/types';
+
 /**
  * Unique symbol used as the key for branding types.
  */
@@ -125,13 +127,14 @@ export function isColumnDefaultLiteralInputValue(
   return false;
 }
 
-export type ColumnDefault =
+export type ColumnDefault = NonExhaustive<
   | {
       readonly kind: 'literal';
       readonly value: ColumnDefaultLiteralInputValue;
     }
-  | { readonly kind: 'function'; readonly expression: string }
-  | { readonly kind: '%future added value' };
+  | { readonly kind: 'function'; readonly expression: string },
+  'kind'
+>;
 
 export function isColumnDefault(value: unknown): value is ColumnDefault {
   if (typeof value !== 'object' || value === null) return false;
@@ -210,10 +213,11 @@ export interface DocIndex {
   readonly where?: Expr;
 }
 
-export type Expr =
+export type Expr = NonExhaustive<
   | { readonly kind: 'eq'; readonly path: ReadonlyArray<string>; readonly value: unknown }
-  | { readonly kind: 'exists'; readonly path: ReadonlyArray<string> }
-  | { readonly kind: '%future added value'; readonly path: ReadonlyArray<string> };
+  | { readonly kind: 'exists'; readonly path: ReadonlyArray<string> },
+  'kind'
+>;
 
 export interface DocCollection {
   readonly name: string;

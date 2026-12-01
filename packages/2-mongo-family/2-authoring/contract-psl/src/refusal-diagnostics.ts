@@ -14,6 +14,7 @@ import type {
 } from '@internal/mongo-contract-ts/contract-builder';
 import type { DiagnosticSource, FieldSymbol, PslDiagnostic, PslSpan } from '@internal/psl-parser';
 import { InvariantError } from '@internal/utils/invariant-error';
+import type { FutureCase } from '@internal/utils/types';
 import type { ResolvedTypeAlias } from './type-aliases';
 
 /** Where a part of the schema is written, for a diagnostic about it. */
@@ -212,7 +213,7 @@ function validatorDiagnostic(
     case 'embeddedModelHasVariants':
       throw new InvariantError('A PSL schema writes no embed relations.');
     default: {
-      const later: '%future added value' = refusal.kind;
+      const later: FutureCase = refusal.kind;
       throw new InvariantError(
         `The PSL interpreter words every validator refusal of its own release, not "${later}".`,
       );
@@ -556,7 +557,7 @@ export function refusalDiagnostic(
     case 'variantWithoutValue':
       throw new InvariantError(`A PSL definition cannot be refused with "${refusal.kind}".`);
     default: {
-      const later: '%future added value' = refusal.kind;
+      const later: FutureCase = refusal.kind;
       throw new InvariantError(
         `The PSL interpreter words every refusal of its own release, not "${later}".`,
       );

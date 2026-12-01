@@ -1,3 +1,4 @@
+import type { NonExhaustive } from '@internal/utils/types';
 import type { RuntimeErrorEnvelope } from '../shared/runtime-error';
 import { runtimeError } from '../shared/runtime-error';
 
@@ -21,13 +22,9 @@ export { isRuntimeError, runtimeError } from '../shared/runtime-error';
 export const RUNTIME_ABORTED = 'RUNTIME.ABORTED' as const;
 
 /** Discriminator placed in `details.phase` of a `RUNTIME.ABORTED` envelope. */
-export type RuntimeAbortedPhase =
-  | 'encode'
-  | 'decode'
-  | 'stream'
-  | 'beforeEncode'
-  | 'onRow'
-  | (string & {});
+export type RuntimeAbortedPhase = NonExhaustive<
+  'encode' | 'decode' | 'stream' | 'beforeEncode' | 'onRow'
+>;
 
 /**
  * Construct a `RUNTIME.ABORTED` envelope. Phase distinguishes where the

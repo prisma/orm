@@ -1564,5 +1564,14 @@
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "e3b0c44298fc1c14",
     "reason": "A contract's required capabilities, and the capabilities a target, adapter or driver declares, are now a sorted list of keys such as `db.returning`, not flags grouped by provider; `lockStrengthCapabilities` and `lockOptionCapabilities` give a key, and the helpers that converted between the two forms (`capabilitiesFromKeys`, `capabilityKeysOf`, `mergeCapabilityMatrices`, `missingCapability`, `postgresRequiredCapabilities`) are removed."
+  },
+  {
+    "path": "./migration",
+    "export": "MysqlOpFactoryCall",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`MysqlOpFactoryCall` is no longer published: nothing published refers to it, and the MySQL target's planner already hands out the framework's `OpFactoryCall` from `@prisma/orm-framework/components/control`, which code should use instead."
   }
 ]

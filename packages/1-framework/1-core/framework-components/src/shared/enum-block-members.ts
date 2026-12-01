@@ -1,4 +1,5 @@
 import { InvariantError } from '@internal/utils/invariant-error';
+import type { FutureCase } from '@internal/utils/types';
 import { type Codec, readContractValue } from './codec';
 import type { EnumMemberProblem } from './enum-members';
 import { duplicateStoredMembers, type StoredEnumMember } from './enum-stored-members';
@@ -75,7 +76,7 @@ export function enumMemberProblemDiagnostic(
         ...at(problem.later),
       };
     default: {
-      const later: '%future added value' = problem.kind;
+      const later: FutureCase = problem.kind;
       throw new InvariantError(`An enum member problem of kind "${later}" has no wording.`);
     }
   }

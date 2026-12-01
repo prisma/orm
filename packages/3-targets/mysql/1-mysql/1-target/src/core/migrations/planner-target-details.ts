@@ -1,12 +1,7 @@
 import { ifDefined } from '@internal/utils/defined';
+import type { NonExhaustive } from '@internal/utils/types';
 
-export type MysqlObjectType =
-  | 'table'
-  | 'column'
-  | 'unique'
-  | 'index'
-  | 'foreignKey'
-  | (string & {});
+export type MysqlObjectType = NonExhaustive<'table' | 'column' | 'unique' | 'index' | 'foreignKey'>;
 
 /** What a MySQL migration operation addresses. A MySQL database holds no schemas, so it names none. */
 export interface MysqlPlanTargetDetails {

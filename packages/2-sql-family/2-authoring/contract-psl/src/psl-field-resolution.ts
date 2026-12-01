@@ -32,6 +32,7 @@ import {
 } from '@internal/sql-contract-ts/contract-builder';
 import { ifDefined } from '@internal/utils/defined';
 import { InvariantError } from '@internal/utils/invariant-error';
+import type { FutureCase } from '@internal/utils/types';
 import type { DeprecatedTypeNameWarner } from './deprecated-type-names';
 import { getAttribute, storageName } from './psl-attribute-parsing';
 import type { ColumnDescriptor } from './psl-column-resolution';
@@ -159,7 +160,7 @@ export function describeUnsupportedSqlAttribute(sources: PslSources): DescribeUn
     if (owner.kind === 'mixin' && owner.keyword === 'type') return undefined;
     if (level === 'model') {
       if (owner.kind !== 'model' && owner.kind !== 'mixin') {
-        const later: '%future added value' = owner.kind;
+        const later: FutureCase = owner.kind;
         throw new InvariantError(
           `The binder reported an unsupported attribute on a declaration of kind "${later}".`,
         );

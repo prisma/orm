@@ -25,7 +25,13 @@
 ./bson: export MongoClient from mongodb
 ./bson: export ObjectId from mongodb
 ./bson: export Timestamp from mongodb
+./bson: export type FutureCase from @prisma/orm-framework/utils/types
+./bson: export type NonExhaustive from @prisma/orm-framework/utils/types
 ./components/runtime: everything from @prisma/orm-framework/components/runtime
+./components/runtime: export type FutureCase from @prisma/orm-framework/utils/types
+./components/runtime: export type NonExhaustive from @prisma/orm-framework/utils/types
+./config: export type FutureCase from @prisma/orm-framework/utils/types
+./config: export type NonExhaustive from @prisma/orm-framework/utils/types
 ./config: function defineConfig(options: MongoConfigOptions): PrismaConfig<'mongo', 'mongo'>
 ./config: function prisma6Schema(schemaPath: string): ContractConfig
 ./config: interface MongoConfigOptions
@@ -50,10 +56,12 @@
 ./contract-builder: export type EnumTypeHandle from @prisma/orm-family-mongo/contract-ts/contract-builder
 ./contract-builder: export type FieldBuilder from @prisma/orm-family-mongo/contract-ts/contract-builder
 ./contract-builder: export type FieldReference from @prisma/orm-family-mongo/contract-ts/contract-builder
+./contract-builder: export type FutureCase from @prisma/orm-framework/utils/types
 ./contract-builder: export type ModelBuilder from @prisma/orm-family-mongo/contract-ts/contract-builder
 ./contract-builder: export type MongoContractResult from @prisma/orm-family-mongo/contract-ts/contract-builder
 ./contract-builder: export type MongoFamilyPack from @prisma/orm-family-mongo/family/pack
 ./contract-builder: export type MongoTargetPack from @prisma/orm-target-mongo/target/pack
+./contract-builder: export type NonExhaustive from @prisma/orm-framework/utils/types
 ./contract-builder: export type RelationBuilder from @prisma/orm-family-mongo/contract-ts/contract-builder
 ./contract-builder: export type ValueObjectBuilder from @prisma/orm-family-mongo/contract-ts/contract-builder
 ./contract-builder: export valueObject from @prisma/orm-family-mongo/contract-ts/contract-builder
@@ -62,28 +70,62 @@
 ./contract-types: everything from @prisma/orm-family-mongo/contract, as types
 ./contract-types: everything from @prisma/orm-framework/contract/types, as types
 ./contract-types: everything from @prisma/orm-target-mongo/target/codec-types, as types
+./contract-types: export type FutureCase from @prisma/orm-framework/utils/types
+./contract-types: export type NonExhaustive from @prisma/orm-framework/utils/types
 ./contract/types: everything from @prisma/orm-framework/contract/types
+./contract/types: export type FutureCase from @prisma/orm-framework/utils/types
+./contract/types: export type NonExhaustive from @prisma/orm-framework/utils/types
 ./control: export type ControlClient from @prisma/orm-toolchain/cli/control-api
+./control: export type FutureCase from @prisma/orm-framework/utils/types
+./control: export type NonExhaustive from @prisma/orm-framework/utils/types
 ./control: function createMongoControlClient(options?: MongoControlClientOptions): ControlClient
 ./control: interface MongoControlClientOptions
 ./control: interface MongoControlClientOptions, readonly optional property connection?: string
 ./control: interface MongoControlClientOptions, readonly optional property extensions?: ControlClientOptions['extensions']
 ./family-contract: everything from @prisma/orm-family-mongo/contract
+./family-contract: export type FutureCase from @prisma/orm-framework/utils/types
+./family-contract: export type NonExhaustive from @prisma/orm-framework/utils/types
 ./family-runtime: everything from @prisma/orm-family-mongo/runtime
+./family-runtime: export type FutureCase from @prisma/orm-framework/utils/types
+./family-runtime: export type NonExhaustive from @prisma/orm-framework/utils/types
 ./family/control: everything from @prisma/orm-family-mongo/family/control
+./family/control: export type FutureCase from @prisma/orm-framework/utils/types
+./family/control: export type NonExhaustive from @prisma/orm-framework/utils/types
 ./family: export default from @prisma/orm-family-mongo/family/pack
+./family: export type FutureCase from @prisma/orm-framework/utils/types
+./family: export type NonExhaustive from @prisma/orm-framework/utils/types
 ./init: export default = const contribution: InitContribution
+./init: export type FutureCase from @prisma/orm-framework/utils/types
+./init: export type NonExhaustive from @prisma/orm-framework/utils/types
 ./migration-tools/aggregate: everything from @prisma/orm-toolchain/migration-tools/aggregate
+./migration-tools/aggregate: export type FutureCase from @prisma/orm-framework/utils/types
+./migration-tools/aggregate: export type NonExhaustive from @prisma/orm-framework/utils/types
 ./migration-tools/hash: everything from @prisma/orm-toolchain/migration-tools/hash
+./migration-tools/hash: export type FutureCase from @prisma/orm-framework/utils/types
+./migration-tools/hash: export type NonExhaustive from @prisma/orm-framework/utils/types
 ./migration-tools/io: everything from @prisma/orm-toolchain/migration-tools/io
+./migration-tools/io: export type FutureCase from @prisma/orm-framework/utils/types
+./migration-tools/io: export type NonExhaustive from @prisma/orm-framework/utils/types
 ./migration-tools/spaces: everything from @prisma/orm-toolchain/migration-tools/spaces
+./migration-tools/spaces: export type FutureCase from @prisma/orm-framework/utils/types
+./migration-tools/spaces: export type NonExhaustive from @prisma/orm-framework/utils/types
 ./migration: everything from @prisma/orm-target-mongo/target/migration
+./migration: export type FutureCase from @prisma/orm-framework/utils/types
+./migration: export type NonExhaustive from @prisma/orm-framework/utils/types
 ./orm: everything from @prisma/orm-family-mongo/orm
+./orm: export type FutureCase from @prisma/orm-framework/utils/types
+./orm: export type NonExhaustive from @prisma/orm-framework/utils/types
 ./query-ast/execution: everything from @prisma/orm-family-mongo/query-ast/execution
+./query-ast/execution: export type FutureCase from @prisma/orm-framework/utils/types
+./query-ast/execution: export type NonExhaustive from @prisma/orm-framework/utils/types
 ./query-builder: everything from @prisma/orm-family-mongo/query-builder
+./query-builder: export type FutureCase from @prisma/orm-framework/utils/types
+./query-builder: export type NonExhaustive from @prisma/orm-framework/utils/types
 ./runtime: export default = function mongo<TContract extends MongoContractWithTypeMaps<MongoContract, AnyMongoTypeMaps>>(options: MongoOptions<TContract>): MongoClient<TContract>
 ./runtime: export isStructuredError from @prisma/orm-framework/utils/structured-error
+./runtime: export type FutureCase from @prisma/orm-framework/utils/types
 ./runtime: export type MongoBinding from @prisma/orm-target-mongo/driver/runtime
+./runtime: export type NonExhaustive from @prisma/orm-framework/utils/types
 ./runtime: interface MongoClient, readonly required property context: MongoExecutionContext<TContract>
 ./runtime: interface MongoClient, readonly required property contract: TContract
 ./runtime: interface MongoClient, readonly required property enums: UnboundEnums<TContract>
@@ -104,6 +146,8 @@
 ./runtime: type MongoPreparedFrom<Params, Q> = Q extends MongoPreparable<unknown, infer Result> ? MongoPreparedRowQuery<Params, Result> : Q extends MongoQueryPlan<infer Row, infer Command> ? MongoPreparedFor<Params, Row, Command> : never
 ./runtime: type MongoTargetId = 'mongo'
 ./static: export default = function mongoStatic<TContract extends MongoContractWithTypeMaps<MongoContract, AnyMongoTypeMaps>>(options: { readonly contract: TContract; readonly extensions?: readonly MongoRuntimeExtensionDescriptor<MongoTargetId>[]; }): MongoStaticContext<TContract>
+./static: export type FutureCase from @prisma/orm-framework/utils/types
+./static: export type NonExhaustive from @prisma/orm-framework/utils/types
 ./static: function contractFromJson<TContract extends MongoContractWithTypeMaps<MongoContract, AnyMongoTypeMaps>>(json: unknown): TContract
 ./static: interface MongoStaticContext, readonly required property context: MongoExecutionContext<TContract>
 ./static: interface MongoStaticContext, readonly required property contract: TContract
@@ -112,10 +156,24 @@
 ./static: interface MongoStaticContext, readonly required property raw: MongoRawClient<TContract>
 ./static: interface MongoStaticContext<TContract extends MongoContractWithTypeMaps<MongoContract, AnyMongoTypeMaps>>
 ./target/codec-ids: everything from @prisma/orm-target-mongo/target/codec-ids
+./target/codec-ids: export type FutureCase from @prisma/orm-framework/utils/types
+./target/codec-ids: export type NonExhaustive from @prisma/orm-framework/utils/types
 ./target/codec-types: everything from @prisma/orm-target-mongo/target/codec-types
+./target/codec-types: export type FutureCase from @prisma/orm-framework/utils/types
+./target/codec-types: export type NonExhaustive from @prisma/orm-framework/utils/types
 ./target/migration: everything from @prisma/orm-target-mongo/target/migration
+./target/migration: export type FutureCase from @prisma/orm-framework/utils/types
+./target/migration: export type NonExhaustive from @prisma/orm-framework/utils/types
 ./target/runtime: everything from @prisma/orm-target-mongo/target/runtime
 ./target/runtime: export default from @prisma/orm-target-mongo/target/runtime
+./target/runtime: export type FutureCase from @prisma/orm-framework/utils/types
+./target/runtime: export type NonExhaustive from @prisma/orm-framework/utils/types
 ./target: export default from @prisma/orm-target-mongo/target/pack
+./target: export type FutureCase from @prisma/orm-framework/utils/types
+./target: export type NonExhaustive from @prisma/orm-framework/utils/types
 ./value: everything from @prisma/orm-family-mongo/value
+./value: export type FutureCase from @prisma/orm-framework/utils/types
+./value: export type NonExhaustive from @prisma/orm-framework/utils/types
 ./vite-plugin-contract-emit: everything from @prisma/orm-toolchain/vite-plugin-contract-emit
+./vite-plugin-contract-emit: export type FutureCase from @prisma/orm-framework/utils/types
+./vite-plugin-contract-emit: export type NonExhaustive from @prisma/orm-framework/utils/types

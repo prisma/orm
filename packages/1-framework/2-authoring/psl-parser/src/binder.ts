@@ -8,8 +8,9 @@ import type {
   ControlMutationDefaultRegistry,
   ControlMutationDefaults,
 } from '@internal/framework-components/control';
-import type { ContributedPslDiagnosticCode, PslSpan } from '@internal/framework-components/psl-ast';
+import type { ContributedPslDiagnosticCode } from '@internal/framework-components/psl-ast';
 import { blindCast } from '@internal/utils/casts';
+import type { FutureCase, NonExhaustive } from '@internal/utils/types';
 import {
   assembleAttributeSpecs,
   resolveDescribeUnresolvedType,
@@ -83,7 +84,7 @@ import { IdentifierAst } from './syntax/ast/identifier';
 import type { QualifiedNameAst } from './syntax/ast/qualified-name';
 import { type AstNode, printSyntax } from './syntax/ast-helpers';
 import type { SyntaxNode } from './syntax/red';
-import { readWrittenScalar } from './written-scalar';
+import { isWrittenLiteral, readWrittenScalar } from './written-scalar';
 
 export const PSL_UNRESOLVED_REFERENCE =
   'PSL_UNRESOLVED_REFERENCE' satisfies ContributedPslDiagnosticCode;
@@ -96,7 +97,7 @@ export type BoundSpec =
 export interface AttributeSymbol {
   readonly kind: 'attribute';
   readonly name: string;
-  readonly level: 'model' | 'field' | 'block' | (string & {});
+  readonly level: NonExhaustive<'model' | 'field' | 'block'>;
   readonly spec: BoundSpec;
 }
 
@@ -118,23 +119,24 @@ export interface ConstantSymbol {
   readonly documentation: string;
 }
 
-export type PslSymbol =
+export type PslSymbol = NonExhaustive<
   | ModelSymbol
   | CompositeTypeSymbol
   | NamedTypeSymbol
   | BlockSymbol
   | NamespaceSymbol
   | MixinSymbol
-  | FieldSymbol
-  | { readonly kind: '%future added value'; readonly name: string };
+  | FieldSymbol,
+  'kind'
+>;
 
-export type FieldOwner =
-  | ModelSymbol
-  | CompositeTypeSymbol
-  | MixinSymbol
-  | { readonly kind: '%future added value'; readonly name: string; readonly span: PslSpan };
+export type FieldOwner = NonExhaustive<
+  ModelSymbol | CompositeTypeSymbol | MixinSymbol,
+  'kind',
+  'name' | 'span'
+>;
 
-type KnownFieldOwner = Exclude<FieldOwner, { readonly kind: '%future added value' }>;
+type KnownFieldOwner = Exclude<FieldOwner, { readonly kind: FutureCase }>;
 
 export type Resolution =
   | ScopeResolution
@@ -154,7 +156,7 @@ export interface Binder {
 
 export interface UnsupportedAttribute {
   readonly attribute: ResolvedAttribute;
-  readonly level: 'model' | 'field' | (string & {});
+  readonly level: NonExhaustive<'model' | 'field'>;
   readonly owner: FieldOwner;
   readonly field: FieldSymbol | undefined;
 }
@@ -888,14 +890,13 @@ function tryBindExpression(
       return { matched, references, diagnostics };
     }
     case 'dataTypeValue': {
-      const literal = readWrittenScalar(expression);
-      const matched = literal.ok || literal.reason !== 'not-a-literal';
+      const matched = isWrittenLiteral(readWrittenScalar(expression));
       return { matched, references, diagnostics };
     }
     case 'rejecting':
       return { matched: false, references, diagnostics };
     default:
-      rule.kind satisfies '%future added value';
+      rule.kind satisfies FutureCase;
       return { matched: false, references, diagnostics };
   }
 }

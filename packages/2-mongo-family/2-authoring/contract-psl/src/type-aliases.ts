@@ -15,7 +15,10 @@ import {
   validateAuthoringHelperArguments,
 } from '@internal/framework-components/authoring';
 import type { CodecLookupWithDescriptors } from '@internal/framework-components/codec';
-import type { GeneratorFunctionRegistry } from '@internal/framework-components/components';
+import type {
+  GeneratorFunctionRegistry,
+  GeneratorFunctionResolution,
+} from '@internal/framework-components/components';
 import type { ControlMutationDefaultRegistry } from '@internal/framework-components/control';
 import {
   type Binder,
@@ -46,6 +49,7 @@ import {
 import type { FieldAttributeAst, PslSources } from '@internal/psl-parser/syntax';
 import { ifDefined } from '@internal/utils/defined';
 import { InvariantError, isInvariantError } from '@internal/utils/invariant-error';
+import type { FutureCase } from '@internal/utils/types';
 import type { DeprecatedTypeNameWarner } from './deprecated-type-names';
 import { unloweredAttributeHint } from './mongo-attribute-specs';
 
@@ -194,10 +198,11 @@ export function lowerGeneratorAttribute(input: {
   const label = typeAttributeSubjectLabel(input.specContext.subject);
   input.diagnostics.push({
     code: 'PSL_GENERATOR_NOT_APPLICABLE',
-    message:
-      resolution?.reason === 'refused'
-        ? `${label}: ${resolution.message}`
-        : `${label}: ${call.fn}() does not apply to this field's type.`,
+    message: unresolvedGeneratorMessage(
+      resolution,
+      label,
+      `${label}: ${call.fn}() does not apply to this field's type.`,
+    ),
     ...diagnosticSource(input.sources, input.attribute.node.syntax).at(call.span),
   });
   return undefined;
@@ -235,7 +240,7 @@ function aliasType(
     return type === undefined ? undefined : { type, valueSet: undefined };
   }
   if (base.kind !== 'block') {
-    const later: '%future added value' = base.kind;
+    const later: FutureCase = base.kind;
     throw new InvariantError(`Type alias "${symbol.name}" has a base of kind "${later}".`);
   }
   const block = base.symbol;
@@ -343,4 +348,24 @@ export function resolveMongoTypeAliases(input: ResolveMongoTypeAliasesInput): Re
       return resolved;
     },
   };
+}
+
+/** The message for a generator call that does not resolve: the generator's own reason when it refuses the field, else `notApplicable`. A field whose type is not a scalar has no resolution. */
+function unresolvedGeneratorMessage(
+  resolution: Extract<GeneratorFunctionResolution, { readonly ok: false }> | undefined,
+  label: string,
+  notApplicable: string,
+): string {
+  if (resolution === undefined) return notApplicable;
+  switch (resolution.reason) {
+    case 'refused':
+      return `${label}: ${resolution.message}`;
+    case 'not-bound':
+    case 'unknown-function':
+      return notApplicable;
+    default: {
+      const later: FutureCase = resolution.reason;
+      throw new InvariantError(`A generator function did not resolve for the reason "${later}".`);
+    }
+  }
 }

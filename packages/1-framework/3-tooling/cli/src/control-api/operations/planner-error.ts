@@ -6,6 +6,7 @@ import {
 } from '@internal/migration-tools/aggregate';
 import { EMPTY_CONTRACT_HASH } from '@internal/migration-tools/constants';
 import { InvariantError } from '@internal/utils/invariant-error';
+import type { FutureCase } from '@internal/utils/types';
 import type { CliStructuredError } from '../../utils/cli-errors';
 import { dbInitPlanningFailedError } from '../../utils/db-init-failure';
 import {
@@ -51,8 +52,9 @@ export function mapPlannerError(
       `The planner refused the planning policy db init and db update give it, which plans the app space from the diff and walks every extension space's graph: ${error.detail}`,
     );
   }
-  if (error.kind === '%future added value') {
-    throw new InvariantError(`The planner failed with an error of kind "${error.kind}".`);
+  if (error.kind !== 'extensionPathUnreachable' && error.kind !== 'extensionPathUnsatisfiable') {
+    const later: FutureCase = error.kind;
+    throw new InvariantError(`The planner failed with an error of kind "${later}".`);
   }
   const space = context.aggregate.extensions.find(({ spaceId }) => spaceId === error.spaceId);
   if (space === undefined) {

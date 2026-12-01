@@ -1,5 +1,6 @@
 import type { Index as StorageIndex, StorageTable } from '@internal/sql-contract/types';
 import { invariant } from '@internal/utils/assertions';
+import type { FutureCase, NonExhaustive } from '@internal/utils/types';
 import { type } from 'arktype';
 import { postgresError } from './errors';
 import { FULL_TEXT_WEIGHTS, type FullTextWeightGroups } from './full-text-weight-groups';
@@ -38,14 +39,15 @@ export interface FullTextIndexCandidate {
 }
 
 /** What is wrong with a full-text index, in the order an author would fix it. */
-export type FullTextIndexProblem =
+export type FullTextIndexProblem = NonExhaustive<
   | { readonly kind: 'no-fields' }
   | { readonly kind: 'too-many-groups'; readonly groupCount: number }
   | { readonly kind: 'empty-group'; readonly position: number }
   | { readonly kind: 'duplicate-field'; readonly field: string }
   | { readonly kind: 'not-text'; readonly field: string; readonly codecId: string | undefined }
-  | { readonly kind: 'unique' }
-  | { readonly kind: '%future added value' };
+  | { readonly kind: 'unique' },
+  'kind'
+>;
 
 /**
  * The rules of a full-text index, stated once: one to four weight groups, none empty, each field
@@ -105,7 +107,7 @@ export function describeFullTextIndexProblem(
     case 'unique':
       return `${subject} is unique, but Postgres builds no unique gin index.`;
     default: {
-      const later: '%future added value' = problem.kind;
+      const later: FutureCase = problem.kind;
       return `${subject} breaks a full-text index rule this version does not name ("${later}").`;
     }
   }
