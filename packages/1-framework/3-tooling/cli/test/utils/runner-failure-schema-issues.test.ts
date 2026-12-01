@@ -175,7 +175,7 @@ describe('a failed schema check after apply', () => {
         [contractCause('`{bin} db migrate --advance-ref staging`'), migrationCause],
         [
           contractCause(
-            "`{bin} db migrate --advance-ref staging`, which goes to the new migration's contract and not to the one `production` names; `production` keeps naming the contract the run was going to, so if it should name the new one, run `{bin} migration ref set production <contract>` with the contract the new migration ends at; the run records none of `production`'s policies, so once `production` names the new one, run `{bin} db migrate --to production --advance-ref staging --permit-policy-change` to record them",
+            "`{bin} db migrate --advance-ref staging`. This run goes to the emitted contract, not to the one `production` names. `production` still names the contract the failed run was going to. To point it at the emitted contract, run `{bin} migration ref set production <contract>` with the emitted contract's hash. This run records none of `production`'s policies. Once `production` names the emitted contract, run `{bin} db migrate --to production --advance-ref staging --permit-policy-change` to record them",
           ),
           migrationCause,
         ],
@@ -197,7 +197,7 @@ describe('a failed schema check after apply', () => {
           `{bin} migration plan --from ${FROM} --name initial`,
         ).replace(
           /`\{bin\} db migrate`$/,
-          `\`${apply}\`, which goes to the new migration's contract and not to the one \`${ref}\` names, and then moves \`${ref}\` to the new migration's contract`,
+          `\`${apply}\`. This run goes to the emitted contract, not to the one \`${ref}\` names. It then moves \`${ref}\` to the emitted contract`,
         ),
       );
     });

@@ -103,7 +103,7 @@ describe('migration plan --to <ref>, data protection', () => {
         nextActions: [
           {
             label: expect.stringContaining(
-              'run the command again without --to, which goes to the emitted contract and not to the one `production` names; `production` keeps naming the contract the run was going to',
+              'run the command again without --to. This run goes to the emitted contract, not to the one `production` names. `production` still names the contract the refused run was going to',
             ),
           },
         ],

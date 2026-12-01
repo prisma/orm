@@ -23,10 +23,10 @@ describe('errorDataProtectionForbids', () => {
     "This database's data protection policy forbids losing data, so these operations cannot run on it.";
   const keepData = `${lossForbidden} If another database has already applied a migration listed here, keep it as it is: this database cannot run it, so report that to whoever owns the database. For a migration no database has applied, delete the migration and any later ones no database has applied, and plan again: with --rename if a model or field was only renamed, with --convert if its type changed, or after putting back in the contract source what the migration removes and running \`{bin} contract emit\`.`;
   const keepAccessBy = (rerun: string) =>
-    `production declares a data protection policy that forbids changing who can read or write data, so these operations cannot run on the database it describes. Keep the contract's access rules as they are: put back any change to them in the contract source, run \`{bin} contract emit\`, and ${rerun}.`;
+    `production declares a data protection policy that forbids changing who can read or write data, so these operations cannot run on the database it describes. Put the access rules back in the contract source as they were; then run \`{bin} contract emit\`; then ${rerun}.`;
   const keepAccessPlanned = keepAccessBy('run the command again');
   const keepAccessUpdated = keepAccessBy('run `{bin} db update --db <url>`');
-  const keepDataPlanned = `${lossForbidden} If a model or field was only renamed, state the rename with --rename <old>:<new>. Otherwise keep it in the contract source, run \`{bin} contract emit\`, and run \`{bin} db update --db <url>\`.`;
+  const keepDataPlanned = `${lossForbidden} If a model or field was only renamed, state the rename with --rename <old>:<new>. Otherwise put back in the contract source what these operations remove; then run \`{bin} contract emit\`; then run \`{bin} db update --db <url>\`.`;
 
   it('refuses a migration that loses data under data-loss-forbidden the signature records', () => {
     expect(
@@ -108,22 +108,22 @@ describe('errorDataProtectionForbids', () => {
       [
         'db update',
         'dataLoss',
-        `${refusesLoss} If a model or field was only renamed, state the rename with --rename <old>:<new>. Otherwise keep it in the contract source, run \`{bin} contract emit\`, and run \`{bin} db update --db <url>\`.`,
+        `${refusesLoss} If a model or field was only renamed, state the rename with --rename <old>:<new>. Otherwise put back in the contract source what these operations remove; then run \`{bin} contract emit\`; then run \`{bin} db update --db <url>\`.`,
       ],
       [
         'db update',
         'accessWidening',
-        `${refusesAccess} Keep the contract's access rules as they are: put back any change to them in the contract source, run \`{bin} contract emit\`, and run \`{bin} db update --db <url>\`.`,
+        `${refusesAccess} Put the access rules back in the contract source as they were; then run \`{bin} contract emit\`; then run \`{bin} db update --db <url>\`.`,
       ],
       [
         'migration plan',
         'dataLoss',
-        `${refusesLoss} If a model or field was only renamed, state the rename with --rename <old>:<new>. Otherwise keep it in the contract source, run \`{bin} contract emit\`, and run the command again.`,
+        `${refusesLoss} If a model or field was only renamed, state the rename with --rename <old>:<new>. Otherwise put back in the contract source what these operations remove; then run \`{bin} contract emit\`; then run the command again.`,
       ],
       [
         'migration plan',
         'accessWidening',
-        `${refusesAccess} Keep the contract's access rules as they are: put back any change to them in the contract source, run \`{bin} contract emit\`, and run the command again.`,
+        `${refusesAccess} Put the access rules back in the contract source as they were; then run \`{bin} contract emit\`; then run the command again.`,
       ],
     ] as const)('%s refused by its %s', (command, setting, recovery) => {
       const { fix, nextActions } = errorDataProtectionForbids({
@@ -253,14 +253,14 @@ describe('errorDataProtectionForbids', () => {
         'dataLoss',
         dropColumn,
         dropAuditColumn,
-        `${lossForbidden} For the application's operations: if a model or field was only renamed, state the rename with --rename <old>:<new>. Otherwise keep it in the contract source, run \`{bin} contract emit\`, and run \`{bin} db update --db <url>\`. ${extensionOwns}`,
+        `${lossForbidden} For the application's operations: if a model or field was only renamed, state the rename with --rename <old>:<new>. Otherwise put back in the contract source what these operations remove; then run \`{bin} contract emit\`; then run \`{bin} db update --db <url>\`. ${extensionOwns}`,
       ],
       [
         'db update',
         'accessWidening',
         disableRls,
         disableAuditRls,
-        `${accessForbidden} For the application's operations, keep the contract's access rules as they are: put back any change to them in the contract source, run \`{bin} contract emit\`, and run \`{bin} db update --db <url>\`. ${extensionOwns}`,
+        `${accessForbidden} For the application's operations, put the access rules back in the contract source as they were; then run \`{bin} contract emit\`; then run \`{bin} db update --db <url>\`. ${extensionOwns}`,
       ],
     ] as const)(
       'gives a %s user advice for the application and for the extension when one setting refuses both, under %s',

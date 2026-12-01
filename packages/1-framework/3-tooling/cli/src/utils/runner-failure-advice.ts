@@ -20,20 +20,20 @@ import type {
 import { migrateFailedPrecheckAdvice } from './failed-precheck-advice';
 import { chooseAction, editFileAction } from './next-actions';
 import {
+  afterRunToEmitted,
   type CliInvocation,
   cliCommand,
   dbMigrateRerun,
   dbMigrateToEmitted,
   dbUpdateRerun,
   dbUpdateToEmitted,
-  EMITTED_CONTRACT,
   type PrintedPlan,
   printedPath,
   printedPlan,
   printedWayToTarget,
   quotedPlan,
   selfEmitCommand,
-  targetAfterRunToEmitted,
+  withSentences,
   writtenMigrationRunCommand,
 } from './printed-command';
 import type { RunnerAdvice } from './runner-advice';
@@ -91,34 +91,18 @@ function dbMigrateAgain(invocation: CliInvocation): string {
   return quoted(dbMigrateRerun(invocation));
 }
 
-/**
- * Applying a migration planned after a change of the contract source, which ends at the new emitted
- * contract and not at the one the ref the run's `--to` named: the apply moves that ref only when it
- * is the ref the run advances.
- */
-function applyToEmitted(invocation: CliInvocation): string {
-  const apply = quoted(dbMigrateToEmitted(invocation));
-  const ref = targetAfterRunToEmitted(
-    invocation,
-    {
-      contract: "the new migration's contract",
-      named: 'the new one',
-      hash: 'the contract the new migration ends at',
-    },
-    dbMigrateRerun(invocation),
-  );
-  return ref === undefined ? apply : `${apply}, which ${ref}`;
+/** What becomes of the failed run's `--to` when advice applies to the emitted contract, as sentences. */
+function afterFailedRun(invocation: CliInvocation): readonly string[] {
+  return afterRunToEmitted(invocation, 'the failed run', dbMigrateRerun(invocation));
 }
 
 /**
- * After a plan that replaces the failed migration writes no migration: no new migration is
- * needed, but the failed run may have undone migrations before the failed one, so the database
- * still applies to the emitted contract.
+ * Applying a migration planned after a change of the contract source, which ends at the emitted
+ * contract, and what that does to the failed run's `--to`; at the end of its sentence, with no final
+ * period.
  */
-function applyWithoutNewMigration(invocation: CliInvocation): string {
-  const ref = targetAfterRunToEmitted(invocation, EMITTED_CONTRACT, dbMigrateRerun(invocation));
-  const apply = `run ${quoted(dbMigrateToEmitted(invocation))}, which applies the migrations the database still lacks`;
-  return ref === undefined ? apply : `${apply}. It ${ref}`;
+function applyToEmitted(invocation: CliInvocation): string {
+  return withSentences(quoted(dbMigrateToEmitted(invocation)), afterFailedRun(invocation));
 }
 
 /**
@@ -206,8 +190,10 @@ export function dbUpdateRowsWithoutValueAdvice(
               ),
             ];
   const [first] = reports;
-  const ref = targetAfterRunToEmitted(invocation, EMITTED_CONTRACT, dbUpdateRerun(invocation, []));
-  const updateAgain = `${emitStep(invocation)}, and run ${quoted(dbUpdateToEmitted(invocation))} again${ref === undefined ? '' : `, which ${ref}`}`;
+  const updateAgain = withSentences(
+    `; then ${emitStep(invocation)}; then run ${quoted(dbUpdateToEmitted(invocation))}`,
+    afterRunToEmitted(invocation, 'the failed run', dbUpdateRerun(invocation, [])),
+  );
   if (first?.reason === 'nullValues') {
     const keep = optionalFields([first], 'the field');
     return [
@@ -216,7 +202,7 @@ export function dbUpdateRowsWithoutValueAdvice(
         ? []
         : [
             editFileAction(
-              `Keep ${keep.text} optional: make ${keep.one ? 'it' : 'them'} optional in the contract source again, ${updateAgain}`,
+              `To keep ${keep.text} optional, make ${keep.one ? 'it' : 'them'} optional again in the contract source${updateAgain}`,
             ),
           ]),
       ...planned,
@@ -227,7 +213,7 @@ export function dbUpdateRowsWithoutValueAdvice(
     ...planned,
     ...(optional === undefined
       ? []
-      : [editFileAction(`Make ${optional.text} optional in the contract source, ${updateAgain}`)]),
+      : [editFileAction(`Make ${optional.text} optional in the contract source${updateAgain}`)]),
   ];
 }
 
@@ -771,8 +757,12 @@ function keepOptional(
 ): NextAction | undefined {
   const plan = replacingPlan(failedMigration, []);
   if (plan.kind === 'none') return undefined;
+  const apply = quoted(dbMigrateToEmitted(invocation));
   return editFileAction(
-    `Keep ${fields} optional: make ${pronoun} optional in the contract source again, ${emitStep(invocation)}, delete \`${failedMigration.directory}\` (copy any code you wrote in its migration.ts first), and plan it again with ${quotedPlan(plan)}, ${OTHER_STATEMENTS}. If it writes no migration, which it says with \`No changes detected\` or \`No changes to plan\`, no new migration is needed: ${applyWithoutNewMigration(invocation)}. Otherwise put back any code you copied, ${RUN_PLANNED_FILE}, and apply it with ${applyToEmitted(invocation)}`,
+    withSentences(
+      `To keep ${fields} optional, make ${pronoun} optional again in the contract source; then ${emitStep(invocation)}; then delete \`${failedMigration.directory}\`, after copying any code you wrote in its migration.ts; then plan the migration again with ${quotedPlan(plan)}, ${OTHER_STATEMENTS}. If \`migration plan\` writes no migration (it prints \`No changes detected\` or \`No changes to plan\`), run ${apply}, which applies any migration the failed run left unapplied. If it writes a migration, put back any code you copied into its migration.ts; then ${RUN_PLANNED_FILE}; then run ${apply}`,
+      afterFailedRun(invocation),
+    ),
   );
 }
 

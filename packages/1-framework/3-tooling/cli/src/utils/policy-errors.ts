@@ -17,15 +17,15 @@ import {
   settingsText,
 } from './policy-settings';
 import {
+  afterRunToEmitted,
   type CliInvocation,
   cliCommand,
   dbUpdateRerun,
   dbUpdateToEmitted,
-  EMITTED_CONTRACT,
   givesStatement,
   printedWayToTarget,
   quotedPlan,
-  targetAfterRunToEmitted,
+  withSentences,
 } from './printed-command';
 
 /** `change: migrate; dataProtection.dataLoss: data-loss-forbidden`: the declared side of each difference. */
@@ -216,7 +216,7 @@ function keepAppProtected(
   const rerun = rerunToEmitted(command, invocation, refused);
   if (setting === 'accessWidening') {
     return [
-      `${alongsideExtensions ? "For the application's operations, keep" : 'Keep'} the contract's access rules as they are: put back any change to them in the contract source, run ${emit}, and ${rerun}.`,
+      `${alongsideExtensions ? "For the application's operations, put" : 'Put'} the access rules back in the contract source as they were; then run ${emit}; then ${rerun}.`,
     ];
   }
   const changesType = operations.some(({ loss }) => loss === 'typeChange');
@@ -225,7 +225,7 @@ function keepAppProtected(
       ? "For the application's operations: if a model or field was only renamed, state the rename with --rename <old>:<new>."
       : 'If a model or field was only renamed, state the rename with --rename <old>:<new>.',
     ...(changesType ? [typeChangeSentence(invocation, migrationPlan)] : []),
-    `Otherwise keep it in the contract source, run ${emit}, and ${rerun}.`,
+    `Otherwise put back in the contract source what these operations remove; then run ${emit}; then ${rerun}.`,
   ];
 }
 
@@ -241,22 +241,21 @@ function rerunToEmitted(
   invocation: CliInvocation | undefined,
   refused: readonly DataProtectionKey[],
 ): string {
-  const target =
+  const after =
     invocation === undefined
-      ? undefined
-      : targetAfterRunToEmitted(
+      ? []
+      : afterRunToEmitted(
           invocation,
-          EMITTED_CONTRACT,
+          'the refused run',
           command === 'db update' ? dbUpdateRerun(invocation, []) : undefined,
         );
-  const which = target === undefined ? '' : `, which ${target}`;
   const verbs = refused.map((setting) => CONSENT_VERB[setting]);
   if (command === 'db update') {
     const update =
       invocation === undefined
         ? cliCommand(undefined, 'db update')
         : dbUpdateToEmitted(invocation, { withoutVerbs: verbs });
-    return `run \`${update}\`${which}`;
+    return withSentences(`run \`${update}\``, after);
   }
   const deletes =
     refused.includes('dataLoss') && givesStatement(invocation, [CONSENT_VERB.dataLoss]);
@@ -264,7 +263,10 @@ function rerunToEmitted(
     ...(invocation?.targetArgument === undefined ? [] : ['--to']),
     ...(deletes ? ['the --delete statements'] : []),
   ];
-  return `run the command again${leftOut.map((left) => ` without ${left}`).join(' and')}${which}`;
+  return withSentences(
+    `run the command again${leftOut.map((left) => ` without ${left}`).join(' and')}`,
+    after,
+  );
 }
 
 function typeChangeSentence(

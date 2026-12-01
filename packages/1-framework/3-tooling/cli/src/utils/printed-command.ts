@@ -131,71 +131,61 @@ function statementsWithout(
   );
 }
 
-/** Where a run to the emitted contract, after a change of the contract source, goes, and what it does to a ref. */
-export interface RunDestination {
-  readonly contract: string;
-  readonly named: string;
-  readonly hash: string;
-}
-
-export const EMITTED_CONTRACT: RunDestination = {
-  contract: 'the emitted contract',
-  named: 'the emitted contract',
-  hash: "the emitted contract's hash",
-};
-
 /**
- * Where a run that leaves out the run's `--to` goes instead, to `destination`, and what it does to
- * the ref that `--to` named: moves it when the run advances that ref, or else leaves it naming the
- * contract the run was going to, with the `migration ref set` that moves it. After a dry run it says
- * what an apply would do, since a dry run moves and records nothing. A run that left out
- * `--permit-policy-change` with the `--to` records none of the ref's policies, so it says to record
- * them with `recordPolicies`, the command that ran, without its statements. Undefined when the run
- * had no `--to`.
+ * What becomes of the stopped run's `--to` when advice runs again to the emitted contract after a
+ * change of the contract source, as sentences without a final period: where this run goes instead;
+ * what becomes of the ref that `--to` named, with the `migration ref set` that points it at the
+ * emitted contract; and, when the stopped run had `--permit-policy-change`, how to record the ref's
+ * policies with `recordPolicies`, the command that ran, without its statements. `stoppedRun` names the
+ * run that stopped, such as "the refused run". After a dry run it says what an apply would do. Empty
+ * when the stopped run had no `--to`.
  */
-export function targetAfterRunToEmitted(
+export function afterRunToEmitted(
   invocation: CliInvocation,
-  destination: RunDestination,
+  stoppedRun: string,
   recordPolicies: string | undefined,
-): string | undefined {
+): readonly string[] {
   const ref = invocation.targetRef;
-  if (ref === undefined) {
-    const given = invocation.targetArgument;
-    return given === undefined
-      ? undefined
-      : `goes to ${destination.contract} and not to the one \`--to ${shellQuoted(given)}\` names`;
-  }
-  const goes = `goes to ${destination.contract} and not to the one \`${ref}\` names`;
-  const recordsNone =
-    recordPolicies !== undefined && (invocation.rerunArgs ?? []).includes('--permit-policy-change')
-      ? `records none of \`${ref}\`'s policies, so once \`${ref}\` names ${destination.named}, run \`${recordPolicies}\` to record them`
-      : undefined;
-  const moves = `moves \`${ref}\` to ${destination.contract}`;
-  if (invocation.dryRun === true) {
-    const applied = [
-      ...(invocation.refToAdvance === ref ? [moves] : []),
-      ...(recordsNone === undefined ? [] : [recordsNone]),
-    ];
-    const keeps =
-      invocation.refToAdvance === ref ? '' : `; ${keepsNaming(invocation, ref, destination)}`;
-    return applied.length === 0
-      ? `${goes}${keeps}`
-      : `${goes}${keeps}; run without --dry-run, it ${applied.join(' and ')}`;
-  }
-  const policies = recordsNone === undefined ? '' : `; the run ${recordsNone}`;
-  if (invocation.refToAdvance === ref) {
-    return `${goes}, and then ${moves}${policies}`;
-  }
-  return `${goes}; ${keepsNaming(invocation, ref, destination)}${policies}`;
-}
-
-/** That `ref` still names the contract the run was going to, and the `migration ref set` that moves it to `destination`. */
-function keepsNaming(invocation: CliInvocation, ref: string, destination: RunDestination): string {
+  const named =
+    ref === undefined
+      ? invocation.targetArgument === undefined
+        ? undefined
+        : `\`--to ${shellQuoted(invocation.targetArgument)}\``
+      : `\`${ref}\``;
+  if (named === undefined) return [];
+  const dryRun = invocation.dryRun === true;
+  const goes = dryRun
+    ? `Without --dry-run, this run would go to the emitted contract, not to the one ${named} names`
+    : `This run goes to the emitted contract, not to the one ${named} names`;
+  if (ref === undefined) return [goes];
   const refSet = cliCommand(invocation, 'migration ref set', [
     shellQuoted(ref),
     CONTRACT_PLACEHOLDER,
   ]);
-  return `\`${ref}\` keeps naming the contract the run was going to, so if it should name ${destination.named}, run \`${refSet}\` with ${destination.hash}`;
+  const becomes =
+    invocation.refToAdvance === ref
+      ? [
+          dryRun
+            ? `It would also move \`${ref}\` to the emitted contract`
+            : `It then moves \`${ref}\` to the emitted contract`,
+        ]
+      : [
+          `\`${ref}\` still names the contract ${stoppedRun} was going to`,
+          `To point it at the emitted contract, run \`${refSet}\` with the emitted contract's hash`,
+        ];
+  const policies =
+    recordPolicies !== undefined && (invocation.rerunArgs ?? []).includes('--permit-policy-change')
+      ? [
+          `This run records none of \`${ref}\`'s policies`,
+          `Once \`${ref}\` names the emitted contract, run \`${recordPolicies}\` to record them`,
+        ]
+      : [];
+  return [goes, ...becomes, ...policies];
+}
+
+/** `text` followed by `sentences`, each its own sentence; the result has no final period. */
+export function withSentences(text: string, sentences: readonly string[]): string {
+  return [text, ...sentences].join('. ');
 }
 
 function flagsToEmitted(invocation: CliInvocation): readonly string[] {

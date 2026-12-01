@@ -226,4 +226,4 @@ export const ACCESS_FORBIDDEN = {
   dataProtection: { accessWidening: 'access-widening-forbidden' },
 } as const;
 export const KEEP_DATA =
-  "This database's data protection policy forbids losing data, so these operations cannot run on it. If a model or field was only renamed, state the rename with --rename <old>:<new>. Otherwise keep it in the contract source, run `{bin} contract emit`, and run `{bin} db update`.";
+  "This database's data protection policy forbids losing data, so these operations cannot run on it. If a model or field was only renamed, state the rename with --rename <old>:<new>. Otherwise put back in the contract source what these operations remove; then run `{bin} contract emit`; then run `{bin} db update`.";
