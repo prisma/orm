@@ -2,7 +2,7 @@ import { asNamespaceId } from '@internal/contract/types';
 import { dataLossQuestion } from '../../src/control-api/statements/plan-questions';
 import type { DbUpdateOptions } from '../../src/control-api/types';
 
-const contracts = {
+const accountContracts = {
   origin: {
     domain: {
       namespaces: {
@@ -33,8 +33,50 @@ export function askingToDeleteAccount<T>(result: T) {
             subject: { kind: 'model', namespaceId: asNamespaceId('app'), model: 'Account' },
             loss: 'drop',
           },
-          contracts,
+          accountContracts,
         ),
+      ]);
+    }
+    return result;
+  };
+}
+
+/**
+ * A `dbUpdate` double that, on an apply, asks whether to delete model `model` of namespace
+ * `namespace`, which the destination contract removes, so a `--delete <namespace>` the run was
+ * given answers it; then returns `result`.
+ */
+export function askingToDeleteNamespace<T>(namespace: string, model: string, result: T) {
+  const contracts = {
+    origin: {
+      domain: {
+        namespaces: {
+          [namespace]: { models: { [model]: { fields: {}, relations: {}, storage: {} } } },
+        },
+      },
+      storage: { namespaces: {} },
+    },
+    destination: { domain: { namespaces: {} }, storage: { namespaces: {} } },
+    statements: [],
+    canConvert: false,
+    originKnown: true,
+    temporaryValues: [],
+  };
+  return async (options: DbUpdateOptions): Promise<T> => {
+    if (options.mode === 'apply') {
+      await options.answerQuestions([
+        {
+          ...dataLossQuestion(
+            {
+              operationIndex: 0,
+              label: `Drop table "${model}"`,
+              subject: { kind: 'model', namespaceId: asNamespaceId(namespace), model },
+              loss: 'drop',
+            },
+            contracts,
+          ),
+          removedNamespace: namespace,
+        },
       ]);
     }
     return result;

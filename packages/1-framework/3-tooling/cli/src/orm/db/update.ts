@@ -361,6 +361,22 @@ function answerRerunAdvancing(
     : (name) => withStatements(rerunWith({ advanceRef: name }));
 }
 
+/**
+ * Whether a `--delete` of a namespace the run was given answered this question: it answers every
+ * question about a model or field of that namespace, so a rerun needs only the namespace.
+ */
+function deletedByGivenNamespace(
+  verb: string,
+  removedNamespace: string | undefined,
+  given: readonly StatementText[],
+): boolean {
+  return (
+    verb === 'delete' &&
+    removedNamespace !== undefined &&
+    given.some((statement) => statement.verb === 'delete' && statement.text === removedNamespace)
+  );
+}
+
 function uniqueStatements(statements: readonly StatementText[]): readonly StatementText[] {
   return statements.filter(
     (statement, index) =>
@@ -588,13 +604,17 @@ export function createDbUpdateCommand(
           statements: [...planned, ...previewConsents],
           ...ifDefined('ref', destination?.ref),
           ...(args.flags.permitPolicyChange === true ? { permitPolicyChange: true } : {}),
-          answerQuestions: async (...asked) => {
-            const answered = await promptAnswers(...asked);
-            for (const answer of answered) {
-              if (answer !== undefined && isStatementVerb(answer.verb)) {
+          answerQuestions: async (questions, ...rest) => {
+            const answered = await promptAnswers(questions, ...rest);
+            answered.forEach((answer, index) => {
+              if (
+                answer !== undefined &&
+                isStatementVerb(answer.verb) &&
+                !deletedByGivenNamespace(answer.verb, questions[index]?.removedNamespace, given)
+              ) {
                 answers.push({ verb: answer.verb, text: answer.text });
               }
-            }
+            });
             return answered;
           },
           invocation: {

@@ -14,7 +14,10 @@ import stripAnsi from 'strip-ansi';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ControlClient } from '../../src/control-api/types';
 import { BIN_GROUPS, createBinCommands } from '../../src/orm/cli';
-import { askingToDeleteAccount } from '../helpers/asking-to-delete-account';
+import {
+  askingToDeleteAccount,
+  askingToDeleteNamespace,
+} from '../helpers/asking-to-delete-account';
 import { createOrmTestCli } from '../helpers/orm-test-cli';
 import { createTestProjectDir, writeProjectManifest } from '../utils/test-project-dir';
 
@@ -480,6 +483,21 @@ describe('db update --to bundle resolution', () => {
             ' Its --delete deletes again whatever is stored by then where the deleted data was, so run it before anything writes there.',
           prompted,
         })),
+        {
+          statement: ['--delete', 'billing'],
+          applied: {
+            verb: 'delete',
+            statement: {
+              kind: 'delete',
+              subject: { kind: 'model', namespaceId: 'billing', model: 'Invoice' },
+            },
+            operationIndexes: [0],
+            description: 'delete model "billing.Invoice"',
+          },
+          repeat:
+            ' Its --delete deletes again whatever is stored by then where the deleted data was, so run it before anything writes there.',
+          prompted: false,
+        },
       ].map((testCase) => ({ ...testCase, mode })),
     ),
   )(
@@ -503,7 +521,11 @@ describe('db update --to bundle resolution', () => {
         appliedStatements: [applied],
       });
       mocks.dbUpdate.mockImplementation(
-        applied.verb === 'delete' ? askingToDeleteAccount(result) : async () => result,
+        statement[1] === 'billing'
+          ? askingToDeleteNamespace('billing', 'Invoice', result)
+          : applied.verb === 'delete'
+            ? askingToDeleteAccount(result)
+            : async () => result,
       );
       const snapshotsDir = join(cwd, 'migrations', 'snapshots');
       await chmod(snapshotsDir, mode);
@@ -557,6 +579,12 @@ describe('db update --to bundle resolution', () => {
         'MIGRATION.CONTRACT_SNAPSHOT_NOT_WRITTEN',
       );
       expect(recorded.exitCode).toBe(0);
+      if (applied.verb === 'rename') {
+        expect(mocks.dbUpdate.mock.lastCall?.[0].statements).toContainEqual({
+          verb: 'rename',
+          text: 'Account:Person',
+        });
+      }
       expect(
         JSON.parse(
           await readFile(
@@ -644,6 +672,13 @@ describe('db update --to bundle resolution', () => {
 
     const recorded = await runPrintedCommand(cwd, run.json, 'MIGRATION.REF_NOT_WRITTEN');
     expect(recorded.exitCode).toBe(0);
+    expect(mocks.dbUpdate.mock.lastCall?.[0].statements).toContainEqual({
+      verb: 'rename',
+      text: 'Account:Person',
+    });
+    expect(
+      JSON.parse(await readFile(join(cwd, 'migrations', 'app', 'refs', 'db.json'), 'utf-8')),
+    ).toMatchObject({ hash: HASH_A });
     expect(
       JSON.parse(
         await readFile(
