@@ -752,7 +752,6 @@
 ./components/components: function mergeCapabilityMatrices(base: Record<string, Record<string, boolean>>, contributors: ReadonlyArray<{ readonly capabilities?: unknown; }>): Record<string, Record<string, boolean>>
 ./components/components: function runtimeError(code: string, message: string, details?: Record<string, unknown>): RuntimeErrorEnvelope
 ./components/components: function settleAggregateOverloads<TDescriptor extends AggregateDescriptor>(descriptors: readonly TDescriptor[], codecs: Iterable<AggregateCodecTraits>): SettledAggregateOverloads<TDescriptor>
-./components/components: function settleAggregateOverloads<TDescriptor extends AggregateDescriptor>(descriptors: readonly TDescriptor[], codecs: Iterable<AggregateCodecTraits>, contributedBy: (descriptor: TDescriptor) => string): SettledAggregateOverloadsByComponent<TDescriptor>
 ./components/components: function singleGeneratorBinding(input: { readonly codecIds: readonly string[]; readonly generatorId: string; readonly paramsFromField?: (field: GeneratorFunctionField) => Readonly<Record<string, unknown>> | undefined; }): GeneratorFunctionBinding
 ./components/components: interface AdapterDescriptor, readonly required property familyId: TFamilyId
 ./components/components: interface AdapterDescriptor, readonly required property targetId: TTargetId
@@ -767,10 +766,6 @@
 ./components/components: interface AggregateOverloadAmbiguity, readonly required property codecId: string
 ./components/components: interface AggregateOverloadAmbiguity, readonly required property operation: string
 ./components/components: interface AggregateOverloadAmbiguity, readonly required property traits: readonly CodecTrait[]
-./components/components: interface AggregateOverloadClash
-./components/components: interface AggregateOverloadClash, readonly required property codecId: string
-./components/components: interface AggregateOverloadClash, readonly required property contributedBy: readonly [string, string]
-./components/components: interface AggregateOverloadClash, readonly required property operation: string
 ./components/components: interface AggregateOverloadDuplicate, readonly required property first: TDescriptor
 ./components/components: interface AggregateOverloadDuplicate, readonly required property key: string
 ./components/components: interface AggregateOverloadDuplicate, readonly required property operation: string
@@ -874,8 +869,6 @@
 ./components/components: interface SettledAggregateOverloads, readonly required property duplicates: readonly AggregateOverloadDuplicate<TDescriptor>[]
 ./components/components: interface SettledAggregateOverloads, readonly required property operations: ReadonlyMap<string, SettledAggregateOperation<TDescriptor>>
 ./components/components: interface SettledAggregateOverloads<TDescriptor extends AggregateDescriptor>
-./components/components: interface SettledAggregateOverloadsByComponent, readonly required property clashes: readonly AggregateOverloadClash[]
-./components/components: interface SettledAggregateOverloadsByComponent<TDescriptor extends AggregateDescriptor> extends SettledAggregateOverloads<TDescriptor>
 ./components/components: interface SignatureArgumentOutput, readonly optional property _out?: T
 ./components/components: interface SignatureArgumentOutput<T>
 ./components/components: interface SignatureOptionalArgument
@@ -2297,7 +2290,6 @@
 ./components: function schemaCheckWhy(issues: readonly SchemaDiffIssue[]): string
 ./components: function schemaIssuesWhy(opening: string, issues: readonly SchemaDiffIssue[]): string
 ./components: function settleAggregateOverloads<TDescriptor extends AggregateDescriptor>(descriptors: readonly TDescriptor[], codecs: Iterable<AggregateCodecTraits>): SettledAggregateOverloads<TDescriptor>
-./components: function settleAggregateOverloads<TDescriptor extends AggregateDescriptor>(descriptors: readonly TDescriptor[], codecs: Iterable<AggregateCodecTraits>, contributedBy: (descriptor: TDescriptor) => string): SettledAggregateOverloadsByComponent<TDescriptor>
 ./components: function signedRange(bits: number): { readonly min: bigint; readonly max: bigint; }
 ./components: function singleGeneratorBinding(input: { readonly codecIds: readonly string[]; readonly generatorId: string; readonly paramsFromField?: (field: GeneratorFunctionField) => Readonly<Record<string, unknown>> | undefined; }): GeneratorFunctionBinding
 ./components: function startClientActivity<K extends ClientActivityKind, TContext extends ActivityContext = ActivityContext>(activity: StartActivity<K>, options: ClientActivityOptions<TContext>): Promise<ClientActivityRun<K, TContext>>
@@ -2377,10 +2369,6 @@
 ./components: interface AggregateOverloadAmbiguity, readonly required property codecId: string
 ./components: interface AggregateOverloadAmbiguity, readonly required property operation: string
 ./components: interface AggregateOverloadAmbiguity, readonly required property traits: readonly CodecTrait[]
-./components: interface AggregateOverloadClash
-./components: interface AggregateOverloadClash, readonly required property codecId: string
-./components: interface AggregateOverloadClash, readonly required property contributedBy: readonly [string, string]
-./components: interface AggregateOverloadClash, readonly required property operation: string
 ./components: interface AggregateOverloadDuplicate, readonly required property first: TDescriptor
 ./components: interface AggregateOverloadDuplicate, readonly required property key: string
 ./components: interface AggregateOverloadDuplicate, readonly required property operation: string
@@ -3472,8 +3460,6 @@
 ./components: interface SettledAggregateOverloads, readonly required property duplicates: readonly AggregateOverloadDuplicate<TDescriptor>[]
 ./components: interface SettledAggregateOverloads, readonly required property operations: ReadonlyMap<string, SettledAggregateOperation<TDescriptor>>
 ./components: interface SettledAggregateOverloads<TDescriptor extends AggregateDescriptor>
-./components: interface SettledAggregateOverloadsByComponent, readonly required property clashes: readonly AggregateOverloadClash[]
-./components: interface SettledAggregateOverloadsByComponent<TDescriptor extends AggregateDescriptor> extends SettledAggregateOverloads<TDescriptor>
 ./components: interface SignatureArgumentOutput, readonly optional property _out?: T
 ./components: interface SignatureArgumentOutput<T>
 ./components: interface SignatureOptionalArgument
