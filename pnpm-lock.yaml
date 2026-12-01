@@ -1716,9 +1716,6 @@ importers:
       arktype:
         specifier: ^2.2.9
         version: 2.2.10
-      ci-info:
-        specifier: ^4.3.1
-        version: 4.4.0
       clipanion:
         specifier: 4.0.0-rc.4
         version: 4.0.0-rc.4(typanion@3.14.0)
@@ -6765,9 +6762,6 @@ importers:
       c12:
         specifier: ^3.3.4
         version: 3.3.4(magicast@0.5.4)
-      ci-info:
-        specifier: ^4.3.1
-        version: 4.4.0
       clipanion:
         specifier: 4.0.0-rc.4
         version: 4.0.0-rc.4(typanion@3.14.0)

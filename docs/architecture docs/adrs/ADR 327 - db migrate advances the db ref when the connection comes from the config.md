@@ -21,7 +21,7 @@ Before this decision, `db migrate` never moved the `db` ref unless `--advance-re
 
 ## Decision
 
-`db migrate` follows the rule `db init` and `db update` already have, with one addition for pipelines:
+`db migrate` advances refs by this rule, which [ADR 343](ADR%20343%20-%20db%20init%20and%20db%20update%20advance%20the%20db%20ref%20by%20the%20rule%20db%20migrate%20follows.md) also gives `db init` and `db update`:
 
 | Situation | Ref advancement |
 | --- | --- |
@@ -35,7 +35,7 @@ Before this decision, `db migrate` never moved the `db` ref unless `--advance-re
 
 `--advance-ref` together with `--no-advance-ref` is refused with `CLI.ADVANCE_REF_ARG_CONFLICT`, as on `db sign`. The two flags are the ones `db sign` already has.
 
-The CLI engine decides whether it runs in CI, with `ci-info`'s rules applied to the environment the engine was given: unless the `CI` environment variable is `false`, which turns detection off whatever else is set, the CLI detects CI when `CI` is set or when a variable that CI services set is present, such as `BUILD_NUMBER`, `BUILD_ID` or `GITHUB_ACTIONS`. The engine also uses this decision to choose whether to prompt. The CLI's telemetry reads the same rules through its own helper. A developer's shell, or a `.env` file that `prisma.config.ts` loads (for example with `import 'dotenv/config'`), can set one of these variables, so when CI detection is the only reason `db` is not advanced, the run reports the `info` diagnostic `MIGRATION.REF_NOT_ADVANCED_IN_CI`. That notice fires on every ordinary CI run too, so it is written for the developer it helps: on a development machine, unset the variable or set `CI=false`, or advance `db` now with `--advance-ref db`; in a pipeline, `--no-advance-ref` silences it. The engine does not say which variable it matched, so the notice cannot name it.
+The CLI engine decides whether it runs in CI, with `ci-info`'s rules applied to the environment the engine was given: unless the `CI` environment variable is `false`, which turns detection off whatever else is set, the CLI detects CI when `CI` is set or when a variable that CI services set is present, such as `BUILD_NUMBER`, `BUILD_ID` or `GITHUB_ACTIONS`. The engine also uses this decision to choose whether to prompt. The CLI's telemetry applies the same rules, when the CLI starts. A developer's shell, or a `.env` file that `prisma.config.ts` loads (for example with `import 'dotenv/config'`), can set one of these variables, so when CI detection is the only reason `db` is not advanced, the run reports the `info` diagnostic `MIGRATION.REF_NOT_ADVANCED_IN_CI`. That notice fires on every ordinary CI run too; [ADR 343](ADR%20343%20-%20db%20init%20and%20db%20update%20advance%20the%20db%20ref%20by%20the%20rule%20db%20migrate%20follows.md) gives its wording, and `--no-advance-ref` silences it.
 
 After a rollback with `--to <dir>^`, `db` names the contract the rollback applied, as after any other apply: it records where the development database is. The exception is a rollback to the empty contract, for example `--to @empty` or `--to <first migration>^`. No command writes a ref at the empty contract, although the ref file format accepts `empty` as a hash: `migration ref set` refuses it with `MIGRATION.REF_SET_EMPTY_SENTINEL`, because the empty contract is where the planner starts, and the snapshot store has no entry for it. `db migrate` follows the same practice, which for the refs it writes is narrower than ADR 218's definition of a graph node, since that counts the empty contract as one. So `db migrate` leaves `db` unchanged. On the default path, with the connection from the config and neither `--advance-ref` nor `--no-advance-ref`, and when a `db` ref exists, it then names a contract the database is not at, the stale default this ADR exists to remove, so the run reports the `warn` diagnostic `MIGRATION.REF_NOT_ADVANCED_TO_EMPTY`, which names the hash `db` still holds; its next action is `migration ref delete db`. With no `db` ref, nothing is stale and nothing is reported, and the next `migration plan` asks where to start rather than starting from a contract the database is not at. The warning replaces the CI notice, because CI is then not the only reason. With an explicit `--advance-ref <name>`, the ref could never be written, so the run is refused before anything is applied, with `MIGRATION.REF_TARGET_EMPTY`.
 
@@ -59,12 +59,11 @@ ADR 218 rejected this with three reasons.
 
 | Command | Suppressed by `--db` | Suppressed in CI | Ref write fails after the database changed |
 | --- | --- | --- | --- |
-| `db init`, `db update` | yes | no | command fails |
-| `db migrate` | yes | yes | warning, exit 0 |
+| `db init`, `db update`, `db migrate` | yes | yes | warning, exit 0 |
 | `db sign` | no | no | command fails (`MIGRATION.SIGN_REFS_NOT_WRITTEN`) |
 
-- `db sign` advances under `--db` because adopting a database normally names it with `--db`. It fails on a failed write because signing is cheap to repeat: a second run writes only the refs.
-- `db init` and `db update` ignore CI and fail on a failed write because issue prisma/orm#30370 decided only `db migrate`, the command most pipelines run. The reasons given here for `db migrate` apply to them too: they also run in pipelines from the config, and they also change the database before they write the ref. Giving them the CI rule and the warning is follow-up work, not part of this decision.
+- `db sign` advances under `--db` because adopting a database normally names it with `--db`. It fails on a failed write; [ADR 343](ADR%20343%20-%20db%20init%20and%20db%20update%20advance%20the%20db%20ref%20by%20the%20rule%20db%20migrate%20follows.md) gives the criterion that separates it from the three commands that warn.
+- `db init` and `db update` follow the rule this record gives `db migrate`, CI rule and warning included, as [ADR 343](ADR%20343%20-%20db%20init%20and%20db%20update%20advance%20the%20db%20ref%20by%20the%20rule%20db%20migrate%20follows.md) decides. That record also says what separates these three commands from `db sign` on a failed write.
 
 ## Consequences
 

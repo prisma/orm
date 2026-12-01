@@ -96,7 +96,7 @@ Raised by the CLI engine; the engine's entry is the reference: [CLI.CONSENT_UNUS
 
 ### CLI.ADVANCE_REF_ARG_CONFLICT
 
-`prisma db sign` or `prisma db migrate` was told both which ref to advance (`--advance-ref <name>`) and not to advance any ref (`--no-advance-ref`), and there is no rule for which one wins. Pass one of them. Payload: `advanceRef`.
+`prisma db init`, `prisma db update`, `prisma db migrate` or `prisma db sign` was told both which ref to advance (`--advance-ref <name>`) and not to advance any ref (`--no-advance-ref`), and there is no rule for which one wins. Pass one of them. Payload: `advanceRef`.
 
 ### CLI.FILE_NOT_FOUND
 
@@ -2154,7 +2154,32 @@ A contract or migration reference is syntactically invalid: it is not a hash, re
 
 ### MIGRATION.REF_NOT_ADVANCED_IN_CI
 
-An `info` diagnostic on a successful `db migrate` that took its connection from `prisma.config.ts`, was given neither `--advance-ref` nor `--no-advance-ref`, and did not bring the database to the empty contract: the `db` ref was not advanced only because the CLI detected that it runs in CI. Unless the `CI` environment variable is `false`, which turns detection off whatever else is set, the CLI detects CI when `CI` is set or when a variable that CI services set is present, such as `BUILD_NUMBER`, `BUILD_ID` or `GITHUB_ACTIONS`; the diagnostic cannot name which one, because the CLI engine does not report it. In a pipeline the notice is expected, and `--no-advance-ref` silences it. On a developer's machine, a variable in their shell, or in a `.env` file that `prisma.config.ts` loads (for example with `import 'dotenv/config'`, which `prisma orm init` writes), can set one of these, and this notice is how that shows. Its next actions are for that developer: unset the variable or set `CI=false`, or advance the ref now with the same `db migrate` and `--advance-ref db`; the last says to pass `--no-advance-ref` in a pipeline. Payload: none.
+An `info` diagnostic of one line: the `db` ref was not advanced only because the CLI detected that it runs in CI. A pipeline prints it on every run, so it carries no explanation and no next actions; this entry is where they are. The line reads `Ref db not advanced because CI was detected. Silence this warning with --no-advance-ref.`, and on a dry run `Ref db would not be advanced because CI was detected. Silence this warning with --no-advance-ref.`
+
+When it is reported: on a run that
+
+- is a successful `db init`, `db update` or `db migrate`, or a `--dry-run` of `db init` or `db update`;
+- took its connection from `prisma.config.ts`;
+- was given neither `--advance-ref` nor `--no-advance-ref` (with `--advance-ref <name>` that ref is advanced, or planned in a dry run, in CI too);
+- did not bring the database to the empty contract.
+
+How CI is detected: unless the `CI` environment variable is `false`, which turns detection off whatever else is set, the CLI detects CI when `CI` is set or when a variable that CI services set is present, such as `BUILD_NUMBER`, `BUILD_ID` or `GITHUB_ACTIONS`. The diagnostic cannot name which one, because the CLI engine does not report it.
+
+In a pipeline the notice is expected. Pass `--no-advance-ref` to silence it; that also writes no ref.
+
+On a development machine, a variable in the shell, or in a `.env` file that `prisma.config.ts` loads (for example with `import 'dotenv/config'`, which `prisma orm init` writes), can make the CLI detect CI. Some tools and coding agents set `CI` to suppress prompts. Then:
+
+- unset the variable, or set `CI=false`, so later runs advance the `db` ref;
+- after a dry run, pass `--advance-ref db` to the apply, together with everything else the dry run was given;
+- after an apply, to move the ref now, run the command again with `--advance-ref db`. It applies nothing if the contract has not changed since:
+  - `db init --advance-ref db`;
+  - `db update --advance-ref db`, without the statements the run was given (`--rename`, `--delete`, `--allow`), which fail once they are applied, and with its `--to` and `--permit-policy-change` if it had them;
+  - `db migrate --advance-ref db`, with its `--to` if it had one;
+  - each with the run's `--config` if it had one.
+
+A `db init` or `db update` that advanced no ref also stored no snapshot of the contract it applied, unless the store already held it. A later `db update` with statements such as `--rename` needs that snapshot, and without it fails with `MIGRATION.STATEMENT_ORIGIN_UNKNOWN`; to avoid that, give the earlier run `--advance-ref <name>`.
+
+Payload: none.
 
 ### MIGRATION.REF_NOT_ADVANCED_TO_EMPTY
 
@@ -2176,7 +2201,19 @@ A ref name resolves to nothing: no pointer file with that name exists, and the f
 
 ### MIGRATION.REF_NOT_WRITTEN
 
-A warning diagnostic on a successful `db migrate`: the migrations applied, but the ref the command advances afterwards (`db`, or the name given with `--advance-ref`) or its contract snapshot could not be written, for example because the refs directory is on a read-only filesystem, or because the snapshot store holds no contract for the hash the database ended at. The command exits 0, because the database has already moved and failing would tell a pipeline to retry an apply that happened. The JSON document's `advancedRef` is `null`. The next action depends on whether the store holds the snapshot for the hash the database ended at, including one this run wrote before the pointer failed. If it does, it is `migration ref set <name> <hash>`. If it does not, `migration ref set` would refuse for lack of it, so the next action is the same `db migrate` with `--advance-ref <name>`: the database is already at the target, so it applies nothing and writes both. Either runs once the directory is writable. When reading the store itself failed, the next action is to repair that store entry before running the same `db migrate` again. Payload: `name`, `hash`, `reason`, and `causeCode`, the code of the error that stopped the write when it had one: a Prisma code such as `MIGRATION.CONTRACT_SNAPSHOT_HASH_MISMATCH`, or a system error code such as `EACCES`.
+A warning diagnostic on a successful `db init`, `db update` or `db migrate`: the database changed, but the ref the command advances afterwards (`db`, or the name given with `--advance-ref`) or its contract snapshot could not be written, for example because the refs directory is on a read-only filesystem, because the snapshot store cannot be read, or because the store holds no contract for the hash the database ended at.
+
+- The command exits 0, because the database has already moved and failing would tell a pipeline to retry a change that happened.
+- The summary says what changed: `Migrations applied`, `Database initialized` or `Database updated`.
+- The JSON document's `advancedRef` is `null`.
+
+The next action is the command the warning prints. It depends on the hash the database ended at, whichever command ran:
+
+- When the store holds its snapshot, including one this run wrote before the pointer failed, and a migration on disk ends at it: `migration ref set <name> <hash>`, which needs no database. A `db migrate` target is always a migration's destination; a `db init` or `db update` target often is not.
+- Otherwise `migration ref set` would refuse, for lack of the snapshot or because it names only a migration's destination. The next action is then the run's command with `--advance-ref <name>` in place of its ref flags and without its statements (`--rename`, `--delete`, `--allow`), keeping `--to`, `--permit-policy-change`, `--config` and `--db`. It applies nothing if the contract has not changed since, and writes the snapshot and the ref.
+- When reading the store itself failed: repair that store entry, then run that command.
+
+Each runs once the directory is writable. On `db init` and `db update`, the re-run's label says so: `Once the directory is writable, run db update again: it applies nothing unless the contract changed since, and writes ref "db"`. Payload: `name`, `hash`, `reason`, and `causeCode`, the code of the error that stopped the write when it had one: a Prisma code such as `MIGRATION.CONTRACT_SNAPSHOT_HASH_MISMATCH`, or a system error code such as `EACCES`.
 
 ### MIGRATION.REF_SET_BUNDLE_NOT_FOUND
 
@@ -2266,7 +2303,21 @@ A `--rename <old>:<new>` statement is malformed or pairs two things that cannot 
 
 ### MIGRATION.STATEMENT_ORIGIN_UNKNOWN
 
-Statements were given to `db update`, but it has no origin contract to resolve their old names against. When the database has no contract signature, Prisma has never initialised or updated it, so there is no earlier contract whose names a statement could rename: leave out the statements, and preview the plan with `--dry-run` first if the database already holds tables under the old names, because a plan without statements drops the storage of each renamed model or field with its data and creates it again (it asks for consent first). Otherwise the snapshot store has no contract for the signature's hash, or has one that cannot be read: its `contract.json` is not valid JSON, its content does not match the hash it is stored under, or the family cannot load the contract in it. The message names the hash and the directory it looked in. For an unreadable snapshot it says why, and the fix is to restore `migrations/snapshots/` from version control. A snapshot is missing when the run that last updated the database kept none: `db update` stores a snapshot of the contract it applies only when it advances a ref (the `db` ref by default, or with `--db <url>` only the ref named by `--advance-ref <name>`), so a database last updated with `--db <url>` and no `--advance-ref` usually has no snapshot. To store it, and for an unreadable snapshot with no good copy: put the contract source back to the version the database is at and run `contract emit`; run `db update --advance-ref <name> --dry-run` with the same `--db` and check that it plans no operations (if it plans some, the database has drifted from that contract), then run it without `--dry-run`, which changes nothing in the database and stores the snapshot; then put the new contract source back, emit it, and run the command with the statements again, with `--advance-ref <name>`. Adding `--advance-ref` to the failing command alone does not help, because it would store the new contract, and `migration plan --from` does not apply to `db update`. Payload: `hash` (`null` when there is no signature), `snapshotDirectory`, and `unreadable` when the snapshot could not be read.
+Statements were given to `db update`, but it has no origin contract to resolve their old names against.
+
+- **The database has no contract signature.** Prisma has never initialised or updated it, so there is no earlier contract whose names a statement could rename. Leave out the statements, and preview the plan with `--dry-run` first if the database already holds tables under the old names, because a plan without statements drops the storage of each renamed model or field with its data and creates it again (it asks for consent first).
+- **The snapshot cannot be read.** Its `contract.json` is not valid JSON, its content does not match the hash it is stored under, or the family cannot load the contract in it. The message names the hash and the directory it looked in, and says why. The fix is to restore `migrations/snapshots/` from version control.
+- **The snapshot is missing.** The run that last updated the database kept none: `db update` stores a snapshot of the contract it applies only when it advances a ref (the `db` ref by default, or with `--db <url>` or in CI only the ref named by `--advance-ref <name>`). So a database last updated with `--db <url>` or in CI and no `--advance-ref` usually has no snapshot. The message names the hash and the directory it looked in.
+
+To store the snapshot, and for an unreadable snapshot with no good copy:
+
+1. For an unreadable snapshot, move the directory the message names out of `migrations/snapshots/` first: the store keeps an entry that exists, so the steps below would otherwise leave the damaged one in place.
+2. Put the contract source back to the version the database is at and run `contract emit`.
+3. Run `db update --advance-ref <name> --dry-run` with the same `--config` and `--db`, if any, and check that it plans no operations (if it plans some, the database has drifted from that contract).
+4. Run it without `--dry-run`, with the same `--config` and `--db`, which changes nothing in the database and stores the snapshot.
+5. Put the new contract source back, emit it, and run the command with the statements again, with `--advance-ref <name>` and the same `--config` and `--db`.
+
+Adding `--advance-ref` to the failing command alone does not help, because it would store the new contract, and `migration plan --from` does not apply to `db update`. Payload: `hash` (`null` when there is no signature), `snapshotDirectory`, and `unreadable` when the snapshot could not be read.
 
 ### MIGRATION.STATEMENT_UNRESOLVED
 
