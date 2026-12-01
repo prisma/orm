@@ -126,7 +126,7 @@ describe('MongoMigrationPlanner, a field of an embedded model whose name both co
           kind: 'unsupportedOperation',
           summary:
             'Cannot rename key "sku" to "item.code" of field "Line.sku": the stored name "item.code" cannot be written',
-          why: 'The stored name of field "Line.sku" changes from "sku" to "item.code". MongoDB reads a name containing "." as a path into embedded documents. Give the field a stored name without "." that does not start with "$", or give the field its stored name "sku" again in the contract source; then run `prisma contract emit`; then run the command again.',
+          why: 'The stored name of field "Line.sku" changes from "sku" to "item.code". MongoDB reads a name containing "." as a path into embedded documents. In the contract source, give the field, with @map, a stored name without "." that does not start with "$"; then run `prisma contract emit`; then run the command again. Or give the field its stored name "sku" again in the contract source; then run `prisma contract emit`; then run the command again.',
         },
       ],
     });
