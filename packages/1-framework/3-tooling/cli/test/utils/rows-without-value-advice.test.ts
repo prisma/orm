@@ -269,6 +269,30 @@ describe('the advice for rows a required field has no value for', () => {
     ).toBe(true);
   });
 
+  it("on db update --to a ref with --permit-policy-change, records the ref's policies with db update", () => {
+    const label = dbUpdateError(
+      {
+        ...runnerFailed,
+        conflicts: undefined,
+        rowsWithoutValue: [
+          { field: 'Item.note', reason: 'newField', rows: 3, discriminator: false },
+        ],
+        planFrom: DATABASE,
+      },
+      {
+        ...FROM_PROJECT,
+        rerunArgs: ['--to', 'production', '--permit-policy-change'],
+        targetArgument: 'production',
+        targetRef: 'production',
+      },
+    ).nextActions?.find(({ kind }) => kind === 'edit-file')?.label;
+    expect(
+      label?.endsWith(
+        "; the run records none of `production`'s policies, so once `production` names the emitted contract, run `{bin} db update --to production --permit-policy-change` to record them",
+      ),
+    ).toBe(true);
+  });
+
   it('on db migrate, gives each way out its own next action', () => {
     const error = migrateError(
       {
