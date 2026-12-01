@@ -185,7 +185,7 @@ describe('resolveStatements, enum value renames', () => {
     );
     expect({ why: failure.why, fix: failure.fix }).toEqual({
       why: '"Status.ARCHIVED" resolves both as namespace "Status" model "ARCHIVED" and as enum "Status" value "ARCHIVED".',
-      fix: 'Write public.Status.ARCHIVED for the enum value. The model cannot be named apart from it: rename namespace "Status" or enum "Status" so that only one reading resolves.',
+      fix: 'Write public.Status.ARCHIVED for the enum value. The model cannot be named apart from it: in the contract source, rename namespace "Status" or enum "Status" so that only one reading resolves, then run `{bin} contract emit` and run the command again.',
     });
   });
 

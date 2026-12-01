@@ -542,6 +542,7 @@ function joinedAs(texts: readonly string[]): string {
  * reading when more than one does.
  */
 function oneReading(
+  emit: string,
   text: string,
   primary: Result<SideReading, Refusal>,
   others: readonly Result<SideReading, Refusal>[],
@@ -560,7 +561,7 @@ function oneReading(
     fix:
       unnameable === undefined
         ? `Name it with its namespace: ${written.join(', ')}.`
-        : `Write ${written.join(', ')}. The ${ENTITY_WORDS[unnameable.entity]} cannot be named apart from it: rename ${readings.map(readingContainer).join(' or ')} so that only one reading resolves.`,
+        : `Write ${written.join(', ')}. The ${ENTITY_WORDS[unnameable.entity]} cannot be named apart from it: in the contract source, rename ${readings.map(readingContainer).join(' or ')} so that only one reading resolves, then run ${emit} and run the command again.`,
   });
 }
 
@@ -705,7 +706,7 @@ function readSide(
     const asEnumValue = readEnumValue(state, side, first, second, third);
     const asValueObjectField = readValueObjectField(state, side, first, second, third);
     if (asField.ok || asEnumValue.ok || asValueObjectField.ok) {
-      return oneReading(segments.join('.'), asField, [asEnumValue, asValueObjectField]);
+      return oneReading(state.emit, segments.join('.'), asField, [asEnumValue, asValueObjectField]);
     }
     const throughModel = valueObjectFieldThroughModel(contract, first, second, third);
     if (throughModel !== undefined) return notOk(throughModel);
@@ -730,7 +731,7 @@ function readSide(
     });
   }
   if (asModel.ok || asField.ok || asEnumValue.ok || asValueObjectField.ok) {
-    return oneReading(`${first}.${second}`, asModel.ok ? asModel : asField, [
+    return oneReading(state.emit, `${first}.${second}`, asModel.ok ? asModel : asField, [
       asEnumValue,
       asValueObjectField,
     ]);
