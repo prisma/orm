@@ -71,9 +71,11 @@ const descriptor: SqlOperationDescriptor = {
   impl: () => ({ returnType: { codecId: 'pg/float8@1', nullable: false } }),
 };
 
-registry.register('cosineDistance', descriptor);
+registry.register('cosineDistance', descriptor, 'pgvector');
 
-const entries = registry.entries(); // Record<string, SqlOperationEntry>
+const settled = registry.settle([{ codecId: 'pg/vector@1', traits: [] }], 'postgres');
+settled.byCodecId.get('pg/vector@1')?.get('cosineDistance'); // the descriptor
+settled.fromExtensions.get('cosineDistance'); // [descriptor]: pgvector is not the target
 ```
 
 ### Assembling Operations from Extension Packs (CLI/Tooling)

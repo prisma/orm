@@ -30,7 +30,7 @@ export type QueryOperationTypes = PgTargetQueryOps<CodecTypes> | PgVectorQueryOp
 If the application now stops at start-up or at `prisma contract emit` with `CONTRACT.PACK_CONTRIBUTION_INVALID`, the message names the packages and the reason. These used to replace each other without an error, or to stop on a less helpful error:
 
 - two packages provide an operation with one name for one codec;
-- an extension provides an operation named like a built-in function, field method, or an aggregate or query operation the target has (`eq`, `and`, `like`, `count`, `ilike`, `fullTextMatches` and the others the message names);
+- an extension provides an operation named like a built-in function or field method, or like an aggregate or query operation a SQL target has in 8.0 (`eq`, `and`, `like`, `count`, `ilike`, `fullTextMatches` and the others the message names). A name the target adds after 8.0 is not refused: the extension's operation keeps it;
 - a package provides an operation named like a member every JavaScript object or promise has, such as `toString`, `valueOf` or `then`;
 - two packages provide an operation of one name that `fns` has no codec to choose between: both for list fields, or one without a field to apply to;
 - an extension's aggregate has the name of a query operation, its own or another package's;
