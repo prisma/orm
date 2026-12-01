@@ -12,16 +12,17 @@ import type {
   DataType,
   DataTypeId,
   DataTypeLookup,
-  DataTypeParamsDeclaration,
+  DataTypeParamKeysOf,
   DataTypeSpec,
   TypeLookups,
 } from '@internal/framework-components/codec';
 import {
   assertDataTypeParams,
+  contributedSchemaIssues,
   dataType,
   dataTypeParams,
 } from '@internal/framework-components/codec';
-import { canonicalizeJson, standardSchemaIssues } from '@internal/framework-components/utils';
+import { canonicalizeJson } from '@internal/framework-components/utils';
 import type { ReportedSqlType } from '@internal/sql-schema-ir/types';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
@@ -43,14 +44,13 @@ export interface SqlTypeText {
 
 export type SqlTypeParams = Readonly<Record<string, unknown>>;
 
-export interface SqlDataTypeFactsSpec<Params extends SqlTypeParams = SqlTypeParams>
-  extends Omit<DataTypeSpec, 'normalize' | 'params' | 'paramKeys'> {
+/** A SQL data type's declaration: a data type's declaration with the texts the database type is written and reported with, or what it claims or is stored as instead. */
+export type SqlDataTypeSpec<Params extends SqlTypeParams = SqlTypeParams> = DataTypeSpec<Params> & {
   readonly texts?: readonly SqlTypeText[];
   /** The kind of reported type this data type claims, instead of any text. */
   readonly claimsKind?: string;
   /** The id of the type a column of this type is stored as, with the same parameters. A type stored as another declares no texts. */
   readonly storedAs?: DataTypeId;
-  readonly normalize?: (params: Params) => Params;
   /** The parameters the database catalog prints for parameters as written, when they are not their normal form: PostgreSQL prints no precision for a bare `timestamptz`, though its normal form has precision 6. */
   readonly catalogParams?: (params: Params) => Params;
   /** The type's name from its parameters, for a type that claims a kind or whose name is its catalog text. */
@@ -62,11 +62,7 @@ export interface SqlDataTypeFactsSpec<Params extends SqlTypeParams = SqlTypePara
    * unchanged; and a target writes and sends it as given. ADR 273.
    */
   readonly nameIsCatalogText?: true;
-}
-
-/** A SQL data type's declaration: its facts, and its parameter schema with the keys it declares, or neither. */
-export type SqlDataTypeSpec<Params extends SqlTypeParams = SqlTypeParams> =
-  SqlDataTypeFactsSpec<Params> & DataTypeParamsDeclaration<Params>;
+};
 
 export interface SqlDataTypeFacts<Params extends SqlTypeParams = SqlTypeParams> {
   readonly texts: readonly SqlTypeText[];
@@ -83,6 +79,7 @@ export interface SqlDataTypeFacts<Params extends SqlTypeParams = SqlTypeParams> 
 
 export interface SqlDataType<Params extends SqlTypeParams = SqlTypeParams> extends DataType {
   readonly params?: StandardSchemaV1<Params>;
+  readonly paramKeys?: DataTypeParamKeysOf<Params>;
   readonly sql: SqlDataTypeFacts<Params>;
 }
 
@@ -226,7 +223,7 @@ function isParamsOf<Params extends SqlTypeParams>(
 ): params is Params {
   return (
     schema === undefined ||
-    standardSchemaIssues(schema, params, {
+    contributedSchemaIssues(schema, params, {
       description: `The parameter schema of data type ${id}`,
       meta: { dataType: id },
     }) === undefined
@@ -266,7 +263,11 @@ export function sqlDataType<Params extends SqlTypeParams = SqlTypeParams>(
   const declaredNormalize = spec.normalize ?? identity;
   const normalize = (params: Params): Params =>
     isParamsOf(id, spec.params, params) ? declaredNormalize(params) : params;
-  const { params: _untypedParams, ...declared } = dataType(id, {
+  const {
+    params: _untypedParams,
+    paramKeys: _untypedParamKeys,
+    ...declared
+  } = dataType(id, {
     ...spec,
     normalize,
   });
@@ -285,6 +286,7 @@ export function sqlDataType<Params extends SqlTypeParams = SqlTypeParams>(
   const type: SqlDataType<Params> = {
     ...declared,
     ...ifDefined('params', spec.params),
+    ...ifDefined('paramKeys', spec.paramKeys),
     sql: {
       texts,
       claimsKind: spec.claimsKind,

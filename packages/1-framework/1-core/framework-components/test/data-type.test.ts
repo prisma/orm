@@ -5,6 +5,8 @@ import { describe, expect, it } from 'vitest';
 import {
   assertDataTypeParams,
   createDataTypeLookup,
+  type DataTypeParamKeysOf,
+  type DataTypeSpec,
   dataType,
   dataTypeId,
   dataTypeParams,
@@ -128,6 +130,28 @@ describe('dataType', () => {
     ).toThrow('Data type t/char declares the parameter "length" as "sometimes"');
   });
 
+  it('refuses a parameter schema that is not a Standard Schema', () => {
+    const declaration: unknown = {
+      read: (json: unknown) => json,
+      params: { length: 'number' },
+      paramKeys: { length: 'optional' },
+    };
+    expect(() => dataType('t/char', declaration as DataTypeSpec)).toThrow(
+      'Data type t/char declares params that are not a Standard Schema',
+    );
+  });
+
+  it('refuses parameter keys that are not an object of keys', () => {
+    const declaration: unknown = {
+      read: (json: unknown) => json,
+      params: type({ 'length?': 'number' }),
+      paramKeys: null,
+    };
+    expect(() => dataType('t/char', declaration as DataTypeSpec)).toThrow(
+      'Data type t/char declares paramKeys that are not an object of parameter keys',
+    );
+  });
+
   it('types the parameter keys from the parameter schema', () => {
     dataType('t/numeric', {
       read: (json) => json,
@@ -141,6 +165,14 @@ describe('dataType', () => {
       // @ts-expect-error every parameter of the schema is declared
       paramKeys: { precision: 'required' },
     });
+    const numericParams = type({ precision: 'number', 'scale?': 'number' });
+    const extraKey = {
+      precision: 'required',
+      scale: 'optional',
+      // @ts-expect-error a named constant declares only the parameters of the schema
+      extra: 'optional',
+    } as const satisfies DataTypeParamKeysOf<typeof numericParams.infer>;
+    expect(extraKey).toBeDefined();
   });
 });
 
@@ -279,6 +311,9 @@ describe('dataTypeParamsProblem', () => {
   });
 
   it('refuses parameters through a schema built by another copy of arktype', () => {
+    expect(typeOfSecondCopy({ 'length?': 'number' })({ length: 'x' }) instanceof type.errors).toBe(
+      false,
+    );
     const bit = dataType('demo/bit', {
       params: typeOfSecondCopy({ 'length?': 'number.integer >= 1' }),
       paramKeys: { length: 'optional' },

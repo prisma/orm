@@ -12,6 +12,7 @@ import {
   castUnchanged,
   type DataType,
   type DataTypeId,
+  type DataTypeParamKeysOf,
   type DataTypeReader,
   type DataTypeSpelling,
   dateTimeStoredText,
@@ -105,7 +106,9 @@ export const sqliteCharacterLengthParams = arktype({
   'length?': `number.integer >= 1 & number.integer <= ${SQLITE_MAX_LENGTH}`,
 });
 
-const sqliteCharacterLengthParamKeys = { length: 'optional' } as const;
+const sqliteCharacterLengthParamKeys = {
+  length: 'optional',
+} as const satisfies DataTypeParamKeysOf<typeof sqliteCharacterLengthParams.infer>;
 
 /** A character type is written without its length, so its normal form has none. */
 const withoutLength = <Params extends { readonly length?: number }>({

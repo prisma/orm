@@ -12,6 +12,7 @@ import {
   castUnchanged,
   type DataType,
   type DataTypeId,
+  type DataTypeParamKeysOf,
   type DataTypeParams,
   type DataTypeReader,
   type DataTypeSpelling,
@@ -106,7 +107,10 @@ export const mysqlDecimalParams = arktype({
   });
 });
 
-const mysqlDecimalParamKeys = { precision: 'optional', scale: 'optional' } as const;
+const mysqlDecimalParamKeys = {
+  precision: 'optional',
+  scale: 'optional',
+} as const satisfies DataTypeParamKeysOf<typeof mysqlDecimalParams.infer>;
 
 type DecimalParams = typeof mysqlDecimalParams.infer;
 
@@ -290,7 +294,9 @@ export const mysqlVarcharParams = arktype({
   length: 'number.integer >= 1 & number.integer <= 65535',
 });
 
-const mysqlVarcharParamKeys = { length: 'required' } as const;
+const mysqlVarcharParamKeys = { length: 'required' } as const satisfies DataTypeParamKeysOf<
+  typeof mysqlVarcharParams.infer
+>;
 
 export const mysqlVarchar = sqlDataType('mysql/varchar', {
   params: mysqlVarcharParams,
@@ -306,7 +312,9 @@ export const mysqlCharParams = arktype({
   'length?': 'number.integer >= 1 & number.integer <= 255',
 });
 
-const mysqlCharParamKeys = { length: 'optional' } as const;
+const mysqlCharParamKeys = { length: 'optional' } as const satisfies DataTypeParamKeysOf<
+  typeof mysqlCharParams.infer
+>;
 
 export const mysqlChar = sqlDataType('mysql/char', {
   params: mysqlCharParams,
@@ -326,7 +334,9 @@ export const mysqlDatetimeParams = arktype({
   'precision?': 'number.integer >= 0 & number.integer <= 6',
 });
 
-const mysqlDatetimeParamKeys = { precision: 'optional' } as const;
+const mysqlDatetimeParamKeys = { precision: 'optional' } as const satisfies DataTypeParamKeysOf<
+  typeof mysqlDatetimeParams.infer
+>;
 
 /** The years MySQL holds in a `datetime` and a `date`. */
 export const MYSQL_DATETIME_RANGE = {
@@ -500,7 +510,9 @@ export const mysqlEnumParams = arktype({
   'values?': 'string[]',
 });
 
-const mysqlEnumParamKeys = { values: 'optional' } as const;
+const mysqlEnumParamKeys = { values: 'optional' } as const satisfies DataTypeParamKeysOf<
+  typeof mysqlEnumParams.infer
+>;
 
 /** `enum('A','B')`, the text MySQL's catalog prints for the column type, with each member a quoted literal. */
 export function renderMysqlEnumType(values: readonly string[] | undefined): string {

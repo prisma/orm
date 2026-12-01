@@ -19,6 +19,7 @@ import {
   type DataType,
   type DataTypeId,
   type DataTypeLookup,
+  type DataTypeParamKeysOf,
   type DataTypeParams,
   type DataTypeReader,
   type DataTypeSpelling,
@@ -318,7 +319,10 @@ export const pgNumericParams = arktype({
     ctx.reject({ path: ['scale'], message: 'scale requires a precision' }),
 );
 
-const pgNumericParamKeys = { precision: 'optional', scale: 'optional' } as const;
+const pgNumericParamKeys = {
+  precision: 'optional',
+  scale: 'optional',
+} as const satisfies DataTypeParamKeysOf<typeof pgNumericParams.infer>;
 
 /** The length of `char` and `varchar`. */
 export const pgCharacterLengthParams = arktype({
@@ -326,7 +330,9 @@ export const pgCharacterLengthParams = arktype({
   'length?': 'number.integer >= 1 & number.integer <= 10485760',
 });
 
-const pgCharacterLengthParamKeys = { length: 'optional' } as const;
+const pgCharacterLengthParamKeys = { length: 'optional' } as const satisfies DataTypeParamKeysOf<
+  typeof pgCharacterLengthParams.infer
+>;
 
 /** The length of `bit` and `bit varying`. */
 export const pgBitLengthParams = arktype({
@@ -334,7 +340,9 @@ export const pgBitLengthParams = arktype({
   'length?': 'number.integer >= 1 & number.integer <= 83886080',
 });
 
-const pgBitLengthParamKeys = { length: 'optional' } as const;
+const pgBitLengthParamKeys = { length: 'optional' } as const satisfies DataTypeParamKeysOf<
+  typeof pgBitLengthParams.infer
+>;
 
 /** The fractional-second precision of the time, timestamp and interval types. */
 export const pgPrecisionParams = arktype({
@@ -342,7 +350,9 @@ export const pgPrecisionParams = arktype({
   'precision?': 'number.integer >= 0 & number.integer <= 6',
 });
 
-const pgPrecisionParamKeys = { precision: 'optional' } as const;
+const pgPrecisionParamKeys = { precision: 'optional' } as const satisfies DataTypeParamKeysOf<
+  typeof pgPrecisionParams.infer
+>;
 
 /** PostgreSQL stores microseconds whether a precision of 6 is declared or omitted, so an omitted precision is 6. */
 const withDefaultPrecision = <Params extends { readonly precision?: number }>(params: Params) =>
@@ -354,7 +364,9 @@ const precisionAsWritten = <Params extends { readonly precision?: number }>(para
 
 export const pgEnumParams = arktype({ '+': 'reject', typeName: 'string > 0' });
 
-const pgEnumParamKeys = { typeName: 'required' } as const;
+const pgEnumParamKeys = { typeName: 'required' } as const satisfies DataTypeParamKeysOf<
+  typeof pgEnumParams.infer
+>;
 
 /** A type with no parameters that is written and reported by its own name. */
 const namedOnly = (

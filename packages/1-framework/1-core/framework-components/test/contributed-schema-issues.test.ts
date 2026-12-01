@@ -1,7 +1,7 @@
 import { runInNewContext } from 'node:vm';
 import { type } from 'arktype';
 import { describe, expect, it, vi } from 'vitest';
-import { standardSchemaIssues } from '../src/shared/standard-schema-issues';
+import { contributedSchemaIssues } from '../src/shared/contributed-schema-issues';
 
 const validator = {
   description: 'The options validator of index type "x"',
@@ -14,16 +14,16 @@ const asynchronousValidators = [
   ['with a promise that rejects', async () => Promise.reject(new Error('validator failed'))],
 ] as const;
 
-describe('standardSchemaIssues', () => {
+describe('contributedSchemaIssues', () => {
   const lengthParams = type({ length: 'number.integer >= 1' });
 
   it('is undefined for a value the schema accepts', () => {
-    expect(standardSchemaIssues(lengthParams, { length: 3 }, validator)).toBeUndefined();
+    expect(contributedSchemaIssues(lengthParams, { length: 3 }, validator)).toBeUndefined();
   });
 
   it('lists the issues the schema finds, with their messages and paths', () => {
     expect(
-      standardSchemaIssues(lengthParams, { length: 0 }, validator)?.map(({ message, path }) => ({
+      contributedSchemaIssues(lengthParams, { length: 0 }, validator)?.map(({ message, path }) => ({
         message,
         path: [...(path ?? [])],
       })),
@@ -36,7 +36,7 @@ describe('standardSchemaIssues', () => {
       process.on('unhandledRejection', unhandled);
       try {
         const schema = { '~standard': { vendor: 'test', version: 1 as const, validate } };
-        expect(() => standardSchemaIssues(schema, {}, validator)).toThrow(
+        expect(() => contributedSchemaIssues(schema, {}, validator)).toThrow(
           expect.objectContaining({
             code: 'CONTRACT.PACK_CONTRIBUTION_INVALID',
             message:

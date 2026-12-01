@@ -1488,6 +1488,7 @@
 ./contract/data-type: interface SqlColumnTypeFields, readonly optional property many?: unknown
 ./contract/data-type: interface SqlColumnTypeFields, readonly optional property typeParams?: Readonly<Record<string, unknown>>
 ./contract/data-type: interface SqlColumnTypeFields, readonly required property dataType: string
+./contract/data-type: interface SqlDataType, readonly optional property paramKeys?: DataTypeParamKeysOf<Params>
 ./contract/data-type: interface SqlDataType, readonly optional property params?: StandardSchemaV1<Params>
 ./contract/data-type: interface SqlDataType, readonly required property sql: SqlDataTypeFacts<Params>
 ./contract/data-type: interface SqlDataType<Params extends SqlTypeParams = SqlTypeParams> extends DataType
@@ -1504,21 +1505,12 @@
 ./contract/data-type: interface SqlDataTypeFacts, readonly required property storedAs: DataTypeId | undefined
 ./contract/data-type: interface SqlDataTypeFacts, readonly required property texts: readonly SqlTypeText[]
 ./contract/data-type: interface SqlDataTypeFacts<Params extends SqlTypeParams = SqlTypeParams>
-./contract/data-type: interface SqlDataTypeFactsSpec, readonly optional property catalogParams?: (params: Params) => Params
-./contract/data-type: interface SqlDataTypeFactsSpec, readonly optional property claimsKind?: string
-./contract/data-type: interface SqlDataTypeFactsSpec, readonly optional property fromReported?: (reported: ReportedSqlType) => Params
-./contract/data-type: interface SqlDataTypeFactsSpec, readonly optional property nameIsCatalogText?: true
-./contract/data-type: interface SqlDataTypeFactsSpec, readonly optional property normalize?: (params: Params) => Params
-./contract/data-type: interface SqlDataTypeFactsSpec, readonly optional property render?: (params: Params) => string
-./contract/data-type: interface SqlDataTypeFactsSpec, readonly optional property storedAs?: DataTypeId
-./contract/data-type: interface SqlDataTypeFactsSpec, readonly optional property texts?: readonly SqlTypeText[]
-./contract/data-type: interface SqlDataTypeFactsSpec<Params extends SqlTypeParams = SqlTypeParams> extends Omit<DataTypeSpec, 'normalize' | 'paramKeys' | 'params'>
 ./contract/data-type: interface SqlTypeText
 ./contract/data-type: interface SqlTypeText, readonly optional property catalog?: true
 ./contract/data-type: interface SqlTypeText, readonly optional property display?: string
 ./contract/data-type: interface SqlTypeText, readonly optional property written?: true
 ./contract/data-type: interface SqlTypeText, readonly required property text: string
-./contract/data-type: type SqlDataTypeSpec<Params extends SqlTypeParams = SqlTypeParams> = SqlDataTypeFactsSpec<Params> & DataTypeParamsDeclaration<Params>
+./contract/data-type: type SqlDataTypeSpec<Params extends SqlTypeParams = SqlTypeParams> = DataTypeSpec<Params> & { readonly texts?: readonly SqlTypeText[]; readonly claimsKind?: string; readonly storedAs?: DataTypeId; readonly catalogParams?: (params: Params) => Params; readonly render?: (params: Params) => string; readonly fromReported?: (reported: ReportedSqlType) => Params; readonly nameIsCatalogText?: true; }
 ./contract/data-type: type SqlRawTypeParams = { readonly sql: string; }
 ./contract/data-type: type SqlTypeParams = Readonly<Record<string, unknown>>
 ./contract/entity-handle-lowering-hook: function providesEntityHandleLowering(authoring: unknown): authoring is SqlEntityHandleLoweringContribution
@@ -2145,6 +2137,7 @@
 ./contract: interface SqlColumnTypeFields, readonly required property dataType: string
 ./contract: interface SqlControlDriverInstance, required method query<Row = Record<string, unknown>>(sql: string, params?: readonly unknown[]): Promise<{ readonly rows: Row[]; }>
 ./contract: interface SqlControlDriverInstance<T extends string = string> extends ControlDriverInstance<'sql', T>
+./contract: interface SqlDataType, readonly optional property paramKeys?: DataTypeParamKeysOf<Params>
 ./contract: interface SqlDataType, readonly optional property params?: StandardSchemaV1<Params>
 ./contract: interface SqlDataType, readonly required property sql: SqlDataTypeFacts<Params>
 ./contract: interface SqlDataType<Params extends SqlTypeParams = SqlTypeParams> extends DataType
@@ -2161,15 +2154,6 @@
 ./contract: interface SqlDataTypeFacts, readonly required property storedAs: DataTypeId | undefined
 ./contract: interface SqlDataTypeFacts, readonly required property texts: readonly SqlTypeText[]
 ./contract: interface SqlDataTypeFacts<Params extends SqlTypeParams = SqlTypeParams>
-./contract: interface SqlDataTypeFactsSpec, readonly optional property catalogParams?: (params: Params) => Params
-./contract: interface SqlDataTypeFactsSpec, readonly optional property claimsKind?: string
-./contract: interface SqlDataTypeFactsSpec, readonly optional property fromReported?: (reported: ReportedSqlType) => Params
-./contract: interface SqlDataTypeFactsSpec, readonly optional property nameIsCatalogText?: true
-./contract: interface SqlDataTypeFactsSpec, readonly optional property normalize?: (params: Params) => Params
-./contract: interface SqlDataTypeFactsSpec, readonly optional property render?: (params: Params) => string
-./contract: interface SqlDataTypeFactsSpec, readonly optional property storedAs?: DataTypeId
-./contract: interface SqlDataTypeFactsSpec, readonly optional property texts?: readonly SqlTypeText[]
-./contract: interface SqlDataTypeFactsSpec<Params extends SqlTypeParams = SqlTypeParams> extends Omit<DataTypeSpec, 'normalize' | 'paramKeys' | 'params'>
 ./contract: interface SqlEntityHandleLoweringContribution
 ./contract: interface SqlEntityHandleLoweringContribution, required method lowerEntityHandles(input: EntityHandleLoweringInput): readonly LoweredPackEntity[]
 ./contract: interface SqlExpressionRegistration
@@ -2266,7 +2250,7 @@
 ./contract: type ResolvedValueObjectFieldType = { readonly kind: 'anyObject'; } | { readonly kind: 'scalar'; readonly jsonType: JsonType; readonly values: readonly (number | string)[] | undefined; } | { readonly kind: 'valueObject'; readonly valueObject: ResolvedValueObject; }
 ./contract: type SerializedIndex = IndexElements & { readonly name: string; readonly prefix?: string; readonly where?: string; readonly unique: boolean; readonly type?: string; readonly options?: Record<string, unknown>; }
 ./contract: type SqlBuiltinKind = (typeof SQL_BUILTIN_KINDS)[number]
-./contract: type SqlDataTypeSpec<Params extends SqlTypeParams = SqlTypeParams> = SqlDataTypeFactsSpec<Params> & DataTypeParamsDeclaration<Params>
+./contract: type SqlDataTypeSpec<Params extends SqlTypeParams = SqlTypeParams> = DataTypeSpec<Params> & { readonly texts?: readonly SqlTypeText[]; readonly claimsKind?: string; readonly storedAs?: DataTypeId; readonly catalogParams?: (params: Params) => Params; readonly render?: (params: Params) => string; readonly fromReported?: (reported: ReportedSqlType) => Params; readonly nameIsCatalogText?: true; }
 ./contract: type SqlModelFieldStorage = { readonly column: string; readonly codecId?: string; readonly nullable?: boolean; }
 ./contract: type SqlModelStorage = { readonly table: string; readonly namespaceId: string; readonly fields: Record<string, SqlModelFieldStorage>; }
 ./contract: type SqlNamespaceEntries = Readonly<Record<string, Readonly<Record<string, unknown>>>> & { readonly table?: Readonly<Record<string, StorageTable>>; readonly valueSet?: Readonly<Record<string, StorageValueSet>>; readonly valueObject?: Readonly<Record<string, StorageValueObject>>; }

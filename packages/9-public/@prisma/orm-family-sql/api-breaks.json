@@ -1328,7 +1328,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "0bdc2208475a1186",
+    "fingerprint": "6b47c6bc76756fb0",
     "reason": "It uses ColumnDefault, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It also uses a data type, whose `params` is now any Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, and which declares its parameters as `paramKeys`."
   },
   {
@@ -1346,7 +1346,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "4f3ff594cceab299",
+    "fingerprint": "c06442d4c75ab481",
     "reason": "A data type's `params` is now any Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a data type with `params` declares its parameters beside it as `paramKeys`; `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
   },
   {
@@ -1355,7 +1355,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "0447bf626cf2f18c",
+    "fingerprint": "1408b636d267a47d",
     "reason": "A data type's `params` is now any Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a data type with `params` declares its parameters beside it as `paramKeys`; `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
   },
   {
@@ -1364,7 +1364,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "78a5eca7e25d1bff",
+    "fingerprint": "01dc954f766b7641",
     "reason": "A data type's `params` is now any Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a data type with `params` declares its parameters beside it as `paramKeys`; `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
   },
   {
@@ -4028,7 +4028,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "424a360cd3f05d40",
+    "fingerprint": "b09f5cddbdbbf83c",
     "reason": "A data type's `params` is now any Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a data type with `params` declares its parameters beside it as `paramKeys`; `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
   },
   {
@@ -4037,7 +4037,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "15c6ae5847318a28",
+    "fingerprint": "1e16a9d75c9f1e70",
     "reason": "A data type's `params` is now any Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a data type with `params` declares its parameters beside it as `paramKeys`; `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
   },
   {
@@ -4046,7 +4046,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "86561b6122f9d533",
+    "fingerprint": "22f88be5e5678b8d",
     "reason": "A data type's `params` is now any Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a data type with `params` declares its parameters beside it as `paramKeys`; `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
   },
   {
@@ -4055,7 +4055,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "a14663d286f6b3b8",
+    "fingerprint": "37fb57fb6dd08b30",
     "reason": "A data type's `params` is now any Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a data type with `params` declares its parameters beside it as `paramKeys`; `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
   },
   {
@@ -4064,7 +4064,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "b883ba7ff2bcd827",
+    "fingerprint": "1239e730ca8b3f50",
     "reason": "A data type's `params` is now any Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a data type with `params` declares its parameters beside it as `paramKeys`; `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
   },
   {
@@ -4082,7 +4082,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "19edcceae474108f",
+    "fingerprint": "42f4ed4939e094d9",
     "reason": "A data type's `params` is now any Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a data type with `params` declares its parameters beside it as `paramKeys`; `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
   },
   {
@@ -4100,7 +4100,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "1ccf56cd9d9e1436",
+    "fingerprint": "7060e45db3f6b7a8",
     "reason": "A data type's `params` is now any Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a data type with `params` declares its parameters beside it as `paramKeys`; `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
   },
   {
@@ -4109,7 +4109,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "7fe5be252888ee21",
+    "fingerprint": "0c0b778b32452145",
     "reason": "A data type's `params` is now any Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a data type with `params` declares its parameters beside it as `paramKeys`; `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
   },
   {
@@ -4118,7 +4118,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "f5087039fe8c5e35",
+    "fingerprint": "32a6d88dcede331d",
     "reason": "A data type's `params` is now any Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a data type with `params` declares its parameters beside it as `paramKeys`; `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
   },
   {
@@ -4127,7 +4127,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "5c09361b26802040",
+    "fingerprint": "e9a734a6bfd603b7",
     "reason": "A data type's `params` is now any Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a data type with `params` declares its parameters beside it as `paramKeys`; `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
   },
   {
@@ -4136,7 +4136,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "5d095cf5baaae81c",
+    "fingerprint": "e746b9aa813b7a6c",
     "reason": "A data type's `params` is now any Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a data type with `params` declares its parameters beside it as `paramKeys`; `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
   },
   {
@@ -4145,7 +4145,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "e98b0f2434cc3185",
+    "fingerprint": "8914b0d0cdcc47df",
     "reason": "A data type's `params` is now any Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a data type with `params` declares its parameters beside it as `paramKeys`; `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
   },
   {
@@ -4154,7 +4154,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "6c46ae83af0194df",
+    "fingerprint": "cb17a342dcd760e9",
     "reason": "A data type's `params` is now any Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a data type with `params` declares its parameters beside it as `paramKeys`; `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
   },
   {
@@ -4163,7 +4163,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "e6b6a69eb40022d2",
+    "fingerprint": "8326d754fddc57c6",
     "reason": "A data type's `params` is now any Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a data type with `params` declares its parameters beside it as `paramKeys`; `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
   },
   {
@@ -4172,7 +4172,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "e19db859a059ab7b",
+    "fingerprint": "12cb10f37c579cf7",
     "reason": "A data type's `params` is now any Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a data type with `params` declares its parameters beside it as `paramKeys`; `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
   },
   {
@@ -4199,7 +4199,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "69f17fb0b9d0912f",
+    "fingerprint": "50ac0df770ac4f92",
     "reason": "A data type's `params` is now any Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a data type with `params` declares its parameters beside it as `paramKeys`; `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
   },
   {
@@ -4208,7 +4208,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "f652a0c8bc0cc7ee",
+    "fingerprint": "15bb0bc62069147a",
     "reason": "A data type's `params` is now any Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a data type with `params` declares its parameters beside it as `paramKeys`; `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
   },
   {
@@ -4217,7 +4217,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "3f6ffa0090ca491c",
+    "fingerprint": "a1f5edd41d6d15fe",
     "reason": "A data type's `params` is now any Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a data type with `params` declares its parameters beside it as `paramKeys`; `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
   },
   {
@@ -4226,7 +4226,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "f0c075276a084e8f",
+    "fingerprint": "1382992a9913620e",
     "reason": "A data type's `params` is now any Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a data type with `params` declares its parameters beside it as `paramKeys`; `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
   },
   {
@@ -4235,7 +4235,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "306835ce6db6d651",
+    "fingerprint": "fa440f83605fa07f",
     "reason": "A data type's `params` is now any Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a data type with `params` declares its parameters beside it as `paramKeys`; `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
   },
   {
@@ -4505,7 +4505,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "424a360cd3f05d40",
+    "fingerprint": "b09f5cddbdbbf83c",
     "reason": "A data type's `params` is now any Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a data type with `params` declares its parameters beside it as `paramKeys`; `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
   },
   {
@@ -4514,7 +4514,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "15c6ae5847318a28",
+    "fingerprint": "1e16a9d75c9f1e70",
     "reason": "A data type's `params` is now any Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a data type with `params` declares its parameters beside it as `paramKeys`; `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
   },
   {
@@ -4523,7 +4523,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "86561b6122f9d533",
+    "fingerprint": "22f88be5e5678b8d",
     "reason": "A data type's `params` is now any Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a data type with `params` declares its parameters beside it as `paramKeys`; `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
   },
   {
@@ -4532,7 +4532,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "a14663d286f6b3b8",
+    "fingerprint": "37fb57fb6dd08b30",
     "reason": "A data type's `params` is now any Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a data type with `params` declares its parameters beside it as `paramKeys`; `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
   },
   {
@@ -4541,7 +4541,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "b883ba7ff2bcd827",
+    "fingerprint": "1239e730ca8b3f50",
     "reason": "A data type's `params` is now any Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a data type with `params` declares its parameters beside it as `paramKeys`; `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
   },
   {
@@ -4550,7 +4550,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "19edcceae474108f",
+    "fingerprint": "42f4ed4939e094d9",
     "reason": "A data type's `params` is now any Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a data type with `params` declares its parameters beside it as `paramKeys`; `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
   },
   {
@@ -4559,7 +4559,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "1ccf56cd9d9e1436",
+    "fingerprint": "7060e45db3f6b7a8",
     "reason": "A data type's `params` is now any Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a data type with `params` declares its parameters beside it as `paramKeys`; `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
   },
   {
@@ -4568,7 +4568,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "7fe5be252888ee21",
+    "fingerprint": "0c0b778b32452145",
     "reason": "A data type's `params` is now any Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a data type with `params` declares its parameters beside it as `paramKeys`; `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
   },
   {
@@ -4577,7 +4577,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "f5087039fe8c5e35",
+    "fingerprint": "32a6d88dcede331d",
     "reason": "A data type's `params` is now any Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a data type with `params` declares its parameters beside it as `paramKeys`; `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
   },
   {
@@ -4586,7 +4586,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "5c09361b26802040",
+    "fingerprint": "e9a734a6bfd603b7",
     "reason": "A data type's `params` is now any Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a data type with `params` declares its parameters beside it as `paramKeys`; `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
   },
   {
@@ -4595,7 +4595,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "5d095cf5baaae81c",
+    "fingerprint": "e746b9aa813b7a6c",
     "reason": "A data type's `params` is now any Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a data type with `params` declares its parameters beside it as `paramKeys`; `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
   },
   {
@@ -4604,7 +4604,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "e98b0f2434cc3185",
+    "fingerprint": "8914b0d0cdcc47df",
     "reason": "A data type's `params` is now any Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a data type with `params` declares its parameters beside it as `paramKeys`; `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
   },
   {
@@ -4613,7 +4613,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "6c46ae83af0194df",
+    "fingerprint": "cb17a342dcd760e9",
     "reason": "A data type's `params` is now any Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a data type with `params` declares its parameters beside it as `paramKeys`; `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
   },
   {
@@ -4622,7 +4622,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "e6b6a69eb40022d2",
+    "fingerprint": "8326d754fddc57c6",
     "reason": "A data type's `params` is now any Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a data type with `params` declares its parameters beside it as `paramKeys`; `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
   },
   {
@@ -4631,7 +4631,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "e19db859a059ab7b",
+    "fingerprint": "12cb10f37c579cf7",
     "reason": "A data type's `params` is now any Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a data type with `params` declares its parameters beside it as `paramKeys`; `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
   },
   {
@@ -4640,7 +4640,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "69f17fb0b9d0912f",
+    "fingerprint": "50ac0df770ac4f92",
     "reason": "A data type's `params` is now any Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a data type with `params` declares its parameters beside it as `paramKeys`; `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
   },
   {
@@ -4649,7 +4649,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "f652a0c8bc0cc7ee",
+    "fingerprint": "15bb0bc62069147a",
     "reason": "A data type's `params` is now any Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a data type with `params` declares its parameters beside it as `paramKeys`; `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
   },
   {
@@ -4658,7 +4658,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "3f6ffa0090ca491c",
+    "fingerprint": "a1f5edd41d6d15fe",
     "reason": "A data type's `params` is now any Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a data type with `params` declares its parameters beside it as `paramKeys`; `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
   },
   {
@@ -4667,7 +4667,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "f0c075276a084e8f",
+    "fingerprint": "1382992a9913620e",
     "reason": "A data type's `params` is now any Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a data type with `params` declares its parameters beside it as `paramKeys`; `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
   },
   {
@@ -4676,7 +4676,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "306835ce6db6d651",
+    "fingerprint": "fa440f83605fa07f",
     "reason": "A data type's `params` is now any Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a data type with `params` declares its parameters beside it as `paramKeys`; `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
   },
   {

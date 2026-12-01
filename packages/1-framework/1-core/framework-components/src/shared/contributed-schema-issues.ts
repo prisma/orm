@@ -1,16 +1,16 @@
 import { structuredError } from '@internal/utils/structured-error';
 import type { StandardSchemaV1 } from '@standard-schema/spec';
 
-/** The validator, in words, and the facts a refusal of it carries in its meta. */
+/** A validator a pack contributes, in words, and the facts a refusal of it carries in its meta. */
 export interface ValidatorDescription {
   readonly description: string;
   readonly meta: Readonly<Record<string, unknown>>;
 }
 
 /**
- * The issues `schema` finds in `value`, or undefined when it accepts it. A validator another package hands over can be built by another copy of arktype, or by another library, so it is asked only through its Standard Schema interface. A validator that answers asynchronously is refused with `CONTRACT.PACK_CONTRIBUTION_INVALID`.
+ * The issues a validator a pack contributes, such as a data type's parameter schema or an index type's options, finds in `value`, or undefined when it accepts it. The pack can build it with another copy of arktype or another library, so it is asked only through its Standard Schema interface. A validator that answers asynchronously is a faulty contribution, refused with `CONTRACT.PACK_CONTRIBUTION_INVALID`.
  */
-export function standardSchemaIssues(
+export function contributedSchemaIssues(
   schema: StandardSchemaV1,
   value: unknown,
   validator: ValidatorDescription,

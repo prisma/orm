@@ -41,10 +41,11 @@ export type {
   ScalarFieldDeclarationBuilder,
 } from '../shared/column-spec';
 export { column } from '../shared/column-spec';
+export type { ValidatorDescription } from '../shared/contributed-schema-issues';
+export { contributedSchemaIssues } from '../shared/contributed-schema-issues';
 export type {
   Cast,
   DataType,
-  DataTypeBehaviourSpec,
   DataTypeId,
   DataTypeLookup,
   DataTypeParamKeys,

@@ -1,6 +1,6 @@
 import { ContractValidationError } from '@internal/contract/contract-validation-error';
 import type { Contract } from '@internal/contract/types';
-import { standardSchemaIssues } from '@internal/framework-components/utils';
+import { contributedSchemaIssues } from '@internal/framework-components/codec';
 import { contractError } from './contract-errors';
 import type { IndexTypeEntry, IndexTypeRegistry } from './index-types';
 import type { SqlStorage } from './types';
@@ -28,7 +28,7 @@ export function validateIndexTypes(
             'storage',
           );
         }
-        const issues = standardSchemaIssues(entry.options, index.options ?? {}, {
+        const issues = contributedSchemaIssues(entry.options, index.options ?? {}, {
           description: `The options validator of index type "${index.type}"`,
           meta: { indexType: index.type },
         });

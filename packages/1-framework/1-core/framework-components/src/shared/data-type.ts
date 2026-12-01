@@ -18,10 +18,10 @@ import { InvariantError, isInvariantError } from '@internal/utils/invariant-erro
 import { structuredError } from '@internal/utils/structured-error';
 import type { StandardSchemaV1 } from '@standard-schema/spec';
 import { canonicalizeJson } from '../utils/canonicalize-json';
+import { contributedSchemaIssues } from './contributed-schema-issues';
 import { DATA_TYPE_ID_PATTERN } from './data-type-id-pattern';
 import { refuseJsonValue } from './json-readers';
 import { runtimeError } from './runtime-error';
-import { standardSchemaIssues } from './standard-schema-issues';
 
 /**
  * The identity of a data type: `owner/name`, with no version. A type's identity does not change;
@@ -124,7 +124,8 @@ export interface DataType {
   readonly equalityKey?: (json: JsonValue) => string;
 }
 
-export interface DataTypeBehaviourSpec {
+/** A data type's declaration: how it reads, spells and casts its values, and its parameter schema with the keys it declares, or neither. */
+export type DataTypeSpec<Params extends DataTypeParams = DataTypeParams> = {
   readonly casts?: Readonly<Record<string, Cast>>;
   readonly listCast?: { readonly of: readonly string[]; readonly cast: ListCast['cast'] };
   /** Accepts every spelling of a value the type holds, and refuses anything else. */
@@ -134,11 +135,8 @@ export interface DataTypeBehaviourSpec {
   /** See {@link DataType.equalityKey}. */
   readonly equalityKey?: (json: JsonValue) => string;
   /** The one form of parameters that mean the same type, such as `numeric(10)` and `numeric(10,0)`; a value stores its parameters in it. A type whose parameters have one form only declares none. */
-  normalize?(params: DataTypeParams): DataTypeParams;
-}
-
-export type DataTypeSpec<Params extends DataTypeParams = DataTypeParams> = DataTypeBehaviourSpec &
-  DataTypeParamsDeclaration<Params>;
+  normalize?(params: Params): Params;
+} & DataTypeParamsDeclaration<Params>;
 
 /** The assembled types of one stack, by id. */
 export interface DataTypeLookup {
@@ -170,7 +168,18 @@ export function dataType<Params extends DataTypeParams = DataTypeParams>(
     casts[dataTypeId(source)] = cast;
   }
   const listCast = spec.listCast;
-  const { read, spell, normalize } = spec;
+  const { read, spell } = spec;
+  const declaredNormalize = spec.normalize;
+  const normalize =
+    declaredNormalize === undefined
+      ? undefined
+      : (params: DataTypeParams): DataTypeParams =>
+          declaredNormalize(
+            blindCast<
+              Params,
+              "a value of the type holds the type's parameters; parameters its schema refuses are refused where they are checked"
+            >(params),
+          );
   const construct = (json: JsonValue, params: DataTypeParams): DataTypeValue =>
     new DataTypeValueRecord(
       typeId,
@@ -223,25 +232,41 @@ export function dataType<Params extends DataTypeParams = DataTypeParams>(
 
 function checkParamsDeclaration(
   id: DataTypeId,
-  declaration: {
-    readonly params?: unknown;
-    readonly paramKeys?: Readonly<Record<string, unknown>> | undefined;
-  },
+  declaration: { readonly params?: unknown; readonly paramKeys?: unknown },
 ): void {
-  if (declaration.params !== undefined && declaration.paramKeys === undefined) {
+  const { params, paramKeys } = declaration;
+  if (params !== undefined && paramKeys === undefined) {
     throw new InvariantError(`Data type ${id} declares params without paramKeys.`);
   }
-  if (declaration.paramKeys === undefined) return;
-  if (declaration.params === undefined) {
+  if (paramKeys === undefined) return;
+  if (params === undefined) {
     throw new InvariantError(`Data type ${id} declares paramKeys without params.`);
   }
-  for (const [key, kind] of Object.entries(declaration.paramKeys)) {
+  if (!isStandardSchema(params)) {
+    throw new InvariantError(`Data type ${id} declares params that are not a Standard Schema.`);
+  }
+  if (typeof paramKeys !== 'object' || paramKeys === null || Array.isArray(paramKeys)) {
+    throw new InvariantError(
+      `Data type ${id} declares paramKeys that are not an object of parameter keys.`,
+    );
+  }
+  for (const [key, kind] of Object.entries(paramKeys)) {
     if (kind !== 'required' && kind !== 'optional') {
       throw new InvariantError(
         `Data type ${id} declares the parameter "${key}" as ${JSON.stringify(kind)}; a parameter is "required" or "optional".`,
       );
     }
   }
+}
+
+function isStandardSchema(value: unknown): boolean {
+  if ((typeof value !== 'object' && typeof value !== 'function') || value === null) return false;
+  const standard: unknown = Reflect.get(value, '~standard');
+  return (
+    typeof standard === 'object' &&
+    standard !== null &&
+    typeof Reflect.get(standard, 'validate') === 'function'
+  );
 }
 
 /** What is wrong with the parameters given a data type: the message to report and each parameter it refuses. */
@@ -257,7 +282,7 @@ export function dataTypeParamsProblem(
   params: Readonly<Record<string, unknown>>,
 ): DataTypeParamsProblem | undefined {
   if (type.params === undefined) return undefined;
-  const issues = standardSchemaIssues(type.params, params, {
+  const issues = contributedSchemaIssues(type.params, params, {
     description: `The parameter schema of data type ${type.id}`,
     meta: { dataType: type.id },
   });

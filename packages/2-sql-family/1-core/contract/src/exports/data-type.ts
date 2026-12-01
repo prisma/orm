@@ -5,7 +5,6 @@ export type {
   SqlDataType,
   SqlDataTypeCollision,
   SqlDataTypeFacts,
-  SqlDataTypeFactsSpec,
   SqlDataTypeSpec,
   SqlTypeParams,
   SqlTypeText,
