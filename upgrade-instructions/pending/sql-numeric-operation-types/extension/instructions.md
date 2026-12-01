@@ -7,7 +7,7 @@ changes:
       glob: "**/*.{ts,mts,cts}"
       matches:
         - '(?<![\s\S])(?![\s\S]*SqlFamilyQueryOperationTypes)[\s\S]*export\s+type\s*\{[^}]*(?<![\w$])ContractWithTypeMaps(?![\w$])'
-        - '(?<![\s\S])(?![\s\S]*SqlFamilyQueryOperationTypes)[\s\S]*export\s+type\s+\*\s+from\s+[\x27"]@prisma/orm-family-sql/contract/types[\x27"]'
+        - '(?<![\s\S])(?![\s\S]*SqlFamilyQueryOperationTypes)[\s\S]*export\s+type\s+\*\s+from\s+[\x27"](?:@prisma/orm-family-sql/contract/types|@internal/sql-contract/types)[\x27"]'
 ---
 
 # A types module exports the SQL family's operation types
