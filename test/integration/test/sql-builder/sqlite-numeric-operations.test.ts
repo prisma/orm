@@ -25,7 +25,11 @@ describe('integration: SQLite numeric operations', { timeout: timeouts.databaseO
     insert into posts values (1, 10, 4), (2, 7, null);
   `);
   database.close();
-  const db = sqlite({ contract: defineContract({ models: { Post } }), path, verifyMarker: false });
+  const db = sqlite({
+    contract: defineContract({ models: { Post } }),
+    path,
+    verifyContractSignature: false,
+  });
 
   afterAll(async () => {
     await db.close();

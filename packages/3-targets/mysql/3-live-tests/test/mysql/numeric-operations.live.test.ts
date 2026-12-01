@@ -13,7 +13,7 @@ const database = [
 describe('MySQL numeric operations', { timeout: timeouts.databaseOperation }, () => {
   it('computes the operations, a nested call and a nullable side in a select', async () => {
     await withSeededDatabase(server, database, async (url) => {
-      await using db = server.client({ url, verifyMarker: false });
+      await using db = server.client({ url, verifyContractSignature: false });
       const tasks = await db.query(
         db.sql.Task.select((f, fns) => ({
           added: fns.add(f.id, 4),
@@ -54,7 +54,7 @@ describe('MySQL numeric operations', { timeout: timeouts.databaseOperation }, ()
 
   it('filters on an operation in a where and sets a column from one in an update', async () => {
     await withSeededDatabase(server, database, async (url) => {
-      await using db = server.client({ url, verifyMarker: false });
+      await using db = server.client({ url, verifyContractSignature: false });
       await db.query(
         db.sql.Task.update((f, fns) => ({ parentId: fns.multiply(f.id, 5) }))
           .where((f, fns) => fns.gt(fns.add(f.id, 2), 4))

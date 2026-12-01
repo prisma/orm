@@ -14,7 +14,7 @@ export function describeArithmetic(server: LiveServer): void {
   describe(`${server.displayName} arithmetic`, { timeout: timeouts.databaseOperation }, () => {
     it('adds, subtracts and multiplies', async () => {
       await withSeededDatabase(server, database, async (url) => {
-        await using db = server.client({ url, verifyMarker: false });
+        await using db = server.client({ url, verifyContractSignature: false });
         const rows = await db.query(
           db.sql.Task.select((f, fns) => ({
             sum: fns.add(f.id, 4),
@@ -31,7 +31,7 @@ export function describeArithmetic(server: LiveServer): void {
 
     it('divides to a decimal, and to an integer with integerDivide', async () => {
       await withSeededDatabase(server, database, async (url) => {
-        await using db = server.client({ url, verifyMarker: false });
+        await using db = server.client({ url, verifyContractSignature: false });
         const tasks = await db.query(
           db.sql.Task.select((f, fns) => ({
             quotient: fns.divide(f.id, 3),
@@ -61,7 +61,7 @@ export function describeArithmetic(server: LiveServer): void {
 
     it('sets an int column from integerDivide in an update', async () => {
       await withSeededDatabase(server, database, async (url) => {
-        await using db = server.client({ url, verifyMarker: false });
+        await using db = server.client({ url, verifyContractSignature: false });
         await db.query(
           db.sql.Task.update((f, fns) => ({ parentId: fns.integerDivide(f.id, 4) })).build(),
         );
