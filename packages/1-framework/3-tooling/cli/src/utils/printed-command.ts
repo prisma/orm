@@ -26,6 +26,8 @@ export interface CliInvocation {
   readonly rerunArgs?: readonly string[];
   /** The run's statements, as flags, which another command that plans the same change repeats. */
   readonly statementArgs?: readonly string[];
+  /** Whether the run was a dry run, which a re-run of the same command keeps; never repeated into another command. */
+  readonly dryRun?: boolean;
   /** The run's `--to` as the user wrote it: a ref, a contract hash, or a migration's directory or name. */
   readonly targetArgument?: string;
   /** The ref the run's `--to` named, when it named one. */
@@ -105,6 +107,7 @@ export function dbUpdateToEmitted(
   options: { readonly withoutConsents?: boolean } = {},
 ): string {
   return cliCommand(invocation, 'db update', [
+    ...(invocation.dryRun === true ? ['--dry-run'] : []),
     ...flagsToEmitted(invocation),
     ...(options.withoutConsents === true
       ? statementsWithoutConsents(invocation)

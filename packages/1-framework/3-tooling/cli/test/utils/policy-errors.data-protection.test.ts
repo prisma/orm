@@ -95,6 +95,12 @@ describe('errorDataProtectionForbids', () => {
       );
     });
 
+    it('keeps --dry-run in the db update re-run after a refused dry run', () => {
+      expect(fix('db update', 'dataLoss', 'database', { ...invocation, dryRun: true })).toBe(
+        `${lossForbidden} If a model or field was only renamed, state the rename with --rename <old>:<new>. Otherwise keep it in the contract source, run \`{bin} contract emit\`, and run \`{bin} db update --dry-run --db <url>\`.`,
+      );
+    });
+
     it('prints a db update re-run without the --delete that answered the refused question', () => {
       expect(
         fix('db update', 'dataLoss', 'database', {

@@ -581,6 +581,7 @@ describe('db update, the ref it tells its advice it advances', () => {
 
     await harness(cwd).run(['db', 'update', ...flags, '--dry-run', '--json'], { cwd });
 
+    expect(mocks.dbUpdate.mock.calls[0]?.[0].invocation).toMatchObject({ dryRun: true });
     expect(mocks.dbUpdate.mock.calls[0]?.[0].invocation.refToAdvance).toBe(refToAdvance);
   });
 
