@@ -38,6 +38,18 @@ describe('a SQLite Boolean field', () => {
     accounts.where((account) => account.active);
   });
 
+  test('takes a condition from fns as its value in updateAll when the nullability fits', () => {
+    const matching = accounts.where((account) => account.id.gt(0));
+    matching.updateAll((account, { fns }) => ({
+      active: fns.gt(account.id, 1),
+      admin: fns.and(account.active, account.id.eq(1)),
+    }));
+    // @ts-expect-error active is not nullable, and an ORM condition operand makes the result nullable
+    matching.updateAll((account, { fns }) => ({
+      active: fns.and(account.active, account.id.eq(1)),
+    }));
+  });
+
   test('accepts a callback typed as returning Condition in where and in a relation filter', () => {
     const byId = (a: ModelAccessor<Contract, 'Account'>): Condition => and(a.id.eq(1));
     accounts.where(byId);
