@@ -65,7 +65,7 @@ Matching on `migrationHash` is what makes per-migration `status` possible: a jou
 
 ### `migration log` — the flat history
 
-`log` calls `readLedger()` with no space argument, gets the whole table, and renders it as the flat, time-ordered list shown above. It is the one read command that does **not** draw the tree — and deliberately so. The same edge can recur (apply → revert → re-apply), and a tree, which places each contract at one node, cannot represent the same edge appearing several times. A table can, so `log` uses one.
+`log` calls the control client's `readLedger()` with no space argument, gets every space's entries except the Prisma space's (the client leaves out the rows of Prisma's own tables), and renders it as the flat, time-ordered list shown above. It is the one read command that does **not** draw the tree — and deliberately so. The same edge can recur (apply → revert → re-apply), and a tree, which places each contract at one node, cannot represent the same edge appearing several times. A table can, so `log` uses one.
 
 Rows sort by `appliedAt` ascending, with `space` then `migrationName` breaking ties. There is no `--space` flag and no per-space sections; a `Space` column appears only when more than one space contributes rows. `log` does not label rows as apply / revert / re-apply — the `from → to` direction and the repetition carry that meaning to the reader without the command having to do graph analysis on top of a database read.
 
@@ -75,7 +75,7 @@ Timestamps follow one rule: machine output is timezone-stable, human output is l
 
 ### Cross-target parity
 
-Every adapter implements the same `readLedger(space?: string)` signature and returns the same `LedgerEntryRecord` shape, so `status` and `log` are written once against the interface and behave identically across targets. With `space` omitted, an adapter returns its full table unfiltered.
+Every adapter implements the same `readLedger(space?: string)` signature and returns the same `LedgerEntryRecord` shape, so `status` and `log` are written once against the interface and behave identically across targets. With `space` omitted, an adapter returns its full table unfiltered, the Prisma space's rows included; the control client is what leaves those out.
 
 ## Consequences
 
