@@ -263,14 +263,7 @@ export function sqlDataType<Params extends SqlTypeParams = SqlTypeParams>(
   const declaredNormalize = spec.normalize ?? identity;
   const normalize = (params: Params): Params =>
     isParamsOf(id, spec.params, params) ? declaredNormalize(params) : params;
-  const {
-    params: _untypedParams,
-    paramKeys: _untypedParamKeys,
-    ...declared
-  } = dataType(id, {
-    ...spec,
-    normalize,
-  });
+  const { params: _untypedParams, paramKeys: _untypedParamKeys, ...declared } = dataType(id, spec);
   const texts = spec.texts ?? [];
   const paramKeys = Object.keys(spec.paramKeys ?? {});
   for (const text of texts) checkText(declared.id, text, paramKeys);

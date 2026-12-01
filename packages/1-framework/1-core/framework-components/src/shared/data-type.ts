@@ -174,12 +174,7 @@ export function dataType<Params extends DataTypeParams = DataTypeParams>(
     declaredNormalize === undefined
       ? undefined
       : (params: DataTypeParams): DataTypeParams =>
-          declaredNormalize(
-            blindCast<
-              Params,
-              "a value of the type holds the type's parameters; parameters its schema refuses are refused where they are checked"
-            >(params),
-          );
+          isParamsOf(typeId, spec.params, params) ? declaredNormalize(params) : params;
   const construct = (json: JsonValue, params: DataTypeParams): DataTypeValue =>
     new DataTypeValueRecord(
       typeId,
@@ -228,6 +223,20 @@ export function dataType<Params extends DataTypeParams = DataTypeParams>(
     toContract: (value) => requireValueOf(typeId, value, `Data type ${typeId}`).value,
     ...ifDefined('equalityKey', spec.equalityKey),
   };
+}
+
+function isParamsOf<Params extends DataTypeParams>(
+  id: DataTypeId,
+  schema: StandardSchemaV1<Params> | undefined,
+  params: DataTypeParams,
+): params is Params {
+  return (
+    schema === undefined ||
+    contributedSchemaIssues(schema, params, {
+      description: `The parameter schema of data type ${id}`,
+      meta: { dataType: id },
+    }) === undefined
+  );
 }
 
 function checkParamsDeclaration(

@@ -174,6 +174,30 @@ describe('dataType', () => {
     } as const satisfies DataTypeParamKeysOf<typeof numericParams.infer>;
     expect(extraKey).toBeDefined();
   });
+
+  it('normalizes only parameters its schema accepts, and keeps refused ones as given', () => {
+    const normalized: unknown[] = [];
+    const char = dataType('t/char', {
+      read: (json) => json,
+      params: type({ 'length?': 'number.integer > 0' }),
+      paramKeys: { length: 'optional' },
+      normalize: (params) => {
+        normalized.push(params);
+        return { length: Math.max(params.length ?? 1, 1) };
+      },
+    });
+    expect({
+      accepted: char.valueFrom('a', {}).params,
+      refused: char.valueFrom('a', { length: 'x' }).params,
+      refusedFromContract: char.fromContract('a', { length: 'x' }).params,
+      normalized,
+    }).toEqual({
+      accepted: { length: 1 },
+      refused: { length: 'x' },
+      refusedFromContract: { length: 'x' },
+      normalized: [{}],
+    });
+  });
 });
 
 describe('createDataTypeLookup', () => {

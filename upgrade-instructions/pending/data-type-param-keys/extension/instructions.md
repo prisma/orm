@@ -17,12 +17,12 @@ changes:
         - '\.params\s*(?:\?\.)?\s*\('
   - id: data-type-params-not-arktype
     summary: |
-      `DataType.params`, `SqlDataType.params`, `DataTypeSpec.params` and `SqlDataTypeSpec.params` are a Standard Schema, not arktype's `Type`, so arktype's members on them no longer type-check: `dataType.params.and(...)`, `typeof dataType.params.infer`, `.allows(...)`, `.json` and the rest. `DataTypeSpec` from `@prisma/orm-framework/components/codec` and `SqlDataTypeSpec` from `@prisma/orm-family-sql/contract/data-type` are type aliases, so an interface can no longer extend them.
+      `DataType.params`, `SqlDataType.params`, `DataTypeSpec.params` and `SqlDataTypeSpec.params` are a Standard Schema, not arktype's `Type`, so arktype's members on them no longer type-check: `dataType.params.and(...)`, `typeof dataType.params.infer`, `.allows(...)`, `.json` and the rest. `DataTypeSpec` from `@prisma/orm-framework/components/codec`, `SqlDataTypeSpec` from `@prisma/orm-family-sql/contract/data-type` and `MongoDataTypeSpec` from `@prisma/orm-family-mongo/contract/data-type` are type aliases, so an interface can no longer extend them.
     detection:
       glob: "**/*.{ts,mts,cts}"
       matches:
         - '\.params\s*(?:\?\.|\.)\s*(?:and|or|merge|pipe|narrow|infer|inferIn|inferOut|json|expression|allows|assert|keyof|omit|pick|partial|describe|configure|onUndeclaredKey|onDeepUndeclaredKey|toJsonSchema|brand|satisfying)(?![\w$])'
-        - '\bextends\s+(?:Sql)?DataTypeSpec(?![\w$])'
+        - '\bextends\s+(?:Sql|Mongo)?DataTypeSpec(?![\w$])'
 ---
 
 # Data types declare their parameter keys
@@ -60,7 +60,7 @@ When `params` is written inline, write the keys inline on the next line: `paramK
 
 Remove any cast that made a schema from another copy of arktype fit `params`, such as `as unknown as Type<…>`. The cast is no longer needed, and parameters that schema refuses are now refused with `CONTRACT.TYPE_PARAMS_INVALID`.
 
-A type-constructor argument gives a parameter of the data type. A key a codec keeps for itself is set by the codec's TypeScript column helper, never by a PSL type constructor, so a type constructor that maps an argument onto a key only the codec's own `paramsSchema` declares is now refused when the stack is assembled. Remove that argument from the type constructor and set the key through the codec's column helper. Do not add the key to the data type's `params` and `paramKeys`: the data type's parameters are the ones in its database type name, so the key would have to appear in a written text, and the migration planner would treat a change to it as a change of column type.
+A type-constructor argument gives a parameter of the data type. A key a codec keeps for itself is set by the codec's TypeScript column helper, never by a type constructor, so a type constructor that maps an argument onto a key only the codec's own `paramsSchema` declares is now refused when the stack is assembled. Remove that argument from the type constructor and set the key through the codec's column helper. Do not add the key to the data type's `params` and `paramKeys`: the data type's parameters are the ones in its database type name, so the key would have to appear in a written text, and the migration planner would treat a change to it as a change of column type.
 
 A file this change's detection matches can also contain an unrelated `params` property; change only data type declarations.
 
@@ -118,7 +118,7 @@ type Params = typeof acmeTextParams.infer;
 const ok = dataTypeParamsProblem(acmeText, params) === undefined;
 ```
 
-An interface that extends `DataTypeSpec` or `SqlDataTypeSpec` becomes a type alias of an intersection, because both are now type aliases that make `params` and `paramKeys` come together:
+An interface that extends `DataTypeSpec`, `SqlDataTypeSpec` or `MongoDataTypeSpec` becomes a type alias of an intersection, because all three are now type aliases that make `params` and `paramKeys` come together:
 
 ```ts
 // before
