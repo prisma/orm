@@ -46,7 +46,7 @@ export function capitalized(text: string): string {
 
 /** The steps of a migration the user writes by hand, which rewrites `what` with the other operations of the change. */
 export function handWrittenMigrationSteps(what: string): string {
-  return `run prisma migration new, and in the operations of the migration.ts it writes, rewrite ${what} yourself, with the other operations of the change. Then run that migration.ts to emit its ops.json.`;
+  return `run \`prisma migration new\`; then, in the operations of the migration.ts it writes, rewrite ${what} yourself, with the other operations of the change; then run that migration.ts to emit its ops.json.`;
 }
 
 /** Why a MongoDB plan must be safe to run again: its operations run one at a time, and only the documents say which ran. */
@@ -55,7 +55,7 @@ export const ONE_AT_A_TIME =
 
 /** The route for keeping data a plan cannot keep: a hand-written migration, which only `migration plan` users write. */
 export function handWrittenRoute(what: string): string {
-  return `With migration plan, write this change as a hand-written migration instead: ${handWrittenMigrationSteps(what)}`;
+  return `With \`prisma migration plan\`, write this change as a hand-written migration instead: ${handWrittenMigrationSteps(what)}`;
 }
 
 function movingText({ copies }: DocumentMove): string {

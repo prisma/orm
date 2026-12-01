@@ -1721,8 +1721,8 @@ function copyRejectedWhy(
     target.stage === '$merge'
       ? `Documents the copy wrote before the error stay in collection ${name}, and the copy runs again on a re-run.`
       : `Collection ${name} is as it was: an $out stage replaces it only when the whole pipeline succeeds.`;
-  const bypass = `add { bypassDocumentValidation: true } as the last argument of the copy's rawAggregate call`;
-  const node = 'run the file with node; then run the command again';
+  const bypass = `in the migration's migration.ts, add { bypassDocumentValidation: true } as the last argument of the copy's rawAggregate call`;
+  const node = 'run that migration.ts with node; then run the command again';
   const pipeline = `change the pipeline in the migration's migration.ts so the documents it writes fit the validator; then ${node}`;
   const renamed = (collection: string) =>
     collection === target.collection ? '' : `, as collection ${collection}`;
@@ -1732,7 +1732,7 @@ function copyRejectedWhy(
   const advice = (() => {
     switch (later.kind) {
       case 'replaced':
-        return `A later operation of this migration updates the validator of collection ${name}${renamed(later.collection)}: ${bypass}, so that update checks the moved documents. Then run the file with node; then run the command again.`;
+        return `A later operation of this migration updates the validator of collection ${name}${renamed(later.collection)}: ${bypass}, so that update checks the moved documents. Then ${node}.`;
       case 'unchecked': {
         const updated =
           later.collection === target.collection

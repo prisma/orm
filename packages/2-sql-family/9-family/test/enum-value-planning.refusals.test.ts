@@ -182,7 +182,7 @@ describe('planEnumValueRewrites refuses a change that merges the data of two mem
       kind: 'statementRefused',
       summary:
         'Cannot rename enum value "Status.ARCHIVED" to "Status.CLOSED": the origin enum already stores "done", as enum value "Status.DONE"',
-      why: 'A rename changes "archived" to "done" in every row that holds it, which merges its data with the data of "Status.DONE". Leave out this statement. To merge them on purpose, plan the change with migration plan and write this.replaceStoredValue(...) in the migration.ts it writes.',
+      why: 'A rename changes "archived" to "done" in every row that holds it, which merges its data with the data of "Status.DONE". Leave out this statement. To merge them on purpose, plan the change with `prisma migration plan`; then write this.replaceStoredValue(...) in the migration.ts that plan writes.',
       refusedStatement: statement,
     });
   });
@@ -211,7 +211,7 @@ describe('planEnumValueRewrites refuses a change that merges the data of two mem
       kind: 'statementRefused',
       summary:
         'Cannot rename enum value "Status.ARCHIVED" to "Status.CLOSED": the origin enum already stores 4, as enum value "Status.DONE"',
-      why: 'A rename changes 3 to 4 in every row that holds it, which merges its data with the data of "Status.DONE". Leave out this statement. To merge them on purpose, plan the change with migration plan and write this.replaceStoredValue(...) in the migration.ts it writes.',
+      why: 'A rename changes 3 to 4 in every row that holds it, which merges its data with the data of "Status.DONE". Leave out this statement. To merge them on purpose, plan the change with `prisma migration plan`; then write this.replaceStoredValue(...) in the migration.ts that plan writes.',
       refusedStatement: statement,
     });
   });

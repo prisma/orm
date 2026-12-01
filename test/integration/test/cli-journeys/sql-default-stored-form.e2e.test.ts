@@ -127,7 +127,7 @@ withTempDir(({ createTempDir }) => {
             shown,
           )?.[1];
         const fix =
-          /copy any code you wrote in the migration\.ts of `[^`]+`; then delete `([^`]+)`; then plan the migration again with `\S+ migration plan ([^`]+)`; then add the code you copied to the migration\.ts that plan writes; then run the migration\.ts that `migration plan` writes, with the `node` command it prints; then run `\S+ db migrate`/.exec(
+          /copy any code you wrote in the migration\.ts of `[^`]+`; then delete `([^`]+)`; then plan the migration again with `\S+ migration plan ([^`]+)`; then add the code you copied to the migration\.ts that plan writes; then run that migration\.ts with the `node` command `migration plan` prints; then run `\S+ db migrate`/.exec(
             shown,
           );
         expect({
@@ -194,7 +194,7 @@ model Tag {
             shown,
           )?.[1];
         const fix =
-          /copy any code you wrote in the migration\.ts of `[^`]+`; then delete `([^`]+)`; then plan the migration again with `\S+ migration plan ([^`]+)`; then add the code you copied to the migration\.ts that plan writes; then run the migration\.ts that `migration plan` writes, with the `node` command it prints; then run `\S+ db migrate`/.exec(
+          /copy any code you wrote in the migration\.ts of `[^`]+`; then delete `([^`]+)`; then plan the migration again with `\S+ migration plan ([^`]+)`; then add the code you copied to the migration\.ts that plan writes; then run that migration\.ts with the `node` command `migration plan` prints; then run `\S+ db migrate`/.exec(
             shown,
           );
         expect({ advised, folder: fix?.[1], planArgs: fix?.[2] }).toEqual({

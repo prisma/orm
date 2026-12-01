@@ -86,7 +86,7 @@ describe('MysqlMigrationPlanner, advice on keeping the rows of a dropped table',
         loss: 'drop',
         label: 'Drop table tasks',
         keepDataAdvice:
-          'The origin stores models "Bug" and "Task" in table "tasks", and the destination stores them in different tables, so their storage is being split. Keeping their rows is a data migration, which a plan does not write. With `prisma migration plan`, write this change as a hand-written migration instead: run prisma migration new, and in the operations of the migration.ts it writes, rewrite the rows of model "Bug" into table "bugs" and the rows of model "Task" into table "work" yourself, with the other operations of the change. Then run that migration.ts to emit its ops.json.',
+          'The origin stores models "Bug" and "Task" in table "tasks", and the destination stores them in different tables, so their storage is being split. Keeping their rows is a data migration, which a plan does not write. With `prisma migration plan`, write this change as a hand-written migration instead: run `prisma migration new`; then, in the operations of the migration.ts it writes, rewrite the rows of model "Bug" into table "bugs" and the rows of model "Task" into table "work" yourself, with the other operations of the change; then run that migration.ts to emit its ops.json.',
       },
     ]);
   });

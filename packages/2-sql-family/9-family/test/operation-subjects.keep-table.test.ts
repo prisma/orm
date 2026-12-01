@@ -100,7 +100,7 @@ describe('subjectsOfCalls for a table whose model keeps its name', () => {
         loss: 'drop',
         label: 'Drop',
         keepDataAdvice:
-          'The destination stores models "app.Member" and "app.User" in table "people", and the origin stores them in different tables, so their storage is being merged. Keeping their rows is a data migration, which a plan does not write. With `prisma migration plan`, write this change as a hand-written migration instead: run prisma migration new, and in the operations of the migration.ts it writes, rewrite the rows of models "app.Member" and "app.User" into table "people" yourself, with the other operations of the change. Then run that migration.ts to emit its ops.json.',
+          'The destination stores models "app.Member" and "app.User" in table "people", and the origin stores them in different tables, so their storage is being merged. Keeping their rows is a data migration, which a plan does not write. With `prisma migration plan`, write this change as a hand-written migration instead: run `prisma migration new`; then, in the operations of the migration.ts it writes, rewrite the rows of models "app.Member" and "app.User" into table "people" yourself, with the other operations of the change; then run that migration.ts to emit its ops.json.',
       })),
     );
   });
@@ -131,7 +131,7 @@ describe('subjectsOfCalls for a table whose model keeps its name', () => {
         loss: 'drop',
         label: 'Drop',
         keepDataAdvice:
-          'The origin stores models "app.Bug" and "app.Task" in table "tasks", and the destination stores them in different tables, so their storage is being split. Keeping their rows is a data migration, which a plan does not write. With `prisma migration plan`, write this change as a hand-written migration instead: run prisma migration new, and in the operations of the migration.ts it writes, rewrite the rows of model "app.Bug" into table "bugs" and the rows of model "app.Task" into table "work" yourself, with the other operations of the change. Then run that migration.ts to emit its ops.json.',
+          'The origin stores models "app.Bug" and "app.Task" in table "tasks", and the destination stores them in different tables, so their storage is being split. Keeping their rows is a data migration, which a plan does not write. With `prisma migration plan`, write this change as a hand-written migration instead: run `prisma migration new`; then, in the operations of the migration.ts it writes, rewrite the rows of model "app.Bug" into table "bugs" and the rows of model "app.Task" into table "work" yourself, with the other operations of the change; then run that migration.ts to emit its ops.json.',
       },
     ]);
   });

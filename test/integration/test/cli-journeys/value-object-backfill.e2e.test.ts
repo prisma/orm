@@ -254,7 +254,7 @@ withTempDir(({ createTempDir }) => {
           `${human.stdout}${human.stderr}`,
           'B2.04: names the value and the statement',
         ).toContain(
-          'Field "Address.country" would get the temporary value "" where existing data has none. To choose the value instead, plan a migration with `prisma-test migration plan --from db --backfill Address.country`, run `node <migration directory>/migration.ts` for the directory that plan writes; then run `prisma-test db migrate`.',
+          'Field "Address.country" would get the temporary value "" where existing data has none. To choose the value instead, plan a migration with `prisma-test migration plan --from db --backfill Address.country`; then run the migration.ts that plan writes with `node <migration directory>/migration.ts`; then run `prisma-test db migrate`.',
         );
         const update = await runDbUpdate(ctx, ['--json']);
         expect(update.exitCode, `B2.05: db update: ${JSON.stringify(engineError(update))}`).toBe(0);

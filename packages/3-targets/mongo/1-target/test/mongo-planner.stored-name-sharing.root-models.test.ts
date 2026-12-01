@@ -30,7 +30,7 @@ function shared(
 }
 
 const MERGED_ADVICE =
-  'The destination stores models "Admin" and "User" in collection "people", and the origin stores them in different collections, so their storage is being merged. Keeping their documents is a data migration, which a plan does not write. With migration plan, write this change as a hand-written migration instead: run prisma migration new, and in the operations of the migration.ts it writes, rewrite the documents of models "Admin" and "User" into collection "people" yourself, with the other operations of the change. Then run that migration.ts to emit its ops.json.';
+  'The destination stores models "Admin" and "User" in collection "people", and the origin stores them in different collections, so their storage is being merged. Keeping their documents is a data migration, which a plan does not write. With `prisma migration plan`, write this change as a hand-written migration instead: run `prisma migration new`; then, in the operations of the migration.ts it writes, rewrite the documents of models "Admin" and "User" into collection "people" yourself, with the other operations of the change; then run that migration.ts to emit its ops.json.';
 
 const liveUsers = [
   schemaCollection('users', { jsonSchema: sharedJsonSchema(['level'], ['level']) }),
@@ -303,7 +303,7 @@ describe('MongoMigrationPlanner, a collection that several root models share', (
     );
     const result = plan({ from, to, schema: [schemaCollection('users')] });
     const advice =
-      'The origin stores models "Bot", "Staff" and "User" in collection "users", and the destination stores them in different collections, so their storage is being split. Keeping their documents is a data migration, which a plan does not write. With migration plan, write this change as a hand-written migration instead: run prisma migration new, and in the operations of the migration.ts it writes, rewrite the documents of model "Bot" into collection "bots" and the documents of model "Staff" into collection "crew" yourself, with the other operations of the change. Then run that migration.ts to emit its ops.json. The documents of model "User" leave collection "users" too, and the destination removes that model: to keep them, rewrite them in the same migration into the collection of the model that takes them over.';
+      'The origin stores models "Bot", "Staff" and "User" in collection "users", and the destination stores them in different collections, so their storage is being split. Keeping their documents is a data migration, which a plan does not write. With `prisma migration plan`, write this change as a hand-written migration instead: run `prisma migration new`; then, in the operations of the migration.ts it writes, rewrite the documents of model "Bot" into collection "bots" and the documents of model "Staff" into collection "crew" yourself, with the other operations of the change; then run that migration.ts to emit its ops.json. The documents of model "User" leave collection "users" too, and the destination removes that model: to keep them, rewrite them in the same migration into the collection of the model that takes them over.';
     expect(planned(result).dataLoss.map(({ keepDataAdvice }) => keepDataAdvice)).toEqual([
       advice,
       advice,

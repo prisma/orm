@@ -381,7 +381,7 @@ withTempDir(({ createTempDir }) => {
         const dryRun = await cli(project, ['db', 'update', '--dry-run']);
         expect(dryRun.exitCode, `db update --dry-run: ${dryRun.output}`).toBe(0);
         const suggested = new RegExp(
-          `To choose the value instead, plan a migration with \`${BIN} (migration plan [^\`]*)\`, run \`node <migration directory>/migration\\.ts --config ${CONFIG}\` for the directory that plan writes; then run \`${BIN} db migrate --config ${CONFIG}\`\\.`,
+          `To choose the value instead, plan a migration with \`${BIN} (migration plan [^\`]*)\`; then run the migration.ts that plan writes with \`node <migration directory>/migration\\.ts --config ${CONFIG}\`; then run \`${BIN} db migrate --config ${CONFIG}\`\\.`,
         ).exec(stripVTControlCharacters(dryRun.output));
         expect(suggested, `no migration plan in:\n${dryRun.output}`).not.toBeNull();
 
