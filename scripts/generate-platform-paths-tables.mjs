@@ -33,7 +33,7 @@ const RELEASE = '8.0.0-rc.25';
 const HERE = 'test/integration/test/upgrade-instructions/platform-paths-an-extension-uses';
 const SCRIPTS = ['app', 'extension'].map(
   (audience) =>
-    `upgrade-instructions/pending/platform-paths-an-extension-uses/${audience}/scripts/platform-paths-an-extension-uses/platform-paths-an-extension-uses.ts`,
+    `skills/prisma-8/upgrading/${audience}/upgrades/8.0.0-rc.25-to-8.0.0-rc.26/scripts/platform-paths-an-extension-uses/platform-paths-an-extension-uses.ts`,
 );
 const STORE = '.api-compat/node_modules/.pnpm';
 

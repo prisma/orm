@@ -7,15 +7,15 @@ import { afterAll, describe, expect, it } from 'vitest';
 import { detectionPatterns } from '../guide-detections';
 
 const SCRIPT_PATHS = {
-  app: 'upgrade-instructions/pending/platform-paths-an-extension-uses/app/scripts/platform-paths-an-extension-uses/platform-paths-an-extension-uses.ts',
+  app: 'skills/prisma-8/upgrading/app/upgrades/8.0.0-rc.25-to-8.0.0-rc.26/scripts/platform-paths-an-extension-uses/platform-paths-an-extension-uses.ts',
   extension:
-    'upgrade-instructions/pending/platform-paths-an-extension-uses/extension/scripts/platform-paths-an-extension-uses/platform-paths-an-extension-uses.ts',
+    'skills/prisma-8/upgrading/extension/upgrades/8.0.0-rc.25-to-8.0.0-rc.26/scripts/platform-paths-an-extension-uses/platform-paths-an-extension-uses.ts',
 } as const;
 
 const GUIDE_PATHS = {
-  app: 'upgrade-instructions/pending/platform-paths-an-extension-uses/app/instructions.md',
+  app: 'skills/prisma-8/upgrading/app/upgrades/8.0.0-rc.25-to-8.0.0-rc.26/instructions.md',
   extension:
-    'upgrade-instructions/pending/platform-paths-an-extension-uses/extension/instructions.md',
+    'skills/prisma-8/upgrading/extension/upgrades/8.0.0-rc.25-to-8.0.0-rc.26/instructions.md',
 } as const;
 
 /** The script of the step before, whose output this step's script takes in. */
@@ -24,15 +24,15 @@ const GUIDE_PATHS = {
  * renames the names a path still exports under a new name, such as `ContractMarkerRecordLike`.
  */
 const SIGNATURE_SCRIPT_PATHS = {
-  app: 'upgrade-instructions/pending/contract-signature-names/app/scripts/contract-signature-names/contract-signature-names.ts',
+  app: 'skills/prisma-8/upgrading/app/upgrades/8.0.0-rc.25-to-8.0.0-rc.26/scripts/contract-signature-names/contract-signature-names.ts',
   extension:
-    'upgrade-instructions/pending/contract-signature-names/extension/scripts/contract-signature-names/contract-signature-names.ts',
+    'skills/prisma-8/upgrading/extension/upgrades/8.0.0-rc.25-to-8.0.0-rc.26/scripts/contract-signature-names/contract-signature-names.ts',
 } as const;
 
 const FACADE_SCRIPT_PATHS = {
-  app: 'upgrade-instructions/pending/facade-paths-an-application-uses/app/scripts/facade-paths-an-application-uses/facade-paths-an-application-uses.ts',
+  app: 'skills/prisma-8/upgrading/app/upgrades/8.0.0-rc.25-to-8.0.0-rc.26/scripts/facade-paths-an-application-uses/facade-paths-an-application-uses.ts',
   extension:
-    'upgrade-instructions/pending/facade-paths-an-application-uses/extension/scripts/facade-paths-an-application-uses/facade-paths-an-application-uses.ts',
+    'skills/prisma-8/upgrading/extension/upgrades/8.0.0-rc.25-to-8.0.0-rc.26/scripts/facade-paths-an-application-uses/facade-paths-an-application-uses.ts',
 } as const;
 
 type Audience = keyof typeof SCRIPT_PATHS;

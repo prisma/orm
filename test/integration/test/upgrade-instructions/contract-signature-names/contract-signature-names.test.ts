@@ -22,14 +22,15 @@ import {
 } from './guide-searches';
 
 const SCRIPT_PATHS = {
-  app: 'upgrade-instructions/pending/contract-signature-names/app/scripts/contract-signature-names/contract-signature-names.ts',
+  app: 'skills/prisma-8/upgrading/app/upgrades/8.0.0-rc.25-to-8.0.0-rc.26/scripts/contract-signature-names/contract-signature-names.ts',
   extension:
-    'upgrade-instructions/pending/contract-signature-names/extension/scripts/contract-signature-names/contract-signature-names.ts',
+    'skills/prisma-8/upgrading/extension/upgrades/8.0.0-rc.25-to-8.0.0-rc.26/scripts/contract-signature-names/contract-signature-names.ts',
 } as const;
 
 const GUIDE_PATHS = {
-  app: 'upgrade-instructions/pending/contract-signature-names/app/instructions.md',
-  extension: 'upgrade-instructions/pending/contract-signature-names/extension/instructions.md',
+  app: 'skills/prisma-8/upgrading/app/upgrades/8.0.0-rc.25-to-8.0.0-rc.26/instructions.md',
+  extension:
+    'skills/prisma-8/upgrading/extension/upgrades/8.0.0-rc.25-to-8.0.0-rc.26/instructions.md',
 } as const;
 
 type Audience = keyof typeof SCRIPT_PATHS;
@@ -152,7 +153,7 @@ it('leaves every name a file imports from another file of the project exported b
 
 describe('beside platform-paths-an-extension-uses', () => {
   const PLATFORM_PATHS =
-    'upgrade-instructions/pending/platform-paths-an-extension-uses/extension/scripts/platform-paths-an-extension-uses/platform-paths-an-extension-uses.ts';
+    'skills/prisma-8/upgrading/extension/upgrades/8.0.0-rc.25-to-8.0.0-rc.26/scripts/platform-paths-an-extension-uses/platform-paths-an-extension-uses.ts';
 
   function project(): string {
     const root = mkdtempSync(join(tmpdir(), 'contract-signature-order-'));
