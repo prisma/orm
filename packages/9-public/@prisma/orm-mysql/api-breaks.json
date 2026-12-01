@@ -960,7 +960,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "The facade no longer forwards this path, and the target package no longer publishes it: on MySQL and MariaDB Prisma's own tables are now `prisma_signatures`, `prisma_config` and `prisma_ledger`, and their names are `PRISMA_TABLE_NAMES` and `RESERVED_TABLE_NAMES` in `@prisma/orm-target-mysql/target/contract-free`."
+    "reason": "The facade no longer forwards this path, and the target package no longer publishes it: on MySQL and MariaDB Prisma's own tables are now `prisma_signatures`, `prisma_config` and `prisma_ledger`, and their names are `PRISMA_TABLE_NAMES` and `isReservedTableName` in `@prisma/orm-target-mysql/target/contract-free`."
   },
   {
     "path": "./target/data-types",

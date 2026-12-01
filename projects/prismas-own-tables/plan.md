@@ -74,7 +74,8 @@ Eight slices, one pull request each, in this order. PostgreSQL comes first becau
 **Still deferred,** from the same review:
 
 - The next action "Follow the upgrade instructions" is shown even when the first migration of Prisma's tables stops on a fresh database that was never upgraded. It comes from the framework's `prismaSpaceRunnerFailureError`, and PostgreSQL shows the same, so changing it is a framework change to raise with Will.
-- A second command racing the first can leave a duplicate `_prisma` ledger row for the first migration, on PostgreSQL and SQLite alike, because a plan from the empty contract always runs. It harms nothing; decide on it with the framework's `applyInstalledContractSpace` in the project's last slice.
+- A second command racing the first can leave a duplicate `_prisma` ledger row for the first migration, on PostgreSQL, SQLite and MySQL alike, because a plan from the empty contract always runs. On MySQL it was seen live: two `applyInstalledContractSpace` calls started together both return `applied`, and `prisma_ledger` has two rows of the first migration. It harms nothing; decide on it with the framework's `applyInstalledContractSpace` in the project's last slice.
+- The `--json` payload of `CONTRACT.PRISMA_SPACE_BEHIND` says `situation: 'releaseCandidateSchema'`, a word that describes PostgreSQL's schema rename. The SQL family now raises it for SQLite, MySQL and MariaDB too, where the release candidates' tables are not a schema, and the value is fixed in `--json` output at `8.0.0`. Raise the name with Will before the MongoDB pull request, which would raise it a fourth way.
 
 ## Slice 6. Prisma Studio reads the new names
 

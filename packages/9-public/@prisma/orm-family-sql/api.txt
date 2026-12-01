@@ -2568,7 +2568,6 @@
 ./family/control: interface PrismaTablesLocations
 ./family/control: interface PrismaTablesLocations, readonly required property location: string
 ./family/control: interface PrismaTablesLocations, readonly required property releaseCandidateLocation: string
-./family/control: interface PrismaTablesLocations, readonly required property releaseCandidateSource: string
 ./family/control: interface RequiredColumn
 ./family/control: interface RequiredColumn, readonly required property column: string
 ./family/control: interface RequiredColumn, readonly required property reason: RowsWithoutValue['reason']

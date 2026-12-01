@@ -1,18 +1,15 @@
 import { CliStructuredError, errorPrismaSpaceBehind } from '@internal/errors/control';
 import { isPrismaSpace, PRISMA_SPACE_ID } from '@internal/framework-components/control';
 
-/**
- * Where a SQL target keeps Prisma's own tables, and where the release candidates of Prisma 8 kept them, as messages name them. `releaseCandidateLocation` and `location` complete "They are in …" and "This release keeps them in …"; `releaseCandidateSource` completes "moved from …".
- */
+/** Where a SQL target keeps Prisma's own tables, and where the release candidates of Prisma 8 kept them, each as messages name it, such as ``the schema `prisma` ``. */
 export interface PrismaTablesLocations {
   readonly releaseCandidateLocation: string;
-  readonly releaseCandidateSource: string;
   readonly location: string;
 }
 
 /** Why a space cannot be applied or signed before Prisma's own tables exist, as a SQL target's runner and sign path say it. */
 export function prismaTablesMissingWhy(locations: PrismaTablesLocations): string {
-  return `The tables are created, or moved from ${locations.releaseCandidateSource} that the release candidates of Prisma 8 used, by applying the target's _prisma contract space, and nothing has applied it to this database. \`prisma db init\`, \`prisma db update\`, \`prisma db migrate\` and \`prisma db sign\` apply it before anything else; code that runs the migration runner or signs a database directly must apply it first: call bringPrismaSpaceUpToDate on the control client, or, without the control client, applyInstalledContractSpace from @prisma/orm-toolchain/migration-tools/spaces.`;
+  return `The tables are created, or moved from ${locations.releaseCandidateLocation} that the release candidates of Prisma 8 used, by applying the target's _prisma contract space, and nothing has applied it to this database. \`prisma db init\`, \`prisma db update\`, \`prisma db migrate\` and \`prisma db sign\` apply it before anything else; code that runs the migration runner or signs a database directly must apply it first: call bringPrismaSpaceUpToDate on the control client, or, without the control client, applyInstalledContractSpace from @prisma/orm-toolchain/migration-tools/spaces.`;
 }
 
 /** The summary of a failure that names the missing tables, each as the target writes its name. */

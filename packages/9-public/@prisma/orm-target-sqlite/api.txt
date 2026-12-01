@@ -1102,7 +1102,7 @@
 ./target/codecs: function sqliteNowExpressionFor(dataTypeId: string | undefined): string | undefined
 ./target/codecs: type JsonValue = boolean | null | number | readonly JsonValue[] | string | { readonly [key: string]: JsonValue; }
 ./target/codecs: type SqliteCodecRegistry = CodecRegistry & SqliteCodecDescriptorRegistry
-./target/contract-free: const PRISMA_TABLES_LOCATIONS: { readonly releaseCandidateLocation: "the tables `_prisma_marker` and `_prisma_ledger`"; readonly releaseCandidateSource: "the tables _prisma_marker and _prisma_ledger"; readonly location: "`prisma_signatures`, `prisma_config` and `prisma_ledger`"; }
+./target/contract-free: const PRISMA_TABLES_LOCATIONS: { readonly releaseCandidateLocation: "the tables `_prisma_marker` and `_prisma_ledger`"; readonly location: "`prisma_signatures`, `prisma_config` and `prisma_ledger`"; }
 ./target/contract-free: const PRISMA_TABLE_NAMES: { readonly signatures: "prisma_signatures"; readonly config: "prisma_config"; readonly ledger: "prisma_ledger"; }
 ./target/contract-free: const RELEASE_CANDIDATE_TABLE_NAMES: { readonly signaturesAndPolicies: "_prisma_marker"; readonly ledger: "_prisma_ledger"; }
 ./target/contract-free: const RESERVED_TABLE_NAMES: ReadonlySet<string>
@@ -1844,7 +1844,7 @@
 ./target: class TypeScriptRenderableSqliteMigration, readonly required property get spaceId(): string
 ./target: class TypeScriptRenderableSqliteMigration, required method describe(): MigrationMeta
 ./target: class TypeScriptRenderableSqliteMigration, required method renderTypeScript(migrationModule: string): string
-./target: const PRISMA_TABLES_LOCATIONS: { readonly releaseCandidateLocation: "the tables `_prisma_marker` and `_prisma_ledger`"; readonly releaseCandidateSource: "the tables _prisma_marker and _prisma_ledger"; readonly location: "`prisma_signatures`, `prisma_config` and `prisma_ledger`"; }
+./target: const PRISMA_TABLES_LOCATIONS: { readonly releaseCandidateLocation: "the tables `_prisma_marker` and `_prisma_ledger`"; readonly location: "`prisma_signatures`, `prisma_config` and `prisma_ledger`"; }
 ./target: const PRISMA_TABLE_NAMES: { readonly signatures: "prisma_signatures"; readonly config: "prisma_config"; readonly ledger: "prisma_ledger"; }
 ./target: const RELEASE_CANDIDATE_TABLE_NAMES: { readonly signaturesAndPolicies: "_prisma_marker"; readonly ledger: "_prisma_ledger"; }
 ./target: const RESERVED_TABLE_NAMES: ReadonlySet<string>

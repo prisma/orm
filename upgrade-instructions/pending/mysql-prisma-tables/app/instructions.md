@@ -31,7 +31,7 @@ SELECT space, core_hash FROM _prisma_marker ORDER BY space;
 SELECT space, core_hash FROM prisma_signatures WHERE space <> '_prisma' ORDER BY space;
 ```
 
-While `_prisma_marker` or `_prisma_ledger` exists, a view, trigger or stored routine that names it, a trigger on it, or a table with a foreign key to it stops the first command before anything changes, and the message names each one. Drop it, or the foreign key with `ALTER TABLE <table> DROP FOREIGN KEY <name>`, run the command, then create it again over the new tables. Once the old tables are gone, such an object stops nothing.
+While `_prisma_marker` or `_prisma_ledger` exists, a view, trigger, stored routine or scheduled event that names it, a trigger on it, or a table with a foreign key to it stops the first command before anything changes, and the message names each one. Drop it, or the foreign key with `ALTER TABLE <table> DROP FOREIGN KEY <name>`, run the command, then create it again over the new tables. Once the old tables are gone, such an object stops nothing.
 
 A column a project added to `_prisma_marker` or `_prisma_ledger`, generated or not, also stops the first command, and the message names it, because the command drops those tables. Copy its data to a table of the project's own, drop the column with ``ALTER TABLE `<table>` DROP COLUMN <column>``, then run the command again.
 
@@ -39,6 +39,7 @@ The first command also stops on an object that takes one of Prisma's table names
 
 - A view of one of these names always stops it, since MySQL gives tables and views names from one set. Rename it with ``RENAME TABLE `<view>` TO <other name>``.
 - A project table of one of these names stops it, unless Prisma can take it as its own. Prisma takes a table whose columns are exactly Prisma's, with Prisma's types and nullability. Once `prisma_signatures` has the four columns every release reads (`space`, `core_hash`, `profile_hash`, `invariants`), it also takes all three tables with extra columns, because a later release may have added them; each table must still have every one of Prisma's columns, with Prisma's types and nullability. Rename a project's table with ``RENAME TABLE `<table>` TO <other name>`` and map its model to the new name.
+- On MySQL, a project's constraint named `prisma_config_single_row` on another table stops it, because Prisma gives `prisma_config` a check constraint of that name and MySQL keeps constraint names for the whole database. Drop the constraint and add it again under another name. MariaDB keeps constraint names per table, so this does not stop it there.
 - The planner refuses a contract that declares a table of one of these names, or of the release candidates' names, in any letter case.
 
-MySQL commits each statement that changes a table as it runs, so a first command that is interrupted part way leaves part of the move done. Run the command again: it finishes the move and copies no row twice.
+MySQL commits each statement that changes a table as it runs, so a first command that is interrupted part way leaves part of the move done. Until it has finished, commands that only read report `CONTRACT.PRISMA_SPACE_BEHIND`. Run the command again: it finishes the move and copies no row twice.

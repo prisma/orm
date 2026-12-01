@@ -1806,7 +1806,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "On MySQL and MariaDB, Prisma's own tables are now `prisma_signatures`, `prisma_config` and `prisma_ledger`, created by the target's `_prisma` contract space: `MARKER_TABLE_NAME`, `LEDGER_TABLE_NAME`, `CONTROL_TABLE_NAMES` and the path `./target/control-tables` give way to `PRISMA_TABLE_NAMES`, `RELEASE_CANDIDATE_TABLE_NAMES`, `RESERVED_TABLE_NAMES` and `isReservedTableName` in `./target/contract-free`, and `buildControlTableBootstrapQueries` and `buildSignBootstrapQueries` are gone."
+    "reason": "On MySQL and MariaDB, Prisma's own tables are now `prisma_signatures`, `prisma_config` and `prisma_ledger`, created by the target's `_prisma` contract space: `MARKER_TABLE_NAME`, `LEDGER_TABLE_NAME`, `CONTROL_TABLE_NAMES` and the path `./target/control-tables` give way to `PRISMA_TABLE_NAMES`, `RELEASE_CANDIDATE_TABLE_NAMES` and `isReservedTableName` in `./target/contract-free`, and `buildControlTableBootstrapQueries` and `buildSignBootstrapQueries` are gone."
   },
   {
     "path": "./target",
@@ -1815,7 +1815,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "On MySQL and MariaDB, Prisma's own tables are now `prisma_signatures`, `prisma_config` and `prisma_ledger`, created by the target's `_prisma` contract space: `MARKER_TABLE_NAME`, `LEDGER_TABLE_NAME`, `CONTROL_TABLE_NAMES` and the path `./target/control-tables` give way to `PRISMA_TABLE_NAMES`, `RELEASE_CANDIDATE_TABLE_NAMES`, `RESERVED_TABLE_NAMES` and `isReservedTableName` in `./target/contract-free`, and `buildControlTableBootstrapQueries` and `buildSignBootstrapQueries` are gone."
+    "reason": "On MySQL and MariaDB, Prisma's own tables are now `prisma_signatures`, `prisma_config` and `prisma_ledger`, created by the target's `_prisma` contract space: `MARKER_TABLE_NAME`, `LEDGER_TABLE_NAME`, `CONTROL_TABLE_NAMES` and the path `./target/control-tables` give way to `PRISMA_TABLE_NAMES`, `RELEASE_CANDIDATE_TABLE_NAMES` and `isReservedTableName` in `./target/contract-free`, and `buildControlTableBootstrapQueries` and `buildSignBootstrapQueries` are gone."
   },
   {
     "path": "./target",
@@ -1824,7 +1824,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "On MySQL and MariaDB, Prisma's own tables are now `prisma_signatures`, `prisma_config` and `prisma_ledger`, created by the target's `_prisma` contract space: `MARKER_TABLE_NAME`, `LEDGER_TABLE_NAME`, `CONTROL_TABLE_NAMES` and the path `./target/control-tables` give way to `PRISMA_TABLE_NAMES`, `RELEASE_CANDIDATE_TABLE_NAMES`, `RESERVED_TABLE_NAMES` and `isReservedTableName` in `./target/contract-free`, and `buildControlTableBootstrapQueries` and `buildSignBootstrapQueries` are gone."
+    "reason": "On MySQL and MariaDB, Prisma's own tables are now `prisma_signatures`, `prisma_config` and `prisma_ledger`, created by the target's `_prisma` contract space: `MARKER_TABLE_NAME`, `LEDGER_TABLE_NAME`, `CONTROL_TABLE_NAMES` and the path `./target/control-tables` give way to `PRISMA_TABLE_NAMES`, `RELEASE_CANDIDATE_TABLE_NAMES` and `isReservedTableName` in `./target/contract-free`, and `buildControlTableBootstrapQueries` and `buildSignBootstrapQueries` are gone."
   },
   {
     "path": "./target",
@@ -1833,7 +1833,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "On MySQL and MariaDB, Prisma's own tables are now `prisma_signatures`, `prisma_config` and `prisma_ledger`, created by the target's `_prisma` contract space: `MARKER_TABLE_NAME`, `LEDGER_TABLE_NAME`, `CONTROL_TABLE_NAMES` and the path `./target/control-tables` give way to `PRISMA_TABLE_NAMES`, `RELEASE_CANDIDATE_TABLE_NAMES`, `RESERVED_TABLE_NAMES` and `isReservedTableName` in `./target/contract-free`, and `buildControlTableBootstrapQueries` and `buildSignBootstrapQueries` are gone."
+    "reason": "On MySQL and MariaDB, Prisma's own tables are now `prisma_signatures`, `prisma_config` and `prisma_ledger`, created by the target's `_prisma` contract space: `MARKER_TABLE_NAME`, `LEDGER_TABLE_NAME`, `CONTROL_TABLE_NAMES` and the path `./target/control-tables` give way to `PRISMA_TABLE_NAMES`, `RELEASE_CANDIDATE_TABLE_NAMES` and `isReservedTableName` in `./target/contract-free`, and `buildControlTableBootstrapQueries` and `buildSignBootstrapQueries` are gone."
   },
   {
     "path": "./target",
@@ -1842,7 +1842,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "On MySQL and MariaDB, Prisma's own tables are now `prisma_signatures`, `prisma_config` and `prisma_ledger`, created by the target's `_prisma` contract space: `MARKER_TABLE_NAME`, `LEDGER_TABLE_NAME`, `CONTROL_TABLE_NAMES` and the path `./target/control-tables` give way to `PRISMA_TABLE_NAMES`, `RELEASE_CANDIDATE_TABLE_NAMES`, `RESERVED_TABLE_NAMES` and `isReservedTableName` in `./target/contract-free`, and `buildControlTableBootstrapQueries` and `buildSignBootstrapQueries` are gone."
+    "reason": "On MySQL and MariaDB, Prisma's own tables are now `prisma_signatures`, `prisma_config` and `prisma_ledger`, created by the target's `_prisma` contract space: `MARKER_TABLE_NAME`, `LEDGER_TABLE_NAME`, `CONTROL_TABLE_NAMES` and the path `./target/control-tables` give way to `PRISMA_TABLE_NAMES`, `RELEASE_CANDIDATE_TABLE_NAMES` and `isReservedTableName` in `./target/contract-free`, and `buildControlTableBootstrapQueries` and `buildSignBootstrapQueries` are gone."
   },
   {
     "path": "./target/contract-free",
@@ -1851,6 +1851,6 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "On MySQL and MariaDB, Prisma's own tables are now `prisma_signatures`, `prisma_config` and `prisma_ledger`, created by the target's `_prisma` contract space: `MARKER_TABLE_NAME`, `LEDGER_TABLE_NAME`, `CONTROL_TABLE_NAMES` and the path `./target/control-tables` give way to `PRISMA_TABLE_NAMES`, `RELEASE_CANDIDATE_TABLE_NAMES`, `RESERVED_TABLE_NAMES` and `isReservedTableName` in `./target/contract-free`, and `buildControlTableBootstrapQueries` and `buildSignBootstrapQueries` are gone."
+    "reason": "On MySQL and MariaDB, Prisma's own tables are now `prisma_signatures`, `prisma_config` and `prisma_ledger`, created by the target's `_prisma` contract space: `MARKER_TABLE_NAME`, `LEDGER_TABLE_NAME`, `CONTROL_TABLE_NAMES` and the path `./target/control-tables` give way to `PRISMA_TABLE_NAMES`, `RELEASE_CANDIDATE_TABLE_NAMES` and `isReservedTableName` in `./target/contract-free`, and `buildControlTableBootstrapQueries` and `buildSignBootstrapQueries` are gone."
   }
 ]

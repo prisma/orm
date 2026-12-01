@@ -32,6 +32,5 @@ export function prismaTableLocation(table: PrismaTableName): string {
 /** Where messages say the Postgres target keeps Prisma's own tables, and where the release candidates of Prisma 8 kept them. */
 export const PRISMA_TABLES_LOCATIONS = {
   releaseCandidateLocation: `the schema \`${RELEASE_CANDIDATE_PRISMA_TABLES_SCHEMA}\``,
-  releaseCandidateSource: `the schema ${RELEASE_CANDIDATE_PRISMA_TABLES_SCHEMA}`,
   location: `the schema \`${PRISMA_TABLES_SCHEMA}\``,
 } as const;

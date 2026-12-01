@@ -13,23 +13,22 @@ export const RELEASE_CANDIDATE_TABLE_NAMES = {
   ledger: '_prisma_ledger',
 } as const;
 
-/** Every table Prisma keeps, or the release candidates of Prisma 8 kept, its own records in. Introspection leaves them out, and a contract space other than `_prisma` may not declare them. */
-export const RESERVED_TABLE_NAMES: ReadonlySet<string> = new Set([
+/** Every table Prisma keeps, or the release candidates of Prisma 8 kept, its own records in. Asked through {@link isReservedTableName}, which ignores letter case. */
+const RESERVED_TABLE_NAMES: ReadonlySet<string> = new Set([
   ...Object.values(PRISMA_TABLE_NAMES),
   ...Object.values(RELEASE_CANDIDATE_TABLE_NAMES),
 ]);
 
 /**
- * Whether `table` takes one of {@link RESERVED_TABLE_NAMES}, without regard to the case of ASCII letters. MySQL compares table names by letter case only on a server whose `lower_case_table_names` is 0, so a project could not keep such a table on a server set otherwise.
+ * Whether `table` takes one of the names Prisma keeps, or the release candidates of Prisma 8 kept, its own records in, without regard to the case of ASCII letters. Introspection leaves such tables out, and a contract space other than `_prisma` may not declare them. MySQL compares table names by letter case only on a server whose `lower_case_table_names` is 0, so a project could not keep such a table on a server set otherwise.
  */
 export function isReservedTableName(table: string): boolean {
   const lower = table.toLowerCase();
-  return [...RESERVED_TABLE_NAMES].some((reserved) => reserved === lower);
+  return RESERVED_TABLE_NAMES.has(lower);
 }
 
 /** Where messages say the MySQL target keeps Prisma's own tables, and where the release candidates of Prisma 8 kept them. */
 export const PRISMA_TABLES_LOCATIONS = {
   releaseCandidateLocation: `the tables \`${RELEASE_CANDIDATE_TABLE_NAMES.signaturesAndPolicies}\` and \`${RELEASE_CANDIDATE_TABLE_NAMES.ledger}\``,
-  releaseCandidateSource: `the tables ${RELEASE_CANDIDATE_TABLE_NAMES.signaturesAndPolicies} and ${RELEASE_CANDIDATE_TABLE_NAMES.ledger}`,
   location: `\`${PRISMA_TABLE_NAMES.signatures}\`, \`${PRISMA_TABLE_NAMES.config}\` and \`${PRISMA_TABLE_NAMES.ledger}\``,
 } as const;

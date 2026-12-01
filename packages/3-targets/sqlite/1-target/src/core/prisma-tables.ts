@@ -22,6 +22,5 @@ export const RESERVED_TABLE_NAMES: ReadonlySet<string> = new Set([
 /** Where messages say the SQLite target keeps Prisma's own tables, and where the release candidates of Prisma 8 kept them. */
 export const PRISMA_TABLES_LOCATIONS = {
   releaseCandidateLocation: `the tables \`${RELEASE_CANDIDATE_TABLE_NAMES.signaturesAndPolicies}\` and \`${RELEASE_CANDIDATE_TABLE_NAMES.ledger}\``,
-  releaseCandidateSource: `the tables ${RELEASE_CANDIDATE_TABLE_NAMES.signaturesAndPolicies} and ${RELEASE_CANDIDATE_TABLE_NAMES.ledger}`,
   location: `\`${PRISMA_TABLE_NAMES.signatures}\`, \`${PRISMA_TABLE_NAMES.config}\` and \`${PRISMA_TABLE_NAMES.ledger}\``,
 } as const;
