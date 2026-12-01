@@ -393,12 +393,7 @@ export class PostgresControlAdapter implements SqlControlAdapter<'postgres'> {
   }
 
   /**
-   * Reads the signature of `space` from `prisma.signatures`. Probes
-   * `information_schema.tables` first so a fresh database (where the
-   * `prisma` schema doesn't yet exist) returns `null` instead of a
-   * "relation does not exist" error — some Postgres wire-protocol clients
-   * (e.g. PGlite's TCP proxy) don't fully recover from extended-protocol
-   * parse errors, so we probe before reading.
+   * Reads the signature of `space` from `prisma.signatures`. Probes the catalogues for the table first so a fresh database (where the `prisma` schema doesn't yet exist) returns `null` instead of a "relation does not exist" error — some Postgres wire-protocol clients (e.g. PGlite's TCP proxy) don't fully recover from extended-protocol parse errors, so we probe before reading. A role that may not read the table is told so, not that the database is unsigned.
    */
   async readSignature(
     driver: SqlControlDriverInstance<'postgres'>,
@@ -445,7 +440,7 @@ export class PostgresControlAdapter implements SqlControlAdapter<'postgres'> {
         config.policies.columnName,
       ]))
     ) {
-      if (await prismaTablesFromEarlierRelease(lower, driver, undefined)) {
+      if (await prismaTablesFromEarlierRelease(driver, undefined)) {
         throw errorPrismaTablesFromEarlierRelease();
       }
       return { policies: undefined };
@@ -475,8 +470,8 @@ export class PostgresControlAdapter implements SqlControlAdapter<'postgres'> {
     driver: SqlControlDriverInstance<'postgres'>,
   ): Promise<ReadonlyMap<string, ContractSignatureRecord>> {
     const lower = (query: AnyQueryAst) => this.lower(query, { contract: undefined });
-    if (!(await prismaTableExists(lower, driver, PRISMA_TABLE_NAMES.signatures))) {
-      if (await prismaTablesFromEarlierRelease(lower, driver, undefined)) {
+    if (!(await prismaTableExists(driver, PRISMA_TABLE_NAMES.signatures))) {
+      if (await prismaTablesFromEarlierRelease(driver, undefined)) {
         throw errorPrismaTablesFromEarlierRelease();
       }
       return new Map();
@@ -508,10 +503,7 @@ export class PostgresControlAdapter implements SqlControlAdapter<'postgres'> {
   }
 
   /**
-   * Reads per-migration ledger rows from `prisma.ledger` in apply
-   * order. Probes `information_schema.tables` first so a fresh database
-   * without the ledger table returns `[]` instead of raising "relation does
-   * not exist".
+   * Reads per-migration ledger rows from `prisma.ledger` in apply order. Probes the catalogues for the table first so a fresh database without the ledger table returns `[]` instead of raising "relation does not exist"; a role that may not read the table gets PostgreSQL's permission error.
    */
   async readLedger(
     driver: SqlControlDriverInstance<'postgres'>,
@@ -529,8 +521,8 @@ export class PostgresControlAdapter implements SqlControlAdapter<'postgres'> {
     space: string | undefined,
   ): Promise<readonly LedgerEntryRecord[]> {
     const lower = (query: AnyQueryAst) => this.lower(query, { contract: undefined });
-    if (!(await prismaTableExists(lower, driver, PRISMA_TABLE_NAMES.ledger))) {
-      if (await prismaTablesFromEarlierRelease(lower, driver, space)) {
+    if (!(await prismaTableExists(driver, PRISMA_TABLE_NAMES.ledger))) {
+      if (await prismaTablesFromEarlierRelease(driver, space)) {
         throw errorPrismaTablesFromEarlierRelease();
       }
       return [];
@@ -576,7 +568,7 @@ export class PostgresControlAdapter implements SqlControlAdapter<'postgres'> {
     destination: ContractSignatureInsert,
   ): Promise<void> {
     const lower = (query: AnyQueryAst) => this.lower(query, { contract: undefined });
-    if (!(await prismaTableExists(lower, driver, PRISMA_TABLE_NAMES.signatures))) {
+    if (!(await prismaTableExists(driver, PRISMA_TABLE_NAMES.signatures))) {
       throw errorPrismaTablesMissing([PRISMA_TABLE_NAMES.signatures], this.signatureLocation);
     }
     await execute(
@@ -748,8 +740,8 @@ export class PostgresControlAdapter implements SqlControlAdapter<'postgres'> {
    */
   private async readSignatureResult(driver: SqlControlDriverInstance<'postgres'>, space: string) {
     const lower = (query: AnyQueryAst) => this.lower(query, { contract: undefined });
-    if (!(await prismaTableExists(lower, driver, PRISMA_TABLE_NAMES.signatures))) {
-      return (await prismaTablesFromEarlierRelease(lower, driver, space))
+    if (!(await prismaTableExists(driver, PRISMA_TABLE_NAMES.signatures))) {
+      return (await prismaTablesFromEarlierRelease(driver, space))
         ? { kind: 'earlier-release' as const }
         : { kind: 'no-table' as const };
     }
