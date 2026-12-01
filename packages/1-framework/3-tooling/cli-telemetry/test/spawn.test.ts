@@ -19,7 +19,6 @@ function makeInputs(overrides: Partial<RunTelemetryInputs> = {}): RunTelemetryIn
     projectRoot: process.cwd(),
     exitCode: undefined,
     senderPath: '/non/existent/path/never-forked.mjs',
-    isCI: false,
     env: {},
     ...overrides,
   };
@@ -48,11 +47,6 @@ describe('runTelemetry — gating decisions short-circuit before fork', () => {
   it('returns gated-off when enableTelemetry is false', () => {
     writeUserConfig({ enableTelemetry: false });
     expect(runTelemetry(makeInputs())).toEqual({ spawned: false, reason: 'gated-off' });
-  });
-
-  it('returns ci when isCI is true, even with stored opt-in', () => {
-    writeUserConfig({ enableTelemetry: true });
-    expect(runTelemetry(makeInputs({ isCI: true }))).toEqual({ spawned: false, reason: 'ci' });
   });
 
   it('returns gated-off when PRISMA_DISABLE_TELEMETRY overrides a stored opt-in', () => {

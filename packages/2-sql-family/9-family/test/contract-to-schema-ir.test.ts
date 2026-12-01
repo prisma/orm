@@ -47,6 +47,7 @@ const textType = sqlDataType('test/text', {
 const characterType = sqlDataType('test/character', {
   read: (json) => json,
   params: type({ 'length?': 'number.integer >= 1' }),
+  paramKeys: { length: 'optional' },
   texts: [
     { text: 'character', written: true },
     { text: 'character({length})', written: true },
@@ -55,6 +56,7 @@ const characterType = sqlDataType('test/character', {
 const vectorType = sqlDataType('test/vector', {
   read: (json) => json,
   params: type({ length: 'number.integer >= 1' }),
+  paramKeys: { length: 'required' },
   texts: [{ text: 'vector({length})', written: true }],
 });
 const bareVectorType = sqlDataType('test/bare-vector', {
@@ -68,6 +70,7 @@ const timestamptzType = sqlDataType('test/timestamptz', {
 const numericType = sqlDataType('test/numeric', {
   read: (json) => json,
   params: type({ 'precision?': 'number.integer >= 1', 'scale?': 'number.integer' }),
+  paramKeys: { precision: 'optional', scale: 'optional' },
   texts: [
     { text: 'numeric', written: true },
     { text: 'numeric({precision})', written: true },
@@ -79,6 +82,7 @@ const numericType = sqlDataType('test/numeric', {
 const fixedCharacterType = sqlDataType('test/fixed-character', {
   read: (json) => json,
   params: type({ 'length?': 'number.integer >= 1' }),
+  paramKeys: { length: 'optional' },
   texts: [
     { text: 'character', written: true },
     { text: 'character({length})', written: true },
@@ -88,6 +92,7 @@ const fixedCharacterType = sqlDataType('test/fixed-character', {
 const preciseTimestamptzType = sqlDataType('test/precise-timestamptz', {
   read: (json) => json,
   params: type({ 'precision?': 'number.integer >= 0 & number.integer <= 6' }),
+  paramKeys: { precision: 'optional' },
   texts: [
     { text: 'timestamptz', written: true },
     { text: 'timestamptz({precision})', written: true },
@@ -98,11 +103,13 @@ const preciseTimestamptzType = sqlDataType('test/precise-timestamptz', {
 const codeType = sqlDataType('test/code', {
   read: (json) => json,
   params: type({ 'length?': 'number.integer >= 1' }),
+  paramKeys: { length: 'optional' },
   storedAs: fixedCharacterType.id,
 });
 const enumType = sqlDataType('test/enum', {
   read: (json) => json,
   params: type({ typeName: 'string > 0' }),
+  paramKeys: { typeName: 'required' },
   claimsKind: 'enum',
   render: ({ typeName }) => `"${typeName}"`,
 });
@@ -111,6 +118,7 @@ const enumType = sqlDataType('test/enum', {
 const verbatimType = sqlDataType<{ name: string }>('test/verbatim', {
   read: (json) => json,
   params: type({ name: 'string' }),
+  paramKeys: { name: 'required' },
   nameIsCatalogText: true,
   render: ({ name }) => name,
 });
