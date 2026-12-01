@@ -77,12 +77,7 @@ describe('the advice when existing rows fail a check the apply adds', () => {
     );
 
     expect(labels(error)).toEqual([
-      expect.stringContaining(
-        'Plan the change with `{bin} migration plan --from sha256:0123 --to production`',
-      ),
-    ]);
-    expect(labels(error)).toEqual([
-      expect.stringContaining('then run `{bin} db migrate --to production`'),
+      '`{bin} db update` cannot keep this data. Plan the change with `{bin} migration plan --from sha256:0123 --to production`; then add an operation that updates those rows to fit check "user_address_shape_5c02601b" to the migration.ts that plan writes, after the operation that drops check "user_address_shape_9a7e984c" and before the operation that adds check "user_address_shape_5c02601b"; then run the migration.ts that plan writes with `node <migration directory>/migration.ts`; then run `{bin} db migrate --to production`',
     ]);
   });
 

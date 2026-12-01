@@ -342,6 +342,15 @@ describe('printedWayToTarget', () => {
     ]);
   });
 
+  it('says to apply the planned migration only on an empty database when db sign is refused there', () => {
+    expect(printedWayToTarget(PROJECT, { ...toEmitted(C, null), signRefused: true }, [])).toEqual({
+      kind: 'runs',
+      command: `{bin} migration plan --from ${B}`,
+      afterPlan:
+        "run the migration.ts that plan writes with `node <migration directory>/migration.ts`. The database has no contract signature, so `db migrate` applies the migrations on disk from the first one, which fits only an empty database. This database's change policy permits only migrations, so `db sign` cannot adopt it: if it is not empty, report it to whoever owns the database. Then, on an empty database, run `{bin} db migrate --db <url>`",
+    });
+  });
+
   it('starts a plan at @empty, with no note and no step before it, when no migration starts at the empty contract', () => {
     const adopted = buildGraph([entry(A, B, 'm1')]);
     const plan = migrationPlanForDatabase(

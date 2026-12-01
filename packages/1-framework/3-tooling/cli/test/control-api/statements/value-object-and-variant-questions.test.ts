@@ -126,7 +126,9 @@ describe('a question about a value object field', () => {
       invocation: { cwd: '/work', configPath: undefined, dbGiven: true },
     });
 
-    expect(question?.question).toContain('then run `{bin} db migrate --db <url>`.');
+    expect(question?.question).toEqual(
+      'Remove key would lose the values of value object field "GeoPoint.lat". If you answer delete, the new required field "GeoPoint.latitude" gets no temporary value: plan the change with `{bin} migration plan --from db --backfill GeoPoint.latitude`; then write its value in the migration.ts that plan writes; then run the migration.ts that plan writes with `node <migration directory>/migration.ts`; then run `{bin} db migrate --db <url>`.',
+    );
   });
 
   it('says what --delete leaves in the new required field as the plan fills it, whatever the command', async () => {

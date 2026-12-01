@@ -54,10 +54,9 @@ describe('the advice that keeps the data of a removed member from the edits the 
       to: reference('production'),
     })(EDITED, [EDITED]).ways;
 
-    expect(way).toContain(
-      '`{bin} migration plan --from sha256:0123 --to production --delete Status.ARCHIVED`',
+    expect(way).toEqual(
+      `To keep it, plan the change with \`{bin} migration plan --from sha256:0123 --to production --delete Status.ARCHIVED\`; then, in the migration.ts that plan writes, ${EDITS_TEXT}; then run the migration.ts that plan writes with \`node <migration directory>/migration.ts\`; then run \`{bin} db migrate --to production\`.`,
     );
-    expect(way).toContain('then run `{bin} db migrate --to production`');
   });
 
   it('under db update, leads with planning the change from the database contract, with the run statements', () => {
