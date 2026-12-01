@@ -44,7 +44,7 @@ export const testContract: Contract<SqlStorage> = {
     },
   }),
   extensions: {},
-  requiredCapabilities: {},
+  requiredCapabilities: [],
   meta: {},
 };
 
@@ -218,7 +218,7 @@ function createStubAdapter(readSignature: ReadSignature = async () => ({ kind: '
     profile: {
       id: 'test-profile',
       target: 'postgres',
-      capabilities: {},
+      capabilities: [],
       readSignature,
     },
     lower(ast: Parameters<SqlRuntimeAdapterInstance<'postgres'>['lower']>[0]) {

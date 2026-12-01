@@ -10,11 +10,7 @@ import sql from '@internal/family-sql/control';
 import { createControlStack } from '@internal/framework-components/control';
 import type { MongoContract } from '@internal/mongo-contract';
 import { mongoContract } from '@internal/mongo-contract-psl/provider';
-import {
-  postgres18,
-  postgresDriver,
-  postgresRequiredCapabilities,
-} from '@internal/postgres/config';
+import { postgres18, postgresDriver } from '@internal/postgres/config';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import { prismaContract } from '@internal/sql-contract-psl/provider';
 import { type MongoTargetContract, mongoTargetDescriptor } from '@internal/target-mongo/control';
@@ -82,7 +78,7 @@ export interface SqlAuthoringResult {
 export async function authorSqlContractFromPsl(schema: string): Promise<SqlAuthoringResult> {
   const schemaPath = writeSchemaToTempFile(schema);
   const provider = prismaContract(schemaPath, {
-    requiredCapabilities: postgresRequiredCapabilities([...postgres18, ...postgresDriver]),
+    requiredCapabilities: [...postgres18, ...postgresDriver],
     target: postgresPackRef,
     createNamespace: postgresCreateNamespace,
   });

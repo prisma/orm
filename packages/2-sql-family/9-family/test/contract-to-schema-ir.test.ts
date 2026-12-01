@@ -190,7 +190,7 @@ function wrap(storage: SqlStorage): Contract<SqlStorage> {
     storage,
     domain: applicationDomainOf({ models: {} }),
     roots: {},
-    requiredCapabilities: {},
+    requiredCapabilities: [],
     extensions: {},
     meta: {},
   };

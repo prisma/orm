@@ -138,7 +138,7 @@ function ticketContract(
         },
       },
     },
-    requiredCapabilities: {},
+    requiredCapabilities: [],
     extensions: {},
     meta: {},
   };

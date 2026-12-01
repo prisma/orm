@@ -27,7 +27,7 @@ export function givesOwnValues(
   context: ExecutionContext,
   returns: readonly ProjectionItem[],
 ): boolean {
-  return returns.length > 0 && !hasContractCapability(context.contract, 'returning');
+  return returns.length > 0 && !hasContractCapability(context.contract, 'db.returning');
 }
 
 export function checkOwnValues(

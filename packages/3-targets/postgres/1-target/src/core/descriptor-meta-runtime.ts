@@ -21,7 +21,7 @@ const postgresTargetDescriptorMetaRuntimeBase = {
   targetId: 'postgres',
   id: 'postgres',
   version: '0.0.1',
-  capabilities: {},
+  capabilities: [],
   dataTypes: postgresDataTypes,
   sessionSettings: { DateStyle: 'ISO' },
 } as const;

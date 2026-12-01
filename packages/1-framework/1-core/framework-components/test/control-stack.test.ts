@@ -1325,24 +1325,24 @@ describe('createControlStack', () => {
         target: createDescriptor({
           kind: 'target',
           id: 'target',
-          capabilities: { db: { a: true } },
+          capabilities: ['db.a'],
         }),
         adapter: createDescriptor({
           kind: 'adapter',
           id: 'adapter',
-          capabilities: { db: { b: true } },
+          capabilities: ['db.b'],
         }),
         extensions: [
           createDescriptor({
             kind: 'extension',
             id: 'extension',
-            capabilities: { db: { c: true } },
+            capabilities: ['db.c'],
           }),
         ],
       }),
     );
 
-    expect(state.capabilities).toEqual({ db: { a: true, b: true } });
+    expect(state.capabilities).toEqual(['db.a', 'db.b']);
   });
 
   it('assembles all component state from family + target + adapter + extensions', () => {

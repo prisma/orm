@@ -603,7 +603,6 @@ import {
   defineConfig as ormConfig,
   postgres18,
   postgresDriver,
-  postgresRequiredCapabilities,
 } from '@prisma/orm-postgres/config';
 import { PG_INT_CODEC_ID, PG_TEXT_CODEC_ID } from '@prisma/orm-postgres/target/codec-ids';
 import postgresPack from '@prisma/orm-postgres/target';
@@ -615,7 +614,7 @@ export default definePrismaConfig({
       target: postgresPack,
       createNamespace: postgresCreateNamespace,
       enumInferenceCodecs: { text: PG_TEXT_CODEC_ID, int: PG_INT_CODEC_ID },
-      requiredCapabilities: postgresRequiredCapabilities([...postgres18, ...postgresDriver]),
+      requiredCapabilities: [...postgres18, ...postgresDriver],
       defaultControlPolicy: 'external',
     }),
     db: { connection: process.env['DATABASE_URL']! },
@@ -1539,7 +1538,7 @@ See `.cursor/rules/config-validation-and-normalization.mdc` for detailed pattern
 - Families expose component descriptors (target, adapter, driver, extensions) as plain TypeScript objects. Each descriptor includes **declarative fields**: metadata that describes what the component *provides* (independent of its runtime implementation), and that the CLI can safely copy into emitted artifacts.
   - Common declarative keys:
     - **`version`**: Component version included in emitted metadata (useful for debugging and reproducibility).
-    - **`capabilities`**: Feature flags the component declares, namespaced by who provides them: `db` for the database and `conn` for the connection (e.g., `{ conn: { interactiveTransactions: true } }` on the PostgreSQL runtime driver). Emit adds the flags that the config's target and adapter declare to the contract's `requiredCapabilities`; it takes none from the driver. An extension declares none: its descriptor type has no `capabilities` field, and emit takes nothing from it. On PostgreSQL, the control descriptors in the config declare none: the author lists every capability the contract requires in `requiredCapabilities`, from the lists the facade exports for each database version and for the driver. See `docs/reference/capabilities.md`.
+    - **`capabilities`**: The capability keys the component declares, each prefixed by who provides it: `db.` for the database and `conn.` for the connection (e.g., `['conn.interactiveTransactions']` on the PostgreSQL runtime driver). Emit adds the keys that the config's target and adapter declare to the contract's `requiredCapabilities`; it takes none from the driver. An extension declares none: its descriptor type has no `capabilities` field, and emit takes nothing from it. On PostgreSQL, the control descriptors in the config declare none: the author lists every capability the contract requires in `requiredCapabilities`, from the lists the facade exports for each database version and for the driver. See `docs/reference/capabilities.md`.
     - **`types`**: Type import specs and type IDs contributed by the component. Common examples:
       - `types.codecTypes.import`: Where to import codec type mappings for `contract.d.ts`.
       - `types.queryOperationTypes.import`: Where to import flat query-builder operation type signatures for `contract.d.ts` (adapters/extensions).

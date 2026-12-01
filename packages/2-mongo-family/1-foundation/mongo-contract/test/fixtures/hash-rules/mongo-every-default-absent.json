@@ -224,5 +224,5 @@
       }
     }
   },
-  "requiredCapabilities": {}
+  "requiredCapabilities": []
 }

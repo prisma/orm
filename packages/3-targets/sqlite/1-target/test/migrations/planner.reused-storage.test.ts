@@ -150,7 +150,7 @@ function contractOf(
         Object.entries(models).map(([name, spec]) => [name, model(name, spec)]),
       ),
     }),
-    requiredCapabilities: {},
+    requiredCapabilities: [],
     extensions: {},
     meta: {},
   };

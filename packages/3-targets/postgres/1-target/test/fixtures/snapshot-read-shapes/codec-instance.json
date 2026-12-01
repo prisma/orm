@@ -49,7 +49,7 @@
       }
     }
   },
-  "requiredCapabilities": {},
+  "requiredCapabilities": [],
   "extensions": {},
   "meta": {}
 }

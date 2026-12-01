@@ -90,7 +90,7 @@ function contractFromPsl(psl: string): Contract<SqlStorage> {
         dataTypeOfCodec: () => undefined,
       },
       resolvedInputs: [],
-      capabilities: {},
+      capabilities: [],
     },
   });
   const result = withSeedDiagnostics(
@@ -106,7 +106,7 @@ function contractFromPsl(psl: string): Contract<SqlStorage> {
         targetId: 'postgres' as const,
         id: 'postgres',
         version: postgresTargetDescriptor.version,
-        capabilities: {},
+        capabilities: [],
         defaultNamespaceId: 'public',
         ...ifDefined('authoring', postgresTargetDescriptor.authoring),
       },

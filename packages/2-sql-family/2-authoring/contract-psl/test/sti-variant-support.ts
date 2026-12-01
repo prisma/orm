@@ -17,7 +17,7 @@ export function interpret(schema: string) {
     composedExtensionContracts: new Map(),
     createNamespace: createTestSqlNamespace,
     ...fixtureInterpreterTypes,
-    requiredCapabilities: { db: { scalarList: true } },
+    requiredCapabilities: ['db.scalarList'],
     controlMutationDefaults,
   });
 }

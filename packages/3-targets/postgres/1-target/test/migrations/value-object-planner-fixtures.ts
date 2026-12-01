@@ -148,7 +148,7 @@ export function placeContract(
         },
       },
     },
-    requiredCapabilities: {},
+    requiredCapabilities: [],
     extensions: {},
     meta: {},
   };

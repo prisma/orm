@@ -71,7 +71,7 @@ abstract class QueryBase<
 
   protected abstract clone(state: BuilderState): this;
 
-  distinctOn = this._gate({ db: { distinctOn: true } }, 'distinctOn', (...args: unknown[]) => {
+  distinctOn = this._gate('db.distinctOn', 'distinctOn', (...args: unknown[]) => {
     const exprs = resolveDistinctOn(args, this.state.scope, this.state.rowFields, this.ctx);
     return this.clone(
       cloneState(this.state, {

@@ -156,7 +156,7 @@ function buildContractFromPsl(psl: string): Contract<SqlStorage> {
       generatorFunctions: EMPTY_GENERATOR_FUNCTIONS,
       dataTypes: postgresDataTypeSupport,
       resolvedInputs: [],
-      capabilities: { db: { scalarList: true } },
+      capabilities: ['db.scalarList'],
     },
   });
   const result = withSeedDiagnostics(
@@ -172,7 +172,7 @@ function buildContractFromPsl(psl: string): Contract<SqlStorage> {
         targetId: 'postgres' as const,
         id: 'postgres',
         version: postgresTargetDescriptor.version,
-        capabilities: {},
+        capabilities: [],
         defaultNamespaceId: 'public',
       },
       createNamespace: postgresCreateNamespace,

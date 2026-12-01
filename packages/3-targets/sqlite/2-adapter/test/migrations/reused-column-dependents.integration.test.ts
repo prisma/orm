@@ -113,7 +113,7 @@ function contractOf(seed: string, field: string, indexed: boolean): Contract<Sql
         },
       },
     }),
-    requiredCapabilities: {},
+    requiredCapabilities: [],
     extensions: {},
     meta: {},
   };

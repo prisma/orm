@@ -33,10 +33,9 @@ const schema = `
     (2, 'Crash', 'bug', null, 'high', null);
 `;
 
-const { returning: _returning, ...databaseCapabilities } = sqliteAdapterCapabilities.db;
 const adapterWithoutReturning = {
   ...sqliteAdapter,
-  capabilities: { ...sqliteAdapterCapabilities, db: databaseCapabilities },
+  capabilities: sqliteAdapterCapabilities.filter((capability) => capability !== 'db.returning'),
 };
 
 type Db = ReturnType<typeof orm<Contract>>[typeof UNBOUND_NAMESPACE_ID];

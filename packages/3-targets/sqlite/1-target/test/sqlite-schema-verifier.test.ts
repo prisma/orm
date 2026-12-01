@@ -63,7 +63,7 @@ describe('diffSqliteSchema resolves authored function defaults like introspected
       }),
       roots: {},
       domain: applicationDomainOf({ models: {} }),
-      requiredCapabilities: {},
+      requiredCapabilities: [],
       extensions: {},
       meta: {},
     };

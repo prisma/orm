@@ -185,7 +185,7 @@ model Post {
         authoringContributions,
         createNamespace: createTestSqlNamespace,
         ...fixtureInterpreterTypes,
-        requiredCapabilities: { db: { scalarList: true } },
+        requiredCapabilities: ['db.scalarList'],
       },
     );
 
@@ -259,7 +259,7 @@ model Post {
         controlMutationDefaults: createBuiltinLikeControlMutationDefaults(),
         authoringContributions,
         createNamespace: createTestSqlNamespace,
-        requiredCapabilities: { db: { scalarList: true } },
+        requiredCapabilities: ['db.scalarList'],
         ...fixtureInterpreterTypes,
       },
     );
@@ -326,7 +326,7 @@ model Post {
         controlMutationDefaults: createBuiltinLikeControlMutationDefaults(),
         authoringContributions,
         createNamespace: createTestSqlNamespace,
-        requiredCapabilities: { db: { scalarList: true } },
+        requiredCapabilities: ['db.scalarList'],
         ...fixtureInterpreterTypes,
       },
     );
@@ -399,7 +399,7 @@ model Post {
         controlMutationDefaults: createBuiltinLikeControlMutationDefaults(),
         authoringContributions,
         createNamespace: createTestSqlNamespace,
-        requiredCapabilities: { db: { scalarList: true } },
+        requiredCapabilities: ['db.scalarList'],
         ...fixtureInterpreterTypes,
       },
     );
@@ -450,7 +450,7 @@ model Post {
         controlMutationDefaults: createBuiltinLikeControlMutationDefaults(),
         authoringContributions,
         createNamespace: createTestSqlNamespace,
-        requiredCapabilities: { db: { scalarList: true } },
+        requiredCapabilities: ['db.scalarList'],
         ...fixtureInterpreterTypes,
       },
     );
@@ -506,7 +506,7 @@ model Post {
         controlMutationDefaults: createBuiltinLikeControlMutationDefaults(),
         authoringContributions,
         createNamespace: createTestSqlNamespace,
-        requiredCapabilities: { db: { scalarList: true } },
+        requiredCapabilities: ['db.scalarList'],
         ...fixtureInterpreterTypes,
       },
     );

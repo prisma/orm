@@ -1,151 +1,75 @@
 import { describe, expect, it } from 'vitest';
-import { mergeCapabilityMatrices } from '../src/shared/capabilities';
+import { capabilityKeysDeclaredBy, unionCapabilityKeys } from '../src/shared/capabilities';
 
-describe('mergeCapabilityMatrices', () => {
-  it('returns a fresh structurally-equal copy of base when contributors is empty', () => {
-    const base = { sql: { returning: true } };
-
-    const result = mergeCapabilityMatrices(base, []);
-
-    expect(result).toEqual(base);
-    expect(result).not.toBe(base);
-    expect(result['sql']).not.toBe(base.sql);
+describe('unionCapabilityKeys', () => {
+  it('gives each key once, in the order it first appears', () => {
+    expect(
+      unionCapabilityKeys(
+        ['db.returning', 'db.lateral'],
+        ['conn.interactiveTransactions', 'db.returning'],
+        ['db.distinctOn'],
+      ),
+    ).toEqual(['db.returning', 'db.lateral', 'conn.interactiveTransactions', 'db.distinctOn']);
   });
 
-  it('merges a single contributor into an empty base', () => {
-    const result = mergeCapabilityMatrices({}, [{ capabilities: { sql: { returning: true } } }]);
+  it('returns a fresh list and leaves its inputs as they are', () => {
+    const base = Object.freeze(['db.lateral']);
+    const result = unionCapabilityKeys(base, Object.freeze(['db.returning']));
 
-    expect(result).toEqual({ sql: { returning: true } });
-  });
-
-  it('merges a single contributor with disjoint namespaces', () => {
-    const result = mergeCapabilityMatrices({ sql: { select: true } }, [
-      { capabilities: { postgres: { lateral: true } } },
-    ]);
-
-    expect(result).toEqual({
-      postgres: { lateral: true },
-      sql: { select: true },
+    expect({ result, base, same: result === base }).toEqual({
+      result: ['db.lateral', 'db.returning'],
+      base: ['db.lateral'],
+      same: false,
     });
   });
+});
 
-  it('contributor wins on key collision (later-wins, single contributor)', () => {
-    const result = mergeCapabilityMatrices({ sql: { returning: false } }, [
-      { capabilities: { sql: { returning: true } } },
-    ]);
-
-    expect(result).toEqual({ sql: { returning: true } });
+describe('capabilityKeysDeclaredBy', () => {
+  it('gives the list a component declares, and none for a component that declares none', () => {
+    expect({
+      declared: capabilityKeysDeclaredBy({
+        id: 'driver',
+        capabilities: ['conn.interactiveTransactions'],
+      }),
+      none: capabilityKeysDeclaredBy({ id: 'adapter' }),
+    }).toEqual({ declared: ['conn.interactiveTransactions'], none: [] });
   });
 
-  it('second contributor wins when two contributors disagree on (namespace, key)', () => {
-    const result = mergeCapabilityMatrices({}, [
-      { capabilities: { sql: { returning: false } } },
-      { capabilities: { sql: { returning: true } } },
-    ]);
-
-    expect(result).toEqual({ sql: { returning: true } });
-  });
-
-  it('skips contributors with no capabilities field', () => {
-    const result = mergeCapabilityMatrices({ sql: { select: true } }, [
-      {},
-      { capabilities: { postgres: { lateral: true } } },
-    ]);
-
-    expect(result).toEqual({
-      postgres: { lateral: true },
-      sql: { select: true },
-    });
-  });
-
-  it('skips contributors with null or non-object capabilities', () => {
-    const result = mergeCapabilityMatrices({ sql: { select: true } }, [
-      { capabilities: null },
-      { capabilities: 'nope' },
-      { capabilities: 42 },
-      { capabilities: ['a', 'b'] },
-      { capabilities: { postgres: { lateral: true } } },
-    ]);
-
-    expect(result).toEqual({
-      postgres: { lateral: true },
-      sql: { select: true },
-    });
-  });
-
-  it('filters non-boolean leaves; namespace retained when any boolean leaf remains', () => {
-    const result = mergeCapabilityMatrices({}, [
-      {
-        capabilities: {
-          sql: { returning: 'yes' as unknown, lateral: true },
-        },
-      },
-    ]);
-
-    expect(result).toEqual({ sql: { lateral: true } });
-  });
-
-  it('omits namespace entirely when contributor leaves no boolean keys', () => {
-    const result = mergeCapabilityMatrices({ sql: { select: true } }, [
-      { capabilities: { postgres: { lateral: 'nope' as unknown } } },
-    ]);
-
-    expect(result).toEqual({ sql: { select: true } });
-    expect(result).not.toHaveProperty('postgres');
-  });
-
-  it('tolerates a malformed base (non-object), returning the merged contributor matrix', () => {
-    const result = mergeCapabilityMatrices(
-      undefined as unknown as Record<string, Record<string, boolean>>,
-      [{ capabilities: { sql: { returning: true } } }],
-    );
-
-    expect(result).toEqual({ sql: { returning: true } });
-  });
-
-  it('does not erase a base namespace when a later contributor has a non-object value there', () => {
-    const result = mergeCapabilityMatrices({ sql: { select: true } }, [
-      { capabilities: { sql: 'not-an-object' as unknown } },
-    ]);
-
-    expect(result).toEqual({ sql: { select: true } });
-  });
-
-  it('is idempotent when the same descriptor is passed twice', () => {
-    const descriptor = { capabilities: { sql: { returning: true, lateral: true } } };
-
-    const once = mergeCapabilityMatrices({}, [descriptor]);
-    const twice = mergeCapabilityMatrices({}, [descriptor, descriptor]);
-
-    expect(twice).toEqual(once);
-  });
-
-  it('sorts keys lexicographically at every level deterministically', () => {
-    const result = mergeCapabilityMatrices({ zebra: { z: true }, alpha: { a: true } }, [
-      { capabilities: { mid: { m: true, b: true, a: true } } },
-    ]);
-
-    expect(JSON.stringify(result)).toBe(
-      JSON.stringify({
-        alpha: { a: true },
-        mid: { a: true, b: true, m: true },
-        zebra: { z: true },
+  it.each([
+    [
+      'grouped by provider, as development builds declared them',
+      { conn: { interactiveTransactions: true } },
+    ],
+    ['a list holding something other than a key', ['db.returning', 42]],
+  ])('refuses capabilities %s, naming the component', (_, capabilities) => {
+    expect(() =>
+      capabilityKeysDeclaredBy({
+        id: 'outside-driver',
+        capabilities: capabilities as unknown as readonly string[],
+      }),
+    ).toThrow(
+      expect.objectContaining({
+        code: 'CONTRACT.PACK_CONTRIBUTION_INVALID',
+        message: `The component "outside-driver" declares capabilities that are not a list of capability keys, such as ['db.returning']. Capabilities are declared as a list of keys from this release on; update the component.`,
+        meta: { packId: 'outside-driver', reason: 'capabilities-not-a-list' },
       }),
     );
   });
 
-  it('does not mutate base or contributors (frozen inputs)', () => {
-    const baseInner = Object.freeze({ select: true });
-    const base = Object.freeze({ sql: baseInner });
-    const contributorCaps = Object.freeze({ postgres: Object.freeze({ lateral: true }) });
-    const contributor = Object.freeze({ capabilities: contributorCaps });
-
-    const result = mergeCapabilityMatrices(base, [contributor]);
-
-    expect(() => mergeCapabilityMatrices(base, [contributor])).not.toThrow();
-    expect(result).not.toBe(base);
-    expect(Object.isFrozen(result)).toBe(false);
-    expect(base).toEqual({ sql: { select: true } });
-    expect(contributorCaps).toEqual({ postgres: { lateral: true } });
+  it('names a component that has no id by its name, and gives no pack id', () => {
+    expect(() =>
+      capabilityKeysDeclaredBy({
+        name: 'sql postgres driver',
+        capabilities: { db: { returning: true } } as unknown as readonly string[],
+      }),
+    ).toThrow(
+      expect.objectContaining({
+        code: 'CONTRACT.PACK_CONTRIBUTION_INVALID',
+        message: expect.stringContaining(
+          'The component "sql postgres driver" declares capabilities',
+        ),
+        meta: { reason: 'capabilities-not-a-list' },
+      }),
+    );
   });
 });

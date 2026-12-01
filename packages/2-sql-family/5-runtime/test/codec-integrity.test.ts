@@ -163,7 +163,7 @@ describe('createExecutionContext — column codec integrity', () => {
       roots: {},
       storage,
       extensions: {},
-      requiredCapabilities: {},
+      requiredCapabilities: [],
       meta: {},
     };
   }

@@ -1,8 +1,6 @@
 import type { StorageTable } from '@internal/sql-contract/types';
 import type { TableProxy } from './table-proxy';
 
-export type CapabilitiesBase = Record<string, Record<string, boolean>>;
-
 type NamespaceEntries = Readonly<Record<string, Readonly<Record<string, unknown>>>>;
 
 // The application-domain models the table-proxy helpers read to map a storage
@@ -22,7 +20,7 @@ export type TableProxyContract = {
   readonly storage: {
     readonly namespaces: Readonly<Record<string, { readonly entries: NamespaceEntries }>>;
   };
-  readonly requiredCapabilities: CapabilitiesBase;
+  readonly requiredCapabilities: readonly string[];
 };
 
 type TablesInNamespace<NS extends { readonly entries: NamespaceEntries }> =

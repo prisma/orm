@@ -1,4 +1,4 @@
-import type { StorageHashBase } from '@internal/contract/types';
+import { profileHash, type StorageHashBase } from '@internal/contract/types';
 import { createDataTypeLookup } from '@internal/framework-components/codec';
 import { SqlStorage, StorageTable } from '@internal/sql-contract/types';
 import {
@@ -33,9 +33,9 @@ const userTableInput = {
 const publicContract = {
   target: 'postgres',
   targetFamily: 'sql',
-  profileHash: 'test-profile',
+  profileHash: profileHash('test-profile'),
   roots: {},
-  requiredCapabilities: {},
+  requiredCapabilities: [],
   extensions: {},
   meta: {},
   storage: new SqlStorage({

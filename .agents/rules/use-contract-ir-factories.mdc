@@ -28,7 +28,7 @@ const ir: ContractIR = {
   relations: {},
   storage: { tables: {} },
   extensions: {},
-  requiredCapabilities: {},
+  requiredCapabilities: [],
   meta: {},
   sources: {},
 };
@@ -77,13 +77,13 @@ All `ContractIR` fields are required (non-optional). The factory function ensure
 - `relations`: Record<string, unknown> (can be empty `{}`)
 - `storage`: Record<string, unknown> (must have `tables` for SQL contracts)
 - `extensions`: Record<string, unknown> (can be empty `{}`)
-- `requiredCapabilities`: Record<string, Record<string, boolean>> (can be empty `{}`)
+- `requiredCapabilities`: readonly string[] of capability keys such as `db.returning` (can be empty `[]`)
 - `meta`: Record<string, unknown> (can be empty `{}`)
 - `sources`: Record<string, unknown> (can be empty `{}`)
 
 ## Type Notes
 
-- `requiredCapabilities` is typed as `Record<string, Record<string, boolean>>`, not `Record<string, unknown>`
+- `requiredCapabilities` is typed as `readonly string[]`, a list of capability keys
 - `ExtensionPack` requires both `manifest` and `path` properties
 
 ## Benefits

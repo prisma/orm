@@ -170,7 +170,7 @@ export function contractWith(options: {
         Object.entries(models).map(([id, namespaceModels]) => [id, { models: namespaceModels }]),
       ),
     },
-    requiredCapabilities: {},
+    requiredCapabilities: [],
     extensions: {},
     meta: {},
   };

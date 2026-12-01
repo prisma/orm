@@ -436,7 +436,7 @@ export function createMongoContractSchema(
     'storageHash?': 'string',
     'profileHash?': 'string',
     roots: type({ '[string]': CrossReferenceSchema }),
-    'requiredCapabilities?': 'Record<string, unknown>',
+    'requiredCapabilities?': 'string[]',
     'extensions?': 'Record<string, unknown>',
     'meta?': 'Record<string, unknown>',
     'defaultControlPolicy?': ControlPolicySchema,

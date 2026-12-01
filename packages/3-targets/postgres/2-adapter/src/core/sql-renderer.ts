@@ -2,7 +2,6 @@ import { isPlainRecord } from '@internal/contract/is-plain-record';
 import type { JsonValue } from '@internal/contract/types';
 import type { CodecRef, DataTypeLookup } from '@internal/framework-components/codec';
 import { dataTypeParams } from '@internal/framework-components/codec';
-import type { CapabilityMatrix } from '@internal/framework-components/components';
 import { runtimeError } from '@internal/framework-components/runtime';
 import { capabilityUnavailableMessage } from '@internal/sql-contract/capability-messages';
 import {
@@ -18,7 +17,6 @@ import {
   type AnyParamRef,
   type AnyQueryAst,
   type BinaryExpr,
-  type CapabilityRequirement,
   type CaseExpr,
   type CastExpr,
   type ColumnRef,
@@ -40,7 +38,6 @@ import {
   type LoweredParam,
   lockOptionCapabilities,
   lockStrengthCapabilities,
-  missingCapability,
   type NullCheckExpr,
   type OperationExpr,
   type OrderByItem,
@@ -198,7 +195,7 @@ export function renderLoweredSql(
   codecDescriptorRegistry: PostgresCodecDescriptorRegistry,
   dataTypeLookup: DataTypeLookup,
   /** Ignored. Prisma 8.0 removes this parameter. */
-  _capabilities?: CapabilityMatrix,
+  _capabilities?: readonly string[],
 ): { readonly sql: string; readonly params: readonly LoweredParam[] } {
   const orderedRefs = collectOrderedParamRefs(ast);
   const indexMap = new Map<AnyParamRef, number>();
@@ -320,12 +317,8 @@ function lockWaitPolicyKeyword(waitPolicy: LockWaitPolicy): string {
   }
 }
 
-function requireCapability(
-  capabilities: CapabilityMatrix,
-  requirement: CapabilityRequirement,
-): void {
-  const capability = missingCapability(capabilities, requirement);
-  if (capability !== undefined) {
+function requireCapability(capabilities: readonly string[], capability: string): void {
+  if (!capabilities.includes(capability)) {
     throw adapterError(
       'RUNTIME.AST_UNSUPPORTED',
       capabilityUnavailableMessage('This locking clause', [capability]),
@@ -334,7 +327,7 @@ function requireCapability(
   }
 }
 
-function renderLockingClause(clause: LockingClause, capabilities: CapabilityMatrix): string {
+function renderLockingClause(clause: LockingClause, capabilities: readonly string[]): string {
   requireCapability(capabilities, lockStrengthCapabilities[clause.strength]);
   const parts = [lockStrengthKeyword(clause.strength)];
   if (clause.of !== undefined) {

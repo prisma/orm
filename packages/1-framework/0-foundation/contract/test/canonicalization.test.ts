@@ -69,7 +69,7 @@ function minimal(overrides?: Record<string, unknown>): Contract {
         : applicationDomainOf({ models: models as Record<string, ContractModelBase> }),
     storage: { storageHash: coreHash('stub'), namespaces: storageNamespaces },
     extensions: {},
-    requiredCapabilities: {},
+    requiredCapabilities: [],
     meta: {},
     profileHash: profileHash('stub'),
     ...rest,
@@ -244,7 +244,7 @@ describe('values the canonicalizer keeps', () => {
             defaults: [{ onCreate: { kind: 'generator', id: 'nanoid', params: { upper: false } } }],
           },
         },
-        requiredCapabilities: { sql: { returning: false }, mongo: {} },
+        requiredCapabilities: [],
         extensions: { postgis: { capabilities: {} } },
         meta: { flag: false, list: [], map: {} },
       }),
@@ -274,10 +274,22 @@ describe('values the canonicalizer keeps', () => {
           defaults: [{ onCreate: { kind: 'generator', id: 'nanoid', params: { upper: false } } }],
         },
       },
-      requiredCapabilities: { sql: { returning: false }, mongo: {} },
+      requiredCapabilities: [],
       extensions: { postgis: { capabilities: {} } },
       meta: { flag: false, list: [], map: {} },
     });
+  });
+
+  it('sorts the required capabilities and drops duplicates', () => {
+    const result = canonicalizeContractToObject(
+      minimal({
+        requiredCapabilities: ['db.returning', 'conn.interactiveTransactions', 'db.returning'],
+      }),
+    );
+    expect(result['requiredCapabilities']).toEqual([
+      'conn.interactiveTransactions',
+      'db.returning',
+    ]);
   });
 
   it('keeps many: false on domain fields', () => {

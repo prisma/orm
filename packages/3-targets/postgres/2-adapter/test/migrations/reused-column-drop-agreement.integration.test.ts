@@ -155,7 +155,7 @@ function contractOf(
             }),
       },
     }),
-    requiredCapabilities: {},
+    requiredCapabilities: [],
     extensions: {},
     meta: {},
   };

@@ -346,7 +346,7 @@ describe.each(projects)(
       expect(contracts.slice(1).map((contract) => contract.storageHash)).toEqual(snapshots);
     });
 
-    it('has a contract and snapshots in format version 0 that this release deserializes, their capabilities renamed and keyed by provider', () => {
+    it('has a contract and snapshots in format version 0 that this release deserializes, their capabilities renamed and each key prefixed by its provider', () => {
       for (const file of [
         project.contract,
         ...snapshots.map((hash) => `migrations/snapshots/${hash}/contract.json`),
@@ -356,7 +356,9 @@ describe.each(projects)(
         expect({
           schemaVersion: json['schemaVersion'],
           capabilities: 'capabilities' in json,
-          namespaces: Object.keys(contract.requiredCapabilities),
+          namespaces: [
+            ...new Set(contract.requiredCapabilities.map((key) => key.slice(0, key.indexOf('.')))),
+          ],
           storageHash: contract.storage.storageHash,
         }).toEqual({
           schemaVersion: '1',

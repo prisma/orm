@@ -165,7 +165,7 @@ function describedContractWithNativeEnum(input: {
     }),
     roots: {},
     domain: applicationDomainOf({ models: {} }),
-    requiredCapabilities: {},
+    requiredCapabilities: [],
     extensions: {},
     meta: {},
   };
@@ -210,7 +210,7 @@ const postgresTarget = {
   targetId: 'postgres' as const,
   id: 'postgres',
   version: '0.0.1',
-  capabilities: {},
+  capabilities: [],
   defaultNamespaceId: 'public',
   authoring: { type: postgresAuthoringTypes, qualifyColumnType: postgresQualifyColumnType },
 };
@@ -250,7 +250,7 @@ function interpret(source: string) {
         dataTypeOfCodec: () => undefined,
       },
       resolvedInputs: [],
-      capabilities: {},
+      capabilities: [],
     },
   });
   return withSeedDiagnostics(

@@ -66,7 +66,7 @@ export function contract(tables: Record<string, StorageTable>): Contract<SqlStor
     storage,
     domain: applicationDomainOf({ models: {} }),
     roots: {},
-    requiredCapabilities: {},
+    requiredCapabilities: [],
     extensions: {},
     meta: {},
   };

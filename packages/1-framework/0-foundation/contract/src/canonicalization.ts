@@ -1,6 +1,7 @@
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
 import type { JsonObject } from '@internal/utils/json';
+import { sortedCapabilityKeys } from './capability-keys';
 import type { Contract } from './contract-types';
 
 /**
@@ -121,11 +122,17 @@ export function canonicalizeContractToObject(
     storage: serialized['storage'],
     ...ifDefined('execution', serialized['execution']),
     extensions: serialized['extensions'],
-    requiredCapabilities: serialized['requiredCapabilities'],
+    requiredCapabilities: sortedRequiredCapabilities(serialized['requiredCapabilities']),
     ...ifDefined('defaultControlPolicy', serialized['defaultControlPolicy']),
     meta: serialized['meta'],
   };
   return orderTopLevel(canonicalizeSections(normalized, options.normalizeStorage));
+}
+
+function sortedRequiredCapabilities(value: unknown): unknown {
+  return Array.isArray(value) && value.every((key) => typeof key === 'string')
+    ? sortedCapabilityKeys(value)
+    : value;
 }
 
 /**

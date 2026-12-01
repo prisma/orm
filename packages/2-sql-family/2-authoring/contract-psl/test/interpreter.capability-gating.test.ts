@@ -13,8 +13,8 @@ import {
 
 const builtinControlMutationDefaults = createBuiltinLikeControlMutationDefaults();
 
-const postgresCapabilities = { db: { scalarList: true } } as const;
-const sqliteCapabilities = { db: {} } as const;
+const postgresCapabilities = ['db.scalarList'] as const;
+const sqliteCapabilities = [] as const;
 
 const listSchema = `model User {
   id Int @id
@@ -79,7 +79,7 @@ describe('interpretPslDocumentToSqlContract scalar-list capability gating', () =
       composedExtensionContracts: new Map(),
       createNamespace: createTestSqlNamespace,
       ...fixtureInterpreterTypes,
-      requiredCapabilities: {},
+      requiredCapabilities: [],
       controlMutationDefaults: builtinControlMutationDefaults,
     });
 
