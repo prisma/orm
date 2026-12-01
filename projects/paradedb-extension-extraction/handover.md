@@ -46,7 +46,7 @@ Done on 2026-11-30: the `npm-publish` environment (deployable only from `main`),
 
 ### The framework's data types tied to arktype
 
-See `deferred.md`, last entry. The framework checked data-type parameters with `instanceof arktype.errors` (so a schema from another arktype copy let `bit(0)` into a migration) and read parameter names out of arktype's JSON form. Will agreed to the framework change on 2026-12-01. prisma/orm#31314 makes `params` a Standard Schema and has each data type declare its parameter names as plain data; this pull request carries these notes.
+See the entry "The framework's data types are tied to arktype" in `deferred.md`. The framework checked data-type parameters with `instanceof arktype.errors` (so a schema from another arktype copy let `bit(0)` into a migration) and read parameter names out of arktype's JSON form. Will agreed to the framework change on 2026-12-01. prisma/orm#31314 makes `params` a Standard Schema and has each data type declare its parameter names as plain data; this pull request carries these notes.
 
 ## What is left, in order
 
