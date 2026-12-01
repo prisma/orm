@@ -8,7 +8,7 @@ Every package, or each entry point of a package that spans planes, is placed by 
 { "glob": "packages/2-sql-family/4-lanes/**", "domain": "sql", "layer": "lanes", "plane": "runtime" }
 ```
 
-`pnpm lint:deps` fails a pull request in which a package imports across a boundary those facts forbid, for example a SQL package importing a MongoDB one, or a migration-plane package importing runtime-plane code.
+CI fails a pull request in which a package imports across a boundary those facts forbid, for example a SQL package importing a MongoDB one, or a migration-plane package importing runtime-plane code.
 
 ## Decision
 
