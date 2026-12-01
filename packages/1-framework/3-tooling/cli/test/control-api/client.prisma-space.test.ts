@@ -1,4 +1,8 @@
-import type { Contract, ContractSignatureRecord } from '@internal/contract/types';
+import type {
+  Contract,
+  ContractSignatureRecord,
+  LedgerEntryRecord,
+} from '@internal/contract/types';
 import type {
   ContractSpace,
   ControlFamilyDescriptor,
@@ -69,6 +73,8 @@ function clientWith(
   options: {
     readonly prismaRow?: ContractSignatureRecord | null;
     readonly runnerFailure?: MigrationRunnerFailure;
+    readonly allSignatures?: ReadonlyMap<string, ContractSignatureRecord>;
+    readonly ledger?: readonly LedgerEntryRecord[];
   } = {},
 ) {
   const { prismaRow = signatureAt(PRISMA_TABLES_HEAD) } = options;
@@ -80,12 +86,13 @@ function clientWith(
       reads.push(`readSignature ${space}`);
       return space === PRISMA_SPACE_ID ? prismaRow : null;
     },
-    readLedger: async () => [],
+    readLedger: async ({ space }: { readonly space?: string }) =>
+      (options.ledger ?? []).filter((entry) => space === undefined || entry.space === space),
     storageNameOf: () => 'object',
     accessChangesOf: () => [],
     readAllSignatures: async () => {
       reads.push('readAllSignatures');
-      return new Map();
+      return options.allSignatures ?? new Map();
     },
     readDatabaseConfig: async () => ({ policies: undefined }),
   } as unknown as ControlFamilyInstance<string, unknown>;
@@ -235,5 +242,55 @@ describe('bringing the Prisma space up to date', () => {
     });
 
     expect(applied).toEqual([{ outcome: 'applied', operationsExecuted: 1 }]);
+  });
+});
+
+describe("the client's reads that list contract spaces", () => {
+  const ledgerEntry = (space: string): LedgerEntryRecord => ({
+    space,
+    migrationName: '20261202T0000_init',
+    migrationHash: `${space}-migration`,
+    from: null,
+    to: `${space}-head`,
+    appliedAt: new Date('2026-12-02T00:00:00.000Z'),
+    operationCount: 1,
+  });
+
+  it("readAllSignatures leaves out the row of Prisma's own tables", async () => {
+    const appRow = signatureAt('app-head');
+    const authRow = signatureAt('auth-head');
+    const { client } = clientWith(installedSpace, {
+      allSignatures: new Map([
+        [PRISMA_SPACE_ID, signatureAt(PRISMA_TABLES_HEAD)],
+        ['app', appRow],
+        ['auth', authRow],
+      ]),
+    });
+    await client.connect('postgres://localhost/db');
+
+    expect(await client.readAllSignatures()).toEqual(
+      new Map([
+        ['app', appRow],
+        ['auth', authRow],
+      ]),
+    );
+  });
+
+  it("readLedger without a space leaves out the entries of Prisma's own tables", async () => {
+    const { client } = clientWith(installedSpace, {
+      ledger: [ledgerEntry(PRISMA_SPACE_ID), ledgerEntry('app')],
+    });
+    await client.connect('postgres://localhost/db');
+
+    expect(await client.readLedger()).toEqual([ledgerEntry('app')]);
+  });
+
+  it('readLedger for a named space returns that space', async () => {
+    const { client } = clientWith(installedSpace, {
+      ledger: [ledgerEntry(PRISMA_SPACE_ID), ledgerEntry('app')],
+    });
+    await client.connect('postgres://localhost/db');
+
+    expect(await client.readLedger(PRISMA_SPACE_ID)).toEqual([ledgerEntry(PRISMA_SPACE_ID)]);
   });
 });
