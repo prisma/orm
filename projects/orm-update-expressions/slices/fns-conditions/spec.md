@@ -152,7 +152,7 @@ One statement, applied where `fns` is typed and where it is built: a condition i
 
 The plan estimates 450 changed lines. This spec's estimate is about 600: source 230, tests 300, README, upgrade instructions and records 70. The difference is the third parameter of `createFunctions` (14 call sites in source, 26 in tests) and the ORM acceptance types, which the plan entry did not count. After dispatch 1 (442 changed lines outside `projects/`) the estimate for the slice is about 700.
 
-Measured against `origin/main` (`13ac47d1ea53d`) on 2026-12-01 after the walkthrough changes, outside `projects/` and the generated `api.txt`: 1,207 changed lines without the five `api-breaks.json` files, 1,553 with them. Before those changes the counts were 875 and 1,147. The records are copied from the output of the compatibility check; only their one-line reasons are written by hand.
+Measured against `origin/main` (`13ac47d1ea53d`) on 2026-12-01 after the walkthrough changes, outside `projects/` and the generated `api.txt`: 1,225 changed lines without the five `api-breaks.json` files, 1,571 with them (against `af32d5340aa48`, after the second rebase). Before those changes the counts were 875 and 1,147. The records are copied from the output of the compatibility check; only their one-line reasons are written by hand.
 
 ## Open questions
 
@@ -183,6 +183,8 @@ Decided by the operator on 2026-12-01 in a walkthrough of the pull request:
 - The limit of 1,000 changed lines no longer stops the slice.
 
 After a review comment on the pull request (2026-12-01): `booleanCodecIdOf`, `isExpressionNode` and `BooleanCodecId` are not published. They exist only so that the query builder and the ORM client can reach them, and `packages/9-public/AGENTS.md` says such an export does not belong in a package users depend on. They are exported from the `functions` path of `relational-core`, which is not published. The operator decided on the same day that the upgrade instructions do not mention code typed without a concrete contract.
+
+After the second rebase (2026-12-01, `main` at `af32d5340aa48` with slice 4 merged): `updateAll` accepts a condition from `fns` as the value of a non-null boolean field when none of its operands is nullable, because the condition is typed non-null. On `main` it was refused, since every condition was typed nullable. A condition with an ORM filter operand is accepted only for a nullable field. A type test states both cases; no test runs such an update against a database in this slice. Slice 4's spec says conditions as values arrive with `field-conditions`; this is earlier than that for `fns` conditions.
 
 The operator also ruled on 2026-11-30 that the files under `projects/` do not count toward the limit of 1,000 changed lines.
 
