@@ -546,7 +546,7 @@
 (not exported) type DefinitionTarget<Definition> = Definition extends { readonly target: infer Target; } ? Target : never
 (not exported) type DefinitionTargetId<Definition> = Definition extends { readonly target: TargetPackRef<'sql', infer Target>; } ? Target : never
 (not exported) type DefinitionTypes<Definition> = Definition extends { readonly databaseTypes?: unknown; } ? Present<Definition['databaseTypes']> extends Record<string, StorageType> ? Present<Definition['databaseTypes']> : Record<never, never> : Record<never, never>
-(not exported) type DeriveExtFunctions<OT extends QueryOperationTypesBase> = { [Name in QueryOperationNames<OT>]: Overloads<ImplOf<QueryOperationsNamed<OT, Name>>>; }
+(not exported) type DeriveExtFunctions<OT extends QueryOperationTypesBase> = { [Name in QueryOperationNames<OT>]: QueryOperationOverloads<ImplOf<QueryOperationsNamed<OT, Name>>>; }
 (not exported) type DerivedCapabilities<Definition> = EnabledCapabilities<OverrideCapabilities<OverrideCapabilities<Defaulted<ExtractPackCapabilities<DefinitionTarget<Definition>>, Record<never, never>>, Defaulted<ExtractPackCapabilities<DefinitionAdapter<Definition>>, Record<never, never>>>, Defaulted<DefinitionRequiredCapabilities<Definition>, Record<never, never>>>>
 (not exported) type DerivedWireNamePrefix<Name extends string, Kept extends string = '', Bytes extends readonly unknown[] = []> = string extends Name ? string : Bytes['length'] extends 54 ? Kept : Name extends `${infer Character}${infer Rest}` ? Character extends AsciiCharacter ? DerivedWireNamePrefix<Rest, `${Kept}${Character}`, [...Bytes, unknown]> : never : Kept
 (not exported) type DerivesBackingIndex<Definition, Intent> = [Present<Intent>] extends [never] ? DefaultForeignKeyIndex<Definition> : Present<Intent> extends false ? false : Present<Intent> extends true ? true : Present<Intent> extends string ? string extends Present<Intent> ? DefaultForeignKeyIndex<Definition> : false : DefaultForeignKeyIndex<Definition>
@@ -856,10 +856,8 @@
 (not exported) type OrmNamespace<TContract extends Contract<SqlStorage>, TCollections extends CollectionClasses, NsId extends keyof TContract['domain']['namespaces']> = { [K in NamespaceModelNames<TContract, NsId>]: ModelCollection_2<TContract, TCollections, NsId & string, K>; }
 (not exported) type OrmOperation<Impl, CT extends Record<string, unknown>> = Impl extends { (...args: infer A1): infer R1; (...args: infer A2): infer R2; (...args: infer A3): infer R3; (...args: infer A4): infer R4; } ? SameSignature<[A1, R1] | [A2, R2] | [A3, R3], [A4, R4]> extends true ? (...args: A4) => OrmFunctionResult<R4, CT> : { (...args: A1): OrmFunctionResult<R1, CT>; (...args: A2): OrmFunctionResult<R2, CT>; (...args: A3): OrmFunctionResult<R3, CT>; (...args: A4): OrmFunctionResult<R4, CT>; } : Impl
 (not exported) type OrmOperationOf<Op, CT extends Record<string, unknown>> = Op extends { readonly impl: infer Impl; } ? OrmOperation<Impl, CT> : never
-(not exported) type OrmOverloads<Functions> = [Functions] extends [never] ? never : UnionToIntersection<Functions>
 (not exported) type OverloadResult<Descriptor> = { readonly output: Descriptor extends { readonly output: { readonly kind: 'codec'; readonly codecId: infer Output; }; } ? Output : 'self'; readonly nullable: Descriptor extends { readonly nullable: infer Nullable; } ? Nullable : never; }
 (not exported) type OverloadTable<Descriptors> = { readonly [Operation in OperationsOf<Descriptors>]: OperationOverloads<Extract<Descriptors, { readonly operation: Operation; }>>; }
-(not exported) type Overloads<Impls> = [Impls] extends [never] ? never : UnionToIntersection<Impls>
 (not exported) type OverrideCapabilities<Earlier, Later> = { readonly [Namespace in keyof Earlier | keyof Later]: Namespace extends keyof Later ? Namespace extends keyof Earlier ? Omit<Earlier[Namespace], keyof Later[Namespace]> & Later[Namespace] : Later[Namespace] : Namespace extends keyof Earlier ? Earlier[Namespace] : never; }
 (not exported) type PackAggregateDescriptors<Pack> = Pack extends { readonly types?: infer Types; } ? Present<Types> extends { readonly aggregateDescriptors?: infer Descriptors; } ? Present<Descriptors> extends ReadonlyArray<infer Descriptor> ? Descriptor extends { readonly operation: infer Operation; } ? string extends Operation ? never : Descriptor : never : never : never : never
 (not exported) type PackAwareIndex<IndexTypes extends IndexTypeMap_2> = { <FieldNames extends readonly string[], const Name extends string | undefined = undefined, const Map extends string | undefined = undefined, const Type extends (keyof IndexTypes & string) | undefined = undefined, const Where extends SqlExpression | undefined = undefined, const Unique extends boolean | undefined = undefined>(fields: { readonly [K in keyof FieldNames]: ColumnRef<FieldNames[K] & string>; }, options?: IndexInput_2<Name, IndexTypes> & IndexSpecCapture<Map, Type, Where, Unique, IndexTypes>): IndexConstraint<FieldNames, NoInfer<Name>, IndexSpecFrom<NoInfer<Map>, NoInfer<Type>, NoInfer<Where>, NoInfer<Unique>, IndexTypes>>; <const Name extends string | undefined = undefined, const Map extends string | undefined = undefined, const Type extends (keyof IndexTypes & string) | undefined = undefined, const Where extends SqlExpression | undefined = undefined, const Unique extends boolean | undefined = undefined>(options: ExpressionIndexInput<Name, IndexTypes> & IndexSpecCapture<Map, Type, Where, Unique, IndexTypes>): IndexConstraint<never, NoInfer<Name>, IndexSpecFrom<NoInfer<Map>, NoInfer<Type>, NoInfer<Where>, NoInfer<Unique>, IndexTypes>>; }
@@ -1817,6 +1815,7 @@
 ./contract/types: type NamespacedFieldTypeMap = Record<string, Record<string, Record<string, unknown>>>
 ./contract/types: type NamespacedStorageColumnTypeMap = Record<string, Record<string, Record<string, unknown>>>
 ./contract/types: type QueryOperationNames<OT> = OT extends unknown ? keyof { [Name in keyof OT as string extends Name ? never : Name]: unknown; } & string : never
+./contract/types: type QueryOperationOverloads<Functions> = [Functions] extends [never] ? never : UnionToIntersection<Functions>
 ./contract/types: type QueryOperationReturn = { readonly returnType: { readonly codecId: string; readonly nullable: boolean; }; }
 ./contract/types: type QueryOperationSelfSpec = { readonly codecId: string; readonly traits?: never; readonly many?: never; } | { readonly many: true; readonly elementTraits?: readonly CodecTrait[]; readonly codecId?: never; readonly traits?: never; } | { readonly traits: readonly CodecTrait[]; readonly codecId?: never; readonly many?: never; }
 ./contract/types: type QueryOperationTypeEntry = { readonly self?: QueryOperationSelfSpec; readonly impl: (...args: never[]) => QueryOperationReturn; }
@@ -2244,6 +2243,7 @@
 ./contract: type NamespacedFieldTypeMap = Record<string, Record<string, Record<string, unknown>>>
 ./contract: type NamespacedStorageColumnTypeMap = Record<string, Record<string, Record<string, unknown>>>
 ./contract: type QueryOperationNames<OT> = OT extends unknown ? keyof { [Name in keyof OT as string extends Name ? never : Name]: unknown; } & string : never
+./contract: type QueryOperationOverloads<Functions> = [Functions] extends [never] ? never : UnionToIntersection<Functions>
 ./contract: type QueryOperationReturn = { readonly returnType: { readonly codecId: string; readonly nullable: boolean; }; }
 ./contract: type QueryOperationSelfSpec = { readonly codecId: string; readonly traits?: never; readonly many?: never; } | { readonly many: true; readonly elementTraits?: readonly CodecTrait[]; readonly codecId?: never; readonly traits?: never; } | { readonly traits: readonly CodecTrait[]; readonly codecId?: never; readonly many?: never; }
 ./contract: type QueryOperationTypeEntry = { readonly self?: QueryOperationSelfSpec; readonly impl: (...args: never[]) => QueryOperationReturn; }
@@ -3016,6 +3016,7 @@
 ./family/runtime: interface ResolvedStorageTable, readonly required property table: StorageTable
 ./family/verify: function parseContractSignatureRow(row: unknown): ContractSignatureRecord
 ./family/verify: type ContractSignatureRow = { core_hash: string; profile_hash: string; contract_json: null | unknown; canonical_version: null | number; updated_at: Date | string; app_tag: null | string; meta: null | unknown; invariants: unknown; }
+./operations: const objectMemberNames: ReadonlySet<string>
 ./operations: const reservedQueryOperationNames: ReadonlySet<string>
 ./operations: function createSqlOperationRegistry(): SqlOperationRegistry
 ./operations: interface SqlLoweringSpec
@@ -3023,7 +3024,7 @@
 ./operations: interface SqlLoweringSpec, readonly required property template: string
 ./operations: interface SqlOperationRegistry
 ./operations: interface SqlOperationRegistry, required method register(name: string, descriptor: SqlOperationDescriptor, contributedBy: string): void
-./operations: interface SqlOperationRegistry, required method settle(codecs: Iterable<OperationCodecTraits>, targetId?: string): SqlQueryOperations
+./operations: interface SqlOperationRegistry, required method settle(codecs: Iterable<OperationCodecTraits>, targetId: string): SqlQueryOperations
 ./operations: interface SqlQueryOperations extends SettledOperations<SqlOperationEntry>
 ./operations: interface SqlQueryOperations, readonly required property fromExtensions: ReadonlyMap<string, readonly SqlOperationEntry[]>
 ./operations: type SqlOperationDescriptor = OperationDescriptor<SqlOperationEntry>
@@ -3229,7 +3230,7 @@
 ./orm-client: type OrderableFieldNames<TContract extends Contract<SqlStorage>, ModelName extends string, NsId extends string = never> = keyof OrderableFields<TContract, ModelName, NsId> & string
 ./orm-client: type Ordered<C> = C & HasOrderBy
 ./orm-client: type OrmFunctions<TContract extends Contract<SqlStorage>> = OrmFunctionsOf<ExtractCodecTypes<TContract>, ExtractQueryOperationTypes<TContract>>
-./orm-client: type OrmFunctionsOf<CT extends Record<string, { readonly input: unknown; }>, OT extends QueryOperationTypesBase> = Omit<BuiltinFunctions<CT>, 'and' | 'or' | 'raw'> & { readonly raw: OrmRawSqlTag; readonly and: OrmLogicalFunction<CT>; readonly or: OrmLogicalFunction<CT>; } & { readonly [Name in QueryOperationNames<OT>]: OrmOverloads<OrmOperationOf<QueryOperationsNamed<OT, Name>, CT>>; }
+./orm-client: type OrmFunctionsOf<CT extends Record<string, { readonly input: unknown; }>, OT extends QueryOperationTypesBase> = Omit<BuiltinFunctions<CT>, 'and' | 'or' | 'raw'> & { readonly raw: OrmRawSqlTag; readonly and: OrmLogicalFunction<CT>; readonly or: OrmLogicalFunction<CT>; } & { readonly [Name in QueryOperationNames<OT>]: QueryOperationOverloads<OrmOperationOf<QueryOperationsNamed<OT, Name>, CT>>; }
 ./orm-client: type OrmRawSqlTag = (strings: TemplateStringsArray, ...values: RawSqlInterpolation[]) => OrmRawSqlBuilder
 ./orm-client: type PreparedFrom<Params, Q extends Preparable<unknown, unknown> | SqlQueryPlan> = Q extends Preparable<unknown, infer Result> ? PreparedRowQuery<Params, Result> : PreparedFor<Params, ResultType<Q>>
 ./orm-client: type QueryFragment<In, Out> = (collection: In) => Out
