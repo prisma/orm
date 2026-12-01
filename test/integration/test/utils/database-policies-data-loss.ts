@@ -319,7 +319,7 @@ export function definePolicyDataLossJourneys(
           nextActions: [
             {
               label: expect.stringContaining(
-                'run the command again without --to and without the --delete statements, which goes to the emitted contract and not to the one `production` names',
+                'run the command again without --to and without the --delete statements. That run goes to the emitted contract, not to the one `production` names',
               ),
             },
           ],

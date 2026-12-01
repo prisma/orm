@@ -66,7 +66,7 @@ const THROUGH_SWAP = usersPsl('  ACTIVE = "prisma_swap_1"\n  ARCHIVED = "prisma_
 const SWAP_REFUSAL = {
   summary:
     'Cannot change the stored values of enum "Status": enum values "Status.ACTIVE" and "Status.ARCHIVED" move stored values in a cycle, "active" to "archived" and "archived" to "active", and a rewrite of one would overwrite the other before it is read',
-  why: 'The plan rewrites a changed stored value in every document that holds it, one value at a time, so when values trade places, whichever is rewritten first overwrites the other before it is read. Make the change in two plans. First, in the contract source, give "Status.ACTIVE" a stored value no member stores, such as "prisma_swap_1"; give "Status.ARCHIVED" a stored value no member stores, such as "prisma_swap_2"; then run `prisma contract emit`; then plan and apply that. Second, give "Status.ACTIVE" the stored value "archived"; give "Status.ARCHIVED" the stored value "active"; then run `prisma contract emit`; then plan again.',
+  why: 'The plan rewrites a changed stored value in every document that holds it, one value at a time, so when values trade places, whichever is rewritten first overwrites the other before it is read. Make the change in two plans. First, in the contract source, give "Status.ACTIVE" a stored value no member stores, such as "prisma_swap_1" and give "Status.ARCHIVED" a stored value no member stores, such as "prisma_swap_2"; then run `prisma contract emit`; then plan and apply that. Second, give "Status.ACTIVE" the stored value "archived" and give "Status.ARCHIVED" the stored value "active"; then run `prisma contract emit`; then plan again.',
 };
 
 const SWAPPED_DOCUMENTS: readonly Document[] = [

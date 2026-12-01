@@ -368,7 +368,7 @@ withTempDir(({ createTempDir }) => {
           .map((action) => action.label)
           .join('\n');
         const followed =
-          /keep the field optional: .*?delete `([^`]+)`.*?plan it again with `\S+ migration plan ([^`]+)`/i.exec(
+          /to keep the field optional, .*?then delete `([^`]+)`.*?plan the migration again with `\S+ migration plan ([^`]+)`/i.exec(
             advice,
           );
         expect(followed, advice).not.toBeNull();
