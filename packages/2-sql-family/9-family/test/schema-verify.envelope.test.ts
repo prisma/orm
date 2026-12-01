@@ -165,7 +165,7 @@ describe('verifySqlSchemaByDiff refuses a database that does not provide capabil
         extensions: [],
         checkIntegrity: () => [],
       }),
-      markersBySpaceId: new Map(),
+      signaturesBySpaceId: new Map(),
       schemaIntrospection: database,
       mode: 'strict',
       verifySchemaForSpace: () =>

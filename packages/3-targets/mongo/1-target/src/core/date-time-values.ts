@@ -7,6 +7,7 @@ import {
   temporalFromText,
   temporalToText,
 } from '@internal/type-implementations/temporal-text';
+import { InvariantError } from '@internal/utils/invariant-error';
 import {
   errorDateTimeUnreadable,
   errorDateTimeUnwritable,
@@ -162,5 +163,9 @@ export function storedTextOfTemporal(
         });
       }
       return storedTextForWrite(identity.codecId, encoded.text, stored);
+    default: {
+      const later: '%future added value' = encoded.kind;
+      throw new InvariantError(`temporalToText returned a result of kind "${later}".`);
+    }
   }
 }

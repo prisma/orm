@@ -96,7 +96,7 @@ describe('integration: whole-query raw statements', { timeout: timeouts.database
       context,
       adapter: stackInstance.adapter,
       driver,
-      verifyMarker: false,
+      verifyContractSignature: false,
     });
 
     closeFns.push(

@@ -18,6 +18,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import {
   createDriver,
   createMigrationPlan,
+  createPrismaTables,
   createTestDatabase,
   familyInstance,
   formatRunnerFailure,
@@ -140,6 +141,7 @@ describe('migration apply runner independence from the contract snapshot store -
   beforeAll(async () => {
     database = await createTestDatabase();
     driver = await createDriver(database.connectionString);
+    await createPrismaTables(driver);
     tmpRoot = await mkdtemp(join(tmpdir(), 'prisma-pg-runner-independence-'));
     migrationsDir = join(tmpRoot, 'migrations');
     appMigrationsDir = join(migrationsDir, 'app');
@@ -291,11 +293,11 @@ describe('migration apply runner independence from the contract snapshot store -
       if (!result2.ok) throw new Error(formatRunnerFailure(result2.failure));
       expect(result2.value.perSpaceResults[0]?.value).toMatchObject({ operationsExecuted: 1 });
 
-      const markerRow = await driver.query<{ core_hash: string }>(
-        'select core_hash from prisma_contract.marker where space = $1',
+      const signatureRow = await driver.query<{ core_hash: string }>(
+        'select core_hash from prisma.signatures where space = $1',
         ['app'],
       );
-      expect(markerRow.rows[0]?.core_hash).toBe(STORAGE_HASH_C2);
+      expect(signatureRow.rows[0]?.core_hash).toBe(STORAGE_HASH_C2);
 
       const cols = await driver.query<{ column_name: string }>(
         "select column_name from information_schema.columns where table_schema='public' and table_name='user' order by column_name",

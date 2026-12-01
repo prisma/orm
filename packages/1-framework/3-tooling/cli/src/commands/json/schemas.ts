@@ -1,8 +1,3 @@
-import {
-  ACCESS_WIDENING_LEVELS,
-  CHANGE_STRATEGIES,
-  DATA_LOSS_LEVELS,
-} from '@internal/framework-components/control';
 import { type } from 'arktype';
 
 export const migrationEntrySchema = type({
@@ -87,15 +82,22 @@ const contractUnreadableDiagnosticSchema = type({
   hints: 'string[]',
 });
 
-const markerNotInHistoryDiagnosticSchema = type({
-  code: '"MIGRATION.MARKER_NOT_IN_HISTORY"',
+const signatureMissingDiagnosticSchema = type({
+  code: '"CONTRACT.SIGNATURE_MISSING"',
   severity: '"warn" | "info"',
   message: 'string',
   hints: 'string[]',
 });
 
-const markerPoliciesUnreadableDiagnosticSchema = type({
-  code: '"CONTRACT.MARKER_ROW_CORRUPT"',
+const signatureNotInGraphDiagnosticSchema = type({
+  code: '"MIGRATION.SIGNATURE_NOT_IN_GRAPH"',
+  severity: '"warn" | "info"',
+  message: 'string',
+  hints: 'string[]',
+});
+
+const policiesUnreadableDiagnosticSchema = type({
+  code: '"CONTRACT.DATABASE_POLICIES_CORRUPT" | "CONTRACT.DATABASE_POLICIES_READ_FAILED"',
   severity: '"warn" | "info"',
   message: 'string',
   hints: 'string[]',
@@ -117,8 +119,9 @@ const unreadableFileDiagnosticSchema = type({
 });
 
 export const statusDiagnosticSchema = contractUnreadableDiagnosticSchema
-  .or(markerNotInHistoryDiagnosticSchema)
-  .or(markerPoliciesUnreadableDiagnosticSchema)
+  .or(signatureMissingDiagnosticSchema)
+  .or(signatureNotInGraphDiagnosticSchema)
+  .or(policiesUnreadableDiagnosticSchema)
   .or(missingInvariantsDiagnosticSchema)
   .or(unreadableFileDiagnosticSchema);
 
@@ -133,9 +136,10 @@ export const migrationStatusSpaceSchema = type({
 
 export type MigrationStatusSpace = typeof migrationStatusSpaceSchema.infer;
 
-const changeStrategies = type.enumerated(...CHANGE_STRATEGIES).array();
-const dataLossLevel = type.enumerated(...DATA_LOSS_LEVELS);
-const accessWideningLevel = type.enumerated(...ACCESS_WIDENING_LEVELS);
+/** A policy value as a string: a later release may write one this release does not name. */
+const changeStrategies = type('string[]');
+const dataLossLevel = type('string');
+const accessWideningLevel = type('string');
 
 const policyDifferenceSchema = type({
   setting: '"change"',

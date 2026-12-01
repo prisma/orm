@@ -2,7 +2,7 @@ import type { DiffableNode, SchemaNodeRef } from '@internal/framework-components
 import { freezeNode } from '@internal/framework-components/ir';
 import { isArrayEqual } from '@internal/utils/array-equal';
 import { blindCast } from '@internal/utils/casts';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { nameOf, normalizeIndexOptionValue, type SqlObjectNaming } from '../naming';
 import { RelationalSchemaNodeKind } from './schema-node-kinds';
 import type { SqlAnnotations } from './sql-column-ir';
@@ -108,7 +108,7 @@ export class SqlIndexIR extends SqlSchemaIRNode implements DiffableNode {
     super();
     const name = nameOf(input.naming);
     if ((input.columns === undefined) === (input.expression === undefined)) {
-      throw new InternalError(
+      throw new InvariantError(
         `SqlIndexIR "${name}": exactly one of columns or expression must be set.`,
       );
     }

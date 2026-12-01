@@ -269,7 +269,7 @@ withTempDir(({ createTempDir }) => {
         expect((await runContractEmit(ctx)).exitCode).toBe(0);
         const summary = await statusSummary(ctx);
         expect(summary).toBe(
-          'No migrations found. Run `{bin} migration plan --from @empty --name <name>` to author the first. The database has no marker, so a plan from `@empty` fits only an empty database. A database that is not empty needs adopting first: emit the contract that describes it as it is, before your change, and record it with `{bin} db sign`, then plan from there.',
+          'No migrations found. Run `{bin} migration plan --from @empty --name <name>` to author the first. The database has no contract signature, so a plan from `@empty` fits only an empty database. A database that is not empty needs adopting first: emit the contract that describes it as it is, before your change, and record it with `{bin} db sign`, then plan from there.',
         );
         await planAsAdvised(ctx, summary);
         expect((await runMigrate(ctx)).exitCode).toBe(0);
@@ -279,7 +279,7 @@ withTempDir(({ createTempDir }) => {
     );
 
     it(
-      'with no migrations and a database with tables but no marker, names db sign, which leads to a plan that runs',
+      'with no migrations and a database with tables but no signature, names db sign, which leads to a plan that runs',
       () =>
         withDevDatabase(async ({ connectionString }) => {
           const ctx = setupJourney({ connectionString, createTempDir });

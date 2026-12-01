@@ -1,4 +1,4 @@
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { join } from 'pathe';
 import { EMPTY_CONTRACT_HASH } from './constants';
 import { readMigrationPackage, readMigrationsDir } from './io';
@@ -23,11 +23,11 @@ export type ExtensionSpaceApplyPathOutcome =
       /**
        * Sorted, deduplicated invariant ids covered by the walked path.
        * Mirrors the on-disk `providedInvariants` summed across edges and
-       * canonicalised — what the runner stamps on the marker after apply.
+       * canonicalised — what the runner stamps on the signature after apply.
        */
       readonly providedInvariants: readonly string[];
       /**
-       * Path operations in apply order. Empty when the marker is already
+       * Path operations in apply order. Empty when the signature is already
        * at the recorded head (no-op).
        */
       readonly pathOps: MigrationOps;
@@ -45,7 +45,8 @@ export type ExtensionSpaceApplyPathOutcome =
       readonly missing: readonly string[];
       readonly structuralPath: readonly { readonly dirName: string; readonly to: string }[];
     }
-  | { readonly kind: 'contractSpaceHeadRefMissing' };
+  | { readonly kind: 'contractSpaceHeadRefMissing' }
+  | { readonly kind: '%future added value' };
 
 /**
  * Inputs to {@link computeExtensionSpaceApplyPath}. The helper is
@@ -53,21 +54,21 @@ export type ExtensionSpaceApplyPathOutcome =
  *
  * - `projectMigrationsDir` is the project's top-level `migrations/` dir.
  * - `spaceId` selects the per-space subdirectory under it.
- * - `currentMarkerHash` / `currentMarkerInvariants` come from the live
- *   marker row keyed by `space = <spaceId>`. `null` hash = no marker yet
+ * - `currentSignatureHash` / `currentSignatureInvariants` come from the live
+ *   signature row keyed by `space = <spaceId>`. `null` hash = no signature yet
  *   (the pathfinder treats this as the empty-contract sentinel per ADR
  *   208).
  */
 export interface ComputeExtensionSpaceApplyPathInputs {
   readonly projectMigrationsDir: string;
   readonly spaceId: string;
-  readonly currentMarkerHash: string | null;
-  readonly currentMarkerInvariants: readonly string[];
+  readonly currentSignatureHash: string | null;
+  readonly currentSignatureInvariants: readonly string[];
 }
 
 /**
  * Compute the apply path for an extension contract space — the shortest
- * sequence of on-disk migration packages that walks the live marker
+ * sequence of on-disk migration packages that walks the live signature
  * forward to the on-disk head ref hash, covering every required
  * invariant.
  *
@@ -77,11 +78,11 @@ export interface ComputeExtensionSpaceApplyPathInputs {
  * runnable without the descriptor source on disk.
  *
  * Behaviour:
- * - Returns `{ kind: 'ok', pathOps: [], … }` when the marker is already
+ * - Returns `{ kind: 'ok', pathOps: [], … }` when the signature is already
  *   at the recorded head and no required invariants are missing.
- * - Returns `{ kind: 'unreachable' }` when the marker hash is not
+ * - Returns `{ kind: 'unreachable' }` when the signature hash is not
  *   structurally connected to the recorded head in the graph.
- * - Returns `{ kind: 'unsatisfiable', missing, … }` when the marker is
+ * - Returns `{ kind: 'unsatisfiable', missing, … }` when the signature is
  *   reachable but no path covers the required invariants.
  * - Returns `{ kind: 'contractSpaceHeadRefMissing' }` when the per-space
  *   `refs/head.json` is absent — the precheck verifier should already
@@ -91,7 +92,8 @@ export interface ComputeExtensionSpaceApplyPathInputs {
 export async function computeExtensionSpaceApplyPath(
   inputs: ComputeExtensionSpaceApplyPathInputs,
 ): Promise<ExtensionSpaceApplyPathOutcome> {
-  const { projectMigrationsDir, spaceId, currentMarkerHash, currentMarkerInvariants } = inputs;
+  const { projectMigrationsDir, spaceId, currentSignatureHash, currentSignatureInvariants } =
+    inputs;
 
   const contractSpaceHeadRef = await readContractSpaceHeadRef(projectMigrationsDir, spaceId);
   if (contractSpaceHeadRef === null) {
@@ -110,12 +112,12 @@ export async function computeExtensionSpaceApplyPath(
   }
   const graph = reconstructGraph(packages);
 
-  // Live-marker layer encodes "no prior state" as EMPTY_CONTRACT_HASH;
-  // mirror the `migrate` flow so a fresh-marker initial walk
+  // Live-signature layer encodes "no prior state" as EMPTY_CONTRACT_HASH;
+  // mirror the `migrate` flow so a fresh-signature initial walk
   // hits the baseline migration whose `from` is EMPTY_CONTRACT_HASH.
-  const fromHash = currentMarkerHash ?? EMPTY_CONTRACT_HASH;
+  const fromHash = currentSignatureHash ?? EMPTY_CONTRACT_HASH;
   const required = new Set(
-    contractSpaceHeadRef.invariants.filter((id) => !currentMarkerInvariants.includes(id)),
+    contractSpaceHeadRef.invariants.filter((id) => !currentSignatureInvariants.includes(id)),
   );
 
   const outcome = findPathWithDecision(graph, fromHash, contractSpaceHeadRef.hash, { required });
@@ -143,7 +145,7 @@ export async function computeExtensionSpaceApplyPath(
       // Path edges always come from the same `packages` array, so this
       // is only reachable when the graph is internally inconsistent —
       // surface it loudly rather than silently truncating the path.
-      throw new InternalError(
+      throw new InvariantError(
         `Migration package missing for edge ${edge.migrationHash} in space "${spaceId}"`,
       );
     }

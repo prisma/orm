@@ -4,6 +4,7 @@ import { join } from 'pathe';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   buildProject,
+  buildProjectWithoutMigrations,
   C1,
   C2,
   contractEnvelope,
@@ -25,7 +26,7 @@ async function projectWithProductionRef(): Promise<string> {
     invariants: [],
     policies: { change: ['migrate'] },
   });
-  mocks.readAllMarkers.mockResolvedValue(new Map());
+  mocks.readAllSignatures.mockResolvedValue(new Map());
   return cwd;
 }
 
@@ -48,6 +49,34 @@ describe('db migrate --show, a ref that declares policies', () => {
         },
       },
     });
+  });
+
+  it("compares the ref with the policies the database's config records, not with the signatures", async () => {
+    const cwd = await projectWithProductionRef();
+    mocks.readDatabaseConfig.mockResolvedValue({ policies: { change: ['migrate'] } });
+
+    const run = await harness(ormConfig(cwd)).run(
+      ['db', 'migrate', '--show', '--to', 'production', '--json'],
+      { cwd },
+    );
+
+    expect({ exitCode: run.exitCode, read: mocks.readDatabaseConfig.mock.calls.length }).toEqual({
+      exitCode: 0,
+      read: 1,
+    });
+  });
+
+  it('offers no db sign to adopt a database with no signature whose change policy permits only migrations', async () => {
+    const cwd = await buildProjectWithoutMigrations();
+    mocks.readDatabaseConfig.mockResolvedValue({ policies: { change: ['migrate'] } });
+
+    const run = await harness(ormConfig(cwd)).run(['db', 'migrate', '--show'], { cwd });
+
+    const output = run.stdout + run.stderr;
+    expect(output).toContain(
+      "This database's change policy permits only migrations, so `db sign` cannot adopt it: if it is not empty, report it to whoever owns the database",
+    );
+    expect(output).not.toContain('db sign --db');
   });
 
   it('previews the route when --permit-policy-change consents', async () => {
@@ -147,7 +176,7 @@ describe('db migrate --show, a database whose data protection policy forbids dat
       ],
     );
     await writeFile(join(cwd, 'contract.json'), JSON.stringify(contractEnvelope(c3)));
-    mocks.readAllMarkers.mockResolvedValue(
+    mocks.readAllSignatures.mockResolvedValue(
       new Map([
         [
           'app',

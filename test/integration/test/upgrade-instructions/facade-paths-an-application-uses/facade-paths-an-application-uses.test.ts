@@ -29,8 +29,8 @@ const repoRoot = join(here, '../../../../..');
  * Each removed facade path and the module it forwarded, read from the
  * `./<path>: everything from <module>` lines of the facades' `api.txt` at the
  * commit before the facades stopped forwarding them. The families have since
- * renamed `contract/canonicalization-hooks` to `contract/normal-form`, so those
- * rows name the new path.
+ * renamed `contract/canonicalization-hooks` to `contract/normal-form`, and MySQL
+ * `target/marker-lock` to `target/signature-lock`, so those rows name the new path.
  */
 const forwardedPaths: ReadonlyArray<{ readonly path: string; readonly forwarded: string }> =
   JSON.parse(readFileSync(join(here, 'fixtures/forwarded-paths.json'), 'utf8'));

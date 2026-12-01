@@ -14,7 +14,7 @@ import {
 import { planMigrationAndSelfEmit } from './utils/journey-test-helpers';
 
 /**
- * Each extension pack's contract declares its extension, so `db sign` adopts a database that has the extension without running a migration, and a database on the pack's old head, whose marker records the old install invariant, moves to the new head with `db migrate`.
+ * Each extension pack's contract declares its extension, so `db sign` adopts a database that has the extension without running a migration, and a database on the pack's old head, whose signature records the old install invariant, moves to the new head with `db migrate`.
  *
  * PGlite ships `vector` but not `postgis`. For PostGIS the test records the extension in `pg_extension` directly, which is all that verification and the migration's checks read. That row proves nothing about a real install, such as PostGIS's `geometry` type, and PGlite cannot run its `CREATE EXTENSION`, so for it the upgrade migration is shown to attempt it and fail.
  */
@@ -121,19 +121,19 @@ async function installedExtensions(connectionString: string): Promise<readonly s
 async function appliedMigrations(connectionString: string, spaceId: string): Promise<string[]> {
   return withClient(connectionString, async (client) => {
     const result = await client.query(
-      'SELECT migration_name FROM prisma_contract.ledger WHERE space = $1 ORDER BY id',
+      'SELECT migration_name FROM prisma.ledger WHERE space = $1 ORDER BY id',
       [spaceId],
     );
     return result.rows.map((row) => row.migration_name);
   });
 }
 
-async function markers(
+async function signatures(
   connectionString: string,
 ): Promise<Record<string, { readonly hash: string; readonly invariants: readonly string[] }>> {
   return withClient(connectionString, async (client) => {
     const result = await client.query(
-      'SELECT space, core_hash, invariants FROM prisma_contract.marker ORDER BY space',
+      "SELECT space, core_hash, invariants FROM prisma.signatures WHERE space <> '_prisma' ORDER BY space",
     );
     return Object.fromEntries(
       result.rows.map((row) => [row.space, { hash: row.core_hash, invariants: row.invariants }]),
@@ -160,14 +160,14 @@ withTempDir(({ createTempDir }) => {
     }
 
     it(
-      'signs a database that lists the extension and has no marker, which then verifies strictly',
+      'signs a database that lists the extension and has no signature, which then verifies strictly',
       async () => {
         await withDevDatabase(async ({ connectionString }) => {
           const project = await setUpProject(connectionString);
 
           const sign = await runOnEngine(project, ['db', 'sign']);
           expect(sign.exitCode, `db sign: ${sign.stderr}`).toBe(0);
-          expect((await markers(connectionString))[spaceId]).toEqual({
+          expect((await signatures(connectionString))[spaceId]).toEqual({
             hash: headHash,
             invariants: [],
           });
@@ -188,7 +188,7 @@ withTempDir(({ createTempDir }) => {
       const oldHead = oldHeadOf(pack);
       await withClient(connectionString, (client) =>
         client.query(
-          'UPDATE prisma_contract.marker SET core_hash = $1, invariants = $2::text[] WHERE space = $3',
+          'UPDATE prisma.signatures SET core_hash = $1, invariants = $2::text[] WHERE space = $3',
           [oldHead.hash, [oldHead.invariant], spaceId],
         ),
       );
@@ -203,7 +203,7 @@ withTempDir(({ createTempDir }) => {
 
           const migrate = await runOnEngine(project, ['db', 'migrate']);
           expect(migrate.exitCode, `db migrate: ${migrate.stderr}`).toBe(0);
-          expect((await markers(connectionString))[spaceId]).toEqual({
+          expect((await signatures(connectionString))[spaceId]).toEqual({
             hash: headHash,
             invariants: [oldHeadOf(pack).invariant],
           });
@@ -220,13 +220,13 @@ withTempDir(({ createTempDir }) => {
     );
 
     it(
-      'moves a database whose marker declares the extension in public to the new head with a migration that has no operations',
+      'moves a database whose signature declares the extension in public to the new head with a migration that has no operations',
       async () => {
         await withDevDatabase(async ({ connectionString }) => {
           const project = await setUpOnOldHead(connectionString);
           const { publicHead, dirName, ops } = searchPathMigrationOf(pack);
           await withClient(connectionString, (client) =>
-            client.query('UPDATE prisma_contract.marker SET core_hash = $1 WHERE space = $2', [
+            client.query('UPDATE prisma.signatures SET core_hash = $1 WHERE space = $2', [
               publicHead,
               spaceId,
             ]),
@@ -236,7 +236,7 @@ withTempDir(({ createTempDir }) => {
           expect(migrate.exitCode, `db migrate: ${migrate.stderr}`).toBe(0);
           expect(ops).toEqual([]);
           expect(await appliedMigrations(connectionString, spaceId)).toEqual([dirName]);
-          expect((await markers(connectionString))[spaceId]?.hash).toBe(headHash);
+          expect((await signatures(connectionString))[spaceId]?.hash).toBe(headHash);
 
           const verify = await runOnEngine(project, ['db', 'verify', '--strict']);
           expect(verify.exitCode, `db verify --strict: ${verify.stderr}`).toBe(0);
@@ -256,7 +256,7 @@ withTempDir(({ createTempDir }) => {
             const migrate = await runOnEngine(project, ['db', 'migrate']);
             expect(migrate.exitCode, `db migrate: ${migrate.stderr}`).toBe(0);
             expect(await installedExtensions(connectionString)).toContain(pack.extension);
-            expect((await markers(connectionString))[spaceId]).toEqual({
+            expect((await signatures(connectionString))[spaceId]).toEqual({
               hash: headHash,
               invariants: [oldHeadOf(pack).invariant],
             });
@@ -284,7 +284,7 @@ withTempDir(({ createTempDir }) => {
             expect(`${migrate.stdout}${migrate.stderr}`).toContain(
               `extension "${pack.extension}" is not available`,
             );
-            expect((await markers(connectionString))[spaceId]?.hash).toBe(oldHeadOf(pack).hash);
+            expect((await signatures(connectionString))[spaceId]?.hash).toBe(oldHeadOf(pack).hash);
           });
         },
         JOURNEY_TIMEOUT,

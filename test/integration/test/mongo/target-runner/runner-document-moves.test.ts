@@ -15,7 +15,7 @@ import { contract } from './runner-stored-name-fixtures';
 describe('a plan that moves documents into a collection whose validator it then replaces', {
   timeout: timeouts.spinUpMongoMemoryServer,
 }, () => {
-  const { db, initMarker, runOperations, plannedOperations, runStoppingAt, bothCollections } =
+  const { db, initSignature, runOperations, plannedOperations, runStoppingAt, bothCollections } =
     useDocumentMovesDatabase('document_moves');
 
   describe('a target that exists', () => {
@@ -56,7 +56,7 @@ describe('a plan that moves documents into a collection whose validator it then 
         validationAction: 'error',
       });
       await db().collection('members').insertOne({ guest: 'Grace' });
-      await initMarker(from);
+      await initSignature(from);
       return [...move, ...(await plannedOperations(from, to))];
     }
 
@@ -130,7 +130,7 @@ describe('a plan that moves documents into a collection whose validator it then 
       validationAction: 'error',
     });
     await db().collection('guests').insertOne({ guest: 'Grace' });
-    await initMarker(from);
+    await initSignature(from);
     const [rename, ...rest] = await plannedOperations(from, to);
     if (rename === undefined) throw new Error('Expected a plan');
     const operations = [rename, ...move, ...rest];
@@ -184,7 +184,7 @@ describe('a plan that moves documents into a collection whose validator it then 
       validationAction: 'error',
     });
     await db().collection('members').insertOne({ guest: 'Grace' });
-    await initMarker(from);
+    await initSignature(from);
     const copy = dataTransform('move User to members', {
       run: () =>
         rawAggregate(
@@ -252,7 +252,7 @@ describe('a plan that moves documents into a collection whose validator it then 
       validationAction: 'error',
     });
     await db().collection('members').insertOne({ guest: 'Grace' });
-    await initMarker(from);
+    await initSignature(from);
     const copy = dataTransform('move User to members', {
       run: () =>
         rawAggregate('users', [USERS, { $unset: ['extra'] }, { $merge: { into: 'members' } }], {
@@ -304,7 +304,7 @@ describe('a plan that moves documents into a collection whose validator it then 
       validationAction: 'error',
     });
     await db().collection('members').insertOne({ guest: 'Grace' });
-    await initMarker(from);
+    await initSignature(from);
     const operations = [...move, ...(await plannedOperations(from, to))];
     const result = await runOperations(operations, from, to, { policy });
     if (result.ok) throw new Error('Expected the validator check to stop the apply');
@@ -341,7 +341,7 @@ describe('a plan that moves documents into a collection whose validator it then 
     const inserted = await db()
       .collection('users')
       .insertMany([{ admin: 'Ada' }, { user: 7 }]);
-    await initMarker(from);
+    await initSignature(from);
     const [create, ...rest] = await plannedOperations(from, to);
     if (create === undefined) throw new Error('Expected a plan');
     const copy = dataTransform('move User to members', {
@@ -373,7 +373,7 @@ describe('a plan that moves documents into a collection whose validator it then 
     });
     await db().collection('members').createIndex({ user: 1 }, { unique: true });
     const target = await db().collection('members').insertOne({ user: 'Linus' });
-    await initMarker(from);
+    await initSignature(from);
     const copy = dataTransform('merge User into members', {
       run: () =>
         rawAggregate('users', [

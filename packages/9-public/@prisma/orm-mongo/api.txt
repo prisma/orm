@@ -14,11 +14,9 @@
 (not exported) type MongoCodecTypes = ExtractCodecTypesFromPack<typeof mongoTargetPack>
 (not exported) type MongoContractInput<Extensions extends ExtensionsConstraint> = Omit<ContractInput<MongoFamilyPack, MongoTargetPack, Record<never, never>, Record<never, never>, Extensions>, 'family' | 'target'> & { readonly family?: never; readonly target?: never; }
 (not exported) type MongoExtensionPacks = Record<string, ExtensionPackRef<'mongo', string>>
-(not exported) type MongoFamilyPack = typeof mongoFamilyPack
 (not exported) type MongoHelpers = ContractAuthoringHelpers<typeof mongoFamilyPack, typeof mongoTargetPack>
 (not exported) type MongoHelpers_2<Extensions extends ExtensionsConstraint> = Parameters<ContractFactory<Record<never, never>, Record<never, never>, undefined, MongoFamilyPack, MongoTargetPack, Extensions>>[0]
 (not exported) type MongoScaffoldInput<Extensions extends ExtensionsConstraint> = Omit<ContractScaffold<MongoFamilyPack, MongoTargetPack, Extensions>, 'family' | 'target'> & { readonly family?: never; readonly target?: never; }
-(not exported) type MongoTargetPack = typeof mongoTargetPack
 (not exported) type UnboundEnums<TContract extends MongoContractWithTypeMaps<MongoContract, AnyMongoTypeMaps>> = MongoStaticContext<TContract>['enums']
 (not exported) type UnboundEnums_2<TContract extends MongoContractWithTypeMaps<MongoContract, AnyMongoTypeMaps>> = NamespacedEnums<TContract>[typeof UNBOUND_NAMESPACE_ID]
 ./bson: export Binary from mongodb
@@ -54,14 +52,16 @@
 ./contract-builder: export type FieldReference from @prisma/orm-family-mongo/contract-ts/contract-builder
 ./contract-builder: export type ModelBuilder from @prisma/orm-family-mongo/contract-ts/contract-builder
 ./contract-builder: export type MongoContractResult from @prisma/orm-family-mongo/contract-ts/contract-builder
+./contract-builder: export type MongoFamilyPack from @prisma/orm-family-mongo/family/pack
+./contract-builder: export type MongoTargetPack from @prisma/orm-target-mongo/target/pack
 ./contract-builder: export type RelationBuilder from @prisma/orm-family-mongo/contract-ts/contract-builder
 ./contract-builder: export type ValueObjectBuilder from @prisma/orm-family-mongo/contract-ts/contract-builder
 ./contract-builder: export valueObject from @prisma/orm-family-mongo/contract-ts/contract-builder
 ./contract-builder: function defineContract<const Extensions extends ExtensionsConstraint, const Scaffold extends MongoScaffoldInput<Extensions>, const Built extends { readonly models?: Record<string, unknown>; readonly valueObjects?: Record<string, unknown>; readonly roots?: Record<string, string>; }>(scaffold: Scaffold & { readonly extensions?: Extensions; }, factory: (helpers: MongoHelpers_2<Extensions>) => Built): MongoContractResult<Omit<Scaffold, 'family' | 'target'> & Built & { readonly family: MongoFamilyPack; readonly target: MongoTargetPack; }>
 ./contract-builder: function defineContract<const Input extends MongoContractInput<ExtensionsConstraint>>(input: Input): MongoContractResult<Omit<Input, 'family' | 'target'> & { readonly family: MongoFamilyPack; readonly target: MongoTargetPack; }>
-./contract-types: everything from @prisma/orm-family-mongo/contract
-./contract-types: everything from @prisma/orm-framework/contract/types
-./contract-types: everything from @prisma/orm-target-mongo/target/codec-types
+./contract-types: everything from @prisma/orm-family-mongo/contract, as types
+./contract-types: everything from @prisma/orm-framework/contract/types, as types
+./contract-types: everything from @prisma/orm-target-mongo/target/codec-types, as types
 ./contract/types: everything from @prisma/orm-framework/contract/types
 ./control: export type ControlClient from @prisma/orm-toolchain/cli/control-api
 ./control: function createMongoControlClient(options?: MongoControlClientOptions): ControlClient

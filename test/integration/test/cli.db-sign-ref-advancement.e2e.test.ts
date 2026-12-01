@@ -239,7 +239,7 @@ withTempDir(({ createTempDir }) => {
     );
 
     it(
-      '--no-advance-ref writes the marker but no ref and no snapshot',
+      '--no-advance-ref writes the signature but no ref and no snapshot',
       async () => {
         await withDevDatabase(async ({ connectionString }) => {
           const ctx = await setupInferredProject(connectionString, createTempDir);
@@ -252,7 +252,7 @@ withTempDir(({ createTempDir }) => {
           expect(snapshotExists(ctx, signedHash)).toBe(false);
           await withClient(connectionString, async (client) => {
             const result = await client.query(
-              'select core_hash from prisma_contract.marker where space = $1',
+              'select core_hash from prisma.signatures where space = $1',
               ['app'],
             );
             expect(result.rows).toHaveLength(1);

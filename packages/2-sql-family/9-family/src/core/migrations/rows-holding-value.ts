@@ -103,7 +103,7 @@ function codecRefOf(codecRef: { codecId: string; typeParams?: unknown }): CodecR
         codecId: codecRef.codecId,
         typeParams: blindCast<
           JsonValue,
-          'the marker is JSON read back from ops.json, so its type parameters are JSON'
+          'the codec reference is JSON read back from ops.json, so its type parameters are JSON'
         >(codecRef.typeParams),
       };
 }

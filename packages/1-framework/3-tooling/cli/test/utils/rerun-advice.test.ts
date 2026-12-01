@@ -121,7 +121,7 @@ const MIGRATE_CASES: readonly AdviceCase[] = [
   {
     kind: 'a failed precheck',
     facts: {
-      failedPrecheck: { operationId: 'op', description: 'check', planStartsFromMarker: true },
+      failedPrecheck: { operationId: 'op', description: 'check', planStartsFromSignature: true },
     },
     reruns: [true],
   },
@@ -134,6 +134,7 @@ function migrateCommands(entry: AdviceCase, invocation: CliInvocation): readonly
     entry.facts,
     entry.failed === undefined ? undefined : onDisk(entry.failed),
     invocation,
+    true,
   );
   return commandsIn(error.fix, 'db migrate');
 }

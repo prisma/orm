@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { MysqlContractSerializer } from '@internal/target-mysql/runtime';
 import { describe, expect, it } from 'vitest';
 import mysql from '../src/exports/runtime';
 import mysqlStatic, { contractFromJson } from '../src/exports/static';
@@ -28,5 +30,31 @@ describe('a MySQL contract and its format version', () => {
     const refusal = expect.objectContaining({ code: 'CONTRACT.FORMAT_VERSION_MISSING' });
     expect(() => mysqlStatic({ contract: withoutVersion as unknown as Contract })).toThrow(refusal);
     expect(() => mysql({ contract: withoutVersion as unknown as Contract })).toThrow(refusal);
+  });
+});
+
+function withoutWrittenDefaults(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(withoutWrittenDefaults);
+  if (value === null || typeof value !== 'object') return value;
+  return Object.fromEntries(
+    Object.entries(value)
+      .filter(([key, entry]) => key !== '_generated' && !(key === 'many' && entry === false))
+      .map(([key, entry]) => [key, withoutWrittenDefaults(entry)]),
+  );
+}
+
+describe('the saved version 1 contract behind the SQL hash tests', () => {
+  it.each(['mysql'])('reads %s.json, and prints it back with the same content', (name) => {
+    const saved: unknown = JSON.parse(
+      readFileSync(
+        new URL(
+          `../../../../../2-sql-family/1-core/contract/test/fixtures/hash-rules/${name}.json`,
+          import.meta.url,
+        ),
+        'utf8',
+      ),
+    );
+    const printed = new MysqlContractSerializer().serializeContract(contractFromJson(saved));
+    expect(withoutWrittenDefaults(printed)).toEqual(withoutWrittenDefaults(saved));
   });
 });

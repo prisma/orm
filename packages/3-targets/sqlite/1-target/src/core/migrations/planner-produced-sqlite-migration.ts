@@ -62,7 +62,7 @@ export class TypeScriptRenderableSqliteMigration
   /**
    * Contract space this planner-produced plan applies to. Threaded
    * from {@link SqlMigrationPlannerPlanOptions.spaceId} so the runner
-   * keys the marker row by the right space when executing the plan.
+   * keys the signature row by the right space when executing the plan.
    */
   get spaceId(): string {
     return this.#spaceId;

@@ -143,7 +143,7 @@ CI must follow a sandboxed emit protocol when a canonical contract blob is requi
 ## References
 
 - ADR 010 — Canonicalization rules for contract.json
-- ADR 021 — Contract marker storage & verification modes
+- ADR 021 — Contract signature storage & verification modes
 - ADR 032 — Dev auto-emit integration
 - ADR 035 — Dual authoring conflict resolution
 - ADR 096 — TS-authored contract parity & purity rules

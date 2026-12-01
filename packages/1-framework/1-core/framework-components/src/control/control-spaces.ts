@@ -12,7 +12,7 @@ import type { MigrationMetadata, MigrationPlanOperation } from './control-migrat
  *
  * Lives in `framework-components/control` so every layer that has to
  * reason about space identity (the migration tooling, the SQL runtime's
- * marker reader, target-side statement builders, target-side adapters)
+ * signature reader, target-side statement builders, target-side adapters)
  * can import a single value rather than duplicating the literal. Raw
  * `'app'` string literals in framework / target / runtime / adapter
  * source code are forbidden and policed by
@@ -21,6 +21,15 @@ import type { MigrationMetadata, MigrationPlanOperation } from './control-migrat
  * @see specs/framework-mechanism.spec.md § 3 — Layout convention (γ).
  */
 export const APP_SPACE_ID = 'app' as const;
+
+/**
+ * The Prisma space: the contract space of what Prisma itself stores in a user's database, which a target's control descriptor carries. It is never one of the spaces of the user's repository: it is not listed, not an undeclared space, and is brought up to date before anything else. Every check for it goes through {@link isPrismaSpace}.
+ */
+export const PRISMA_SPACE_ID = '_prisma' as const;
+
+export function isPrismaSpace(spaceId: string): spaceId is typeof PRISMA_SPACE_ID {
+  return spaceId === PRISMA_SPACE_ID;
+}
 
 /**
  * Head ref for a contract space — the `(hash, invariants)` tuple

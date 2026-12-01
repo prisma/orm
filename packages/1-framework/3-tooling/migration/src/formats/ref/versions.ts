@@ -2,7 +2,7 @@ import {
   type NewestFormatVersion,
   readStoredDocument,
   type StoredFormat,
-} from '@internal/contract/internal/format-version';
+} from '@internal/contract/stored-format';
 import type { Result } from '@internal/utils/result';
 import { parseRefV1, printRefV1, type RefDocumentV1, type RefFileContent, refV1FromV0 } from './v1';
 

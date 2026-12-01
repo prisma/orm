@@ -8,7 +8,7 @@ import {
 } from '@internal/framework-components/authoring';
 import type { CodecLookupWithDescriptors } from '@internal/framework-components/codec';
 import type { PslSpan } from '@internal/framework-components/psl-ast';
-import { isInternalError } from '@internal/utils/internal-error';
+import { isInvariantError } from '@internal/utils/invariant-error';
 import { mapPslHelperArgs } from './authoring-arguments';
 import type { ContributedTypeChoiceSymbol } from './contributed-type-scope';
 import type { DiagnosticSource, PslDiagnosticCollector } from './diagnostic';
@@ -88,7 +88,7 @@ export function instantiatePslTypeChoice(input: {
       constructorNamed: (name) => symbol.choiceTypes.get(name),
     });
   } catch (error) {
-    if (isInternalError(error)) throw error;
+    if (isInvariantError(error)) throw error;
     input.diagnostics.push({
       code: 'PSL_INVALID_ATTRIBUTE_ARGUMENT',
       message: `${subject}: ${error instanceof Error ? error.message : String(error)}`,
@@ -107,7 +107,7 @@ export function instantiatePslTypeChoice(input: {
       input.codecLookup.descriptorFor(output.codecId)?.paramsSchema,
     );
   } catch (error) {
-    if (isInternalError(error)) throw error;
+    if (isInvariantError(error)) throw error;
     input.diagnostics.push({
       code: 'PSL_INVALID_ATTRIBUTE_ARGUMENT',
       message: `${subject}: ${error instanceof Error ? error.message : String(error)}`,

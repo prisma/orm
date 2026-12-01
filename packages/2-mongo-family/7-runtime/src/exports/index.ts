@@ -26,7 +26,7 @@ export type {
   MongoParamRefEntryUnion,
   MongoParamRefHandle,
   MongoParamRefMutator,
-  MongoParamRefMutatorInternal,
+  MongoRuntimeParamRefMutator,
 } from '../param-ref-mutator';
 export {
   createMongoParamRefMutator,

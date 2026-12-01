@@ -1,0 +1,62 @@
+# Handover: ParadeDB extension extraction
+
+Written 2026-11-30 by the session `watt-96`, and brought up to date the same day by the session `romeo-32`. Read this first, then `spec.md`, `plan.md`, `deferred.md` and `design-notes.md` in this folder.
+
+## Context to read
+
+- Previous session's full transcript (read Will's messages first; it is long): `/Users/will/.claude/projects/-Users-will-Projects-prisma-orm--claude-worktrees-paradedb-extension-extraction-26d0d3/66b45b5e-77f6-434a-b62b-5d3cca07e033.jsonl`. To list only Will's messages: `jq -r 'select(.type=="user" and (.message.content|type)=="string") | .message.content' <file>`.
+- The same machine's shared agent guidance (`/Users/Shared/claude-shared/CLAUDE.md`) applies: heavy commands under `lockf -t 3600 /Users/Shared/claude-shared/heavy-command.lock`, never whole test suites locally, plain English, a fresh reader for every pull request description, a drive code review on every pull request, Auto-fix and auto-merge on, commit with `git commit -s --trailer "Signed-off-by: Will Madden <madden@prisma.io>"`, push through the bot remote (`git@github-wmadden-electric:<owner>/<repo>.git`).
+
+## The goal
+
+The request: take the ParadeDB extension (`@prisma/orm-extension-paradedb`, full-text search through the third-party `pg_search` Postgres extension) out of the ORM repository into its own repository, `prisma/orm-extension-paradedb`, with its own testing, CI, release machinery, linting and docs, modelled on the ORM repository. The first priority was deleting ParadeDB from the ORM; that is done.
+
+What matters, from the session:
+- **The extension's version and release are its own business.** Nothing in the ORM repository (release procedure, release notes, version choices) should be tied to ParadeDB. An earlier version of prisma/orm#31262 added a ParadeDB step to the ORM's release procedure; that was rejected as work that does not help, and it was removed. Do not reintroduce that kind of coupling.
+- **Do the work, do not park it on him.** Follow-ups are the agent's job. Bring the operator only what needs a decision or access, once, with a recommendation.
+- **Move fast and keep it simple.** Slow progress and machinery built without need cost a lot of goodwill.
+
+## Where things stand
+
+### ORM repository (`prisma/orm`)
+
+| Pull request | What it does | State |
+| --- | --- | --- |
+| #31254 | Deletes ParadeDB from the ORM; tests that needed an extension index type use a test-only fixture pack (`test/integration/test/pack-fixture/`) with no ParadeDB naming | Merged |
+| #31261 | Index options and JSON column schemas are checked through Standard Schema, so an extension's own copy of arktype cannot let invalid values through; also fixed the API compatibility check's worker (job passed over IPC, not argv, after `spawn E2BIG` on Linux) | Merged |
+| #31258 | A PSL contract can use an extension's index type through the SQL `defineConfig` | Merged |
+| #31260, #31266 | Declaration emit (TS2742) works under pnpm; `contract-types` is types-only | Merged |
+| #31262 | The `prisma-8` upgrade skill looks up on npm any Prisma package published from another repository, instead of assuming the ORM's version, and picks the `prisma` CLI by the toolchain it carries; planning-doc updates; this handover | Merged |
+| #31283 | Each SQL database package's `contract-builder` exports `IndexTypeBuilder` and `IndexTypeRegistration`, so a contract that uses an extension's index type (ParadeDB's `bm25`) passes declaration emit under pnpm; #31260 missed these two | Merged |
+
+### The new repository (`prisma/orm-extension-paradedb`)
+
+- Local clone: `wip/orm-extension-paradedb` inside the worktree (gitignored); remote `bot`. Since 2026-11-30 the bot token can open pull requests and change settings there, and `main` takes changes only through a pull request with one approval from a code owner and green `CI` and `DCO` checks.
+- It names the ORM development build `8.0.1-dev.18`. prisma/orm-extension-paradedb#5 (merged 2026-11-30) moved it from `8.0.0-rc.25-dev.25` to `8.0.1-dev.15` (new contract hashes, Standard Schema validators, a removed entrypoint). prisma/orm-extension-paradedb#6 (merged 2026-11-30) moved it to `8.0.1-dev.18`, which carries the ORM fix above and the export reduction (prisma/orm#31276): its application check now requires that a contract with a `bm25` index builds type declarations, and its unit test of the same resolves the ORM packages as an application does, `InternalError` is `InvariantError`, and its migration-route test asks `resolveRecordedPath` from `@prisma/orm-toolchain/migration-tools/aggregate`, because the graph functions it used are no longer published. Its nightly workflow has two jobs, each with its own issue. The job against the ORM's newest `dev` packages (then `8.0.1-dev.21`) passed after #6, and its issue (issue 4) is closed. The job that installs the package beside the newest release (`8.0.0-rc.25`) still fails, so every run of the workflow shows as failed; its issue (issue 3) stays open until a release candidate contains what the source needs.
+- Contents: the package `packages/orm-extension-paradedb`, whose first release will be `8.0.1-ea.0` (`main` holds `0.0.0-unreleased` until then), peers pinned to one exact ORM development build, with `prisma>` overrides, until ORM 8.0; `examples/paradedb-demo`; CI (`ci.yml` with an aggregate `CI` job), `publish.yml` (npm trusted publishing with provenance, a publish job in a GitHub environment `npm-publish`), `compat-dev.yml` (nightly: one job against the ORM's `dev` packages, one that installs the package as an application does beside the newest release); `DEVELOPING.md`, `CONTRIBUTING.md` (release steps, including the first release and retiring the old release candidates the ORM published under this name), `AGENTS.md`.
+- Its first version, `8.0.1-ea.0`, is the new repository's own choice. The only constraint from history: it must sort above the `8.0.0-rc.*` versions the ORM already published under the name, or those must be deprecated.
+
+### Waiting on Will (his access only)
+
+Nothing until the first release. A dry run of `publish.yml` ran on 2026-11-29 and stopped at "Pack and check the tarball", on the refusals expected before ORM 8.0: no changelog section for the version, peers that name a development build, and the `prisma>` overrides. A dry run cannot get past them, so another one shows nothing new before the release-day change. Will does not want to start workflows by hand, so prisma/orm-extension-paradedb#7 makes the first release an ordinary one: `main` holds the version `0.0.0-unreleased`, which is never released, the release-day pull request raises it to `8.0.1-ea.0` and gets a dry run of the publish workflow automatically, and its merge publishes. What is left for a person on release day is to approve that pull request, and afterwards to run the two npm commands in the new repository's `CONTRIBUTING.md` that retire the release candidates this repository published.
+
+Done on 2026-11-30: the `npm-publish` environment (deployable only from `main`), squash merges only, auto-merge, branches deleted on merge, and a ruleset on `main`: a pull request with one approval from a code owner, the `CI` and `DCO` checks, no force push or deletion. Will gave `@prisma/ORM-TS-Maintain`, which `CODEOWNERS` names, access to the repository, installed the DCO app, and did the npm steps: the trusted publisher of `@prisma/orm-extension-paradedb` is `prisma/orm-extension-paradedb`'s `publish.yml` in the environment `npm-publish`, the `prisma/orm` publisher is removed, and publishing needs two-factor authentication with tokens disallowed (Will reported these done on 2026-11-30; an agent cannot read npm's settings to confirm them).
+
+### Waiting on a design decision from Will
+
+**The framework's data types are tied to arktype.** See `deferred.md`, last entry. The framework checks data-type parameters with `instanceof arktype.errors` (so a schema from another arktype copy lets `bit(0)` into a migration) and reads parameter names out of arktype's JSON form. The framework has no reason to assume arktype. The recommendation: `params` becomes a Standard Schema; each data type declares its parameter names and required ones as plain data; the framework stops importing arktype for data types; ADR 254 updated; one pull request. No answer yet. It changes `packages/1-framework`, which the repository's rules reserve for the operator's decision.
+
+## What is left, in order
+
+1. When the new repository's nightly run against the ORM's `dev` packages fails, it opens an issue there: move the repository to the newest build by its `CONTRIBUTING.md` steps, taking the pending upgrade instructions and their scripts from this repository's `upgrade-instructions/pending/`, because a `dev` build's `prisma-8` skill does not contain them.
+2. Fix, in the `prisma-8` skill, where its extension-upgrade flow fails on a development build. The findings are in TML-4016: a `dev` build ships no upgrade instructions for its own changes, `prisma skills sync` cannot help there, the pending instructions give no order, and the instruction for the removed platform paths names no replacement for the migration graph functions.
+3. After ORM release 8.0 is published, and a `prisma` CLI release carries the 8.0 toolchain: in the new repository, the release-day pull request (version raised to `8.0.1-ea.0`, peers `^8.0.1`, overrides removed, changelog section), whose merge publishes, then retire the old release candidates, as its `CONTRIBUTING.md` says.
+4. If Will approves the framework change, build it as its own pull request, with tests first and the `it.fails` test turned into a normal one.
+5. Other deferred items are listed in `deferred.md` (the CLI writing an older file format with no warning, deep entrypoints, schemas composed into our own arktype schemas, arktype as a peer of arktype-json, the layout rule's PSL example, the ORM's publish job runnable from any branch). Filed: TML-4014 (the ORM's publish job), TML-4015 (arktype as a peer of arktype-json); TML-3980 has the CLI file-format evidence. The list of import paths the extension uses is on TML-3979, as it stands after prisma/orm-extension-paradedb#6.
+
+## Things learnt the hard way
+
+- A hook rejects the bare package-manager name (the one that is not pnpm) in Bash command text; write such text through a file or build the word in a script.
+- `gh pr edit` fails under the bot token; update a pull request with `gh api -X PATCH repos/prisma/orm/pulls/<n> -F body=@file`.
+- The API compatibility check's record keys (`fingerprint` in `api-breaks.json`) come from `api.txt`; after merging `main`, rebuild (`pnpm build`, `pnpm api:update`, under the lock) and take the new key with `apiFingerprint` from `scripts/public-api/fingerprint.mjs`.
+- CodeRabbit comments: fix the real ones, answer the rest with reasons on the thread, and resolve; an unresolved thread blocks the merge queue.

@@ -160,7 +160,9 @@ describe('db sign', () => {
 
     it('writes no ref when verification refuses the signature', async () => {
       const dir = await projectDir();
-      mocks.dbSign.mockResolvedValue(ok({ spaces: [failedSpace('app', HASH_A)] }));
+      mocks.dbSign.mockResolvedValue(
+        ok({ changePolicy: ['migrate', 'reconcile'], spaces: [failedSpace('app', HASH_A)] }),
+      );
 
       const run = await harness(ormConfig()).run(['db', 'sign', '--json'], { cwd: dir });
 
@@ -172,7 +174,10 @@ describe('db sign', () => {
     it('advances the ref of every extension space that was signed', async () => {
       const dir = await projectDir();
       mocks.dbSign.mockResolvedValue(
-        ok({ spaces: [signedSpace('app', HASH_A), signedSpace('pgvector', HASH_EXT)] }),
+        ok({
+          changePolicy: ['migrate', 'reconcile'],
+          spaces: [signedSpace('app', HASH_A), signedSpace('pgvector', HASH_EXT)],
+        }),
       );
 
       const run = await harness(ormConfig()).run(['db', 'sign'], {
@@ -202,7 +207,10 @@ describe('db sign', () => {
       await writeRef(refsDirOf(dir), 'db', { hash: HASH_PREVIOUS, ...declared });
       await writeRef(refsDirOf(dir, 'pgvector'), 'db', { hash: HASH_PREVIOUS, ...declared });
       mocks.dbSign.mockResolvedValue(
-        ok({ spaces: [signedSpace('app', HASH_A), signedSpace('pgvector', HASH_EXT)] }),
+        ok({
+          changePolicy: ['migrate', 'reconcile'],
+          spaces: [signedSpace('app', HASH_A), signedSpace('pgvector', HASH_EXT)],
+        }),
       );
 
       const run = await harness(ormConfig()).run(['db', 'sign', '--json'], { cwd: dir });
@@ -218,7 +226,10 @@ describe('db sign', () => {
     it('advances only the refs of the spaces that were signed', async () => {
       const dir = await projectDir();
       mocks.dbSign.mockResolvedValue(
-        ok({ spaces: [failedSpace('app', HASH_A), signedSpace('pgvector', HASH_EXT)] }),
+        ok({
+          changePolicy: ['migrate', 'reconcile'],
+          spaces: [failedSpace('app', HASH_A), signedSpace('pgvector', HASH_EXT)],
+        }),
       );
 
       const run = await harness(ormConfig()).run(['db', 'sign', '--json'], { cwd: dir });
@@ -317,57 +328,67 @@ describe('db sign', () => {
       expect(existsSync(join(dir, 'migrations', 'snapshots'))).toBe(false);
     });
 
-    it('writes the snapshot from the resolved contract when a migration dir is named', async () => {
-      const dir = await projectDir();
-      const dirName = '20260102T0000_add_users';
-      const ops = [
-        blindCast<MigrationPlanOperation, 'db sign reads only the destination hash'>({
-          id: 'table.users',
-          label: 'Create users',
-          operationClass: 'additive',
-        }),
-      ];
-      const base = blindCast<
-        Omit<MigrationMetadata, 'migrationHash'>,
-        'db sign reads only from/to'
-      >({
-        from: HASH_A,
-        to: HASH_B,
-        providedInvariants: [],
-        createdAt: '2026-01-02T10:00:00.000Z',
-      });
-      const metadata: MigrationMetadata = {
-        ...base,
-        migrationHash: computeMigrationHash(base, ops),
-      };
-      await writeMigrationPackage(join(dir, 'migrations', 'app', dirName), metadata, ops);
-      const snapshotB = { formatVersion: 1, storage: { storageHash: HASH_B }, target: 'postgres' };
-      await writeContractSnapshot(join(dir, 'migrations'), HASH_B, {
-        contractJson: snapshotB,
-        contractDts: SNAPSHOT_B_DTS,
-      });
-      await rm(join(dir, 'output', 'contract.d.ts'));
+    it.each([
+      { form: 'name', named: (dirName: string) => dirName },
+      { form: 'path', named: (dirName: string) => `migrations/app/${dirName}` },
+    ])(
+      'writes the snapshot from the resolved contract when a migration dir is named by its $form',
+      async ({ named }) => {
+        const dir = await projectDir();
+        const dirName = '20260102T0000_add_users';
+        const ops = [
+          blindCast<MigrationPlanOperation, 'db sign reads only the destination hash'>({
+            id: 'table.users',
+            label: 'Create users',
+            operationClass: 'additive',
+          }),
+        ];
+        const base = blindCast<
+          Omit<MigrationMetadata, 'migrationHash'>,
+          'db sign reads only from/to'
+        >({
+          from: HASH_A,
+          to: HASH_B,
+          providedInvariants: [],
+          createdAt: '2026-01-02T10:00:00.000Z',
+        });
+        const metadata: MigrationMetadata = {
+          ...base,
+          migrationHash: computeMigrationHash(base, ops),
+        };
+        await writeMigrationPackage(join(dir, 'migrations', 'app', dirName), metadata, ops);
+        const snapshotB = {
+          formatVersion: 1,
+          storage: { storageHash: HASH_B },
+          target: 'postgres',
+        };
+        await writeContractSnapshot(join(dir, 'migrations'), HASH_B, {
+          contractJson: snapshotB,
+          contractDts: SNAPSHOT_B_DTS,
+        });
+        await rm(join(dir, 'output', 'contract.d.ts'));
 
-      const run = await harness(ormConfig()).run(['db', 'sign', dirName, '--json'], {
-        cwd: dir,
-      });
+        const run = await harness(ormConfig()).run(['db', 'sign', named(dirName), '--json'], {
+          cwd: dir,
+        });
 
-      expect(run.exitCode).toBe(0);
-      expect(mocks.dbSign).toHaveBeenCalledTimes(1);
-      const signArg = mocks.dbSign.mock.calls[0]?.[0] as {
-        contract: { storage: { storageHash: string } };
-      };
-      expect(signArg.contract.storage.storageHash).toBe(HASH_B);
-      expect(mocks.renderContractDts).toHaveBeenCalledWith(
-        expect.objectContaining({ contract: snapshotB }),
-      );
-      expect(await refHashOf(dir, 'db')).toBe(HASH_B);
-      const storeDir = contractSnapshotDir(join(dir, 'migrations'), HASH_B);
-      expect(JSON.parse(await readFile(join(storeDir, 'contract.json'), 'utf-8'))).toEqual(
-        snapshotB,
-      );
-      expect(await readFile(join(storeDir, 'contract.d.ts'), 'utf-8')).toBe(SNAPSHOT_B_DTS);
-    });
+        expect(run.exitCode).toBe(0);
+        expect(mocks.dbSign).toHaveBeenCalledTimes(1);
+        const signArg = mocks.dbSign.mock.calls[0]?.[0] as {
+          contract: { storage: { storageHash: string } };
+        };
+        expect(signArg.contract.storage.storageHash).toBe(HASH_B);
+        expect(mocks.renderContractDts).toHaveBeenCalledWith(
+          expect.objectContaining({ contract: snapshotB }),
+        );
+        expect(await refHashOf(dir, 'db')).toBe(HASH_B);
+        const storeDir = contractSnapshotDir(join(dir, 'migrations'), HASH_B);
+        expect(JSON.parse(await readFile(join(storeDir, 'contract.json'), 'utf-8'))).toEqual(
+          snapshotB,
+        );
+        expect(await readFile(join(storeDir, 'contract.d.ts'), 'utf-8')).toBe(SNAPSHOT_B_DTS);
+      },
+    );
 
     it('--no-advance-ref signs but writes no ref and no snapshot', async () => {
       const dir = await projectDir();

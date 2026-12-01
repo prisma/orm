@@ -90,7 +90,7 @@ export interface ScenarioMigration {
 
 /**
  * Per-contract overlay metadata mirroring what `migration graph` draws on a
- * node: user refs in parens (`(prod)`) and reserved sigil markers
+ * node: user refs in parens (`(prod)`) and reserved sigil labels
  * (`@contract`, `@db`).
  *
  * Keyed by the contract identifier (a hash string from `contracts`). Only the
@@ -100,9 +100,9 @@ export interface ScenarioContractAnnotation {
   /** User refs pointing at this contract, e.g. `['prod']` → drawn `(prod)`. */
   readonly refs?: readonly string[];
   /** True when this contract is the app's working contract (`@contract`). */
-  readonly contractMarker?: boolean;
-  /** True when this contract is the live DB marker (`@db`). */
-  readonly dbMarker?: boolean;
+  readonly contractLabel?: boolean;
+  /** True when this contract is the live DB label (`@db`). */
+  readonly dbLabel?: boolean;
 }
 
 export interface ScenarioInput {
@@ -111,9 +111,9 @@ export interface ScenarioInput {
   /** All migration edges (name carries 3-digit prefix, oldest = '000_'). */
   readonly migrations: readonly ScenarioMigration[];
   /**
-   * Optional per-contract overlay metadata (refs + reserved markers), keyed by
+   * Optional per-contract overlay metadata (refs + reserved labels), keyed by
    * contract identifier. Present for real-world scenarios (e.g. `showcase`);
-   * omitted for synthetic scenarios that carry no refs/markers.
+   * omitted for synthetic scenarios that carry no refs/labels.
    */
   readonly annotations?: Readonly<Record<string, ScenarioContractAnnotation>>;
 }

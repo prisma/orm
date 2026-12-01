@@ -35,7 +35,7 @@ import type { MongoMiddleware, MongoMiddlewareContext } from './mongo-middleware
 import {
   createMongoParamRefMutator,
   type MongoParamRefMutator,
-  type MongoParamRefMutatorInternal,
+  type MongoRuntimeParamRefMutator,
 } from './param-ref-mutator';
 import { assertPagingValues } from './prepared/paging-values';
 import { bindPlaceholders, buildPlaceholders, collectPlaceholders } from './prepared/placeholders';
@@ -234,7 +234,7 @@ class MongoRuntimeImpl
     codecCtx: CodecCallContext,
     run: MongoStatementActivityRun,
   ): Promise<MongoExecutionPlan> {
-    const mutator: MongoParamRefMutatorInternal = createMongoParamRefMutator(draft);
+    const mutator: MongoRuntimeParamRefMutator = createMongoParamRefMutator(draft);
     const draftExec: MongoExecutionPlan = {
       meta,
       ...ifDefined('resultShape', resultShape),

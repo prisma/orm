@@ -160,7 +160,7 @@ it('compiles TypeScript', async () => {
 }, timeouts.typeScriptCompilation);
 ```
 
-**Note**: For runtime-specific utilities (plan execution, runtime creation, contract markers), see `@internal/runtime/test/utils`. For contract-related utilities (contract loading, emission verification), see `test/e2e/framework/test/utils.ts`.
+**Note**: For runtime-specific utilities (plan execution, runtime creation, contract signatures), see `@internal/runtime/test/utils`. For contract-related utilities (contract loading, emission verification), see `test/e2e/framework/test/utils.ts`.
 
 ### Typed Expectations
 

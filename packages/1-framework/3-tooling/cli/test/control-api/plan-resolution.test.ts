@@ -27,6 +27,13 @@ const HASH_A = `${'a'.repeat(64)}`;
 const HASH_B = `${'b'.repeat(64)}`;
 const HASH_ORPHAN = `${'d'.repeat(64)}`;
 
+const NO_CONNECTION = {
+  cwd: '/work',
+  configPath: undefined,
+  dbGiven: false,
+  configLacksConnection: true,
+};
+
 let migrationCounter = 0;
 
 function makePkg(from: string, to: string, dirName: string): OnDiskMigrationPackage {
@@ -107,11 +114,14 @@ function makeSpace(
   return space;
 }
 
+const MIGRATION_DIR_RESOLUTION = { cwd: '/project', spaceMigrationsDir: '/project/migrations/app' };
+
 function baseInput(
   overrides: Partial<ResolveFromForPlanInput> & Pick<ResolveFromForPlanInput, 'space'>,
 ): ResolveFromForPlanInput {
   return {
     optionsFrom: undefined,
+    migrationDirResolution: MIGRATION_DIR_RESOLUTION,
     ...overrides,
   };
 }
@@ -417,6 +427,41 @@ describe('resolveFromForPlan', () => {
     }
   });
 
+  it.each([
+    {
+      side: '--from',
+      run: (space: ResolveToForPlanInput['space']) =>
+        resolveFromForPlan(baseInput({ space, invocation: NO_CONNECTION })),
+    },
+    {
+      side: '--to',
+      run: (space: ResolveToForPlanInput['space']) =>
+        resolveToForPlan('db', baseToInput({ space, invocation: NO_CONNECTION })),
+    },
+  ])(
+    'names the database in the db update that advances an unresolvable db ref on $side, when db.connection in the config has no value',
+    async ({ run }) => {
+      const space = makeSpace(
+        [makePkg(E, HASH_A, 'm1')],
+        { db: { hash: HASH_ORPHAN, invariants: [] } },
+        vi.fn().mockRejectedValue(
+          new MigrationToolsError('MIGRATION.REF_NOT_RESOLVABLE', `Ref "db" is not resolvable`, {
+            why: 'Ref "db" has no pointer file.',
+            fix: 'Create the ref.',
+            meta: { refName: 'db' },
+          }),
+        ),
+      );
+      const result = await run(space);
+
+      expect(result.ok ? undefined : result.failure.nextActions?.[1]).toEqual({
+        kind: 'run-command',
+        label: 'Or advance it from the database',
+        command: '{bin} db update --advance-ref db --db <url>',
+      });
+    },
+  );
+
   it('falls back to graph-node bundle source when the db ref pointer is absent but the hash is a graph node', async () => {
     const bundles = [makePkg(E, HASH_A, 'm1')];
     const space = makeSpace(
@@ -593,7 +638,7 @@ describe('resolveFromForPlan', () => {
 function baseToInput(
   overrides: Partial<ResolveToForPlanInput> & Pick<ResolveToForPlanInput, 'space'>,
 ): ResolveToForPlanInput {
-  return { ...overrides };
+  return { migrationDirResolution: MIGRATION_DIR_RESOLUTION, ...overrides };
 }
 
 describe('resolveToForPlan', () => {
@@ -791,15 +836,18 @@ describe('origin refusals under --config', () => {
     const orphanDb = { db: { hash: HASH_ORPHAN, invariants: [] }, ...staging };
     const failures = [
       await resolveFromForPlan({
+        migrationDirResolution: MIGRATION_DIR_RESOLUTION,
         space: makeSpace([makePkg(E, HASH_A, 'm1')], staging),
         invocation,
       }),
       await resolveFromForPlan({
+        migrationDirResolution: MIGRATION_DIR_RESOLUTION,
         space: makeSpace([makePkg(E, HASH_A, 'm1')], staging),
         optionsFrom: HASH_ORPHAN,
         invocation,
       }),
       await resolveFromForPlan({
+        migrationDirResolution: MIGRATION_DIR_RESOLUTION,
         space: makeSpace(
           [makePkg(E, HASH_A, 'm1')],
           orphanDb,

@@ -6,7 +6,7 @@ import {
 } from '@internal/framework-components/runtime';
 import { isQueryAst, type SelectAst } from '@internal/sql-relational-core/ast';
 import type { SqlExecutionPlan } from '@internal/sql-relational-core/plan';
-import { assertNever } from '@internal/utils/internal-error';
+import { assertNever } from '@internal/utils/invariant-error';
 import type { SqlMiddleware, SqlMiddlewareContext } from './sql-middleware';
 
 export interface BudgetsOptions {

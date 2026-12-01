@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Changes each import of a path the database packages (`@prisma/orm-postgres`, `@prisma/orm-sqlite`, `@prisma/orm-mysql`, `@prisma/orm-mariadb`, `@prisma/orm-mongo`) no longer publish to the path that publishes the same module. A database package forwarded these paths from the platform packages; the platform package still publishes each of them, under its own name. The one module renamed since, the families' `contract/canonicalization-hooks`, is now `contract/normal-form`. An import that takes only the default from `target/pack` or `family/pack` becomes an import from the database package's own `target` or `family`, which export the same pack as their default; one that takes only `param` from `relational-core/expression`, or only `isStructuredError` from `utils/structured-error`, becomes an import from the database package's own `runtime`. Every other import goes to the platform package.
+ * Changes each import of a path the database packages (`@prisma/orm-postgres`, `@prisma/orm-sqlite`, `@prisma/orm-mysql`, `@prisma/orm-mariadb`, `@prisma/orm-mongo`) no longer publish to the path that publishes the same module. A database package forwarded these paths from the platform packages; the platform package still publishes each of them, under its own name. Two modules were renamed since: the families' `contract/canonicalization-hooks` is now `contract/normal-form`, and MySQL's `target/marker-lock` is now `target/signature-lock`. An import that takes only the default from `target/pack` or `family/pack` becomes an import from the database package's own `target` or `family`, which export the same pack as their default; one that takes only `param` from `relational-core/expression`, or only `isStructuredError` from `utils/structured-error`, becomes an import from the database package's own `runtime`. Every other import goes to the platform package.
  *
  * Usage: node facade-paths-an-application-uses.ts [project-root]
  *
@@ -86,7 +86,6 @@ export const REMOVED: Readonly<Record<Facade, ReadonlySet<string>>> = {
     'migration-tools/contract-snapshot-store',
     'relational-core',
     'relational-core/aggregate-descriptor-registry',
-    'relational-core/ast',
     'relational-core/codec-descriptor-registry',
     'relational-core/collection-methods',
     'relational-core/contract-free',
@@ -214,7 +213,6 @@ export const REMOVED: Readonly<Record<Facade, ReadonlySet<string>>> = {
     'migration-tools/contract-snapshot-store',
     'relational-core',
     'relational-core/aggregate-descriptor-registry',
-    'relational-core/ast',
     'relational-core/codec-descriptor-registry',
     'relational-core/collection-methods',
     'relational-core/contract-free',
@@ -327,7 +325,6 @@ export const REMOVED: Readonly<Record<Facade, ReadonlySet<string>>> = {
     'migration-tools/contract-snapshot-store',
     'relational-core',
     'relational-core/aggregate-descriptor-registry',
-    'relational-core/ast',
     'relational-core/codec-descriptor-registry',
     'relational-core/collection-methods',
     'relational-core/contract-free',
@@ -438,7 +435,6 @@ export const REMOVED: Readonly<Record<Facade, ReadonlySet<string>>> = {
     'migration-tools/contract-snapshot-store',
     'relational-core',
     'relational-core/aggregate-descriptor-registry',
-    'relational-core/ast',
     'relational-core/codec-descriptor-registry',
     'relational-core/collection-methods',
     'relational-core/contract-free',
@@ -566,7 +562,7 @@ export function replacementOf(facade: Facade, subpath: string): string | undefin
     case 'adapter':
     case 'driver':
     case 'target':
-      return `${TARGET_PACKAGE[facade]}/${entry}${tail}`;
+      return `${TARGET_PACKAGE[facade]}/${entry}${facade === 'mysql' && tail === '/marker-lock' ? '/signature-lock' : tail}`;
     case 'components':
     case 'contract':
     case 'utils':

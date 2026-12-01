@@ -26,7 +26,7 @@ import {
 } from '@internal/sql-contract/data-type';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
-import { isInternalError } from '@internal/utils/internal-error';
+import { isInvariantError } from '@internal/utils/invariant-error';
 
 /** The type constructor `contract infer` writes for a data type, with the data type it produces. */
 export interface InferredTypeConstructor {
@@ -64,7 +64,7 @@ function normalParams(
     const params = dataTypeParams(marked.dataType, typeParams);
     return canonicalizeJson(marked.dataType.sql.normalize(params));
   } catch (error) {
-    if (isInternalError(error)) throw error;
+    if (isInvariantError(error)) throw error;
     return undefined;
   }
 }

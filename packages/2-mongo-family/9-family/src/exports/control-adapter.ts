@@ -1,5 +1,5 @@
 export type {
-  MarkerOperations,
+  ContractSignatureOperations,
   MongoControlAdapter,
   MongoControlAdapterDescriptor,
   MongoRunnerDependencies,

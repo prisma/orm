@@ -6,7 +6,7 @@ import {
 } from '@internal/framework-components/authoring';
 import { dataTypeId } from '@internal/framework-components/codec';
 import type { PslSpan } from '@internal/framework-components/psl-ast';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { bindCallArguments } from './call-arguments';
 import type { DiagnosticSource, PslDiagnosticCollector } from './diagnostic';
 import { readExpressionAs } from './read-expression-as';
@@ -106,7 +106,7 @@ function readPslHelperArgument(
     return refuse(`${argumentLabel} has no value.`);
   }
   if (expression === undefined) {
-    throw new InternalError(
+    throw new InvariantError(
       `A call received ${argumentLabel} with no expression. A value argument is read from the expression a schema writes; a reader that builds a call must pass the arguments it parsed, or instantiate the constructor with values.`,
     );
   }

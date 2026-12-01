@@ -285,7 +285,7 @@ describe('scalar-list codec round-trip (element-wise encode/decode)', { concurre
     const driver = postgresRuntimeDriverDescriptor.create();
     await driver.connect({ kind: 'url', url: database.connectionString });
 
-    runtime = createTestRuntime({ stackInstance, context, driver, verifyMarker: false });
+    runtime = createTestRuntime({ stackInstance, context, driver, verifyContractSignature: false });
   }, timeouts.spinUpPpgDev);
 
   afterAll(async () => {

@@ -11,15 +11,20 @@ import { join } from 'pathe';
 import { type Mock, vi } from 'vitest';
 import type { ControlClient } from '../../../src/control-api/types';
 import { BIN_GROUPS, createBinCommands } from '../../../src/orm/cli';
+import { configOfAppSignature } from '../../helpers/database-config';
 import { createOrmTestCli } from '../../helpers/orm-test-cli';
 import { createTestProjectDir } from '../../utils/test-project-dir';
 
 /** The control-client double every `db migrate --show` test runs against. */
 export const mocks: Readonly<
-  Record<'connect' | 'readAllMarkers' | 'readLedger' | 'migrate' | 'close', Mock>
+  Record<
+    'connect' | 'readAllSignatures' | 'readDatabaseConfig' | 'readLedger' | 'migrate' | 'close',
+    Mock
+  >
 > = {
   connect: vi.fn(),
-  readAllMarkers: vi.fn(),
+  readAllSignatures: vi.fn(),
+  readDatabaseConfig: vi.fn(),
   readLedger: vi.fn(),
   migrate: vi.fn(),
   close: vi.fn(),
@@ -29,7 +34,9 @@ const commands = createBinCommands(
   () =>
     ({
       connect: mocks.connect,
-      readAllMarkers: mocks.readAllMarkers,
+      bringPrismaSpaceUpToDate: async () => undefined,
+      readAllSignatures: mocks.readAllSignatures,
+      readDatabaseConfig: mocks.readDatabaseConfig,
       readLedger: mocks.readLedger,
       migrate: mocks.migrate,
       renderContractDts: async () => ok({ contractDts: '' }),
@@ -67,7 +74,10 @@ export async function removeMigrateShowProjects(): Promise<void> {
 export function resetMigrateShowMocks(): void {
   mocks.connect.mockReset().mockResolvedValue(undefined);
   mocks.close.mockReset().mockResolvedValue(undefined);
-  mocks.readAllMarkers.mockReset().mockResolvedValue(new Map());
+  mocks.readAllSignatures.mockReset().mockResolvedValue(new Map());
+  mocks.readDatabaseConfig
+    .mockReset()
+    .mockImplementation(async () => configOfAppSignature(mocks.readAllSignatures()));
   mocks.readLedger.mockReset().mockResolvedValue([]);
   mocks.migrate.mockReset();
 }

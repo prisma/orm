@@ -401,7 +401,7 @@ describe('SqliteMigrationRunner - per-edge ledger', { timeout: timeouts.database
 
     const synthEdges = [
       buildFabricatedMigrationEdge({
-        currentMarkerStorageHash: null,
+        currentSignatureStorageHash: null,
         destinationStorageHash: contract.storage.storageHash,
         operationCount: result.plan.operations.length,
       }),

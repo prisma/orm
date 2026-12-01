@@ -22,7 +22,7 @@ const ANSWER_END = '\u0000prisma-resolution-end\u0000';
 /**
  * Asks a child, started in the project folder, to resolve the specifier with
  * `import.meta.resolve`, so the project's own resolution, conditions and all, decides. The answer
- * sits between fixed markers, so output from a `NODE_OPTIONS` preload cannot be mistaken for it.
+ * sits between fixed sentinels, so output from a `NODE_OPTIONS` preload cannot be mistaken for it.
  */
 const RESOLVE_IN_PROJECT = `
 const answer = (value) => process.stdout.write(${JSON.stringify(ANSWER_START)} + JSON.stringify(value) + ${JSON.stringify(ANSWER_END)});

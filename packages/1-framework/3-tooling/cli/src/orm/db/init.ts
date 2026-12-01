@@ -22,6 +22,7 @@ import { type CliInvocation, cliCommand, cliInvocation } from '../../utils/print
 import { defineOrmCommand } from '../define-command';
 import { dbFlag } from '../flags';
 import { normalizeError } from '../normalize-error';
+import { reportPrismaSpaceApplied } from '../prisma-space-report';
 import { controlProgressReporter } from '../progress';
 import { migrationResultBlocks, migrationResultNextActions } from './migration-blocks';
 import { plannerWarningsCollector } from './planner-warnings';
@@ -64,6 +65,7 @@ function initPresentations(inputs: {
 }
 
 function initDocument(inputs: {
+  readonly mode: 'plan' | 'apply';
   readonly value: DbInitSuccess;
   readonly targetId: string;
   readonly advancedRef: { readonly name: string; readonly hash: string } | null;
@@ -74,7 +76,7 @@ function initDocument(inputs: {
   const { value } = inputs;
   return {
     ok: true,
-    mode: value.mode,
+    mode: inputs.mode,
     plan: {
       targetId: inputs.targetId,
       destination: {
@@ -96,12 +98,12 @@ function initDocument(inputs: {
             operationsExecuted: value.execution.operationsExecuted,
           },
         }),
-    ...(value.marker === undefined
+    ...(value.signature === undefined
       ? {}
       : {
-          marker: {
-            storageHash: value.marker.storageHash,
-            ...ifDefined('profileHash', value.marker.profileHash),
+          signature: {
+            storageHash: value.signature.storageHash,
+            ...ifDefined('profileHash', value.signature.profileHash),
           },
         }),
     ...ifDefined('perSpace', value.perSpace),
@@ -175,6 +177,7 @@ export function createDbInitCommand(createClient: CreateControlClient) {
         advancement = { name: refName, contractIR: preflight.value };
       }
 
+      const mode = args.flags.dryRun ? 'plan' : 'apply';
       let document: MigrationCommandResult;
       try {
         await client.connect(dbConnection);
@@ -183,10 +186,11 @@ export function createDbInitCommand(createClient: CreateControlClient) {
         const result = await client.dbInit({
           onUnrecordedSnapshot: unrecordedSnapshotWarning(ctx.report, 'db init', ctx.cwd),
           contract: contractJson,
-          mode: args.flags.dryRun ? 'plan' : 'apply',
+          mode,
           migrationsDir,
           invocation: cliInvocation(ctx, args.flags.db),
           onPlannerWarnings: plannerWarnings.onPlannerWarnings,
+          onPrismaSpaceApplied: () => reportPrismaSpaceApplied(ctx.report),
           onProgress: controlProgressReporter(ctx.report),
         });
         if (!result.ok) {
@@ -195,8 +199,8 @@ export function createDbInitCommand(createClient: CreateControlClient) {
         }
 
         const advancementHash =
-          result.value.mode === 'apply'
-            ? (result.value.marker?.storageHash ?? result.value.destination.storageHash)
+          mode === 'apply'
+            ? (result.value.signature?.storageHash ?? result.value.destination.storageHash)
             : result.value.destination.storageHash;
         const advanced =
           advancement === null
@@ -206,7 +210,7 @@ export function createDbInitCommand(createClient: CreateControlClient) {
                 refsDir,
                 migrationsDir,
                 contractIR: advancement.contractIR,
-                mode: result.value.mode,
+                mode,
                 hash: advancementHash,
               });
         if (!advanced.ok) {
@@ -214,6 +218,7 @@ export function createDbInitCommand(createClient: CreateControlClient) {
         }
 
         document = initDocument({
+          mode,
           value: result.value,
           targetId: ctx.config.target.targetId,
           advancedRef: advanced.value.advancedRef,

@@ -8,7 +8,7 @@ import { writeFileSync } from 'node:fs';
 import { join } from 'pathe';
 import { expect, it } from 'vitest';
 import {
-  appMarker,
+  appSignature,
   errorOf,
   latestMigrationTo,
   MIGRATE_ONLY_DECLARED,
@@ -16,6 +16,7 @@ import {
   type PolicyProject,
   planTo,
   readPolicyRef,
+  recordedPolicies,
   writeContract,
   writePolicyRef,
 } from './database-policies-journey';
@@ -44,7 +45,7 @@ function forbidsMigrationsOnly(command: 'db update' | 'db sign', base: string) {
     severity: 'error',
     docsUrl: `${DOCS}/MIGRATION.CHANGE_POLICY_FORBIDS`,
     summary: "This database's change policy permits only migrations",
-    why: `The marker records change: migrate, so ${command} ${command === 'db sign' ? 'may not sign it' : 'may not move it'}.`,
+    why: `The database records change: migrate, so ${command} ${command === 'db sign' ? 'may not sign it' : 'may not move it'}.`,
     nextActions: [{ kind: 'user-choice', label: recovery }],
     meta: { spaceId: 'app', command, change: ['migrate'] },
   };
@@ -67,7 +68,7 @@ async function migrationsOnlyDatabase(project: PolicyProject): Promise<string> {
     '--json',
   ]);
   expect(recorded.exitCode, `policy-only run: ${recorded.stdout}\n${recorded.stderr}`).toBe(0);
-  expect((await appMarker(project))?.meta).toEqual({ policies: MIGRATE_ONLY_RECORDED });
+  expect(await recordedPolicies(project)).toEqual(MIGRATE_ONLY_RECORDED);
   return base;
 }
 
@@ -95,7 +96,7 @@ export function definePolicyEnforcementJourneys(
         expect(errorOf(dryRun)).toEqual(forbidsMigrationsOnly('db update', base));
         expect(errorOf(update)).toEqual(forbidsMigrationsOnly('db update', base));
         expect(errorOf(sign)).toEqual(forbidsMigrationsOnly('db sign', base));
-        expect((await appMarker(project))?.storageHash).toBe(base);
+        expect((await appSignature(project))?.storageHash).toBe(base);
 
         const plan = await planMigrationAndSelfEmit(project.ctx, [
           '--from',
@@ -149,7 +150,7 @@ export function definePolicyEnforcementJourneys(
         expect(migrate?.slice(0, 2)).toEqual(['db', 'migrate']);
         const migrated = await runMigrate(project.ctx, [...(migrate ?? []).slice(2)]);
         expect(migrated.exitCode, `db migrate: ${migrated.stdout}\n${migrated.stderr}`).toBe(0);
-        expect((await appMarker(project))?.storageHash).toBe(next);
+        expect((await appSignature(project))?.storageHash).toBe(next);
       });
     },
     timeout,
@@ -210,7 +211,7 @@ export function definePolicyEnforcementJourneys(
   );
 
   it(
-    'reports the schema failure of an application space it cannot sign, on a database with a marker',
+    'reports the schema failure of an application space it cannot sign, on a database with a signature',
     async (test) => {
       await withProject(test, async (project) => {
         const base = await planTo(project, 'base', 'initial');
@@ -225,14 +226,14 @@ export function definePolicyEnforcementJourneys(
           ok: false,
           spaces: [{ space: 'app', status: 'failed' }],
         });
-        expect((await appMarker(project))?.storageHash).toBe(base);
+        expect((await appSignature(project))?.storageHash).toBe(base);
       });
     },
     timeout,
   );
 
   it(
-    'signs a database with no marker',
+    'signs a database with no signature',
     async (test) => {
       await withProject(test, async (project) => {
         writeFileSync(join(project.ctx.testDir, 'contract.prisma'), '// use prisma-8\n', 'utf-8');
@@ -241,7 +242,7 @@ export function definePolicyEnforcementJourneys(
         const sign = await runDbSign(project.ctx, ['--json']);
 
         expect(sign.exitCode, `db sign: ${sign.stdout}\n${sign.stderr}`).toBe(0);
-        expect((await appMarker(project))?.meta).toEqual({});
+        expect(await recordedPolicies(project)).toBeUndefined();
       });
     },
     timeout,
@@ -285,7 +286,7 @@ export function definePolicyEnforcementJourneys(
         const signed = await runDbSign(project.ctx);
         expect(signed.exitCode, `db sign: ${signed.stdout}\n${signed.stderr}`).toBe(0);
 
-        expect((await appMarker(project))?.meta).toEqual({});
+        expect(await recordedPolicies(project)).toBeUndefined();
       });
     },
     timeout,

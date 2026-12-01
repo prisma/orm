@@ -16,7 +16,7 @@ import {
 import { recordSourceGivenNoCapabilities } from '@internal/sql-contract-psl/sources-given-no-capabilities';
 import { applySqlSpecifierControlPolicy } from '@internal/sql-contract-ts/contract-builder';
 import { blindCast } from '@internal/utils/casts';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { notOk, ok } from '@internal/utils/result';
 import { isStructuredError } from '@internal/utils/structured-error';
 import { dirname, extname, join, normalize } from 'pathe';
@@ -110,7 +110,7 @@ export function prisma7Contract(
       async load(context) {
         const [absolutePath] = context.resolvedInputs;
         if (absolutePath === undefined) {
-          throw new InternalError(
+          throw new InvariantError(
             'prisma7Contract: context.resolvedInputs is empty. The CLI config loader should populate it from source.inputs.',
           );
         }

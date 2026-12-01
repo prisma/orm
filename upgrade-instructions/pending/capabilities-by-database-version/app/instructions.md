@@ -45,7 +45,7 @@ changes:
         - 'pgvector\.cosine|postgis\.geometry|paradedb/bm25'
   - id: postgres-capability-exports-moved
     summary: |
-      `postgresAdapterCapabilities` is now empty, and `@prisma/orm-target-postgres/adapter/capabilities` is its new home. The import from `@prisma/orm-target-postgres/adapter/adapter` keeps working until Prisma 8.0 removes it. The database's capabilities are in `postgresCapabilitiesByVersion` from `@prisma/orm-target-postgres/target/server-version`. `PostgresDatabaseSchemaNode.pgVersion` is replaced by `serverVersionNumber`.
+      `postgresAdapterCapabilities`, from `@prisma/orm-target-postgres/adapter/adapter`, is now empty, and Prisma 8.0 removes it. Nothing needs to read it. The database's capabilities are in `postgresCapabilitiesByVersion` from `@prisma/orm-target-postgres/target/server-version`. `PostgresDatabaseSchemaNode.pgVersion` is replaced by `serverVersionNumber`.
     detection:
       glob: "**/*.{ts,mts,cts,tsx,js,mjs,cjs}"
       matches:
@@ -303,11 +303,11 @@ The `contract-hash-inputs` script removes them from `contract.json`, `contract.d
 
 ## `postgres-capability-exports-moved`
 
-Change these, if the project has them. The old import path of `postgresAdapterCapabilities` keeps working until Prisma 8.0 removes it, but the set is empty now, so code that reads one of its flags no longer compiles. `pgVersion` is gone now:
+Change these, if the project has them. `postgresAdapterCapabilities` keeps compiling until Prisma 8.0 removes it:
 
 | Before | After |
 | --- | --- |
-| `postgresAdapterCapabilities` from `@prisma/orm-target-postgres/adapter/adapter` | `postgresAdapterCapabilities` from `@prisma/orm-target-postgres/adapter/capabilities` |
+| `postgresAdapterCapabilities` from `@prisma/orm-target-postgres/adapter/adapter` | Nothing: it is empty. Remove the import and the code that reads it |
 | The flags that `postgresAdapterCapabilities` listed | `postgres15` to `postgres18` from `@prisma/orm-postgres/contract-builder` or `@prisma/orm-postgres/config`, or the table they are built from, `postgresCapabilitiesByVersion` (one row per version, each with its flags under `db`) from `@prisma/orm-target-postgres/target/server-version` |
 | `pgVersion` (text) on `PostgresDatabaseSchemaNode` from `@prisma/orm-target-postgres/target/types` | `serverVersionNumber`: the server's `server_version_num` as a number, such as `150004` for 15.4, or `undefined` when it could not be read |
 

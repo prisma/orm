@@ -139,9 +139,7 @@ describe('sql-target-family-hook', () => {
         },
       });
       const types = generateContractDts(ir, sqlEmission, [], testHashes, TYPES_MODULE);
-      expect(types).not.toContain('"__@internal/sql-contract/codecTypes@__"');
-      expect(types).not.toContain('"__@internal/sql-contract/operationTypes@__"');
-      expect(types).not.toContain('"__@internal/sql-contract/typeMaps@__"');
+      expect(types).not.toContain('__prismaSqlTypeMaps__');
     });
   });
 

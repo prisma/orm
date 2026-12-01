@@ -164,7 +164,7 @@ describe('init emit through the project-local prisma bin (process e2e)', () => {
     async () => {
       installFakePrismaCli(
         [
-          "process.stderr.write('emit-e2e-marker: scaffolded emit exploded\\n');",
+          "process.stderr.write('emit-e2e-sentinel: scaffolded emit exploded\\n');",
           'process.exit(3);',
           '',
         ].join('\n'),
@@ -175,7 +175,7 @@ describe('init emit through the project-local prisma bin (process e2e)', () => {
       expect(run.exitCode, `stdout:\n${run.stdout}\nstderr:\n${run.stderr}`).toBe(5);
       const frame = JSON.stringify(settledFrame(run.stdout));
       expect(frame).toContain('CLI.INIT_EMIT_FAILED');
-      expect(frame).toContain('emit-e2e-marker: scaffolded emit exploded');
+      expect(frame).toContain('emit-e2e-sentinel: scaffolded emit exploded');
       expect(frame).toContain('exited with code 3');
     },
     timeouts.spinUpDbServer,

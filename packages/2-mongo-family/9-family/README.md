@@ -7,7 +7,7 @@ Mongo family descriptor and family pack for Prisma 8.
 This package is the Mongo family integration point for both control-plane assembly and authoring-time pack composition. It provides:
 
 - the Mongo `ControlFamilyDescriptor` used by configs and CLI flows
-- the `MongoControlAdapter` SPI that lets adapters supply wire-level marker-ledger and introspection implementations
+- the `MongoControlAdapter` SPI that lets adapters supply wire-level contract signature-ledger and introspection implementations
 - family-shared verification and operation-preview helpers (`verifyMongoSchema`, `formatMongoOperations`)
 - the pure-data Mongo family pack ref used by `contract.ts` authoring
 - a cohesive dependency surface for the Mongo family, including `@internal/mongo-contract-ts`
@@ -16,7 +16,7 @@ This package is the Mongo family integration point for both control-plane assemb
 
 - **Control-plane assembly**: Exposes `mongoFamilyDescriptor` and `createMongoFamilyInstance()` for validation and emission flows.
 - **Family hook integration**: Wires `mongoEmission` from `@internal/mongo-emitter` into the family descriptor.
-- **Adapter SPI**: Defines `MongoControlAdapter` — the contract `@internal/adapter-mongo` implements for marker-ledger CAS, ledger appends, schema introspection, and building the migration runner's dependencies (`createRunnerDependencies`). `MongoControlFamilyInstance` resolves the adapter from the control stack and dispatches wire-level work through it.
+- **Adapter SPI**: Defines `MongoControlAdapter` — the contract `@internal/adapter-mongo` implements for contract signature-ledger CAS, ledger appends, schema introspection, and building the migration runner's dependencies (`createRunnerDependencies`). `MongoControlFamilyInstance` resolves the adapter from the control stack and dispatches wire-level work through it.
 - **Family-shared verification**: Owns `verifyMongoSchema` (the structural diff against introspected `MongoSchemaIR`) and the `MongoSchemaVerifierBase` walk used by per-target verifiers.
 - **Authoring-time family pack**: Exposes `@internal/family-mongo/pack` so `defineContract(...)` can bind a Mongo contract to the Mongo family without importing control-plane code.
 - **Validation and emission**: Delegates Mongo contract validation to `@internal/mongo-contract` and contract emission to the shared emitter pipeline.
@@ -24,7 +24,7 @@ This package is the Mongo family integration point for both control-plane assemb
 ## Entrypoints
 
 - `./control`: control-plane entrypoint exporting `mongoFamilyDescriptor`, `createMongoFamilyInstance`, `MongoControlFamilyInstance`, and family-shared helpers (`contractToMongoSchemaIR`, `formatMongoOperations`, `diffMongoSchemas`)
-- `./control-adapter`: SPI surface — `MongoControlAdapter` and `MongoControlAdapterDescriptor`, implemented by `@internal/adapter-mongo`, plus the runner dependency types `MongoRunnerDependencies` and `MarkerOperations`
+- `./control-adapter`: SPI surface — `MongoControlAdapter` and `MongoControlAdapterDescriptor`, implemented by `@internal/adapter-mongo`, plus the runner dependency types `MongoRunnerDependencies` and `ContractSignatureOperations`
 - `./ir`: Mongo family IR abstract bases (`MongoContractSerializerBase`, `MongoSchemaVerifierBase`) extended by target packages. The concrete `MongoStorage` storage class lives in the foundation package `@internal/mongo-contract`.
 - `./migration`: migration authoring — `Migration` class, factory functions, and strategies (re-exported from `@internal/target-mongo/migration`)
 - `./pack`: pure pack ref for TypeScript authoring flows such as `@internal/mongo-contract-ts/contract-builder`
@@ -138,7 +138,7 @@ Run `node <directory>/migration.ts` from any directory to produce `ops.json` and
 
 - `src/core/control-descriptor.ts`: `MongoFamilyDescriptor` implementation
 - `src/core/control-instance.ts`: `createMongoFamilyInstance()` and `MongoControlFamilyInstance` — resolves the `MongoControlAdapter` from the control stack and dispatches wire-level work through it
-- `src/core/control-adapter.ts`: `MongoControlAdapter` SPI definition and the `MongoRunnerDependencies` and `MarkerOperations` types it returns
+- `src/core/control-adapter.ts`: `MongoControlAdapter` SPI definition and the `MongoRunnerDependencies` and `ContractSignatureOperations` types it returns
 - `src/core/control-target-descriptor.ts`: `MongoControlTargetDescriptor` interface (concrete `mongoTargetDescriptor` lives in `@internal/target-mongo`)
 - `src/core/ir/`: Mongo family IR abstract bases (`MongoContractSerializerBase`, `MongoSchemaVerifierBase`); the concrete `MongoStorage` class lives at `@internal/mongo-contract/ir/mongo-storage.ts`
 - `src/core/operation-preview.ts`: family-shared `formatMongoOperations` / `mongoOperationsToPreview`

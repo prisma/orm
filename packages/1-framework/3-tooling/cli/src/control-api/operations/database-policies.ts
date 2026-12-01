@@ -1,8 +1,8 @@
-import type { ContractMarkerRecord } from '@internal/contract/types';
-import { errorMarkerPoliciesCorrupt } from '@internal/errors/execution';
+import { errorDatabasePoliciesCorrupt } from '@internal/errors/execution';
 import {
   type ChangeStrategy,
   DATA_PROTECTION_KEYS,
+  type DatabaseConfigRecord,
   type DatabasePolicies,
   type DatabasePolicyDifference,
   type DeclaredDatabasePolicies,
@@ -10,7 +10,7 @@ import {
   databasePolicyDifferences,
   withDeclaredDatabasePolicies,
 } from '@internal/framework-components/control';
-import type { ContractMarkerRecordLike } from '@internal/migration-tools/aggregate';
+import type { ContractSignatureRecordLike } from '@internal/migration-tools/aggregate';
 import type { NamedRef } from '@internal/migration-tools/refs';
 import { ifDefined } from '@internal/utils/defined';
 import { notOk, ok, type Result } from '@internal/utils/result';
@@ -29,7 +29,7 @@ import {
   FORBIDDEN_LEVEL,
   PERMITTED_LEVEL,
 } from '../../utils/policy-settings';
-import type { CliInvocation } from '../../utils/printed-command';
+import { type CliInvocation, cliCommand } from '../../utils/printed-command';
 import {
   type MigrationPlanArguments,
   migrationPlanForDatabase,
@@ -37,21 +37,16 @@ import {
 } from './plan-arguments';
 
 /**
- * The database's policies in force: what the application space's marker records, filled from
- * the defaults. A marker whose recorded policies are not valid is a corrupt marker row.
+ * The database's policies in force: what its config records, filled from the defaults. Recorded
+ * policies that are not valid are corrupt policies, named by where they are recorded.
  */
 export function databasePoliciesInForce(
-  markers: ReadonlyMap<string, ContractMarkerRecord | null>,
-  appSpaceId: string,
-  markerLocation: string,
+  config: DatabaseConfigRecord,
+  databaseConfigLocation: string,
 ): DatabasePolicies {
-  const inForce = databasePoliciesOf(markers.get(appSpaceId));
+  const inForce = databasePoliciesOf(config);
   if (!inForce.ok) {
-    throw errorMarkerPoliciesCorrupt({
-      why: inForce.failure.why,
-      space: appSpaceId,
-      markerLocation,
-    });
+    throw errorDatabasePoliciesCorrupt({ why: inForce.failure.why, databaseConfigLocation });
   }
   return inForce.value;
 }
@@ -83,8 +78,8 @@ export function checkRunPolicies(args: {
   readonly command: ChangePolicyCheckedCommand;
   /** The application space, whose migrations and refs the refusal's advice names. */
   readonly app: PlanSpace & { readonly spaceId: string };
-  /** The markers the run read, which say where the database is. */
-  readonly markers: ReadonlyMap<string, ContractMarkerRecordLike | null>;
+  /** The signatures the run read, which say where the database is. */
+  readonly signatures: ReadonlyMap<string, ContractSignatureRecordLike | null>;
   readonly inForce: DatabasePolicies;
   readonly ref: NamedRef | undefined;
   readonly permitPolicyChange: boolean;
@@ -93,8 +88,6 @@ export function checkRunPolicies(args: {
   /** The contract the run moves the database to: the ref's, when there is one. */
   readonly targetHash: string;
   readonly invocation: CliInvocation | undefined;
-  /** The `migration plan` to the target that the run already derived, which the refusal's advice names. */
-  readonly migrationPlan?: MigrationPlanArguments;
 }): Result<CheckedDatabasePolicies, CliStructuredError> {
   const { app, inForce, ref } = args;
   const appSpaceId = app.spaceId;
@@ -119,17 +112,16 @@ export function checkRunPolicies(args: {
         source:
           declaresChange && ref !== undefined
             ? { kind: 'ref', refName: ref.name }
-            : { kind: 'marker' },
+            : { kind: 'database' },
         targetHash: args.targetHash,
-        migrationPlan:
-          args.migrationPlan ??
-          migrationPlanForDatabase(
-            app,
-            args.markers.get(app.spaceId),
-            ref === undefined
-              ? { kind: 'contract', hash: args.targetHash }
-              : { kind: 'ref', name: ref.name },
-          ),
+        migrationPlan: migrationPlanForDatabase(
+          app,
+          args.signatures.get(app.spaceId),
+          ref === undefined
+            ? { kind: 'contract', hash: args.targetHash }
+            : { kind: 'ref', name: ref.name },
+          inForce.change.includes('reconcile') ? cliCommand(args.invocation, 'db sign') : undefined,
+        ),
         ref:
           ref === undefined
             ? undefined
@@ -172,7 +164,7 @@ function forbiddingSettings(
 
 /**
  * The settings a checked run forbids. A setting the run records from `ref` is the ref's; any other
- * is the marker's.
+ * is the database's.
  */
 export function forbiddingSettingsOfRun(
   checked: CheckedDatabasePolicies,
@@ -182,7 +174,7 @@ export function forbiddingSettingsOfRun(
   return forbiddingSettings(dataProtectionOfRun(checked), (setting) =>
     ref !== undefined && declared?.[setting] !== undefined
       ? { kind: 'ref', refName: ref.name }
-      : { kind: 'marker' },
+      : { kind: 'database' },
   );
 }
 

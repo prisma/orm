@@ -119,7 +119,7 @@ async function postgresEnvironment(name: string): Promise<Environment> {
     contract: getTestContract(),
     pg: client,
     extensions: [pgvector],
-    verifyMarker: false,
+    verifyContractSignature: false,
   });
   const runtime = await db.connect();
   return {
@@ -249,11 +249,11 @@ async function sqliteEnvironment(name: string): Promise<Environment> {
     'create table users (id integer primary key, name text); create view int_repr_meters as select id, id as peak from users',
   );
   database.prepare('insert into users values (1, ?)').run(name);
-  const db = sqlite({ contract, path, verifyMarker: false });
+  const db = sqlite({ contract, path, verifyContractSignature: false });
   const aggregateDb = sqlite({
     contract: contractFromJson<AggregateContract>(aggregateContractJson),
     path,
-    verifyMarker: false,
+    verifyContractSignature: false,
   });
   const runtime = await db.connect();
   return {
@@ -386,7 +386,7 @@ it('binds included columns inside the db.prepare callback and retains them acros
   database.exec(
     'create table User (id integer primary key); create table Post (id integer primary key, user_id integer); insert into User values (1); insert into Post values (2, 1)',
   );
-  const db = sqlite({ contract, path, verifyMarker: false });
+  const db = sqlite({ contract, path, verifyContractSignature: false });
   try {
     const runtime = await db.connect();
     const users = db.orm.User;

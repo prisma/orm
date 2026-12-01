@@ -10,7 +10,7 @@ import {
   toRuntimeOptions,
 } from '@internal/sql-runtime';
 import postgresTarget from '@internal/target-postgres/runtime';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import type { Client, Pool } from 'pg';
 import { postgresError } from '../errors';
 import { validatePostgresContract } from '../static/contract-from-json';
@@ -115,6 +115,7 @@ export default function postgres<
     enums,
     nativeEnums,
     toSql,
+    fragment,
   } = buildPostgresStaticContext<TContract>(contract, context, stack);
 
   let runtimeInstance: Runtime | undefined;
@@ -133,7 +134,7 @@ export default function postgres<
 
   const connectDriver = async (resolvedBinding: PostgresBinding): Promise<void> => {
     if (driverConnected) return;
-    if (!runtimeDriver) throw new InternalError('Postgres runtime driver missing');
+    if (!runtimeDriver) throw new InvariantError('Postgres runtime driver missing');
     if (connectPromise) return connectPromise;
     connectPromise = connectWithBinding(runtimeDriver, resolvedBinding, options)
       .then(() => {
@@ -213,6 +214,7 @@ export default function postgres<
     nativeEnums,
     raw: rawSqlTag,
     toSql,
+    fragment,
     context,
     contract,
     stack,

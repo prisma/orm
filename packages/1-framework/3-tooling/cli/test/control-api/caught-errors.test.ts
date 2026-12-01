@@ -1,6 +1,6 @@
 import { runtimeError } from '@internal/framework-components/runtime';
 import { errorInvalidRefName } from '@internal/migration-tools/errors';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { structuredError } from '@internal/utils/structured-error';
 import { describe, expect, it } from 'vitest';
 import {
@@ -51,7 +51,7 @@ describe('errorFromCaught', () => {
   });
 
   it('passes an internal error through, so the command boundary reports it as a bug', () => {
-    const error = new InternalError('an invariant broke');
+    const error = new InvariantError('an invariant broke');
     expect(() => errorFromCaught(error, why)).toThrow(error);
   });
 

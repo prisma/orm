@@ -6,11 +6,11 @@ import { computeMigrationHash } from '@internal/migration-tools/hash';
 import { materialiseMigrationPackage } from '@internal/migration-tools/io';
 import { emitContractSpaceArtifacts } from '@internal/migration-tools/spaces';
 import type { SqlStorage } from '@internal/sql-contract/types';
-import { seedTestMarker } from '@internal/sql-runtime/test/utils';
+import { seedTestSignature } from '@internal/sql-runtime/test/utils';
 import { timeouts, withClient, withDevDatabase } from '@repo/test-utils';
 import { describe, expect, it } from 'vitest';
 import testContractSpaceExtension from './contract-space-fixture/control';
-import { bootstrapPostgresSignMarkerTables } from './postgres-bootstrap';
+import { bootstrapPostgresSignTables } from './postgres-bootstrap';
 import {
   loadContractFromDisk,
   runOnEngine,
@@ -30,7 +30,7 @@ import {
  * Setup mirrors the spec's intent (sub-spec § "Commit 6"):
  * - app contract claims `user`
  * - extension `test-contract-space` claims `test_box`
- * - both tables exist in the live DB and both markers match the
+ * - both tables exist in the live DB and both signatures match the
  *   pinned contracts
  *
  * Expected: `db verify` exits 0 with `ok: true` and zero schema issues.
@@ -101,7 +101,7 @@ withTempDir(({ createTempDir }) => {
           const appContractPath = join(testDir, 'src/prisma/contract.json');
           const appContract = loadContractFromDisk<Contract<SqlStorage>>(appContractPath);
 
-          // Live DB: create both tables and both markers.
+          // Live DB: create both tables and both signatures.
           await withClient(connectionString, async (client) => {
             await client.query(`
               CREATE TABLE IF NOT EXISTS "user" (
@@ -117,22 +117,18 @@ withTempDir(({ createTempDir }) => {
               )
             `);
 
-            await bootstrapPostgresSignMarkerTables(client);
+            await bootstrapPostgresSignTables(client);
 
-            await seedTestMarker(client, {
+            await seedTestSignature(client, {
               space: APP_SPACE_ID,
               storageHash: appContract.storage.storageHash,
               profileHash: appContract.profileHash ?? appContract.storage.storageHash,
-              contractJson: appContract,
-              canonicalVersion: 1,
             });
 
-            await seedTestMarker(client, {
+            await seedTestSignature(client, {
               space: EXT_SPACE_ID,
               storageHash: extContractJson.storage.storageHash,
               profileHash: extContractJson.profileHash ?? extContractJson.storage.storageHash,
-              contractJson: extContractJson,
-              canonicalVersion: 1,
               invariants: [...extHeadRef.invariants],
             });
           });

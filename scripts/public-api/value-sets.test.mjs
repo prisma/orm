@@ -44,7 +44,7 @@ describe('findValueSets', () => {
     );
     deepStrictEqual(
       sets.map(({ name }) => name),
-      ['Fn', 'Numbers', 'Outer'],
+      ['Fn', 'Inner', 'Numbers', 'Outer'],
     );
   });
 
@@ -99,6 +99,7 @@ describe('findValueSets', () => {
       { name: 'Call.kind', shape: 'literals', open: true, paths: ['./a'] },
       { name: 'Failure.code', shape: 'literals', open: false, paths: ['./a', './b'] },
       { name: 'Failure.hint', shape: 'literals', open: false, paths: ['./a'] },
+      { name: 'Hidden.code', shape: 'literals', open: false, paths: ['(not exported)'] },
     ]);
   });
 
@@ -115,6 +116,59 @@ describe('findValueSets', () => {
       { name: 'Node', shape: 'objects', open: false, paths: ['./a'] },
       { name: 'OpenNode', shape: 'objects', open: true, paths: ['./a'] },
     ]);
+  });
+
+  it('reads a union told apart by a second property as open when that property has the sentinel', () => {
+    const sets = findValueSets(
+      api(
+        "./a: type Rename = { readonly kind: 'rename'; readonly entity: 'model'; } | { readonly kind: 'rename'; readonly entity: 'field'; }",
+        "./a: type OpenRename = { readonly kind: 'rename'; readonly entity: 'model'; } | { readonly kind: 'rename'; readonly entity: 'field'; } | { readonly kind: 'rename'; readonly entity: '%future added value'; }",
+      ),
+    );
+    deepStrictEqual(
+      sets.map(({ name, open }) => [name, open]),
+      [
+        ['OpenRename', true],
+        ['OpenRename.rename.entity', true],
+        ['Rename', false],
+        ['Rename.rename.entity', false],
+      ],
+    );
+  });
+
+  it('reads a union of several kinds as closed when only a second property has the sentinel', () => {
+    const sets = findValueSets(
+      api(
+        "./a: type Statement = { readonly kind: 'rename'; readonly entity: 'model'; } | { readonly kind: 'rename'; readonly entity: '%future added value'; } | { readonly kind: 'convert'; readonly entity: 'field'; }",
+        "./a: type TwoKinds = { readonly kind: 'a'; readonly entity: 'x'; } | { readonly kind: 'b'; readonly entity: '%future added value'; }",
+        "./a: type OpenStatement = { readonly kind: 'rename'; readonly entity: 'model'; } | { readonly kind: 'rename'; readonly entity: '%future added value'; } | { readonly kind: 'convert'; readonly entity: 'field'; } | { readonly kind: '%future added value'; readonly entity: string; }",
+      ),
+    );
+    deepStrictEqual(
+      sets.map(({ name, open }) => [name, open]),
+      [
+        ['OpenStatement', true],
+        ['OpenStatement.rename.entity', true],
+        ['Statement', false],
+        ['Statement.rename.entity', true],
+        ['TwoKinds', false],
+      ],
+    );
+  });
+
+  it('reads the properties of a named kind that shares its member with the sentinel', () => {
+    const sets = findValueSets(
+      api(
+        "./a: type Mixed = { readonly kind: 'known' | '%future added value'; readonly reason: 'a' | 'b'; } | { readonly kind: 'other'; }",
+      ),
+    );
+    deepStrictEqual(
+      sets.map(({ name, open }) => [name, open]),
+      [
+        ['Mixed', true],
+        ['Mixed.known.reason', false],
+      ],
+    );
   });
 
   it('finds a union of object types written inline, and its open form with shared members', () => {
@@ -245,6 +299,22 @@ describe('findValueSets', () => {
     );
   });
 
+  it('finds a union written on a property of an alias that is an object type or an intersection', () => {
+    const sets = findValueSets(
+      api(
+        "./a: type Ended = { readonly kind: 'statement'; readonly outcome: 'ok' | 'failed'; readonly ms: number; } & ({ readonly returns: 'rows'; } | { readonly returns: 'stats'; })",
+        "./a: type Open = { readonly source: 'driver' | (string & {}); }",
+      ),
+    );
+    deepStrictEqual(
+      sets.map(({ name, open }) => [name, open]),
+      [
+        ['Ended.outcome', false],
+        ['Open.source', true],
+      ],
+    );
+  });
+
   it('finds a union whose branches share a member union', () => {
     const sets = findValueSets(
       api(
@@ -256,7 +326,79 @@ describe('findValueSets', () => {
     );
     deepStrictEqual(
       sets.map(({ name }) => name),
-      ['Outer'],
+      ['Inner', 'Left', 'Outer', 'Right'],
+    );
+  });
+
+  it('finds a set on a type that is not exported', () => {
+    const sets = findValueSets(
+      api(
+        "(not exported) type Hidden = 'a' | 'b'",
+        "(not exported) interface Row, readonly required property state: 'x' | 'y'",
+      ),
+    );
+    deepStrictEqual(sets, [
+      { name: 'Hidden', shape: 'literals', open: false, paths: ['(not exported)'] },
+      { name: 'Row.state', shape: 'literals', open: false, paths: ['(not exported)'] },
+    ]);
+  });
+
+  it('finds a set on a property of one member of a union, named by its kind', () => {
+    const sets = findValueSets(
+      api(
+        "./a: type Position = { readonly kind: 'current'; } | { readonly kind: 'unreachable'; readonly reason: 'laterMajor' | 'unknownContract'; readonly at: string; }",
+        "./a: type OpenPosition = { readonly kind: 'gone'; readonly reason: 'a' | (string & {}); } | { readonly kind: '%future added value'; readonly reason: 'x' | 'y'; }",
+      ),
+    );
+    deepStrictEqual(
+      sets.map(({ name, open }) => [name, open]),
+      [
+        ['OpenPosition', true],
+        ['OpenPosition.gone.reason', true],
+        ['Position', false],
+        ['Position.unreachable.reason', false],
+      ],
+    );
+  });
+
+  it('reads the values of every member of one kind under one entry for a property', () => {
+    const sets = findValueSets(
+      api(
+        "./a: type Form = { readonly kind: 'tag'; readonly tag: string; } | { readonly kind: 'plain'; readonly syntax: 'string' | 'boolean'; } | { readonly kind: 'plain'; readonly syntax: 'number' | 'bigint'; }",
+        "./a: type Mixed = { readonly kind: 'plain'; readonly syntax: 'a' | 'b'; } | { readonly kind: 'plain'; readonly syntax: 'c' | (string & {}); }",
+        "./a: type Split = { readonly kind: 'plain'; readonly syntax: 'string'; } | { readonly kind: 'plain'; readonly syntax: 'number'; }",
+      ),
+    );
+    deepStrictEqual(
+      sets.filter(({ name }) => name.includes('.')).map(({ name, open }) => [name, open]),
+      [
+        ['Form.plain.syntax', false],
+        ['Mixed.plain.syntax', true],
+        ['Split.plain.syntax', false],
+      ],
+    );
+  });
+
+  it('reads a second property that tells members of one kind apart as a set, open only with its placeholder', () => {
+    const named = (line) => findValueSets(api(line)).map(({ name, open }) => [name, open]);
+    deepStrictEqual(
+      named(
+        "./a: type S = { readonly kind: '%future added value'; } | { readonly kind: 'rename' | 'convert'; readonly entity: '%future added value'; } | { readonly kind: 'rename'; readonly entity: 'model'; } | { readonly kind: 'rename'; readonly entity: 'field'; } | { readonly kind: 'convert'; readonly entity: 'model'; }",
+      ),
+      [
+        ['S', true],
+        ['S.convert.entity', true],
+        ['S.rename.entity', true],
+      ],
+    );
+    deepStrictEqual(
+      named(
+        "./a: type S = { readonly kind: '%future added value'; } | { readonly kind: 'rename'; readonly entity: 'model'; } | { readonly kind: 'rename'; readonly entity: 'field'; } | { readonly kind: 'convert'; readonly entity: 'model'; }",
+      ),
+      [
+        ['S', true],
+        ['S.rename.entity', false],
+      ],
     );
   });
 
@@ -297,7 +439,7 @@ describe('checkValueSets', () => {
     const unmarked = { ...closedDirection, type: 'Unmarked' };
     const problems = checkValueSets(lists, [closedDirection, unmarked, stale]);
     deepStrictEqual(problems.length, 1);
-    match(problems[0], /Gone is declared .* but @prisma\/orm-example exports no such set/);
+    match(problems[0], /Gone is declared .* but @prisma\/orm-example has no such set/);
   });
 
   it('fails on a declaration of a set that is open', () => {
@@ -313,11 +455,20 @@ describe('checkValueSets', () => {
   it('fails on a declaration with no reason or an unknown status', () => {
     const problems = checkValueSets(lists, [
       { ...closedDirection, reason: '' },
-      { ...closedDirection, type: 'Unmarked', status: 'shut' },
+      { ...closedDirection, type: 'Unmarked', status: 'pending' },
     ]);
     deepStrictEqual(problems.length, 2);
     match(problems[0], /Direction: the declaration needs a reason/);
-    match(problems[1], /Unmarked: status "shut" is not one of/);
+    match(problems[1], /Unmarked: status "pending" is not one of closed, input, type-parameter/);
+  });
+
+  it('fails on a declaration with a key the format does not have', () => {
+    const problems = checkValueSets(lists, [
+      { ...closedDirection, recommended: 'open' },
+      { ...closedDirection, type: 'Unmarked' },
+    ]);
+    deepStrictEqual(problems.length, 1);
+    match(problems[0], /Direction: the declaration has the key "recommended"/);
   });
 
   it('fails on two entries for one set', () => {
@@ -330,82 +481,29 @@ describe('checkValueSets', () => {
     match(problems[0], /Direction is declared twice/);
   });
 
-  it('allows pending only in the framework domain, with a recommendation', () => {
-    const framework = {
-      package: '@prisma/orm-framework',
-      text: api(
-        "./components: type Phase = 'a' | 'b'",
-        "./type-implementations: type Tag = 'a' | 'b'",
-      ),
-    };
-    const pending = {
-      package: '@prisma/orm-framework',
-      type: 'Phase',
-      status: 'pending',
-      reason: 'Waits.',
-    };
-    const problems = checkValueSets(
-      [...lists, framework],
-      [
-        closedDirection,
-        { ...pending, type: 'Unmarked', package: PACKAGE, recommended: 'open' },
-        pending,
-        { ...pending, type: 'Tag', recommended: 'open' },
-      ],
-    );
-    deepStrictEqual(problems.length, 3);
-    match(problems[0], /Unmarked is pending, but it is not in the framework domain/);
-    match(problems[1], /Phase: a pending declaration needs "recommended"/);
-    match(problems[2], /Tag is pending, but it is not in the framework domain/);
-  });
-
-  it('fails on a recommendation that is not a status, or on one given outside pending', () => {
-    const framework = {
-      package: '@prisma/orm-framework',
-      text: api("./components: type Phase = 'a' | 'b'"),
-    };
-    const problems = checkValueSets(
-      [...lists, framework],
-      [
-        { ...closedDirection, recommended: 'open' },
-        { ...closedDirection, type: 'Unmarked' },
-        {
-          package: '@prisma/orm-framework',
-          type: 'Phase',
-          status: 'pending',
-          recommended: 'shut',
-          reason: 'Waits.',
-        },
-      ],
-    );
-    deepStrictEqual(problems.length, 2);
-    match(problems[0], /Direction: only a pending declaration has "recommended"/);
-    match(problems[1], /Phase: a pending declaration needs "recommended", one of/);
-  });
-
-  it('refuses pending once the release is not a prerelease', () => {
-    const framework = {
-      package: '@prisma/orm-framework',
-      text: api("./components: type Phase = 'a' | 'b'"),
-    };
-    const declarations = [
-      closedDirection,
-      { ...closedDirection, type: 'Unmarked' },
+  it('fails on a set whose owner has a numbered name, declared or not', () => {
+    const numbered = [
       {
-        package: '@prisma/orm-framework',
-        type: 'Phase',
-        status: 'pending',
-        recommended: 'open',
-        reason: 'Waits.',
+        package: PACKAGE,
+        text: api(
+          "(not exported) interface Options_2, readonly required property onDelete: 'a' | 'b'",
+        ),
       },
     ];
-    deepStrictEqual(
-      checkValueSets([...lists, framework], declarations, { version: '8.0.0-rc.25' }),
-      [],
-    );
-    const problems = checkValueSets([...lists, framework], declarations, { version: '8.0.0' });
-    deepStrictEqual(problems.length, 1);
-    match(problems[0], /Phase is pending, but 8\.0\.0 is not a prerelease/);
+    const declaration = {
+      package: PACKAGE,
+      type: 'Options_2.onDelete',
+      status: 'input',
+      reason: 'Users pass it in.',
+    };
+    for (const declarations of [[], [declaration]]) {
+      const problems = checkValueSets(numbered, declarations);
+      deepStrictEqual(problems.length, 1);
+      match(
+        problems[0],
+        /Options_2\.onDelete \(\(not exported\)\) is on a type with a numbered name.*give it a stable name, or type it with a declared set/,
+      );
+    }
   });
 
   it('passes when every set is open or declared', () => {

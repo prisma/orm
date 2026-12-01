@@ -135,7 +135,7 @@ describe('reference fixture round-trip verify', () => {
           migrationsDir,
           strict: false,
           skipSchema: false,
-          skipMarker: true,
+          skipSignature: true,
         });
 
         expect(
@@ -189,7 +189,7 @@ describe('reference fixture round-trip verify', () => {
           migrationsDir,
           strict: false,
           skipSchema: false,
-          skipMarker: true,
+          skipSignature: true,
         });
 
         expect(

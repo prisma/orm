@@ -6,7 +6,7 @@
  * (`../exports/control`) all reference the same values without typos.
  *
  * The space identifier `'pgvector'` is what the framework writes to
- * `migrations/` in the user's repo and what the marker table's
+ * `migrations/` in the user's repo and what the signature table's
  * `space` column carries for pgvector-owned rows.
  *
  * The `pgvector:*` invariantId namespace is locked here — once
@@ -35,7 +35,7 @@ export const PGVECTOR_SEARCH_PATH_INSTALL_MIGRATION_NAME =
 /**
  * `pgvector:*` invariantIds emitted by the baseline migration. Each id,
  * once published, is immutable: downstream consumers (other extensions,
- * the marker table) reference them by literal string match.
+ * the signature table) reference them by literal string match.
  */
 export const PGVECTOR_INVARIANTS = {
   installVector: 'pgvector:install-vector-v1',

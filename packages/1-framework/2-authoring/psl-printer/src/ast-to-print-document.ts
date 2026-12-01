@@ -14,6 +14,7 @@ import {
   namespacePslExtensionBlocks,
   UNSPECIFIED_PSL_NAMESPACE_ID,
 } from '@internal/framework-components/psl-ast';
+import { InvariantError } from '@internal/utils/invariant-error';
 import type { PrintDocument, PrintNamespaceSection } from './print-document';
 import { escapePslString } from './serialize-print-document';
 import type { PrinterField, PrinterModel, PrinterNamedType } from './types';
@@ -124,10 +125,16 @@ export function renderPslAttribute(attr: PslAttribute): string {
 }
 
 function renderAttributeArgument(arg: PslAttributeArgument): string {
-  if (arg.kind === 'positional') {
-    return arg.value;
+  switch (arg.kind) {
+    case 'positional':
+      return arg.value;
+    case 'named':
+      return `${arg.name}: ${arg.value}`;
+    default: {
+      const later: '%future added value' = arg.kind;
+      throw new InvariantError(`An attribute argument has the kind "${later}".`);
+    }
   }
-  return `${arg.name}: ${arg.value}`;
 }
 
 function namedTypeDeclarationToPrinterNamedType(decl: PslNamedTypeDeclaration): PrinterNamedType {

@@ -16,7 +16,6 @@
     "lint:fix": "biome check --write .",
     "lint:fix:unsafe": "biome check --write --unsafe .",
     "gallery": "tsx scripts/gallery.ts",
-    "record": "tsx scripts/record.ts",
     "clean": "rm -rf dist dist-tsc dist-tsc-prod coverage .tmp-output"
   },
   "dependencies": {
@@ -105,6 +104,9 @@
       "types": "./dist/exports/control-api-testing.d.mts",
       "import": "./dist/exports/control-api-testing.mjs"
     }
+  },
+  "imports": {
+    "#cli-telemetry-sender": "@internal/cli-telemetry/sender"
   },
   "engines": {
     "node": ">=24"

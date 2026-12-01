@@ -18,7 +18,7 @@ import {
   type MongoUpdatePipelineStage,
 } from '@internal/mongo-query-ast/execution';
 import type { MongoValue } from '@internal/mongo-value';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { createFieldAccessor, type FieldAccessor } from '../field-accessor';
 import type { DocShape } from '../types';
 import { resolveUpdaterResult, type UpdaterResult } from '../update-ops';
@@ -31,7 +31,7 @@ import { resolveUpdaterResult, type UpdaterResult } from '../update-ops';
 function foldFilters(filters: ReadonlyArray<MongoFilterExpr>): MongoFilterExpr {
   const first = filters[0];
   if (first === undefined) {
-    throw new InternalError('foldFilters: invariant violated — empty filter list');
+    throw new InvariantError('foldFilters: invariant violated — empty filter list');
   }
   return filters.length === 1 ? first : MongoAndExpr.of(filters);
 }
@@ -89,7 +89,7 @@ export class FilteredBuilder<Shape extends DocShape> {
 
   constructor(collection: string, filters: ReadonlyArray<MongoFilterExpr>) {
     if (filters.length === 0) {
-      throw new InternalError('FilteredBuilder requires at least one filter');
+      throw new InvariantError('FilteredBuilder requires at least one filter');
     }
     this.#collection = collection;
     this.#filters = filters;
@@ -131,16 +131,16 @@ export class FilteredBuilder<Shape extends DocShape> {
  * `new MongoMatchStage(...)`, `MongoAndExpr.of([...])`, or `new AggregateCommand(...)`.
  *
  * ```ts
- * const markerLedger = collection<MarkerLedgerDocShape>('_prisma_migrations');
+ * const signatureLedger = collection<ContractSignatureLedgerDocShape>('_prisma_migrations');
  *
  * // aggregate
- * markerLedger.aggregate().match(f => f._id.eq(space)).limit(1).build();
+ * signatureLedger.aggregate().match(f => f._id.eq(space)).limit(1).build();
  *
  * // insertOne
- * markerLedger.insertOne({ _id: space, space, storageHash });
+ * signatureLedger.insertOne({ _id: space, space, storageHash });
  *
  * // findOneAndUpdate (CAS)
- * markerLedger.match(f => f._id.eq(space)).match(f => f.storageHash.eq(expectedFrom))
+ * signatureLedger.match(f => f._id.eq(space)).match(f => f.storageHash.eq(expectedFrom))
  *   .findOneAndUpdate(f => [f.stage.set({ storageHash: newHash })], { upsert: false });
  * ```
  */

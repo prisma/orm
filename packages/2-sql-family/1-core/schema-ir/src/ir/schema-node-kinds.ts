@@ -1,5 +1,5 @@
 import type { DiffSubjectGranularity } from '@internal/framework-components/control';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 
 /**
  * The `nodeKind` discriminant for each relational schema-diff leaf node.
@@ -63,7 +63,7 @@ export function relationalNodeGranularity(nodeKind: string): DiffSubjectGranular
     ? RELATIONAL_NODE_GRANULARITY[nodeKind]
     : undefined;
   if (granularity === undefined) {
-    throw new InternalError(
+    throw new InvariantError(
       `relationalNodeGranularity: unrecognized relational node kind "${nodeKind}"`,
     );
   }

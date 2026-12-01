@@ -61,7 +61,7 @@ const contract = defineContract({
   },
 });
 
-const db = sqlite({ contract, path: ':memory:', verifyMarker: false });
+const db = sqlite({ contract, path: ':memory:', verifyContractSignature: false });
 
 type UserRow = { id: number; email: string };
 type PostRow = { id: number; title: string; authorId: number; reviewerId: number | null };

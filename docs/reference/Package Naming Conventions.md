@@ -34,7 +34,7 @@ The repository uses numbered prefixes in directory names to reflect the architec
 ```text
 packages/
   0-config/              # @repo/* build config (tsconfig, tsdown)
-  0-shared/              # Cross-cutting internal packages (publish-surface, extension-author-tools)
+  0-shared/              # Cross-cutting internal packages (publish-surface)
   1-framework/           # Domain 1: Framework (target-agnostic)
     0-foundation/        # Layer 0: Foundation
     1-core/              # Layer 1: Core

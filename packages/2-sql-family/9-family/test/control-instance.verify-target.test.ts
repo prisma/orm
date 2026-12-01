@@ -7,12 +7,12 @@ import { buildContract, FIXTURE_HASH, makeStack } from './control-instance-stack
 
 const PROFILE_HASH = 'fixture-profile-v1';
 
-function instanceWithMarkerAtContract() {
+function instanceWithSignatureAtContract() {
   const adapter = {
     familyId: 'sql',
     targetId: 'postgres',
-    markerLocation: 'stub_marker',
-    async readMarker() {
+    signatureLocation: 'stub_signatures',
+    async readSignature() {
       return {
         storageHash: FIXTURE_HASH,
         profileHash: PROFILE_HASH,
@@ -26,16 +26,16 @@ function instanceWithMarkerAtContract() {
   return createSqlFamilyInstance(
     makeStack({
       createAdapter: () =>
-        blindCast<SqlControlAdapter<string>, 'the stub implements only readMarker'>(adapter),
+        blindCast<SqlControlAdapter<string>, 'the stub implements only readSignature'>(adapter),
     }),
   );
 }
 
 const driver = blindCast<SqlControlDriverInstance<string>, 'the stub adapter never uses it'>({});
 
-describe('verify against a database whose marker holds the contract’s hashes', () => {
+describe('verify against a database whose signature holds the contract’s hashes', () => {
   it('reports a target mismatch when the contract is for another target', async () => {
-    const result = await instanceWithMarkerAtContract().verify({
+    const result = await instanceWithSignatureAtContract().verify({
       driver,
       contract: buildContract(),
       expectedTargetId: 'mysql',
@@ -45,13 +45,13 @@ describe('verify against a database whose marker holds the contract’s hashes',
       ok: false,
       code: 'CONTRACT.TARGET_MISMATCH',
       contract: { storageHash: FIXTURE_HASH },
-      marker: { storageHash: FIXTURE_HASH },
+      signature: { storageHash: FIXTURE_HASH },
       target: { expected: 'mysql', actual: 'postgres' },
     });
   });
 
   it('reports no target mismatch when the contract is for the expected target', async () => {
-    const result = await instanceWithMarkerAtContract().verify({
+    const result = await instanceWithSignatureAtContract().verify({
       driver,
       contract: buildContract(),
       expectedTargetId: 'postgres',

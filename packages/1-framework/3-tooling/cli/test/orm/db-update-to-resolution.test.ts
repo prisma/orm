@@ -23,7 +23,7 @@ import { createTestProjectDir, writeProjectManifest } from '../utils/test-projec
 
 const mocks = {
   connect: vi.fn(),
-  readMarker: vi.fn(),
+  readSignature: vi.fn(),
   dbUpdate: vi.fn(),
   renderContractDts: vi.fn(),
   close: vi.fn(),
@@ -33,7 +33,7 @@ const commands = createBinCommands(
   () =>
     ({
       connect: mocks.connect,
-      readMarker: mocks.readMarker,
+      readSignature: mocks.readSignature,
       dbUpdate: mocks.dbUpdate,
       renderContractDts: mocks.renderContractDts,
       close: mocks.close,
@@ -57,7 +57,7 @@ afterEach(async () => {
 beforeEach(() => {
   mocks.connect.mockReset().mockResolvedValue(undefined);
   mocks.close.mockReset().mockResolvedValue(undefined);
-  mocks.readMarker.mockReset().mockResolvedValue(null);
+  mocks.readSignature.mockReset().mockResolvedValue(null);
   mocks.dbUpdate.mockReset();
   mocks.renderContractDts
     .mockReset()
@@ -161,7 +161,7 @@ describe('db update --to bundle resolution', () => {
           ok: false,
           error: {
             code: 'MIGRATION.REF_WRONG_GRAMMAR',
-            why: `"${input}" is a reserved reference; --to takes a migration destination recorded in the migrations directory (hash, prefix, ref name, migration dir name, or <dir>^)`,
+            why: `"${input}" is a reserved reference; --to takes a migration destination recorded in the migrations directory (hash, prefix, ref name, migration directory name or path, or <dir>^)`,
             meta: { input, expectedGrammar: 'contract' },
           },
         },
@@ -273,53 +273,60 @@ describe('db update --to bundle resolution', () => {
     });
   });
 
-  it('hands the snapshot-store contract for the bundle destination to the client on --dry-run', async () => {
-    const { cwd, dirNext, endContract } = await setupFixture();
-    mocks.dbUpdate.mockResolvedValue(
-      ok({
+  it.each([
+    { form: 'directory name', to: (dir: string) => dir },
+    { form: 'directory path', to: (dir: string) => `migrations/app/${dir}` },
+  ])(
+    'hands the snapshot-store contract for the bundle destination named by its $form to the client on --dry-run',
+    async ({ to }) => {
+      const { cwd, dirNext, endContract } = await setupFixture();
+      mocks.dbUpdate.mockResolvedValue(
+        ok({
+          ok: true,
+          mode: 'plan',
+          plan: {
+            operations: [{ id: 'table.users', label: 'Create users', operationClass: 'additive' }],
+            preview: undefined,
+          },
+          destination: { storageHash: HASH_B },
+          appliedStatements: [],
+          dataLoss: [],
+          accessChanges: [],
+          summary: 'Plan ready',
+        }),
+      );
+
+      const run = await harness(cwd).run(
+        ['db', 'update', '--to', to(dirNext), '--dry-run', '--json'],
+        { cwd },
+      );
+
+      expect(run.exitCode).toBe(0);
+      const callContract = mocks.dbUpdate.mock.calls[0]![0].contract as Record<string, unknown>;
+      expect(callContract).toEqual(endContract);
+      expect(mocks.renderContractDts).toHaveBeenCalledWith(
+        expect.objectContaining({ contract: endContract }),
+      );
+      expect(run.presented?.data).toEqual({
         ok: true,
         mode: 'plan',
         plan: {
+          targetId: 'postgres',
+          destination: { storageHash: HASH_B },
           operations: [{ id: 'table.users', label: 'Create users', operationClass: 'additive' }],
-          preview: undefined,
         },
-        destination: { storageHash: HASH_B },
         appliedStatements: [],
         dataLoss: [],
         accessChanges: [],
+        removedNamespaces: [],
+        addedNamespaces: [],
+        advancedRef: null,
+        plannedAdvanceRef: { name: 'db', hash: HASH_B },
         summary: 'Plan ready',
-      }),
-    );
-
-    const run = await harness(cwd).run(['db', 'update', '--to', dirNext, '--dry-run', '--json'], {
-      cwd,
-    });
-
-    expect(run.exitCode).toBe(0);
-    const callContract = mocks.dbUpdate.mock.calls[0]![0].contract as Record<string, unknown>;
-    expect(callContract).toEqual(endContract);
-    expect(mocks.renderContractDts).toHaveBeenCalledWith(
-      expect.objectContaining({ contract: endContract }),
-    );
-    expect(run.presented?.data).toEqual({
-      ok: true,
-      mode: 'plan',
-      plan: {
-        targetId: 'postgres',
-        destination: { storageHash: HASH_B },
-        operations: [{ id: 'table.users', label: 'Create users', operationClass: 'additive' }],
-      },
-      appliedStatements: [],
-      dataLoss: [],
-      accessChanges: [],
-      removedNamespaces: [],
-      addedNamespaces: [],
-      advancedRef: null,
-      plannedAdvanceRef: { name: 'db', hash: HASH_B },
-      summary: 'Plan ready',
-      timings: { total: expect.any(Number) },
-    });
-  });
+        timings: { total: expect.any(Number) },
+      });
+    },
+  );
 
   it('repeats --to and --permit-policy-change in the apply a dry run suggests', async () => {
     const { cwd } = await setupFixture();
@@ -506,7 +513,7 @@ describe('db update --to <ref> --backfill', () => {
       hash: HASH_B,
       invariants: [],
     });
-    mocks.readMarker.mockResolvedValue({ storageHash: HASH_C, invariants: [] });
+    mocks.readSignature.mockResolvedValue({ storageHash: HASH_C, invariants: [] });
 
     const run = await harness(cwd).run(
       ['db', 'update', '--to', 'production', '--permit-policy-change', '--backfill', 'User.email'],
@@ -525,7 +532,7 @@ describe('db update --to <ref> --backfill', () => {
       hash: HASH_B,
       invariants: [],
     });
-    mocks.readMarker.mockResolvedValue({ storageHash: HASH_A, invariants: [] });
+    mocks.readSignature.mockResolvedValue({ storageHash: HASH_A, invariants: [] });
 
     const run = await harness(cwd).run(
       ['db', 'update', '--to', 'production', '--permit-policy-change', '--backfill', 'User.email'],

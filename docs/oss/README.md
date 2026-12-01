@@ -24,5 +24,5 @@ These pages are written for maintainers and curious contributors who want to und
 - [`supply-chain.md`](./supply-chain.md) — License declarations, NOTICE audit, npm provenance, Dependabot soak window.
 - [`ci-pipeline.md`](./ci-pipeline.md) — How PR CI builds once, caches deterministic tasks, and skips heavy work on inert diffs.
 - [`pr-triage.md`](./pr-triage.md) — Criteria for triaging external contributor PRs: fork-CI safety, version-line scope, direction fit, staleness, and the verdict vocabulary.
-- [`versioning.md`](./versioning.md) — For users and extension authors: which versions are supported, the four maturity levels, what stays compatible within a major, version numbers, and how to upgrade.
+- [`versioning.md`](./versioning.md) — For contributors, summarising the [published policy](https://www.prisma.io/docs/versioning-and-support) users read: which versions are supported, the four maturity levels, what stays compatible within a major, version numbers, and how to upgrade.
 - [`releasing.md`](./releasing.md) — For maintainers: who can publish, how the root version and the release plan decide what is published, the publish workflow and its checks, and the release procedures.

@@ -66,23 +66,38 @@
 ./contract-builder: export now from @prisma/orm-family-sql/contract-ts/contract-builder
 ./contract-builder: export rel from @prisma/orm-family-sql/contract-ts/contract-builder
 ./contract-builder: export sql from @prisma/orm-family-sql/contract-ts/contract-builder
+./contract-builder: export type CodecDescriptor from @prisma/orm-framework/components/codec
+./contract-builder: export type ColumnDefault from @prisma/orm-framework/contract/types
 ./contract-builder: export type ComposedAuthoringHelpers from @prisma/orm-family-sql/contract-ts/contract-builder
+./contract-builder: export type Contract from @prisma/orm-framework/contract/types
 ./contract-builder: export type ContractDefinition from @prisma/orm-family-sql/contract-ts/contract-builder
+./contract-builder: export type ContractExecutionSection from @prisma/orm-framework/contract/types
 ./contract-builder: export type ContractInput from @prisma/orm-family-sql/contract-ts/contract-builder
 ./contract-builder: export type ContractModelBuilder from @prisma/orm-family-sql/contract-ts/contract-builder
+./contract-builder: export type DataType from @prisma/orm-framework/components/codec
+./contract-builder: export type ExecutionMutationDefault from @prisma/orm-framework/contract/types
+./contract-builder: export type ExecutionMutationDefaultValue from @prisma/orm-framework/contract/types
 ./contract-builder: export type FieldNode from @prisma/orm-family-sql/contract-ts/contract-builder
+./contract-builder: export type ForeignKeyIndex from @prisma/orm-family-sql/contract/types
 ./contract-builder: export type ForeignKeyNode from @prisma/orm-family-sql/contract-ts/contract-builder
 ./contract-builder: export type IndexNode from @prisma/orm-family-sql/contract-ts/contract-builder
+./contract-builder: export type IndexTypeBuilder from @prisma/orm-family-sql/contract/index-types
+./contract-builder: export type IndexTypeRegistration from @prisma/orm-family-sql/contract/index-types
+./contract-builder: export type JsonValue from @prisma/orm-framework/contract/types
 ./contract-builder: export type ModelLike from @prisma/orm-family-sql/contract-ts/contract-builder
 ./contract-builder: export type ModelNode from @prisma/orm-family-sql/contract-ts/contract-builder
+./contract-builder: export type NamespaceId from @prisma/orm-framework/contract/types
 ./contract-builder: export type PrimaryKeyNode from @prisma/orm-family-sql/contract-ts/contract-builder
+./contract-builder: export type ReferentialAction from @prisma/orm-family-sql/contract/types
 ./contract-builder: export type RelationNode from @prisma/orm-family-sql/contract-ts/contract-builder
 ./contract-builder: export type ScalarFieldBuilder from @prisma/orm-family-sql/contract-ts/contract-builder
 ./contract-builder: export type SqlExpression from @prisma/orm-family-sql/contract-ts/contract-builder
+./contract-builder: export type StorageHashBase from @prisma/orm-framework/contract/types
+./contract-builder: export type Temporal from temporal-spec
 ./contract-builder: export type UniqueConstraintNode from @prisma/orm-family-sql/contract-ts/contract-builder
-./contract-types: everything from @prisma/orm-family-sql/contract/types
-./contract-types: everything from @prisma/orm-framework/contract/types
-./contract-types: everything from @prisma/orm-target-mysql/adapter/codec-types
+./contract-types: everything from @prisma/orm-family-sql/contract/types, as types
+./contract-types: everything from @prisma/orm-framework/contract/types, as types
+./contract-types: everything from @prisma/orm-target-mysql/adapter/codec-types, as types
 ./contract/types: everything from @prisma/orm-framework/contract/types
 ./control: export type ControlClient from @prisma/orm-toolchain/cli/control-api
 ./control: function createMysqlControlClient(options?: MysqlControlClientOptions): ControlClient
@@ -107,6 +122,7 @@
 ./migration-tools/spaces: everything from @prisma/orm-toolchain/migration-tools/spaces
 ./migration: everything from @prisma/orm-target-mysql/target/migration
 ./orm-client: everything from @prisma/orm-family-sql/orm-client
+./relational-core/ast: everything from @prisma/orm-family-sql/relational-core/ast
 ./runtime: class MysqlRuntimeImpl<TContract extends Contract<SqlStorage> = Contract<SqlStorage>> extends SqlRuntimeBase<TContract>
 ./runtime: const mysqlUrlSchemes: readonly string[]
 ./runtime: export IsolationLevel = mysqlIsolationLevels from @prisma/orm-target-mysql/target/runtime
@@ -133,7 +149,7 @@
 ./runtime: interface MysqlQueryMembers, readonly required property orm: MysqlOrm<TContract, TCollections>
 ./runtime: interface MysqlQueryMembers, readonly required property raw: RawLane<TContract>
 ./runtime: interface MysqlQueryMembers, readonly required property sql: UnboundSql<TContract>
-./runtime: interface MysqlQueryMembers<TContract extends Contract<SqlStorage>, TCollections extends CollectionClasses = NoCollectionClasses> extends PrepareMember<TContract>, RuntimeScope, ToSqlMember
+./runtime: interface MysqlQueryMembers<TContract extends Contract<SqlStorage>, TCollections extends CollectionClasses = NoCollectionClasses> extends PrepareMember<TContract>, FragmentMember<TContract>, RuntimeScope, ToSqlMember
 ./runtime: interface MysqlRuntime extends Runtime
 ./runtime: interface MysqlStaticMembers, readonly required property stack: SqlExecutionStackWithDriver<TargetId>
 ./runtime: interface MysqlStaticMembers<TContract extends Contract<SqlStorage>, TargetId extends string = MysqlTargetId> extends MysqlStaticContext<TContract>
@@ -146,7 +162,7 @@
 ./runtime: type MysqlBindingInput = { readonly url: string; }
 ./runtime: type MysqlClientFactory<TargetId extends string> = <TContract extends Contract<SqlStorage>, TCollections extends CollectionClasses = NoCollectionClasses>(options: MysqlOptions<TContract, TCollections, TargetId>) => MysqlClient<TContract, TCollections, TargetId>
 ./runtime: type MysqlOptions<TContract extends Contract<SqlStorage>, TCollections extends CollectionClasses = NoCollectionClasses, TargetId extends string = MysqlTargetId> = MysqlOptionsBase<TargetId> & { readonly contract: TContract; readonly collections?: TCollections; readonly url?: string; }
-./runtime: type MysqlOrm<TContract extends Contract<SqlStorage>, TCollections extends CollectionClasses = NoCollectionClasses> = 'fragment' extends keyof UnboundOrm<TContract, TCollections> ? UnboundOrm<TContract, TCollections> : UnboundOrm<TContract, TCollections> & OrmClientRootMembers<TContract>
+./runtime: type MysqlOrm<TContract extends Contract<SqlStorage>, TCollections extends CollectionClasses = NoCollectionClasses> = UnboundOrm<TContract, TCollections>
 ./runtime: type MysqlTargetId = 'mysql'
 ./static: export default = const mysqlStatic: MysqlStaticFactory<'mysql'>
 ./static: function contractFromJson<TContract extends Contract<SqlStorage>>(json: unknown): TContract
@@ -162,7 +178,7 @@
 ./static: interface MysqlStaticContext, readonly required property enums: UnboundEnums<TContract>
 ./static: interface MysqlStaticContext, readonly required property raw: RawLane<TContract>
 ./static: interface MysqlStaticContext, readonly required property sql: UnboundSql<TContract>
-./static: interface MysqlStaticContext<TContract extends Contract<SqlStorage>> extends ToSqlMember
+./static: interface MysqlStaticContext<TContract extends Contract<SqlStorage>> extends ToSqlMember, FragmentMember<TContract>
 ./static: interface MysqlStaticEntry, readonly required property contractFromJson: MysqlContractValidation['contractFromJson']
 ./static: interface MysqlStaticEntry, readonly required property staticContext: MysqlStaticFactory<TargetId>
 ./static: interface MysqlStaticEntry<TargetId extends string>

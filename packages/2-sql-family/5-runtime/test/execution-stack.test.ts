@@ -39,7 +39,7 @@ function createStubAdapterDescriptor(): SqlRuntimeAdapterDescriptor<'postgres'> 
             id: 'test-profile',
             target: 'postgres',
             capabilities: {},
-            readMarker: async () => ({ kind: 'absent' as const }),
+            readSignature: async () => ({ kind: 'absent' as const }),
           },
           lower() {
             return Object.freeze({ sql: '', params: [] });

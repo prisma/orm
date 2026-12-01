@@ -78,7 +78,7 @@ When present, these unlock the same quality of guardrails available to AST-backe
 
 > **Superseded** — the sidecar fields (`refs`, `projection`, `codecs`) this section describes were removed by [ADR 205](ADR%20205%20-%20Execution%20metadata%20lives%20on%20AST.md); see the update note above.
 
-- **Contract check**: verify meta.coreHash matches the active data contract marker
+- **Contract check**: verify meta.coreHash matches the active data contract signature
 - **Policy and lints**: evaluate rules against annotations when ast is absent; rules that depend on structure degrade gracefully if refs or projection are missing
 - **Budgets**: enforce latency and row budgets based on runtime measurements
 - **Telemetry**: record timing, row count, and violations using lane-agnostic plan identity from ADR 013

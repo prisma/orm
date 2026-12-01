@@ -270,7 +270,6 @@ export function importSubpaths(installedPackageDir: string): string[] {
 export const knownInternalNamesInDist: readonly string[] = [
   '@internal/*',
   '@internal/cli',
-  '@internal/cli-telemetry/sender',
   '@internal/cli/migration-cli',
   '@internal/config',
   '@internal/contract/types',

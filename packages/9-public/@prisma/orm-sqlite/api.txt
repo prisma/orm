@@ -59,25 +59,40 @@
 ./contract-builder: export now from @prisma/orm-family-sql/contract-ts/contract-builder
 ./contract-builder: export rel from @prisma/orm-family-sql/contract-ts/contract-builder
 ./contract-builder: export sql from @prisma/orm-family-sql/contract-ts/contract-builder
+./contract-builder: export type CodecDescriptor from @prisma/orm-framework/components/codec
+./contract-builder: export type ColumnDefault from @prisma/orm-framework/contract/types
 ./contract-builder: export type ComposedAuthoringHelpers from @prisma/orm-family-sql/contract-ts/contract-builder
+./contract-builder: export type Contract from @prisma/orm-framework/contract/types
 ./contract-builder: export type ContractDefinition from @prisma/orm-family-sql/contract-ts/contract-builder
+./contract-builder: export type ContractExecutionSection from @prisma/orm-framework/contract/types
 ./contract-builder: export type ContractInput from @prisma/orm-family-sql/contract-ts/contract-builder
 ./contract-builder: export type ContractModelBuilder from @prisma/orm-family-sql/contract-ts/contract-builder
+./contract-builder: export type DataType from @prisma/orm-framework/components/codec
+./contract-builder: export type ExecutionMutationDefault from @prisma/orm-framework/contract/types
+./contract-builder: export type ExecutionMutationDefaultValue from @prisma/orm-framework/contract/types
 ./contract-builder: export type FieldNode from @prisma/orm-family-sql/contract-ts/contract-builder
+./contract-builder: export type ForeignKeyIndex from @prisma/orm-family-sql/contract/types
 ./contract-builder: export type ForeignKeyNode from @prisma/orm-family-sql/contract-ts/contract-builder
 ./contract-builder: export type IndexNode from @prisma/orm-family-sql/contract-ts/contract-builder
+./contract-builder: export type IndexTypeBuilder from @prisma/orm-family-sql/contract/index-types
+./contract-builder: export type IndexTypeRegistration from @prisma/orm-family-sql/contract/index-types
+./contract-builder: export type JsonValue from @prisma/orm-framework/contract/types
 ./contract-builder: export type ModelLike from @prisma/orm-family-sql/contract-ts/contract-builder
 ./contract-builder: export type ModelNode from @prisma/orm-family-sql/contract-ts/contract-builder
+./contract-builder: export type NamespaceId from @prisma/orm-framework/contract/types
 ./contract-builder: export type PrimaryKeyNode from @prisma/orm-family-sql/contract-ts/contract-builder
+./contract-builder: export type ReferentialAction from @prisma/orm-family-sql/contract/types
 ./contract-builder: export type RelationNode from @prisma/orm-family-sql/contract-ts/contract-builder
 ./contract-builder: export type ScalarFieldBuilder from @prisma/orm-family-sql/contract-ts/contract-builder
 ./contract-builder: export type SqlExpression from @prisma/orm-family-sql/contract-ts/contract-builder
+./contract-builder: export type StorageHashBase from @prisma/orm-framework/contract/types
+./contract-builder: export type Temporal from temporal-spec
 ./contract-builder: export type UniqueConstraintNode from @prisma/orm-family-sql/contract-ts/contract-builder
 ./contract-builder: function defineContract<const DatabaseTypes extends DatabaseTypesConstraint = Record<never, never>, const Models extends ModelsConstraint = Record<never, never>, const Extensions extends Record<string, ExtensionPackRef<'sql', string>> | undefined = undefined, const Enums extends EnumsConstraint = Record<never, never>, const ForeignKeyDefaults extends ForeignKeyDefaultsConstraint = undefined>(definition: SqliteDefinition<DatabaseTypes, Models, Extensions, Enums, ForeignKeyDefaults>): SqliteResult<DatabaseTypes, Models, Extensions, Enums, ForeignKeyDefaults>
 ./contract-builder: function defineContract<const DatabaseTypes extends DatabaseTypesConstraint = Record<never, never>, const Models extends ModelsConstraint = Record<never, never>, const Extensions extends Record<string, ExtensionPackRef<'sql', string>> | undefined = undefined, const ScaffoldEnums extends EnumsConstraint = Record<never, never>, const FactoryEnums extends EnumsConstraint = Record<never, never>, const ForeignKeyDefaults extends ForeignKeyDefaultsConstraint = undefined>(scaffold: SqliteScaffold<Extensions, ScaffoldEnums, ForeignKeyDefaults>, factory: (helpers: ComposedAuthoringHelpers<SqlFamily, SqlitePack, Extensions>) => { readonly databaseTypes?: DatabaseTypes; readonly models?: Models; readonly enums?: FactoryEnums; }): SqliteResult<DatabaseTypes, Models, Extensions, MergeEnums<ScaffoldEnums, FactoryEnums>, ForeignKeyDefaults>
-./contract-types: everything from @prisma/orm-family-sql/contract/types
-./contract-types: everything from @prisma/orm-framework/contract/types
-./contract-types: everything from @prisma/orm-target-sqlite/adapter/codec-types
+./contract-types: everything from @prisma/orm-family-sql/contract/types, as types
+./contract-types: everything from @prisma/orm-framework/contract/types, as types
+./contract-types: everything from @prisma/orm-target-sqlite/adapter/codec-types, as types
 ./contract-types: export type JsonValue from @prisma/orm-target-sqlite/adapter/codec-types
 ./contract/types: everything from @prisma/orm-framework/contract/types
 ./control: export type ControlClient from @prisma/orm-toolchain/cli/control-api
@@ -96,6 +111,7 @@
 ./migration-tools/spaces: everything from @prisma/orm-toolchain/migration-tools/spaces
 ./migration: everything from @prisma/orm-target-sqlite/target/migration
 ./orm-client: everything from @prisma/orm-family-sql/orm-client
+./relational-core/ast: everything from @prisma/orm-family-sql/relational-core/ast
 ./runtime: class SqliteRuntimeImpl<TContract extends Contract<SqlStorage> = Contract<SqlStorage>> extends SqlRuntimeBase<TContract>
 ./runtime: export IsolationLevel = sqliteIsolationLevels from @prisma/orm-target-sqlite/target/runtime
 ./runtime: export default = function sqlite<TContract extends Contract<SqlStorage>, TCollections extends CollectionClasses = NoCollectionClasses>(options: SqliteOptions<TContract, TCollections>): SqliteClient<TContract, TCollections>
@@ -112,7 +128,7 @@
 ./runtime: interface SqliteQueryMembers, readonly required property orm: SqliteOrm<TContract, TCollections>
 ./runtime: interface SqliteQueryMembers, readonly required property raw: RawLane<TContract>
 ./runtime: interface SqliteQueryMembers, readonly required property sql: UnboundSql<TContract>
-./runtime: interface SqliteQueryMembers<TContract extends Contract<SqlStorage>, TCollections extends CollectionClasses = NoCollectionClasses> extends PrepareMember<TContract>, RuntimeScope, ToSqlMember
+./runtime: interface SqliteQueryMembers<TContract extends Contract<SqlStorage>, TCollections extends CollectionClasses = NoCollectionClasses> extends PrepareMember<TContract>, FragmentMember<TContract>, RuntimeScope, ToSqlMember
 ./runtime: interface SqliteRuntime extends Runtime
 ./runtime: interface SqliteStaticMembers, readonly required property stack: SqlExecutionStackWithDriver<SqliteTargetId>
 ./runtime: interface SqliteStaticMembers<TContract extends Contract<SqlStorage>> extends SqliteStaticContext<TContract>
@@ -124,7 +140,7 @@
 ./runtime: interface SqliteTransactionOptions, readonly optional property timeout?: null | number | undefined
 ./runtime: type SqliteBindingInput = { readonly path: string; }
 ./runtime: type SqliteOptions<TContract extends Contract<SqlStorage>, TCollections extends CollectionClasses = NoCollectionClasses> = SqliteOptionsBase & { readonly contract: TContract; readonly collections?: TCollections; readonly path?: string; }
-./runtime: type SqliteOrm<TContract extends Contract<SqlStorage>, TCollections extends CollectionClasses = NoCollectionClasses> = 'fragment' extends keyof UnboundOrm<TContract, TCollections> ? UnboundOrm<TContract, TCollections> : UnboundOrm<TContract, TCollections> & OrmClientRootMembers<TContract>
+./runtime: type SqliteOrm<TContract extends Contract<SqlStorage>, TCollections extends CollectionClasses = NoCollectionClasses> = UnboundOrm<TContract, TCollections>
 ./runtime: type SqliteTargetId = 'sqlite'
 ./static: export default = function sqliteStatic<TContract extends Contract<SqlStorage>>(options: { readonly contract: TContract; readonly extensions?: readonly SqlRuntimeExtensionDescriptor<SqliteTargetId>[]; }): SqliteStaticContext<TContract>
 ./static: function contractFromJson<TContract extends Contract<SqlStorage>>(json: unknown): TContract
@@ -133,7 +149,7 @@
 ./static: interface SqliteStaticContext, readonly required property enums: UnboundEnums<TContract>
 ./static: interface SqliteStaticContext, readonly required property raw: RawLane<TContract>
 ./static: interface SqliteStaticContext, readonly required property sql: UnboundSql<TContract>
-./static: interface SqliteStaticContext<TContract extends Contract<SqlStorage>> extends ToSqlMember
+./static: interface SqliteStaticContext<TContract extends Contract<SqlStorage>> extends ToSqlMember, FragmentMember<TContract>
 ./target/codec-ids: everything from @prisma/orm-target-sqlite/target/codec-ids
 ./target/codec-types: everything from @prisma/orm-target-sqlite/target/codec-types
 ./target/migration: everything from @prisma/orm-target-sqlite/target/migration

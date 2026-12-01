@@ -1,5 +1,5 @@
 import type {
-  MarkerOperations,
+  ContractSignatureOperations,
   MongoRunnerDependencies,
 } from '@internal/family-mongo/control-adapter';
 import type {
@@ -41,7 +41,7 @@ import {
   makePlan,
   makeRunPlan,
   makeWriteCheckPlan,
-  NOOP_MARKER_OPS,
+  NOOP_SIGNATURE_OPS,
   PLAN_META,
   RUN_COLLECTION,
   StubInspectionExecutor,
@@ -247,22 +247,27 @@ describe('MongoMigrationRunner.executeDmlOperation', () => {
 });
 
 describe('MongoMigrationRunner schema verification', () => {
-  interface MarkerCallLog {
-    readonly initMarker: number;
-    readonly updateMarker: number;
+  interface ContractSignatureCallLog {
+    readonly initSignature: number;
+    readonly updateSignature: number;
     readonly writeLedgerEntry: number;
   }
 
-  function makeTrackingMarkerOps(): { ops: MarkerOperations; calls: MarkerCallLog } {
-    const calls = { initMarker: 0, updateMarker: 0, writeLedgerEntry: 0 };
-    const ops: MarkerOperations = {
-      markerLocation: '_prisma_migrations',
-      readMarker: async () => null,
-      initMarker: async () => {
-        calls.initMarker++;
+  function makeTrackingSignatureOps(): {
+    ops: ContractSignatureOperations;
+    calls: ContractSignatureCallLog;
+  } {
+    const calls = { initSignature: 0, updateSignature: 0, writeLedgerEntry: 0 };
+    const ops: ContractSignatureOperations = {
+      signatureLocation: '_prisma_migrations',
+      databaseConfigLocation: "the application space's contract signature in _prisma_migrations",
+      readSignature: async () => null,
+      readDatabaseConfig: async () => ({ policies: undefined }),
+      initSignature: async () => {
+        calls.initSignature++;
       },
-      updateMarker: async () => {
-        calls.updateMarker++;
+      updateSignature: async () => {
+        calls.updateSignature++;
         return true;
       },
       writeLedgerEntry: async () => {
@@ -274,9 +279,9 @@ describe('MongoMigrationRunner schema verification', () => {
 
   function makeHarnessWithDrift(): {
     runner: MongoMigrationRunner;
-    calls: MarkerCallLog;
+    calls: ContractSignatureCallLog;
   } {
-    const { ops, calls } = makeTrackingMarkerOps();
+    const { ops, calls } = makeTrackingSignatureOps();
     const driver = new StubMongoDriver();
     const adapter = new StubMongoAdapter();
     const inspectionExecutor = new StubInspectionExecutor();
@@ -288,7 +293,7 @@ describe('MongoMigrationRunner schema verification', () => {
       adapter,
       driver,
       executeDdl: async () => {},
-      markerOps: ops,
+      signatureOps: ops,
       introspectSchema: async () => driftIR,
     };
     return { runner: new MongoMigrationRunner(deps), calls };
@@ -317,14 +322,14 @@ describe('MongoMigrationRunner schema verification', () => {
       databaseUnchanged: false,
       schemaIssues: expect.arrayContaining([expect.objectContaining({ path: ['rogue'] })]),
     });
-    expect(calls).toEqual({ initMarker: 0, updateMarker: 0, writeLedgerEntry: 0 });
+    expect(calls).toEqual({ initSignature: 0, updateSignature: 0, writeLedgerEntry: 0 });
   });
 
-  it('skips verification when the no-op short-circuit fires (no operations + marker matches destination)', async () => {
-    const { ops, calls } = makeTrackingMarkerOps();
-    const trackingReadMarker: MarkerOperations = {
+  it('skips verification when the no-op short-circuit fires (no operations + signature matches destination)', async () => {
+    const { ops, calls } = makeTrackingSignatureOps();
+    const trackingReadSignature: ContractSignatureOperations = {
       ...ops,
-      readMarker: async () => ({
+      readSignature: async () => ({
         storageHash: 'dest',
         profileHash: 'dest',
         contractJson: null,
@@ -347,7 +352,7 @@ describe('MongoMigrationRunner schema verification', () => {
       adapter,
       driver,
       executeDdl: async () => {},
-      markerOps: trackingReadMarker,
+      signatureOps: trackingReadSignature,
       introspectSchema: async () => {
         introspectCalls++;
         return driftIR;
@@ -375,7 +380,7 @@ describe('MongoMigrationRunner schema verification', () => {
       changedDatabase: false,
     });
     expect(introspectCalls).toBe(0);
-    expect(calls).toEqual({ initMarker: 0, updateMarker: 0, writeLedgerEntry: 0 });
+    expect(calls).toEqual({ initSignature: 0, updateSignature: 0, writeLedgerEntry: 0 });
   });
 
   it('treats out-of-band collections as warnings under strictVerification: false', async () => {
@@ -398,25 +403,27 @@ describe('MongoMigrationRunner schema verification', () => {
       operationsExecuted: 1,
       changedDatabase: true,
     });
-    expect(calls.initMarker).toBe(1);
+    expect(calls.initSignature).toBe(1);
     expect(calls.writeLedgerEntry).toBe(1);
   });
 });
 
 const LEDGER_TEST_SPACE_ID = 'ledger-test';
 
-type LedgerEntryPayload = Parameters<MarkerOperations['writeLedgerEntry']>[1];
+type LedgerEntryPayload = Parameters<ContractSignatureOperations['writeLedgerEntry']>[1];
 
 function makeLedgerHarness(): {
   runner: MongoMigrationRunner;
   ledgerEntries: LedgerEntryPayload[];
 } {
   const ledgerEntries: LedgerEntryPayload[] = [];
-  const markerOps: MarkerOperations = {
-    markerLocation: '_prisma_migrations',
-    readMarker: async () => null,
-    initMarker: async () => {},
-    updateMarker: async () => true,
+  const signatureOps: ContractSignatureOperations = {
+    signatureLocation: '_prisma_migrations',
+    databaseConfigLocation: "the application space's contract signature in _prisma_migrations",
+    readSignature: async () => null,
+    readDatabaseConfig: async () => ({ policies: undefined }),
+    initSignature: async () => {},
+    updateSignature: async () => true,
     writeLedgerEntry: async (_space, entry) => {
       ledgerEntries.push(entry);
     },
@@ -426,7 +433,7 @@ function makeLedgerHarness(): {
     adapter: new StubMongoAdapter(),
     driver: new StubMongoDriver(),
     executeDdl: async () => {},
-    markerOps,
+    signatureOps,
     introspectSchema: async () => new MongoSchemaIR([], { fromDatabase: false }),
   };
   return { runner: new MongoMigrationRunner(deps), ledgerEntries };
@@ -1076,7 +1083,7 @@ describe('MongoMigrationRunner, a DDL command that fails for a reason other than
       executeDdl: async () => {
         throw ddlError;
       },
-      markerOps: NOOP_MARKER_OPS,
+      signatureOps: NOOP_SIGNATURE_OPS,
       introspectSchema: async () => new MongoSchemaIR([], { fromDatabase: false }),
     });
     const plan = makePlan([createCollection('orders')]);

@@ -1,15 +1,16 @@
-import { asNamespaceId, type ContractMarkerRecord } from '@internal/contract/types';
-import { errorMarkerPoliciesCorrupt } from '@internal/errors/execution';
-import { fieldRewriteOf, markerSwapFailure } from '@internal/family-mongo/control';
+import { asNamespaceId, type ContractSignatureRecord } from '@internal/contract/types';
+import { errorDatabasePoliciesCorrupt } from '@internal/errors/execution';
+import { fieldRewriteOf, signatureSwapFailure } from '@internal/family-mongo/control';
 import type {
-  MarkerOperations,
+  ContractSignatureOperations,
   MongoRunnerDependencies,
 } from '@internal/family-mongo/control-adapter';
 import { collationsMatch, verifyMongoSchema } from '@internal/family-mongo/schema-verify';
 import type { TargetBoundComponentDescriptor } from '@internal/framework-components/components';
 import {
   APP_SPACE_ID,
-  compareMarkerDatabasePolicies,
+  type ContractSignatureDestination,
+  compareDatabasePolicies,
   type DatabasePolicies,
   databasePoliciesMovedFailure,
   enumValueCoordinateFromJson,
@@ -21,7 +22,6 @@ import {
   failedPrecheckWhy,
   fieldStatementText,
   type KeepDataEdit,
-  type MarkerDestination,
   type MigrationOperationPolicy,
   type MigrationPlan,
   type MigrationPlanOperation,
@@ -83,7 +83,7 @@ import {
 import type { CollationOptions } from '@internal/mongo-value/mongodb-types';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
-import { InternalError, isInternalError } from '@internal/utils/internal-error';
+import { InvariantError, isInvariantError } from '@internal/utils/invariant-error';
 import { notOk, ok, okVoid, type Result } from '@internal/utils/result';
 import {
   isStructuredError,
@@ -205,7 +205,7 @@ export interface MongoMigrationRunnerExecuteOptions
   readonly migrationEdges: readonly AggregateMigrationEdgeRef[];
   /** Whether an earlier space of the same apply already changed the database. */
   readonly databaseChangedBefore?: boolean;
-  /** The database's policies, which the run checked. A refusal offers only the ways they permit, and the application space's marker is written only while its policies read as these. */
+  /** The database's policies, which the run checked. A refusal offers only the ways they permit, and the application space's signature is written only while its policies read as these. */
   readonly policiesInForce?: DatabasePolicies;
 }
 
@@ -214,7 +214,7 @@ export interface MongoMigrationRunnerFailure extends MigrationRunnerFailure {
   readonly code: MongoMigrationRunnerErrorCode;
 }
 
-/** A space's apply: what the framework reports, and whether it changed the database, its marker and ledger included. */
+/** A space's apply: what the framework reports, and whether it changed the database, its signature and ledger included. */
 export interface MongoSpaceSuccessValue extends MigrationRunnerPerSpaceSuccessValue {
   readonly changedDatabase: boolean;
 }
@@ -371,12 +371,12 @@ function runnerFailure(
 function storageHashMovedFailure(
   space: string,
   expectedFrom: string,
-  found: ContractMarkerRecord | null,
-  destination: MarkerDestination,
-): MongoMigrationRunnerFailure & { readonly code: 'MIGRATION.MARKER_CAS_FAILURE' } {
+  found: ContractSignatureRecord | null,
+  destination: ContractSignatureDestination,
+): MongoMigrationRunnerFailure & { readonly code: 'MIGRATION.CONCURRENT_CHANGE' } {
   return migrationRunnerFailure(
-    'MIGRATION.MARKER_CAS_FAILURE',
-    'Marker was modified by another process during migration execution.',
+    'MIGRATION.CONCURRENT_CHANGE',
+    'The contract signature was modified by another process during migration execution.',
     {
       meta: {
         reason: 'storageHash',
@@ -389,18 +389,18 @@ function storageHashMovedFailure(
   );
 }
 
-function markerChangedFailure(
+function signatureChangedFailure(
   space: string,
   expectedFrom: string,
-  destination: MarkerDestination,
-): MongoMigrationRunnerFailure & { readonly code: 'MIGRATION.MARKER_CAS_FAILURE' } {
+  destination: ContractSignatureDestination,
+): MongoMigrationRunnerFailure & { readonly code: 'MIGRATION.CONCURRENT_CHANGE' } {
   return migrationRunnerFailure(
-    'MIGRATION.MARKER_CAS_FAILURE',
-    'Marker was modified by another process during migration execution.',
+    'MIGRATION.CONCURRENT_CHANGE',
+    'The contract signature was modified by another process during migration execution.',
     {
-      why: 'Another process changed the marker and changed it back while this run was writing it. Run the command again.',
+      why: 'Another process changed the contract signature and changed it back while this run was writing it. Run the command again.',
       meta: {
-        reason: 'markerChanged',
+        reason: 'signatureChanged',
         space,
         expectedStorageHash: expectedFrom,
         destinationStorageHash: destination.storageHash,
@@ -1364,17 +1364,14 @@ function bypassValidationRefusal(
 }
 
 /**
- * Compares the policies a caller checked with the application space's marker, before the run's
- * first operation. The application space's marker is later written only while they still hold.
+ * Compares the policies a caller checked with those the database's config records, before the run's
+ * first operation. The application space's signature is later written only while they still hold.
  */
 export async function checkDatabasePolicies(
-  markerOps: MarkerOperations,
+  signatureOps: ContractSignatureOperations,
   checked: DatabasePolicies,
 ): Promise<Result<void, MongoMigrationRunnerFailure>> {
-  const comparison = compareMarkerDatabasePolicies(
-    await markerOps.readMarker(APP_SPACE_ID),
-    checked,
-  );
+  const comparison = compareDatabasePolicies(await signatureOps.readDatabaseConfig(), checked);
   switch (comparison.kind) {
     case 'held':
       return okVoid();
@@ -1383,15 +1380,14 @@ export async function checkDatabasePolicies(
         withDatabaseUnchanged(databasePoliciesMovedFailure(checked, comparison.found), true),
       );
     case 'unreadable':
-      throw markerPoliciesCorrupt(markerOps, comparison.why);
+      throw policiesCorrupt(signatureOps, comparison.why);
   }
 }
 
-function markerPoliciesCorrupt(markerOps: MarkerOperations, why: string) {
-  return errorMarkerPoliciesCorrupt({
+function policiesCorrupt(signatureOps: ContractSignatureOperations, why: string) {
+  return errorDatabasePoliciesCorrupt({
     why,
-    space: APP_SPACE_ID,
-    markerLocation: markerOps.markerLocation,
+    databaseConfigLocation: signatureOps.databaseConfigLocation,
   });
 }
 
@@ -1933,7 +1929,7 @@ export class MongoMigrationRunner {
         progress,
       );
     } catch (error) {
-      if (isInternalError(error)) throw error;
+      if (isInvariantError(error)) throw error;
       const text = advice();
       const { operations, finished, inFlight } = progress;
       const stopped = operations[inFlight ? finished : finished - 1];
@@ -1970,7 +1966,7 @@ export class MongoMigrationRunner {
     wrote: () => void,
     progress: ApplyProgress,
   ): Promise<Result<MigrationRunnerPerSpaceSuccessValue, MongoMigrationRunnerFailure>> {
-    const { inspectionExecutor, adapter, driver, executeDdl, markerOps } = this.deps;
+    const { inspectionExecutor, adapter, driver, executeDdl, signatureOps } = this.deps;
     // Plans produced by the contract-space-aware planner stamp `spaceId`
     // onto the plan; plans without one fall through to the application's
     // well-known space.
@@ -1987,10 +1983,10 @@ export class MongoMigrationRunner {
     const policyCheck = this.enforcePolicyCompatibility(options.policy, operations);
     if (policyCheck) return policyCheck;
 
-    const existingMarker = await markerOps.readMarker(space);
+    const existingSignature = await signatureOps.readSignature(space);
 
-    const markerCheck = this.ensureMarkerCompatibility(existingMarker, options.plan);
-    if (markerCheck) return markerCheck;
+    const signatureCheck = this.ensureSignatureCompatibility(existingSignature, options.plan);
+    if (signatureCheck) return signatureCheck;
 
     const checks = options.executionChecks;
     const runPrechecks = checks?.prechecks !== false;
@@ -2128,17 +2124,17 @@ export class MongoMigrationRunner {
     const profileHash = options.destinationContract.profileHash ?? destination.storageHash;
 
     const incomingInvariants = options.plan.providedInvariants ?? [];
-    const existingInvariantSet = new Set(existingMarker?.invariants ?? []);
+    const existingInvariantSet = new Set(existingSignature?.invariants ?? []);
     const incomingIsSubsetOfExisting = incomingInvariants.every((id) =>
       existingInvariantSet.has(id),
     );
-    const markerAlreadyAtDestination =
-      existingMarker !== null &&
-      existingMarker.storageHash === destination.storageHash &&
-      existingMarker.profileHash === profileHash;
+    const signatureAlreadyAtDestination =
+      existingSignature !== null &&
+      existingSignature.storageHash === destination.storageHash &&
+      existingSignature.profileHash === profileHash;
 
-    // Skip marker/ledger writes (and schema verification) only when the apply
-    // is a true no-op: no operations executed, marker already at destination,
+    // Skip signature/ledger writes (and schema verification) only when the apply
+    // is a true no-op: no operations executed, signature already at destination,
     // and every incoming invariant is already in the stored set.
     //
     // Divergence from the SQL runners (postgres/sqlite): those runners gate
@@ -2151,7 +2147,7 @@ export class MongoMigrationRunner {
     // Mongo too, gate this `isNoOp` on a self-edge check (or, conversely,
     // align the SQL runners to skip non-self-edge no-ops uniformly).
     const isNoOp =
-      operationsExecuted === 0 && markerAlreadyAtDestination && incomingIsSubsetOfExisting;
+      operationsExecuted === 0 && signatureAlreadyAtDestination && incomingIsSubsetOfExisting;
 
     if (!isNoOp || options.databasePolicies !== undefined) {
       const liveSchema = await this.deps.introspectSchema();
@@ -2177,11 +2173,11 @@ export class MongoMigrationRunner {
         });
       }
 
-      if (existingMarker) {
-        const swapFailure = await this.updateMarker(
-          markerOps,
+      if (existingSignature) {
+        const swapFailure = await this.updateSignature(
+          signatureOps,
           space,
-          existingMarker.storageHash,
+          existingSignature.storageHash,
           {
             storageHash: destination.storageHash,
             profileHash,
@@ -2192,7 +2188,7 @@ export class MongoMigrationRunner {
         );
         if (swapFailure !== undefined) return notOk(swapFailure);
       } else {
-        await markerOps.initMarker(space, {
+        await signatureOps.initSignature(space, {
           storageHash: destination.storageHash,
           profileHash,
           invariants: incomingInvariants,
@@ -2201,40 +2197,40 @@ export class MongoMigrationRunner {
       }
       wrote();
 
-      if (!isNoOp) await this.recordLedgerEntries(markerOps, space, options);
+      if (!isNoOp) await this.recordLedgerEntries(signatureOps, space, options);
     }
 
     return ok({ operationsPlanned: operations.length, operationsExecuted });
   }
 
   /**
-   * Writes the marker while it still holds `expectedFrom` and, for the application space, while its
+   * Writes the signature while it still holds `expectedFrom` and, for the application space, while its
    * policies read as those the run checked.
    */
-  private async updateMarker(
-    markerOps: MarkerOperations,
+  private async updateSignature(
+    signatureOps: ContractSignatureOperations,
     space: string,
     expectedFrom: string,
-    destination: MarkerDestination,
+    destination: ContractSignatureDestination,
     checkedPolicies: DatabasePolicies | undefined,
   ): Promise<MongoMigrationRunnerFailure | undefined> {
-    if (await markerOps.updateMarker(space, expectedFrom, destination, checkedPolicies)) {
+    if (await signatureOps.updateSignature(space, expectedFrom, destination, checkedPolicies)) {
       return undefined;
     }
-    const found = await markerOps.readMarker(space);
-    const failure = markerSwapFailure(found, expectedFrom, checkedPolicies);
-    if (failure.kind === 'policiesUnreadable') throw markerPoliciesCorrupt(markerOps, failure.why);
+    const found = await signatureOps.readSignature(space);
+    const failure = signatureSwapFailure(found, expectedFrom, checkedPolicies);
+    if (failure.kind === 'policiesUnreadable') throw policiesCorrupt(signatureOps, failure.why);
     if (failure.kind === 'policiesMoved' && checkedPolicies !== undefined) {
       return databasePoliciesMovedFailure(checkedPolicies, failure.found);
     }
-    if (failure.kind === 'markerChanged') {
-      return markerChangedFailure(space, expectedFrom, destination);
+    if (failure.kind === 'signatureChanged') {
+      return signatureChangedFailure(space, expectedFrom, destination);
     }
     return storageHashMovedFailure(space, expectedFrom, found, destination);
   }
 
   private async recordLedgerEntries(
-    markerOps: MarkerOperations,
+    signatureOps: ContractSignatureOperations,
     space: string,
     options: MongoMigrationRunnerExecuteOptions,
   ): Promise<void> {
@@ -2242,7 +2238,7 @@ export class MongoMigrationRunner {
     const edges = options.migrationEdges;
     const totalEdgeOps = edges.reduce((sum, edge) => sum + edge.operationCount, 0);
     if (totalEdgeOps !== plan.operations.length) {
-      throw new InternalError(
+      throw new InvariantError(
         `Ledger write: plan.operations length (${plan.operations.length}) does not match sum of migrationEdges operationCount (${totalEdgeOps})`,
       );
     }
@@ -2250,7 +2246,7 @@ export class MongoMigrationRunner {
     for (const edge of edges) {
       const edgeOps = plan.operations.slice(offset, offset + edge.operationCount);
       offset += edge.operationCount;
-      await markerOps.writeLedgerEntry(space, {
+      await signatureOps.writeLedgerEntry(space, {
         edgeId: `${edge.from}->${edge.to}`,
         from: edge.from,
         to: edge.to,
@@ -2748,7 +2744,7 @@ export class MongoMigrationRunner {
     try {
       return (await this.sameCollation(copy)) ? await this.copyCounts(plan, copy) : undefined;
     } catch (error) {
-      if (isInternalError(error)) throw error;
+      if (isInvariantError(error)) throw error;
       return undefined;
     }
   }
@@ -2920,33 +2916,33 @@ export class MongoMigrationRunner {
     return undefined;
   }
 
-  private ensureMarkerCompatibility(
-    marker: ContractMarkerRecord | null,
+  private ensureSignatureCompatibility(
+    signature: ContractSignatureRecord | null,
     plan: MigrationPlan,
   ): MongoMigrationRunnerResult | undefined {
     const origin = plan.origin ?? null;
     if (!origin) {
       // No origin assertion on the plan — the caller has done its own
       // correctness check (typically `db update` via live-schema
-      // introspection) and does not rely on marker continuity.
+      // introspection) and does not rely on signature continuity.
       return undefined;
     }
 
-    if (!marker) {
+    if (!signature) {
       return runnerFailure(
-        'MIGRATION.MARKER_ORIGIN_MISMATCH',
-        `Missing contract marker: expected origin storage hash ${origin.storageHash}.`,
+        'MIGRATION.SIGNATURE_ORIGIN_MISMATCH',
+        `Missing contract signature: expected origin storage hash ${origin.storageHash}.`,
         { meta: { expectedOriginStorageHash: origin.storageHash } },
       );
     }
 
-    if (marker.storageHash !== origin.storageHash) {
+    if (signature.storageHash !== origin.storageHash) {
       return runnerFailure(
-        'MIGRATION.MARKER_ORIGIN_MISMATCH',
-        `Existing contract marker (${marker.storageHash}) does not match plan origin (${origin.storageHash}).`,
+        'MIGRATION.SIGNATURE_ORIGIN_MISMATCH',
+        `Existing contract signature (${signature.storageHash}) does not match plan origin (${origin.storageHash}).`,
         {
           meta: {
-            markerStorageHash: marker.storageHash,
+            signatureStorageHash: signature.storageHash,
             expectedOriginStorageHash: origin.storageHash,
           },
         },

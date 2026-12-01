@@ -3,7 +3,7 @@ import type {
   MongoUpdateSpec,
 } from '@internal/mongo-query-ast/execution';
 import type { MongoValue } from '@internal/mongo-value';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { ormError } from './orm-errors';
 
 /**
@@ -211,7 +211,7 @@ export function resolveUpdaterResult(items: ReadonlyArray<UpdaterItem>): MongoUp
 
   const first = items[0];
   if (first === undefined) {
-    throw new InternalError('Unreachable: items.length > 0 but first is undefined');
+    throw new InvariantError('Unreachable: items.length > 0 but first is undefined');
   }
   const firstIsOp = isOp(first);
 

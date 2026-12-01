@@ -117,7 +117,7 @@ describe('a SQL runtime whose adapter and driver lack a connection capability', 
   function runtimeFor(
     requiredCapabilities: Capabilities,
     declared: { readonly adapter?: Capabilities; readonly driver?: Capabilities },
-    options: { readonly log?: Log; readonly verifyMarker?: false },
+    options: { readonly log?: Log; readonly verifyContractSignature?: false },
   ) {
     const stub = createStubAdapter();
     const adapter = { ...stub, profile: { ...stub.profile, capabilities: declared.adapter ?? {} } };
@@ -163,7 +163,7 @@ describe('a SQL runtime whose adapter and driver lack a connection capability', 
     ]);
   });
 
-  it('warns nothing when its driver or its adapter provides them, or when verifyMarker is false', () => {
+  it('warns nothing when its driver or its adapter provides them, or when verifyContractSignature is false', () => {
     const log = spyLog();
     runtimeFor(
       { conn: { interactiveTransactions: true } },
@@ -175,7 +175,11 @@ describe('a SQL runtime whose adapter and driver lack a connection capability', 
       { adapter: { conn: { interactiveTransactions: true } } },
       { log },
     );
-    runtimeFor({ conn: { interactiveTransactions: true } }, {}, { log, verifyMarker: false });
+    runtimeFor(
+      { conn: { interactiveTransactions: true } },
+      {},
+      { log, verifyContractSignature: false },
+    );
 
     expect(log.warn).not.toHaveBeenCalled();
   });

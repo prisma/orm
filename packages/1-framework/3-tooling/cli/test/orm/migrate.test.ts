@@ -15,7 +15,7 @@ import { computeMigrationHash } from '@internal/migration-tools/hash';
 import { writeMigrationPackage } from '@internal/migration-tools/io';
 import type { MigrationMetadata } from '@internal/migration-tools/metadata';
 import { writeRef } from '@internal/migration-tools/refs';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { notOk, ok } from '@internal/utils/result';
 import type { EngineEvent, StreamEvent } from '@prisma/cli-engine';
 import { join } from 'pathe';
@@ -28,6 +28,7 @@ import type { ControlClient } from '../../src/control-api/types';
 import { BIN_GROUPS, createBinCommands } from '../../src/orm/cli';
 import { createMigrateCommand } from '../../src/orm/migrate';
 import { migrateRunnerFailureError } from '../../src/utils/migrate-failure';
+import { configOfAppSignature } from '../helpers/database-config';
 import { stdoutErrorMeta } from '../helpers/json-frames';
 import { createOrmTestCli } from '../helpers/orm-test-cli';
 import { reference } from '../utils/plan-origins';
@@ -43,7 +44,7 @@ const MISSING_COLUMN: SchemaDiffIssue = {
 
 const mocks = {
   connect: vi.fn(),
-  readAllMarkers: vi.fn(),
+  readAllSignatures: vi.fn(),
   migrate: vi.fn(),
   renderContractDts: vi.fn(),
   close: vi.fn(),
@@ -54,7 +55,9 @@ const SNAPSHOT_CONTRACT_DTS = '/* rendered */ export type Contract = { rendered:
 /** The command tree mounted over a control-client double instead of the real client. */
 const clientDouble = {
   connect: mocks.connect,
-  readAllMarkers: mocks.readAllMarkers,
+  bringPrismaSpaceUpToDate: async () => undefined,
+  readAllSignatures: mocks.readAllSignatures,
+  readDatabaseConfig: async () => configOfAppSignature(mocks.readAllSignatures()),
   migrate: mocks.migrate,
   renderContractDts: mocks.renderContractDts,
   close: mocks.close,
@@ -174,7 +177,7 @@ function ormConfig(cwd: string, overrides: Record<string, unknown> = {}): Record
 function appliedSuccess(): Record<string, unknown> {
   return {
     migrationsApplied: 2,
-    markerHash: C2,
+    signatureHash: C2,
     applied: [
       {
         spaceId: 'app',
@@ -193,7 +196,7 @@ function appliedSuccess(): Record<string, unknown> {
         operations: [
           { id: 'relation.users', label: 'Create relation users', operationClass: 'additive' },
         ],
-        marker: { storageHash: C2 },
+        signature: { storageHash: C2 },
       },
     ],
   };
@@ -202,7 +205,7 @@ function appliedSuccess(): Record<string, unknown> {
 beforeEach(() => {
   mocks.connect.mockReset().mockResolvedValue(undefined);
   mocks.close.mockReset().mockResolvedValue(undefined);
-  mocks.readAllMarkers.mockReset().mockResolvedValue(new Map());
+  mocks.readAllSignatures.mockReset().mockResolvedValue(new Map());
   mocks.migrate.mockReset().mockResolvedValue(ok(appliedSuccess()));
   mocks.renderContractDts.mockReset().mockResolvedValue(ok({ contractDts: RENDERED_CONTRACT_DTS }));
 });
@@ -255,7 +258,7 @@ describe('migrate', () => {
       ok: true,
       migrationsApplied: 2,
       migrationsTotal: 1,
-      markerHash: C2,
+      signatureHash: C2,
       summary: 'Applied 2 migration(s)',
       advancedRef: { name: 'db', hash: C2 },
     });
@@ -268,7 +271,7 @@ describe('migrate', () => {
       return (JSON.parse(await readFile(path, 'utf-8')) as { hash: string }).hash;
     }
 
-    it('advances to the marker when the connection comes from the config', async () => {
+    it('advances to the signature when the connection comes from the config', async () => {
       const cwd = await buildProject();
 
       const run = await harness(ormConfig(cwd)).run(['db', 'migrate', '--json'], { cwd });
@@ -392,7 +395,7 @@ describe('migrate', () => {
 
     it('keeps the code of the error that stopped the ref write', async () => {
       const cwd = await buildProject();
-      mocks.migrate.mockResolvedValue(ok({ ...appliedSuccess(), markerHash: C1 }));
+      mocks.migrate.mockResolvedValue(ok({ ...appliedSuccess(), signatureHash: C1 }));
 
       const run = await harness(ormConfig(cwd)).run(['db', 'migrate', '--json'], { cwd });
 
@@ -543,7 +546,7 @@ describe('migrate', () => {
     it('warns when the store has no snapshot for the hash the database ended at', async () => {
       const cwd = await buildProject();
       await storeSnapshot(cwd, C2);
-      mocks.migrate.mockResolvedValue(ok({ ...appliedSuccess(), markerHash: C1 }));
+      mocks.migrate.mockResolvedValue(ok({ ...appliedSuccess(), signatureHash: C1 }));
 
       const run = await harness(ormConfig(cwd)).run(['db', 'migrate', '--json'], { cwd });
 
@@ -565,7 +568,7 @@ describe('migrate', () => {
     it('lets an internal error during the ref write reach the top level', async () => {
       const cwd = await buildProject();
       await storeSnapshot(cwd, C2);
-      const failingWriter = () => Promise.reject(new InternalError('broken invariant'));
+      const failingWriter = () => Promise.reject(new InvariantError('broken invariant'));
 
       const run = await createOrmTestCli({
         commands: {
@@ -605,7 +608,7 @@ describe('migrate', () => {
       async function projectWithDbRef(): Promise<string> {
         const cwd = await buildProject();
         await writeRef(refsDirOf(cwd), 'db', { hash: C2, invariants: [] });
-        mocks.migrate.mockResolvedValue(ok({ ...appliedSuccess(), markerHash: EMPTY }));
+        mocks.migrate.mockResolvedValue(ok({ ...appliedSuccess(), signatureHash: EMPTY }));
         return cwd;
       }
 
@@ -639,7 +642,7 @@ describe('migrate', () => {
 
       it('says nothing when there is no db ref', async () => {
         const cwd = await buildProject();
-        mocks.migrate.mockResolvedValue(ok({ ...appliedSuccess(), markerHash: EMPTY }));
+        mocks.migrate.mockResolvedValue(ok({ ...appliedSuccess(), signatureHash: EMPTY }));
 
         const run = await harness(ormConfig(cwd)).run(['db', 'migrate', '--to', '@empty'], {
           cwd,
@@ -700,6 +703,30 @@ describe('migrate', () => {
       expect(run.presented?.data).toMatchObject({ advancedRef: { name: 'staging', hash: C2 } });
       expect(existsSync(join(refsDirOf(cwd), 'staging.json'))).toBe(true);
       expect(existsSync(join(refsDirOf(cwd), 'db.json'))).toBe(false);
+    });
+
+    it.each([
+      [['--advance-ref', 'staging'], 'staging'],
+      [[], 'db'],
+      [['--no-advance-ref'], undefined],
+      [['--db', 'postgres://other/db'], undefined],
+    ] as const)(
+      'with %j, tells the client the run advances %s, which the advice after a failure says',
+      async (flags, refToAdvance) => {
+        const cwd = await buildProject();
+
+        await harness(ormConfig(cwd)).run(['db', 'migrate', ...flags, '--json'], { cwd });
+
+        expect(mocks.migrate.mock.calls[0]?.[0].invocation.refToAdvance).toBe(refToAdvance);
+      },
+    );
+
+    it('tells the client the run advances no ref when the CI variable is set', async () => {
+      const cwd = await buildProject();
+
+      await harness(ormConfig(cwd)).run(['db', 'migrate', '--json'], { cwd, env: { CI: 'true' } });
+
+      expect(mocks.migrate.mock.calls[0]?.[0].invocation).not.toHaveProperty('refToAdvance');
     });
 
     it('advances the named ref when the CI variable is set', async () => {
@@ -833,7 +860,7 @@ describe('migrate', () => {
             { label: 'Create relation users' },
             {
               label: [
-                { text: 'marker ', tone: 'muted' },
+                { text: 'signed with contract ', tone: 'muted' },
                 { text: C2, tone: 'identifier' },
               ],
             },
@@ -957,6 +984,7 @@ describe('migrate', () => {
           runnerFailureFacts(runnerFailure, []),
           onDisk({ directory: join(cwd, 'migrations', 'app', '20261015T1200_initial'), from: C1 }),
           invocation,
+          true,
         ),
       ),
     );
@@ -990,7 +1018,14 @@ describe('migrate', () => {
     });
     expect(stdoutErrorMeta(run.stdout)).toEqual(JSON.parse(JSON.stringify(runnerFailure.meta)));
     expect(mocks.migrate).toHaveBeenCalledWith(
-      expect.objectContaining({ invocation: { ...invocation, rerunArgs: [] } }),
+      expect.objectContaining({
+        invocation: {
+          ...invocation,
+          configLacksConnection: false,
+          rerunArgs: [],
+          refToAdvance: 'db',
+        },
+      }),
     );
   });
 

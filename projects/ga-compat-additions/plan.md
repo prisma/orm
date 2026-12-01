@@ -7,9 +7,12 @@ Spec: [spec.md](spec.md). Stream plan: `projects/ga-compatibility/plan.md` on br
 | Slice | State | Pull request |
 | --- | --- | --- |
 | 1. Open and closed sets, outside the framework domain | Merged | prisma/orm#31246 |
-| 1b. Open and closed sets in the framework domain | Built; in review | |
+| 1b. Open and closed sets in the framework domain | Merged | prisma/orm#31257; sets on types that are not exported moved to 1c |
+| 1c. Sets on types that are not exported | Merged. The check reads types that are not exported, a set on the members of one `kind`, and refuses a numbered name on a set without a catch-all member; every set it finds is decided in [unexported-sets.md](unexported-sets.md) | prisma/orm#31293 |
+| 1d. Unions told apart by a property other than `kind` | Not started; must be done before 8.0. | |
 | 2. Error codes do not disappear | Merged | prisma/orm#31245 |
-| 3. The name rule | Agreed 2026-11-29: `fragment` moves to `db`, and an extension's aggregate operation is not refused for a collection method added after 8.0; being built | |
+| 3. The name rule | Merged | prisma/orm#31259 |
+| 3b. Query operations keyed by name and codec | Not started; must merge before 8.0. | |
 | 4. Interfaces users implement | Done: the API check reported a required member planted on the cache middleware's store interface, so no list is needed (ADR 336) | prisma/orm#31246 |
 
 ## Slices
@@ -19,10 +22,33 @@ Spec: [spec.md](spec.md). Stream plan: `projects/ga-compatibility/plan.md` on br
 - List every exported union of literals, and every exported union of objects told apart by `kind`, from the `api.txt` listings under `packages/9-public/@prisma/*/`. About 120 lines match today; many name the same type through two entrypoints.
 - Skip types that project 3 (reducing exports, prisma/orm#31241 and its successors) makes private. Agree the order with that session before editing a type it is changing.
 - Add `(string & {})` to each open union of strings. For a union of objects, decide per type how its catch-all member looks without spoiling narrowing on `kind`, and record the choice.
-- List closed sets, with reasons, in a file the check reads. Expected closed sets: maturity levels, `CodecTrait` (ADR 214 relies on it staying closed), the SQL aggregate alphabet `AggregateFn` (ADR 020).
+- List closed sets, with reasons, in a file the check reads. A set stays closed only on one of the grounds ADR 341 lists; one whose growth is up to us, a stored format's included, is open. Expected closed sets: maturity levels, the SQL aggregate alphabet `AggregateFn` (ADR 020).
 - Add a check, run in CI beside the API check, that fails on an exported set that is neither open nor listed closed. Its test plants an unmarked set and sees it fail.
 - Record the type changes in each package's `api-breaks.json`.
-- Before the cut of 8.0, `packages/9-public/value-sets.json` has no entry with status `pending`. This is item 22 of `planning/rollout-8.0.md` on branch `planning/prisma-8-ga`, owned by this project.
+- Slice 1c merges before the cut of 8.0. This is item 23 of `planning/rollout-8.0.md` on branch `planning/prisma-8-ga`, owned by this project.
+
+### 1b. Sets in the framework domain
+
+- This slice changes types in the framework domain (`packages/1-framework`), which the project's rules otherwise keep unchanged. We agreed to it in the design discussion on 2026-11-29, because the policy holds only when the framework's own exported sets are declared too: an error code or a migration statement the framework exports reaches users as much as a target's does.
+- The change is limited to declaring the framework's own sets and giving its own code default branches. Code is not moved into the framework to share it between families; each family handles a kind it cannot meet itself.
+
+### 1c. Sets on types that are not exported
+
+- `pnpm api:sets` reads types that are not exported as well as exported ones, because a type that is not exported still reaches users when an exported type refers to it, such as a target's operation details or the PSL parser's argument types.
+- The check refuses a set without a catch-all member on a type with a numbered name such as `Foo_2`, since the bundler may number it differently in the next build. The two such cases, the contract builder's foreign key `onDelete` and `onUpdate`, are now typed with the declared `ReferentialAction`. Every set the check finds is decided in [unexported-sets.md](unexported-sets.md).
+- `ArgTypeKind` is already open (slice 1b). This slice opens the `kind` of `ArgTypeVariant`, the value users actually switch over, and derives one type from the other so they cannot drift.
+- Read a set on a property of one member of a union, too, such as the `reason` of `InstalledSpacePosition`'s `unreachable` member, which users receive through `classifyInstalledSpaceRow`.
+- Decide each by the direction rule in ADR 341, as slices 1 and 1b did, and give each opened set's own code a real default, checked as ADR 341 asks: by the compiler for a union of objects, by a test for a union of strings or numbers.
+- Must merge before 8.0: a set that grows after 8.0 without a catch-all member breaks a user's exhaustive `switch`.
+- Open question, to settle before 8.0: whether `ControlPolicy` stays closed. ADR 341 lists it as closed because ADR 224 fixes its four values so the verifier and planner dispatch over each one. Two reviews of slice 1b pointed out that only our own verifier and planner switch over it, and ADR 341 says a set is not closed only because adding a value would be our own change. ADR 224 itself says a fifth value is "a deliberate framework-level change", not that it waits for a major version. Slice 1b left it closed and did not change ADR 224.
+
+### 1d. Unions told apart by a property other than `kind`
+
+- `pnpm api:sets` reads a union of objects only when `kind` tells its members apart. A scan found 26 exported unions told apart by another literal property, such as `DatabasePolicyDifference` (by `setting`), `SpaceMarkerConflict` (by `reason`), `TransactionSettlement` (by `by`), `ContractSourceProvider` (by `format`) and the op-factory-call unions of three targets (by `factoryName`).
+- Extend the check to read them. A union told apart by `true` and `false` is complete by its nature and is skipped; the docs say so.
+- Decide each by ADR 341. An open one gets a member whose discriminating property is `'%future added value'`, as `AppliedStatementReport` has for `verb`.
+- The reason a tagged literal could not be read is open on `ParsedWrittenScalar` and still closed on `TaggedLiteralCanonicalization`, `WrittenScalarResult` and `describeTaggedLiteralFailure`; open the three together here.
+- Must merge before 8.0, for the same reason as 1c.
 
 ### 2. Error codes do not disappear
 
@@ -33,13 +59,24 @@ Spec: [spec.md](spec.md). Stream plan: `projects/ga-compatibility/plan.md` on br
 
 ### 3. The name rule
 
-Waits for Will's answer on the proposal in the spec.
+Agreed on 2026-11-29. Recorded in ADR 342.
 
-- `db.fragment` and `tx.fragment` on the PostgreSQL, SQLite and Supabase clients; remove `fragment` from `orm()`'s client and the SQLite special case. Check the MongoDB client for any of our names beside model names.
-- Contributed aggregate operations' reducers under `using`; remove `ORM.AGGREGATE_OPERATION_RESERVED` and its reserved-name list.
-- Decide the shared registries (column operators, aggregate operations, `using` methods), with evidence.
-- A new decision record for the rule; update ADRs 020, 259 and 272, the ORM client README, the aggregate descriptor guide and the error reference; add the client half to section 5.1 of the stream spec.
-- An upgrade-instruction entry for `db.orm.fragment` → `db.fragment` and for extension reducers under `using`.
+- `fragment` is a member of the facade's client: `db.fragment`, `tx.fragment`, the serverless client and its connections, Supabase's role-bound clients, and the SQLite and MySQL clients. `orm()`'s client holds only the contract's namespaces or models; the SQLite special case is gone. The MongoDB client holds none of our names.
+- A contributed aggregate operation is refused only for the collection members 8.0 has (`reservedCollectionMemberNames`). Until 8.0.0 a new member goes on that list; an operation named like a member added after 8.0.0 wins on that client. An operation named like a member every object inherits (`valueOf`, `toString`) is refused too. Nothing moves under `using`.
+- The shared registries (query operations, aggregate operations, `using` methods): ADR 342 records the decision; slice 3b builds it.
+- ADRs 020 and 259 updated in place; the stream spec's section 5.1 gains the client half.
+- An upgrade-instruction entry for `db.orm.fragment` → `db.fragment`.
+
+### 3b. Query operations keyed by name and codec
+
+- The query operation registry (`createOperationRegistry` in `packages/1-framework/1-core/operations`, filled from each package's `queryOperations()`) is keyed by name alone, so two packages cannot both have a `distance`, even for different codecs. Key it by name and the codec each operation applies to, resolving an operation attached by a trait to every codec that carries the trait, as the aggregate registry already does.
+- Key the contract's emitted types the same way. Today the emitter joins each package's `QueryOperationTypes` with `&`, which merges two entries with one name into one that fits neither.
+- `fns.<name>` chooses by the codec of its first argument when two operations share the name.
+- Refuse at start-up, with `CONTRACT.PACK_CONTRIBUTION_INVALID` naming both packages and the codec: two operations from different packages with one name for one codec; an operation named like a built-in `fns` function or a built-in field method; two aggregate overloads from different packages that resolve to one input codec, where today an exact claim silently beats a trait claim (within one package an exact claim may still shadow its own trait claim, as Postgres's `min`/`max` do for `varchar`). Check query operations at `contract emit` too, as aggregates are.
+- Extension authors keep writing one record per package, keyed by name.
+- This changes the framework's operation registry, within this project's agreement to change the framework domain for its goals.
+- Measure the type-checking cost before and after on `examples/prisma-8-demo` with `pnpm typecheck --extendedDiagnostics`, as ADR 259 did.
+- Must merge before 8.0: generated `contract.d.ts` files and the copies in migration snapshots keep the `&`, and published APIs (`OperationRegistry.entries()`, `ExecutionContext.queryOperations`, `createFunctions`) expose the name-keyed shape.
 
 ### 4. Interfaces users implement
 

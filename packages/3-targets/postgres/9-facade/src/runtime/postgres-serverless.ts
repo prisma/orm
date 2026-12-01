@@ -13,7 +13,7 @@ import {
   toRuntimeOptions,
 } from '@internal/sql-runtime';
 import postgresTarget from '@internal/target-postgres/runtime';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { redactDatabaseUrl } from '@internal/utils/redact-db-url';
 import { postgresError } from '../errors';
 import { validatePostgresContract } from '../static/contract-from-json';
@@ -127,7 +127,7 @@ export default function postgresServerless<
     contract,
     stack,
   });
-  const { sql, raw, enums, nativeEnums, toSql } = buildPostgresStaticContext<TContract>(
+  const { sql, raw, enums, nativeEnums, toSql, fragment } = buildPostgresStaticContext<TContract>(
     contract,
     context,
     stack,
@@ -150,7 +150,7 @@ export default function postgresServerless<
   // The ORM checks the execution context when it is built. Building the members once here makes
   // a contract or extension the ORM rejects fail at the factory call, as it does for postgres().
   const noRuntime = (): never => {
-    throw new InternalError('The serverless client has no runtime');
+    throw new InvariantError('The serverless client has no runtime');
   };
   buildRuntimeBoundMembers(noRuntime, noRuntime);
 
@@ -178,6 +178,7 @@ export default function postgresServerless<
       enums,
       nativeEnums,
       toSql,
+      fragment,
       context,
       contract,
       stack,
@@ -193,6 +194,7 @@ export default function postgresServerless<
     enums,
     nativeEnums,
     toSql,
+    fragment,
     context,
     stack,
     contract,

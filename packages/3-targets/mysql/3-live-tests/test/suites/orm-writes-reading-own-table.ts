@@ -124,7 +124,7 @@ export function describeOrmWritesReadingOwnTable(server: LiveServer): void {
     it('updates the rows a filter on a relation from the model to itself selects', async (test) => {
       await withSeededDatabase(server, taskTree, async (url) => {
         const sent = watchStatements(server, test);
-        await using db = server.client({ url, verifyMarker: false });
+        await using db = server.client({ url, verifyContractSignature: false });
         expect({
           updated: await outcome(
             sent,
@@ -191,7 +191,7 @@ export function describeOrmWritesReadingOwnTable(server: LiveServer): void {
     it('deletes the rows a filter on a relation from the model to itself selects', async (test) => {
       await withSeededDatabase(server, taskTree, async (url) => {
         const sent = watchStatements(server, test);
-        await using db = server.client({ url, verifyMarker: false });
+        await using db = server.client({ url, verifyContractSignature: false });
         expect({
           pinned: await outcome(
             sent,
@@ -250,7 +250,7 @@ export function describeOrmWritesReadingOwnTable(server: LiveServer): void {
       'evaluates the filter against the rows as they were before the statement',
       async () => {
         await withSeededDatabase(server, upwardChain, async (url) => {
-          await using db = server.client({ url, verifyMarker: false });
+          await using db = server.client({ url, verifyContractSignature: false });
           expect({
             counted: await db.orm.Task.where((task) => task.subtasks.none()).deleteAndCount(),
             remaining: await db.orm.Task.select('id', 'title')
@@ -270,7 +270,7 @@ export function describeOrmWritesReadingOwnTable(server: LiveServer): void {
     it('updates the rows of a variant stored in its own table', async (test) => {
       await withSeededDatabase(server, taskTree, async (url) => {
         const sent = watchStatements(server, test);
-        await using db = server.client({ url, verifyMarker: false });
+        await using db = server.client({ url, verifyContractSignature: false });
         expect({
           updated: await outcome(
             sent,
@@ -334,7 +334,7 @@ export function describeOrmWritesReadingOwnTable(server: LiveServer): void {
     it('deletes the rows of a variant stored in its own table', async (test) => {
       await withSeededDatabase(server, taskTree, async (url) => {
         const sent = watchStatements(server, test);
-        await using db = server.client({ url, verifyMarker: false });
+        await using db = server.client({ url, verifyContractSignature: false });
         expect({
           deleted: await outcome(
             sent,

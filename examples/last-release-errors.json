@@ -392,16 +392,6 @@
   {
     "app": "prisma-8-demo",
     "file": "src/extensions/engagement-stats.ts",
-    "line": 24,
-    "code": "TS2307",
-    "message": "Cannot find module '@prisma/orm-postgres/relational-core/ast' or its corresponding type declarations.",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "reason": "The facade no longer forwards @prisma/orm-postgres/relational-core/ast; the upgrade instructions change the import to the platform package that publishes the module, or drop a general helper."
-  },
-  {
-    "app": "prisma-8-demo",
-    "file": "src/extensions/engagement-stats.ts",
     "line": 52,
     "code": "TS7031",
     "message": "Binding element 'expr' implicitly has an 'any' type.",
@@ -532,69 +522,9 @@
   {
     "app": "prisma-8-demo",
     "file": "test/fixtures/declaration-consumer.ts",
-    "line": 149,
-    "code": "TS2344",
-    "message": "Type '\"user\" | PostKey' does not satisfy the constraint '\"Expected: literal string: id, Actual: string\" | \"Expected: literal string: id, Actual: number\" | \"Expected: literal string: id, Actual: ...\" | \"Expected: literal string: title, Actual: string\" | ... 31 more ... | \"Expected: literal string: viewCount, Actual: ...\"'. Type '\"user\"' is not assignable to type '\"Expected: literal string: id, Actual: string\" | \"Expected: literal string: id, Actual: number\" | \"Expected: literal string: id, Actual: ...\" | \"Expected: literal string: title, Actual: string\" | ... 31 more ... | \"Expected: literal string: viewCount, Actual: ...\"'.",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "reason": "Follows from a facade import path the file uses that this release removes; it goes once the import is changed as the upgrade instructions say."
-  },
-  {
-    "app": "prisma-8-demo",
-    "file": "test/fixtures/declaration-consumer.ts",
-    "line": 151,
-    "code": "TS2344",
-    "message": "Type 'PostKey' does not satisfy the constraint '\"Expected: literal string: id, Actual: string\" | \"Expected: literal string: title, Actual: string\" | \"Expected: literal string: createdAt, Actual: string\" | \"Expected: literal string: body, Actual: string\" | ... 6 more ... | \"Expected: literal string: viewCount, Actual: string\"'. Type '\"id\"' is not assignable to type '\"Expected: literal string: id, Actual: string\" | \"Expected: literal string: title, Actual: string\" | \"Expected: literal string: createdAt, Actual: string\" | \"Expected: literal string: body, Actual: string\" | ... 6 more ... | \"Expected: literal string: viewCount, Actual: string\"'.",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "reason": "Follows from a facade import path the file uses that this release removes; it goes once the import is changed as the upgrade instructions say."
-  },
-  {
-    "app": "prisma-8-demo",
-    "file": "test/fixtures/declaration-consumer.ts",
-    "line": 175,
-    "code": "TS2344",
-    "message": "Type 'PostKey' does not satisfy the constraint '\"Expected: literal string: id, Actual: string\" | \"Expected: literal string: title, Actual: string\" | \"Expected: literal string: createdAt, Actual: string\" | \"Expected: literal string: body, Actual: string\" | ... 6 more ... | \"Expected: literal string: viewCount, Actual: string\"'. Type '\"id\"' is not assignable to type '\"Expected: literal string: id, Actual: string\" | \"Expected: literal string: title, Actual: string\" | \"Expected: literal string: createdAt, Actual: string\" | \"Expected: literal string: body, Actual: string\" | ... 6 more ... | \"Expected: literal string: viewCount, Actual: string\"'.",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "reason": "Follows from a facade import path the file uses that this release removes; it goes once the import is changed as the upgrade instructions say."
-  },
-  {
-    "app": "prisma-8-demo",
-    "file": "test/fixtures/declaration-consumer.ts",
-    "line": 178,
-    "code": "TS2344",
-    "message": "Type '\"user\" | PostKey' does not satisfy the constraint '\"Expected: literal string: id, Actual: string\" | \"Expected: literal string: title, Actual: string\" | \"Expected: literal string: user, Actual: string\" | \"Expected: literal string: createdAt, Actual: string\" | ... 7 more ... | \"Expected: literal string: viewCount, Actual: string\"'. Type '\"user\"' is not assignable to type '\"Expected: literal string: id, Actual: string\" | \"Expected: literal string: title, Actual: string\" | \"Expected: literal string: user, Actual: string\" | \"Expected: literal string: createdAt, Actual: string\" | ... 7 more ... | \"Expected: literal string: viewCount, Actual: string\"'.",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "reason": "Follows from a facade import path the file uses that this release removes; it goes once the import is changed as the upgrade instructions say."
-  },
-  {
-    "app": "prisma-8-demo",
-    "file": "test/fixtures/declaration-consumer.ts",
     "line": 199,
     "code": "TS2578",
     "message": "Unused '@ts-expect-error' directive.",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "reason": "Follows from a facade import path the file uses that this release removes; it goes once the import is changed as the upgrade instructions say."
-  },
-  {
-    "app": "prisma-8-demo",
-    "file": "test/fixtures/declaration-consumer.ts",
-    "line": 201,
-    "code": "TS2344",
-    "message": "Type 'Ordered<Filtered<PostLibrary>>' does not satisfy the constraint '{ delete: <Self extends HasWhere>(this: Self, configure?: ((meta: MetaBuilder<\"write\">) => void) | undefined) => Promise<CollectionRowOf<Self & HasRow<{ id: string; createdAt: { readonly epochMilliseconds: number; ... 12 more ...; readonly [Symbol.toStringTag]: \"Temporal.Instant\"; }; ... 8 more ...; viewCount: numbe...'. Types of property 'after' are incompatible. Type '(id: string) => PostLibrary & HasWhere & HasOrderBy' is not assignable to type '\"Expected: function, Actual: function\"'.",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "reason": "Follows from a facade import path the file uses that this release removes; it goes once the import is changed as the upgrade instructions say."
-  },
-  {
-    "app": "prisma-8-demo",
-    "file": "test/fixtures/declaration-consumer.ts",
-    "line": 202,
-    "code": "TS2344",
-    "message": "Type 'Ordered<Filtered<PostLibrary>>' does not satisfy the constraint '{ delete: <Self extends HasWhere>(this: Self, configure?: ((meta: MetaBuilder<\"write\">) => void) | undefined) => Promise<CollectionRowOf<Self & HasRow<{ id: string; createdAt: { readonly epochMilliseconds: number; ... 12 more ...; readonly [Symbol.toStringTag]: \"Temporal.Instant\"; }; ... 8 more ...; viewCount: numbe...'. Types of property 'after' are incompatible. Type '(id: string) => PostLibrary & HasWhere & HasOrderBy' is not assignable to type '\"Expected: function, Actual: function\"'.",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "reason": "Follows from a facade import path the file uses that this release removes; it goes once the import is changed as the upgrade instructions say."
@@ -627,7 +557,7 @@
     "message": "No overload matches this call. Overload 1 of 2, '(this: HasOrderBy, cursorValues: Partial<Record<string, unknown>>): HasOrderBy', gave the following error. The 'this' context of type 'Collection<Contract<SqlStorage<string>>, string, DefaultModelRow<Contract<SqlStorage<string>>, string, string>, WithNsId<...>> | undefined' is not assignable to method's 'this' of type 'HasOrderBy'. Type 'undefined' is not assignable to type 'HasTypeState<{ readonly hasOrderBy: true; }>'. Overload 2 of 2, '(this: HasOrderBy & HasNoUniqueFilter, cursorValues: Partial<Record<string, unknown>>): HasOrderBy', gave the following error. The 'this' context of type 'Collection<Contract<SqlStorage<string>>, string, DefaultModelRow<Contract<SqlStorage<string>>, string, string>, WithNsId<...>> | undefined' is not assignable to method's 'this' of type 'HasOrderBy & HasNoUniqueFilter'. Type 'undefined' is not assignable to type 'HasOrderBy & HasNoUniqueFilter'. Type 'undefined' is not assignable to type 'HasOrderBy'.",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "reason": "Follows from a facade import path the file uses that this release removes; it goes once the import is changed as the upgrade instructions say."
+    "reason": "Follows from two changes in this release: a facade import path the file uses is removed, and `db.orm.fragment(...)` moved to the client as `db.fragment(...)` so that a schema or model named `fragment` cannot hide it (ADR 342). It goes once the file imports from published paths and the upgrade instructions change the call."
   },
   {
     "app": "prisma-8-demo",
@@ -647,7 +577,7 @@
     "message": "The 'this' context of type 'Collection<Contract<SqlStorage<string>>, string, DefaultModelRow<Contract<SqlStorage<string>>, string, string>, WithNsId<...>> | undefined' is not assignable to method's 'this' of type 'HasWhere & HasNoUniqueFilter'. Type 'undefined' is not assignable to type 'HasWhere & HasNoUniqueFilter'. Type 'undefined' is not assignable to type 'HasWhere'.",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "reason": "Follows from a facade import path the file uses that this release removes; it goes once the import is changed as the upgrade instructions say."
+    "reason": "Follows from two changes in this release: a facade import path the file uses is removed, and `db.orm.fragment(...)` moved to the client as `db.fragment(...)` so that a schema or model named `fragment` cannot hide it (ADR 342). It goes once the file imports from published paths and the upgrade instructions change the call."
   },
   {
     "app": "prisma-8-demo",
@@ -657,17 +587,7 @@
     "message": "Type 'Collection<Contract<SqlStorage<string>>, string, DefaultModelRow<Contract<SqlStorage<string>>, string, string>, WithNsId<...>> | undefined' does not satisfy the constraint 'HasRow<unknown>'. Type 'undefined' is not assignable to type 'HasRow<unknown>'.",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "reason": "Follows from a facade import path the file uses that this release removes; it goes once the import is changed as the upgrade instructions say."
-  },
-  {
-    "app": "prisma-8-demo",
-    "file": "test/fixtures/declaration-consumer.ts",
-    "line": 211,
-    "code": "TS2344",
-    "message": "Type 'PostKey' does not satisfy the constraint '\"Expected: literal string: id, Actual: never\" | \"Expected: literal string: title, Actual: never\" | \"Expected: literal string: createdAt, Actual: never\" | \"Expected: literal string: body, Actual: never\" | ... 6 more ... | \"Expected: literal string: viewCount, Actual: never\"'. Type '\"id\"' is not assignable to type '\"Expected: literal string: id, Actual: never\" | \"Expected: literal string: title, Actual: never\" | \"Expected: literal string: createdAt, Actual: never\" | \"Expected: literal string: body, Actual: never\" | ... 6 more ... | \"Expected: literal string: viewCount, Actual: never\"'.",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "reason": "Follows from a facade import path the file uses that this release removes; it goes once the import is changed as the upgrade instructions say."
+    "reason": "Follows from two changes in this release: a facade import path the file uses is removed, and `db.orm.fragment(...)` moved to the client as `db.fragment(...)` so that a schema or model named `fragment` cannot hide it (ADR 342). It goes once the file imports from published paths and the upgrade instructions change the call."
   },
   {
     "app": "prisma-8-demo",
@@ -1244,26 +1164,6 @@
     "reason": "Follows from a facade import path the file uses that this release removes; it goes once the import is changed as the upgrade instructions say."
   },
   {
-    "app": "prisma-8-demo",
-    "file": "test/repositories.integration.test.ts",
-    "line": 4,
-    "code": "TS2307",
-    "message": "Cannot find module '@prisma/orm-postgres/relational-core/ast' or its corresponding type declarations.",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "reason": "The facade no longer forwards @prisma/orm-postgres/relational-core/ast; the upgrade instructions change the import to the platform package that publishes the module, or drop a general helper."
-  },
-  {
-    "app": "prisma-8-demo",
-    "file": "test/runtime.offline.integration.test.ts",
-    "line": 6,
-    "code": "TS2307",
-    "message": "Cannot find module '@prisma/orm-postgres/relational-core/ast' or its corresponding type declarations.",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "reason": "The facade no longer forwards @prisma/orm-postgres/relational-core/ast; the upgrade instructions change the import to the platform package that publishes the module, or drop a general helper."
-  },
-  {
     "app": "prisma-8-demo-mariadb",
     "file": "src/raw/create-event.ts",
     "line": 1,
@@ -1502,6 +1402,56 @@
     "kind": "allowed",
     "lastRelease": "8.0.0-rc.25",
     "reason": "The example no longer lists @prisma/cli-engine and imports prisma/config instead. A user's project keeps its own engine line until it changes this import, as the config-imports-prisma-config upgrade guide says."
+  },
+  {
+    "app": "supabase",
+    "file": "src/session-queries.ts",
+    "line": 1,
+    "code": "TS2614",
+    "message": "Module '\"@prisma/orm-extension-supabase/runtime\"' has no exported member 'SupabaseInternalDb'. Did you mean to use 'import SupabaseInternalDb from \"@prisma/orm-extension-supabase/runtime\"' instead?",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "`SupabaseInternalDb` is now `SupabaseSchemasDb`, because a published name says what it is, not \"internal\"; the upgrade script renames it."
+  },
+  {
+    "app": "supabase",
+    "file": "src/session-queries.ts",
+    "line": 10,
+    "code": "TS7006",
+    "message": "Parameter 'f' implicitly has an 'any' type.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "Follows from the renamed `SupabaseInternalDb` import; it goes once the import is renamed as the upgrade instructions say."
+  },
+  {
+    "app": "supabase",
+    "file": "src/session-queries.ts",
+    "line": 10,
+    "code": "TS7006",
+    "message": "Parameter 'fns' implicitly has an 'any' type.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "Follows from the renamed `SupabaseInternalDb` import; it goes once the import is renamed as the upgrade instructions say."
+  },
+  {
+    "app": "supabase",
+    "file": "src/session-queries.ts",
+    "line": 22,
+    "code": "TS7006",
+    "message": "Parameter 'f' implicitly has an 'any' type.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "Follows from the renamed `SupabaseInternalDb` import; it goes once the import is renamed as the upgrade instructions say."
+  },
+  {
+    "app": "supabase",
+    "file": "src/session-queries.ts",
+    "line": 22,
+    "code": "TS7006",
+    "message": "Parameter 'fns' implicitly has an 'any' type.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "Follows from the renamed `SupabaseInternalDb` import; it goes once the import is renamed as the upgrade instructions say."
   },
   {
     "app": "prisma-8-cloudflare-worker",
@@ -2030,5 +1980,245 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "reason": "The last release's committed `contract.d.ts` types the capabilities a contract requires as `capabilities`, which this release no longer reads, so methods that need a capability are unavailable until the project runs the `contract-hash-inputs` upgrade script and emits its contract again."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "src/orm-client/fragments.ts",
+    "line": 10,
+    "code": "TS2339",
+    "message": "Property 'fragment' does not exist on type 'OrmClient<Contract, { User: typeof UserCollection; Post: typeof PostCollection; Tag: typeof TagCollection; Task: typeof TaskCollection; }>'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "The last release's demo calls `db.orm.fragment(...)`, which moved to the client as `db.fragment(...)` so that a schema or model named `fragment` cannot hide it (ADR 342). This error is that call, or follows from the fragment it builds; the upgrade instructions change the call."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "src/orm-client/fragments.ts",
+    "line": 10,
+    "code": "TS7006",
+    "message": "Parameter 'rows' implicitly has an 'any' type.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "The last release's demo calls `db.orm.fragment(...)`, which moved to the client as `db.fragment(...)` so that a schema or model named `fragment` cannot hide it (ADR 342). This error is that call, or follows from the fragment it builds; the upgrade instructions change the call."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "src/orm-client/fragments.ts",
+    "line": 11,
+    "code": "TS7006",
+    "message": "Parameter 'row' implicitly has an 'any' type.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "The last release's demo calls `db.orm.fragment(...)`, which moved to the client as `db.fragment(...)` so that a schema or model named `fragment` cannot hide it (ADR 342). This error is that call, or follows from the fragment it builds; the upgrade instructions change the call."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "src/orm-client/fragments.ts",
+    "line": 28,
+    "code": "TS2339",
+    "message": "Property 'fragment' does not exist on type 'OrmClient<Contract, { User: typeof UserCollection; Post: typeof PostCollection; Tag: typeof TagCollection; Task: typeof TaskCollection; }>'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "The last release's demo calls `db.orm.fragment(...)`, which moved to the client as `db.fragment(...)` so that a schema or model named `fragment` cannot hide it (ADR 342). This error is that call, or follows from the fragment it builds; the upgrade instructions change the call."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "src/orm-client/fragments.ts",
+    "line": 28,
+    "code": "TS7006",
+    "message": "Parameter 'rows' implicitly has an 'any' type.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "The last release's demo calls `db.orm.fragment(...)`, which moved to the client as `db.fragment(...)` so that a schema or model named `fragment` cannot hide it (ADR 342). This error is that call, or follows from the fragment it builds; the upgrade instructions change the call."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "src/orm-client/fragments.ts",
+    "line": 29,
+    "code": "TS7006",
+    "message": "Parameter 'row' implicitly has an 'any' type.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "The last release's demo calls `db.orm.fragment(...)`, which moved to the client as `db.fragment(...)` so that a schema or model named `fragment` cannot hide it (ADR 342). This error is that call, or follows from the fragment it builds; the upgrade instructions change the call."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/fragments.types.test-d.ts",
+    "line": 72,
+    "code": "TS2344",
+    "message": "Type 'Filtered<UserCollection>' does not satisfy the constraint '{ delete: <Self extends HasWhere>(this: Self, configure?: ((meta: MetaBuilder<\"write\">) => void) | undefined) => Promise<CollectionRowOf<Self & HasRow<{ kind: \"admin\" | \"user\"; email: string; id: string; displayName: string; createdAt: { ...; }; address: { ...; } | null; }>> | null>; ... 57 more ...; _row?: { ...; }...'. The types of 'ctx.context.contract.domain.namespaces.public.models.User.relations.posts.on.targetFields[unscopables]' are incompatible between these types. Type '{ readonly [x: number]: boolean | undefined; readonly length?: boolean; toString?: boolean; toLocaleString?: boolean; concat?: boolean; join?: boolean; slice?: boolean; indexOf?: boolean; lastIndexOf?: boolean; ... 17 more ...; readonly [Symbol.unscopables]?: boolean; }' is not assignable to type '{ [x: number]: boolean | undefined; toString: boolean | undefined; toLocaleString: boolean | undefined; [iterator]?: boolean; length?: boolean; [unscopables]?: boolean; ... 20 more ...; flat?: boolean; }' with 'exactOptionalPropertyTypes: true'. Consider adding 'undefined' to the types of the target's properties. Property 'toString' is optional in type '{ readonly [x: number]: boolean | undefined; readonly length?: boolean; toString?: boolean; toLocaleString?: boolean; concat?: boolean; join?: boolean; slice?: boolean; indexOf?: boolean; lastIndexOf?: boolean; ... 17 more ...; readonly [Symbol.unscopables]?: boolean; }' but required in type '{ [x: number]: boolean | undefined; toString: boolean | undefined; toLocaleString: boolean | undefined; [iterator]?: boolean; length?: boolean; [unscopables]?: boolean; ... 20 more ...; flat?: boolean; }'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "The last release's demo calls `db.orm.fragment(...)`, which moved to the client as `db.fragment(...)` so that a schema or model named `fragment` cannot hide it (ADR 342). This error is that call, or follows from the fragment it builds; the upgrade instructions change the call."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/fragments.types.test-d.ts",
+    "line": 73,
+    "code": "TS2344",
+    "message": "Type 'Filtered<PostCollection>' does not satisfy the constraint '{ delete: <Self extends HasWhere>(this: Self, configure?: ((meta: MetaBuilder<\"write\">) => void) | undefined) => Promise<CollectionRowOf<Self & HasRow<{ id: string; createdAt: { readonly epochMilliseconds: number; ... 12 more ...; readonly [Symbol.toStringTag]: \"Temporal.Instant\"; }; ... 8 more ...; viewCount: numbe...'. The types of 'ctx.context.contract.domain.namespaces.public.models.User.relations.posts.on.targetFields[unscopables]' are incompatible between these types. Type '{ readonly [x: number]: boolean | undefined; readonly length?: boolean; toString?: boolean; toLocaleString?: boolean; concat?: boolean; join?: boolean; slice?: boolean; indexOf?: boolean; lastIndexOf?: boolean; ... 17 more ...; readonly [Symbol.unscopables]?: boolean; }' is not assignable to type '{ [x: number]: boolean | undefined; toString: boolean | undefined; toLocaleString: boolean | undefined; [iterator]?: boolean; length?: boolean; [unscopables]?: boolean; ... 20 more ...; flat?: boolean; }' with 'exactOptionalPropertyTypes: true'. Consider adding 'undefined' to the types of the target's properties. Property 'toString' is optional in type '{ readonly [x: number]: boolean | undefined; readonly length?: boolean; toString?: boolean; toLocaleString?: boolean; concat?: boolean; join?: boolean; slice?: boolean; indexOf?: boolean; lastIndexOf?: boolean; ... 17 more ...; readonly [Symbol.unscopables]?: boolean; }' but required in type '{ [x: number]: boolean | undefined; toString: boolean | undefined; toLocaleString: boolean | undefined; [iterator]?: boolean; length?: boolean; [unscopables]?: boolean; ... 20 more ...; flat?: boolean; }'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "The last release's demo calls `db.orm.fragment(...)`, which moved to the client as `db.fragment(...)` so that a schema or model named `fragment` cannot hide it (ADR 342). This error is that call, or follows from the fragment it builds; the upgrade instructions change the call."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/fragments.types.test-d.ts",
+    "line": 76,
+    "code": "TS2684",
+    "message": "The 'this' context of type 'PostCollection' is not assignable to method's 'this' of type 'HasWhere & HasNoUniqueFilter'. Type 'PostCollection' is not assignable to type 'HasWhere'. The types of '[TypeState].hasWhere' are incompatible between these types. Type 'boolean' is not assignable to type 'true'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "The last release's demo calls `db.orm.fragment(...)`, which moved to the client as `db.fragment(...)` so that a schema or model named `fragment` cannot hide it (ADR 342). This error is that call, or follows from the fragment it builds; the upgrade instructions change the call."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/fragments.types.test-d.ts",
+    "line": 80,
+    "code": "TS2578",
+    "message": "Unused '@ts-expect-error' directive.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "The last release's demo calls `db.orm.fragment(...)`, which moved to the client as `db.fragment(...)` so that a schema or model named `fragment` cannot hide it (ADR 342). This error is that call, or follows from the fragment it builds; the upgrade instructions change the call."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/fragments.types.test-d.ts",
+    "line": 85,
+    "code": "TS2344",
+    "message": "Type 'Filtered<PostCollection>' does not satisfy the constraint '{ delete: <Self extends HasWhere>(this: Self, configure?: ((meta: MetaBuilder<\"write\">) => void) | undefined) => Promise<CollectionRowOf<Self & HasRow<{ id: string; createdAt: { readonly epochMilliseconds: number; ... 12 more ...; readonly [Symbol.toStringTag]: \"Temporal.Instant\"; }; ... 8 more ...; viewCount: numbe...'. The types of 'ctx.context.contract.domain.namespaces.public.models.User.relations.posts.on.targetFields[unscopables]' are incompatible between these types. Type '{ readonly [x: number]: boolean | undefined; readonly length?: boolean; toString?: boolean; toLocaleString?: boolean; concat?: boolean; join?: boolean; slice?: boolean; indexOf?: boolean; lastIndexOf?: boolean; ... 17 more ...; readonly [Symbol.unscopables]?: boolean; }' is not assignable to type '{ [x: number]: boolean | undefined; toString: boolean | undefined; toLocaleString: boolean | undefined; [iterator]?: boolean; length?: boolean; [unscopables]?: boolean; ... 20 more ...; flat?: boolean; }' with 'exactOptionalPropertyTypes: true'. Consider adding 'undefined' to the types of the target's properties. Property 'toString' is optional in type '{ readonly [x: number]: boolean | undefined; readonly length?: boolean; toString?: boolean; toLocaleString?: boolean; concat?: boolean; join?: boolean; slice?: boolean; indexOf?: boolean; lastIndexOf?: boolean; ... 17 more ...; readonly [Symbol.unscopables]?: boolean; }' but required in type '{ [x: number]: boolean | undefined; toString: boolean | undefined; toLocaleString: boolean | undefined; [iterator]?: boolean; length?: boolean; [unscopables]?: boolean; ... 20 more ...; flat?: boolean; }'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "The last release's demo calls `db.orm.fragment(...)`, which moved to the client as `db.fragment(...)` so that a schema or model named `fragment` cannot hide it (ADR 342). This error is that call, or follows from the fragment it builds; the upgrade instructions change the call."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/fragments.types.test-d.ts",
+    "line": 87,
+    "code": "TS2578",
+    "message": "Unused '@ts-expect-error' directive.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "The last release's demo calls `db.orm.fragment(...)`, which moved to the client as `db.fragment(...)` so that a schema or model named `fragment` cannot hide it (ADR 342). This error is that call, or follows from the fragment it builds; the upgrade instructions change the call."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/fragments.types.test-d.ts",
+    "line": 89,
+    "code": "TS2339",
+    "message": "Property 'fragment' does not exist on type 'OrmClient<Contract, { User: typeof UserCollection; Post: typeof PostCollection; Tag: typeof TagCollection; Task: typeof TaskCollection; }>'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "The last release's demo calls `db.orm.fragment(...)`, which moved to the client as `db.fragment(...)` so that a schema or model named `fragment` cannot hide it (ADR 342). This error is that call, or follows from the fragment it builds; the upgrade instructions change the call."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/fragments.types.test-d.ts",
+    "line": 89,
+    "code": "TS7006",
+    "message": "Parameter 'rows' implicitly has an 'any' type.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "The last release's demo calls `db.orm.fragment(...)`, which moved to the client as `db.fragment(...)` so that a schema or model named `fragment` cannot hide it (ADR 342). This error is that call, or follows from the fragment it builds; the upgrade instructions change the call."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/fragments.types.test-d.ts",
+    "line": 90,
+    "code": "TS7006",
+    "message": "Parameter 'r' implicitly has an 'any' type.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "The last release's demo calls `db.orm.fragment(...)`, which moved to the client as `db.fragment(...)` so that a schema or model named `fragment` cannot hide it (ADR 342). This error is that call, or follows from the fragment it builds; the upgrade instructions change the call."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/fragments.types.test-d.ts",
+    "line": 93,
+    "code": "TS2339",
+    "message": "Property 'fragment' does not exist on type 'OrmClient<Contract, { User: typeof UserCollection; Post: typeof PostCollection; Tag: typeof TagCollection; Task: typeof TaskCollection; }>'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "The last release's demo calls `db.orm.fragment(...)`, which moved to the client as `db.fragment(...)` so that a schema or model named `fragment` cannot hide it (ADR 342). This error is that call, or follows from the fragment it builds; the upgrade instructions change the call."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/fragments.types.test-d.ts",
+    "line": 95,
+    "code": "TS7006",
+    "message": "Parameter 'rows' implicitly has an 'any' type.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "The last release's demo calls `db.orm.fragment(...)`, which moved to the client as `db.fragment(...)` so that a schema or model named `fragment` cannot hide it (ADR 342). This error is that call, or follows from the fragment it builds; the upgrade instructions change the call."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/fragments.types.test-d.ts",
+    "line": 97,
+    "code": "TS2578",
+    "message": "Unused '@ts-expect-error' directive.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "The last release's demo calls `db.orm.fragment(...)`, which moved to the client as `db.fragment(...)` so that a schema or model named `fragment` cannot hide it (ADR 342). This error is that call, or follows from the fragment it builds; the upgrade instructions change the call."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/fixtures/declaration-consumer.ts",
+    "line": 149,
+    "code": "TS2344",
+    "message": "Type '\"user\" | PostKey' does not satisfy the constraint '\"Expected: literal string: user, Actual: string\" | \"Expected: literal string: user, Actual: number\" | \"Expected: literal string: user, Actual: ...\" | \"Expected: literal string: id, Actual: string\" | ... 31 more ... | \"Expected: literal string: viewCount, Actual: ...\"'. Type '\"user\"' is not assignable to type '\"Expected: literal string: user, Actual: string\" | \"Expected: literal string: user, Actual: number\" | \"Expected: literal string: user, Actual: ...\" | \"Expected: literal string: id, Actual: string\" | ... 31 more ... | \"Expected: literal string: viewCount, Actual: ...\"'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "Follows from two changes in this release: a facade import path the file uses is removed, and `db.orm.fragment(...)` moved to the client as `db.fragment(...)` so that a schema or model named `fragment` cannot hide it (ADR 342). It goes once the file imports from published paths and the upgrade instructions change the call."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/fixtures/declaration-consumer.ts",
+    "line": 151,
+    "code": "TS2344",
+    "message": "Type 'PostKey' does not satisfy the constraint '\"Expected: literal string: id, Actual: string\" | \"Expected: literal string: createdAt, Actual: string\" | \"Expected: literal string: userId, Actual: string\" | \"Expected: literal string: title, Actual: string\" | ... 6 more ... | \"Expected: literal string: viewCount, Actual: string\"'. Type '\"id\"' is not assignable to type '\"Expected: literal string: id, Actual: string\" | \"Expected: literal string: createdAt, Actual: string\" | \"Expected: literal string: userId, Actual: string\" | \"Expected: literal string: title, Actual: string\" | ... 6 more ... | \"Expected: literal string: viewCount, Actual: string\"'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "Follows from two changes in this release: a facade import path the file uses is removed, and `db.orm.fragment(...)` moved to the client as `db.fragment(...)` so that a schema or model named `fragment` cannot hide it (ADR 342). It goes once the file imports from published paths and the upgrade instructions change the call."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/fixtures/declaration-consumer.ts",
+    "line": 175,
+    "code": "TS2344",
+    "message": "Type 'PostKey' does not satisfy the constraint '\"Expected: literal string: id, Actual: string\" | \"Expected: literal string: createdAt, Actual: string\" | \"Expected: literal string: userId, Actual: string\" | \"Expected: literal string: title, Actual: string\" | ... 6 more ... | \"Expected: literal string: viewCount, Actual: string\"'. Type '\"id\"' is not assignable to type '\"Expected: literal string: id, Actual: string\" | \"Expected: literal string: createdAt, Actual: string\" | \"Expected: literal string: userId, Actual: string\" | \"Expected: literal string: title, Actual: string\" | ... 6 more ... | \"Expected: literal string: viewCount, Actual: string\"'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "Follows from two changes in this release: a facade import path the file uses is removed, and `db.orm.fragment(...)` moved to the client as `db.fragment(...)` so that a schema or model named `fragment` cannot hide it (ADR 342). It goes once the file imports from published paths and the upgrade instructions change the call."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/fixtures/declaration-consumer.ts",
+    "line": 178,
+    "code": "TS2344",
+    "message": "Type '\"user\" | PostKey' does not satisfy the constraint '\"Expected: literal string: user, Actual: string\" | \"Expected: literal string: id, Actual: string\" | \"Expected: literal string: createdAt, Actual: string\" | \"Expected: literal string: userId, Actual: string\" | ... 7 more ... | \"Expected: literal string: viewCount, Actual: string\"'. Type '\"user\"' is not assignable to type '\"Expected: literal string: user, Actual: string\" | \"Expected: literal string: id, Actual: string\" | \"Expected: literal string: createdAt, Actual: string\" | \"Expected: literal string: userId, Actual: string\" | ... 7 more ... | \"Expected: literal string: viewCount, Actual: string\"'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "Follows from two changes in this release: a facade import path the file uses is removed, and `db.orm.fragment(...)` moved to the client as `db.fragment(...)` so that a schema or model named `fragment` cannot hide it (ADR 342). It goes once the file imports from published paths and the upgrade instructions change the call."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/fixtures/declaration-consumer.ts",
+    "line": 201,
+    "code": "TS2589",
+    "message": "Type instantiation is excessively deep and possibly infinite.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "Follows from two changes in this release: a facade import path the file uses is removed, and `db.orm.fragment(...)` moved to the client as `db.fragment(...)` so that a schema or model named `fragment` cannot hide it (ADR 342). It goes once the file imports from published paths and the upgrade instructions change the call."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/fixtures/declaration-consumer.ts",
+    "line": 211,
+    "code": "TS2344",
+    "message": "Type 'PostKey' does not satisfy the constraint '\"Expected: literal string: id, Actual: never\" | \"Expected: literal string: createdAt, Actual: never\" | \"Expected: literal string: userId, Actual: never\" | \"Expected: literal string: title, Actual: never\" | ... 6 more ... | \"Expected: literal string: viewCount, Actual: never\"'. Type '\"id\"' is not assignable to type '\"Expected: literal string: id, Actual: never\" | \"Expected: literal string: createdAt, Actual: never\" | \"Expected: literal string: userId, Actual: never\" | \"Expected: literal string: title, Actual: never\" | ... 6 more ... | \"Expected: literal string: viewCount, Actual: never\"'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "Follows from two changes in this release: a facade import path the file uses is removed, and `db.orm.fragment(...)` moved to the client as `db.fragment(...)` so that a schema or model named `fragment` cannot hide it (ADR 342). It goes once the file imports from published paths and the upgrade instructions change the call."
   }
 ]

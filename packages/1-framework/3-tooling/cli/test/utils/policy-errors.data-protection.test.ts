@@ -26,12 +26,12 @@ describe('errorDataProtectionForbids', () => {
   const keepAccess = `production declares a data protection policy that forbids changing who can read or write data, so these operations cannot run on the database it describes. Keep the contract's access rules as they are.`;
   const keepDataPlanned = `${lossForbidden} If a model or field was only renamed, state the rename with --rename <old>:<new>. Otherwise keep it in the contract.`;
 
-  it('refuses a migration that loses data under data-loss-forbidden the marker records', () => {
+  it('refuses a migration that loses data under data-loss-forbidden the signature records', () => {
     expect(
       errorDataProtectionForbids({
         spaceId: 'app',
         command: 'db migrate',
-        refusals: [{ setting: 'dataLoss', source: { kind: 'marker' }, operations: [dropColumn] }],
+        refusals: [{ setting: 'dataLoss', source: { kind: 'database' }, operations: [dropColumn] }],
         invocation,
       }).toEnvelope(),
     ).toEqual({
@@ -39,7 +39,7 @@ describe('errorDataProtectionForbids', () => {
       code: 'MIGRATION.DATA_PROTECTION_FORBIDS',
       severity: 'error',
       summary: "This database's data protection policy forbids data loss",
-      why: 'The marker records dataLoss: data-loss-forbidden. Drop column "legacy_name" from "user" (user.legacy_name), in migration 20261118T0900_drop_legacy of contract space "app".',
+      why: 'The database records dataLoss: data-loss-forbidden. Drop column "legacy_name" from "user" (user.legacy_name), in migration 20261118T0900_drop_legacy of contract space "app".',
       fix: keepData,
       nextActions: [{ kind: 'user-choice', label: keepData }],
       meta: {
@@ -150,7 +150,7 @@ describe('errorDataProtectionForbids', () => {
         spaceId: 'app',
         command: 'db migrate',
         refusals: [
-          { setting: 'accessWidening', source: { kind: 'marker' }, operations: [disableRls] },
+          { setting: 'accessWidening', source: { kind: 'database' }, operations: [disableRls] },
         ],
         invocation,
       }).toEnvelope().fix,
@@ -226,7 +226,7 @@ describe('errorDataProtectionForbids', () => {
       'tells a %s user not to change it, and gives no advice for the application, under %s',
       (command, setting, operation, fix) => {
         expect(
-          fixOf(command, [{ setting, source: { kind: 'marker' }, operations: [operation] }]),
+          fixOf(command, [{ setting, source: { kind: 'database' }, operations: [operation] }]),
         ).toBe(fix);
       },
     );
@@ -265,7 +265,7 @@ describe('errorDataProtectionForbids', () => {
       (command, setting, inApp, inExtension, fix) => {
         expect(
           fixOf(command, [
-            { setting, source: { kind: 'marker' }, operations: [inApp, inExtension] },
+            { setting, source: { kind: 'database' }, operations: [inApp, inExtension] },
           ]),
         ).toBe(fix);
       },
@@ -276,7 +276,7 @@ describe('errorDataProtectionForbids', () => {
         fixOf('db migrate', [
           {
             setting: 'dataLoss',
-            source: { kind: 'marker' },
+            source: { kind: 'database' },
             operations: [dropAuditColumn, { ...dropAuditColumn, spaceId: 'geo' }, dropAuditColumn],
           },
         ]),
@@ -288,8 +288,12 @@ describe('errorDataProtectionForbids', () => {
     it('advises each setting by where its operations are when one refusal is in the application and the other in an extension', () => {
       expect(
         fixOf('db migrate', [
-          { setting: 'dataLoss', source: { kind: 'marker' }, operations: [dropColumn] },
-          { setting: 'accessWidening', source: { kind: 'marker' }, operations: [disableAuditRls] },
+          { setting: 'dataLoss', source: { kind: 'database' }, operations: [dropColumn] },
+          {
+            setting: 'accessWidening',
+            source: { kind: 'database' },
+            operations: [disableAuditRls],
+          },
         ]),
       ).toBe(`${keepData} ${accessForbidden} ${extensionOwns}`);
     });
@@ -301,7 +305,7 @@ describe('errorDataProtectionForbids', () => {
         spaceId: 'app',
         command: 'db update',
         refusals: [
-          { setting: 'dataLoss', source: { kind: 'marker' }, operations: [dropColumn] },
+          { setting: 'dataLoss', source: { kind: 'database' }, operations: [dropColumn] },
           {
             setting: 'accessWidening',
             source: { kind: 'ref', refName: 'production' },
@@ -316,7 +320,7 @@ describe('errorDataProtectionForbids', () => {
       severity: 'error',
       summary:
         "This database's data protection policy forbids data loss and changing who can read or write data",
-      why: 'The marker records dataLoss: data-loss-forbidden. Drop column "legacy_name" from "user" (user.legacy_name), in migration 20261118T0900_drop_legacy of contract space "app". production declares accessWidening: access-widening-forbidden. Disable row-level security on "post" (post), in migration 20261118T0900_drop_legacy of contract space "app".',
+      why: 'The database records dataLoss: data-loss-forbidden. Drop column "legacy_name" from "user" (user.legacy_name), in migration 20261118T0900_drop_legacy of contract space "app". production declares accessWidening: access-widening-forbidden. Disable row-level security on "post" (post), in migration 20261118T0900_drop_legacy of contract space "app".',
       fix: `${keepDataPlanned} ${keepAccess}`,
       nextActions: [
         { kind: 'user-choice', label: keepDataPlanned },
@@ -346,7 +350,7 @@ describe('errorDataProtectionForbids advice', () => {
       refusals: [
         {
           setting: 'dataLoss',
-          source: { kind: 'marker' },
+          source: { kind: 'database' },
           operations: [
             {
               spaceId: 'app',
@@ -439,7 +443,7 @@ describe('errorDataProtectionForbids advice', () => {
       refusals: [
         {
           setting: 'dataLoss',
-          source: { kind: 'marker' },
+          source: { kind: 'database' },
           operations: [
             {
               spaceId: 'app',
@@ -468,7 +472,7 @@ describe('errorDataProtectionForbids advice', () => {
       refusals: [
         {
           setting: 'dataLoss',
-          source: { kind: 'marker' },
+          source: { kind: 'database' },
           operations: [
             {
               spaceId: 'app',
@@ -502,12 +506,12 @@ describe('errorDataProtectionForbids advice', () => {
         refusals: [
           {
             setting: 'dataLoss',
-            source: { kind: 'marker' },
+            source: { kind: 'database' },
             operations: [{ spaceId: 'app', subject: 'User.age', label: 'x', loss: 'typeChange' }],
           },
           {
             setting: 'accessWidening',
-            source: { kind: 'marker' },
+            source: { kind: 'database' },
             operations: [{ spaceId: 'app', subject: 'User', label: 'y' }],
           },
         ],

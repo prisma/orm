@@ -15,6 +15,7 @@ import postgres from '@internal/target-postgres/control';
 import postgresRuntimeTarget from '@internal/target-postgres/runtime';
 import { createDevDatabase, type DevDatabase, timeouts, withClient } from '@repo/test-utils';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { createPrismaTables } from '../postgres-bootstrap';
 import { includeStrategies, withIncludeStrategy } from '../sql-orm-client/helpers';
 import { createTestRuntimeFromClient } from '../utils';
 import { authorSqlContractFromPsl, postgresFrameworkComponents } from './psl-list-authoring';
@@ -76,6 +77,7 @@ async function migrateContract(connectionString: string, contract: Contract<SqlS
     if (planResult.kind !== 'success') {
       throw new Error(`planner failed: ${JSON.stringify(planResult)}`);
     }
+    await createPrismaTables(driver);
     const runResult = await postgres.createRunner(familyInstance).execute({
       driver,
       perSpaceOptions: [
@@ -84,7 +86,7 @@ async function migrateContract(connectionString: string, contract: Contract<SqlS
           plan: planResult.plan,
           migrationEdges: [
             buildFabricatedMigrationEdge({
-              currentMarkerStorageHash: planResult.plan.origin?.storageHash,
+              currentSignatureStorageHash: planResult.plan.origin?.storageHash,
               destinationStorageHash: planResult.plan.destination.storageHash,
               operationCount: planResult.plan.operations.length,
             }),
@@ -138,7 +140,7 @@ describe.each(includeStrategies)(
           );
 
           const runtime = await createTestRuntimeFromClient(contract, client, {
-            verifyMarker: false,
+            verifyContractSignature: false,
           });
           const context = createExecutionContext({
             contract: withIncludeStrategy(contract, strategy),

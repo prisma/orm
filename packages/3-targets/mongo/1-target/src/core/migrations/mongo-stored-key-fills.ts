@@ -232,7 +232,8 @@ function nestedBackfills(
     (statement): statement is NestedBackfillStatement =>
       statement.kind === 'backfill' &&
       (statement.entity === 'valueObjectField' ||
-        embeddingModelOf(contract.domain, statement.field) !== undefined),
+        (statement.entity === 'field' &&
+          embeddingModelOf(contract.domain, statement.field) !== undefined)),
   );
 }
 

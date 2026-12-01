@@ -13,7 +13,7 @@ import { contract, renameModel } from './runner-stored-name-fixtures';
 describe('a plan whose moves are pasted from a route, as the route prints them', {
   timeout: timeouts.spinUpMongoMemoryServer,
 }, () => {
-  const { db, documents, initMarker, runOperations, plannedOperations } =
+  const { db, documents, initSignature, runOperations, plannedOperations } =
     useDocumentMovesDatabase('document_moves_routes');
 
   it('runs a move with two copies and a second move, each copy in its own dataTransform and each delete after them, as the route writes them', async () => {
@@ -48,7 +48,7 @@ describe('a plan whose moves are pasted from a route, as the route prints them',
     await db()
       .collection('staff')
       .insertMany([{ staff: 'Sam' }, { clerk: 'Carl' }]);
-    await initMarker(from);
+    await initSignature(from);
     const refused = new MongoMigrationPlanner().plan({
       contract: to,
       schema: await introspectSchema(db()),
@@ -116,7 +116,7 @@ describe('a plan whose moves are pasted from a route, as the route prints them',
       .insertMany([{ a: 'Ada' }, { b: 'Bob' }]);
     await db().collection('members').insertOne({ guest: 'Grace' });
     await db().collection('guests').insertOne({ visitor: 'Vic' });
-    await initMarker(from);
+    await initSignature(from);
     const moves = [
       dataTransform('move A to members', {
         run: () =>
@@ -174,7 +174,7 @@ describe('a plan whose moves are pasted from a route, as the route prints them',
     await db()
       .collection('users')
       .insertMany([{ user: 'Linus' }, { admin: 'Ada' }, { auditor: 'Grace' }]);
-    await initMarker(from);
+    await initSignature(from);
     const refused = new MongoMigrationPlanner().plan({
       contract: to,
       schema: await introspectSchema(db()),

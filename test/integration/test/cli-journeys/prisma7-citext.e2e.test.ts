@@ -1,5 +1,5 @@
 /**
- * Adopting a database Prisma 7 built from a schema with `@db.Citext` columns whose datasource lists `extensions = [citext]`, with the citext pack composed in `prisma.config.ts`. The pack's contract declares the extension, so `contract emit` leaves it out of the application's contract and writes the pack's pinned files, `db sign` writes both markers without running a migration, and `db verify --strict` is clean. No `migration plan` runs before adoption. A fresh database built from `migrations/` alone then has the extension and the tables.
+ * Adopting a database Prisma 7 built from a schema with `@db.Citext` columns whose datasource lists `extensions = [citext]`, with the citext pack composed in `prisma.config.ts`. The pack's contract declares the extension, so `contract emit` leaves it out of the application's contract and writes the pack's pinned files, `db sign` writes both signatures without running a migration, and `db verify --strict` is clean. No `migration plan` runs before adoption. A fresh database built from `migrations/` alone then has the extension and the tables.
  */
 import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { withClient, withDevDatabase } from '@repo/test-utils';
@@ -86,12 +86,12 @@ function declaredExtensions(testDir: string): Record<string, object | undefined>
   );
 }
 
-async function markers(
+async function signatures(
   connectionString: string,
 ): Promise<Record<string, { readonly hash: string; readonly invariants: readonly string[] }>> {
   return withClient(connectionString, async (client) => {
     const result = await client.query(
-      'SELECT space, core_hash, invariants FROM prisma_contract.marker ORDER BY space',
+      "SELECT space, core_hash, invariants FROM prisma.signatures WHERE space <> '_prisma' ORDER BY space",
     );
     return Object.fromEntries(
       result.rows.map((row) => [row.space, { hash: row.core_hash, invariants: row.invariants }]),
@@ -127,7 +127,7 @@ withTempDir(({ createTempDir }) => {
 
         const sign = await runDbSign(ctx);
         expect(sign.exitCode, `db sign\n${output(sign)}`).toBe(0);
-        expect(await markers(db.connectionString)).toMatchObject({
+        expect(await signatures(db.connectionString)).toMatchObject({
           app: { invariants: [] },
           citext: { hash: head, invariants: [] },
         });
@@ -147,7 +147,7 @@ withTempDir(({ createTempDir }) => {
             'Post',
             'Review',
           ]);
-          expect(await markers(connectionString)).toMatchObject({
+          expect(await signatures(connectionString)).toMatchObject({
             citext: { hash: head, invariants: [] },
           });
           const verifyFresh = await runDbVerify(ctx, ['--strict', '--db', connectionString]);
