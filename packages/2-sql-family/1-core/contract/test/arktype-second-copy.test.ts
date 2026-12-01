@@ -1,6 +1,6 @@
 import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import { createContract } from '@repo/test-utils';
-import { type Type, type } from 'arktype';
+import { type } from 'arktype';
 import { type as typeOfSecondCopy } from 'arktype-second-copy';
 import { describe, expect, expectTypeOf, it } from 'vitest';
 import { col, index, table } from '../src/factories';
@@ -11,12 +11,7 @@ import type { SqlStorage } from '../src/types';
 
 const keyColumnOptions = typeOfSecondCopy({ '+': 'reject', key_column: 'string' });
 
-/**
- * A data type's parameter schema is typed as this copy's arktype `Type`, which a `Type` from another copy is not assignable to, so the runtime tests pass the second copy's schema through this cast. The type-level test below pins that.
- */
-const lengthParams = typeOfSecondCopy({ 'length?': 'number.integer >= 1' }) as unknown as Type<{
-  length?: number;
-}>;
+const lengthParams = typeOfSecondCopy({ 'length?': 'number.integer >= 1' });
 
 function contractWithIndex(options: Record<string, unknown>) {
   return createContract<SqlStorage>({
@@ -47,10 +42,13 @@ describe('validators built by a real second copy of arktype', () => {
     expect(keyColumnOptions({}) instanceof type.errors).toBe(false);
   });
 
-  it('are not accepted as a data type’s parameter schema, which takes this copy’s Type', () => {
-    const params = typeOfSecondCopy({ 'length?': 'number' });
-    // @ts-expect-error a Type from another copy of arktype is not assignable to this copy's Type
-    sqlDataType('t/x', { read: (json) => json, params });
+  it('are accepted as a data type’s parameter schema, which takes any Standard Schema', () => {
+    const declared = sqlDataType('t/x', {
+      read: (json) => json,
+      params: typeOfSecondCopy({ 'length?': 'number' }),
+      paramKeys: { length: 'optional' },
+    });
+    expectTypeOf(declared.sql.normalize).parameter(0).toEqualTypeOf<{ length?: number }>();
   });
 
   describe('as an extension’s index-type options validator', () => {
@@ -91,6 +89,7 @@ describe('validators built by a real second copy of arktype', () => {
     const bit = sqlDataType('t/bit', {
       read: (json) => json,
       params: lengthParams,
+      paramKeys: { length: 'optional' },
       texts: [
         { text: 'bit', written: true },
         { text: 'bit({length})', written: true, catalog: true },
@@ -113,6 +112,7 @@ describe('validators built by a real second copy of arktype', () => {
       const thisCopyBit = sqlDataType('t/bit', {
         read: (json) => json,
         params: type({ 'length?': 'number.integer >= 1' }),
+        paramKeys: { length: 'optional' },
         texts: [
           { text: 'bit', written: true },
           { text: 'bit({length})', written: true, catalog: true },
@@ -124,7 +124,7 @@ describe('validators built by a real second copy of arktype', () => {
       );
     });
 
-    it.fails('refuses parameters a second copy’s schema refuses (not yet: the framework’s check tests the class of its errors)', () => {
+    it('refuses parameters a second copy’s schema refuses', () => {
       expect(() => renderSqlTypeName(bit, { length: 0 })).toThrow(
         expect.objectContaining({ code: 'CONTRACT.TYPE_PARAMS_INVALID' }),
       );

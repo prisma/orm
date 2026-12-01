@@ -81,6 +81,10 @@
     "./ci": {
       "types": "./dist/exports/ci.d.mts",
       "import": "./dist/exports/ci.mjs"
+    },
+    "./json-schema-param-keys": {
+      "types": "./dist/exports/json-schema-param-keys.d.mts",
+      "import": "./dist/exports/json-schema-param-keys.mjs"
     }
   }
 }

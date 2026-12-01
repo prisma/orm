@@ -1,6 +1,5 @@
-import type { DataType } from '@internal/framework-components/codec';
+import { type DataType, dataTypeParamsProblem } from '@internal/framework-components/codec';
 import { isMongoDataType } from '@internal/mongo-contract/data-type';
-import { type } from 'arktype';
 import { describe, expect, it } from 'vitest';
 import { mongoCodecDescriptors } from '../src/core/codecs';
 import { mongoDecimal128, mongoVector } from '../src/core/data-types';
@@ -114,7 +113,8 @@ describe('the Mongo data type declarations', () => {
 
   it('declares a parameter only on the vector, whose length is optional and 1 or more', () => {
     expect(registered.filter((type) => type.params !== undefined)).toEqual([mongoVector]);
-    const valid = (params: unknown) => !(mongoVector.params?.(params) instanceof type.errors);
+    const valid = (params: Readonly<Record<string, unknown>>) =>
+      dataTypeParamsProblem(mongoVector, params) === undefined;
     expect([{}, { length: 1 }].map(valid)).toEqual([true, true]);
     expect([{ length: 0 }, { length: 1.5 }].map(valid)).toEqual([false, false]);
   });

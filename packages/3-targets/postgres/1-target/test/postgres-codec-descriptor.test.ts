@@ -61,6 +61,7 @@ const vectorParamsSchema: StandardSchemaV1<VectorParams> = {
 const fixtureVectorType = dataType('demo/fixture', {
   read: (json) => json,
   params: arktype({ length: 'number.integer >= 1' }),
+  paramKeys: { length: 'required' },
 });
 
 class VectorCodec<N extends number> extends CodecImpl<
