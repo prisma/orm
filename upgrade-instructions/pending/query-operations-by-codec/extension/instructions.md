@@ -1,0 +1,34 @@
+---
+changes:
+  - id: query-operations-by-codec
+    summary: |
+      The query operation registry keeps each operation by its name and the codec it applies to. `OperationRegistry.register(name, descriptor, contributorId)` takes the id of the package that provides the operation, and `settle(codecs)` replaces `entries()`, returning `SettledOperations` with `byCodecId` and `byName`. `ExecutionContext.queryOperations` is a `SqlQueryOperations` (those settled operations), and `createFunctions` and `createAggregateFunctions` take one. An emitted `contract.d.ts` joins the packages' query operations with `|`. New refusals with `CONTRACT.PACK_CONTRIBUTION_INVALID`: an operation named like a built-in function or field method, two packages' operations with one name for one codec (including a target's operation attached by a trait the extension's codec carries), and two packages' aggregate overloads of one operation for one codec.
+    detection:
+      glob: "**/*.{ts,tsx,mts,cts}"
+      matches:
+        - '(?<![\w$])(?:createOperationRegistry|createSqlOperationRegistry|createFunctions|createAggregateFunctions)\('
+        - '\.queryOperations\.(?:entries|register)\('
+        - 'export type QueryOperationTypes =[^;]*&'
+---
+
+# Query operations are kept by name and codec
+
+## `query-operations-by-codec`
+
+An extension still writes `queryOperations()` as one record keyed by name, and its `QueryOperationTypes` type the same way. What changes is how the records of several packages are combined, and the interfaces that expose the combined result.
+
+| Before | After |
+| --- | --- |
+| `registry.register(name, descriptor)` (`@prisma/orm-framework/operations`, `@prisma/orm-family-sql/operations`) | `registry.register(name, descriptor, contributorId)`, the id of the package that provides it |
+| `registry.entries()`, a record keyed by name | `registry.settle(codecs)`, where `codecs` lists `{ codecId, traits }`; it returns `{ byCodecId, byName }` |
+| `context.queryOperations.entries()[name]` | `context.queryOperations.byName.get(name)` (every operation with the name), or `context.queryOperations.byCodecId.get(codecId)?.get(name)` (the one for a codec) |
+| `createFunctions(operations, inferer)` and `createAggregateFunctions(operations, inferer, aggregates)` with a record (`@prisma/orm-family-sql/builder/runtime`) | the same calls with `context.queryOperations`, or `createSqlOperationRegistry().settle([])` for none |
+| `export type QueryOperationTypes = A<CodecTypes> & B<CodecTypes>` in an emitted `contract.d.ts` | `A<CodecTypes> \| B<CodecTypes>`: emit the contract again |
+
+A type that reads a contract's query operations by key must distribute over the union, one record for each package, as the ORM's types do: `OT extends unknown ? { [K in keyof OT]: ... } : never`, joined with `UnionToIntersection` from `@prisma/orm-framework/utils/types`.
+
+Start-up and `prisma contract emit` now refuse, with `CONTRACT.PACK_CONTRIBUTION_INVALID` naming both packages:
+
+- An operation named `and`, `asc`, `buildAst`, `desc`, `eq`, `exists`, `gt`, `gte`, `in`, `isNotNull`, `isNull`, `like`, `lt`, `lte`, `ne`, `neq`, `notExists`, `notIn`, `or`, `raw` or `returnType`. These are `reservedQueryOperationNames` in `@prisma/orm-family-sql/operations`. Rename the operation; a prefix of the extension's own avoids every later clash.
+- An operation with a name the target or another extension also gives an operation for one of the same codecs. The PostgreSQL target attaches `ilike` and its full-text operations to every codec with the `textual` trait, so an extension codec with that trait cannot have its own `ilike`.
+- An aggregate overload whose operation another package also provides for one of the same input codecs, by an exact codec, a trait, or any input. Within one package an exact overload still shadows that package's own trait overload.

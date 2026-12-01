@@ -12,7 +12,7 @@ Spec: [spec.md](spec.md). Stream plan: `projects/ga-compatibility/plan.md` on br
 | 1d. Unions told apart by a property other than `kind` | Merged | prisma/orm#31304 |
 | 2. Error codes do not disappear | Merged | prisma/orm#31245 |
 | 3. The name rule | Merged | prisma/orm#31259 |
-| 3b. Query operations keyed by name and codec | Not started; must merge before 8.0. | |
+| 3b. Query operations keyed by name and codec | Merged | this slice's pull request |
 | 4. Interfaces users implement | Done: the API check reported a required member planted on the cache middleware's store interface, so no list is needed (ADR 336) | prisma/orm#31246 |
 
 ## Slices
@@ -71,14 +71,15 @@ Agreed on 2026-11-29. Recorded in ADR 342.
 
 ### 3b. Query operations keyed by name and codec
 
-- The query operation registry (`createOperationRegistry` in `packages/1-framework/1-core/operations`, filled from each package's `queryOperations()`) is keyed by name alone, so two packages cannot both have a `distance`, even for different codecs. Key it by name and the codec each operation applies to, resolving an operation attached by a trait to every codec that carries the trait, as the aggregate registry already does.
-- Key the contract's emitted types the same way. Today the emitter joins each package's `QueryOperationTypes` with `&`, which merges two entries with one name into one that fits neither.
-- `fns.<name>` chooses by the codec of its first argument when two operations share the name.
-- Refuse at start-up, with `CONTRACT.PACK_CONTRIBUTION_INVALID` naming both packages and the codec: two operations from different packages with one name for one codec; an operation named like a built-in `fns` function or a built-in field method; two aggregate overloads from different packages that resolve to one input codec, where today an exact claim silently beats a trait claim (within one package an exact claim may still shadow its own trait claim, as Postgres's `min`/`max` do for `varchar`). Check query operations at `contract emit` too, as aggregates are.
-- Extension authors keep writing one record per package, keyed by name.
-- This changes the framework's operation registry, within this project's agreement to change the framework domain for its goals.
-- Measure the type-checking cost before and after on `examples/prisma-8-demo` with `pnpm typecheck --extendedDiagnostics`, as ADR 259 did.
-- Must merge before 8.0: generated `contract.d.ts` files and the copies in migration snapshots keep the `&`, and published APIs (`OperationRegistry.entries()`, `ExecutionContext.queryOperations`, `createFunctions`) expose the name-keyed shape.
+- The query operation registry (`createOperationRegistry` in `packages/1-framework/1-core/operations`) records which package provides each operation (`register(name, descriptor, contributorId)`) and `settle(codecs)` keys them by name and codec, resolving an operation attached by a trait to every composed codec that carries the trait. `ExecutionContext.queryOperations` is the settled result, `{ byCodecId, byName }`; `createFunctions` and `createAggregateFunctions` take it.
+- An ORM field offers the operation for its own codec. `fns.<name>` calls the only operation of its name, whatever the arguments, as before; with several, it chooses by the codec of its first argument, and a list-typed first argument chooses the operation for list fields. A first argument none applies to is refused with `RUNTIME.ARGUMENT_INVALID`. An operation now wins over a built-in function of its name in `fns`, as it already did over a field method, so a function added after 8.0 gives way.
+- The emitter and TypeScript-authored contracts join each package's `QueryOperationTypes` with `|`. The ORM's field methods and `fns` types, and the SQL builder's `fns` types, distribute over the packages and join the results, so a name on two codecs is a method of each field and an overloaded `fns` function. An old `contract.d.ts` with `&` is one member of the union and reads as before.
+- Refused with `CONTRACT.PACK_CONTRIBUTION_INVALID` at start-up and when a command loads the configuration (`createSqlFamilyInstance`, which `contract emit` runs; the Postgres control target now lists its query operations for this): two packages with one name for one codec; two for list fields; an operation without `self` beside another of its name; an operation named in `reservedQueryOperationNames` (the built-in `fns` functions and ORM field members of 8.0, fixed after 8.0.0 like `reservedCollectionMemberNames`); two packages' aggregate overloads of one operation reaching one codec by an exact codec, a trait or any input. The messages name both packages and the codec.
+- Decided while building: an aggregate overload with `any` input counts as reaching every codec, so it clashes across packages like a trait overload does, because an exact overload from another package silently took those codecs from it as well. Operations for list fields and operations without `self` are refused as above, because `fns.<name>` has no codec to choose by among them.
+- Mongo's `mongoVectorOperationDescriptors` uses the framework's `OperationDescriptors` type only; no Mongo registry consumes it, so nothing changed there.
+- Not done: an operation named like a contributed aggregate operation is still hidden by the aggregate in aggregate positions of the SQL builder's `fns` (`createAggregateFunctions`). A later release adding an aggregate with an extension operation's name would change what `fns.<name>` means there.
+- Cost on `examples/prisma-8-demo`, TypeScript 5.9.3, measured twice each: 1,489,164 instantiations before, 1,495,182 after (+0.4%). Recorded in ADR 342.
+- Upgrade instructions: `upgrade-instructions/pending/query-operations-by-codec/` (applications emit their contract again; extensions read the new registry interfaces and meet the refusals).
 
 ### 4. Interfaces users implement
 
