@@ -40,9 +40,9 @@ async function capabilitiesWith(capabilities?: readonly string[]) {
 describe('prisma7Contract capabilities', () => {
   it('builds the contract with the capabilities it is given, added to the context’s', async () => {
     const without = await capabilitiesWith();
-    expect(await capabilitiesWith(['db.mergeReturning', 'conn.interactiveTransactions'])).toEqual([
-      ...new Set([...without, 'db.mergeReturning', 'conn.interactiveTransactions']),
-    ]);
+    expect(await capabilitiesWith(['db.mergeReturning', 'conn.interactiveTransactions'])).toEqual(
+      [...new Set([...without, 'db.mergeReturning', 'conn.interactiveTransactions'])].sort(),
+    );
   });
 });
 

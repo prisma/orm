@@ -48,10 +48,12 @@ describe('the required capabilities of a TypeScript contract', () => {
         'conn.pipelining',
       ],
     });
-    expect(requiredCapabilities).toEqual([
-      ...postgresCapabilitiesByVersion[15].filter((capability) => capability !== 'db.returning'),
-      'conn.pipelining',
-    ]);
+    expect(requiredCapabilities).toEqual(
+      [
+        ...postgresCapabilitiesByVersion[15].filter((capability) => capability !== 'db.returning'),
+        'conn.pipelining',
+      ].sort(),
+    );
   });
 
   it('take nothing from the extensions the contract lists', () => {

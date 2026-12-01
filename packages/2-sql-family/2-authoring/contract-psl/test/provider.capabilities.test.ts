@@ -39,12 +39,12 @@ describe('prismaContract capabilities', () => {
     expect(interpretWith()).toEqual(['db.lateral', 'db.returning']);
   });
 
-  it('adds the capabilities it is given to those of the context, in one list', () => {
+  it('adds the capabilities it is given to those of the context, in one sorted list', () => {
     expect(interpretWith(['db.returning', 'conn.interactiveTransactions', 'conn.batch'])).toEqual([
+      'conn.batch',
+      'conn.interactiveTransactions',
       'db.lateral',
       'db.returning',
-      'conn.interactiveTransactions',
-      'conn.batch',
     ]);
   });
 });
