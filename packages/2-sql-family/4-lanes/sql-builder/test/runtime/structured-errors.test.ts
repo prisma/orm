@@ -37,7 +37,7 @@ function db() {
 function dbNoCapabilities() {
   const noLateralContract = validateSqlContractFully<Contract>({
     ...contractJson,
-    requiredCapabilities: { db: {} },
+    requiredCapabilities: [],
   });
   return sql({
     context: { ...stubBase, contract: noLateralContract } as unknown as ExecutionContext<

@@ -71,7 +71,7 @@ function buildContract(input: {
     }),
     roots: {},
     domain: applicationDomainOf({ models: {} }),
-    requiredCapabilities: {},
+    requiredCapabilities: [],
     extensions: {},
     meta: {},
     ...(input.defaultControlPolicy !== undefined

@@ -50,7 +50,7 @@ const stubBase = {
   applyMutationDefaults: () => [],
 };
 
-function dbWith(capabilities: Record<string, Record<string, boolean>>) {
+function dbWith(capabilities: readonly string[]) {
   const contract = validateSqlContractFully<Contract>({
     ...contractJson,
     requiredCapabilities: capabilities,
@@ -64,10 +64,7 @@ function dbWith(capabilities: Record<string, Record<string, boolean>>) {
 const db = () => dbWith(contractJson.requiredCapabilities);
 
 const withoutFlag = (flag: string) =>
-  dbWith({
-    ...contractJson.requiredCapabilities,
-    db: { ...contractJson.requiredCapabilities.db, [flag]: false },
-  });
+  dbWith(contractJson.requiredCapabilities.filter((key) => key !== `db.${flag}`));
 
 const lockIncompatible = (conflict: string, message: string) =>
   expect.objectContaining({

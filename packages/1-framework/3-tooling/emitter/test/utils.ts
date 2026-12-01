@@ -67,7 +67,7 @@ type TestContractOverrides = {
   valueObjects?: Record<string, unknown>;
   enum?: Record<string, unknown>;
   storage?: Record<string, unknown>;
-  requiredCapabilities?: Record<string, Record<string, boolean>>;
+  requiredCapabilities?: readonly string[];
   extensions?: Record<string, unknown>;
   execution?: Record<string, unknown>;
   meta?: Record<string, unknown>;

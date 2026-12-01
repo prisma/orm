@@ -36,7 +36,7 @@ const Tag = model('Tag', {
 
 const withoutReturning: Contract<SqlStorage> = {
   ...defineContract({ models: { Tag } }),
-  requiredCapabilities: { db: { defaultInInsert: true } },
+  requiredCapabilities: ['db.defaultInInsert'],
 };
 const context = { ...buildTestContextFromContract(withoutReturning), contract: withoutReturning };
 

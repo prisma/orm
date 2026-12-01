@@ -23,7 +23,7 @@ export type StorageHash =
 export type ExecutionHash =
   ExecutionHashBase<'2b2b263f5a7cd07ab4d7b237380e1e89a620558c005eb7bf2e8c4a11e57fc9e7'>;
 export type ProfileHash =
-  ProfileHashBase<'f4faf93e1cddab09bdeafc949a76b457e79e08c78c276f7a8a57a5997d19b622'>;
+  ProfileHashBase<'acce1918cc027c4643d54a338c3244818bcb05a68c5bf3bee655dc1ed12e8310'>;
 
 export type CodecTypes = PgTypes & ArktypeJsonTypes;
 export type LaneCodecTypes = CodecTypes;
@@ -2031,30 +2031,28 @@ type ContractBase = Omit<
       };
     };
   };
-  readonly requiredCapabilities: {
-    readonly conn: { readonly interactiveTransactions: true };
-    readonly db: {
-      readonly checkConstraint: true;
-      readonly defaultInInsert: true;
-      readonly distinctOn: true;
-      readonly forKeyShare: true;
-      readonly forNoKeyUpdate: true;
-      readonly forShare: true;
-      readonly forUpdate: true;
-      readonly insertOnConflictSkip: true;
-      readonly insertOnConflictTarget: true;
-      readonly insertOnConflictWithoutTarget: true;
-      readonly jsonAgg: true;
-      readonly jsonAggWithoutTruncation: true;
-      readonly lateral: true;
-      readonly lockNowait: true;
-      readonly lockOf: true;
-      readonly lockSkipLocked: true;
-      readonly outerReferencesInDerivedTables: true;
-      readonly returning: true;
-      readonly scalarList: true;
-    };
-  };
+  readonly requiredCapabilities: readonly (
+    | 'conn.interactiveTransactions'
+    | 'db.checkConstraint'
+    | 'db.defaultInInsert'
+    | 'db.distinctOn'
+    | 'db.forKeyShare'
+    | 'db.forNoKeyUpdate'
+    | 'db.forShare'
+    | 'db.forUpdate'
+    | 'db.insertOnConflictSkip'
+    | 'db.insertOnConflictTarget'
+    | 'db.insertOnConflictWithoutTarget'
+    | 'db.jsonAgg'
+    | 'db.jsonAggWithoutTruncation'
+    | 'db.lateral'
+    | 'db.lockNowait'
+    | 'db.lockOf'
+    | 'db.lockSkipLocked'
+    | 'db.outerReferencesInDerivedTables'
+    | 'db.returning'
+    | 'db.scalarList'
+  )[];
   readonly extensions: {
     readonly 'arktype-json': {
       readonly familyId: 'sql';

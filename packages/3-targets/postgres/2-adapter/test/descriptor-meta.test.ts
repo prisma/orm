@@ -14,7 +14,7 @@ describe('postgresAdapterDescriptorMeta capabilities', () => {
     expect([
       postgresAdapterDescriptor.capabilities,
       postgresRuntimeAdapterDescriptor.capabilities,
-    ]).toEqual([{}, {}]);
+    ]).toEqual([[], []]);
   });
 });
 

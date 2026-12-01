@@ -142,7 +142,7 @@ export class TableProxyImpl<
   }
 
   lateralJoin = this._gate(
-    { db: { lateral: true } },
+    'db.lateral',
     'lateralJoin',
     <LAlias extends string, LateralRow extends Record<string, ScopeField>>(
       alias: LAlias,
@@ -156,7 +156,7 @@ export class TableProxyImpl<
   ) as TableProxy<C, NsId, Name, Alias, AvailableScope, QC>['lateralJoin'];
 
   outerLateralJoin = this._gate(
-    { db: { lateral: true } },
+    'db.lateral',
     'outerLateralJoin',
     <LAlias extends string, LateralRow extends Record<string, ScopeField>>(
       alias: LAlias,

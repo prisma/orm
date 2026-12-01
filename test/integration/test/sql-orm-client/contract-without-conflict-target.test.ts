@@ -60,10 +60,7 @@ describe('integration/contract that does not require insertOnConflictTarget', ()
         ).rejects.toThrow(missingConflictTarget('createAll()'));
 
         expect({
-          atRuntime: Object.hasOwn(
-            context.contract.requiredCapabilities.db,
-            'insertOnConflictTarget',
-          ),
+          atRuntime: context.contract.requiredCapabilities.includes('db.insertOnConflictTarget'),
           skipped: await users
             .select('id')
             .createAll(

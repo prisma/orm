@@ -252,8 +252,8 @@
       "version": "0.0.1"
     }
   },
-  "requiredCapabilities": {},
-  "profileHash": "e9f7d6f93fc72335323ff9f24f34aa6f21aabcc3ceec6ac4848a3a5e8322b3d5",
+  "requiredCapabilities": [],
+  "profileHash": "67feb08173c52ded68d78fc12ab21d028c4bb9a0b90d162f518e67a8bad4c589",
   "meta": {},
   "storage": {
     "storageHash": "f95025868a43e8add6420b05866185643c363b771d67b3e2b2a06f7a9941353b",

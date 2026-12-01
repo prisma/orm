@@ -489,7 +489,7 @@ export function createStubAdapter(): StubAdapter {
     profile: {
       id: 'stub-profile',
       target: 'postgres',
-      capabilities: {},
+      capabilities: [],
       readSignature: async () => ({ kind: 'absent' as const }),
     },
     lower(ast: SelectAst, _ctx: { contract: Contract<SqlStorage>; params?: readonly unknown[] }) {
@@ -546,7 +546,7 @@ export function createTestContract(
         }),
     domain: rest['domain'] ?? applicationDomainOf({ models: rest['models'] ?? {} }),
     roots: rest['roots'] ?? {},
-    requiredCapabilities: rest['requiredCapabilities'] ?? {},
+    requiredCapabilities: rest['requiredCapabilities'] ?? [],
     extensions: rest['extensions'] ?? {},
     meta: rest['meta'] ?? {},
     ...(execution ? { execution } : {}),

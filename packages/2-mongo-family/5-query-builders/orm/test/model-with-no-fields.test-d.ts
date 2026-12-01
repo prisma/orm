@@ -19,7 +19,7 @@ type LegacyContract = MongoContractWithTypeMaps<
     readonly target: 'mongo';
     readonly targetFamily: 'mongo';
     readonly profileHash: ProfileHashBase<'test'>;
-    readonly requiredCapabilities: Record<string, never>;
+    readonly requiredCapabilities: readonly never[];
     readonly extensions: Record<string, never>;
     readonly meta: Record<string, never>;
     readonly roots: { readonly legacy: CrossReference & { readonly model: 'Legacy' } };

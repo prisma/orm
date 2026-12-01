@@ -1,91 +1,31 @@
-/**
- * Capability matrix merge primitive shared by emit-time and runtime stack composition.
- *
- * The CLI's `enrichContract` and the SQL runtime's `createExecutionContext` both need
- * to fold a stack of component descriptors' `capabilities` declarations into a single
- * matrix keyed by namespace. Keeping the primitive here lets both call sites stay
- * byte-for-byte consistent without one depending on the other.
- */
+import { ifDefined } from '@internal/utils/defined';
+import { structuredError } from '@internal/utils/structured-error';
 
-import { compareCodeUnits } from '@internal/contract/hashing-utils';
-import { blindCast } from '@internal/utils/casts';
-
-export type CapabilityMatrix = Record<string, Record<string, boolean>>;
-
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
-function sortDeep(value: unknown): unknown {
-  if (Array.isArray(value)) {
-    return value.map(sortDeep);
-  }
-  if (!isPlainObject(value)) {
-    return value;
-  }
-  const entries = Object.entries(value).sort(([a], [b]) => compareCodeUnits(a, b));
-  const next: Record<string, unknown> = {};
-  for (const [key, child] of entries) {
-    next[key] = sortDeep(child);
-  }
-  return next;
-}
-
-function extractCapabilityMatrix(value: unknown): CapabilityMatrix {
-  if (!isPlainObject(value)) return {};
-
-  const out: CapabilityMatrix = {};
-  for (const [namespace, maybeCaps] of Object.entries(value)) {
-    if (!isPlainObject(maybeCaps)) continue;
-    const caps: Record<string, boolean> = {};
-    for (const [key, flag] of Object.entries(maybeCaps)) {
-      if (typeof flag === 'boolean') {
-        caps[key] = flag;
-      }
-    }
-    if (Object.keys(caps).length > 0) {
-      out[namespace] = caps;
-    }
-  }
-
-  return out;
+/** The capability keys in `lists`, each once, in the order they first appear. `contract.json` and the profile hash sort them; nothing else needs an order. */
+export function unionCapabilityKeys<Key extends string>(
+  ...lists: ReadonlyArray<readonly Key[]>
+): readonly Key[] {
+  return [...new Set(lists.flat())];
 }
 
 /**
- * Merge an ordered list of contributor capability declarations into a base matrix.
- *
- * Behaviour:
- * - `base` and each contributor's `capabilities` are filtered through the same
- *   structural extraction: non-plain-object namespace blocks are dropped,
- *   non-boolean leaves inside a namespace block are dropped, and a namespace
- *   block that ends up with zero boolean leaves is omitted entirely (so a
- *   later contributor with a malformed namespace cannot erase a namespace
- *   already present in `base`).
- * - Non-plain-object `capabilities` on a contributor (including `undefined`,
- *   `null`, arrays, primitives) are skipped silently — the contributor
- *   contributes nothing.
- * - Later contributors win on `(namespace, key)` collisions.
- * - The returned object is fresh — neither `base` nor any contributor is mutated.
- * - Output keys are sorted lexicographically at every plain-object level.
+ * The capability keys `component` declares, or none when it declares no `capabilities`. A component whose `capabilities` is not a list of keys, such as one written for a development build that grouped them by provider (`{ db: { returning: true } }`), is refused with `CONTRACT.PACK_CONTRIBUTION_INVALID`, naming it by its `id`, or by `name` for a component that has no id, such as a driver instance: its type no longer allows that, and a list read past the type would provide nothing without a word. The mistake is the component author's, so it is reported as theirs, not as a fault in Prisma.
  */
-export function mergeCapabilityMatrices(
-  base: Record<string, Record<string, boolean>>,
-  contributors: ReadonlyArray<{ readonly capabilities?: unknown }>,
-): Record<string, Record<string, boolean>> {
-  const merged: CapabilityMatrix = extractCapabilityMatrix(base);
-
-  for (const contributor of contributors) {
-    const extracted = extractCapabilityMatrix(contributor.capabilities);
-    for (const [namespace, capabilities] of Object.entries(extracted)) {
-      merged[namespace] = {
-        ...(merged[namespace] ?? {}),
-        ...capabilities,
-      };
-    }
+export function capabilityKeysDeclaredBy(
+  component: ({ readonly id: string } | { readonly name: string }) & {
+    readonly capabilities?: readonly string[] | undefined;
+  },
+): readonly string[] {
+  const declared: unknown = component.capabilities;
+  if (declared === undefined) return [];
+  if (Array.isArray(declared) && declared.every((key) => typeof key === 'string')) {
+    return declared;
   }
-
-  return blindCast<
-    CapabilityMatrix,
-    "sortDeep preserves the matrix shape but the recursive generic relationship can't be expressed to TS"
-  >(sortDeep(merged));
+  const id = 'id' in component ? component.id : undefined;
+  const name = 'id' in component ? component.id : component.name;
+  throw structuredError(
+    'CONTRACT.PACK_CONTRIBUTION_INVALID',
+    `The component "${name}" declares capabilities that are not a list of capability keys, such as ['db.returning']. Capabilities are declared as a list of keys from this release on; update the component.`,
+    { meta: { ...ifDefined('packId', id), reason: 'capabilities-not-a-list' } },
+  );
 }

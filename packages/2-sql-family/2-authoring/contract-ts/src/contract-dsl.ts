@@ -18,6 +18,7 @@ import type {
   GeneratorPhase,
   TargetPackRef,
 } from '@internal/framework-components/components';
+import type { RequiredCapabilities } from '@internal/sql-contract/capability-providers';
 import { readSqlExpression, type SqlExpression } from '@internal/sql-contract/sql-expression';
 import type {
   AuthoredStorageTypeInstance,
@@ -2220,7 +2221,7 @@ export type ContractInput<
   /** The adapter's contract contributions. The capabilities it declares, as the SQLite adapter does, join the contract's required capabilities as `prisma contract emit` joins them. */
   readonly adapter?: Partial<CapabilityContributor>;
   /** Capabilities the contract requires beside its target's, its adapter's and its extensions', such as the author's list the PostgreSQL `defineContract` takes. */
-  readonly requiredCapabilities?: CapabilityContributor['capabilities'];
+  readonly requiredCapabilities?: RequiredCapabilities;
   readonly naming?: NamingConfig;
   readonly storageHash?: string;
   readonly foreignKeyDefaults?: ForeignKeyDefaultsState;

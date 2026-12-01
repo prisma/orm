@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "targetFamily": "sql",
   "target": "postgres",
-  "profileHash": "7d8bc487e4415b75ecda4a5917110bcc3a748360c860e4e72622188e3b8ae5cc",
+  "profileHash": "fecd93256c61370ee1f76583ffac0876890b6efb0fc1fe029ff49aa09b8a329f",
   "roots": {
     "auth.users": {
       "model": "User",
@@ -248,15 +248,13 @@
     },
     "storageHash": "3567bcb0f3158c2ccc8a3fd82744b776f2f3e6096ff70e4f15c5fbfcf07174ed"
   },
-  "requiredCapabilities": {
-    "db": {
-      "defaultInInsert": true,
-      "distinctOn": true,
-      "lateral": true,
-      "returning": true,
-      "scalarList": true
-    }
-  },
+  "requiredCapabilities": [
+    "db.defaultInInsert",
+    "db.distinctOn",
+    "db.lateral",
+    "db.returning",
+    "db.scalarList"
+  ],
   "extensions": {},
   "meta": {},
   "_generated": {

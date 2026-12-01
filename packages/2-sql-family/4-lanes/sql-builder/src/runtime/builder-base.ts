@@ -65,7 +65,7 @@ export class BuilderBase<Capabilities = unknown> {
     this.ctx = ctx;
   }
 
-  protected _gate<Req extends Record<string, Record<string, boolean>>, Args extends unknown[], R>(
+  protected _gate<Req extends string, Args extends unknown[], R>(
     required: Req,
     methodName: string,
     method: (...args: Args) => R,
@@ -101,7 +101,7 @@ export interface BuilderState {
 }
 
 export interface BuilderContext {
-  readonly capabilities: Record<string, Record<string, boolean>>;
+  readonly capabilities: readonly string[];
   readonly queryOperationTypes: SqlQueryOperations;
   readonly target: string;
   readonly storageHash: string;
@@ -413,22 +413,13 @@ export function orderByScopeOf<S extends Scope, R extends Record<string, ScopeFi
   };
 }
 
-export function assertCapability(
-  ctx: BuilderContext,
-  required: Record<string, Record<string, boolean>>,
-  methodName: string,
-): void {
-  for (const [ns, keys] of Object.entries(required)) {
-    for (const key of Object.keys(keys)) {
-      if (!ctx.capabilities[ns]?.[key]) {
-        throw structuredError(
-          'ORM.CAPABILITY_MISSING',
-          capabilityUnavailableMessage(`\`${methodName}()\``, [`${ns}.${key}`]),
-          { meta: { method: methodName, capability: `${ns}.${key}` } },
-        );
-      }
-    }
-  }
+export function assertCapability(ctx: BuilderContext, required: string, methodName: string): void {
+  if (ctx.capabilities.includes(required)) return;
+  throw structuredError(
+    'ORM.CAPABILITY_MISSING',
+    capabilityUnavailableMessage(`\`${methodName}()\``, [required]),
+    { meta: { method: methodName, capability: required } },
+  );
 }
 
 export function codecRefOf(field: ScopeField, ctx: BuilderContext): CodecRef | undefined {

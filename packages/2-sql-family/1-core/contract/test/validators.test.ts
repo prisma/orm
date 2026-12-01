@@ -1322,11 +1322,7 @@ describe('SQL contract validators', () => {
       });
       const c = createContract<SqlStorage>({
         storage: unboundTables({ user: userTable }),
-        requiredCapabilities: {
-          db: {
-            returning: true,
-          },
-        },
+        requiredCapabilities: ['db.returning'],
       });
       expect(() => validateSqlContractFully(c)).not.toThrow();
     });
@@ -2547,7 +2543,7 @@ describe('validateSqlContractFully — pre-name-identity index shape', () => {
       },
       domain: { namespaces: { __unbound__: { models: {} } } },
       roots: {},
-      requiredCapabilities: {},
+      requiredCapabilities: [],
       extensions: {},
       meta: {},
     };

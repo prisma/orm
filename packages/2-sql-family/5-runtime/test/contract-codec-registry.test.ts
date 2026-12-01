@@ -144,7 +144,7 @@ function createTestContract(
       ...ifDefined('types', types),
     }),
     extensions: {},
-    requiredCapabilities: {},
+    requiredCapabilities: [],
     meta: {},
   };
 }

@@ -7,8 +7,7 @@ import {
   assertTypeChoicesValid,
   collectScalarTypeConstructors,
 } from '../shared/authoring-type-choice';
-import type { CapabilityMatrix } from '../shared/capabilities';
-import { mergeCapabilityMatrices } from '../shared/capabilities';
+import { capabilityKeysDeclaredBy, unionCapabilityKeys } from '../shared/capabilities';
 import type { Codec } from '../shared/codec';
 import type { AnyCodecDescriptor } from '../shared/codec-descriptor';
 import type { CodecRef, CodecRegistry } from '../shared/codec-types';
@@ -112,7 +111,7 @@ export interface ControlStack<
   readonly scalarTypes: ReadonlyArray<string>;
   readonly controlMutationDefaults: AssembledControlMutationDefaults;
   readonly generatorFunctions: GeneratorFunctionRegistry;
-  readonly capabilities: CapabilityMatrix;
+  readonly capabilities: readonly string[];
 }
 
 export interface CreateControlStackInput<
@@ -773,6 +772,9 @@ export function createControlStack<TFamilyId extends string, TTargetId extends s
     scalarTypes: [...collectScalarTypeConstructors(authoringContributions.type).keys()],
     controlMutationDefaults,
     generatorFunctions,
-    capabilities: mergeCapabilityMatrices({}, [target, ...(adapter ? [adapter] : [])]),
+    capabilities: unionCapabilityKeys(
+      capabilityKeysDeclaredBy(target),
+      adapter === undefined ? [] : capabilityKeysDeclaredBy(adapter),
+    ),
   };
 }

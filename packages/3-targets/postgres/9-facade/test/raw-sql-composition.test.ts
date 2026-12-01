@@ -45,7 +45,7 @@ const countOnlyAggregates = {
 function makeStubContext(): ExecutionContext<Contract> {
   return {
     contract: {
-      requiredCapabilities: {},
+      requiredCapabilities: [],
       target: 'postgres',
       storage: {
         storageHash: 'raw-sql-composition-core',

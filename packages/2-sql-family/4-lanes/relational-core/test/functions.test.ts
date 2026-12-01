@@ -345,7 +345,7 @@ describe('extension functions', () => {
 
     type TestQC = {
       readonly codecTypes: Record<string, { readonly input: unknown; readonly output: unknown }>;
-      readonly capabilities: Record<string, Record<string, boolean>>;
+      readonly capabilities: readonly string[];
       readonly queryOperationTypes: typeof operations;
       readonly resolvedColumnOutputTypes: Record<string, never>;
       readonly aggregateTypes: Record<string, never>;

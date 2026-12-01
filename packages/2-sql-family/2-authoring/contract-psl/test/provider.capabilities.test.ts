@@ -12,7 +12,7 @@ model User {
 }
 `;
 
-function interpretWith(capabilities?: Record<string, Record<string, boolean>>) {
+function interpretWith(capabilities?: readonly string[]) {
   const { source } = prismaContract('./schema.prisma', {
     target: postgresTarget,
     createNamespace: createTestSqlNamespace,
@@ -20,7 +20,7 @@ function interpretWith(capabilities?: Record<string, Record<string, boolean>>) {
   });
   if (!hasPslInterpreter(source)) throw new Error('expected an interpret-capable source');
   const context = createPostgresTestContext({
-    capabilities: { db: { returning: true, lateral: true } },
+    capabilities: ['db.lateral', 'db.returning'],
   });
   const { document, sources } = parse(schema, './schema.prisma');
   const { symbolTable } = buildSymbolTable({
@@ -36,29 +36,21 @@ function interpretWith(capabilities?: Record<string, Record<string, boolean>>) {
 
 describe('prismaContract capabilities', () => {
   it('writes the capabilities of the context when given none', () => {
-    expect(interpretWith()).toEqual({ db: { returning: true, lateral: true } });
+    expect(interpretWith()).toEqual(['db.lateral', 'db.returning']);
   });
 
-  it('adds the capabilities it is given to those of the context, in one list', () => {
-    expect(
-      interpretWith({ conn: { interactiveTransactions: true }, http: { batch: true } }),
-    ).toEqual({
-      db: {
-        returning: true,
-        lateral: true,
-      },
-      conn: {
-        interactiveTransactions: true,
-      },
-      http: {
-        batch: true,
-      },
-    });
+  it('adds the capabilities it is given to those of the context, in one sorted list', () => {
+    expect(interpretWith(['db.returning', 'conn.interactiveTransactions', 'conn.batch'])).toEqual([
+      'conn.batch',
+      'conn.interactiveTransactions',
+      'db.lateral',
+      'db.returning',
+    ]);
   });
 });
 
 describe('the record of sources given no capabilities', () => {
-  const sourceWith = (capabilities?: Record<string, Record<string, boolean>>) =>
+  const sourceWith = (capabilities?: readonly string[]) =>
     prismaContract('./schema.prisma', {
       target: postgresTarget,
       createNamespace: createTestSqlNamespace,
@@ -67,8 +59,7 @@ describe('the record of sources given no capabilities', () => {
 
   it.each([
     ['no requiredCapabilities option', undefined, true],
-    ['an empty matrix', {}, false],
-    ['only false flags', { db: { returning: false } }, false],
+    ['an empty list', [], false],
   ])('records a source given %s: %s', (_, capabilities, recorded) => {
     expect(isSourceGivenNoCapabilities(sourceWith(capabilities))).toBe(recorded);
   });

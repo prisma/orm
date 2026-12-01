@@ -21,7 +21,7 @@ function interpret(schema: string) {
     ...fixtureInterpreterTypes,
     composedExtensionContracts: new Map(),
     createNamespace: createTestSqlNamespace,
-    requiredCapabilities: { db: { scalarList: true } },
+    requiredCapabilities: ['db.scalarList'],
     controlMutationDefaults: createBuiltinLikeControlMutationDefaults(),
   });
 }

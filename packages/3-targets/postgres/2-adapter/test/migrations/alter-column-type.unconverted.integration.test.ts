@@ -96,7 +96,7 @@ function userContract(age: keyof typeof columnTypes, seed: string): Contract<Sql
         },
       },
     }),
-    requiredCapabilities: {},
+    requiredCapabilities: [],
     extensions: {},
     meta: {},
   };

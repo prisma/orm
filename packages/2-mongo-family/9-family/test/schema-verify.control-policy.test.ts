@@ -38,7 +38,7 @@ function buildContract(
         },
       },
     },
-    requiredCapabilities: {},
+    requiredCapabilities: [],
     extensions: {},
     profileHash: 'profile',
     meta: {},

@@ -38,7 +38,7 @@ function createStubAdapterDescriptor(): SqlRuntimeAdapterDescriptor<'postgres'> 
           profile: {
             id: 'test-profile',
             target: 'postgres',
-            capabilities: {},
+            capabilities: [],
             readSignature: async () => ({ kind: 'absent' as const }),
           },
           lower() {
