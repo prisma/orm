@@ -17,6 +17,7 @@ import type { ControlClient } from '../../src/control-api/types';
 import { BIN_GROUPS, createBinCommands } from '../../src/orm/cli';
 import { errorMigrationPlanningFailed } from '../../src/utils/cli-errors';
 import { dbUpdateRunnerFailureError } from '../../src/utils/db-update-failure';
+import { askingToDeleteAccount } from '../helpers/asking-to-delete-account';
 import { stdoutErrorMeta, stdoutFrames } from '../helpers/json-frames';
 import { createOrmTestCli } from '../helpers/orm-test-cli';
 import { NOT_RECORDED, reference, toEmitted } from '../utils/plan-origins';
@@ -265,20 +266,22 @@ describe('db update --rename', () => {
     },
   );
 
-  it('says what to change in the other databases at an unchanged storage even when the ref cannot be written', async () => {
-    mocks.dbUpdate.mockResolvedValue(
-      ok({
-        ...applySuccess(),
-        originStorageHash: SIGNATURE_HASH,
-        appliedStatements: [
-          {
-            verb: 'delete',
-            statement: { kind: 'delete', subject: { kind: 'model', model: 'Account' } },
-            operationIndexes: [0],
-            description: 'delete model "Account"',
-          },
-        ],
-      }),
+  it('succeeds with a warning when the ref file cannot be read, and still says what to change in the other databases at an unchanged storage', async () => {
+    mocks.dbUpdate.mockImplementation(
+      askingToDeleteAccount(
+        ok({
+          ...applySuccess(),
+          originStorageHash: SIGNATURE_HASH,
+          appliedStatements: [
+            {
+              verb: 'delete',
+              statement: { kind: 'delete', subject: { kind: 'model', model: 'Account' } },
+              operationIndexes: [0],
+              description: 'delete model "Account"',
+            },
+          ],
+        }),
+      ),
     );
     mkdirSync(join(projectDir, 'migrations', 'app', 'refs'), { recursive: true });
     writeFileSync(join(projectDir, 'migrations', 'app', 'refs', 'db.json'), '{ not json');
@@ -287,6 +290,11 @@ describe('db update --rename', () => {
       cwd: projectDir,
     });
 
+    expect(run.exitCode).toBe(0);
+    expect(envelopeOf(run.json)).toMatchObject({
+      ok: true,
+      diagnostics: [{ code: 'MIGRATION.REF_NOT_WRITTEN', severity: 'warn', meta: { name: 'db' } }],
+    });
     expect(readFileSync(join(projectDir, 'migrations', 'app', 'refs', 'db.json'), 'utf-8')).toBe(
       '{ not json',
     );

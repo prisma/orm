@@ -211,6 +211,7 @@ export function createDbInitCommand(
       const mode = args.flags.dryRun ? 'plan' : 'apply';
       let document: MigrationCommandResult;
       let diagnostics: readonly Diagnostic[] = [];
+      let snapshotDiagnostics: readonly Diagnostic[] = [];
       try {
         await client.connect(dbConnection);
 
@@ -233,14 +234,28 @@ export function createDbInitCommand(
         if (result.value.mode === 'apply') {
           const appliedHash =
             result.value.signature?.storageHash ?? result.value.destination.storageHash;
-          const recorded = await recordAppliedContract({
-            config: ctx.config,
-            migrationsDir,
-            hash: appliedHash,
-            contractIR: snapshotIR,
-            answered: false,
-          });
-          if (recorded.warning !== undefined) {
+          const recorded = await recordAppliedContract(
+            {
+              config: ctx.config,
+              migrationsDir,
+              hash: appliedHash,
+              contractIR: snapshotIR,
+              answered: false,
+            },
+            {
+              command: 'db init',
+              changed: 'Database initialized',
+              rerun: cliCommand(
+                cliInvocation(ctx, args.flags.db),
+                'db init',
+                rerunFlags({ ...args.flags, to: undefined, permitPolicyChange: undefined }),
+              ),
+              answer: undefined,
+            },
+          );
+          if (recorded.kind === 'not-written') {
+            snapshotDiagnostics = [recorded.diagnostic];
+          } else if (recorded.warning !== undefined) {
             ctx.report({ kind: 'message', severity: 'warn', text: recorded.warning });
           }
         }
@@ -262,7 +277,7 @@ export function createDbInitCommand(
             rerunAdvancing: (name) => rerunWith({ advanceRef: name }),
           },
         );
-        diagnostics = refs.diagnostics;
+        diagnostics = [...snapshotDiagnostics, ...refs.diagnostics];
 
         document = initDocument({
           mode,

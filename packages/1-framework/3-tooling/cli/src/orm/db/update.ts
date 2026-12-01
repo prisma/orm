@@ -549,6 +549,7 @@ export function createDbUpdateCommand(
       let document: MigrationCommandResult;
       let migrationPlan: MigrationPlanArguments | undefined;
       let diagnostics: readonly Diagnostic[] = [];
+      let snapshotDiagnostics: readonly Diagnostic[] = [];
       try {
         await client.connect(dbConnection);
 
@@ -586,14 +587,37 @@ export function createDbUpdateCommand(
           const appliedHash =
             result.value.signature?.storageHash ?? result.value.destination.storageHash;
           const storageUnchanged = result.value.originStorageHash === appliedHash;
-          const recorded = await recordAppliedContract({
-            config: ctx.config,
-            migrationsDir,
-            hash: appliedHash,
-            contractIR: snapshotIR,
-            answered: storageUnchanged,
-          });
-          if (recorded.warning !== undefined) {
+          const recorded = await recordAppliedContract(
+            {
+              config: ctx.config,
+              migrationsDir,
+              hash: appliedHash,
+              contractIR: snapshotIR,
+              answered: storageUnchanged,
+            },
+            {
+              command: 'db update',
+              changed: 'Database updated',
+              rerun: cliCommand(
+                cliInvocation(ctx, args.flags.db),
+                'db update',
+                rerunFlags(args.flags),
+              ),
+              answer:
+                storageUnchanged && result.value.appliedStatements.length > 0
+                  ? {
+                      applied: result.value.appliedStatements,
+                      rerun: cliCommand(cliInvocation(ctx, args.flags.db), 'db update', [
+                        ...rerunFlags(args.flags),
+                        ...given.map(statementFlag),
+                      ]),
+                    }
+                  : undefined,
+            },
+          );
+          if (recorded.kind === 'not-written') {
+            snapshotDiagnostics = [recorded.diagnostic];
+          } else if (recorded.warning !== undefined) {
             ctx.report({ kind: 'message', severity: 'warn', text: recorded.warning });
           }
           if (
@@ -629,7 +653,7 @@ export function createDbUpdateCommand(
             rerunAdvancing: (name) => rerunWith({ advanceRef: name }),
           },
         );
-        diagnostics = refs.diagnostics;
+        diagnostics = [...snapshotDiagnostics, ...refs.diagnostics];
 
         migrationPlan = result.value.migrationPlan;
         document = updateDocument({

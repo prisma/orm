@@ -88,6 +88,8 @@ An entry that exists but cannot be read is never replaced or planned around. It 
 
 When a command cannot tell whether a plan from the entry would ask, it keeps the entry. The database has already changed by then, so the command still succeeds. The extension head contract is the exception: the framework replaces it with the installed extension's contract, as described below.
 
+For the same reason, an entry that `db init` or `db update` cannot write after the apply is a warning, not a failure, as a ref they cannot write is ([ADR 343](ADR%20343%20-%20db%20init%20and%20db%20update%20advance%20the%20db%20ref%20by%20the%20rule%20db%20migrate%20follows.md)). When the write carried an answer, the warning says the answer was not recorded and how to record it, because the next run at that storage asks again.
+
 This has four consequences:
 
 - **A run that answers nothing never decides for other databases.** The cost is a question on a database that does not need it: after `db init --db` brings a new database to `Person`, the next `db update` against it asks about `Account`. `--rename` is the safe answer there. The first answer counts for every database at the storage, so it should be given on one that holds the earlier data.

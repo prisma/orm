@@ -187,14 +187,18 @@ function noticeLines(stderr: string): readonly string[] {
   return lines.slice(start, end < 0 ? undefined : end);
 }
 
-/** Runs the first command the settled result's first diagnostic suggests, as printed. */
-function runSuggestedCommand(json: readonly StreamEvent[]) {
+function snapshotDirOf(hash: string): string {
+  return contractSnapshotDir(join(projectDir, 'migrations'), hash);
+}
+
+/** Runs the first command the settled result's diagnostic with `code` suggests, as printed. */
+function runSuggestedCommand(json: readonly StreamEvent[], code = 'MIGRATION.REF_NOT_WRITTEN') {
   const envelope = envelopeOf(json) as {
-    diagnostics: { nextActions: { kind: string; command?: string }[] }[];
+    diagnostics: { code: string; nextActions: { kind: string; command?: string }[] }[];
   };
-  const command = envelope.diagnostics[0]?.nextActions.find(
-    (action) => action.kind === 'run-command',
-  )?.command;
+  const command = envelope.diagnostics
+    .find((diagnostic) => diagnostic.code === code)
+    ?.nextActions.find((action) => action.kind === 'run-command')?.command;
   if (command === undefined) throw new Error('no command to run');
   const [, ...argv] = command.replaceAll("'", '').split(' ');
   return run(argv);
@@ -224,12 +228,13 @@ describe.each([
     expect(settled.presented?.data).toMatchObject({ advancedRef: { name: 'db' } });
   });
 
-  it('writes no ref in CI, and says so in one line', async () => {
+  it('writes no ref in CI, and says so in one line, but still stores the snapshot of the contract it applied', async () => {
     const settled = await run(db, { CI: 'true' });
 
     expect(settled.exitCode).toBe(0);
     expect(settled.presented?.data).toMatchObject({ advancedRef: null });
     expect(existsSync(refsDir())).toBe(false);
+    expect(existsSync(join(snapshotDirOf(SIGNATURE_HASH), 'contract.json'))).toBe(true);
     expect(envelopeOf(settled.json)).toMatchObject({
       ok: true,
       diagnostics: [
@@ -378,7 +383,7 @@ describe.each([
     expect(apply).not.toHaveBeenCalled();
   });
 
-  it('warns and still succeeds when the snapshot cannot be written, and the suggested command writes it', async () => {
+  it('warns and still succeeds when the snapshot cannot be written, and each suggested command writes what it names', async () => {
     const snapshotsDir = join(projectDir, 'migrations', 'snapshots');
     await mkdir(snapshotsDir, { recursive: true });
     await chmod(snapshotsDir, 0o555);
@@ -390,6 +395,22 @@ describe.each([
     expect(envelopeOf(settled.json)).toMatchObject({
       ok: true,
       diagnostics: [
+        {
+          code: 'MIGRATION.CONTRACT_SNAPSHOT_NOT_WRITTEN',
+          severity: 'warn',
+          summary: `${changed}, but the contract snapshot of storage ${SIGNATURE_HASH} was not written`,
+          why: expect.stringMatching(
+            /EACCES.*\. A later db update reads it as the contract the database is at, to resolve statements such as --rename\.$/,
+          ),
+          nextActions: [
+            {
+              kind: 'run-command',
+              label: `Once the snapshot store is writable, run db ${command} again: it applies nothing unless the contract changed since, and writes the snapshot`,
+              command: `prisma-test db ${command}`,
+            },
+          ],
+          meta: { hash: SIGNATURE_HASH, causeCode: 'EACCES' },
+        },
         {
           code: 'MIGRATION.REF_NOT_WRITTEN',
           severity: 'warn',
@@ -411,9 +432,18 @@ describe.each([
       ],
     });
     expect(await refHash('db')).toBeUndefined();
+    expect(existsSync(snapshotDirOf(SIGNATURE_HASH))).toBe(false);
 
-    const suggested = await runSuggestedCommand(settled.json);
-    expect(suggested.exitCode).toBe(0);
+    const snapshotRun = await runSuggestedCommand(
+      settled.json,
+      'MIGRATION.CONTRACT_SNAPSHOT_NOT_WRITTEN',
+    );
+    expect(snapshotRun.exitCode).toBe(0);
+    expect(existsSync(join(snapshotDirOf(SIGNATURE_HASH), 'contract.json'))).toBe(true);
+
+    rmSync(refsDir(), { recursive: true, force: true });
+    const refRun = await runSuggestedCommand(settled.json, 'MIGRATION.REF_NOT_WRITTEN');
+    expect(refRun.exitCode).toBe(0);
     expect(await refHash('db')).toBe(SIGNATURE_HASH);
   });
 
