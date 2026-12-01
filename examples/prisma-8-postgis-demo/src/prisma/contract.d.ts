@@ -28,8 +28,8 @@ export type ProfileHash =
 
 export type CodecTypes = PgTypes & PostgisTypes;
 export type LaneCodecTypes = CodecTypes;
-export type QueryOperationTypes = PgTargetQueryOps<CodecTypes> &
-  PostgisQueryOperationTypes<CodecTypes>;
+export type QueryOperationTypes =
+  PgTargetQueryOps<CodecTypes> | PostgisQueryOperationTypes<CodecTypes>;
 export type AggregateTypes = {
   readonly avg: {
     readonly byCodec: {
