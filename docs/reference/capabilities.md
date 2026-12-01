@@ -121,7 +121,7 @@ These contracts take no version. They take a fixed list from their adapter, whic
 - SQLite: `sqliteAdapterCapabilities`. It has `returning` and no `lateral`.
 - MongoDB: no capabilities.
 
-Each of the SQL lists holds `db.` keys and `conn.interactiveTransactions`. Each list does not change within a major version, because emit writes it into every contract and a change would change each contract's profile hash; a test pins it. Signing on these targets does not check the `db.` flags against the database yet.
+Each of the SQL lists holds `db.` keys and `conn.interactiveTransactions`. Each list does not change within a major version, because emit writes it into every contract and a change would change each contract's profile hash; a test pins it. Signing on these targets does not check the `db.` keys against the database yet.
 
 ## Capabilities that choose how includes load
 
