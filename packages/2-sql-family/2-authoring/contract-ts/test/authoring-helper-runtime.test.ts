@@ -198,6 +198,7 @@ describe('createComposedAuthoringHelpers', () => {
     const varchar = sqlDataType('t/varchar', {
       read: (json) => json,
       params: type({ 'length?': 'number.integer >= 1 & number.integer <= 10485760' }),
+      paramKeys: { length: 'optional' },
       texts: [
         { text: 'character varying', written: true },
         { text: 'character varying({length})', written: true },

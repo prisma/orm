@@ -198,6 +198,15 @@
     "reason": "It uses PslDiagnosticCode, ResolvedAttributeArg.kind, StringLiteralQuote, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
+    "path": "./contract-psl",
+    "export": "describeUnresolvedMongoType",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "8bbd1a6cf9754684",
+    "reason": "A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
+  },
+  {
     "path": "./contract-psl/provider",
     "export": "MongoContractOptions",
     "test": "type",
@@ -1368,6 +1377,24 @@
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`."
   },
   {
+    "path": "./orm",
+    "export": "MongoCollectionContext",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "2e58cea79b20af84",
+    "reason": "A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
+  },
+  {
+    "path": "./orm",
+    "export": "MongoOrmOptions",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "739705cb92c7da75",
+    "reason": "A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
+  },
+  {
     "path": "./query-ast",
     "export": "MongoExecutionContext",
     "test": "type",
@@ -1377,6 +1404,15 @@
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`."
   },
   {
+    "path": "./query-ast",
+    "export": "MongoCodecLookup",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "2221668bad347226",
+    "reason": "A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
+  },
+  {
     "path": "./query-ast/execution",
     "export": "MongoExecutionContext",
     "test": "type",
@@ -1384,6 +1420,15 @@
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "66bfd978e3281df5",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`."
+  },
+  {
+    "path": "./query-ast/execution",
+    "export": "MongoCodecLookup",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "2221668bad347226",
+    "reason": "A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
   },
   {
     "path": "./query-builder",
@@ -1485,6 +1530,15 @@
     "reason": "Renamed to `MongoRuntimeParamRefMutator`, because a published name says what it is, not \"internal\"."
   },
   {
+    "path": "./runtime",
+    "export": "MongoCodecLookup",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "2221668bad347226",
+    "reason": "A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
+  },
+  {
     "path": "./contract",
     "export": "MongoTypeMapsPhantomKey",
     "test": "type",
@@ -1546,5 +1600,113 @@
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "ba32a6cb5e2e90e6",
     "reason": "The contract marker is now called the contract signature, after the command that writes it, `db sign`: `MarkerOperations` is `ContractSignatureOperations` and `markerOps` is `signatureOps`. It uses `ContractSignatureOperations`, which changed because the contract marker is now called the contract signature, after the command that writes it, `db sign`: `ContractMarkerRecord` is `ContractSignatureRecord`, `initMarker` is `initSignature`, `MarkerDestination` is `ContractSignatureDestination`, `markerLocation` is `signatureLocation`, `readMarker` is `readSignature` and `updateMarker` is `updateSignature`."
+  },
+  {
+    "path": "./codec",
+    "export": "MongoCodec",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "a18a806ac3f2cdb5",
+    "reason": "A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
+  },
+  {
+    "path": "./codec",
+    "export": "MongoCodecContributor",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "38cc0638ce613e10",
+    "reason": "A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
+  },
+  {
+    "path": "./codec",
+    "export": "MongoCodecDescriptorMetadata",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "956de1ca25c881f3",
+    "reason": "A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
+  },
+  {
+    "path": "./codec",
+    "export": "MongoCodecRegistry",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "2a4a3c7b882bac23",
+    "reason": "A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
+  },
+  {
+    "path": "./codec",
+    "export": "assembleMongoCodecRegistry",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "a1a14de76812b068",
+    "reason": "A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
+  },
+  {
+    "path": "./codec",
+    "export": "mongoCodec",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "3a5d2d1ea2e649e2",
+    "reason": "A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
+  },
+  {
+    "path": "./codec",
+    "export": "mongoCodecDescriptor",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "3ebcbe1d1c129ab6",
+    "reason": "A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
+  },
+  {
+    "path": "./codec",
+    "export": "newMongoCodecRegistry",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "2fe6f6da86c0312c",
+    "reason": "A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
+  },
+  {
+    "path": "./contract/data-type",
+    "export": "MongoDataType",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "f342009fead96ab8",
+    "reason": "A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
+  },
+  {
+    "path": "./contract/data-type",
+    "export": "MongoDataTypeSpec",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "4152497524557981",
+    "reason": "A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other. `MongoDataTypeSpec` now depends on its parameter type: for parameters that name no keys, `params` and `paramKeys` come together or not at all, and parameters that name keys or narrow their values need both, since nothing else checks them, so a spec without `params` must have parameters that name no keys and narrow no values, and one whose hooks are typed with other parameters, taken by `normalize` or another hook or returned by a SQL type's `fromReported`, must declare `params`. A hook generic over its parameters, or typed `DataTypeParams & {…}`, is not caught and still needs `params`. An interface that extends `MongoDataTypeSpec` with no type argument, or with a type parameter, no longer compiles: write it as a type alias of an intersection, `type AcmeSpec<P extends DataTypeParams> = MongoDataTypeSpec<P> & { readonly flavour: string }`. An interface that extends it over concrete parameters, as `MongoDataTypeSpec<AcmeParams>`, still compiles. A function generic over the parameters that removes its own fields from such a spec by rest destructuring and passes the rest on no longer compiles; pass the whole spec, since `dataType`, `sqlDataType` and `mongoDataType` read only their own fields."
+  },
+  {
+    "path": "./contract/data-type",
+    "export": "isMongoDataType",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "16241717b60817fd",
+    "reason": "A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
+  },
+  {
+    "path": "./contract/data-type",
+    "export": "mongoDataType",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "9acdc60b8b7efe42",
+    "reason": "A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
   }
 ]

@@ -285,6 +285,7 @@ describe('AddColumnWithTemporaryDefaultCall', () => {
     const vectorType = sqlDataType('test/vector', {
       read: (json) => json,
       params: arktype({ length: 'number.integer > 0' }),
+      paramKeys: { length: 'required' },
       texts: [{ text: 'vector({length})', written: true }],
     });
     const types: TypeLookups = {

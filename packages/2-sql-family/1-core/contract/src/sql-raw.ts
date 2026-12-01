@@ -59,6 +59,7 @@ export const sqlRawDataType: SqlDataType<SqlRawTypeParams> = sqlDataType<SqlRawT
   SQL_RAW_DATA_TYPE_ID,
   {
     params: sqlRawParams,
+    paramKeys: { sql: 'required' },
     nameIsCatalogText: true,
     render: ({ sql }) => sql,
     read: refuseLiteralValue,

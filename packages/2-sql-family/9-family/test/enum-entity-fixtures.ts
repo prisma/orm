@@ -96,6 +96,7 @@ export const jsonType = sqlDataType('test/json', {
 export const vectorType = sqlDataType('test/vector', {
   read: (json) => json,
   params: type({ length: 'number.integer >= 1' }),
+  paramKeys: { length: 'required' },
   texts: [{ text: 'vector({length})', written: true }],
 });
 const unregisteredType = dataType('test/unregistered', { read: (json) => json });

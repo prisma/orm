@@ -99,11 +99,6 @@ export const ledgerReadShape = pgTable(
   },
 );
 
-export const infoSchemaTables = pgTable(
-  { name: 'tables', schema: 'information_schema' },
-  { table_schema: text(), table_name: text() },
-);
-
 export const NOW = new RawExpr({
   parts: ['now()'],
   returns: { codecId: PG_TIMESTAMPTZ_STRING_CODEC_ID, nullable: false },
@@ -137,21 +132,22 @@ export async function execute(
 }
 
 export type PostgresSignatureDriver = ContractSignatureDriver;
-export type PostgresSignatureLower = Lower;
 export type PostgresSignatureWriteDriver = SqlControlDriverInstance<'postgres'>;
 
-/** Whether one of Prisma's own tables exists in `schema`. Reads `information_schema.tables`, so a database without the schema answers no instead of raising "relation does not exist". */
+/** Prisma's own tables are ordinary tables, or partitioned ones should a database partition them. */
+const CATALOG_TABLE_EXISTS_SQL = `SELECT 1
+FROM pg_catalog.pg_class c
+JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+WHERE n.nspname = $1 AND c.relname = $2 AND c.relkind IN ('r', 'p')`;
+
+/** Whether one of Prisma's own tables exists in `schema`, from the catalogues, which list it whatever privileges the role holds on it or its schema; `information_schema.tables` hides a table the role may not use. A database without the schema answers no instead of raising "relation does not exist", and a role that may not read the table gets PostgreSQL's permission error from the read that follows, never a table that seems missing. */
 export async function prismaTableExists(
-  lower: Lower,
   driver: ContractSignatureDriver,
   table: PrismaTableName | typeof RELEASE_CANDIDATE_MARKER_TABLE,
   schema: string = PRISMA_TABLES_SCHEMA,
 ): Promise<boolean> {
-  const probe = infoSchemaTables
-    .select(infoSchemaTables.table_schema)
-    .where(infoSchemaTables.table_schema.eq(schema).and(infoSchemaTables.table_name.eq(table)))
-    .build();
-  return (await execute(lower, driver, probe)).length > 0;
+  const { rows } = await driver.query(CATALOG_TABLE_EXISTS_SQL, [schema, table]);
+  return rows.length > 0;
 }
 
 /** The columns of a table, from the catalogues, which list them whatever privileges the role holds on the table; `information_schema.columns` lists only columns the role may use. */

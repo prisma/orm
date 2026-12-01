@@ -64,6 +64,7 @@ const word = dataType('t/word', {
 
 const sized = dataType('t/sized', {
   params: type({ 'length?': 'number' }),
+  paramKeys: { length: 'optional' },
   read: (json, params) => {
     const length = typeof params['length'] === 'number' ? params['length'] : 1;
     if (typeof json === 'string' && json.length <= length) return json;

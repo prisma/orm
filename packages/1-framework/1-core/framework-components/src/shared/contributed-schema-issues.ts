@@ -1,30 +1,30 @@
+import { structuredError } from '@internal/utils/structured-error';
 import type { StandardSchemaV1 } from '@standard-schema/spec';
-import { contractError } from './contract-errors';
 
-/** The validator, in words, and the facts a refusal of it carries in its meta. */
+/** A validator a pack contributes, in words, and the facts a refusal of it carries in its meta. */
 export interface ValidatorDescription {
   readonly description: string;
   readonly meta: Readonly<Record<string, unknown>>;
 }
 
 /**
- * The messages of the problems `schema` finds in `value`, or undefined when it accepts it. A validator an extension hands over can be built by another copy of arktype, whose errors are not instances of this copy's classes, so it is asked through its Standard Schema interface.
+ * The issues a validator a pack contributes, such as a data type's parameter schema or an index type's options, finds in `value`, or undefined when it accepts it. The pack can build it with another copy of arktype or another library, so it is asked only through its Standard Schema interface. A validator that answers asynchronously is a faulty contribution, refused with `CONTRACT.PACK_CONTRIBUTION_INVALID`.
  */
-export function standardSchemaProblems(
+export function contributedSchemaIssues(
   schema: StandardSchemaV1,
   value: unknown,
   validator: ValidatorDescription,
-): readonly string[] | undefined {
+): readonly StandardSchemaV1.Issue[] | undefined {
   const result = schema['~standard'].validate(value);
   if (isThenable(result)) {
     ignoreRejectionOf(result);
-    throw contractError(
+    throw structuredError(
       'CONTRACT.PACK_CONTRIBUTION_INVALID',
       `${validator.description} is asynchronous; validators must be synchronous.`,
       { meta: { ...validator.meta, reason: 'validator-asynchronous' } },
     );
   }
-  return result.issues?.map((issue) => issue.message);
+  return result.issues;
 }
 
 /** A promise from any realm, or another thenable: `instanceof Promise` is false for a promise made in another `node:vm` context. */

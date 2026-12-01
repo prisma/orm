@@ -1,5 +1,6 @@
 import { InvariantError } from '@internal/utils/invariant-error';
-import { type Type, type } from 'arktype';
+import type { StandardSchemaV1 } from '@standard-schema/spec';
+import { type } from 'arktype';
 import { describe, expect, it } from 'vitest';
 import type { CreateControlStackInput } from '../src/control/control-stack';
 import { createControlStack, enforceHelperCodecInvariants } from '../src/control/control-stack';
@@ -30,12 +31,13 @@ const text = dataType('demo/text', { read: (json) => json });
 const sized = dataType('demo/sized', {
   read: (json) => json,
   params: type({ 'length?': 'number.integer >= 1' }),
+  paramKeys: { length: 'optional' },
 });
 
 const codecDescriptors: Readonly<
   Record<
     string,
-    Pick<AnyCodecDescriptor, 'dataType'> & { readonly paramsSchema?: Type<unknown> | undefined }
+    Pick<AnyCodecDescriptor, 'dataType'> & { readonly paramsSchema?: StandardSchemaV1 | undefined }
   >
 > = {
   'demo/text@1': { dataType: text.id },
@@ -144,6 +146,34 @@ describe('assembleDataTypes', () => {
         contributor('other', [dataType('demo/int2', { read: (json) => json })]),
       ]),
     ).toThrow(/"other".*"demo"|"demo".*"other"/);
+  });
+
+  it('refuses a type declared without dataType() that has params but no paramKeys, naming it and its contributor', () => {
+    const unpaired: DataType = {
+      ...text,
+      id: dataTypeId('demo/unpaired'),
+      params: type({ 'length?': 'number.integer >= 1' }),
+    };
+    const run = () => assembleDataTypes([contributor('x-pack', [unpaired])]);
+    expect(run).toThrow(InvariantError);
+    expect(run).toThrow(
+      'Data type demo/unpaired, registered by "x-pack", declares params without paramKeys.',
+    );
+  });
+
+  it('refuses a type declared without dataType() that has paramKeys but no params', () => {
+    const unpaired: DataType = {
+      ...text,
+      id: dataTypeId('demo/unpaired'),
+      paramKeys: { length: 'optional' },
+    };
+    expect(() => assembleDataTypes([contributor('x-pack', [unpaired])])).toThrow(
+      'Data type demo/unpaired, registered by "x-pack", declares paramKeys without params.',
+    );
+  });
+
+  it('accepts a type with both params and paramKeys, or neither', () => {
+    expect(assembleDataTypes([contributor('demo', [text, sized])]).declared).toHaveLength(2);
   });
 });
 
@@ -278,7 +308,7 @@ describe('enforceHelperCodecInvariants on type constructors', () => {
     expect(check([constructorNamed('Text', 'demo/text@1')])).not.toThrow();
   });
 
-  it('refuses a constructor mapping an argument onto a key neither the data type nor the codec declares', () => {
+  it('refuses a constructor mapping an argument onto a key the data type does not declare', () => {
     expect(check([constructorNamed('Sized', 'demo/sized@1', { typeParamKey: 'width' })])).toThrow(
       /Sized.*x-pack.*width/s,
     );
@@ -305,10 +335,10 @@ describe('enforceHelperCodecInvariants on type constructors', () => {
     ).not.toThrow();
   });
 
-  it('passes a constructor mapping an argument onto a key only the codec declares', () => {
+  it('refuses a constructor mapping an argument onto a key only the codec declares', () => {
     expect(
       check([constructorNamed('Labelled', 'demo/labelled@1', { typeParamKey: 'label' })]),
-    ).not.toThrow();
+    ).toThrow(/Labelled.*x-pack.*label.*demo\/sized/s);
   });
 
   it('refuses two constructors of one data type both marked inferred, naming the contributor and the id', () => {
