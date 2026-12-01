@@ -1,3 +1,4 @@
+export { BigDecimal } from '@formatjs/bigdecimal';
 export { param } from '@internal/sql-relational-core/expression';
 export type { InteractiveTransactionsCapability } from '@internal/sql-runtime';
 export type { PostgresFullTextMethods } from '@internal/target-postgres/full-text';

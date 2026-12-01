@@ -40,6 +40,7 @@
     "@internal/target-postgres": "workspace:8.0.0-rc.28",
     "@internal/ts-render": "workspace:8.0.0-rc.28",
     "@internal/utils": "workspace:8.0.0-rc.28",
+    "@formatjs/bigdecimal": "0.2.12",
     "@types/node": "catalog:",
     "arktype": "catalog:",
     "pathe": "^2.0.3",

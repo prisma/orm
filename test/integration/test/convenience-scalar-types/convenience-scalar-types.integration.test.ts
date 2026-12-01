@@ -34,8 +34,10 @@ const rows: readonly (readonly [convenience: string, explicit: string])[] = [
   ['BigInt(storage: numeric)', 'NumericBigInt'],
   ['Float', 'Float8'],
   ['Float(storage: float4)', 'Float4'],
-  ['Decimal', 'NumericString'],
-  ['Decimal(precision: 10, scale: 2)', 'NumericString(10, 2)'],
+  ['Decimal', 'NumericBigDecimal'],
+  ['Decimal(precision: 10, scale: 2)', 'NumericBigDecimal(10, 2)'],
+  ['Decimal(as: string)', 'NumericString'],
+  ['Decimal(as: string, precision: 10, scale: 2)', 'NumericString(10, 2)'],
   ['String', 'Text'],
   ['String(storage: varchar)', 'Varchar'],
   ['String(storage: varchar, length: 12)', 'Varchar(12)'],
@@ -89,7 +91,7 @@ model Account {
   visits  Int2                 @default(0)
   balance Int8BigInt           @default(0)
   rank    Int8Number
-  price   NumericString(10, 2) @default(1.50)
+  price   NumericBigDecimal(10, 2) @default(1.50)
   name    Text
   code    Code
   ratio   Float8

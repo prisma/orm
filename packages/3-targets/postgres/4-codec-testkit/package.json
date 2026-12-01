@@ -25,6 +25,7 @@
     "@internal/utils": "workspace:8.0.0-rc.28"
   },
   "devDependencies": {
+    "@formatjs/bigdecimal": "0.2.12",
     "@internal/driver-postgres": "workspace:8.0.0-rc.28",
     "@internal/sql-errors": "workspace:8.0.0-rc.28",
     "@repo/test-utils": "workspace:8.0.0-rc.28",
