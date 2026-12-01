@@ -13,7 +13,7 @@ changes:
 
 ## `mysql-prisma-tables-renamed`
 
-Every service and pipeline that changes a MySQL or MariaDB database must move to this release at the same time. Once this release has moved a database's tables, a release candidate's command-line tool no longer finds them, concludes the database was never migrated, and applies every migration again from the beginning.
+Every service and pipeline that changes a MySQL or MariaDB database must move to this release at the same time. Once this release has moved a database's tables, a release candidate's command-line tool no longer finds them, creates `_prisma_marker` and `_prisma_ledger` again, empty, concludes the database was never migrated, and applies every migration again from the beginning. This release ignores tables created again that way.
 
 Search the project for `_prisma_marker` and `_prisma_ledger`, outside `node_modules`, build output and planned migrations. Search planned migrations too, but only to read: a migration's hash covers its SQL, so this upgrade does not edit them. If a planned migration that names one of these tables will still run on a database that has not applied it, stop and tell the user that from this release it fails there, because the table no longer exists; the user decides how to replace it. In each other match:
 
@@ -39,7 +39,7 @@ The first command also stops on an object that takes one of Prisma's table names
 
 - A view of one of these names always stops it, since MySQL gives tables and views names from one set. Rename it with ``RENAME TABLE `<view>` TO <other name>``.
 - A project table of one of these names stops it, unless Prisma can take it as its own. Prisma takes a table whose columns are exactly Prisma's, with Prisma's types and nullability. Once `prisma_signatures` has the four columns every release reads (`space`, `core_hash`, `profile_hash`, `invariants`), it also takes all three tables with extra columns, because a later release may have added them; each table must still have every one of Prisma's columns, with Prisma's types and nullability. Rename a project's table with ``RENAME TABLE `<table>` TO <other name>`` and map its model to the new name.
-- On MySQL, a project's constraint named `prisma_config_single_row` on another table stops it, because Prisma gives `prisma_config` a check constraint of that name and MySQL keeps constraint names for the whole database. Drop the constraint and add it again under another name. MariaDB keeps constraint names per table, so this does not stop it there.
+- On MySQL, a project's check constraint named `prisma_config_single_row` on another table stops it, because Prisma gives `prisma_config` a check constraint of that name and MySQL keeps check constraint names for the whole database. Drop it with `ALTER TABLE <table> DROP CHECK prisma_config_single_row` and add it again under another name. MariaDB keeps constraint names per table, so this does not stop it there.
 - The planner refuses a contract that declares a table of one of these names, or of the release candidates' names, in any letter case.
 
 MySQL commits each statement that changes a table as it runs, so a first command that is interrupted part way leaves part of the move done. Until it has finished, commands that only read report `CONTRACT.PRISMA_SPACE_BEHIND`. Run the command again: it finishes the move and copies no row twice.
