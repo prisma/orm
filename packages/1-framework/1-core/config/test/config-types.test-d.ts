@@ -8,6 +8,7 @@ import type {
   ControlTargetDescriptor,
 } from '@internal/framework-components/control';
 import { ok } from '@internal/utils/result';
+import type { FutureCase } from '@internal/utils/types';
 import { expectTypeOf, test } from 'vitest';
 import { defineConfig, type PrismaConfig } from '../src/config-types';
 import type {
@@ -127,9 +128,7 @@ test('accepts contract source providers with declared inputs', () => {
   };
 
   const result = defineConfig(config);
-  expectTypeOf(result.contract!.source.format).toEqualTypeOf<
-    'psl' | 'typescript' | '%future added value'
-  >();
+  expectTypeOf(result.contract!.source.format).toEqualTypeOf<'psl' | 'typescript' | FutureCase>();
   expectTypeOf(result.contract!.source.inputs).toEqualTypeOf<readonly string[] | undefined>();
   expectTypeOf(result.contract!.source.load).toEqualTypeOf<ContractSourceProvider['load']>();
 });
@@ -155,10 +154,17 @@ test('source diagnostics require a filename but not a span', () => {
 });
 
 test('a contract source is PSL or TypeScript, or a format a later release may add', () => {
+  type LaterSource = Exclude<
+    ContractSourceProvider,
+    PslContractSourceProvider | TypeScriptContractSourceProvider
+  >;
+  expectTypeOf<LaterSource>().toEqualTypeOf<{
+    readonly inputs?: readonly string[];
+    readonly load: ContractSourceProviderBase['load'];
+    readonly format: FutureCase;
+  }>();
   expectTypeOf<ContractSourceProvider>().toEqualTypeOf<
-    | PslContractSourceProvider
-    | TypeScriptContractSourceProvider
-    | (ContractSourceProviderBase & { readonly format: '%future added value' })
+    PslContractSourceProvider | TypeScriptContractSourceProvider | LaterSource
   >();
   expectTypeOf<PslContractSourceProvider['format']>().toEqualTypeOf<'psl'>();
   expectTypeOf<TypeScriptContractSourceProvider['format']>().toEqualTypeOf<'typescript'>();

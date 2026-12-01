@@ -1,3 +1,4 @@
+import type { FutureCase } from '@internal/utils/types';
 import { describe, expect, it } from 'vitest';
 import { readWrittenScalar } from '../src/exports';
 import { Cursor, parseAttribute } from '../src/parse';
@@ -7,6 +8,8 @@ import { greenNode } from '../src/syntax/green';
 import { createSyntaxTree } from '../src/syntax/red';
 import { taggedLiteralFailureCode } from '../src/tagged-literal-failure-code';
 import { isWrittenLiteral, type WrittenScalarResult } from '../src/written-scalar';
+
+const LATER = 'later' as unknown as FutureCase;
 
 function expressionOf(source: string): ExpressionAst {
   const cursor = new Cursor('schema.prisma', `@x(${source})`);
@@ -97,8 +100,8 @@ describe('reasons a later release may add', () => {
   });
 
   it('treats a reason its own release cannot produce as a bug', () => {
-    expect(() => isWrittenLiteral({ ok: false, reason: '%future added value' })).toThrow(
-      'A written scalar could not be read for the reason "%future added value".',
+    expect(() => isWrittenLiteral({ ok: false, reason: LATER })).toThrow(
+      'A written scalar could not be read for the reason "later".',
     );
   });
 
@@ -107,8 +110,8 @@ describe('reasons a later release may add', () => {
       'PSL_TAGGED_LITERAL_NUL',
       'PSL_TAGGED_LITERAL_TOO_LARGE',
     ]);
-    expect(() => taggedLiteralFailureCode('%future added value')).toThrow(
-      'A tagged literal failed to canonicalize for the reason "%future added value".',
+    expect(() => taggedLiteralFailureCode(LATER)).toThrow(
+      'A tagged literal failed to canonicalize for the reason "later".',
     );
   });
 });

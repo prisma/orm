@@ -54,6 +54,7 @@ import {
 } from '@internal/ts-render';
 import { ifDefined } from '@internal/utils/defined';
 import { InvariantError } from '@internal/utils/invariant-error';
+import type { FutureCase } from '@internal/utils/types';
 import {
   columnExistsAst,
   indexExistsAst,
@@ -1837,7 +1838,7 @@ function renderTableSpec(table: SqliteTableSpec, sql: SqlTextSources): string {
 function renderSpecDefault(columnDefault: ColumnDefault, sql: SqlTextSources): string {
   if (columnDefault.kind === 'literal') return jsonToTsSource(columnDefault);
   if (columnDefault.kind !== 'function') {
-    const later: '%future added value' = columnDefault.kind;
+    const later: FutureCase = columnDefault.kind;
     throw new InvariantError(`A column default has the kind "${later}".`);
   }
   const sources: RenderedSources<typeof columnDefault> = {

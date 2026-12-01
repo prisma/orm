@@ -2,6 +2,7 @@ import { isFormatVersionError } from '@internal/contract/format-version';
 import { coordinateKey, elementCoordinates } from '@internal/framework-components/ir';
 import { ifDefined } from '@internal/utils/defined';
 import { InvariantError } from '@internal/utils/invariant-error';
+import type { FutureCase } from '@internal/utils/types';
 import { EMPTY_CONTRACT_HASH } from '../constants';
 import { MigrationToolsError } from '../errors';
 import type {
@@ -145,7 +146,7 @@ export function loadProblemToViolation(
         detail: problem.detail,
       };
     default: {
-      const later: '%future added value' = problem.kind;
+      const later: FutureCase = problem.kind;
       throw new InvariantError(`Loading a migration package gave a problem of kind "${later}".`);
     }
   }

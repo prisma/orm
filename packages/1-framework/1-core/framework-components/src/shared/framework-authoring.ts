@@ -8,6 +8,7 @@ import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
 import { InvariantError } from '@internal/utils/invariant-error';
 import { notOk, ok, type Result } from '@internal/utils/result';
+import type { FutureCase } from '@internal/utils/types';
 import type { StandardSchemaV1 } from '@standard-schema/spec';
 import type { Type } from 'arktype';
 import type {
@@ -1598,7 +1599,7 @@ function unresolvedGeneratorText(
     case 'unknown-function':
       return `${written}, but no component declares the generator function "${functionName}".`;
     default: {
-      const later: '%future added value' = resolution.reason;
+      const later: FutureCase = resolution.reason;
       throw new InvariantError(`A generator function did not resolve for the reason "${later}".`);
     }
   }

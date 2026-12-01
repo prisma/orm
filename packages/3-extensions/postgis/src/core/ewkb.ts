@@ -10,6 +10,7 @@
  */
 
 import { InvariantError } from '@internal/utils/invariant-error';
+import type { FutureCase } from '@internal/utils/types';
 import { postgisError } from './errors';
 import type {
   Geometry,
@@ -364,7 +365,7 @@ function writeGeometry(writer: Writer, value: Geometry): void {
   }
 }
 
-function unknownGeometryType(type: '%future added value'): InvariantError {
+function unknownGeometryType(type: FutureCase): InvariantError {
   return new InvariantError(`A geometry of type "${type}" reached the encoder.`);
 }
 

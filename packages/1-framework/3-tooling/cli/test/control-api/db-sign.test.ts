@@ -14,11 +14,14 @@ import {
   createContractSpaceAggregate,
 } from '@internal/migration-tools/aggregate';
 import { blindCast } from '@internal/utils/casts';
+import type { FutureCase } from '@internal/utils/types';
 import { createSqlContract } from '@repo/test-utils';
 import { describe, expect, it } from 'vitest';
 import { signContractSpaces } from '../../src/control-api/operations/db-sign';
 import { toEngineDiagnostic } from '../../src/orm/normalize-error';
 import { configOfAppSignature } from '../helpers/database-config';
+
+const LATER = 'later' as unknown as FutureCase;
 
 function contractFor(table: string): Contract {
   return createSqlContract({
@@ -252,15 +255,11 @@ describe('signContractSpaces', () => {
   });
 
   it.each([
-    [
-      'an outcome',
-      { status: '%future added value', space: 'app' } as const,
-      'the outcome "%future added value"',
-    ],
+    ['an outcome', { status: LATER, space: 'app' } as const, 'the outcome "later"'],
     [
       'a signature conflict',
-      { status: 'conflict', reason: '%future added value', space: 'app' } as const,
-      'a signature conflict for the reason "%future added value"',
+      { status: 'conflict', reason: LATER, space: 'app' } as const,
+      'a signature conflict for the reason "later"',
     ],
   ])(
     'fails as unexpected when the family reports %s this release does not know',
@@ -286,9 +285,7 @@ describe('signContractSpaces', () => {
   it('names the spaces whose markers it wrote when the family reports another outcome it does not know', async () => {
     const family = familySigning((spaces) =>
       signedEverySpace(spaces).map((signature) =>
-        signature.space === 'pgvector'
-          ? { status: '%future added value', space: 'pgvector' }
-          : signature,
+        signature.space === 'pgvector' ? { status: LATER, space: 'pgvector' } : signature,
       ),
     );
 
@@ -302,7 +299,7 @@ describe('signContractSpaces', () => {
 
     const failure = result.assertNotOk();
     expect({ why: failure.why, fix: failure.fix }).toEqual({
-      why: 'The family\'s signing reported the outcome "%future added value", which this version of the CLI cannot read. The family package may be from a later release than the CLI. The contract signatures of space "app" now hold its contract\'s hashes, but no ref was advanced.',
+      why: 'The family\'s signing reported the outcome "later", which this version of the CLI cannot read. The family package may be from a later release than the CLI. The contract signatures of space "app" now hold its contract\'s hashes, but no ref was advanced.',
       fix: "Install the same release of every Prisma package, then run db sign again. Running it again is safe: a signature that already holds its contract's hashes is left unchanged.",
     });
   });

@@ -9,11 +9,12 @@ import {
   type ResolvedMigrationStatement,
 } from '@internal/framework-components/control';
 import { InvariantError } from '@internal/utils/invariant-error';
+import type { FutureCase, NonExhaustive } from '@internal/utils/types';
 import { type ConsentedSubject, consentDescription } from './plan-questions';
 
 /** A delete or allow statement in JSON output: the subject whose data or access it consents to. */
 export interface ConsentStatementJson {
-  readonly kind: 'delete' | 'allow' | (string & {});
+  readonly kind: NonExhaustive<'delete' | 'allow'>;
   readonly subject: MigrationSubjectJson;
 }
 
@@ -21,9 +22,9 @@ export interface ConsentStatementJson {
  * A statement a plan applied, as the CLI reports it: its verb, the statement as JSON output writes
  * it, the positions of its operations in the result's `operations`, and its description.
  */
-export type AppliedStatementReport =
+export type AppliedStatementReport = NonExhaustive<
   | {
-      readonly verb: Exclude<ResolvedMigrationStatement['kind'], '%future added value'>;
+      readonly verb: Exclude<ResolvedMigrationStatement['kind'], FutureCase>;
       readonly statement: MigrationStatementJson;
       readonly operationIndexes: readonly number[];
       /** The statement in domain names, for example `rename model "Profile" to "User"` or `convert field "User.age"`. */
@@ -35,19 +36,22 @@ export type AppliedStatementReport =
       readonly operationIndexes: readonly number[];
       /** The statement as its question named the subject, for example `delete model "Legacy"`. */
       readonly description: string;
-    }
-  | {
-      readonly verb: '%future added value';
-      readonly operationIndexes: readonly number[];
-      readonly description: string;
-    };
+    },
+  'verb',
+  'operationIndexes' | 'description'
+>;
 
 function reportedVerb(statement: ResolvedMigrationStatement) {
-  if (statement.kind === '%future added value') {
-    const later: '%future added value' = statement.kind;
-    throw new InvariantError(`A plan applied a statement of kind "${later}".`);
+  switch (statement.kind) {
+    case 'rename':
+    case 'convert':
+    case 'backfill':
+      return statement.kind;
+    default: {
+      const later: FutureCase = statement.kind;
+      throw new InvariantError(`A plan applied a statement of kind "${later}".`);
+    }
   }
-  return statement.kind;
 }
 
 /**

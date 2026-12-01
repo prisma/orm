@@ -9,6 +9,7 @@ import type {
 } from '@internal/framework-components/components';
 import { canonicalStringify } from '@internal/utils/canonical-stringify';
 import { InvariantError } from '@internal/utils/invariant-error';
+import type { FutureCase } from '@internal/utils/types';
 import { storedNameOf } from './build-models';
 import {
   type BuildRefusal,
@@ -41,7 +42,7 @@ function generatorRefusal(
     case 'refused':
       return { kind: 'generatorNotApplicable', ...call, message: resolution.message };
     default: {
-      const later: '%future added value' = resolution.reason;
+      const later: FutureCase = resolution.reason;
       throw new InvariantError(`A generator function did not resolve for the reason "${later}".`);
     }
   }

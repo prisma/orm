@@ -49,6 +49,7 @@ import {
 import type { FieldAttributeAst, PslSources } from '@internal/psl-parser/syntax';
 import { ifDefined } from '@internal/utils/defined';
 import { InvariantError, isInvariantError } from '@internal/utils/invariant-error';
+import type { FutureCase } from '@internal/utils/types';
 import type { DeprecatedTypeNameWarner } from './deprecated-type-names';
 import { unloweredAttributeHint } from './mongo-attribute-specs';
 
@@ -239,7 +240,7 @@ function aliasType(
     return type === undefined ? undefined : { type, valueSet: undefined };
   }
   if (base.kind !== 'block') {
-    const later: '%future added value' = base.kind;
+    const later: FutureCase = base.kind;
     throw new InvariantError(`Type alias "${symbol.name}" has a base of kind "${later}".`);
   }
   const block = base.symbol;
@@ -363,7 +364,7 @@ function unresolvedGeneratorMessage(
     case 'unknown-function':
       return notApplicable;
     default: {
-      const later: '%future added value' = resolution.reason;
+      const later: FutureCase = resolution.reason;
       throw new InvariantError(`A generator function did not resolve for the reason "${later}".`);
     }
   }

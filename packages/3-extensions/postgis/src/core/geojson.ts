@@ -6,6 +6,7 @@
  * value shapes; the public type re-export lives in `exports/geojson.ts`.
  */
 
+import type { NonExhaustive } from '@internal/utils/types';
 import { postgisError } from './errors';
 
 export type Position = readonly [number, number];
@@ -46,14 +47,16 @@ export type GeometryMultiPolygon = {
   readonly srid?: number;
 };
 
-export type Geometry =
+export type Geometry = NonExhaustive<
   | GeometryPoint
   | GeometryLineString
   | GeometryPolygon
   | GeometryMultiPoint
   | GeometryMultiLineString
-  | GeometryMultiPolygon
-  | { readonly type: '%future added value'; readonly srid?: number };
+  | GeometryMultiPolygon,
+  'type',
+  'srid'
+>;
 
 /**
  * Construct a Point. Convenience for the common "lng/lat" case.

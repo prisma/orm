@@ -7,6 +7,7 @@ import type { SqlNamespaceBase, SqlNamespaceInput } from '@internal/sql-contract
 import { ifDefined } from '@internal/utils/defined';
 import { InvariantError } from '@internal/utils/invariant-error';
 import { ok } from '@internal/utils/result';
+import type { FutureCase } from '@internal/utils/types';
 import { extname } from 'pathe';
 import { buildSqlContractFromDefinition } from './build-contract';
 import { contractError } from './contract-errors';
@@ -69,7 +70,7 @@ function otherTargetGuidance(
     case 'typescript':
       break;
     default: {
-      const later: '%future added value' = format;
+      const later: FutureCase = format;
       return {
         why: `The contract source, of format "${later}", was built for target "${actual}".`,
         fix: `Build the contract for target "${expected.target.targetId}".`,

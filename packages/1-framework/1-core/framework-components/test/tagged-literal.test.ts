@@ -1,3 +1,4 @@
+import type { FutureCase } from '@internal/utils/types';
 import { describe, expect, it } from 'vitest';
 import {
   canonicalizeTaggedLiteralBody,
@@ -9,6 +10,8 @@ import {
   TAGGED_LITERAL_MAX_BYTES,
   tsTaggedTemplateSource,
 } from '../src/shared/tagged-literal';
+
+const LATER = 'later' as unknown as FutureCase;
 
 const MAX_BYTES = 65536;
 
@@ -125,9 +128,7 @@ describe('describeTaggedLiteralFailure', () => {
     );
   });
   it('words a reason a later release may add', () => {
-    expect(describeTaggedLiteralFailure('%future added value')).toBe(
-      'Tagged literal text cannot be read.',
-    );
+    expect(describeTaggedLiteralFailure(LATER)).toBe('Tagged literal text cannot be read.');
   });
 });
 

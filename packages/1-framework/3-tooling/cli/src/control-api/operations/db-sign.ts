@@ -24,6 +24,7 @@ import type { SnapshotContentVerifier } from '@internal/migration-tools/contract
 import { ifDefined } from '@internal/utils/defined';
 import { InvariantError } from '@internal/utils/invariant-error';
 import { notOk, ok, type Result } from '@internal/utils/result';
+import type { FutureCase } from '@internal/utils/types';
 import { CliStructuredError } from '../../utils/cli-errors';
 import { errorDatabasePoliciesMovedDuringSign } from '../../utils/policy-errors';
 import type { CliInvocation } from '../../utils/printed-command';
@@ -77,13 +78,13 @@ export type DbSignSpaceOutcome =
 
 type KnownSpaceSignOutcome = Exclude<
   SpaceSignOutcome,
-  { readonly status: '%future added value' } | { readonly reason: '%future added value' }
+  { readonly status: FutureCase } | { readonly reason: FutureCase }
 >;
 
 /** The outcomes this release's {@link executeDbSign} returns: it refuses an outcome it does not know. */
 export type KnownDbSignSpaceOutcome = Exclude<
   DbSignSpaceOutcome,
-  { readonly status: '%future added value' } | { readonly reason: '%future added value' }
+  { readonly status: FutureCase } | { readonly reason: FutureCase }
 >;
 
 /** The outcome, or what it says that this release does not know: a family of a later release may report one. */
@@ -97,11 +98,11 @@ function outcomeOrUnknownText(outcome: SpaceSignOutcome): KnownSpaceSignOutcome 
       if (outcome.reason === 'storageHash' || outcome.reason === 'databasePolicies') {
         return outcome;
       }
-      const later: '%future added value' = outcome.reason;
+      const later: FutureCase = outcome.reason;
       return `a signature conflict for the reason "${later}"`;
     }
     default: {
-      const later: '%future added value' = outcome.status;
+      const later: FutureCase = outcome.status;
       return `the outcome "${later}"`;
     }
   }
@@ -118,11 +119,11 @@ export function knownDbSignSpaceOutcome(outcome: DbSignSpaceOutcome): KnownDbSig
       return outcome;
     case 'conflict': {
       if (outcome.reason === 'storageHash') return outcome;
-      const later: '%future added value' = outcome.reason;
+      const later: FutureCase = outcome.reason;
       throw new InvariantError(`db sign returned a signature conflict for the reason "${later}".`);
     }
     default: {
-      const later: '%future added value' = outcome.status;
+      const later: FutureCase = outcome.status;
       throw new InvariantError(`db sign returned the outcome "${later}".`);
     }
   }

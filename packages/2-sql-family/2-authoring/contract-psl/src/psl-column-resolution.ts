@@ -84,11 +84,11 @@ import type {
 import { invariant } from '@internal/utils/assertions';
 import { blindCast } from '@internal/utils/casts';
 import { InvariantError, isInvariantError } from '@internal/utils/invariant-error';
+import type { FutureCase } from '@internal/utils/types';
 import { contractError } from './contract-errors';
 import { type DefaultSpans, lowerDataTypeDefault } from './data-type-default';
 import { lowerDefaultFunctionWithRegistry } from './default-function-registry';
 import type { DeprecatedTypeNameWarner } from './deprecated-type-names';
-
 import { getAttribute } from './psl-attribute-parsing';
 import {
   fieldSpecContext,
@@ -539,8 +539,16 @@ export function resolveFieldTypeDescriptor(
       throw new InvariantError(
         `The type of ${entityLabel} resolved to a ${resolution.kind}; a type reference never names one. This is a binder bug.`,
       );
-    case '%future added value':
-      throw new InvariantError(`The type of ${entityLabel} resolved to a ${resolution.kind}.`);
+    case 'model':
+    case 'compositeType':
+    case 'namedType':
+    case 'block':
+    case 'crossSpace':
+      break;
+    default: {
+      const later: FutureCase = resolution.kind;
+      throw new InvariantError(`The type of ${entityLabel} resolved to a ${later}.`);
+    }
   }
 
   if (call !== undefined) {
@@ -1053,7 +1061,7 @@ function unresolvedGeneratorMessage(
     case 'unknown-function':
       return notApplicable;
     default: {
-      const later: '%future added value' = resolution.reason;
+      const later: FutureCase = resolution.reason;
       throw new InvariantError(`A generator function did not resolve for the reason "${later}".`);
     }
   }

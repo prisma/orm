@@ -1,6 +1,7 @@
 import type { TaggedLiteralCanonicalization } from '@internal/framework-components/authoring';
 import type { PslDiagnosticCode } from '@internal/framework-components/psl-ast';
 import { InvariantError } from '@internal/utils/invariant-error';
+import type { FutureCase } from '@internal/utils/types';
 
 /** The diagnostic code for why a tagged literal's text cannot be canonicalized. */
 export function taggedLiteralFailureCode(
@@ -12,7 +13,7 @@ export function taggedLiteralFailureCode(
     case 'too-large':
       return 'PSL_TAGGED_LITERAL_TOO_LARGE';
     default: {
-      const later: '%future added value' = reason;
+      const later: FutureCase = reason;
       throw new InvariantError(
         `A tagged literal failed to canonicalize for the reason "${later}".`,
       );

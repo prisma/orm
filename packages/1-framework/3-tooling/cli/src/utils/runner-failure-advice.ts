@@ -2,6 +2,7 @@ import type {
   BlockingObject,
   MigrationRunnerFailure,
 } from '@internal/framework-components/control';
+import type { FutureCase } from '@internal/utils/types';
 import type { NextAction } from '@prisma/cli-engine/protocol';
 import { basename, join } from 'pathe';
 import type {
@@ -542,7 +543,7 @@ function migrateFailedTypeChangeAdvice(
     case 'cast':
       return migrateFailedCastAdvice(change, changeText, failedMigration, invocation);
     default:
-      change.by satisfies '%future added value';
+      change.by satisfies FutureCase;
       return [
         failedMigration === undefined
           ? chooseAction(

@@ -4,6 +4,7 @@
  */
 
 import { notOk, ok, type Result } from '@internal/utils/result';
+import type { NonExhaustive } from '@internal/utils/types';
 import { type ArkError, type } from 'arktype';
 import { type MigrationRunnerFailure, migrationRunnerFailure } from './control-migration-types';
 import { APP_SPACE_ID } from './control-spaces';
@@ -22,9 +23,9 @@ export const ACCESS_WIDENING_LEVELS = [
 ] as const;
 
 /** How a database may change: through migrations (`migrate`), through `db update` (`reconcile`), or both. */
-export type ChangeStrategy = (typeof CHANGE_STRATEGIES)[number] | (string & {});
-export type DataLossLevel = (typeof DATA_LOSS_LEVELS)[number] | (string & {});
-export type AccessWideningLevel = (typeof ACCESS_WIDENING_LEVELS)[number] | (string & {});
+export type ChangeStrategy = NonExhaustive<(typeof CHANGE_STRATEGIES)[number]>;
+export type DataLossLevel = NonExhaustive<(typeof DATA_LOSS_LEVELS)[number]>;
+export type AccessWideningLevel = NonExhaustive<(typeof ACCESS_WIDENING_LEVELS)[number]>;
 
 /** The policies in force on a database, every setting filled. */
 export interface DatabasePolicies {
@@ -173,7 +174,7 @@ export function databasePoliciesOf(
 }
 
 /** A setting whose value differs between two sets of policies, named by its key path in a ref's `policies`. */
-export type DatabasePolicyDifference =
+export type DatabasePolicyDifference = NonExhaustive<
   | {
       readonly setting: 'change';
       readonly declared: readonly ChangeStrategy[];
@@ -188,12 +189,9 @@ export type DatabasePolicyDifference =
       readonly setting: 'dataProtection.accessWidening';
       readonly declared: AccessWideningLevel;
       readonly inForce: AccessWideningLevel;
-    }
-  | {
-      readonly setting: '%future added value';
-      readonly declared: string | readonly string[];
-      readonly inForce: string | readonly string[];
-    };
+    },
+  'setting'
+>;
 
 /** The settings `declared` carries whose value differs from the one in force, in a fixed order. */
 export function databasePolicyDifferences(

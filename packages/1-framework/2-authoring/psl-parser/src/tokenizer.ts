@@ -1,6 +1,7 @@
 import { blindCast } from '@internal/utils/casts';
+import type { NonExhaustive } from '@internal/utils/types';
 
-export type TokenKind =
+export type TokenKind = NonExhaustive<
   | 'Ident'
   | 'StringLiteral'
   | 'NumberLiteral'
@@ -23,7 +24,7 @@ export type TokenKind =
   | 'Comment'
   | 'Invalid'
   | 'Eof'
-  | (string & {});
+>;
 
 export interface Token {
   readonly kind: TokenKind;

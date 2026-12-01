@@ -36,6 +36,7 @@ import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
 import { InvariantError } from '@internal/utils/invariant-error';
 import { isStructuredError } from '@internal/utils/structured-error';
+import type { FutureCase } from '@internal/utils/types';
 import type {
   AttachedEntities,
   CheckNode,
@@ -652,17 +653,20 @@ function resolveRelationNode(
     return lowerManyToManyRelation(relationName, relation, currentSpec, allSpecs);
   }
 
-  const later: '%future added value' = relation.kind;
+  const later: FutureCase = relation.kind;
   throw new InvariantError(
     `Relation "${currentSpec.modelName}.${relationName}" is of kind "${later}".`,
   );
 }
 
-const RELATION_KINDS: Readonly<
-  Record<Exclude<RelationState['kind'], '%future added value'>, true>
-> = { belongsTo: true, hasMany: true, hasOne: true, manyToMany: true };
+const RELATION_KINDS: Readonly<Record<Exclude<RelationState['kind'], FutureCase>, true>> = {
+  belongsTo: true,
+  hasMany: true,
+  hasOne: true,
+  manyToMany: true,
+};
 const RELATION_MODEL_FORMS: Readonly<
-  Record<Exclude<RelationState['toModel']['kind'], '%future added value'>, true>
+  Record<Exclude<RelationState['toModel']['kind'], FutureCase>, true>
 > = { relationModelName: true, lazyRelationModelName: true };
 
 /**
@@ -1003,7 +1007,7 @@ function resolveGeneratorCalls(input: {
         );
       }
       default: {
-        const later: '%future added value' = resolution.reason;
+        const later: FutureCase = resolution.reason;
         throw new InvariantError(`A generator function did not resolve for the reason "${later}".`);
       }
     }

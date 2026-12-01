@@ -14,6 +14,7 @@ import type { NamedRef, Refs } from '@internal/migration-tools/refs';
 import { ifDefined } from '@internal/utils/defined';
 import { InvariantError } from '@internal/utils/invariant-error';
 import { notOk, ok, type Result } from '@internal/utils/result';
+import type { FutureCase, NonExhaustive } from '@internal/utils/types';
 import {
   CliStructuredError,
   errorPlanForgotTheFlag,
@@ -46,7 +47,7 @@ export interface DefaultOriginForks {
   readonly outgoingTo: readonly string[];
 }
 
-export type FromResolution =
+export type FromResolution = NonExhaustive<
   | { kind: 'greenfield'; fromHash: null; fromContract: null; defaulted: boolean }
   | {
       kind: 'graph-node';
@@ -60,8 +61,9 @@ export type FromResolution =
       fromContract: Contract;
       defaultOriginForks?: DefaultOriginForks;
     }
-  | { kind: 'auto-baseline'; fromHash: string; fromContract: Contract }
-  | { kind: '%future added value'; fromHash: string | null; fromContract: Contract | null };
+  | { kind: 'auto-baseline'; fromHash: string; fromContract: Contract },
+  'kind'
+>;
 
 export interface ResolveFromForPlanInput {
   readonly optionsFrom?: string | undefined;
@@ -181,7 +183,7 @@ async function resolveContractRef(
       case 'graph-node':
         return ok({ kind: 'graph-node', hash: at.hash, contract: at.contract });
       default: {
-        const later: '%future added value' = at.provenance;
+        const later: FutureCase = at.provenance;
         throw new InvariantError(`A contract was found by a lookup of the kind "${later}".`);
       }
     }

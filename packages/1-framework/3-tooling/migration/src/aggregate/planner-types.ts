@@ -15,6 +15,7 @@ import type {
   TargetMigrationsCapability,
 } from '@internal/framework-components/control';
 import type { Result } from '@internal/utils/result';
+import type { NonExhaustive } from '@internal/utils/types';
 import type { PathDecision } from '../migration-graph';
 import type { ContractSignatureRecordLike } from './signature-types';
 import type { ContractSpaceAggregate } from './types';
@@ -170,7 +171,7 @@ export interface PerSpacePlan extends MigrationPlanSubjects {
   readonly plan: MigrationPlan;
   readonly displayOps: readonly MigrationPlanOperation[];
   readonly destinationContract: Contract;
-  readonly strategy: 'resolve-recorded-path' | 'plan-from-diff' | 'declared-state' | (string & {});
+  readonly strategy: NonExhaustive<'resolve-recorded-path' | 'plan-from-diff' | 'declared-state'>;
   readonly warnings?: readonly MigrationPlannerConflict[];
   /** The statements the plan applied; empty for a space planned without statements. */
   readonly appliedStatements: readonly AppliedMigrationStatement[];
@@ -213,7 +214,7 @@ export interface PlannerSuccess {
  * variant short-circuits the plan; per-space errors carry the
  * `spaceId` so the CLI can surface a precise envelope.
  */
-export type PlannerError =
+export type PlannerError = NonExhaustive<
   | { readonly kind: 'extensionPathUnreachable'; readonly spaceId: string; readonly target: string }
   | {
       readonly kind: 'extensionPathUnsatisfiable';
@@ -225,7 +226,8 @@ export type PlannerError =
       readonly spaceId: string;
       readonly conflicts: readonly MigrationPlannerConflict[];
     }
-  | { readonly kind: 'policyConflict'; readonly spaceId: string; readonly detail: string }
-  | { readonly kind: '%future added value'; readonly spaceId: string };
+  | { readonly kind: 'policyConflict'; readonly spaceId: string; readonly detail: string },
+  'kind'
+>;
 
 export type PlannerOutput = Result<PlannerSuccess, PlannerError>;

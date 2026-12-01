@@ -39,6 +39,7 @@ import {
 } from '@internal/psl-parser';
 import type { FieldAttributeAst, ModelAttributeAst, PslSources } from '@internal/psl-parser/syntax';
 import { InvariantError } from '@internal/utils/invariant-error';
+import type { FutureCase } from '@internal/utils/types';
 
 function buildModelAttributeCtx(input: {
   readonly symbols: SymbolTable;
@@ -93,7 +94,7 @@ function ownerDeclaration(owner: UnsupportedAttribute['owner']) {
     case 'mixin':
       return { label: 'Mixin', node: owner.node };
     default: {
-      const later: '%future added value' = owner.kind;
+      const later: FutureCase = owner.kind;
       throw new InvariantError(
         `The binder reported an unsupported attribute on a declaration of kind "${later}".`,
       );

@@ -71,6 +71,7 @@ export {
 } from '@internal/errors/migration';
 
 import { InvariantError } from '@internal/utils/invariant-error';
+import type { FutureCase } from '@internal/utils/types';
 
 export {
   CliStructuredError,
@@ -1353,7 +1354,7 @@ export function mapRefResolutionError(error: RefResolutionError): ActionableCliE
         },
       );
     default: {
-      const later: '%future added value' = error.kind;
+      const later: FutureCase = error.kind;
       throw new InvariantError(`A ref resolution failed with a failure of kind "${later}".`);
     }
   }

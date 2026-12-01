@@ -2,9 +2,12 @@ import type { ContractConfig } from '@internal/config/config-types';
 import type { Contract } from '@internal/contract/types';
 import type { TargetPackRef } from '@internal/framework-components/components';
 import { notOk, ok } from '@internal/utils/result';
+import type { FutureCase } from '@internal/utils/types';
 import { describe, expect, it } from 'vitest';
 import { refuseOtherTargetOnLoad, typescriptContract } from '../src/config-types';
 import { stubContext as context } from './contract-source-context';
+
+const LATER = 'later' as unknown as FutureCase;
 
 const forPostgres = {
   target: {
@@ -72,13 +75,13 @@ describe('refuseOtherTargetOnLoad', () => {
     const contract = contractFor('mysql');
     expect(
       await refusalOf({
-        source: { format: '%future added value', load: async () => ok(contract) },
+        source: { format: LATER, load: async () => ok(contract) },
       }),
     ).toEqual({
       code: 'CONTRACT.TARGET_MISMATCH',
       message:
         'The contract in the config was built for target "mysql", but the config is for target "postgres".',
-      why: 'The contract source, of format "%future added value", was built for target "mysql".',
+      why: 'The contract source, of format "later", was built for target "mysql".',
       fix: 'Build the contract for target "postgres".',
       meta: { expected: 'postgres', actual: 'mysql' },
     });

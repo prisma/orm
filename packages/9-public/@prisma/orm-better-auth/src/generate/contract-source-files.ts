@@ -1,4 +1,5 @@
 import { isPrisma8Schema } from '@prisma/orm-framework/psl-parser';
+import type { FutureCase } from '@prisma/orm-framework/utils/types';
 import type { ContractComparison } from '../contract/compare';
 import type { ContractSourceFile } from './edit-contract-source';
 import { notChanged } from './refusal';
@@ -76,7 +77,7 @@ async function contractInputs(
     case 'typescript':
       throw notChanged(comparison, typeScriptContract);
     default: {
-      const later: '%future added value' = source.format;
+      const later: FutureCase = source.format;
       throw notChanged(
         comparison,
         `its contract source is of the format "${later}", which this release of the adapter does not read. ${passOutput}`,

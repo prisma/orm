@@ -38,6 +38,7 @@ import type {
   AuthoredColumnDefaultLiteralValue,
 } from '@internal/sql-contract-ts/contract-builder';
 import { InvariantError } from '@internal/utils/invariant-error';
+import type { FutureCase } from '@internal/utils/types';
 import { refusalReason } from './default-refusal-reason';
 import { prisma7Diagnostic } from './diagnostics';
 import type { Prisma7LiteralDefaultForm } from './target-binding';
@@ -479,7 +480,7 @@ function resolveGenerator(
     case 'unknown-function':
       return unknown(`function "${fn}()" cannot fill a column of codec "${input.codecId}".`, span);
     default: {
-      const later: '%future added value' = resolution.reason;
+      const later: FutureCase = resolution.reason;
       throw new InvariantError(`A generator function did not resolve for the reason "${later}".`);
     }
   }

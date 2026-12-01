@@ -9,6 +9,7 @@ import {
   withoutUtcDesignator,
 } from '@internal/type-implementations/temporal-text';
 import { InvariantError } from '@internal/utils/invariant-error';
+import type { FutureCase } from '@internal/utils/types';
 import type { Temporal } from 'temporal-spec';
 import {
   PG_DATE_TEMPORAL_CODEC_ID,
@@ -89,7 +90,7 @@ function encodeTemporalValue(
     case 'text':
       return postgresYearText(encoded.text);
     default: {
-      const later: '%future added value' = encoded.kind;
+      const later: FutureCase = encoded.kind;
       throw new InvariantError(`temporalToText returned a result of kind "${later}".`);
     }
   }

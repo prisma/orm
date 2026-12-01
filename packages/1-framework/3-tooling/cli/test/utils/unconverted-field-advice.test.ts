@@ -1,6 +1,9 @@
+import type { FutureCase } from '@internal/utils/types';
 import { describe, expect, it } from 'vitest';
 import { NOT_RECORDED_REASON } from './plan-origins';
 import { dbUpdateError, migrateError } from './runner-failure-errors';
+
+const LATER = 'later' as unknown as FutureCase;
 
 const runnerFailed = {
   summary: 'Operation alterType.user.age failed during execution: alter type of "age"',
@@ -79,7 +82,7 @@ describe('the advice for a type change whose cast failed', () => {
         migrateError(
           {
             ...runnerFailed,
-            failedTypeChange: { field: 'User.age', by: '%future added value', reason: 'timedOut' },
+            failedTypeChange: { field: 'User.age', by: LATER, reason: 'timedOut' },
             ...(failedMigration === undefined ? {} : { failedMigration }),
           },
           FROM_PROJECT,

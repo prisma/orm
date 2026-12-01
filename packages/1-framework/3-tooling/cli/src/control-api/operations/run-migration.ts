@@ -30,6 +30,7 @@ import type {
 import { ifDefined } from '@internal/utils/defined';
 import { InvariantError } from '@internal/utils/invariant-error';
 import { notOk, ok, type Result } from '@internal/utils/result';
+import type { FutureCase } from '@internal/utils/types';
 import { schemaCheckIssues } from '../../utils/schema-check-issues';
 import { subjectText } from '../statements/plan-questions';
 import { isDiscriminatorField } from '../statements/variants';
@@ -74,7 +75,7 @@ function failedTypeChangeReport(change: FailedTypeChange, field: string): Failed
     case 'conversion':
       return { field, by: 'conversion', reason: change.reason };
     default: {
-      const later: '%future added value' = change.by;
+      const later: FutureCase = change.by;
       return { field, by: later, reason: change.reason };
     }
   }

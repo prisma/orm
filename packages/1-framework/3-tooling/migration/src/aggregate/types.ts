@@ -3,6 +3,7 @@ import type {
   SchemaEntityCoordinate,
   SchemaOwnership,
 } from '@internal/framework-components/control';
+import type { NonExhaustive } from '@internal/utils/types';
 import type { MigrationGraph } from '../graph';
 import type { IntegrityQueryOptions, IntegrityViolation } from '../integrity-violation';
 import type { OnDiskMigrationPackage } from '../package';
@@ -13,7 +14,7 @@ export interface ContractAtOptions {
   readonly refName?: string;
 }
 
-export type ContractAtResult =
+export type ContractAtResult = NonExhaustive<
   | {
       readonly provenance: 'ref';
       readonly hash: string;
@@ -25,13 +26,9 @@ export type ContractAtResult =
       readonly hash: string;
       readonly contractJson: unknown;
       readonly contract: Contract;
-    }
-  | {
-      readonly provenance: '%future added value';
-      readonly hash: string;
-      readonly contractJson: unknown;
-      readonly contract: Contract;
-    };
+    },
+  'provenance'
+>;
 
 /**
  * One contract space — app or extension — as the aggregate holds it.

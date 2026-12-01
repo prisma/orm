@@ -22,6 +22,7 @@ import type { NamedRef } from '@internal/migration-tools/refs';
 import { blindCast, castAs } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
 import { notOk, ok, type Result } from '@internal/utils/result';
+import type { NonExhaustive } from '@internal/utils/types';
 import { join } from 'pathe';
 import {
   CliStructuredError,
@@ -73,7 +74,7 @@ export interface ResolveContractRefToSnapshotSuccess {
   readonly contractJson: Record<string, unknown>;
   /** snapshot → join(contractSnapshotDir(migrationsDir, hash), 'contract.json'); emitted → contractPathAbsolute. */
   readonly contractJsonPath: string;
-  readonly source: 'snapshot' | 'emitted' | (string & {});
+  readonly source: NonExhaustive<'snapshot' | 'emitted'>;
   /** The ref the input named, with everything it declares; absent when the input named no ref. */
   readonly ref?: NamedRef;
 }

@@ -1,5 +1,6 @@
 import type { ExecutionMutationDefaultValue } from '@internal/contract/types';
 import { InvariantError } from '@internal/utils/invariant-error';
+import type { NonExhaustive } from '@internal/utils/types';
 import type { MutationDefaultGeneratorDescriptor } from './mutation-default-types';
 import { runtimeError } from './runtime-error';
 
@@ -60,13 +61,15 @@ export interface GeneratorFunctionSummary {
 
 export type GeneratorFunctionResolution =
   | { readonly ok: true; readonly generator: ExecutionMutationDefaultValue }
-  | { readonly ok: false; readonly reason: 'refused'; readonly message: string }
-  | {
-      readonly ok: false;
-      readonly reason: 'unknown-function' | 'not-bound';
-      readonly boundCodecIds: readonly string[];
-    }
-  | { readonly ok: false; readonly reason: '%future added value' };
+  | NonExhaustive<
+      | { readonly ok: false; readonly reason: 'refused'; readonly message: string }
+      | {
+          readonly ok: false;
+          readonly reason: 'unknown-function' | 'not-bound';
+          readonly boundCodecIds: readonly string[];
+        },
+      'reason'
+    >;
 
 /** The call that produces a stored generator, and its PSL text, such as `uuid(7)`. */
 export interface PrintedGeneratorCall {

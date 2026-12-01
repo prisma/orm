@@ -1,5 +1,6 @@
 import type { WrittenScalar } from '@internal/framework-components/authoring';
 import { InvariantError } from '@internal/utils/invariant-error';
+import type { FutureCase, NonExhaustive } from '@internal/utils/types';
 import {
   ArrayLiteralAst,
   BooleanLiteralExprAst,
@@ -15,19 +16,17 @@ import { IdentifierAst } from './syntax/ast/identifier';
 /** The written scalar a PSL literal expression is, or why it is not one. */
 export type WrittenScalarResult =
   | { readonly ok: true; readonly written: WrittenScalar }
-  | { readonly ok: false; readonly reason: 'nul' | 'too-large' }
-  | {
-      readonly ok: false;
-      readonly reason: 'not-a-literal';
-      readonly found:
-        | 'an identifier'
-        | 'a function call'
-        | 'a list'
-        | 'an object'
-        | 'an expression'
-        | (string & {});
-    }
-  | { readonly ok: false; readonly reason: '%future added value' };
+  | NonExhaustive<
+      | { readonly ok: false; readonly reason: 'nul' | 'too-large' }
+      | {
+          readonly ok: false;
+          readonly reason: 'not-a-literal';
+          readonly found: NonExhaustive<
+            'an identifier' | 'a function call' | 'a list' | 'an object' | 'an expression'
+          >;
+        },
+      'reason'
+    >;
 
 const AN_EXPRESSION: WrittenScalarResult = {
   ok: false,
@@ -88,7 +87,7 @@ export function isWrittenLiteral(result: WrittenScalarResult): boolean {
     case 'not-a-literal':
       return false;
     default: {
-      const later: '%future added value' = result.reason;
+      const later: FutureCase = result.reason;
       throw new InvariantError(`A written scalar could not be read for the reason "${later}".`);
     }
   }
