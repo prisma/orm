@@ -2,25 +2,23 @@
 
 ## At a glance
 
-The same read, written two ways on one PostgreSQL client, against the contract of `examples/prisma-8-demo` (a `User` model with a `kind` field and `posts`, stored in the table `user`):
-
-```ts
-// The ORM client: models and relations
-const users = await db.orm.public.User.where({ kind: 'admin' }).include('posts').all();
-
-// The SQL query builder: tables and columns, no ORM involved
-const rows = await db.query(
-  db.sql.public.user.select('id', 'email').where((f, fns) => fns.eq(f.kind, 'admin')).build(),
-);
+```text
+application code
+  |-- ORM client: models, relations, includes   (optional)
+  |       builds the relational AST
+  |-- SQL query builder: tables and columns
+  |       builds the same relational AST
+  v
+adapter renders the AST to SQL for its database
 ```
 
-Both build the same relational AST, which the adapter renders to SQL. The SQL builder and everything below it work without the ORM.
+The ORM client and the SQL query builder sit side by side on a SQL client. Both build the same relational AST, which the adapter renders to SQL. The SQL builder and everything below it work without the ORM.
 
 ## Decision
 
 The ORM is a layer over the SQL family, not part of it:
 
-- **Its own package.** The ORM client is `@internal/sql-orm-client`, registered in the extensions domain ([ADR 140](ADR%20140%20-%20Package%20Layering%20%26%20Target-Family%20Namespacing.md)). It depends on the SQL family's packages; none of them depends on it. A database package such as `@prisma/orm-postgres` bundles it and exposes it as `db.orm`, beside `db.sql`.
+- **Its own package.** The ORM client is `@internal/sql-orm-client`, registered in the extensions domain ([ADR 140](ADR%20140%20-%20Package%20Layering%20%26%20Target-Family%20Namespacing.md)). It depends on the SQL family's packages; none of them depends on it. Each SQL database package bundles it and exposes it as `db.orm`, beside the SQL query builder's `db.sql`.
 - **The same AST.** The ORM builds each statement's relational AST with `@internal/sql-relational-core`, the same AST the SQL query builder builds, and the adapter renders it. The ORM writes no SQL and does no dialect-specific lowering of its own.
 - **No ORM surface in the builder.** The SQL query builder has no models, relations or includes. Features that only the ORM needs stay in the ORM package.
 - **Use is optional.** An application can query with the SQL builder or raw SQL alone, and can drop from the ORM to either for a case the ORM does not cover.

@@ -57,7 +57,7 @@ const rows = await runtime.execute(plan)
 
 ### Tooling
 
-- Dev-time integration (the Vite plugin) auto-emits `contract.json` + `.d.ts` on PSL/TS contract change per ADR 008 and ADR 032
+- Dev-time integration (Vite/Next/esbuild) auto-emits `contract.json` + `.d.ts` on PSL/TS contract change per ADR 008 and ADR 032
 - CI treats emission as explicit and reproducible
 - Agents and CLIs consume `contract.json` directly
  - When JSON import isn’t available, a `contract.ts` file may be emitted that `export default` the canonical JSON (identical content to `contract.json`, no code). This preserves determinism and avoids embedding logic in artifacts.
