@@ -3,6 +3,7 @@
 import type { JsonValue } from '@internal/contract/types';
 import {
   type DataType,
+  type DataTypeParamKeysOf,
   type DataTypeReader,
   readJsonMatching,
   refuseJsonValue,
@@ -15,6 +16,10 @@ import { decodeEWKBHex, encodeEWKBHex } from './ewkb';
 import type { Geometry } from './geojson';
 
 export const postgisGeometryParams = arktype({ '+': 'reject', 'srid?': 'number.integer >= 1' });
+
+const postgisGeometryParamKeys = { srid: 'optional' } as const satisfies DataTypeParamKeysOf<
+  typeof postgisGeometryParams.infer
+>;
 
 const HEX_TEXT = /^(?:[0-9A-Fa-f]{2})*$/;
 
@@ -55,6 +60,7 @@ const spellGeometry = (json: JsonValue): JsonValue => {
 
 export const postgisGeometry = sqlDataType('postgis/geometry', {
   params: postgisGeometryParams,
+  paramKeys: postgisGeometryParamKeys,
   read: readGeometry,
   spell: spellGeometry,
   texts: [

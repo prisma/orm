@@ -12,6 +12,7 @@ import type {
   DataType,
   DataTypeId,
   DataTypeLookup,
+  DataTypeParamKeysOf,
   DataTypeSpec,
   TypeLookups,
 } from '@internal/framework-components/codec';
@@ -19,17 +20,15 @@ import {
   assertDataTypeParams,
   dataType,
   dataTypeParams,
-  objectSchemaKeys,
-  schemaKeysAllowing,
+  dataTypeParamsProblem,
 } from '@internal/framework-components/codec';
 import { canonicalizeJson } from '@internal/framework-components/utils';
 import type { ReportedSqlType } from '@internal/sql-schema-ir/types';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
 import { InvariantError } from '@internal/utils/invariant-error';
-import type { Type } from 'arktype';
+import type { StandardSchemaV1 } from '@standard-schema/spec';
 import { contractError } from './contract-errors';
-import { standardSchemaProblems } from './standard-schema-problems';
 
 /** One way a database type is written or reported. */
 export interface SqlTypeText {
@@ -45,16 +44,14 @@ export interface SqlTypeText {
 
 export type SqlTypeParams = Readonly<Record<string, unknown>>;
 
-export interface SqlDataTypeSpec<Params extends SqlTypeParams = SqlTypeParams>
-  extends Omit<DataTypeSpec, 'normalize'> {
-  readonly params?: Type<Params>;
+/** A SQL data type's declaration: a data type's declaration with the texts the database type is written and reported with, or what it claims or is stored as instead. */
+export type SqlDataTypeSpec<Params extends SqlTypeParams = SqlTypeParams> = DataTypeSpec<Params> & {
   readonly texts?: readonly SqlTypeText[];
   /** The kind of reported type this data type claims, instead of any text. */
   readonly claimsKind?: string;
   /** The id of the type a column of this type is stored as, with the same parameters. A type stored as another declares no texts. */
   readonly storedAs?: DataTypeId;
-  readonly normalize?: (params: Params) => Params;
-  /** The parameters the database catalog prints for parameters as written, when they are not their normal form: PostgreSQL prints no precision for a bare `timestamptz`, though its normal form has precision 6. */
+  /** The parameters the database catalog prints for parameters as written, when they are not their normal form: PostgreSQL prints no precision for a bare `timestamptz`, though its normal form has precision 6. Like `normalize`, it is called only with parameters the schema accepts. */
   readonly catalogParams?: (params: Params) => Params;
   /** The type's name from its parameters, for a type that claims a kind or whose name is its catalog text. */
   readonly render?: (params: Params) => string;
@@ -65,7 +62,7 @@ export interface SqlDataTypeSpec<Params extends SqlTypeParams = SqlTypeParams>
    * unchanged; and a target writes and sends it as given. ADR 273.
    */
   readonly nameIsCatalogText?: true;
-}
+};
 
 export interface SqlDataTypeFacts<Params extends SqlTypeParams = SqlTypeParams> {
   readonly texts: readonly SqlTypeText[];
@@ -73,7 +70,7 @@ export interface SqlDataTypeFacts<Params extends SqlTypeParams = SqlTypeParams> 
   readonly storedAs: DataTypeId | undefined;
   /** The normal form of `params`; parameters the type's schema refuses are returned as written. */
   readonly normalize: (params: Params) => Params;
-  /** The parameters the catalog prints for `params` as written: the declared {@link SqlDataTypeSpec.catalogParams}, or else the normal form. */
+  /** The parameters the catalog prints for `params` as written: the declared {@link SqlDataTypeSpec.catalogParams}, or else the normal form; parameters the type's schema refuses are returned as written. */
   readonly catalogParams: (params: Params) => Params;
   readonly render: ((params: Params) => string) | undefined;
   readonly fromReported: ((reported: ReportedSqlType) => Params) | undefined;
@@ -81,7 +78,8 @@ export interface SqlDataTypeFacts<Params extends SqlTypeParams = SqlTypeParams> 
 }
 
 export interface SqlDataType<Params extends SqlTypeParams = SqlTypeParams> extends DataType {
-  readonly params?: Type<Params>;
+  readonly params?: StandardSchemaV1<Params>;
+  readonly paramKeys?: DataTypeParamKeysOf<Params>;
   readonly sql: SqlDataTypeFacts<Params>;
 }
 
@@ -100,15 +98,6 @@ const PLACEHOLDER = /\{([A-Za-z][A-Za-z0-9]*)\}/g;
 const LITERAL_CHARACTERS = /^[a-z0-9_ (),.]*$/;
 const REGEXP_SPECIAL = /[.*+?^${}()|[\]\\]/g;
 
-function paramKeysOf(id: DataTypeId, schema: Type<unknown> | undefined): readonly string[] {
-  if (schema === undefined) return [];
-  const keys = objectSchemaKeys(schema);
-  if (keys === undefined) {
-    refuseDeclaration(id, 'its parameter schema must be an arktype object schema.');
-  }
-  return keys;
-}
-
 function placeholdersOf(text: string): readonly string[] {
   return [...text.matchAll(PLACEHOLDER)].map((match) => match[1] ?? '');
 }
@@ -117,11 +106,9 @@ function placeholderSetOf(text: string): string {
   return [...placeholdersOf(text)].sort().join(',');
 }
 
-function patternOf(text: string, signedKeys: readonly string[] = []): RegExp {
+function patternOf(text: string): RegExp {
   const escaped = text.replace(REGEXP_SPECIAL, '\\$&');
-  const placeholders = escaped.replace(/\\\{([A-Za-z][A-Za-z0-9]*)\\\}/g, (_, name: string) =>
-    signedKeys.includes(name) ? '(-?\\d+)' : '(\\d+)',
-  );
+  const placeholders = escaped.replace(/\\\{([A-Za-z][A-Za-z0-9]*)\\\}/g, '(-?\\d+)');
   return new RegExp(`^${placeholders}$`);
 }
 
@@ -229,18 +216,11 @@ function checkStoredAs<Params extends SqlTypeParams>(
 
 const identity = <Params>(params: Params): Params => params;
 
-function isParamsOf<Params extends SqlTypeParams>(
-  id: string,
-  schema: Type<Params> | undefined,
+function acceptsParams<Params extends SqlTypeParams>(
+  type: SqlDataType<Params>,
   params: SqlTypeParams,
 ): params is Params {
-  return (
-    schema === undefined ||
-    standardSchemaProblems(schema, params, {
-      description: `The parameter schema of data type ${id}`,
-      meta: { dataType: id },
-    }) === undefined
-  );
+  return dataTypeParamsProblem(type, params) === undefined;
 }
 
 function checkNormalFormsWritten<Params extends SqlTypeParams>(type: SqlDataType<Params>): void {
@@ -257,7 +237,7 @@ function checkNormalFormsWritten<Params extends SqlTypeParams>(type: SqlDataType
     ),
   ];
   for (const probe of probes) {
-    if (!isParamsOf(type.id, type.params, probe)) continue;
+    if (!acceptsParams(type, probe)) continue;
     const normalKeys = presentKeys(type.sql.normalize(probe));
     if (!written.has([...normalKeys].sort().join(','))) {
       refuseDeclaration(
@@ -275,13 +255,10 @@ export function sqlDataType<Params extends SqlTypeParams = SqlTypeParams>(
 ): SqlDataType<Params> {
   const declaredNormalize = spec.normalize ?? identity;
   const normalize = (params: Params): Params =>
-    isParamsOf(id, spec.params, params) ? declaredNormalize(params) : params;
-  const { params: _untypedParams, ...declared } = dataType(id, {
-    ...spec,
-    normalize,
-  });
+    acceptsParams(type, params) ? declaredNormalize(params) : params;
+  const { params: _untypedParams, paramKeys: _untypedParamKeys, ...declared } = dataType(id, spec);
   const texts = spec.texts ?? [];
-  const paramKeys = paramKeysOf(declared.id, spec.params);
+  const paramKeys = Object.keys(spec.paramKeys ?? {});
   for (const text of texts) checkText(declared.id, text, paramKeys);
   checkMarks(declared.id, texts);
   checkKindClaim(declared.id, spec);
@@ -291,10 +268,11 @@ export function sqlDataType<Params extends SqlTypeParams = SqlTypeParams>(
     declaredCatalogParams === undefined
       ? normalize
       : (params: Params): Params =>
-          isParamsOf(id, spec.params, params) ? declaredCatalogParams(params) : params;
+          acceptsParams(type, params) ? declaredCatalogParams(params) : params;
   const type: SqlDataType<Params> = {
     ...declared,
     ...ifDefined('params', spec.params),
+    ...ifDefined('paramKeys', spec.paramKeys),
     sql: {
       texts,
       claimsKind: spec.claimsKind,
@@ -686,30 +664,17 @@ export function resolveReportedSqlType(
   for (const type of sqlTypes) {
     for (const candidate of type.sql.texts) {
       if (!claims(candidate)) continue;
-      const params = paramsMatching(type, candidate, text);
-      if (params !== undefined) return resolvedWith(type, params);
+      const params = paramsMatching(candidate, text);
+      if (params === undefined) continue;
+      const resolved = resolvedWith(type, params);
+      if (resolved !== undefined) return resolved;
     }
   }
   return undefined;
 }
 
-const signedParamKeysByType = new WeakMap<SqlDataType, readonly string[]>();
-
-/** The parameters of `type` that may be negative, whose placeholders read a leading minus. */
-function signedParamKeys(type: SqlDataType): readonly string[] {
-  const known = signedParamKeysByType.get(type);
-  if (known !== undefined) return known;
-  const keys = schemaKeysAllowing(type.params, -1) ?? [];
-  signedParamKeysByType.set(type, keys);
-  return keys;
-}
-
-function paramsMatching(
-  type: SqlDataType,
-  candidate: SqlTypeText,
-  text: string,
-): SqlTypeParams | undefined {
-  const match = patternOf(candidate.text, signedParamKeys(type)).exec(text);
+function paramsMatching(candidate: SqlTypeText, text: string): SqlTypeParams | undefined {
+  const match = patternOf(candidate.text).exec(text);
   if (match === null) return undefined;
   return Object.fromEntries(
     placeholdersOf(candidate.text).map((name, index) => [
@@ -732,7 +697,7 @@ export function resolveWrittenSqlTypes(
   const prepared = prepareReportedText(text);
   return dataTypes.filter(isSqlDataType).flatMap((type) => {
     for (const candidate of type.sql.texts) {
-      const params = paramsMatching(type, candidate, prepared);
+      const params = paramsMatching(candidate, prepared);
       if (params === undefined) continue;
       const resolved = resolvedWith(type, params);
       if (resolved !== undefined) return [{ ...resolved, writtenTypeParams: params }];
@@ -742,6 +707,6 @@ export function resolveWrittenSqlTypes(
 }
 
 function resolvedWith(type: SqlDataType, params: SqlTypeParams): ResolvedSqlType | undefined {
-  if (!isParamsOf(type.id, type.params, params)) return undefined;
+  if (!acceptsParams(type, params)) return undefined;
   return { dataType: type, typeParams: type.sql.normalize(params) };
 }
