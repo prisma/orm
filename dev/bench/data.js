@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796110178427,
+  "lastUpdate": 1796112634294,
   "repoUrl": "https://github.com/prisma/orm",
   "entries": {
     "Benchmark.js Benchmark": [
@@ -465315,6 +465315,401 @@ window.BENCHMARK_DATA = {
             "range": "±1.03%",
             "unit": "ops/sec",
             "extra": "86 samples"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "ravitejastech@gmail.com",
+            "name": "Raviteja Salva",
+            "username": "ravitejas-tech"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "92d8025e69ab767f825892b15a381b0353850b05",
+          "message": "fix(adapters, client-engine-runtime): map check constraint violations to P2004 (#31227)\n\nFixes #31215\n\nA check constraint violation came back as P2039 (\"Database error. Code:\n...\") because no adapter recognised it. This adds a\n`CheckConstraintViolation` error kind and maps it to P2004, the\ndocumented code for a failed constraint. The message follows the other\nconstraint errors: ``Check constraint failed on the constraint:\n`t_sum_check` ``.\n\n## Where I looked and what changed\n\n- **Postgres** (`adapter-pg`, `adapter-neon`, `adapter-ppg`): SQLSTATE\n`23514`, with the name from the error's `constraint` field.\n- **MySQL / MariaDB** (`adapter-mariadb`): `3819` (MySQL, `Check\nconstraint 'x' is violated.`) and `4025` (MariaDB, ``CONSTRAINT `x`\nfailed for ...``). **PlanetScale**: `3819`.\n- **SQLite** (`adapter-better-sqlite3`, `adapter-libsql`):\n`SQLITE_CONSTRAINT_CHECK` / `275`. SQLite gives the constraint name, or\nthe expression for an unnamed constraint.\n- **D1**: `CHECK constraint failed` was reported as a foreign key\nviolation (P2003). It now reports P2004.\n- **SQL Server**: error `547` covers both CHECK and FOREIGN KEY\nconflicts, and was always reported as a foreign key violation. It now\nchecks the message and reports CHECK conflicts as P2004.\n\nBehaviour change to note: check violations now return P2004 on every\nadapter. On D1 and SQL Server they used to return P2003; everywhere\nelse, P2039. Foreign key conflicts on D1 and SQL Server still return\nP2003, with a test for each.\n\nSQL Server only recognises a check conflict from its English message,\nbecause error 547 covers both kinds. A server set to another language\nstill reports P2003 for a check conflict, as before.\n\n## Maintainer follow-up commits\n\n- Merged `v7`, which brought in #31230's table of remote libSQL error\nmessages. The libSQL check case is now an entry in that table, so remote\nand local connections give the same result, and a `SQLITE_ERROR` that\nmerely mentions a check constraint is no longer treated as one.\n-\n`packages/client/tests/functional/issues/12862-errors-are-obfuscated-by-interactive-transactions`\nnow expects P2004 for its check violation.\n- D1 takes the constraint name after the full `CHECK constraint failed:\n` header, so an expression containing `: ` is kept whole.\n- The runtime P2004 unit test no longer asserts inside a `catch`, so it\ncannot pass when nothing throws.\n\nPrisma 8 on `main` maps driver errors separately, so this only targets\n`v7`.\n\n## Testing\n\n- Added unit tests for every adapter (new test files for\n`adapter-planetscale` and `adapter-d1`) and for the P2004 mapping in\n`client-engine-runtime`. The new tests fail without the fix.\n- Ran `pnpm vitest` on the adapter, `client-engine-runtime` and\n`driver-adapter-utils` projects. Everything passes apart from 5 tests in\n`better-sqlite3.test.ts` that need the native module, which I couldn't\nbuild locally on Node 26.\n- Took the Postgres error fields from a real Postgres 18 and the SQLite\ncode and message from libSQL. The MySQL, MariaDB and SQL Server cases\nuse their documented error messages.\n\nAll commits are signed off (DCO).\n\n\n<!-- This is an auto-generated comment: release notes by coderabbit.ai\n-->\n<!-- coderabbit-ai-generated:v1 -->\n\n## Summary by CodeRabbit\n\n* **Bug Fixes**\n* Check constraint violations are now consistently recognized across\nsupported database adapters, with constraint names included when\navailable.\n* These errors now surface as `P2004` with a clear, constraint-specific\nmessage.\n* Foreign key violations continue to be reported as foreign key errors,\nincluding when database messages distinguish them from check constraint\nfailures.\n<!-- end of auto-generated comment: release notes by coderabbit.ai -->\n\n---------\n\nSigned-off-by: Raviteja Salva <ravitejastech@gmail.com>\nSigned-off-by: willbot <w.a.madden+machine@gmail.com>\nSigned-off-by: Will Madden <madden@prisma.io>\nCo-authored-by: willbot <w.a.madden+machine@gmail.com>",
+          "timestamp": "2026-12-01T19:01:46+11:00",
+          "tree_id": "5ec0486189c5fa9ec2d4c2cab91a6f1c5bd76b08",
+          "url": "https://github.com/prisma/orm/commit/92d8025e69ab767f825892b15a381b0353850b05"
+        },
+        "date": 1796112609375,
+        "tool": "benchmarkjs",
+        "benches": [
+          {
+            "name": "interpreter: simple select",
+            "value": 220427,
+            "range": "±1.25%",
+            "unit": "ops/sec",
+            "extra": "83 samples"
+          },
+          {
+            "name": "interpreter: findUnique",
+            "value": 195784,
+            "range": "±0.72%",
+            "unit": "ops/sec",
+            "extra": "88 samples"
+          },
+          {
+            "name": "interpreter: join (1:N)",
+            "value": 112049,
+            "range": "±1.78%",
+            "unit": "ops/sec",
+            "extra": "86 samples"
+          },
+          {
+            "name": "interpreter: sequence",
+            "value": 112970,
+            "range": "±2.26%",
+            "unit": "ops/sec",
+            "extra": "86 samples"
+          },
+          {
+            "name": "interpreter: deep nested join",
+            "value": 37071,
+            "range": "±1.56%",
+            "unit": "ops/sec",
+            "extra": "87 samples"
+          },
+          {
+            "name": "serializer: 10 rows x 3 cols",
+            "value": 2768432,
+            "range": "±0.55%",
+            "unit": "ops/sec",
+            "extra": "95 samples"
+          },
+          {
+            "name": "serializer: 50 rows x 8 cols",
+            "value": 231399,
+            "range": "±1.06%",
+            "unit": "ops/sec",
+            "extra": "91 samples"
+          },
+          {
+            "name": "serializer: 100 rows x 8 cols",
+            "value": 119048,
+            "range": "±0.52%",
+            "unit": "ops/sec",
+            "extra": "94 samples"
+          },
+          {
+            "name": "getBinaryTargetForCurrentPlatform",
+            "value": 1518,
+            "range": "±1.14%",
+            "unit": "ops/sec",
+            "extra": "86 samples"
+          },
+          {
+            "name": "client generation ~50 Models",
+            "value": 1.99,
+            "range": "±13.49%",
+            "unit": "ops/sec",
+            "extra": "15 samples"
+          },
+          {
+            "name": "typescript compilation ~50 Models",
+            "value": 1.4,
+            "range": "±15.58%",
+            "unit": "ops/sec",
+            "extra": "12 samples"
+          },
+          {
+            "name": "@prisma/client size",
+            "value": 71.09903240203857,
+            "range": "±0.00%",
+            "unit": "MB",
+            "extra": "1 samples"
+          },
+          {
+            "name": ".prisma/client size",
+            "value": 10.426462173461914,
+            "range": "±0.00%",
+            "unit": "MB",
+            "extra": "1 samples"
+          },
+          {
+            "name": ".prisma/client/index.d.ts size",
+            "value": 2.372147560119629,
+            "range": "±0.00%",
+            "unit": "MB",
+            "extra": "1 samples"
+          },
+          {
+            "name": ".prisma/client/index.js size",
+            "value": 0.17815494537353516,
+            "range": "±0.00%",
+            "unit": "MB",
+            "extra": "1 samples"
+          },
+          {
+            "name": "dotPlusAtPrismaClientFolder.zip size",
+            "value": 28.734102249145508,
+            "range": "±0.00%",
+            "unit": "MB",
+            "extra": "1 samples"
+          },
+          {
+            "name": "client generation 100 models with relations",
+            "value": 0.59,
+            "range": "±12.42%",
+            "unit": "ops/sec",
+            "extra": "8 samples"
+          },
+          {
+            "name": "compile findUnique (uncached baseline)",
+            "value": 18223,
+            "range": "±12.34%",
+            "unit": "ops/sec",
+            "extra": "90 samples"
+          },
+          {
+            "name": "compile findMany filtered (uncached baseline)",
+            "value": 14253,
+            "range": "±1.24%",
+            "unit": "ops/sec",
+            "extra": "93 samples"
+          },
+          {
+            "name": "compile blog post page (uncached baseline)",
+            "value": 3703,
+            "range": "±0.53%",
+            "unit": "ops/sec",
+            "extra": "94 samples"
+          },
+          {
+            "name": "parameterize findUnique",
+            "value": 782930,
+            "range": "±0.64%",
+            "unit": "ops/sec",
+            "extra": "94 samples"
+          },
+          {
+            "name": "parameterize findMany",
+            "value": 391165,
+            "range": "±0.61%",
+            "unit": "ops/sec",
+            "extra": "98 samples"
+          },
+          {
+            "name": "parameterize blog post page query",
+            "value": 264282,
+            "range": "±0.69%",
+            "unit": "ops/sec",
+            "extra": "97 samples"
+          },
+          {
+            "name": "findUnique by id",
+            "value": 12167,
+            "range": "±2.65%",
+            "unit": "ops/sec",
+            "extra": "85 samples"
+          },
+          {
+            "name": "findFirst with simple where",
+            "value": 13123,
+            "range": "±2.43%",
+            "unit": "ops/sec",
+            "extra": "82 samples"
+          },
+          {
+            "name": "findMany 10 records",
+            "value": 11786,
+            "range": "±1.24%",
+            "unit": "ops/sec",
+            "extra": "85 samples"
+          },
+          {
+            "name": "findMany with orderBy",
+            "value": 11508,
+            "range": "±1.65%",
+            "unit": "ops/sec",
+            "extra": "84 samples"
+          },
+          {
+            "name": "findMany with filter",
+            "value": 13228,
+            "range": "±1.09%",
+            "unit": "ops/sec",
+            "extra": "84 samples"
+          },
+          {
+            "name": "findMany with pagination",
+            "value": 14143,
+            "range": "±1.08%",
+            "unit": "ops/sec",
+            "extra": "84 samples"
+          },
+          {
+            "name": "findUnique with 1:1 include",
+            "value": 6830,
+            "range": "±2.53%",
+            "unit": "ops/sec",
+            "extra": "84 samples"
+          },
+          {
+            "name": "findUnique with 1:N include",
+            "value": 6166,
+            "range": "±2.19%",
+            "unit": "ops/sec",
+            "extra": "81 samples"
+          },
+          {
+            "name": "findUnique with nested includes",
+            "value": 3113,
+            "range": "±3.05%",
+            "unit": "ops/sec",
+            "extra": "83 samples"
+          },
+          {
+            "name": "findMany with includes",
+            "value": 2956,
+            "range": "±2.40%",
+            "unit": "ops/sec",
+            "extra": "80 samples"
+          },
+          {
+            "name": "findMany with select",
+            "value": 21816,
+            "range": "±1.51%",
+            "unit": "ops/sec",
+            "extra": "86 samples"
+          },
+          {
+            "name": "findMany with nested select",
+            "value": 11671,
+            "range": "±1.95%",
+            "unit": "ops/sec",
+            "extra": "84 samples"
+          },
+          {
+            "name": "findMany with OR filter",
+            "value": 11553,
+            "range": "±0.73%",
+            "unit": "ops/sec",
+            "extra": "88 samples"
+          },
+          {
+            "name": "findMany with complex filters",
+            "value": 7648,
+            "range": "±1.45%",
+            "unit": "ops/sec",
+            "extra": "81 samples"
+          },
+          {
+            "name": "findMany with contains filter",
+            "value": 8882,
+            "range": "±1.25%",
+            "unit": "ops/sec",
+            "extra": "83 samples"
+          },
+          {
+            "name": "count all",
+            "value": 27695,
+            "range": "±1.99%",
+            "unit": "ops/sec",
+            "extra": "85 samples"
+          },
+          {
+            "name": "count with filter",
+            "value": 21139,
+            "range": "±2.86%",
+            "unit": "ops/sec",
+            "extra": "86 samples"
+          },
+          {
+            "name": "aggregate sum/avg",
+            "value": 19817,
+            "range": "±1.92%",
+            "unit": "ops/sec",
+            "extra": "82 samples"
+          },
+          {
+            "name": "groupBy with count",
+            "value": 21899,
+            "range": "±1.88%",
+            "unit": "ops/sec",
+            "extra": "82 samples"
+          },
+          {
+            "name": "create single record",
+            "value": 9143,
+            "range": "±1.21%",
+            "unit": "ops/sec",
+            "extra": "83 samples"
+          },
+          {
+            "name": "create with nested",
+            "value": 4393,
+            "range": "±1.71%",
+            "unit": "ops/sec",
+            "extra": "82 samples"
+          },
+          {
+            "name": "update single record",
+            "value": 12606,
+            "range": "±3.09%",
+            "unit": "ops/sec",
+            "extra": "82 samples"
+          },
+          {
+            "name": "updateMany",
+            "value": 17271,
+            "range": "±1.41%",
+            "unit": "ops/sec",
+            "extra": "85 samples"
+          },
+          {
+            "name": "transaction sequential",
+            "value": 3902,
+            "range": "±4.61%",
+            "unit": "ops/sec",
+            "extra": "80 samples"
+          },
+          {
+            "name": "transaction batch",
+            "value": 3996,
+            "range": "±2.65%",
+            "unit": "ops/sec",
+            "extra": "83 samples"
+          },
+          {
+            "name": "blog post page query",
+            "value": 2333,
+            "range": "±2.03%",
+            "unit": "ops/sec",
+            "extra": "85 samples"
+          },
+          {
+            "name": "blog listing page query",
+            "value": 3259,
+            "range": "±1.41%",
+            "unit": "ops/sec",
+            "extra": "86 samples"
+          },
+          {
+            "name": "user profile page query",
+            "value": 3047,
+            "range": "±1.91%",
+            "unit": "ops/sec",
+            "extra": "85 samples"
+          },
+          {
+            "name": "order history query",
+            "value": 5412,
+            "range": "±2.47%",
+            "unit": "ops/sec",
+            "extra": "84 samples"
+          },
+          {
+            "name": "product search query",
+            "value": 9375,
+            "range": "±0.87%",
+            "unit": "ops/sec",
+            "extra": "83 samples"
           }
         ]
       }
