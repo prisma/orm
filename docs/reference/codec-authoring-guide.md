@@ -603,7 +603,7 @@ override readonly paramsSchema = type({
 });
 ```
 
-A copy that drifts cannot let a refused value through: when a column gives type parameters, the contract check and the DDL writer also run the data type's own `params`, so the copy can only refuse more.
+A copy that drifts cannot let a refused value through: when a column gives type parameters, the contract check also runs the column's data type's own `params`, so the copy can only refuse more. (The DDL writer checks the type the column is stored as, which differs from the codec's data type when that type declares `storedAs`.)
 
 A codec with parameters of its own sets `paramsSchema` to the data type's arktype schema joined with its own keys, `pgCharacterLengthParams.and(ownKeys)`, or to its own keys alone when the data type declares no `params`, as `arktype/json@1` does. `dataType.params` is typed as a Standard Schema, so join the exported arktype schema, not `dataType.params`. A type constructor maps its arguments only onto keys the data type's `paramKeys` declares, never onto a key only the codec keeps; the codec's TypeScript column helper sets those. `postgresCodec(...)` and `sqliteCodec(...)` take the adapted codec's params schema from the data type they are given.
 
