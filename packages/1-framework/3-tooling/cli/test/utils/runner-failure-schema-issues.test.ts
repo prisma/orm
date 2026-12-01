@@ -58,9 +58,9 @@ function schemaCheckFailure(
 }
 
 const CONTRACT_CAUSE = (directory: string, plan: string) =>
-  `If the contract source does not describe the schema you want, change it to resolve the issues listed, re-run \`{bin} contract emit\`, delete ${directory} (copy any code you wrote in its migration.ts first), plan it again with \`${plan}\`, put any code you copied into the migration.ts it writes, run that migration.ts with the \`node\` command \`migration plan\` prints, and run \`{bin} db migrate\``;
+  `If the contract source does not describe the schema you want, change it to resolve the issues listed; then run \`{bin} contract emit\`; then delete ${directory}, after copying any code you wrote in its migration.ts; then plan it again with \`${plan}\`; then put back any code you copied into the migration.ts it writes; then run that migration.ts with the \`node\` command \`migration plan\` prints; then run \`{bin} db migrate\``;
 const MIGRATION_CAUSE = (file: string, run: string) =>
-  `If ${file} does not reach its destination contract, for example after a hand edit, change its operations to resolve the issues listed, ${run}, and run \`{bin} db migrate\``;
+  `If ${file} does not reach its destination contract, for example after a hand edit, change its operations to resolve the issues listed; then ${run}; then run \`{bin} db migrate\``;
 const INITIAL = 'migrations/app/20261015T1200_initial';
 
 const withoutIssues = schemaCheckFailure(undefined);
@@ -129,15 +129,15 @@ describe('a failed schema check after apply', () => {
           directory: `${PROJECT}/migrations/app/20261015T1200_initial`,
           from: EMPTY_CONTRACT_HASH,
         }).fix,
-      ).toContain('plan it again with `{bin} migration plan --from @empty --name initial`,');
+      ).toContain('plan it again with `{bin} migration plan --from @empty --name initial`;');
     });
 
     it('names no migration directory when the runner names no migration, and points to the commands that find one', () => {
       expect(
         (migrateError(schemaCheckFailure([explained])).nextActions ?? []).map(({ label }) => label),
       ).toEqual([
-        'If the contract source does not describe the schema you want, change it to resolve the issues listed, re-run `{bin} contract emit`, and run `{bin} migration status`. If it prints a `migration plan`, run it, run that migration.ts with the `node` command `migration plan` prints, and run `{bin} db migrate`; otherwise run the command it prints',
-        'If a migration you edited by hand does not reach its destination contract, find it with `{bin} migration list`, change its operations to resolve the issues listed, run its migration.ts with `node`, and run `{bin} db migrate`',
+        'If the contract source does not describe the schema you want, change it to resolve the issues listed; then run `{bin} contract emit`; then run `{bin} migration status`. If it prints a `migration plan`, run it; then run that migration.ts with the `node` command `migration plan` prints; then run `{bin} db migrate`. Otherwise run the command it prints',
+        'If a migration you edited by hand does not reach its destination contract, find it with `{bin} migration list`; then change its operations to resolve the issues listed; then run its migration.ts with `node`; then run `{bin} db migrate`',
       ]);
     });
 
@@ -148,7 +148,7 @@ describe('a failed schema check after apply', () => {
             .nextActions ?? []
         ).map(({ label }) => label),
       ).toEqual([
-        'If a migration you edited by hand does not reach its destination contract, find it with `{bin} migration list`, change its operations to resolve the issues listed, run its migration.ts with `node`, and run `{bin} db migrate --to production`',
+        'If a migration you edited by hand does not reach its destination contract, find it with `{bin} migration list`; then change its operations to resolve the issues listed; then run its migration.ts with `node`; then run `{bin} db migrate --to production`',
       ]);
     });
 

@@ -67,7 +67,7 @@ describe('statement errors say what to type', () => {
       ),
     ).toEqual({
       why: '"Profile.name" and "Profile.handle" swap names: each is both an old name and a new name, and statements cannot swap names in one plan.',
-      fix: 'Make the swap in three plans, each after a change of the contract source and `{bin} contract emit`. First change the contract source so that "Profile.name" has a temporary name, run `{bin} contract emit`, and plan it with --rename Profile.name:Profile.<temporary name>. Then give "Profile.handle" the name "Profile.name", run `{bin} contract emit`, and plan it with --rename Profile.handle:Profile.name. Then give the temporary name the name "Profile.handle", run `{bin} contract emit`, and plan it with --rename Profile.<temporary name>:Profile.handle.',
+      fix: 'Make the swap in three plans. First, in the contract source, give "Profile.name" a temporary name; then run `{bin} contract emit`; then plan it with --rename Profile.name:Profile.<temporary name>. Second, give "Profile.handle" the name "Profile.name"; then run `{bin} contract emit`; then plan it with --rename Profile.handle:Profile.name. Third, rename the temporary name to "Profile.handle"; then run `{bin} contract emit`; then plan it with --rename Profile.<temporary name>:Profile.handle.',
     });
   });
 

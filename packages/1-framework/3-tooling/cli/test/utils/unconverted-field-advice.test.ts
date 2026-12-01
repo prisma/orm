@@ -45,7 +45,7 @@ describe('the advice for a type change whose cast failed', () => {
         FROM_PROJECT,
       ).fix,
     ).toBe(
-      `A value of field "My Model.age" cannot be converted to its new type by the database's cast. \`migrations/app/20261012T1041_lossy/migration.ts\` changes field "My Model.age" with the database's cast, which met a value it cannot cast: replace that cast with your own conversion of the values there, run \`node migrations/app/20261012T1041_lossy/migration.ts\`, and re-run \`{bin} db migrate\`. Or: Change the value the failure names so the database's cast accepts it, then re-run \`{bin} db migrate\`. Or: Delete \`migrations/app/20261012T1041_lossy\` (copy any code you wrote in its migration.ts first), plan it again with \`{bin} migration plan --from ${FROM} --name lossy --convert 'My Model.age'\`, adding any other statements you planned it with except any \`--delete 'My Model.age'\`, fill in the migration.ts it writes, run that migration.ts with the \`node\` command \`migration plan\` prints, and run \`{bin} db migrate\`.`,
+      `A value of field "My Model.age" cannot be converted to its new type by the database's cast. \`migrations/app/20261012T1041_lossy/migration.ts\` changes field "My Model.age" with the database's cast, which met a value it cannot cast: replace that cast with your own conversion of the values; then run \`node migrations/app/20261012T1041_lossy/migration.ts\`; then re-run \`{bin} db migrate\`. Or: Change the value the failure names so the database's cast accepts it, then re-run \`{bin} db migrate\`. Or: Delete \`migrations/app/20261012T1041_lossy\`, after copying any code you wrote in its migration.ts; then plan it again with \`{bin} migration plan --from ${FROM} --name lossy --convert 'My Model.age'\`, adding any other statements you planned it with except any \`--delete 'My Model.age'\`; then fill in the migration.ts it writes; then run that migration.ts with the \`node\` command \`migration plan\` prints; then run \`{bin} db migrate\`.`,
     );
   });
 
@@ -102,7 +102,7 @@ describe('the advice for a type change whose cast failed', () => {
     ).fix;
 
     expect(advice).toMatch(
-      /^The database has no cast from the old type of field "User\.age" to its new type\. `migrations\/app\/20261012T1041_lossy\/migration\.ts` changes field "User\.age" with a cast the database does not have between these types: replace it with your own conversion of the values there, run `node migrations\/app\/20261012T1041_lossy\/migration\.ts`, and re-run `\{bin\} db migrate`\. Or: Delete /,
+      /^The database has no cast from the old type of field "User\.age" to its new type\. `migrations\/app\/20261012T1041_lossy\/migration\.ts` changes field "User\.age" with a cast the database does not have between these types: replace it with your own conversion of the values; then run `node migrations\/app\/20261012T1041_lossy\/migration\.ts`; then re-run `\{bin\} db migrate`\. Or: Delete /,
     );
   });
 
@@ -162,7 +162,7 @@ describe('the advice for a type change whose cast failed', () => {
         FROM_PROJECT,
       ).fix,
     ).toBe(
-      'The database has no cast from the old type of field "T.d" to its new type. Find the migration that changes field "T.d" with `{bin} migration list`, delete its directory (copy any code you wrote in its migration.ts first), plan it again from the contract it starts from with `--convert T.d`, write the conversion in the migration.ts it writes, run that migration.ts with the `node` command `migration plan` prints, and apply it with `{bin} db migrate`.',
+      'The database has no cast from the old type of field "T.d" to its new type. Find the migration that changes field "T.d" with `{bin} migration list`; then delete its directory, after copying any code you wrote in its migration.ts; then plan it again from the contract it starts from with `--convert T.d`; then write the conversion in the migration.ts it writes; then run that migration.ts with the `node` command `migration plan` prints; then run `{bin} db migrate`.',
     );
   });
 

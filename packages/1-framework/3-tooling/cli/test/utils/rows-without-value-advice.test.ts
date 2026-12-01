@@ -128,7 +128,7 @@ describe('the advice for rows a required field has no value for', () => {
         FROM_PROJECT,
       ).fix,
     ).toBe(
-      'Make field "Item.code" optional in the contract source, run `{bin} contract emit` and `{bin} db init`, then make it required again in the contract source, run `{bin} contract emit`, and run `{bin} db update`, which says how to give the rows a value.',
+      'Make field "Item.code" optional in the contract source; then run `{bin} contract emit` and `{bin} db init`; then make it required again in the contract source; then run `{bin} contract emit`; then run `{bin} db update`, which says how to give the rows a value.',
     );
   });
 
@@ -232,7 +232,7 @@ describe('the advice for rows a required field has no value for', () => {
       ).fix,
     ]).toEqual([
       'Plan it with `{bin} migration plan --from db --backfill Item.note --config app/prisma.config.ts`, fill the backfill steps in the migration.ts it writes, run `node <migration directory>/migration.ts --config app/prisma.config.ts` for the directory it writes, and apply it with `{bin} db migrate --config app/prisma.config.ts`. Or: Make the field optional in the contract source; then run `{bin} contract emit --config app/prisma.config.ts`; then run `{bin} db update --config app/prisma.config.ts`.',
-      'Make field "Item.note" optional in the contract source, run `{bin} contract emit --config app/prisma.config.ts` and `{bin} db init --config app/prisma.config.ts`, then make it required again in the contract source, run `{bin} contract emit --config app/prisma.config.ts`, and run `{bin} db update --config app/prisma.config.ts`, which says how to give the rows a value.',
+      'Make field "Item.note" optional in the contract source; then run `{bin} contract emit --config app/prisma.config.ts` and `{bin} db init --config app/prisma.config.ts`; then make it required again in the contract source; then run `{bin} contract emit --config app/prisma.config.ts`; then run `{bin} db update --config app/prisma.config.ts`, which says how to give the rows a value.',
     ]);
   });
 
@@ -261,7 +261,7 @@ describe('the advice for rows a required field has no value for', () => {
         withDb,
       ).fix,
     ]).toEqual([
-      'The backfill step of field "Item.note" left those rows without a value. Make its run fill every row in the migration.ts of the failed migration, run that file with node, and re-run `{bin} db migrate --config app/prisma.config.ts --db <url>`.',
+      'The backfill step of field "Item.note" left those rows without a value. Make its run fill every row in the migration.ts of the failed migration; then run that file with node; then re-run `{bin} db migrate --config app/prisma.config.ts --db <url>`.',
       'Resolve the cause the failure names, then re-run `{bin} db migrate --config app/prisma.config.ts --db <url>`.',
       'Plan it with `{bin} migration plan --from db --backfill Item.note --config app/prisma.config.ts`, fill the backfill steps in the migration.ts it writes, run `node <migration directory>/migration.ts --config app/prisma.config.ts` for the directory it writes, and apply it with `{bin} db migrate --config app/prisma.config.ts --db <url>`. Or: Make the field optional in the contract source; then run `{bin} contract emit --config app/prisma.config.ts`; then run `{bin} db update --config app/prisma.config.ts --db <url>`.',
     ]);
@@ -291,7 +291,7 @@ describe('the advice for rows a required field has no value for', () => {
       { field: 'Task.type', reason: 'newField', rows: 3, discriminator: true },
       { field: 'Task.dueAt', reason: 'newField', rows: 3, discriminator: false },
     ] as const;
-    const replan = `\`migrations/app/20261012T1200_note\` (copy any code you wrote in its migration.ts first), plan it again with \`{bin} migration plan --from ${FROM} --name note --backfill Task.type --backfill Task.dueAt\`, adding any other statements you planned it with, fill in the migration.ts it writes, run that migration.ts with the \`node\` command \`migration plan\` prints, and run \`{bin} db migrate\``;
+    const replan = `\`migrations/app/20261012T1200_note\`, after copying any code you wrote in its migration.ts; then plan it again with \`{bin} migration plan --from ${FROM} --name note --backfill Task.type --backfill Task.dueAt\`, adding any other statements you planned it with; then fill in the migration.ts it writes; then run that migration.ts with the \`node\` command \`migration plan\` prints; then run \`{bin} db migrate\``;
     expect([
       dbUpdateError(
         { ...runnerFailed, conflicts: undefined, rowsWithoutValue, planFrom: DATABASE },
@@ -301,8 +301,8 @@ describe('the advice for rows a required field has no value for', () => {
       migrateError({ ...runnerFailed, rowsWithoutValue }, FROM_PROJECT).fix,
     ]).toEqual([
       `Plan it with \`{bin} migration plan --from ${DATABASE} --backfill Task.type --backfill Task.dueAt\`, fill the backfill steps in the migration.ts it writes, run \`node <migration directory>/migration.ts\` for the directory it writes, and apply it with \`{bin} db migrate\`. Or: Make field "Task.dueAt" optional in the contract source; then run \`{bin} contract emit\`; then run \`{bin} db update\`.`,
-      `To keep the fields required, delete ${replan}. Or: Make field "Task.dueAt" optional in the contract source, run \`{bin} contract emit\`, and plan it again.`,
-      'Make field "Task.dueAt" optional in the contract source, run `{bin} contract emit`, and plan the migration again.',
+      `To keep the fields required, delete ${replan}. Or: Make field "Task.dueAt" optional in the contract source; then run \`{bin} contract emit\`; then plan it again.`,
+      'Make field "Task.dueAt" optional in the contract source; then run `{bin} contract emit`; then plan the migration again.',
     ]);
   });
 
@@ -357,7 +357,7 @@ describe('the advice for rows a required field has no value for', () => {
       migrateError({ ...runnerFailed, rowsWithoutValue }, FROM_PROJECT).nextActions?.[0]?.label,
     ]).toEqual([
       'Set a value in that row',
-      'Set a value in that row and re-run `{bin} db migrate`',
+      'Set a value in that row; then re-run `{bin} db migrate`',
     ]);
   });
 });

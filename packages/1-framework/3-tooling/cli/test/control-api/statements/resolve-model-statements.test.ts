@@ -204,7 +204,7 @@ describe('resolveStatements, model renames', () => {
       });
       const failure = expectFailure(resolve(['a.b.c:a.b.d'], origin, destination), UNRESOLVED);
       expect(failure.fix).toBe(
-        'In the contract source, give the field a stored name without "." with @map, or rename namespace "a" or model "a", so that only one reading resolves, then run `{bin} contract emit` and run the command again.',
+        'Rename namespace "a" or model "a" in the contract source so that only one reading resolves; then run `{bin} contract emit`; then run the command again.',
       );
     });
 

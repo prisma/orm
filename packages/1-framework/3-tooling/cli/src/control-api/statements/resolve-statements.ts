@@ -562,7 +562,12 @@ function oneReading(
     fix:
       unnameable === undefined
         ? `Name it with its namespace: ${written.join(', ')}.`
-        : `Write ${written.join(', ')}. The ${ENTITY_WORDS[unnameable.entity]} cannot be named apart from it: in the contract source, rename ${readings.map(readingContainer).join(' or ')} so that only one reading resolves, then run ${emit} and run the command again.`,
+        : `Write ${written.join(', ')}. The ${ENTITY_WORDS[unnameable.entity]} can only be written "${text}", which also reads as ${readings
+            .filter((reading) => reading !== unnameable)
+            .map(readingText)
+            .join(
+              ' and as ',
+            )}. To name the ${ENTITY_WORDS[unnameable.entity]}, rename ${readings.map(readingContainer).join(' or ')} in the contract source so that only one reading resolves; then run ${emit}; then run the command again.`,
   });
 }
 
@@ -700,7 +705,7 @@ function readSide(
     if (qualified.ok && dotted.ok) {
       return notOk({
         reason: `"${first}.${second}.${third}" resolves both as namespace "${first}" model "${second}" field "${third}" and as model "${first}" field "${second}.${third}"`,
-        fix: `In the contract source, give the field a stored name without "." with @map, or rename namespace "${first}" or model "${first}", so that only one reading resolves, then run ${state.emit} and run the command again.`,
+        fix: `Rename namespace "${first}" or model "${first}" in the contract source so that only one reading resolves; then run ${state.emit}; then run the command again.`,
       });
     }
     const asField = qualified.ok || !dotted.ok ? qualified : dotted;
@@ -1243,7 +1248,7 @@ function swapRefusal(
   return errorStatementInvalid(
     statement,
     `"${first}" and "${second}" swap names: each is both an old name and a new name, and statements cannot swap names in one plan.`,
-    `Make the swap in three plans, each after a change of the contract source and ${emit}. First change the contract source so that "${first}" has a temporary name, run ${emit}, and plan it with --${verb} ${oldName}:${temporary}. Then give "${second}" the name "${first}", run ${emit}, and plan it with --${verb} ${newName}:${oldName}. Then give the temporary name the name "${second}", run ${emit}, and plan it with --${verb} ${temporary}:${newName}.${keptNames}`,
+    `Make the swap in three plans. First, in the contract source, give "${first}" a temporary name; then run ${emit}; then plan it with --${verb} ${oldName}:${temporary}. Second, give "${second}" the name "${first}"; then run ${emit}; then plan it with --${verb} ${newName}:${oldName}. Third, rename the temporary name to "${second}"; then run ${emit}; then plan it with --${verb} ${temporary}:${newName}.${keptNames}`,
   );
 }
 

@@ -236,7 +236,7 @@ withTempDir(({ createTempDir }) => {
         const failed = await runDbInit(ctx, ['--json']);
         expect(failed.exitCode).not.toBe(0);
         expect(adviceOf(failed)).toContain(
-          'Make field "User.role" optional in the contract source, run `prisma-test contract emit` and `prisma-test db init`, then make it required again',
+          'Make field "User.role" optional in the contract source; then run `prisma-test contract emit` and `prisma-test db init`; then make it required again',
         );
 
         await emit(ctx, contractWith('  role  Role?\n', ENUMS));

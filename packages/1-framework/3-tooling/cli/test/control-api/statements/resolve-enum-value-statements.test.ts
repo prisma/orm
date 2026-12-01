@@ -185,7 +185,7 @@ describe('resolveStatements, enum value renames', () => {
     );
     expect({ why: failure.why, fix: failure.fix }).toEqual({
       why: '"Status.ARCHIVED" resolves both as namespace "Status" model "ARCHIVED" and as enum "Status" value "ARCHIVED".',
-      fix: 'Write public.Status.ARCHIVED for the enum value. The model cannot be named apart from it: in the contract source, rename namespace "Status" or enum "Status" so that only one reading resolves, then run `{bin} contract emit` and run the command again.',
+      fix: 'Write public.Status.ARCHIVED for the enum value. The model can only be written "Status.ARCHIVED", which also reads as enum "Status" value "ARCHIVED". To name the model, rename namespace "Status" or enum "Status" in the contract source so that only one reading resolves; then run `{bin} contract emit`; then run the command again.',
     });
   });
 
@@ -274,7 +274,7 @@ describe('resolveStatements, enum value statements typed wrong', () => {
     expect(
       expectFailure(resolve(['Status.OPEN:Status.ARCHIVED'], swapped, swapped), INVALID).fix,
     ).toBe(
-      'Make the swap in three plans, each after a change of the contract source and `{bin} contract emit`. First change the contract source so that "Status.OPEN" has a temporary name, run `{bin} contract emit`, and plan it with --rename Status.OPEN:Status.<temporary name>. Then give "Status.ARCHIVED" the name "Status.OPEN", run `{bin} contract emit`, and plan it with --rename Status.ARCHIVED:Status.OPEN. Then give the temporary name the name "Status.ARCHIVED", run `{bin} contract emit`, and plan it with --rename Status.<temporary name>:Status.ARCHIVED. If the members keep their names and only their stored values trade places, leave out the statement: a member that keeps its name needs no statement. Stored values that trade places take two plans, through a stored value no member stores.',
+      'Make the swap in three plans. First, in the contract source, give "Status.OPEN" a temporary name; then run `{bin} contract emit`; then plan it with --rename Status.OPEN:Status.<temporary name>. Second, give "Status.ARCHIVED" the name "Status.OPEN"; then run `{bin} contract emit`; then plan it with --rename Status.ARCHIVED:Status.OPEN. Third, rename the temporary name to "Status.ARCHIVED"; then run `{bin} contract emit`; then plan it with --rename Status.<temporary name>:Status.ARCHIVED. If the members keep their names and only their stored values trade places, leave out the statement: a member that keeps its name needs no statement. Stored values that trade places take two plans, through a stored value no member stores.',
     );
   });
 });
