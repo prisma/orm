@@ -30,7 +30,7 @@ describe('SqliteMigrationRunner - replay on a database already ahead', {
   });
 
   it('fails at the precheck, naming the operation and the check', async () => {
-    testDb = createTestDatabase();
+    testDb = await createTestDatabase();
     const { driver } = testDb;
     await driver.query('CREATE TABLE "user" (id INTEGER PRIMARY KEY, nickname INTEGER)');
     const plan = createMigrationPlan<SqlitePlanTargetDetails>({

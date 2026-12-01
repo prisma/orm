@@ -34,24 +34,31 @@ import {
   type DatabasePolicies,
   failedPostcheckWhy,
   failedPrecheckWhy,
+  isPrismaSpace,
   schemaCheckWhy,
   withDatabaseUnchanged,
   withFailingSpace,
 } from '@internal/framework-components/control';
 import type { SqlControlDriverInstance, SqlStorage } from '@internal/sql-contract/types';
 import { SqlConnectionError, SqlQueryError } from '@internal/sql-errors';
-import type { SqlExecuteRequest } from '@internal/sql-relational-core/ast';
 import { ifDefined } from '@internal/utils/defined';
 import { InvariantError } from '@internal/utils/invariant-error';
 import type { Result } from '@internal/utils/result';
 import { notOk, ok, okVoid } from '@internal/utils/result';
 import { sqliteError } from '../errors';
+import {
+  PRISMA_TABLE_NAMES,
+  PRISMA_TABLES_MISSING_WHY,
+  type PrismaTableName,
+  prismaTablesMissingSummary,
+} from '../prisma-tables';
 import { quoteIdentifier } from '../sql-utils';
 import { verifySqliteDatabaseSchema } from './diff-database-schema';
 import { holdingStoredValue } from './operations/stored-values';
 import { affinityStorageClasses, conversionCopyOf, rebuiltTableName } from './operations/tables';
 import type { SqlitePlanTargetDetails } from './planner-target-details';
 import { readSqliteOperations } from './read-operations';
+import { RESERVED_TABLE_WHY, reservedTableSummary, reservedTableUses } from './reserved-tables';
 import { sqliteMarkedRemoval, sqliteStoredValueCallClasses } from './stored-value-calls';
 
 const NOT_NULL_VIOLATION_SQLSTATE = '23502';
@@ -62,6 +69,21 @@ interface PlanPosition {
   readonly operationIndex: number;
   readonly operations: readonly SqlMigrationPlanOperation<SqlitePlanTargetDetails>[];
   readonly edges: readonly { readonly operationCount: number }[];
+}
+
+/** Refuses, before any space runs, a space other than `_prisma` whose destination contract declares a table reserved for Prisma's own records; the planner refuses such a contract too, so this stops only migrations planned before that, or written by hand. */
+function ensureNoSpaceDeclaresReservedTable(
+  perSpaceOptions: ReadonlyArray<SqlMigrationRunnerExecuteOptions<SqlitePlanTargetDetails>>,
+): void {
+  for (const spaceOptions of perSpaceOptions) {
+    const space = spaceOptions.space ?? spaceOptions.plan.spaceId;
+    const [table] = reservedTableUses(space, spaceOptions.destinationContract.storage);
+    if (table === undefined) continue;
+    throw sqliteError('MIGRATION.CONTRACT_SPACE_VIOLATION', reservedTableSummary(table), {
+      why: RESERVED_TABLE_WHY,
+      meta: { space, table },
+    });
+  }
 }
 
 export function createSqliteMigrationRunner(
@@ -107,8 +129,10 @@ class SqliteMigrationRunner implements SqlMigrationRunner<SqlitePlanTargetDetail
     const policyCheck = this.enforcePolicyCompatibility(options.policy, planOps);
     if (!policyCheck.ok) return policyCheck;
 
-    const ensureResult = await this.ensureControlTables(driver, options.destinationContract);
-    if (!ensureResult.ok) return ensureResult;
+    if (!isPrismaSpace(space)) {
+      const tablesCheck = await this.ensurePrismaTablesExist(driver);
+      if (!tablesCheck.ok) return tablesCheck;
+    }
     const existingSignature = await this.family.readSignature({ driver, space });
 
     const signatureCheck = this.ensureSignatureCompatibility(existingSignature, options.plan);
@@ -193,6 +217,7 @@ class SqliteMigrationRunner implements SqlMigrationRunner<SqlitePlanTargetDetail
     if (perSpaceOptions.length === 0) {
       return ok({ perSpaceResults: [] });
     }
+    ensureNoSpaceDeclaresReservedTable(perSpaceOptions);
 
     // FK pragma toggle and the FK integrity check both span the outer
     // transaction: PRAGMA foreign_keys is a no-op inside a transaction, so the
@@ -412,15 +437,20 @@ class SqliteMigrationRunner implements SqlMigrationRunner<SqlitePlanTargetDetail
     return ok({ operationsExecuted, executedOperations });
   }
 
-  private async ensureControlTables(
+  private async ensurePrismaTablesExist(
     driver: SqlMigrationRunnerExecuteOptions<SqlitePlanTargetDetails>['driver'],
-    contract: Contract<SqlStorage>,
   ): Promise<Result<void, SqlMigrationRunnerFailure>> {
-    const lowererContext = { contract };
-    for (const query of this.family.bootstrapControlTableQueries()) {
-      await this.executeStatement(driver, await this.family.lowerAst(query, lowererContext));
-    }
-    return okVoid();
+    const tables = Object.values(PRISMA_TABLE_NAMES);
+    const found = await driver.query<{ readonly name: PrismaTableName }>(
+      "SELECT value AS name FROM json_each(?1) WHERE value NOT IN (SELECT name FROM sqlite_master WHERE type = 'table')",
+      [JSON.stringify(tables)],
+    );
+    const missing = found.rows.map((row) => row.name);
+    if (missing.length === 0) return okVoid();
+    return runnerFailure('MIGRATION.PRISMA_TABLES_MISSING', prismaTablesMissingSummary(missing), {
+      why: PRISMA_TABLES_MISSING_WHY,
+      meta: { signatureLocation: this.family.signatureLocation },
+    });
   }
 
   private async runExpectationSteps(
@@ -946,13 +976,6 @@ class SqliteMigrationRunner implements SqlMigrationRunner<SqlitePlanTargetDetail
     driver: SqlMigrationRunnerExecuteOptions<SqlitePlanTargetDetails>['driver'],
   ): Promise<void> {
     await driver.query('ROLLBACK');
-  }
-
-  private async executeStatement(
-    driver: SqlMigrationRunnerExecuteOptions<SqlitePlanTargetDetails>['driver'],
-    statement: SqlExecuteRequest,
-  ): Promise<void> {
-    await driver.query(statement.sql, statement.params);
   }
 }
 

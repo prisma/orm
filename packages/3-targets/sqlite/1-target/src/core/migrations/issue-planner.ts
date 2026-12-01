@@ -36,7 +36,7 @@ import {
 import { blindCast } from '@internal/utils/casts';
 import type { Result } from '@internal/utils/result';
 import { notOk, ok } from '@internal/utils/result';
-import { CONTROL_TABLE_NAMES } from '../control-tables';
+import { PRISMA_OWNED_TABLE_NAMES } from '../prisma-tables';
 import {
   columnSpecFromNode,
   ddlColumnFromNode,
@@ -236,8 +236,7 @@ function mapTableIssue(
       SqlTableIR,
       'a not-expected table issue always carries the actual table node'
     >(issue.actual);
-    // Runner-owned control tables must never be dropped.
-    if (CONTROL_TABLE_NAMES.has(table.name)) return ok([]);
+    if (PRISMA_OWNED_TABLE_NAMES.has(table.name)) return ok([]);
     return ok([new DropTableCall(table.name)]);
   }
   // Unreachable: SqlTableIR.isEqualTo is identity, so a paired table can

@@ -84,7 +84,8 @@ A database that records no policy takes the defaults: `change: ["migrate", "reco
 | Target | Where the policies are stored |
 | --- | --- |
 | PostgreSQL | The one row of `prisma.config`, in its `policies` column ([ADR 021](ADR%20021%20-%20Contract%20Signature%20Storage.md)) |
-| SQLite, MySQL, MariaDB | The application space's contract signature, under `meta.policies` |
+| SQLite | The one row of `prisma_config`, in its `policies` column |
+| MySQL, MariaDB | The application space's contract signature, under `meta.policies` |
 | MongoDB | The application space's signature document, under `meta.policies` |
 
 The signature, the record each database keeps of the contract each space is at, is a row per space, so it is the wrong place for something that describes the whole database; the other targets move to PostgreSQL's tables later. An extension space's signature never carries the policies. A setting the database does not record takes its default.
@@ -130,7 +131,7 @@ When a database's signature names a contract that is not in the migration graph,
 
 - A ref file may carry `policies`, and every command that writes a ref keeps the fields it did not change ([ADR 218](ADR%20218%20-%20Refs%20with%20paired%20contract%20snapshots%20and%20universal%20graph-node%20invariant.md)).
 - The framework owns the policies' stored form: its key, its parser, the comparison and the defaults. Targets write the value the framework gives them.
-- On SQLite, MySQL and MongoDB every contract signature write keeps the `meta` keys it does not own.
+- On MySQL and MongoDB every contract signature write keeps the `meta` keys it does not own.
 - Commands read the policies through one read of the database's configuration (`readDatabaseConfig` on the family instance), which returns one record for the whole database; each target fills it from where it stores the policies. No command takes the policies from a signature read, and on PostgreSQL a signature read does not touch `prisma.config`, so a command that does not use the policies, such as `db verify`, needs no access to it. A later per-database setting is another field of that record.
 - Policies that cannot be parsed fail with `CONTRACT.DATABASE_POLICIES_CORRUPT`, and a `prisma.config` table the role may not read fails with `CONTRACT.DATABASE_POLICIES_READ_FAILED`; both name where the policies are recorded.
 - MongoDB's guarded signature write is built from the framework's key and value lists, so it accepts exactly the stored values the framework would read as the checked policies.

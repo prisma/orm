@@ -1,0 +1,315 @@
+#!/usr/bin/env -S node
+/**
+ * The first migration of the `_prisma` contract space: Prisma's own tables `prisma_signatures`, `prisma_config` and `prisma_ledger`.
+ *
+ * Written by hand, because the planner cannot produce column checks or moving rows. Every step is skipped when its result already holds, so it also brings up to date a database a release candidate set up: it moves the rows of the release candidates' `_prisma_marker` into `prisma_signatures` and `prisma_config`, and those of `_prisma_ledger` into `prisma_ledger`, and drops both. Each table's columns are checked before anything changes, so a database whose tables are in another form, or whose table of one of these names is the project's own, stops here unchanged.
+ *
+ * Its names are written out here, not taken from the target's shared constants, so a later change to those cannot change this migration.
+ *
+ * Re-emit `ops.json` and `migration.json` after editing, from `packages/3-targets/sqlite/2-adapter`: `pnpm exec tsx ../1-target/migrations/20261201T1200_create_prisma_tables/migration.ts --config prisma-tables.config.ts`.
+ */
+import { Migration, MigrationCLI, rawSql } from '../../src/exports/migration';
+
+const APPLICATION_SPACE = 'app';
+
+type TableName = 'prisma_signatures' | 'prisma_config' | 'prisma_ledger';
+type ReleaseCandidateTableName = '_prisma_marker' | '_prisma_ledger';
+
+interface ExpectedColumn {
+  readonly name: string;
+  readonly type: string;
+  readonly notNull: boolean;
+}
+
+interface TableForm<Name extends string> {
+  readonly name: Name;
+  readonly columns: readonly ExpectedColumn[];
+}
+
+/** What the release candidates of Prisma 8 created. Only the default of `updated_at` changed across them, from `datetime('now')` to the text the datetime codec writes, and these checks do not read defaults. */
+const releaseCandidateTables: readonly TableForm<ReleaseCandidateTableName>[] = [
+  {
+    name: '_prisma_marker',
+    columns: [
+      { name: 'space', type: 'TEXT', notNull: true },
+      { name: 'core_hash', type: 'TEXT', notNull: true },
+      { name: 'profile_hash', type: 'TEXT', notNull: true },
+      { name: 'contract_json', type: 'TEXT', notNull: false },
+      { name: 'canonical_version', type: 'INTEGER', notNull: false },
+      { name: 'updated_at', type: 'TEXT', notNull: true },
+      { name: 'app_tag', type: 'TEXT', notNull: false },
+      { name: 'meta', type: 'TEXT', notNull: true },
+      { name: 'invariants', type: 'TEXT', notNull: true },
+    ],
+  },
+  {
+    name: '_prisma_ledger',
+    columns: [
+      { name: 'id', type: 'INTEGER', notNull: false },
+      { name: 'created_at', type: 'TEXT', notNull: true },
+      { name: 'space', type: 'TEXT', notNull: true },
+      { name: 'migration_name', type: 'TEXT', notNull: true },
+      { name: 'migration_hash', type: 'TEXT', notNull: true },
+      { name: 'origin_core_hash', type: 'TEXT', notNull: false },
+      { name: 'origin_profile_hash', type: 'TEXT', notNull: false },
+      { name: 'destination_core_hash', type: 'TEXT', notNull: true },
+      { name: 'destination_profile_hash', type: 'TEXT', notNull: false },
+      { name: 'contract_json_before', type: 'TEXT', notNull: false },
+      { name: 'contract_json_after', type: 'TEXT', notNull: false },
+      { name: 'operations', type: 'TEXT', notNull: true },
+    ],
+  },
+];
+
+const tables: ReadonlyArray<TableForm<TableName> & { readonly create: string }> = [
+  {
+    name: 'prisma_signatures',
+    create: `CREATE TABLE IF NOT EXISTS "prisma_signatures" (
+  "space" TEXT NOT NULL PRIMARY KEY,
+  "core_hash" TEXT NOT NULL,
+  "profile_hash" TEXT NOT NULL,
+  "invariants" TEXT NOT NULL DEFAULT '[]',
+  "signed_at" TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+)`,
+    columns: [
+      { name: 'space', type: 'TEXT', notNull: true },
+      { name: 'core_hash', type: 'TEXT', notNull: true },
+      { name: 'profile_hash', type: 'TEXT', notNull: true },
+      { name: 'invariants', type: 'TEXT', notNull: true },
+      { name: 'signed_at', type: 'TEXT', notNull: true },
+    ],
+  },
+  {
+    name: 'prisma_config',
+    create: `CREATE TABLE IF NOT EXISTS "prisma_config" (
+  "id" INTEGER NOT NULL DEFAULT 1 PRIMARY KEY CONSTRAINT "prisma_config_single_row" CHECK ("id" = 1),
+  "policies" TEXT NOT NULL DEFAULT '{}'
+)`,
+    columns: [
+      { name: 'id', type: 'INTEGER', notNull: true },
+      { name: 'policies', type: 'TEXT', notNull: true },
+    ],
+  },
+  {
+    name: 'prisma_ledger',
+    create: `CREATE TABLE IF NOT EXISTS "prisma_ledger" (
+  "id" INTEGER PRIMARY KEY AUTOINCREMENT,
+  "created_at" TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+  "space" TEXT NOT NULL,
+  "migration_name" TEXT NOT NULL,
+  "migration_hash" TEXT NOT NULL,
+  "origin_core_hash" TEXT,
+  "origin_profile_hash" TEXT,
+  "destination_core_hash" TEXT NOT NULL,
+  "destination_profile_hash" TEXT,
+  "operations" TEXT NOT NULL
+)`,
+    columns: [
+      { name: 'id', type: 'INTEGER', notNull: false },
+      { name: 'created_at', type: 'TEXT', notNull: true },
+      { name: 'space', type: 'TEXT', notNull: true },
+      { name: 'migration_name', type: 'TEXT', notNull: true },
+      { name: 'migration_hash', type: 'TEXT', notNull: true },
+      { name: 'origin_core_hash', type: 'TEXT', notNull: false },
+      { name: 'origin_profile_hash', type: 'TEXT', notNull: false },
+      { name: 'destination_core_hash', type: 'TEXT', notNull: true },
+      { name: 'destination_profile_hash', type: 'TEXT', notNull: false },
+      { name: 'operations', type: 'TEXT', notNull: true },
+    ],
+  },
+];
+
+const tableExists = `SELECT EXISTS (SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?1) AS "result"`;
+const tableAbsent = `SELECT NOT EXISTS (SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?1) AS "result"`;
+const absentOrColumnHasForm = `SELECT NOT EXISTS (SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?1)
+  OR EXISTS (
+    SELECT 1 FROM pragma_table_info(?1)
+    WHERE name = ?2 AND upper(type) = ?3 AND "notnull" = ?4
+  ) AS "result"`;
+/** A table that does not exist has no column, so it passes. */
+const absentOrHasOnlyColumns = `SELECT NOT EXISTS (
+  SELECT 1 FROM pragma_table_info(?1) WHERE name NOT IN (SELECT value FROM json_each(?2))
+) AS "result"`;
+/** A view or trigger that names the table, or a trigger on it, which dropping the table would break or drop with it. */
+const nothingNamesTable = `SELECT NOT EXISTS (
+  SELECT 1 FROM sqlite_master
+  WHERE type IN ('view', 'trigger') AND (tbl_name = ?1 OR instr(lower(sql), lower(?1)) > 0)
+) AS "result"`;
+/**
+ * Whether `prisma_signatures` has the columns every release of this major reads the `_prisma` space's row through. A later release of this major may add columns and tables, and this migration runs again when a command cannot see the space's row, so it takes such tables as Prisma's in any later form and leaves each table's form to the checks of its columns.
+ */
+const holdsPrismaSignatures = `(
+  SELECT count(*) FROM pragma_table_info('prisma_signatures')
+  WHERE (name, upper(type)) IN (VALUES ('space', 'TEXT'), ('core_hash', 'TEXT'), ('profile_hash', 'TEXT'), ('invariants', 'TEXT'))
+) = 4`;
+
+function nullability(column: ExpectedColumn): string {
+  return column.notNull ? 'NOT NULL' : 'nullable';
+}
+
+function columnNamesJson(table: TableForm<string>): string {
+  return JSON.stringify(table.columns.map(({ name }) => name));
+}
+
+function checkColumns(
+  table: TableForm<TableName | ReleaseCandidateTableName>,
+  id: string,
+  origin: string,
+  otherForm: string,
+) {
+  return rawSql({
+    id,
+    label: `Check the columns of table "${table.name}"`,
+    operationClass: 'additive',
+    target: { id: 'sqlite', details: { objectType: 'table', name: table.name } },
+    precheck: table.columns.map((column) => ({
+      description: `Table "${table.name}"${origin} must have column "${column.name}" of type ${column.type}, ${nullability(column)}. ${otherForm}`,
+      sql: absentOrColumnHasForm,
+      params: [table.name, column.name, column.type, column.notNull ? 1 : 0],
+    })),
+    execute: [],
+    postcheck: [],
+  });
+}
+
+export default class M extends Migration {
+  override describe() {
+    return {
+      from: null,
+      to: '9f8c1b9edbd59535929de634b6665f8a0793268af8f98f45f9dd4d488d25a507',
+    };
+  }
+
+  override get operations() {
+    return [
+      ...releaseCandidateTables.map((table) =>
+        checkColumns(
+          table,
+          `_prisma.check-release-candidate-columns.${table.name}`,
+          ', which the release candidates of Prisma 8 created,',
+          'Prisma brings up to date only the tables the release candidates of Prisma 8 created, and leaves a table in another form as it is.',
+        ),
+      ),
+      rawSql({
+        id: '_prisma.check-release-candidate-tables',
+        label: 'Check that nothing but Prisma uses the tables the release candidates created',
+        operationClass: 'additive',
+        target: { id: 'sqlite' },
+        precheck: releaseCandidateTables.flatMap((table) => [
+          {
+            description: `Table "${table.name}", which the release candidates of Prisma 8 created, must have no columns but theirs, ${table.columns.map(({ name }) => `"${name}"`).join(', ')}, because Prisma copies its rows into its own tables, which keep only some of those columns, and then drops it, so the data in any other column would be lost. Copy the data of each other column to a table of the project's own, drop the column with ALTER TABLE "${table.name}" DROP COLUMN <column>, then run the command again.`,
+            sql: absentOrHasOnlyColumns,
+            params: [table.name, columnNamesJson(table)],
+          },
+          {
+            description: `No view or trigger may name table "${table.name}", which the release candidates of Prisma 8 created, because Prisma drops it once its rows are moved into its own tables, and SQLite would drop a trigger on it with it and leave a view over it broken. Drop each such view or trigger, then create it again over Prisma's own tables once the command has run.`,
+            sql: nothingNamesTable,
+            params: [table.name],
+          },
+        ]),
+        execute: [],
+        postcheck: [],
+      }),
+      rawSql({
+        id: '_prisma.check-tables-are-prisma-tables',
+        label: "Check that the tables of Prisma's names are Prisma's",
+        operationClass: 'additive',
+        target: { id: 'sqlite' },
+        precheck: tables.map((table) => ({
+          description: `Table "${table.name}" must have no columns but Prisma's, ${table.columns.map(({ name }) => `"${name}"`).join(', ')}, while table "prisma_signatures" does not hold Prisma's contract signatures, because this release keeps its own records in "${table.name}" and never mixes them with a project's own. A table "${table.name}" with other columns is the project's own. Rename it with ALTER TABLE "${table.name}" RENAME TO <other table>, change the contract and every other place that names it to the new name, then run the command again.`,
+          sql: `SELECT ${holdsPrismaSignatures} OR NOT EXISTS (
+  SELECT 1 FROM pragma_table_info(?1) WHERE name NOT IN (SELECT value FROM json_each(?2))
+) AS "result"`,
+          params: [table.name, columnNamesJson(table)],
+        })),
+        execute: [],
+        postcheck: [],
+      }),
+      ...tables.map((table) =>
+        checkColumns(
+          table,
+          `_prisma.check-columns.${table.name}`,
+          '',
+          'This release of Prisma reads and writes this table only in the form it creates.',
+        ),
+      ),
+      ...tables.map((table) =>
+        rawSql({
+          id: `_prisma.create-table.${table.name}`,
+          label: `Create table "${table.name}"`,
+          operationClass: 'additive',
+          target: { id: 'sqlite', details: { objectType: 'table', name: table.name } },
+          precheck: [],
+          execute: [{ description: `create table "${table.name}"`, sql: table.create }],
+          postcheck: [
+            {
+              description: `Table "${table.name}" must exist.`,
+              sql: tableExists,
+              params: [table.name],
+            },
+          ],
+        }),
+      ),
+      rawSql({
+        id: '_prisma.move-marker',
+        label: 'Move table "_prisma_marker" into "prisma_signatures" and "prisma_config"',
+        operationClass: 'data',
+        target: { id: 'sqlite', details: { objectType: 'table', name: '_prisma_marker' } },
+        precheck: [],
+        execute: [
+          {
+            description:
+              'copy each row of "_prisma_marker" into "prisma_signatures", with its hashes, its invariants and when it was written, in the form the datetime codec writes',
+            sql: `INSERT INTO "prisma_signatures" ("space", "core_hash", "profile_hash", "invariants", "signed_at")
+SELECT "space", "core_hash", "profile_hash", "invariants",
+  coalesce(strftime('%Y-%m-%dT%H:%M:%fZ', "updated_at"), "updated_at")
+FROM "_prisma_marker"`,
+          },
+          {
+            description: `copy the policies recorded on the application's row of "_prisma_marker", when it records them, into "prisma_config"; a "meta" that is not JSON is copied as it is, so the policies read as unreadable instead of as the defaults`,
+            sql: `INSERT INTO "prisma_config" ("id", "policies")
+SELECT 1, CASE WHEN json_valid("meta") THEN "meta" -> '$.policies' ELSE "meta" END
+FROM "_prisma_marker"
+WHERE "space" = '${APPLICATION_SPACE}'
+  AND CASE WHEN json_valid("meta") THEN ("meta" -> '$.policies') IS NOT NULL ELSE 1 END`,
+          },
+          { description: 'drop table "_prisma_marker"', sql: 'DROP TABLE "_prisma_marker"' },
+        ],
+        postcheck: [
+          {
+            description:
+              'Table "_prisma_marker" must no longer exist once its rows are moved into "prisma_signatures" and "prisma_config".',
+            sql: tableAbsent,
+            params: ['_prisma_marker'],
+          },
+        ],
+      }),
+      rawSql({
+        id: '_prisma.move-ledger',
+        label: 'Move table "_prisma_ledger" into "prisma_ledger"',
+        operationClass: 'data',
+        target: { id: 'sqlite', details: { objectType: 'table', name: '_prisma_ledger' } },
+        precheck: [],
+        execute: [
+          {
+            description: 'copy each row of "_prisma_ledger" into "prisma_ledger", in order',
+            sql: `INSERT INTO "prisma_ledger" ("id", "created_at", "space", "migration_name", "migration_hash", "origin_core_hash", "origin_profile_hash", "destination_core_hash", "destination_profile_hash", "operations")
+SELECT "id", "created_at", "space", "migration_name", "migration_hash", "origin_core_hash", "origin_profile_hash", "destination_core_hash", "destination_profile_hash", "operations"
+FROM "_prisma_ledger" ORDER BY "id"`,
+          },
+          { description: 'drop table "_prisma_ledger"', sql: 'DROP TABLE "_prisma_ledger"' },
+        ],
+        postcheck: [
+          {
+            description:
+              'Table "_prisma_ledger" must no longer exist once its rows are moved into "prisma_ledger".',
+            sql: tableAbsent,
+            params: ['_prisma_ledger'],
+          },
+        ],
+      }),
+    ];
+  }
+}
+
+MigrationCLI.run(import.meta.url, M);

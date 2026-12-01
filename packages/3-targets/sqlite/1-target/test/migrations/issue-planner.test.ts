@@ -65,12 +65,15 @@ describe('mapNodeIssueToCall — table', () => {
     ]);
   });
 
-  it('skips control tables (_prisma_marker) without emitting a drop or a conflict', () => {
-    const t = table({ name: '_prisma_marker', columns: {} });
-    const result = mapNodeIssueToCall(
-      issue({ path: ['database', '_prisma_marker'], actual: t }),
-      emptyCtx,
-    );
+  it.each([
+    'prisma_signatures',
+    'prisma_config',
+    'prisma_ledger',
+    '_prisma_marker',
+    '_prisma_ledger',
+  ])("skips Prisma's own table %s without emitting a drop or a conflict", (name) => {
+    const t = table({ name, columns: {} });
+    const result = mapNodeIssueToCall(issue({ path: ['database', name], actual: t }), emptyCtx);
     expect(result.ok).toBe(true);
     if (!result.ok) throw new Error('expected ok');
     expect(result.value).toHaveLength(0);
