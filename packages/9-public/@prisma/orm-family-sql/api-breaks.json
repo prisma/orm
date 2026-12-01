@@ -1355,7 +1355,7 @@
     "test": "constructor",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "c923526329a3dbbb",
+    "fingerprint": "ce3ddaeb92a2a85e",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It uses AccessWideningLevel, ChangeStrategy, ColumnDefault, ContractFieldType, DataLossLevel and IncludeCombineBranch, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. Its types also changed when query operations became keyed by name and codec (ADR 342)."
   },
   {
@@ -1364,7 +1364,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "c923526329a3dbbb",
+    "fingerprint": "ce3ddaeb92a2a85e",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It uses AccessWideningLevel, ChangeStrategy, ColumnDefault, ContractFieldType, DataLossLevel and IncludeCombineBranch, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. Its types also changed when query operations became keyed by name and codec (ADR 342)."
   },
   {
@@ -1373,7 +1373,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "c923526329a3dbbb",
+    "fingerprint": "ce3ddaeb92a2a85e",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It uses AccessWideningLevel, ChangeStrategy, ColumnDefault, ContractFieldType, DataLossLevel and IncludeCombineBranch, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. Its types also changed when query operations became keyed by name and codec (ADR 342)."
   },
   {
@@ -2111,8 +2111,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "c001252c49e88fc4",
-    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It also uses IncludeCombineBranch, which now carries a catch-all member. Its required capabilities, and the capabilities components declare, are now a sorted list of keys such as `db.returning`. Its types also changed when query operations became keyed by name and codec (ADR 342)."
+    "fingerprint": "78eaf3449dee26c1",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It also uses IncludeCombineBranch, which now carries a catch-all member. Its required capabilities, and the capabilities components declare, are now a sorted list of keys such as `db.returning`. `updateAll` and `updateAndCount` also take a callback and have a second type parameter, so a call that passes one explicit type argument no longer compiles, and in an ORM callback an `fns` comparison of a field with a plain value now takes the field's input type. Its types also changed when query operations became keyed by name and codec (ADR 342)."
   },
   {
     "path": "./orm-client",
@@ -2120,8 +2120,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "c001252c49e88fc4",
-    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It also uses IncludeCombineBranch, which now carries a catch-all member. Its required capabilities, and the capabilities components declare, are now a sorted list of keys such as `db.returning`. Its types also changed when query operations became keyed by name and codec (ADR 342)."
+    "fingerprint": "78eaf3449dee26c1",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It also uses IncludeCombineBranch, which now carries a catch-all member. Its required capabilities, and the capabilities components declare, are now a sorted list of keys such as `db.returning`. `updateAll` and `updateAndCount` also take a callback and have a second type parameter, so a call that passes one explicit type argument no longer compiles, and in an ORM callback an `fns` comparison of a field with a plain value now takes the field's input type. Its types also changed when query operations became keyed by name and codec (ADR 342)."
   },
   {
     "path": "./orm-client",
@@ -2183,7 +2183,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "1c5719c66c731e06",
+    "fingerprint": "11cf27ddc4df8144",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It also uses IncludeCombineBranch, which now carries a catch-all member. Its required capabilities, and the capabilities components declare, are now a sorted list of keys such as `db.returning`. Its types also changed when query operations became keyed by name and codec (ADR 342)."
   },
   {
@@ -2201,7 +2201,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "1c5719c66c731e06",
+    "fingerprint": "11cf27ddc4df8144",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It also uses IncludeCombineBranch, which now carries a catch-all member. Its required capabilities, and the capabilities components declare, are now a sorted list of keys such as `db.returning`. Its types also changed when query operations became keyed by name and codec (ADR 342)."
   },
   {
@@ -2228,8 +2228,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "a95006a26b7f337d",
-    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. Its required capabilities, and the capabilities components declare, are now a sorted list of keys such as `db.returning`. Its types also changed when query operations became keyed by name and codec (ADR 342)."
+    "fingerprint": "162b5e0285276c8b",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. Its required capabilities, and the capabilities components declare, are now a sorted list of keys such as `db.returning`. The fields of the accessor it returns also carry the type-only `input` member when the contract has an input type for the field, so in an ORM callback an `fns` comparison of a field with a plain value now takes the field's input type. Its types also changed when query operations became keyed by name and codec (ADR 342)."
   },
   {
     "path": "./orm-client",
@@ -2237,7 +2237,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "786e292503c5db8b",
+    "fingerprint": "8edc9e9e1541a37b",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It also uses IncludeCombineBranch, which now carries a catch-all member. It also changes because `fragment` moved from the ORM client to the facade's client (ADR 342). Its required capabilities, and the capabilities components declare, are now a sorted list of keys such as `db.returning`. Its types also changed when query operations became keyed by name and codec (ADR 342)."
   },
   {
@@ -4901,7 +4901,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "a219e49bcdc50d08",
+    "fingerprint": "659fc421b298fb34",
     "reason": "A contract's query operations are a union of one record for each package, and the types of fields and `fns` read each package's record on its own, so one name may be given on two codecs; a contract without query operations no longer gives fields and `fns` an index signature typed `never`, so a name no package gives is a type error (ADR 342)."
   },
   {
@@ -4928,7 +4928,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "1992d7931015d613",
+    "fingerprint": "7679ee591489d83e",
     "reason": "A contract's query operations are a union of one record for each package, and the types of fields and `fns` read each package's record on its own, so one name may be given on two codecs; a contract without query operations no longer gives fields and `fns` an index signature typed `never`, so a name no package gives is a type error (ADR 342)."
   },
   {
@@ -4937,7 +4937,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "a219e49bcdc50d08",
+    "fingerprint": "659fc421b298fb34",
     "reason": "A contract's query operations are a union of one record for each package, and the types of fields and `fns` read each package's record on its own, so one name may be given on two codecs; a contract without query operations no longer gives fields and `fns` an index signature typed `never`, so a name no package gives is a type error (ADR 342)."
   },
   {
@@ -4946,7 +4946,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "a219e49bcdc50d08",
+    "fingerprint": "659fc421b298fb34",
     "reason": "A contract's query operations are a union of one record for each package, and the types of fields and `fns` read each package's record on its own, so one name may be given on two codecs; a contract without query operations no longer gives fields and `fns` an index signature typed `never`, so a name no package gives is a type error (ADR 342)."
   },
   {
@@ -4955,7 +4955,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "a219e49bcdc50d08",
+    "fingerprint": "659fc421b298fb34",
     "reason": "A contract's query operations are a union of one record for each package, and the types of fields and `fns` read each package's record on its own, so one name may be given on two codecs; a contract without query operations no longer gives fields and `fns` an index signature typed `never`, so a name no package gives is a type error (ADR 342)."
   }
 ]
