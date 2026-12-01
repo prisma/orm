@@ -318,7 +318,7 @@ export function dbUpdateRowsHoldingValueAdvice(
   if (kept !== undefined) {
     return [
       chooseAction(
-        `To keep that data, rename to the member that already stores the value: run ${quoted(cliCommand(invocation, 'db update', [...others, ...kept]))}`,
+        `To keep that data, rename the removed enum value to the one that stores the same value: run ${quoted(cliCommand(invocation, 'db update', [...others, ...kept]))}`,
       ),
     ];
   }
@@ -356,7 +356,7 @@ function migrateRowsHoldingValueAdvice(
   if (kept !== undefined && failedMigration !== undefined) {
     return [
       replan(
-        'To keep that data, rename to the member that already stores the value: delete',
+        'To keep that data, rename the removed enum value to the one that stores the same value: delete',
         kept,
         failedMigration,
         deleteFlags(reports)

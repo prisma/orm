@@ -46,9 +46,9 @@ const ACCOUNT_ROWS = [
   { id: 1, name: 'ada' },
   { id: 2, name: 'bob' },
 ];
-const KEPT = 'Kept the contract snapshot of this storage';
+const KEPT = 'Kept the existing contract snapshot of this database schema';
 const SHARED_SNAPSHOT_NOTE =
-  'The first answer given at this storage is recorded for every database there, and db update does not ask the others, so give it on a database that still holds the earlier data.';
+  'The database schema does not change, so db update records the first answer for every database with this schema and does not ask the others. Give it on a database that still holds the data this question is about.';
 
 function at(journey: StoredNameJourney, connectionString: string): StoredNameJourney {
   return { ...journey, database: { kind: 'postgres', connectionString } };
@@ -69,7 +69,9 @@ async function expectAsksAboutAccount(journey: StoredNameJourney, url: string, l
     2,
     'CLI.CONSENT_REQUIRED',
   ]);
-  expect(error?.why, label).toContain('New model "Person" is stored where model "Account" was');
+  expect(error?.why, label).toContain(
+    'The contract removes model "Account" and adds model "Person" in its place in the database',
+  );
   expect(
     error?.why,
     `${label}: the answer is recorded for every database, and which one to give it on`,
@@ -150,7 +152,9 @@ withTempDir(({ createTempDir }) => {
         expect(initialised.exitCode, `P1.03: ${initialised.stderr}`).toBe(0);
         const events = JSON.stringify(initialised.events);
         expect(events, 'P1.03: says it kept the snapshot').toContain(KEPT);
-        expect(events, 'P1.03: says which database to answer on').toContain(SHARED_SNAPSHOT_NOTE);
+        expect(events, 'P1.03: says which database to answer on').toContain(
+          'records the first answer for all of them, so run it on a database that still holds the data they are about.',
+        );
 
         await expectAsksAboutAccount(journey, first.connectionString, 'P1.04');
         await expectAsksAboutAccount(journey, second.connectionString, 'P1.05');
@@ -181,8 +185,8 @@ withTempDir(({ createTempDir }) => {
         const question = engineError(planned);
         expect(question?.code, `P2.02: ${JSON.stringify(question)}`).toBe('CLI.CONSENT_REQUIRED');
         expectRoute(question?.why, 'P2.02', [
-          'To let it go, first delete the rows of model "Account" by hand in each database at this storage. Once the rows are gone, --rename records the same contract as --delete, so answer this question with `--rename Account:Person`, which needs no database, or run `',
-          'db update --delete Account` against any one database at this storage whose change policy lets db update change it: it deletes nothing there. Either records the answer for every database at this storage, so db update asks none of them again.',
+          'To let the data go, first delete the rows of model "Account" by hand in each database with this schema. Once the rows are gone, renaming and deleting leave the same result, so answer this question with the rename, which needs no database, or run `',
+          'db update --delete Account` against any one of them whose change policy lets db update change it. Either way the answer is recorded for every database with this schema, and db update asks none of them again.',
         ]);
 
         await execute(journey, 'DELETE FROM "accounts"');
@@ -231,15 +235,15 @@ withTempDir(({ createTempDir }) => {
         );
         await emit(journey, statusContract('VOIDED'), 'P3.02');
         expectRoute(await plannedQuestion(journey, 'P3.03'), 'P3.03', [
-          'To let it go, first change each stored "cancelled" to the value of another member of the enum, or to no value where the field is optional, by hand in each database at this storage. Do not change it to the value of enum value "Status.VOIDED": that member stores "cancelled" too, so nothing would change. Once no row holds "cancelled", --rename records the same contract as --delete, so answer this question with `--rename Status.CANCELLED:Status.VOIDED`, which needs no database, or run `',
-          'db update --delete Status.CANCELLED` against any one database at this storage whose change policy lets db update change it: it changes nothing there. Either records the answer for every database at this storage, so db update asks none of them again.',
+          'To let the data go, first change each stored "cancelled", by hand in each database with this schema, to the value of another member of the enum (not "Status.VOIDED", which stores "cancelled" too), or to no value where the field is optional. Once no row holds "cancelled", renaming and deleting leave the same result, so answer this question with the rename, which needs no database, or run `',
+          'db update --delete Status.CANCELLED` against any one of them whose change policy lets db update change it. Either way the answer is recorded for every database with this schema, and db update asks none of them again.',
         ]);
 
         await execute(journey, `UPDATE "task" SET status = 'open' WHERE status = 'cancelled'`);
         const deleted = await dbUpdate(journey, ['--delete', 'Status.CANCELLED']);
         expect(deleted.exitCode, `P3.04: ${JSON.stringify(engineError(deleted))}`).toBe(0);
         expect(JSON.stringify(deleted.events), 'P3.04: what another database needs').toContain(
-          'In each other database that still holds the earlier data, do by hand what this run did: change each stored \\"cancelled\\" to the value of another member of the enum, or to no value where the field is optional, but not to the value of enum value \\"Status.VOIDED\\", which stores \\"cancelled\\" too. A database you already changed needs nothing more.',
+          'In each other database that still holds the deleted data, do by hand what this run did: change each stored \\"cancelled\\" to the value of another member of the enum (not \\"Status.VOIDED\\", which stores \\"cancelled\\" too), or to no value where the field is optional. A database you already changed needs nothing more.',
         );
         expect(
           await rows(journey, 'SELECT id, status FROM "task" ORDER BY id'),
@@ -269,8 +273,8 @@ withTempDir(({ createTempDir }) => {
         );
         await emit(journey, userContract('alias'), 'P4.02');
         expectRoute(await plannedQuestion(journey, 'P4.03'), 'P4.03', [
-          'To give the new field values of its own instead, first change the values of field "User.nick" to what the new field should hold, by hand in each database at this storage. Then answer this question with `--rename User.nick:User.alias`, which needs no database, or run `',
-          'db update --rename User.nick:User.alias` against any one database at this storage whose change policy lets db update change it: it changes nothing there. Either records the answer for every database at this storage, so db update asks none of them again.',
+          'To give the new field values of its own, first change the values of field "User.nick", by hand in each database with this schema, to what the new field should hold. Then answer this question with the rename, which needs no database, or run `',
+          'db update --rename User.nick:User.alias` against any one of them whose change policy lets db update change it: it changes nothing there. Either way the answer is recorded for every database with this schema, and db update asks none of them again.',
         ]);
         expect(
           await plannedQuestion(journey, 'P4.03'),

@@ -160,7 +160,7 @@ export function deleteEveryRow(schemaName: string, tableName: string): Op {
     target: targetDetails('table', tableName, schemaName),
     precheck: [
       step(
-        `ensure row-level security does not filter the rows of "${tableName}" for this role, which would delete only the rows it can see. Run this migration as a superuser, a role with BYPASSRLS, or the owner of "${tableName}" when the table does not force row-level security`,
+        `ensure row-level security lets this role see every row of "${tableName}"; otherwise the delete would remove only the rows the role can see. Run this migration as a superuser, a role with BYPASSRLS, or the owner of "${tableName}" when the table does not force row-level security`,
         `SELECT ${rowSecurityFiltersNoRow} AS result`,
         [],
       ),

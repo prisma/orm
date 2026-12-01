@@ -216,11 +216,15 @@ describe('recordStorageContract when the stored contract exists but cannot be re
       expect(warning).toContain(advice);
       const folder = relative(process.cwd(), directory());
       const cost = remedied
-        ? `However the folder ${folder} is deleted, db update then plans with no earlier contract`
-        : `If no good copy exists, delete the folder ${folder}: db update then plans with no earlier contract`;
+        ? `Deleting the folder ${folder}, by that fix or by hand, means that db update then cannot tell when a new model, field or enum value takes the place`
+        : `If no good copy exists, delete the folder ${folder}: db update then cannot tell when a new model, field or enum value takes the place`;
       expect(warning).toContain(cost);
       expect(warning.indexOf(advice)).toBeLessThan(warning.indexOf(cost));
-      expect(warning.split('db update then plans with no earlier contract')).toHaveLength(2);
+      expect(
+        warning.split(
+          'db update then cannot tell when a new model, field or enum value takes the place',
+        ),
+      ).toHaveLength(2);
       expect(warning).not.toMatch(/If you delete the folder .* instead/);
       expect(warning).toContain('migration plan --from');
       expect(warning).not.toContain('writes it again from its own contract');
@@ -237,10 +241,10 @@ describe('recordStorageContract when the stored contract asks', () => {
     const recorded = await record(offlinePlannerSections(true));
 
     expect(SHARED_SNAPSHOT_ANSWER).toBe(
-      'The first answer given at this storage is recorded for every database there, and db update does not ask the others, so give it on a database that still holds the earlier data.',
+      'The database schema does not change, so db update records the first answer for every database with this schema and does not ask the others. Give it on a database that still holds the data this question is about.',
     );
     expect(recorded.ok && recorded.value.kind === 'kept' ? recorded.value.warning : '').toBe(
-      `Kept the contract snapshot of this storage: it holds an earlier contract, and a plan from it to this contract asks questions this run did not answer. ${SHARED_SNAPSHOT_ANSWER}`,
+      'Kept the existing contract snapshot of this database schema, the earlier contract that db update plans from: changing from that contract to this one asks questions this run did not answer. db update asks those questions on the next database with this schema it runs against, and records the first answer for all of them, so run it on a database that still holds the data they are about.',
     );
   });
 });

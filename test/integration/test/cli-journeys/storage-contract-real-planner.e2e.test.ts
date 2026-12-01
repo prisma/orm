@@ -43,7 +43,7 @@ model Post {
 }
 `;
 
-const KEPT = 'Kept the contract snapshot of this storage';
+const KEPT = 'Kept the existing contract snapshot of this database schema';
 
 const emittedContract = (journey: StoredNameJourney): unknown =>
   JSON.parse(readFileSync(join(journey.testDir, 'contract.json'), 'utf-8'));

@@ -67,7 +67,7 @@ describe('deleteEveryRow', () => {
       precheck: [
         {
           description:
-            'ensure row-level security does not filter the rows of "accounts" for this role, which would delete only the rows it can see. Run this migration as a superuser, a role with BYPASSRLS, or the owner of "accounts" when the table does not force row-level security',
+            'ensure row-level security lets this role see every row of "accounts"; otherwise the delete would remove only the rows the role can see. Run this migration as a superuser, a role with BYPASSRLS, or the owner of "accounts" when the table does not force row-level security',
           sql: `SELECT NOT COALESCE(pg_catalog.row_security_active(to_regclass('"app"."accounts"')), false) AS result`,
           params: [],
         },

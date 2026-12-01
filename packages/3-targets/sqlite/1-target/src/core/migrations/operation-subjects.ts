@@ -82,8 +82,9 @@ function temporaryValuesOf(call: RecreateTableCall): CallSubjects['temporaryValu
 }
 
 /** What to do about the rows of `tables` that reference deleted rows, true of any delete of them, by a plan or by hand. */
-function referencedRowsAdvice(tables: readonly string[]): string {
-  return `Rows of ${tables.map((table) => `"${table}"`).join(', ')} may reference these rows: delete or change those rows first. A delete with foreign keys on acts on them as each foreign key's ON DELETE says; SQLite migrations run with foreign keys off, so a migration that deletes these rows leaves any rows that reference them in place, then fails at PRAGMA foreign_key_check.`;
+function referencedRowsAdvice(deletedFrom: string, tables: readonly string[]): string {
+  const referencing = tables.map((table) => `"${table}"`).join(', ');
+  return `Rows of ${referencing} may reference the deleted rows of "${deletedFrom}". SQLite migrations run with foreign keys off, so the migration leaves those rows in place and then fails at PRAGMA foreign_key_check: delete or change them first. A delete you run by hand with foreign keys on acts on them as each foreign key's ON DELETE says.`;
 }
 
 /**
@@ -156,7 +157,9 @@ export function sqliteCallSubjects(
             ...ifDefined('model', rowDeletions.get(call)),
             ...ifDefined(
               'keepDataAdvice',
-              referencing.length === 0 ? undefined : referencedRowsAdvice(referencing),
+              referencing.length === 0
+                ? undefined
+                : referencedRowsAdvice(call.tableName, referencing),
             ),
           },
         ],

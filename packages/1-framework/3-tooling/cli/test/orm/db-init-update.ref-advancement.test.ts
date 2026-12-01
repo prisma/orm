@@ -264,7 +264,7 @@ describe.each([
       plannedAdvanceRef: { name: 'db', hash: DEST_HASH },
     });
     expect(applied.exitCode).toBe(0);
-    expect(JSON.stringify(applied.events)).not.toContain('Kept the contract snapshot');
+    expect(JSON.stringify(applied.events)).not.toContain('Kept the');
     expect(envelopeOf(applied.json)).toMatchObject({
       ok: true,
       diagnostics: [
@@ -406,7 +406,7 @@ describe.each([
           severity: 'warn',
           summary: `${changed}, but the contract snapshot of storage ${SIGNATURE_HASH} was not written`,
           why: expect.stringMatching(
-            /EACCES.*\. A later db update reads it as the contract the database is at, to resolve statements such as --rename\.$/,
+            /EACCES.*\. The next db update plans from this snapshot as the contract the database is at, for example to resolve --rename\.$/,
           ),
           nextActions: [
             {

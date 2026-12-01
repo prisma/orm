@@ -68,7 +68,7 @@ async function expectSameStorageRefusal(
     `${label}: ${JSON.stringify(error)}`,
   ).toEqual(['CLI.CONSENT_REQUIRED', false]);
   expect(error.why, label).toContain(
-    'so --delete is not offered: no migration can delete the data, since a database already at this storage runs no migration to reach it.',
+    'Deleting is not offered here: the database schema does not change, so no migration runs on a database that already has it, and none can delete the data.',
   );
 }
 
@@ -107,7 +107,7 @@ export async function reusedTableJourney(
     await refusedFlags(
       journey,
       'M1.03',
-      'New model "Person" is stored where model "Account" was, so without an answer its data would read as the new model\'s.',
+      'The contract removes model "Account" and adds model "Person" in its place in the database, where the data of "Account" still is. Renaming keeps that data as the data of "Person".',
     ),
     'M1.03: asked about Account',
   ).toEqual(sameStorageFlags(journey, MODEL_FLAGS));
@@ -179,7 +179,7 @@ model Order {
 `;
 
 const CASCADE_ADVICE =
-  'Deleting these rows also deletes the rows of "orders" that reference them, as the foreign keys\' ON DELETE says. To keep those rows, first change their references so that they no longer point at these rows.';
+  'Deleting rows of "accounts" also deletes the rows of "orders" that reference them, as the foreign keys\' ON DELETE says. To keep those rows, first change their references so that they no longer point at the deleted rows of "accounts".';
 
 /**
  * `Account` removed and `Person` added in its table, where `Order` references the table with `ON DELETE CASCADE`: the question says that deleting the rows deletes the orders that reference them too, and `--delete` does. `migration plan` does not offer `--delete`, and its route deletes the rows by hand, so its question says it too.
@@ -207,7 +207,7 @@ export async function reusedReferencedTableJourney(journey: StoredNameJourney): 
   expect([error.code, flagsOf(error), error.why], 'M3.03: asked about Account').toEqual([
     'CLI.CONSENT_REQUIRED',
     MODEL_FLAGS,
-    `Delete every row of "accounts" would lose the data of model "Account". New model "Person" is stored where model "Account" was, so without an answer its data would read as the new model's. ${CASCADE_ADVICE} The first answer given at this storage is recorded for every database there, and db update does not ask the others, so give it on a database that still holds the earlier data.`,
+    `The contract removes model "Account" and adds model "Person" in its place in the database, where the data of "Account" still is. Renaming keeps that data as the data of "Person". Deleting the data instead would delete every row of "accounts". ${CASCADE_ADVICE} The database schema does not change, so db update records the first answer for every database with this schema and does not ask the others. Give it on a database that still holds the data this question is about.`,
   ]);
   expect(await planAndApply(journey, ['--delete', 'Account'], 'M3.04')).toEqual([
     { label: 'Delete every row of "accounts"', operationClass: 'destructive' },
@@ -418,7 +418,7 @@ export async function reusedStoredValueJourney(
     await refusedFlags(
       journey,
       'E1.03',
-      'New enum value "Status.VOIDED" stores the value of "Status.CANCELLED"',
+      'The contract removes enum value "Status.CANCELLED" and adds enum value "Status.VOIDED", which stores the same value, "cancelled". Renaming keeps the data that holds "cancelled" as "Status.VOIDED".',
     ),
     'E1.03: asked about Status.CANCELLED',
   ).toEqual(
@@ -521,7 +521,7 @@ export async function requiredReusedStoredValueJourney(
   ).toEqual([
     'MIGRATION.PRECHECK_FAILED',
     [
-      'To keep that data, rename to the member that already stores the value: run `prisma-test db update --rename Status.CANCELLED:Status.VOIDED`',
+      'To keep that data, rename the removed enum value to the one that stores the same value: run `prisma-test db update --rename Status.CANCELLED:Status.VOIDED`',
     ],
   ]);
   expect(
@@ -699,7 +699,7 @@ export async function reusedKeyColumnJourney(journey: StoredNameJourney): Promis
     'MIGRATION.PLANNING_FAILED',
     'Cannot drop column "users"."id": it is the primary key of table "users", and the foreign key of table "posts" references it',
     [
-      'Field "User.id" is removed while new field "User.userId" is stored in its column "id", so answering with --delete would drop the column and add it again for the new field, which a primary key cannot have for rows that already exist, and which the rows of table "posts" would no longer find. To keep the values of the column under the new field, pass --rename User.id:User.userId. To give the new field values of its own instead, pass that rename, then, in each database, change the values yourself: those of the column, and those of the columns of table "posts" that refer to them.',
+      'The contract removes field "User.id" and stores new field "User.userId" in its column "id", so answering with --delete would drop the column and add it again for the new field. The rows already in the table would then have no value in their primary key. The rows of table "posts" would then refer to values that are gone. To keep the values of the column under the new field, pass --rename User.id:User.userId. To give the new field values of its own instead, pass that rename, then, in each database, change the values yourself: those of the column, and those of the columns of table "posts" that refer to them.',
     ],
   ]);
   expect(await applySameStorage(journey, ['--rename', 'User.id:User.userId'], 'K1.04')).toEqual([]);

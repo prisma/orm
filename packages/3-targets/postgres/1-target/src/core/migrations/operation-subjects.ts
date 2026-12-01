@@ -63,7 +63,10 @@ function quotedTables(tables: readonly ReferenceAtDelete[]): string {
  * `DELETE` acts on through each foreign key's `ON DELETE`: none when no other table references them.
  * True of any delete of the rows, by a plan or by hand.
  */
-function referencedRowsAdvice(tables: readonly ReferenceAtDelete[]): string | undefined {
+function referencedRowsAdvice(
+  deletedFrom: string,
+  tables: readonly ReferenceAtDelete[],
+): string | undefined {
   const withAction = (actions: readonly (ReferentialAction | undefined)[]) =>
     tables.filter(({ onDelete }) => actions.includes(onDelete));
   const cascade = withAction(['cascade']);
@@ -89,7 +92,7 @@ function referencedRowsAdvice(tables: readonly ReferenceAtDelete[]): string | un
   if (effects.length === 0) return undefined;
   const listed =
     effects.length === 1 ? effects[0] : `${effects.slice(0, -1).join(', ')} and ${effects.at(-1)}`;
-  return `Deleting these rows also ${listed}, as the foreign keys' ON DELETE says. To keep those rows, first change their references so that they no longer point at these rows.`;
+  return `Deleting rows of "${deletedFrom}" also ${listed}, as the foreign keys' ON DELETE says. To keep those rows, first change their references so that they no longer point at the deleted rows of "${deletedFrom}".`;
 }
 
 /**
@@ -150,7 +153,7 @@ function knownTarget(
       ...ifDefined('model', model),
       ...ifDefined(
         'keepDataAdvice',
-        referencedRowsAdvice(locator.referencesAtDeletes?.get(call) ?? []),
+        referencedRowsAdvice(call.tableName, locator.referencesAtDeletes?.get(call) ?? []),
       ),
     };
   }

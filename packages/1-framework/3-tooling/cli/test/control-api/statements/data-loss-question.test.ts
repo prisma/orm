@@ -225,7 +225,12 @@ describe('dataLossQuestion for a removed model', () => {
 describe('dataLossQuestion for storage a new object takes', () => {
   const app = asNamespaceId('app');
   const loss = (subject: MigrationSubject) =>
-    ({ operationIndex: 0, label: 'An operation', subject, loss: 'drop' }) as const;
+    ({
+      operationIndex: 0,
+      label: 'Delete every row of "accounts"',
+      subject,
+      loss: 'drop',
+    }) as const;
   const contractsOf = (origin: typeof destination, target: typeof destination) => ({
     origin,
     destination: target,
@@ -243,8 +248,8 @@ describe('dataLossQuestion for storage a new object takes', () => {
         contractOf({ app: { models: { Person: { storage: { table: 'accounts' } } } } }),
       ),
     );
-    expect(question.question).toContain(
-      'New model "Person" is stored where model "Account" was, so without an answer its data would read as the new model\'s.',
+    expect(question.question).toBe(
+      'The contract removes model "Account" and adds model "Person" in its place in the database, where the data of "Account" still is. Renaming keeps that data as the data of "Person". Deleting the data instead would delete every row of "accounts".',
     );
   });
 
@@ -257,13 +262,13 @@ describe('dataLossQuestion for storage a new object takes', () => {
       sharedSnapshotAnswer: SHARED_SNAPSHOT_ANSWER,
     });
     expect(question.question).toMatch(
-      /its data would read as the new model's\. The first answer given at this storage is recorded for every database there, and db update does not ask the others, so give it on a database that still holds the earlier data\.$/,
+      /would delete every row of "accounts"\. The database schema does not change, so db update records the first answer for every database with this schema and does not ask the others\. Give it on a database that still holds the data this question is about\.$/,
     );
   });
 
   it('keeps what deleting the rows does when the command does not offer --delete, since the route deletes them by hand', () => {
     const cascade =
-      'Deleting these rows also deletes the rows of "orders" that reference them, as the foreign keys\' ON DELETE says.';
+      'Deleting rows of "accounts" also deletes the rows of "orders" that reference them, as the foreign keys\' ON DELETE says.';
     const question = dataLossQuestion(
       {
         ...loss({ kind: 'model', namespaceId: app, model: 'Account' }),
@@ -278,9 +283,28 @@ describe('dataLossQuestion for storage a new object takes', () => {
       },
     );
     expect({ question: question.question, verbs: question.verbs }).toEqual({
-      question: expect.stringContaining(cascade),
+      question: `The contract removes model "Account" and adds model "Person" in its place in the database, where the data of "Account" still is. Renaming keeps that data as the data of "Person". ${cascade} Route with --rename Account:Person.`,
       verbs: ['rename'],
     });
+  });
+
+  it('lists the operations deleting would run when there are several', () => {
+    const question = dataLossQuestion(
+      loss({ kind: 'model', namespaceId: app, model: 'Account' }),
+      contractsOf(
+        contractOf({ app: { models: { Account: { storage: { table: 'accounts' } } } } }),
+        contractOf({ app: { models: { Person: { storage: { table: 'accounts' } } } } }),
+      ),
+      [],
+      ['Delete every row of "accounts"', 'Drop column "nick" from "accounts"'],
+    );
+    expect(question.question).toBe(
+      [
+        'The contract removes model "Account" and adds model "Person" in its place in the database, where the data of "Account" still is. Renaming keeps that data as the data of "Person". Deleting the data instead would run these operations:',
+        '- Delete every row of "accounts"',
+        '- Drop column "nick" from "accounts"',
+      ].join('\n'),
+    );
   });
 
   it('offers the field stored in the reused column, though the model has another new field', () => {
@@ -307,7 +331,9 @@ describe('dataLossQuestion for storage a new object takes', () => {
     );
     expect([question.forms, question.question]).toEqual([
       { rename: 'User.nick:User.alias' },
-      expect.stringContaining('New field "User.alias" is stored where field "User.nick" was'),
+      expect.stringContaining(
+        'The contract removes field "User.nick" and adds field "User.alias" in its place in the database, where the values of "User.nick" still are.',
+      ),
     ]);
   });
 

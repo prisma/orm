@@ -1381,29 +1381,29 @@ async function executeMigrationPlanCommandInner(
 function sameStorageDelete(invocation: CliInvocation): DeleteUnavailable {
   const dbUpdate = (verb: 'rename' | 'delete', text: string) =>
     `\`${cliCommand(invocation, 'db update', [statementFlag({ verb, text })])}\``;
-  const anyDatabase =
-    'against any one database at this storage whose change policy lets db update change it';
+  const anyDatabase = (flag: string) =>
+    `run ${flag} against any one of them whose change policy lets db update change it`;
   const records =
-    'records the answer for every database at this storage, so db update asks none of them again';
+    'Either way the answer is recorded for every database with this schema, and db update asks none of them again.';
   return ({ kind, described, text, rename, stored }) => {
     const unavailable =
-      'The origin and destination contracts have the same storage, so --delete is not offered: no migration can delete the data, since a database already at this storage runs no migration to reach it. To keep the data, pass the rename.';
-    const recordGone = (once: string, deletesNothing: string) =>
-      `${once}, --rename records the same contract as --delete, so answer this question with \`--rename ${rename}\`, which needs no database, or run ${dbUpdate('delete', text)} ${anyDatabase}: ${deletesNothing}. Either ${records}.`;
+      'Deleting is not offered here: the database schema does not change, so no migration runs on a database that already has it, and none can delete the data.';
+    const recordGone = (once: string) =>
+      `${once}, renaming and deleting leave the same result, so answer this question with the rename, which needs no database, or ${anyDatabase(dbUpdate('delete', text))}. ${records}`;
     switch (kind) {
       case 'field':
       case 'valueObjectField':
-        return `${unavailable} To give the new field values of its own instead, first change the values of ${described} to what the new field should hold, by hand in each database at this storage. Then answer this question with \`--rename ${rename}\`, which needs no database, or run ${dbUpdate('rename', rename)} ${anyDatabase}: it changes nothing there. Either ${records}.`;
+        return `${unavailable} To give the new field values of its own, first change the values of ${described}, by hand in each database with this schema, to what the new field should hold. Then answer this question with the rename, which needs no database, or ${anyDatabase(dbUpdate('rename', rename))}: it changes nothing there. ${records}`;
       case 'enumValue': {
         const value = stored?.value ?? `the value of ${described}`;
         const notTheNewMember =
           stored?.alsoStoredBy === undefined
             ? ''
-            : ` Do not change it to the value of enum value "${stored.alsoStoredBy}": that member stores ${value} too, so nothing would change.`;
-        return `${unavailable} To let it go, first change each stored ${value} to the value of another member of the enum, or to no value where the field is optional, by hand in each database at this storage.${notTheNewMember} ${recordGone(`Once no row holds ${value}`, 'it changes nothing there')}`;
+            : ` (not "${stored.alsoStoredBy}", which stores ${value} too)`;
+        return `${unavailable} To let the data go, first change each stored ${value}, by hand in each database with this schema, to the value of another member of the enum${notTheNewMember}, or to no value where the field is optional. ${recordGone(`Once no row holds ${value}`)}`;
       }
       case 'model':
-        return `${unavailable} To let it go, first delete the rows of ${described} by hand in each database at this storage. ${recordGone('Once the rows are gone', 'it deletes nothing there')}`;
+        return `${unavailable} To let the data go, first delete the rows of ${described} by hand in each database with this schema. ${recordGone('Once the rows are gone')}`;
       case 'storage':
         throw new InvariantError(
           `Unreachable: data no model stores is never renamed, so its question has no answer to route: ${described}`,
@@ -1450,14 +1450,14 @@ function sameStorageRefusal(
   const labels = labelsText(leg.plannedOps.map(({ label }) => label));
   const byHand =
     removed.length === 0
-      ? 'First make the change these operations make by hand in each database at this storage.'
-      : `First delete or change the data of ${andList(removed)} by hand in each database at this storage, so none of it is left.`;
+      ? 'First make the change these operations make by hand in each database with this schema.'
+      : `First delete or change the data of ${andList(removed)} by hand in each database with this schema, so none of it is left.`;
   return errorMigrationPlanningFailed({
     conflicts: [
       {
         kind: 'unsupportedOperation',
-        summary: `Cannot write a migration for ${labels.charAt(0).toLowerCase()}${labels.slice(1)}: the origin and destination contracts have the same storage`,
-        why: `A migration leads from one storage to another, and db migrate refuses one that starts and ends at the same storage; a database already at this storage would run none. ${byHand} Then run \`${cliCommand(invocation, 'db update', flags)}\` against one of them: it runs these operations there and records the change for every database at this storage, so db update asks none of them again.`,
+        summary: `Cannot write a migration to ${labels.charAt(0).toLowerCase()}${labels.slice(1)}: the database schema does not change`,
+        why: `A migration changes the database schema, and db migrate refuses one that leaves the schema as it was, so no database that already has this schema would run it. ${byHand} Then run \`${cliCommand(invocation, 'db update', flags)}\` against one of them: it runs these operations there and records the change for every database with this schema, so db update asks none of them again.`,
       },
     ],
   });

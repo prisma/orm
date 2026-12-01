@@ -480,7 +480,7 @@ describe('db update --to bundle resolution', () => {
             description: 'delete model "Account"',
           },
           repeat:
-            ' Its --delete deletes again whatever is stored by then where the deleted data was, so run it before anything writes there.',
+            ' The command below repeats the --delete, which deletes whatever new data the app has written in place of the deleted data by then, so run it before the app writes any.',
           prompted,
         })),
         {
@@ -495,7 +495,7 @@ describe('db update --to bundle resolution', () => {
             description: 'delete model "billing.Invoice"',
           },
           repeat:
-            ' Its --delete deletes again whatever is stored by then where the deleted data was, so run it before anything writes there.',
+            ' The command below repeats the --delete, which deletes whatever new data the app has written in place of the deleted data by then, so run it before the app writes any.',
           prompted: false,
         },
       ].map((testCase) => ({ ...testCase, mode })),
@@ -549,7 +549,7 @@ describe('db update --to bundle resolution', () => {
               summary: `Database updated, but the contract snapshot of storage ${HASH_A} was not written`,
               why: expect.stringMatching(
                 new RegExp(
-                  `^Could not write it: .*EACCES.*\\. This run's answer \\(${escapeRegExp(applied.description)}\\) is not recorded, so the next db update against a database at this storage asks it again\\.${escapeRegExp(repeat)}$`,
+                  `^Could not write it: .*EACCES.*\\. So this run's answer \\(${escapeRegExp(applied.description)}\\) is not recorded, and the next db update against any database with this schema asks it again\\.${escapeRegExp(repeat)}$`,
                 ),
               ),
               nextActions: [

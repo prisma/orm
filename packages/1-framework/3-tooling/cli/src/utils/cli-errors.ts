@@ -1011,7 +1011,7 @@ export interface UnreadableSnapshot {
 }
 
 const DELETE_FOLDER_COST =
-  'db update then plans with no earlier contract at this storage, so it cannot tell when a new model, field or enum value is stored where an earlier one was, and a ref or migration plan --from that names this contract finds no snapshot of it';
+  "db update then cannot tell when a new model, field or enum value takes the place of a removed one in the database, so it does not ask before the new one reads the removed one's data, and a ref or migration plan --from that names this contract no longer finds it";
 
 /**
  * How an unreadable contract snapshot is put right, said by every command that finds one: the fix
@@ -1021,7 +1021,7 @@ const DELETE_FOLDER_COST =
  */
 export function unreadableSnapshotAdvice(snapshot: UnreadableSnapshot): string {
   if (snapshot.remedy !== undefined) {
-    return `${snapshot.remedy.fix} However the folder ${snapshot.directory} is deleted, ${DELETE_FOLDER_COST}.`;
+    return `${snapshot.remedy.fix} Deleting the folder ${snapshot.directory}, by that fix or by hand, means that ${DELETE_FOLDER_COST}.`;
   }
   return `Restore it from version control, then run the command again. If no good copy exists, delete the folder ${snapshot.directory}: ${DELETE_FOLDER_COST}.`;
 }
@@ -1036,7 +1036,7 @@ export function errorContractSnapshotUnreadable(snapshot: UnreadableSnapshot): A
     'MIGRATION.CONTRACT_SNAPSHOT_UNREADABLE',
     'Cannot plan: the contract snapshot of the contract the database is at cannot be read',
     {
-      why: `The contract snapshot ${snapshot.path} holds the contract the database is at, and it cannot be read: ${snapshot.reason}. Without it db update cannot tell when this contract stores a model, field or enum value where the earlier contract stored another, so it would not ask before that data reads as the new one.`,
+      why: `The contract snapshot ${snapshot.path} holds the contract the database is at, and it cannot be read: ${snapshot.reason}. Without it db update cannot tell when a new model, field or enum value of this contract takes the place of one the earlier contract had, so it would not ask before the new one reads the earlier one's data.`,
       fix: unreadableSnapshotAdvice(snapshot),
       nextActions:
         snapshot.remedy === undefined

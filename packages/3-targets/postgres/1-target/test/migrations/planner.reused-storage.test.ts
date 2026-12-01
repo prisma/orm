@@ -395,7 +395,7 @@ describe('Postgres planner, a new model stored in the table of a model the chang
         loss: 'drop',
         label: 'Delete every row of "accounts"',
         keepDataAdvice:
-          'Deleting these rows also deletes the rows of "orders" that reference them, as the foreign keys\' ON DELETE says. To keep those rows, first change their references so that they no longer point at these rows.',
+          'Deleting rows of "accounts" also deletes the rows of "orders" that reference them, as the foreign keys\' ON DELETE says. To keep those rows, first change their references so that they no longer point at the deleted rows of "accounts".',
       },
     ]);
   });
@@ -487,7 +487,7 @@ describe('Postgres planner, a new model stored in the table of a model the chang
       'Drop table "invoices"',
     ]);
     expect(result.dataLoss.map(({ keepDataAdvice }) => keepDataAdvice)).toEqual([
-      'Deleting these rows also deletes the rows of "orders" that reference them, as the foreign keys\' ON DELETE says. To keep those rows, first change their references so that they no longer point at these rows.',
+      'Deleting rows of "accounts" also deletes the rows of "orders" that reference them, as the foreign keys\' ON DELETE says. To keep those rows, first change their references so that they no longer point at the deleted rows of "accounts".',
       undefined,
     ]);
   });
@@ -517,7 +517,7 @@ describe('Postgres planner, a new model stored in the table of a model the chang
       'Drop table "invoices"',
     ]);
     expect(result.dataLoss.map(({ keepDataAdvice }) => keepDataAdvice)).toEqual([
-      'Deleting these rows also deletes the rows of "orders" that reference them, as the foreign keys\' ON DELETE says. To keep those rows, first change their references so that they no longer point at these rows.',
+      'Deleting rows of "accounts" also deletes the rows of "orders" that reference them, as the foreign keys\' ON DELETE says. To keep those rows, first change their references so that they no longer point at the deleted rows of "accounts".',
       undefined,
     ]);
   });
@@ -550,7 +550,7 @@ describe('Postgres planner, a new model stored in the table of a model the chang
       'Delete every row of "accounts"',
     ]);
     expect(result.dataLoss.map(({ keepDataAdvice }) => keepDataAdvice)).toEqual([
-      'Deleting these rows also deletes the rows of "orders" that reference them, as the foreign keys\' ON DELETE says. To keep those rows, first change their references so that they no longer point at these rows.',
+      'Deleting rows of "accounts" also deletes the rows of "orders" that reference them, as the foreign keys\' ON DELETE says. To keep those rows, first change their references so that they no longer point at the deleted rows of "accounts".',
     ]);
   });
 
@@ -603,7 +603,7 @@ describe('Postgres planner, a new model stored in the table of a model the chang
       contractOf('to', { ...person, ...chain }),
     );
     expect(result.dataLoss.map(({ keepDataAdvice }) => keepDataAdvice)).toEqual([
-      'Deleting these rows also deletes the rows of "orders" and "order_items" that reference them and sets the reference to NULL in the rows of "shipments" that reference them, as the foreign keys\' ON DELETE says. To keep those rows, first change their references so that they no longer point at these rows.',
+      'Deleting rows of "accounts" also deletes the rows of "orders" and "order_items" that reference them and sets the reference to NULL in the rows of "shipments" that reference them, as the foreign keys\' ON DELETE says. To keep those rows, first change their references so that they no longer point at the deleted rows of "accounts".',
     ]);
   });
 
@@ -625,7 +625,7 @@ describe('Postgres planner, a new model stored in the table of a model the chang
       'Add foreign key "orders_account_id_fkey" on "orders"',
     ]);
     expect(result.dataLoss.map(({ keepDataAdvice }) => keepDataAdvice)).toEqual([
-      'Deleting these rows also deletes the rows of "orders" that reference them, as the foreign keys\' ON DELETE says. To keep those rows, first change their references so that they no longer point at these rows.',
+      'Deleting rows of "accounts" also deletes the rows of "orders" that reference them, as the foreign keys\' ON DELETE says. To keep those rows, first change their references so that they no longer point at the deleted rows of "accounts".',
     ]);
   });
 
@@ -654,7 +654,7 @@ describe('Postgres planner, a new model stored in the table of a model the chang
       'Delete every row of "accounts"',
     ]);
     expect(result.dataLoss.map(({ keepDataAdvice }) => keepDataAdvice)).toEqual([
-      'Deleting these rows also deletes the rows of "orders" that reference them, as the foreign keys\' ON DELETE says. To keep those rows, first change their references so that they no longer point at these rows.',
+      'Deleting rows of "accounts" also deletes the rows of "orders" that reference them, as the foreign keys\' ON DELETE says. To keep those rows, first change their references so that they no longer point at the deleted rows of "accounts".',
     ]);
   });
 
@@ -749,7 +749,7 @@ describe('Postgres planner, a new model stored in the table of a model the chang
       contractOf('to', { ...task, ...others }),
     );
     expect(result.dataLoss.map(({ keepDataAdvice }) => keepDataAdvice)).toEqual([
-      'Deleting these rows also deletes the rows of "comments" that reference them, sets the reference to NULL in the rows of "links" that reference them and fails the delete if a row of "notes" references them, as the foreign keys\' ON DELETE says. To keep those rows, first change their references so that they no longer point at these rows.',
+      'Deleting rows of "tasks" also deletes the rows of "comments" that reference them, sets the reference to NULL in the rows of "links" that reference them and fails the delete if a row of "notes" references them, as the foreign keys\' ON DELETE says. To keep those rows, first change their references so that they no longer point at the deleted rows of "tasks".',
     ]);
   });
 
@@ -810,7 +810,7 @@ describe('Postgres planner, a new model stored in the table of a model the chang
       'Delete the rows of "tasks" that hold value "bug" in column "type"',
     ]);
     expect(result.dataLoss.map(({ keepDataAdvice }) => keepDataAdvice)).toEqual([
-      'Deleting these rows also deletes the rows of "comments" that reference them, as the foreign keys\' ON DELETE says. To keep those rows, first change their references so that they no longer point at these rows.',
+      'Deleting rows of "tasks" also deletes the rows of "comments" that reference them, as the foreign keys\' ON DELETE says. To keep those rows, first change their references so that they no longer point at the deleted rows of "tasks".',
     ]);
   });
 });
@@ -830,7 +830,7 @@ describe('Postgres planner, the rows of a removed variant that shares its table'
       contractOf('to', task),
     );
     expect(result.dataLoss.map(({ keepDataAdvice }) => keepDataAdvice)).toEqual([
-      'Deleting these rows also deletes the rows of "tasks" that reference them, as the foreign keys\' ON DELETE says. To keep those rows, first change their references so that they no longer point at these rows.',
+      'Deleting rows of "tasks" also deletes the rows of "tasks" that reference them, as the foreign keys\' ON DELETE says. To keep those rows, first change their references so that they no longer point at the deleted rows of "tasks".',
     ]);
   });
 });

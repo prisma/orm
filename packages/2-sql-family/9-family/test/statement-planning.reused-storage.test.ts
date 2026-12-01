@@ -147,7 +147,7 @@ describe('planStatements, a new field stored in the column of a field the change
       ),
     ).toMatchObject({
       summary: 'Cannot drop column "users"."n": the plan does not allow "destructive" operations',
-      why: 'Field "app.User.nick" is removed while a new field is stored in column "n", and dropping the column produces a "destructive" operation, which this command does not plan: it plans only "additive", "widening" operations. To keep the values of the column under the new field, pass --rename User.nick:User.alias, which needs no "destructive" operation. To let them go, make the change with a command that allows "destructive" operations, such as db update or migration plan.',
+      why: 'The contract removes field "app.User.nick" and stores a new field in its column "n", and dropping the column produces a "destructive" operation, which this command does not plan: it plans only "additive", "widening" operations. To keep the values of the column under the new field, pass --rename User.nick:User.alias, which needs no "destructive" operation. To let them go, make the change with a command that allows "destructive" operations, such as db update or migration plan.',
     });
   });
 });
@@ -167,7 +167,7 @@ describe('planStatements, a new field stored in a key column of a field the chan
       ),
     ).toMatchObject({
       summary: 'Cannot drop column "users"."id": it is the primary key of table "users"',
-      why: `Field "User.id" is removed while new field "User.userId" is stored in its column "id", so answering with --delete would drop the column and add it again for the new field, which a primary key cannot have for rows that already exist. To keep the values of the column under the new field, pass --rename User.id:User.userId. ${route('change the values of the column yourself')}`,
+      why: `The contract removes field "User.id" and stores new field "User.userId" in its column "id", so answering with --delete would drop the column and add it again for the new field. The rows already in the table would then have no value in their primary key. To keep the values of the column under the new field, pass --rename User.id:User.userId. ${route('change the values of the column yourself')}`,
       location: { namespaceId: 'app', entityKind: 'table', entityName: 'users', column: 'id' },
     });
   });
@@ -200,7 +200,7 @@ describe('planStatements, a new field stored in a key column of a field the chan
       ),
     ).toMatchObject({
       summary: 'Cannot drop column "users"."id": the foreign key of table "posts" references it',
-      why: `Field "User.id" is removed while new field "User.userId" is stored in its column "id", so answering with --delete would drop the column and add it again for the new field, which the rows of table "posts" would no longer find. To keep the values of the column under the new field, pass --rename User.id:User.userId. ${route('change the values yourself: those of the column, and those of the columns of table "posts" that refer to them')}`,
+      why: `The contract removes field "User.id" and stores new field "User.userId" in its column "id", so answering with --delete would drop the column and add it again for the new field. The rows of table "posts" would then refer to values that are gone. To keep the values of the column under the new field, pass --rename User.id:User.userId. ${route('change the values yourself: those of the column, and those of the columns of table "posts" that refer to them')}`,
     });
   });
 
@@ -363,7 +363,7 @@ describe('planStatements, a new field stored in a column that objects of the dat
     (_, audit, objects, complete, ownership, reason, consequence) => {
       expect(rejection(planWith(audit, { objects, complete }, ownership))).toMatchObject({
         summary: `Cannot drop column "users"."n": ${reason}`,
-        why: `Field "User.nick" is removed while a new field is stored in column "n", so answering with --delete would drop the column, which needs ${consequence} ${routes}`,
+        why: `The contract removes field "User.nick" and stores a new field in its column "n", so answering with --delete would drop the column, which needs ${consequence} ${routes}`,
       });
       expect(
         planned(
@@ -385,14 +385,14 @@ describe('planStatements, a new field stored in a column that objects of the dat
     ).toMatchObject({
       summary:
         'Cannot drop column "users"."n": trigger "users_audit" of table "users" would be dropped with it, and nothing creates it again',
-      why: `Field "User.nick" is removed while a new field is stored in column "n", so answering with --delete would drop the column. This plan would not create trigger "users_audit" again. ${routes}`,
+      why: `The contract removes field "User.nick" and stores a new field in its column "n", so answering with --delete would drop the column. This plan would not create trigger "users_audit" again. ${routes}`,
     });
     expect(
       rejection(planWith(undefined, { objects: [trigger, blocking], complete: true }, undefined)),
     ).toMatchObject({
       summary:
         'Cannot drop column "users"."n": trigger "users_audit" of table "users" would be dropped with it, and nothing creates it again; view "user_names" uses it, which this plan does not drop first',
-      why: `Field "User.nick" is removed while a new field is stored in column "n", so answering with --delete would drop the column, which needs view "user_names" gone first. This plan would not create trigger "users_audit" again. This plan does not drop view "user_names", so dropping the column would fail. ${routes}`,
+      why: `The contract removes field "User.nick" and stores a new field in its column "n", so answering with --delete would drop the column, which needs view "user_names" gone first. This plan would not create trigger "users_audit" again. This plan does not drop view "user_names", so dropping the column would fail. ${routes}`,
     });
     expect(
       planned(
@@ -414,7 +414,7 @@ describe('planStatements, a new field stored in a column that objects of the dat
     ).toMatchObject({
       summary:
         'Cannot drop column "users"."n": view "user_emails" names table "users", which SQLite rebuilds to drop the column; this plan does not drop it first',
-      why: `Field "User.nick" is removed while a new field is stored in column "n", so answering with --delete would drop the column, which needs view "user_emails" gone first. This plan does not drop view "user_emails", so dropping the column would fail. ${routes}`,
+      why: `The contract removes field "User.nick" and stores a new field in its column "n", so answering with --delete would drop the column, which needs view "user_emails" gone first. This plan does not drop view "user_emails", so dropping the column would fail. ${routes}`,
     });
   });
 
@@ -425,7 +425,7 @@ describe('planStatements, a new field stored in a column that objects of the dat
     ).toMatchObject({
       summary:
         'Cannot drop column "users"."n": trigger "logs_touch" uses it, and would no longer work after the drop',
-      why: `Field "User.nick" is removed while a new field is stored in column "n", so answering with --delete would drop the column. Dropping the column would succeed and leave trigger "logs_touch" not working. ${routes}`,
+      why: `The contract removes field "User.nick" and stores a new field in its column "n", so answering with --delete would drop the column. Dropping the column would succeed and leave trigger "logs_touch" not working. ${routes}`,
     });
     expect(
       planned(
@@ -453,7 +453,7 @@ describe('planStatements, a new field stored in a column that objects of the dat
     expect(rejection(planWith(undefined, dependents, otherSpace(false)))).toMatchObject({
       summary:
         'Cannot drop column "users"."n": contract space "ext" may declare objects that use it',
-      why: `Field "User.nick" is removed while a new field is stored in column "n", so answering with --delete would drop the column. This plan is made from the contracts, which do not show the objects contract space "ext" declares; if one of them uses the column, dropping the column fails in each database. ${routes} To let the values go, run db update --delete User.nick against each database instead, which reads the objects that use the column from the database.`,
+      why: `The contract removes field "User.nick" and stores a new field in its column "n", so answering with --delete would drop the column. This plan is made from the contracts, which do not show the objects contract space "ext" declares; if one of them uses the column, dropping the column fails in each database. ${routes} To let the values go, run db update --delete User.nick against each database instead, which reads the objects that use the column from the database.`,
     });
     expect(
       planned(
@@ -602,7 +602,7 @@ describe('planStoredRewrites, a removed model whose table a new model keeps', ()
       kind: 'unsupportedOperation',
       summary:
         'Cannot delete the rows of model "app.Account": the plan does not allow "destructive" operations',
-      why: 'Model "app.Account" is removed, and new model "app.Person" is stored in its table "accounts", so the plan deletes its rows first, which is a "destructive" operation, and this command plans only "additive", "widening" operations. To keep its rows under the new model, pass --rename Account:Person, which needs no "destructive" operation. To let them go, make the change with a command that allows "destructive" operations, such as db update or migration plan.',
+      why: 'The contract removes model "app.Account" and stores new model "app.Person" in its table "accounts", so the plan first deletes the rows of model "app.Account", which is a "destructive" operation, and this command plans only "additive", "widening" operations. To keep those rows under the new model, pass --rename Account:Person, which needs no "destructive" operation. To let them go, make the change with a command that allows "destructive" operations, such as db update or migration plan.',
       refusedOperationClass: 'destructive',
       location: { namespaceId: 'app', entityKind: 'table', entityName: 'accounts' },
     });

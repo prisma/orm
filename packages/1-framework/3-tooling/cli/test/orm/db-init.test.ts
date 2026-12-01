@@ -801,7 +801,7 @@ describe('db init', () => {
       const storeDir = contractSnapshotDir(migrationsDir, SIGNATURE_HASH);
       expect(await readFile(join(storeDir, 'contract.json'), 'utf-8')).toContain('"Account"');
       expect(JSON.stringify(run.events)).toContain(
-        'could not tell whether a plan from it to this contract asks a question: the planner fell over',
+        'this run could not tell whether changing from that contract to this one asks questions (the planner fell over)',
       );
     });
 
@@ -821,7 +821,7 @@ describe('db init', () => {
       expect(run.exitCode, run.stderr).toBe(0);
       const storeDir = contractSnapshotDir(migrationsDir, SIGNATURE_HASH);
       expect(await readFile(join(storeDir, 'contract.json'), 'utf-8')).not.toContain('"Account"');
-      expect(JSON.stringify(run.events)).not.toContain('Kept the contract snapshot');
+      expect(JSON.stringify(run.events)).not.toContain('Kept the');
     });
 
     it('refuses before connecting when the contract types cannot be rendered', async () => {

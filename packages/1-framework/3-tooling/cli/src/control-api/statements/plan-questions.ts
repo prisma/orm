@@ -702,10 +702,6 @@ function newMemberStoringValueOf(
   )?.name;
 }
 
-/**
- * The rename a removed model, field or enum member can only have been: the one new object stored
- * where it was. Without an answer its data would read as that object's, which the question says.
- */
 /** The field a removed field can only have been renamed to: the one new field stored where it was, else the one new field. */
 function onlyFieldRenameTarget(
   subject: FieldCoordinate,
@@ -730,32 +726,50 @@ function variantWithNoVariantToRenameTo(
   );
 }
 
+/**
+ * For a removed model, field or enum value whose place in the database one new object takes: what
+ * the user changed and what renaming keeps, and what deleting would delete.
+ */
+interface ReusedPlace {
+  readonly lead: string;
+  readonly deleted: 'the data' | 'the values' | 'the value';
+}
+
 function storedInItsPlace(
   subject: MigrationSubject,
   contracts: StatementContracts & { readonly destination: ContractWithDomain },
-): string | undefined {
+): ReusedPlace | undefined {
   if (subject.kind === 'model') {
     if (domainModel(contracts.origin, subject.namespaceId, subject.model)?.base !== undefined) {
       return undefined;
     }
     const [only, ...rest] = newRootModelsStoredAs(subject, contracts, modelsRenamedTo(contracts));
-    return only === undefined || rest.length > 0
-      ? undefined
-      : `New model "${modelStatementText(contracts.destination, only)}" is stored where model "${modelStatementText(contracts.origin, subject)}" was, so without an answer its data would read as the new model's.`;
+    if (only === undefined || rest.length > 0) return undefined;
+    const removed = modelStatementText(contracts.origin, subject);
+    const added = modelStatementText(contracts.destination, only);
+    return {
+      lead: `The contract removes model "${removed}" and adds model "${added}" in its place in the database, where the data of "${removed}" still is. Renaming keeps that data as the data of "${added}".`,
+      deleted: 'the data',
+    };
   }
   if (subject.kind === 'field') {
     const [only, ...rest] = newModelFieldsStoredAs(subject, contracts);
+    if (only === undefined || rest.length > 0) return undefined;
     const model = renamedModel(subject, contracts) ?? subject;
-    return only === undefined || rest.length > 0
-      ? undefined
-      : `New field "${modelStatementText(contracts.destination, model)}.${only}" is stored where field "${modelStatementText(contracts.origin, subject)}.${subject.field}" was, so without an answer its values would read as the new field's.`;
+    const removed = `${modelStatementText(contracts.origin, subject)}.${subject.field}`;
+    const added = `${modelStatementText(contracts.destination, model)}.${only}`;
+    return {
+      lead: `The contract removes field "${removed}" and adds field "${added}" in its place in the database, where the values of "${removed}" still are. Renaming keeps those values as the values of "${added}".`,
+      deleted: 'the values',
+    };
   }
   if (subject.kind === 'enumValue') {
-    const member = newMemberStoringValueOf(subject, contracts);
-    const renamed = renamedEnumValue(subject, contracts) ?? subject;
-    return member === undefined
-      ? undefined
-      : `New enum value "${enumValueStatementText(contracts.destination, { ...renamed, member })}" stores the value of "${enumValueStatementText(contracts.origin, subject)}", so without an answer the data that holds it would read as the new member's.`;
+    const stored = storedEnumValue(subject, contracts);
+    if (stored?.alsoStoredBy === undefined) return undefined;
+    return {
+      lead: `The contract removes enum value "${enumValueStatementText(contracts.origin, subject)}" and adds enum value "${stored.alsoStoredBy}", which stores the same value, ${stored.value}. Renaming keeps the data that holds ${stored.value} as "${stored.alsoStoredBy}".`,
+      deleted: 'the value',
+    };
   }
   return undefined;
 }
@@ -1110,6 +1124,47 @@ function quotedList(items: readonly string[]): string {
  * after a statement renames the model, so the question says to pass one. The question ends with
  * the planner's advice on keeping the data, when it gives any.
  */
+function lossQuestion(
+  operations: readonly string[],
+  lost: string,
+  advice: readonly string[],
+): string {
+  return operations.length > 1
+    ? [
+        `These operations ${lost}:`,
+        ...operations.map((label) => `- ${label}`),
+        ...(advice.length === 0 ? [] : [advice.join(' ')]),
+      ].join('\n')
+    : [`${labelsText(operations)} ${lost}.`, ...advice].join(' ');
+}
+
+/**
+ * The question about a subject whose place a new object takes: what the user changed and what
+ * renaming keeps, then the operations deleting would run, when the command offers delete.
+ */
+function reusedPlaceQuestion(
+  reused: ReusedPlace,
+  operations: readonly string[],
+  deletable: boolean,
+  advice: readonly string[],
+): string {
+  const deleting = `Deleting ${reused.deleted} instead would`;
+  const [only] = operations;
+  if (!deletable) return [reused.lead, ...advice].join(' ');
+  if (operations.length === 1 && only !== undefined) {
+    return [
+      reused.lead,
+      `${deleting} ${only.charAt(0).toLowerCase()}${only.slice(1)}.`,
+      ...advice,
+    ].join(' ');
+  }
+  return [
+    `${reused.lead} ${deleting} run these operations:`,
+    ...operations.map((label) => `- ${label}`),
+    ...(advice.length === 0 ? [] : [advice.join(' ')]),
+  ].join('\n');
+}
+
 export function dataLossQuestion(
   loss: PlannedDataLoss,
   contracts: DataLossContracts,
@@ -1130,7 +1185,6 @@ export function dataLossQuestion(
   const operations = [...new Set(labels)];
   const reused = loss.loss === 'drop' ? storedInItsPlace(loss.subject, contracts) : undefined;
   const advice = [
-    ...(reused === undefined ? [] : [reused]),
     ...typeChangeNote(loss, contracts.canConvert),
     ...changedVariantNote(loss.subject, contracts),
     ...(missingModel === undefined ? [] : [modelRenameAdvice(missingModel, contracts)]),
@@ -1143,13 +1197,9 @@ export function dataLossQuestion(
       : [contracts.sharedSnapshotAnswer]),
   ];
   const question =
-    operations.length > 1
-      ? [
-          `These operations ${lost}:`,
-          ...operations.map((label) => `- ${label}`),
-          ...(advice.length === 0 ? [] : [advice.join(' ')]),
-        ].join('\n')
-      : [`${labelsText(operations)} ${lost}.`, ...advice].join(' ');
+    reused === undefined
+      ? lossQuestion(operations, lost, advice)
+      : reusedPlaceQuestion(reused, operations, contracts.deleteUnavailable === undefined, advice);
   if (loss.loss === 'typeChange' && loss.subject.kind === 'field') {
     if (!contracts.canConvert || contracts.deleteUnavailable !== undefined) {
       return {

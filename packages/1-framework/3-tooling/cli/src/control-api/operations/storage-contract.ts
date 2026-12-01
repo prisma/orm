@@ -171,12 +171,18 @@ async function holdsFiles(directory: string): Promise<boolean> {
  * the warning when this step keeps a snapshot whose plan asks.
  */
 export const SHARED_SNAPSHOT_ANSWER =
-  'The first answer given at this storage is recorded for every database there, and db update does not ask the others, so give it on a database that still holds the earlier data.';
+  'The database schema does not change, so db update records the first answer for every database with this schema and does not ask the others. Give it on a database that still holds the data this question is about.';
 
-export const KEPT_SNAPSHOT_WARNING = `Kept the contract snapshot of this storage: it holds an earlier contract, and a plan from it to this contract asks questions this run did not answer. ${SHARED_SNAPSHOT_ANSWER}`;
+const KEPT_SNAPSHOT =
+  'Kept the existing contract snapshot of this database schema, the earlier contract that db update plans from';
+
+const KEPT_SNAPSHOT_ANSWER =
+  'db update asks those questions on the next database with this schema it runs against, and records the first answer for all of them, so run it on a database that still holds the data they are about.';
+
+export const KEPT_SNAPSHOT_WARNING = `${KEPT_SNAPSHOT}: changing from that contract to this one asks questions this run did not answer. ${KEPT_SNAPSHOT_ANSWER}`;
 
 function cannotTellWarning(reason: string): string {
-  return `Kept the contract snapshot of this storage: it holds an earlier contract, and this run could not tell whether a plan from it to this contract asks a question: ${reason}. ${SHARED_SNAPSHOT_ANSWER}`;
+  return `${KEPT_SNAPSHOT}: this run could not tell whether changing from that contract to this one asks questions (${reason}). If it does, ${KEPT_SNAPSHOT_ANSWER}`;
 }
 
 type Judgement =

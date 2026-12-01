@@ -540,11 +540,11 @@ class StatementPlanner<TCall extends StatementPlanningCall> {
     const rename = `--rename ${fieldStatementText(this.#fromContract, reused.keptBy.from)}:${fieldStatementText(this.#contract, reused.keptBy.to)}`;
     const keyed = keyedColumnRefused(this.#fromContract, this.#contract, reused, location, rename);
     if (keyed !== undefined) return notOk(keyed);
-    const change = `${fieldsText(reused.fields)} ${reused.fields.length === 1 ? 'is' : 'are'} removed while a new field is stored in column "${reused.column}"`;
+    const change = `the contract removes ${fieldsText(reused.fields)} and stores a new field in ${reused.fields.length === 1 ? 'its' : 'their'} column "${reused.column}"`;
     const removed = reused.fields.map((field) => fieldStatementText(this.#fromContract, field));
     const dependentsRefused = this.#dependentsRefusal(
       location,
-      `${removed.length === 1 ? 'Field' : 'Fields'} ${joinedList(removed.map((field) => `"${field}"`))} ${removed.length === 1 ? 'is' : 'are'} removed while a new field is stored in column "${reused.column}"`,
+      `The contract removes ${removed.length === 1 ? 'field' : 'fields'} ${joinedList(removed.map((field) => `"${field}"`))} and stores a new field in ${removed.length === 1 ? 'its' : 'their'} column "${reused.column}"`,
       rename,
       removed.map((field) => `--delete ${field}`).join(' '),
     );
@@ -1202,11 +1202,13 @@ function keyedColumnRefused(
       : [`${foreignKeys} ${referencing.length === 1 ? 'references' : 'reference'} it`]),
   ];
   const lost = [
-    ...(primaryKey ? ['which a primary key cannot have for rows that already exist'] : []),
+    ...(primaryKey
+      ? ['The rows already in the table would then have no value in their primary key.']
+      : []),
     ...(referencing.length === 0
       ? []
       : [
-          `which the rows of ${joinedList(referencing.map((name) => `table "${name}"`))} would no longer find`,
+          `The rows of ${joinedList(referencing.map((name) => `table "${name}"`))} would then refer to values that are gone.`,
         ]),
   ];
   const change =
@@ -1218,7 +1220,7 @@ function keyedColumnRefused(
   return renameRefused(
     undefined,
     `Cannot drop column "${location.table}"."${location.column}": ${roles.join(', and ')}`,
-    `Field "${from}" is removed while new field "${to}" is stored in its column "${reused.column}", so answering with --delete would drop the column and add it again for the new field, ${lost.join(', and ')}. To keep the values of the column under the new field, pass ${rename}. To give the new field values of its own instead, pass that rename, then, in each database, ${change}.`,
+    `The contract removes field "${from}" and stores new field "${to}" in its column "${reused.column}", so answering with --delete would drop the column and add it again for the new field. ${lost.join(' ')} To keep the values of the column under the new field, pass ${rename}. To give the new field values of its own instead, pass that rename, then, in each database, ${change}.`,
     location,
   );
 }

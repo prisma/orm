@@ -18,7 +18,7 @@ import {
 } from './db-update-statement-fixtures';
 
 const DELETING_COSTS =
-  /^Deleting the folder \S+, however it is done, means that db update then plans with no earlier contract at this storage/;
+  /^Deleting the folder \S+, however it is done, means that db update then cannot tell when a new model, field or enum value takes the place of a removed one/;
 
 function escaped(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -133,7 +133,7 @@ describe('executeDbUpdate with statements', () => {
           why: expect.stringContaining(reason),
           fix: expect.stringMatching(
             new RegExp(
-              `^${escaped(advice)}.* ${remedied ? 'However the folder \\S+ is deleted,' : 'delete the folder \\S+:'} db update then plans `,
+              `^${escaped(advice)}.* ${remedied ? 'Deleting the folder \\S+, by that fix or by hand, means that' : 'delete the folder \\S+:'} db update then cannot tell `,
             ),
           ),
           nextActions: remedied
@@ -175,7 +175,7 @@ describe('executeDbUpdate with statements', () => {
       code: 'MIGRATION.CONTRACT_SNAPSHOT_UNREADABLE',
       why: expect.stringContaining('its content recomputes to'),
       fix: expect.stringMatching(
-        /^If the project was upgraded from an earlier release of Prisma 8, follow the app upgrade instructions .* However the folder \S+ is deleted, db update then plans /,
+        /^If the project was upgraded from an earlier release of Prisma 8, follow the app upgrade instructions .* Deleting the folder \S+, by that fix or by hand, means that db update then cannot tell /,
       ),
     });
     expect(failure?.nextActions?.[0]).toMatchObject({
@@ -185,7 +185,11 @@ describe('executeDbUpdate with statements', () => {
     });
     expect(failure?.nextActions?.at(-1)?.label).toMatch(DELETING_COSTS);
     expect(failure?.fix).not.toMatch(/If you delete the folder .* instead/);
-    expect(failure?.fix?.split('db update then plans with no earlier contract')).toHaveLength(2);
+    expect(
+      failure?.fix?.split(
+        'db update then cannot tell when a new model, field or enum value takes the place',
+      ),
+    ).toHaveLength(2);
     expect(calls).toEqual([]);
   });
 

@@ -232,7 +232,7 @@ describe('db update --rename', () => {
           alsoStoredBy: 'Status.VOIDED',
         },
       ],
-      edit: 'change each stored "cancelled" to the value of another member of the enum, or to no value where the field is optional, but not to the value of enum value "Status.VOIDED", which stores "cancelled" too',
+      edit: 'change each stored "cancelled" to the value of another member of the enum (not "Status.VOIDED", which stores "cancelled" too), or to no value where the field is optional',
     },
     {
       subject: { kind: 'field', model: 'User', field: 'nick' },
@@ -261,7 +261,7 @@ describe('db update --rename', () => {
       expect(run.events).toContainEqual({
         kind: 'message',
         severity: 'warn',
-        text: `The storage did not change, so this answer is recorded for every database at this storage, and db update does not ask another of them again. In each other database that still holds the earlier data, do by hand what this run did: ${edit}. A database you already changed needs nothing more.`,
+        text: `The database schema did not change, so db update recorded this answer for every database with this schema and does not ask the others. In each other database that still holds the deleted data, do by hand what this run did: ${edit}. A database you already changed needs nothing more.`,
       });
     },
   );
@@ -299,7 +299,7 @@ describe('db update --rename', () => {
       '{ not json',
     );
     expect(JSON.stringify(run.events)).toContain(
-      'this answer is recorded for every database at this storage',
+      'db update recorded this answer for every database with this schema',
     );
   });
 
@@ -1483,7 +1483,9 @@ describe('db update', () => {
         );
         expect([
           stored.includes('"Account"'),
-          JSON.stringify(run.events).includes('Kept the contract snapshot of this storage'),
+          JSON.stringify(run.events).includes(
+            'Kept the existing contract snapshot of this database schema',
+          ),
         ]).toEqual([kept, kept]);
       },
     );
@@ -1521,7 +1523,7 @@ describe('db update', () => {
       const texts = JSON.stringify(run.events);
       expect([
         texts.includes('Kept the contract snapshot'),
-        texts.includes('this answer is recorded for every database at this storage'),
+        texts.includes('db update recorded this answer for every database with this schema'),
       ]).toEqual([true, false]);
     });
 

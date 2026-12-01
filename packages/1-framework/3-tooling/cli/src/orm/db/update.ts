@@ -130,7 +130,7 @@ function unchangedStorageDeleteWarning(
     );
     return [byHandEdit(kind, named, stored)];
   });
-  return `The storage did not change, so this answer is recorded for every database at this storage, and db update does not ask another of them again. In each other database that still holds the earlier data, do by hand what this run did: ${edits.join('; ')}. A database you already changed needs nothing more.`;
+  return `The database schema did not change, so db update recorded this answer for every database with this schema and does not ask the others. In each other database that still holds the deleted data, do by hand what this run did: ${edits.join('; ')}. A database you already changed needs nothing more.`;
 }
 
 function byHandEdit(
@@ -146,8 +146,8 @@ function byHandEdit(
       const notTheNewMember =
         stored?.alsoStoredBy === undefined
           ? ''
-          : `, but not to the value of enum value "${stored.alsoStoredBy}", which stores ${value} too`;
-      return `change each stored ${value} to the value of another member of the enum, or to no value where the field is optional${notTheNewMember}`;
+          : ` (not "${stored.alsoStoredBy}", which stores ${value} too)`;
+      return `change each stored ${value} to the value of another member of the enum${notTheNewMember}, or to no value where the field is optional`;
     }
     case 'field':
     case 'valueObjectField':

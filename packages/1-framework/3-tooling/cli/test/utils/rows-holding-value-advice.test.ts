@@ -63,7 +63,7 @@ describe('the advice when a removed enum value is still held by rows of a requir
     );
 
     expect(labels(error)).toEqual([
-      'To keep that data, rename to the member that already stores the value: run `{bin} db update --rename Prio.High:Prio.Higher --rename Status.ARCHIVED:Status.RETIRED`',
+      'To keep that data, rename the removed enum value to the one that stores the same value: run `{bin} db update --rename Prio.High:Prio.Higher --rename Status.ARCHIVED:Status.RETIRED`',
     ]);
   });
 
