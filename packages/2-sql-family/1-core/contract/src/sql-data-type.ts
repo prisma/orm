@@ -51,7 +51,7 @@ export type SqlDataTypeSpec<Params extends SqlTypeParams = SqlTypeParams> = Data
   readonly claimsKind?: string;
   /** The id of the type a column of this type is stored as, with the same parameters. A type stored as another declares no texts. */
   readonly storedAs?: DataTypeId;
-  /** The parameters the database catalog prints for parameters as written, when they are not their normal form: PostgreSQL prints no precision for a bare `timestamptz`, though its normal form has precision 6. */
+  /** The parameters the database catalog prints for parameters as written, when they are not their normal form: PostgreSQL prints no precision for a bare `timestamptz`, though its normal form has precision 6. Like `normalize`, it is called only with parameters the schema accepts. */
   readonly catalogParams?: (params: Params) => Params;
   /** The type's name from its parameters, for a type that claims a kind or whose name is its catalog text. */
   readonly render?: (params: Params) => string;
@@ -70,7 +70,7 @@ export interface SqlDataTypeFacts<Params extends SqlTypeParams = SqlTypeParams> 
   readonly storedAs: DataTypeId | undefined;
   /** The normal form of `params`; parameters the type's schema refuses are returned as written. */
   readonly normalize: (params: Params) => Params;
-  /** The parameters the catalog prints for `params` as written: the declared {@link SqlDataTypeSpec.catalogParams}, or else the normal form. */
+  /** The parameters the catalog prints for `params` as written: the declared {@link SqlDataTypeSpec.catalogParams}, or else the normal form; parameters the type's schema refuses are returned as written. */
   readonly catalogParams: (params: Params) => Params;
   readonly render: ((params: Params) => string) | undefined;
   readonly fromReported: ((reported: ReportedSqlType) => Params) | undefined;
