@@ -207,7 +207,7 @@ function unlistedRefusal(
       : 'The plan rewrites an enum value inside JSON only in a column that holds a value object or a list of them.';
   const [first] = changes;
   invariant(first !== undefined, 'an enum with no changed value plans no rewrite to refuse');
-  const advice = `This change cannot be planned yet. Until it can, ${thenEmit(`keep the members and stored values of enum "${enumText(enums, first.enumValue)}" in the contract source as the origin contract has them`)}, and plan again.`;
+  const advice = `This change cannot be planned yet. Until it can, ${thenEmit(`in the contract source, put back the members and stored values of enum "${enumText(enums, first.enumValue)}" as the origin contract has them`)}; then plan again.`;
   const statement = changes.find((change) => change.statement !== undefined)?.statement;
   if (statement === undefined) {
     return {

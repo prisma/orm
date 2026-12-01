@@ -261,7 +261,7 @@ function refused(
     return {
       kind: 'fieldFillRefused',
       summary: `Cannot fill ${fieldText(required, contracts.contract)}: ${reason}`,
-      why: why(`${changeInContractSource('make the field optional')}, then run this command again`),
+      why: why(`${changeInContractSource('make the field optional')}; then run this command again`),
     };
   }
   return {

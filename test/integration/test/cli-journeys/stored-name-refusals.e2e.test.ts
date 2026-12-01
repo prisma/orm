@@ -32,7 +32,7 @@ const SCENARIOS: readonly RefusalScenario[] = [
     conflict: {
       summary:
         'Cannot rename table "accounts" to "users": table "users" is renamed in the same plan',
-      why: 'The table of model "public.Account" changes from "accounts" to "users", and the table of model "public.User" changes from "users" to "accounts". A rename onto a name another rename frees, or takes, needs an order or a temporary name that the plan does not work out, and without the renames the plan would read the rows of table "users" as rows of model "public.Account". Make the change in two plans: first give model "public.Account" the table "prisma_swap_users" and model "public.User" the table "prisma_swap_accounts", tables nothing uses, run contract emit, and plan and apply that; then give model "public.Account" the table "users" and model "public.User" the table "accounts", run contract emit again, and plan again.',
+      why: 'The table of model "public.Account" changes from "accounts" to "users", and the table of model "public.User" changes from "users" to "accounts". A rename onto a name another rename frees, or takes, needs an order or a temporary name that the plan does not work out, and without the renames the plan would read the rows of table "users" as rows of model "public.Account". Make the change in two plans. First, in the contract source, give model "public.Account" the table "prisma_swap_users" and model "public.User" the table "prisma_swap_accounts", tables nothing uses; then run `prisma contract emit`; then plan and apply that. Second, give model "public.Account" the table "users" and model "public.User" the table "accounts"; then run `prisma contract emit`; then plan again.',
       location: { namespaceId: 'public', entityKind: 'table', entityName: 'accounts' },
     },
     steps: [
@@ -85,7 +85,7 @@ const SCENARIOS: readonly RefusalScenario[] = [
     args: [],
     conflict: {
       summary: 'Cannot rename column "users"."x" to "y": column "y" is renamed in the same plan',
-      why: 'The column of field "public.User.a" changes from "x" to "y", and the column of field "public.User.b" changes from "y" to "x". A rename onto a name another rename frees, or takes, needs an order or a temporary name that the plan does not work out, and without the renames the plan would read the values of column "y" as values of field "public.User.a". Make the change in two plans: first give field "public.User.a" the column "prisma_swap_y" and field "public.User.b" the column "prisma_swap_x", columns nothing uses, run contract emit, and plan and apply that; then give field "public.User.a" the column "y" and field "public.User.b" the column "x", run contract emit again, and plan again.',
+      why: 'The column of field "public.User.a" changes from "x" to "y", and the column of field "public.User.b" changes from "y" to "x". A rename onto a name another rename frees, or takes, needs an order or a temporary name that the plan does not work out, and without the renames the plan would read the values of column "y" as values of field "public.User.a". Make the change in two plans. First, in the contract source, give field "public.User.a" the column "prisma_swap_y" and field "public.User.b" the column "prisma_swap_x", columns nothing uses; then run `prisma contract emit`; then plan and apply that. Second, give field "public.User.a" the column "y" and field "public.User.b" the column "x"; then run `prisma contract emit`; then plan again.',
       location: { namespaceId: 'public', entityKind: 'table', entityName: 'users', column: 'x' },
     },
     steps: [
@@ -117,7 +117,7 @@ const SCENARIOS: readonly RefusalScenario[] = [
     conflict: {
       summary:
         'Cannot rename table "users" to "people": another rename in the same plan takes table name "users"',
-      why: 'The table of model "public.User" changes from "users" to "people", and model "public.Account" is renamed to "public.Member", which renames table "accounts" to "users". A rename onto a name another rename frees, or takes, needs an order or a temporary name that the plan does not work out. Make the change in two plans: first give model "public.User" the table "prisma_swap_people" and model "public.Member" the table "prisma_swap_users", tables nothing uses, run contract emit, and plan and apply that with the same statements; then give model "public.User" the table "people" and model "public.Member" the table "users", run contract emit again, and plan again without them.',
+      why: 'The table of model "public.User" changes from "users" to "people", and model "public.Account" is renamed to "public.Member", which renames table "accounts" to "users". A rename onto a name another rename frees, or takes, needs an order or a temporary name that the plan does not work out. Make the change in two plans. First, in the contract source, give model "public.User" the table "prisma_swap_people" and model "public.Member" the table "prisma_swap_users", tables nothing uses; then run `prisma contract emit`; then plan and apply that with the same statements. Second, give model "public.User" the table "people" and model "public.Member" the table "users"; then run `prisma contract emit`; then plan again without them.',
       location: { namespaceId: 'public', entityKind: 'table', entityName: 'users' },
     },
     steps: [
@@ -167,7 +167,7 @@ const SCENARIOS: readonly RefusalScenario[] = [
     conflict: {
       summary:
         'Cannot rename table "users" to "accounts": table "accounts" is renamed in the same plan',
-      why: 'The table of model "public.User" changes from "users" to "accounts", and model "public.Account" is renamed to "public.Member", which renames table "accounts" to "members". A rename onto a name another rename frees, or takes, needs an order or a temporary name that the plan does not work out, and without the renames the plan would read the rows of table "accounts" as rows of model "public.User". Make the change in two plans: first give model "public.User" the table "prisma_swap_accounts" and model "public.Member" the table "prisma_swap_members", tables nothing uses, run contract emit, and plan and apply that with the same statements; then give model "public.User" the table "accounts" and model "public.Member" the table "members", run contract emit again, and plan again without them.',
+      why: 'The table of model "public.User" changes from "users" to "accounts", and model "public.Account" is renamed to "public.Member", which renames table "accounts" to "members". A rename onto a name another rename frees, or takes, needs an order or a temporary name that the plan does not work out, and without the renames the plan would read the rows of table "accounts" as rows of model "public.User". Make the change in two plans. First, in the contract source, give model "public.User" the table "prisma_swap_accounts" and model "public.Member" the table "prisma_swap_members", tables nothing uses; then run `prisma contract emit`; then plan and apply that with the same statements. Second, give model "public.User" the table "accounts" and model "public.Member" the table "members"; then run `prisma contract emit`; then plan again without them.',
       location: { namespaceId: 'public', entityKind: 'table', entityName: 'users' },
     },
     steps: [
@@ -221,7 +221,7 @@ const SCENARIOS: readonly RefusalScenario[] = [
     conflict: {
       summary:
         'Cannot rename column "users"."x" to "y": another rename in the same plan takes column name "x"',
-      why: 'The column of field "public.User.a" changes from "x" to "y", and field "public.User.b" is renamed to "public.User.c", which renames column "b" to "x". A rename onto a name another rename frees, or takes, needs an order or a temporary name that the plan does not work out. Make the change in two plans: first give field "public.User.a" the column "prisma_swap_y" and field "public.User.c" the column "prisma_swap_x", columns nothing uses, run contract emit, and plan and apply that with the same statements; then give field "public.User.a" the column "y" and field "public.User.c" the column "x", run contract emit again, and plan again without them.',
+      why: 'The column of field "public.User.a" changes from "x" to "y", and field "public.User.b" is renamed to "public.User.c", which renames column "b" to "x". A rename onto a name another rename frees, or takes, needs an order or a temporary name that the plan does not work out. Make the change in two plans. First, in the contract source, give field "public.User.a" the column "prisma_swap_y" and field "public.User.c" the column "prisma_swap_x", columns nothing uses; then run `prisma contract emit`; then plan and apply that with the same statements. Second, give field "public.User.a" the column "y" and field "public.User.c" the column "x"; then run `prisma contract emit`; then plan again without them.',
       location: { namespaceId: 'public', entityKind: 'table', entityName: 'users', column: 'x' },
     },
     steps: [
@@ -252,7 +252,7 @@ const SCENARIOS: readonly RefusalScenario[] = [
     args: ['--rename', 'User.b:User.c'],
     conflict: {
       summary: 'Cannot rename column "users"."x" to "b": column "b" is renamed in the same plan',
-      why: 'The column of field "public.User.a" changes from "x" to "b", and field "public.User.b" is renamed to "public.User.c", which renames column "b" to "c". A rename onto a name another rename frees, or takes, needs an order or a temporary name that the plan does not work out, and without the renames the plan would read the values of column "b" as values of field "public.User.a". Make the change in two plans: first give field "public.User.a" the column "prisma_swap_b" and field "public.User.c" the column "prisma_swap_c", columns nothing uses, run contract emit, and plan and apply that with the same statements; then give field "public.User.a" the column "b" and field "public.User.c" the column "c", run contract emit again, and plan again without them.',
+      why: 'The column of field "public.User.a" changes from "x" to "b", and field "public.User.b" is renamed to "public.User.c", which renames column "b" to "c". A rename onto a name another rename frees, or takes, needs an order or a temporary name that the plan does not work out, and without the renames the plan would read the values of column "b" as values of field "public.User.a". Make the change in two plans. First, in the contract source, give field "public.User.a" the column "prisma_swap_b" and field "public.User.c" the column "prisma_swap_c", columns nothing uses; then run `prisma contract emit`; then plan and apply that with the same statements. Second, give field "public.User.a" the column "b" and field "public.User.c" the column "c"; then run `prisma contract emit`; then plan again without them.',
       location: { namespaceId: 'public', entityKind: 'table', entityName: 'users', column: 'x' },
     },
     steps: [
@@ -284,7 +284,7 @@ const SCENARIOS: readonly RefusalScenario[] = [
     conflict: {
       summary:
         'Cannot rename table "users" to "accounts": the schema being planned from already has a table "accounts"',
-      why: 'The table of model "public.User" changes from "users" to "accounts", and the schema being planned from already has table "accounts", the table of model "public.Account". Without the rename the plan would read the rows of table "accounts" as rows of model "public.User". Make the change in two plans: first remove model "public.Account", or keep it and change its table to a name nothing uses, such as "prisma_swap_accounts", run contract emit, and plan and apply that; then make this change, run contract emit again, and plan again.',
+      why: 'The table of model "public.User" changes from "users" to "accounts", and the schema being planned from already has table "accounts", the table of model "public.Account". Without the rename the plan would read the rows of table "accounts" as rows of model "public.User". Make the change in two plans. First, in the contract source, remove model "public.Account", or keep it and change its table to a name nothing uses, such as "prisma_swap_accounts"; then run `prisma contract emit`; then plan and apply that. Second, make this change; then run `prisma contract emit`; then plan again.',
       location: { namespaceId: 'public', entityKind: 'table', entityName: 'users' },
     },
     steps: [
@@ -327,7 +327,7 @@ const SCENARIOS: readonly RefusalScenario[] = [
     conflict: {
       summary:
         'Cannot rename table "users" to "accounts": the schema being planned from already has a table "accounts"',
-      why: 'The table of model "public.User" changes from "users" to "accounts", and the schema being planned from already has table "accounts", the table of model "public.Account". Without the rename the plan would read the rows of table "accounts" as rows of model "public.User". Make the change in two plans: first remove model "public.Account", or keep it and change its table to a name nothing uses, such as "prisma_swap_accounts", run contract emit, and plan and apply that; then make this change, run contract emit again, and plan again.',
+      why: 'The table of model "public.User" changes from "users" to "accounts", and the schema being planned from already has table "accounts", the table of model "public.Account". Without the rename the plan would read the rows of table "accounts" as rows of model "public.User". Make the change in two plans. First, in the contract source, remove model "public.Account", or keep it and change its table to a name nothing uses, such as "prisma_swap_accounts"; then run `prisma contract emit`; then plan and apply that. Second, make this change; then run `prisma contract emit`; then plan again.',
       location: { namespaceId: 'public', entityKind: 'table', entityName: 'users' },
     },
     steps: [
@@ -359,7 +359,7 @@ const SCENARIOS: readonly RefusalScenario[] = [
     conflict: {
       summary:
         'Cannot rename column "users"."x" to "y": the schema being planned from already has a column "y" on table "users"',
-      why: 'The column of field "public.User.a" changes from "x" to "y", and the schema being planned from already has column "y" on table "users", the column of field "public.User.b". Without the rename the plan would read the values of column "y" as values of field "public.User.a". Make the change in two plans: first remove field "public.User.b", or keep it and change its column to a name nothing uses, such as "prisma_swap_y", run contract emit, and plan and apply that; then make this change, run contract emit again, and plan again.',
+      why: 'The column of field "public.User.a" changes from "x" to "y", and the schema being planned from already has column "y" on table "users", the column of field "public.User.b". Without the rename the plan would read the values of column "y" as values of field "public.User.a". Make the change in two plans. First, in the contract source, remove field "public.User.b", or keep it and change its column to a name nothing uses, such as "prisma_swap_y"; then run `prisma contract emit`; then plan and apply that. Second, make this change; then run `prisma contract emit`; then plan again.',
       location: { namespaceId: 'public', entityKind: 'table', entityName: 'users', column: 'x' },
     },
     steps: [

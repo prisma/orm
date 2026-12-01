@@ -2428,7 +2428,6 @@
 ./family/control: function storedValueSubjects<TRemoval extends OpFactoryCall>(calls: ReadonlyMap<OpFactoryCall, StoredValueRewrite>, classes: StoredValueCallClasses<TRemoval>): ReadonlyMap<OpFactoryCall, StoredValueSubject>
 ./family/control: function subjectsOfCalls(calls: readonly CallSubjects[], context: SubjectContext): MigrationPlanSubjects
 ./family/control: function thenEmit(change: string): string
-./family/control: function thenEmitAgain(change: string): string
 ./family/control: function unconvertedFieldOf(step: SqlMigrationPlanOperationStep, contract: ContractWithDomain): MigrationSubject | undefined
 ./family/control: function unknownCallNames<TCall extends { readonly factoryName: string; }>(calls: readonly TCall[]): ReadonlyMap<TCall, string>
 ./family/control: function unmatchedColumnRename(rename: ColumnRenameRequest, reason: string): StructuredError

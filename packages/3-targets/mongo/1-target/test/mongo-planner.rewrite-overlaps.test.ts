@@ -22,10 +22,10 @@ const why = (noun: string, advice: string) =>
   `${ONE_AT_A_TIME} An operation that reads a ${noun} another operation of the same migration writes acts on what that operation wrote: at once when it runs later, and when the migration runs again after a later operation stops. ${advice}`;
 
 const RENAME_ADVICE =
-  'Make the change as two changes to the contract source, and apply the first, by a migration or by db update, before you make the second: first rename the keys or fields to names nothing else uses, run contract emit, and apply that; then rename them to their final names, run contract emit again, and apply that.';
+  'Make the change as two changes to the contract source. First, rename the keys or fields to names nothing else uses; then run `prisma contract emit`; then apply that, by a migration or by db update. Second, rename them to their final names; then run `prisma contract emit`; then apply that.';
 
 const FILL_ADVICE =
-  'Make the change as two changes to the contract source, and apply the first, by a migration or by db update, before you make the second: first make the rename, without the new required field, run contract emit, and apply that; then add the new field, run contract emit again, and apply that.';
+  'Make the change as two changes to the contract source. First, make the rename, without the new required field; then run `prisma contract emit`; then apply that, by a migration or by db update. Second, add the new field; then run `prisma contract emit`; then apply that.';
 
 /** Users holding a list of `Address` value objects. */
 function addressUsers(seed: string, address: Record<string, FieldTypeSpec>) {
@@ -318,7 +318,7 @@ describe('MongoMigrationPlanner, a new required field under a stored name a rena
 });
 
 const REMOVE_ADVICE = (noun: string) =>
-  `Make the change as two changes to the contract source, and apply the first, by a migration or by db update, before you make the second: first remove the ${noun} whose name the rename takes, run contract emit, and apply that; then make the rename, run contract emit again, and apply that.`;
+  `Make the change as two changes to the contract source. First, remove the ${noun} whose name the rename takes; then run \`prisma contract emit\`; then apply that, by a migration or by db update. Second, make the rename; then run \`prisma contract emit\`; then apply that.`;
 
 describe('MongoMigrationPlanner, a rename onto a name the origin also stores', () => {
   it('removes the field the origin stores under that name, and refuses the plan', () => {

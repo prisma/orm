@@ -351,28 +351,23 @@ export function documentMovesText(moves: readonly DocumentMove[]): string {
  * The step after every change of the contract source: commands read the emitted contract, not the
  * source, so a change the user makes there reaches them only once it is emitted.
  */
-const EMIT_STEP = 'run contract emit';
+const EMIT_STEP = 'run `prisma contract emit`';
 
-/** `change`, which does not say where it is made: "X in the contract source, run contract emit". */
+/** `change`, which does not say where it is made: "X in the contract source; then run `prisma contract emit`". */
 export function changeInContractSource(change: string): string {
   return thenEmit(`${change} in the contract source`);
 }
 
-/** `change`, which itself says it is made in the contract source, then the emit step: "X, run contract emit". */
+/** `change`, which itself says it is made in the contract source, then the emit step: "X; then run `prisma contract emit`". */
 export function thenEmit(change: string): string {
-  return `${change}, ${EMIT_STEP}`;
-}
-
-/** A later change of the contract source, after an earlier one was emitted: "X, run contract emit again". */
-export function thenEmitAgain(change: string): string {
-  return `${change}, ${EMIT_STEP} again`;
+  return `${change}; then ${EMIT_STEP}`;
 }
 
 /**
  * A change made in two plans, each after its own change of the contract source: `first` frees what
  * the change needs, and `then` makes it. Each plan reads the emitted contract, so each step runs
- * `contract emit` before it plans. `statements` names the statements the first plan repeats and the
- * second leaves out; `firstDoes` says what applying the first plan achieves.
+ * `prisma contract emit` before it plans. `statements` names the statements the first plan repeats
+ * and the second leaves out; `firstDoes` says what applying the first plan achieves.
  */
 export function twoPlansText(
   first: string,
@@ -387,7 +382,7 @@ export function twoPlansText(
   const leftOut =
     statements === undefined ? '' : ` without ${statements === 'statement' ? 'it' : 'them'}`;
   const achieves = firstDoes === undefined ? '' : `, ${firstDoes}`;
-  return `Make the change in two plans: first ${thenEmit(first)}, and plan and apply that${repeated}${achieves}; then ${thenEmitAgain(then)}, and plan again${leftOut}.`;
+  return `Make the change in two plans. First, ${thenEmit(`in the contract source, ${first}`)}; then plan and apply that${repeated}${achieves}. Second, ${thenEmit(then)}; then plan again${leftOut}.`;
 }
 
 /**
@@ -395,5 +390,5 @@ export function twoPlansText(
  * a migration or by `db update`: `first` frees what the change needs, and `then` makes it.
  */
 export function twoContractChangesText(first: string, then: string): string {
-  return `Make the change as two changes to the contract source, and apply the first, by a migration or by db update, before you make the second: first ${thenEmit(first)}, and apply that; then ${thenEmitAgain(then)}, and apply that.`;
+  return `Make the change as two changes to the contract source. First, ${thenEmit(first)}; then apply that, by a migration or by db update. Second, ${thenEmit(then)}; then apply that.`;
 }

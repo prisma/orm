@@ -167,7 +167,7 @@ withTempDir(({ createTempDir }) => {
             planningFailure({
               summary:
                 'Cannot change the stored values of enum "Status": enum values "Status.ACTIVE" and "Status.ARCHIVED" move stored values in a cycle, "active" to "archived" and "archived" to "active", and a rewrite of one would overwrite the other before it is read',
-              why: 'The plan rewrites a changed stored value in every row that holds it, one value after another, and no order of the rewrites moves values in a cycle. Make the change in two plans: first give "Status.ACTIVE" a stored value no member stores, such as "prisma_swap", and give "Status.ARCHIVED" the stored value "active", run contract emit, and plan and apply that; then give "Status.ACTIVE" the stored value "archived", run contract emit again, and plan again.',
+              why: 'The plan rewrites a changed stored value in every row that holds it, one value after another, and no order of the rewrites moves values in a cycle. Make the change in two plans. First, in the contract source, give "Status.ACTIVE" a stored value no member stores, such as "prisma_swap", and give "Status.ARCHIVED" the stored value "active"; then run `prisma contract emit`; then plan and apply that. Second, give "Status.ACTIVE" the stored value "archived"; then run `prisma contract emit`; then plan again.',
             }),
           );
 

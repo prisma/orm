@@ -302,9 +302,9 @@ describe('a primary key moved off a column the same plan drops', () => {
 });
 
 const dbUpdateAdvice =
-  'With db update, drop that foreign key yourself, run db update, then add the foreign key back if you still want it.';
+  'With db update, drop that foreign key yourself; then run db update; then add the foreign key back if you still want it.';
 const declaredDbUpdateAdvice =
-  'With db update, drop that foreign key yourself and leave it out of the contract source, run contract emit, then run db update. Then add the foreign key back to both if you still want it, run contract emit again, and run db update again.';
+  'With db update, drop that foreign key yourself; then leave it out of the contract source; then run `prisma contract emit`; then run db update. Then, if you still want the foreign key, add it back to the database yourself and to the contract source; then run `prisma contract emit`; then run db update again.';
 const migrationNewAdvice =
   'write the change as its own migration with prisma migration new, dropping that foreign key before the key change and adding it back after it.';
 
@@ -314,7 +314,7 @@ describe('a primary key change the plan cannot make', () => {
     kind: 'foreignKeyConflict',
     summary:
       'Primary key "user_pkey" on "public"."user" cannot change while foreign key "entry_userId_fkey" on "audit"."entry" references it, and the control policy does not let this plan change "audit"."entry".',
-    why: `With migration plan, give "audit"."entry" a control policy that lets this plan change it in the contract source, run contract emit, and plan again, or ${migrationNewAdvice} ${declaredDbUpdateAdvice}`,
+    why: `With migration plan, in the contract source, give "audit"."entry" a control policy that lets this plan change it; then run \`prisma contract emit\`; then plan again. Or ${migrationNewAdvice} ${declaredDbUpdateAdvice}`,
     location: { entityKind: 'table', entityName: 'entry', constraint: 'entry_userId_fkey' },
   };
 
@@ -406,7 +406,7 @@ describe('a primary key change the plan cannot make', () => {
           kind: 'foreignKeyConflict',
           summary:
             'Primary key "user_pkey" on "public"."user" cannot change while foreign key "post_authorId_fkey" on "public"."post" references it, and the contract does not declare "public"."post".',
-          why: 'This plan allows only additive changes, as db init does, so it cannot change a primary key. Run db update instead, which drops "public"."post" together with its foreign key. To keep "public"."post", first add "public"."post" to the contract source, run contract emit.',
+          why: 'This plan allows only additive changes, as db init does, so it cannot change a primary key. Run db update instead, which drops "public"."post" together with its foreign key. To keep "public"."post", first add "public"."post" to the contract source; then run `prisma contract emit`; then run db update.',
           location: { entityKind: 'table', entityName: 'post', constraint: 'post_authorId_fkey' },
         },
       ],
@@ -459,7 +459,7 @@ describe('a primary key change the plan cannot make', () => {
           kind: 'foreignKeyConflict',
           summary:
             'Primary key "user_pkey" on "public"."user" cannot change while foreign key "entry_userId_fkey" on "audit"."entry" references it, and the contract does not declare schema "audit", whose tables a plan never drops.',
-          why: `With migration plan, declare "audit"."entry" in the contract source, run contract emit, and plan again, or ${migrationNewAdvice} ${dbUpdateAdvice}`,
+          why: `With migration plan, declare "audit"."entry" in the contract source; then run \`prisma contract emit\`; then plan again. Or ${migrationNewAdvice} ${dbUpdateAdvice}`,
           location: { entityKind: 'table', entityName: 'entry', constraint: 'entry_userId_fkey' },
         },
       ],
@@ -517,7 +517,7 @@ describe('a primary key change the plan cannot make', () => {
       conflicts: [
         {
           ...controlPolicyRefusal,
-          why: `With migration plan, give "audit"."entry" a control policy that lets this plan change it in the contract source, run contract emit, and plan again, or ${migrationNewAdvice} ${dbUpdateAdvice}`,
+          why: `With migration plan, in the contract source, give "audit"."entry" a control policy that lets this plan change it; then run \`prisma contract emit\`; then plan again. Or ${migrationNewAdvice} ${dbUpdateAdvice}`,
         },
       ],
     });

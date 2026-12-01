@@ -355,8 +355,8 @@ describe('planning an application beside a pack that declares the extension', ()
       conflicts: [
         {
           kind: 'unsupportedOperation',
-          summary: `Extension "vector" is declared in namespace "${namespaceId}" by this contract, and an extension pack declares it in namespace "unbound".`,
-          why: 'Remove this declaration from the contract source, run contract emit, then run this command again; the pack installs the extension.',
+          summary: `Extension "vector" is declared in namespace "${namespaceId}" by this contract, and an extension declares it in namespace "unbound".`,
+          why: 'Remove this declaration from the contract source; then run `prisma contract emit`; then run this command again. The extension that declares it installs it.',
         },
       ],
     });

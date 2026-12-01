@@ -245,7 +245,7 @@ describe('MongoMigrationRunner, a validator change that checks the documents fir
         throw new Error('Expected the validator change to stop at its document check');
       }
       expect(fromExtension.failure.why).toBe(
-        `This validator change makes "plan" required. It has _id ObjectId("64b7f0c2a1b2c3d4e5f60718"). That document has no "plan". Find them all with ${query} in mongosh. ${NO_VALIDATOR_BY_HAND} This migration belongs to an extension: its operations come from the extension's package, not from a migration.ts in this project. This operation did not change the validator. Once the documents are fixed, run the command again; operations that already ran are skipped. The failed apply changed nothing.`,
+        `This validator change makes "plan" required. It has _id ObjectId("64b7f0c2a1b2c3d4e5f60718"). That document has no "plan". Find them all with ${query} in mongosh. ${NO_VALIDATOR_BY_HAND} This migration belongs to an extension, so only a new version of the extension can change its operations. This operation did not change the validator. Once the documents are fixed, run the command again; operations that already ran are skipped. The failed apply changed nothing.`,
       );
     },
     timeouts.spinUpMongoMemoryServer,

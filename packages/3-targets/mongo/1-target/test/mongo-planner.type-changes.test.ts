@@ -290,7 +290,7 @@ describe('MongoMigrationPlanner, a field whose type changes', () => {
           kind: 'typeChangeRefused',
           summary:
             'Cannot change the type of field "User.zip" in collection "users": its stored name "addr.zip" cannot be rewritten: MongoDB reads a name containing "." as a path into embedded documents',
-          why: 'A cast or a conversion would have to rewrite the field. Keep its type in the contract source, or store it there under a name without "." that does not start with "$", run contract emit, then run this command again.',
+          why: 'A cast or a conversion would have to rewrite the field. Put back the field\'s old type in the contract source, or give the field, with @map, a stored name without "." that does not start with "$"; then run `prisma contract emit`; then run this command again.',
         },
       ]);
     });
@@ -309,7 +309,7 @@ describe('MongoMigrationPlanner, a field whose type changes', () => {
           kind: 'typeChangeRefused',
           summary:
             'Cannot cast field "age" in collection "readings": it is a time-series collection',
-          why: "MongoDB updates the documents of a time-series collection only through its metaField, so the values of the field cannot be cast. Keep the field's type in the contract source, run contract emit, then run this command again.",
+          why: "MongoDB updates the documents of a time-series collection only through its metaField, so the values of the field cannot be cast. Put back the field's old type in the contract source; then run `prisma contract emit`; then run this command again.",
         },
       ]);
     });
@@ -342,7 +342,7 @@ describe('MongoMigrationPlanner, a field whose type changes', () => {
           kind: 'typeChangeRefused',
           summary:
             'Cannot cast field "age" of model "User" in collection "people": model "Admin" stores it in the same collection',
-          why: 'Collection "people" stores several models and no discriminator tells their documents apart, so casting the field would cast it in the documents of "Admin" too. To change it in "User" documents only, move the models to separate collections, or keep the field\'s type in the contract source, run contract emit, then run this command again.',
+          why: 'Collection "people" stores several models and no discriminator tells their documents apart, so casting the field would cast it in the documents of "Admin" too. To change it in "User" documents only, move the models to separate collections. Or put back the field\'s old type in the contract source; then run `prisma contract emit`; then run this command again.',
         },
       ]);
     });

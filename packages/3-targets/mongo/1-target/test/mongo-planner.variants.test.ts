@@ -340,7 +340,7 @@ describe('MongoMigrationPlanner, variant rewrites it refuses', () => {
       {
         kind: 'statementRefused',
         summary: 'Cannot convert variant "Bug": collection "tasks" is a time-series collection',
-        why: 'MongoDB updates the documents of a time-series collection only through its metaField, so the plan does not rewrite or delete the documents of a variant there. Keep the variant and its discriminator value in the contract source, run contract emit, then run this command again.',
+        why: 'MongoDB updates the documents of a time-series collection only through its metaField, so the plan does not rewrite or delete the documents of a variant there. Put back the variant and its discriminator value in the contract source; then run `prisma contract emit`; then run this command again.',
       },
     ]);
   });
@@ -359,7 +359,7 @@ describe('MongoMigrationPlanner, variant rewrites it refuses', () => {
         kind: 'unsupportedOperation',
         summary:
           'Cannot delete the documents of variant "Bug": collection "tasks" is a time-series collection',
-        why: 'MongoDB updates the documents of a time-series collection only through its metaField, so the plan does not rewrite or delete the documents of a variant there. Keep the variant and its discriminator value in the contract source, run contract emit, then run this command again.',
+        why: 'MongoDB updates the documents of a time-series collection only through its metaField, so the plan does not rewrite or delete the documents of a variant there. Put back the variant and its discriminator value in the contract source; then run `prisma contract emit`; then run this command again.',
       },
     ]);
   });

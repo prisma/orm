@@ -183,7 +183,7 @@ describe('a root model paired only by storage', () => {
           kind: 'unsupportedOperation',
           summary:
             'Cannot rename field "a" to "b" in collection "tasks": the field is an embedded relation',
-          why: 'The stored name of embedded relation "Task.addr" changes from "a" to "b", and renaming an embedded relation is not supported in this release. Keep the stored name "a" in the contract source, run contract emit, then run this command again.',
+          why: 'The stored name of embedded relation "Task.addr" changes from "a" to "b", and renaming an embedded relation is not supported in this release. Put back the stored name "a" in the contract source; then run `prisma contract emit`; then run this command again.',
         },
       ],
     });

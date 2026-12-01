@@ -38,6 +38,7 @@ import {
   changeInContractSource,
   joinedList,
   ONE_AT_A_TIME,
+  thenEmit,
   twoContractChangesText,
   twoPlansText,
 } from './mongo-plan-text';
@@ -283,7 +284,7 @@ function enumTwoMigrationsAdvice(enums: EnumComparison): string {
  * can run again after a stop. As on SQL, no hand-written rewrite of the values is offered.
  */
 function booleanSwapAdvice(withStatements: boolean): string {
-  return `${NO_THIRD_BOOLEAN} A swap of the two values cannot be made so that a migration that stops part way can run again to finish, so ${changeInContractSource('keep the stored values of this enum')}, then run this command again${withStatements ? ' without the statements that rename values of this enum' : ''}.`;
+  return `${NO_THIRD_BOOLEAN} A swap of the two values cannot be made so that a migration that stops part way can run again to finish, so ${changeInContractSource('put back the stored values of this enum')}; then run this command again${withStatements ? ' without the statements that rename values of this enum' : ''}.`;
 }
 
 /** The expression that writes a stored value with the BSON type the enum's codec stores. */
@@ -348,8 +349,8 @@ function unsupportedValueRefusal(
 /** The contract change that leaves an enum's stored value as the origin stores it. */
 function keptValue(change: ComparedChange): string {
   return change.to === undefined
-    ? 'keep the enum value'
-    : `keep its stored value ${JSON.stringify(change.from)}`;
+    ? 'put the enum value back'
+    : `give the enum value its stored value ${JSON.stringify(change.from)} again`;
 }
 
 /**
@@ -359,9 +360,9 @@ function keptValue(change: ComparedChange): string {
  */
 function keepAdvice(enums: EnumComparison, change: ComparedChange): string {
   if (change.statement !== undefined) {
-    return `${changeInContractSource(`give "${enumValueStatementText(enums.contract, change.statement.to)}" the stored value ${JSON.stringify(change.from)}`)}, then run this command again; or ${changeInContractSource('keep the enum value')}, then run this command again without this statement`;
+    return `${thenEmit(`in the contract source, give "${enumValueStatementText(enums.contract, change.statement.to)}" the stored value ${JSON.stringify(change.from)}, or put the enum value back and leave out this statement`)}; then run this command again`;
   }
-  return `${changeInContractSource(keptValue(change))}, then run this command again`;
+  return `${changeInContractSource(keptValue(change))}; then run this command again`;
 }
 
 function stillStoredRefusal(
@@ -536,7 +537,7 @@ function movesTwoPlans(
       ? [`give ${memberText(enums, move.enumValue)} the stored value ${valueText(move.to)}`]
       : [],
   );
-  return twoPlansText(first.join('; '), second.join('; '));
+  return twoPlansText(joinedList(first), joinedList(second));
 }
 
 /** Members that keep their names and move stored values in a cycle, or along a chain, which MongoDB cannot rewrite in one migration. */

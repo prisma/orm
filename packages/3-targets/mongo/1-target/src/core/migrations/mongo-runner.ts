@@ -109,7 +109,7 @@ import {
   unionCopyOf,
   unrecognisedCopyText,
 } from './mongo-out-copy-reruns';
-import { byHandRenamePlacement, changeInContractSource } from './mongo-plan-text';
+import { byHandRenamePlacement, thenEmit } from './mongo-plan-text';
 import { type RewriteCollection, rewriteRefusals } from './mongo-rewrite-refusals';
 import { storedKeyFieldAt } from './mongo-stored-key-fills';
 import { callInSentence, RemoveStoredValueCall, ReplaceStoredValueCall } from './op-factory-call';
@@ -491,9 +491,9 @@ function renameTargetExistsRefusal(
     before,
   );
   const why = {
-    appMigration: `${drop} If an earlier operation of the same migration created ${to}, as a createIndex on ${to} does, in its migration.ts ${byHandRenamePlacement(from, to)}, run node on that migration.ts, and then drop ${to} and run the command again. If ${to} is a temporary name that a refused rename suggested, you can instead delete this migration, ${changeInContractSource('give the model another temporary name that the database does not have')}, and plan again.`,
+    appMigration: `${drop} If an earlier operation of the same migration created ${to}, as a createIndex on ${to} does, change its migration.ts: ${byHandRenamePlacement(from, to)}. Then run node on that migration.ts; then drop ${to}; then run the command again. If ${to} is a temporary name that a refused rename suggested, you can instead delete this migration; then ${thenEmit(NEW_TEMPORARY_NAME)}; then plan again.`,
     extensionMigration: `${drop} ${EXTENSION_MIGRATION_TEXT}.`,
-    contract: `${drop} If ${to} is a temporary name that a refused rename suggested, you can instead ${changeInContractSource('give the model another temporary name that the database does not have')}, and run the command again.`,
+    contract: `${drop} If ${to} is a temporary name that a refused rename suggested, you can instead ${thenEmit(NEW_TEMPORARY_NAME)}; then run the command again.`,
   }[sourceOf(migration)];
   return runnerFailure(
     'MIGRATION.PRECHECK_FAILED',
@@ -520,13 +520,14 @@ function failedCreateOf(
 
 function createOptionsText(create: CreateCollectionCommand, source: OperationSource): string {
   const set = create.validator !== undefined;
+  const name = create.collection;
   switch (source) {
     case 'appMigration':
       return `the options the createCollection call of this migration's migration.ts sets, ${set ? 'its validator among them' : 'and no validator, since that call sets none'}`;
     case 'extensionMigration':
-      return `the options the createCollection operation of this migration sets, as the extension's package holds it, ${set ? 'its validator among them' : 'and no validator, since that operation sets none'}`;
+      return `the options the createCollection operation of this migration sets in the extension's package, ${set ? 'its validator among them' : 'and no validator, since that operation sets none'}`;
     case 'contract':
-      return `the options the contract gives it, ${set ? 'its validator among them' : 'and no validator, since the contract gives it none'}`;
+      return `the options the contract gives collection ${name}, ${set ? 'its validator among them' : `and no validator, since the contract gives ${name} none`}`;
   }
 }
 
@@ -556,7 +557,7 @@ function createTargetExistsRefusal(
       'MIGRATION.PRECHECK_FAILED',
       `Operation ${op.id} stopped: collection ${name} already exists`,
       {
-        why: `The runner did not compare the options of collection ${name} with those ${creator} creates it with, since postchecks or idempotency checks are turned off. ${drop} Otherwise run the command again with postchecks and idempotency checks on: only they skip the creation, and they skip it if ${name} has ${options}. If it does not, give it those options first.`,
+        why: `Postchecks or idempotency checks are turned off, so the runner did not compare the options of collection ${name} with ${options}. ${drop} Otherwise give ${name} those options if it lacks them; then run the command again with postchecks and idempotency checks on, which skip the creation once ${name} has them.`,
         meta: { operationId: op.id },
       },
     );
@@ -565,7 +566,7 @@ function createTargetExistsRefusal(
     'MIGRATION.PRECHECK_FAILED',
     `Operation ${op.id} stopped: collection ${name} already exists without the options ${creator} creates it with`,
     {
-      why: `${drop} Otherwise give it ${options}, and run the command again: the creation is then skipped.`,
+      why: `${drop} Otherwise give ${name} ${options}; then run the command again, which skips the creation.`,
       meta: { operationId: op.id },
     },
   );
@@ -619,7 +620,11 @@ function sourceOf(migration: MigrationOfOperation): OperationSource {
 }
 
 const EXTENSION_MIGRATION_TEXT =
-  "This migration belongs to an extension: its operations come from the extension's package, not from a migration.ts in this project";
+  'This migration belongs to an extension, so only a new version of the extension can change its operations';
+
+/** The contract change that frees a temporary collection name a refused rename suggested and the database already has. */
+const NEW_TEMPORARY_NAME =
+  'in the contract source, give the model another temporary name, one the database does not have';
 
 /**
  * The directory name of the migration whose operations hold the one at `operationIndex`:
@@ -655,7 +660,7 @@ function uncheckedCreateOf(
  */
 function signedByHandText(policies: DatabasePolicies | undefined): string {
   if (policies !== undefined && !policies.change.includes('reconcile')) return '';
-  return " Or, without moving the documents, leave the migration as it is, apply the operations of this migration that did not run by hand, then run db sign with the name of this migration's directory. db sign checks the collections, their validators and their indexes against the contract this migration leads to, not the documents, so first check yourself that the documents are as the operations you applied leave them. It then records the database at that contract, so the next run starts after this migration. migration status then shows the database as up to date, but does not mark this migration as applied, since no run of it is recorded.";
+  return " Or, without moving the documents, leave the migration as it is: apply by hand the operations of this migration that did not run; then run db sign with the name of this migration's directory. db sign checks the collections, their validators and their indexes against the contract this migration leads to, not the documents, so first check yourself that the documents are as the operations you applied leave them. It then records the database at that contract, so the next run starts after this migration. migration status then shows the database as up to date, but does not mark this migration as applied, since no run of it is recorded.";
 }
 
 /**
@@ -682,12 +687,12 @@ function uncheckedCreateTargetExistsRefusal(
   const emittedAgain =
     source === 'appMigration'
       ? `If no other database has applied this migration, run its migration.ts with node, which writes its ops.json again with the after-check and changes the migration's hash, then run the command again${before.skips ? `: ${skipped}.` : ` with postchecks and idempotency checks on, since only they skip it: ${skipped}.`}`
-      : `${EXTENSION_MIGRATION_TEXT}, so its ops.json cannot be written again here.`;
+      : 'This migration belongs to an extension, so only a new version of the extension can write its ops.json again.';
   return runnerFailure(
     'MIGRATION.PRECHECK_FAILED',
     `Operation ${op.id} stopped: collection ${name} already exists, and this migration's create has no after-check that lets a run skip it`,
     {
-      why: `This migration's ops.json was written before a creation had an after-check, so the runner cannot tell whether an earlier run of this migration made collection ${name}. ${emittedAgain} ${droppedText(name, before)} ${movedAsideText(name, { space: migration.space, dirName })}${signedByHandText(policies)}${NEXT_STOP_TEXT}`,
+      why: `This migration's ops.json was written before a creation had an after-check, so the runner cannot tell whether an earlier run of this migration made collection ${name}. ${emittedAgain} ${droppedText(name, before)} ${movedAsideText(name, { space: migration.space, dirName })}${source === 'appMigration' ? signedByHandText(policies) : ''}${NEXT_STOP_TEXT}`,
       meta: { operationId: op.id },
     },
   );
@@ -2585,7 +2590,7 @@ export class MongoMigrationRunner {
       ...advice,
       ...{
         appMigration: [
-          "You can instead apply the validator over them: set checkDocuments to false on this operation in the migration's migration.ts, run the file with node, and run the command again.",
+          "You can instead apply the validator over them: set checkDocuments to false on this operation in the migration's migration.ts; then run the file with node; then run the command again.",
         ],
         extensionMigration: [`${EXTENSION_MIGRATION_TEXT}.`],
         contract: [],

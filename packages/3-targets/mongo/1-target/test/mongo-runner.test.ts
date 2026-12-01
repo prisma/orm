@@ -844,7 +844,7 @@ describe('MongoMigrationRunner, a collection rename stopped because the new coll
       code: 'MIGRATION.PRECHECK_FAILED',
       message:
         'Operation collection.events.rename(occasions) stopped: collection occasions already exists, so collection events cannot be renamed to it',
-      why: 'If occasions holds nothing you need, drop it, then run the command again; operations that already ran are skipped. If an earlier operation of the same migration created occasions, as a createIndex on occasions does, in its migration.ts put renameCollection("events", "occasions") right after the drops of indexes on "events", if there are any, and before every other operation, run node on that migration.ts, and then drop occasions and run the command again. If occasions is a temporary name that a refused rename suggested, you can instead delete this migration, give the model another temporary name that the database does not have in the contract source, run contract emit, and plan again. The failed apply changed nothing.',
+      why: 'If occasions holds nothing you need, drop it, then run the command again; operations that already ran are skipped. If an earlier operation of the same migration created occasions, as a createIndex on occasions does, change its migration.ts: put renameCollection("events", "occasions") right after the drops of indexes on "events", if there are any, and before every other operation. Then run node on that migration.ts; then drop occasions; then run the command again. If occasions is a temporary name that a refused rename suggested, you can instead delete this migration; then in the contract source, give the model another temporary name, one the database does not have; then run `prisma contract emit`; then plan again. The failed apply changed nothing.',
       meta: { operationId: 'collection.events.rename(occasions)', databaseUnchanged: true },
     });
   });
@@ -860,7 +860,7 @@ describe('MongoMigrationRunner, a collection rename stopped because the new coll
     );
 
     expect(result.assertNotOk().why).toBe(
-      "If occasions holds nothing you need, drop it, then run the command again; operations that already ran are skipped. This migration belongs to an extension: its operations come from the extension's package, not from a migration.ts in this project. The failed apply changed nothing.",
+      'If occasions holds nothing you need, drop it, then run the command again; operations that already ran are skipped. This migration belongs to an extension, so only a new version of the extension can change its operations. The failed apply changed nothing.',
     );
   });
 
@@ -871,7 +871,7 @@ describe('MongoMigrationRunner, a collection rename stopped because the new coll
     const result = await execute(harness, [renameCollection('events', 'occasions')]);
 
     expect(result.assertNotOk().why).toBe(
-      'If occasions holds nothing you need, drop it, then run the command again; operations that already ran are skipped. If occasions is a temporary name that a refused rename suggested, you can instead give the model another temporary name that the database does not have in the contract source, run contract emit, and run the command again. The failed apply changed nothing.',
+      'If occasions holds nothing you need, drop it, then run the command again; operations that already ran are skipped. If occasions is a temporary name that a refused rename suggested, you can instead in the contract source, give the model another temporary name, one the database does not have; then run `prisma contract emit`; then run the command again. The failed apply changed nothing.',
     );
   });
 });

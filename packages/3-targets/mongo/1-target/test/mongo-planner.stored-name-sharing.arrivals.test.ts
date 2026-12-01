@@ -27,7 +27,7 @@ describe('MongoMigrationPlanner, a rewrite blocked by a model that joins its doc
       }),
     );
     expect(conflict?.why).toBe(
-      'Collection "members" stores several models and no discriminator tells their documents apart, so casting the field would cast it in the documents of "Member" too. To change it in "Guest" documents only, move the models to separate collections, or keep the field\'s type in the contract source, run contract emit, then run this command again. Or make the change in an earlier migration, before model "Member" is added to collection "members".',
+      'Collection "members" stores several models and no discriminator tells their documents apart, so casting the field would cast it in the documents of "Member" too. To change it in "Guest" documents only, move the models to separate collections. Or put back the field\'s old type in the contract source; then run `prisma contract emit`; then run this command again. Or make the change in an earlier migration, before model "Member" is added to collection "members".',
     );
   });
 
@@ -64,7 +64,7 @@ describe('MongoMigrationPlanner, a rewrite blocked by a model that joins its doc
         why: conflict?.why,
         earlier: planned(plan({ from, to: earlier, schema })).labels,
       }).toEqual({
-        why: 'The stored name of field "Guest.name" changes from "name" to "fullName". Collection "members" stores several models and no discriminator tells their documents apart, so renaming the field would rename it in the documents of "Visitor" too. To change it, move the models to separate collections, or keep the stored name "name" in the contract source, run contract emit, then run this command again. Or make the change in an earlier migration, before model "Visitor" stores field "name".',
+        why: 'The stored name of field "Guest.name" changes from "name" to "fullName". Collection "members" stores several models and no discriminator tells their documents apart, so renaming the field would rename it in the documents of "Visitor" too. To change it, move the models to separate collections. Or give the field its stored name "name" again in the contract source; then run `prisma contract emit`; then run this command again. Or make the change in an earlier migration, before model "Visitor" stores field "name".',
         earlier: ['Rename field name to fullName in collection members'],
       });
     });

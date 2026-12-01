@@ -2,7 +2,6 @@ import {
   changeInContractSource,
   type SqlPlannerConflict,
   thenEmit,
-  thenEmitAgain,
 } from '@internal/family-sql/control';
 import type { SchemaDiffIssue } from '@internal/framework-components/control';
 import { issueOutcome } from '@internal/framework-components/control';
@@ -151,13 +150,13 @@ function blockedKeyChange(
 function controlPolicyRefusal(change: KeyChange, at: ForeignKeyAt, declared: boolean) {
   const table = quotedTable(at);
   const dbUpdateAdvice = declared
-    ? `With db update, drop that foreign key yourself and ${thenEmit('leave it out of the contract source')}, then run db update. Then ${thenEmitAgain('add the foreign key back to both if you still want it')}, and run db update again.`
-    : 'With db update, drop that foreign key yourself, run db update, then add the foreign key back if you still want it.';
+    ? `With db update, drop that foreign key yourself; then ${thenEmit('leave it out of the contract source')}; then run db update. Then, if you still want the foreign key, ${thenEmit('add it back to the database yourself and to the contract source')}; then run db update again.`
+    : 'With db update, drop that foreign key yourself; then run db update; then add the foreign key back if you still want it.';
   return blockedKeyChange(
     change,
     at,
     `the control policy does not let this plan change ${table}`,
-    `With migration plan, ${changeInContractSource(`give ${table} a control policy that lets this plan change it`)}, and plan again, or ${migrationNewAdvice} ${dbUpdateAdvice}`,
+    `With migration plan, ${thenEmit(`in the contract source, give ${table} a control policy that lets this plan change it`)}; then plan again. Or ${migrationNewAdvice} ${dbUpdateAdvice}`,
   );
 }
 
@@ -177,7 +176,7 @@ function undeclaredTableRefusal(change: KeyChange, at: ForeignKeyAt) {
     change,
     at,
     `the contract does not declare ${table}`,
-    `This plan allows only additive changes, as db init does, so it cannot change a primary key. Run db update instead, which drops ${table} together with its foreign key. To keep ${table}, first ${thenEmit(`add ${table} to the contract source`)}.`,
+    `This plan allows only additive changes, as db init does, so it cannot change a primary key. Run db update instead, which drops ${table} together with its foreign key. To keep ${table}, first ${thenEmit(`add ${table} to the contract source`)}; then run db update.`,
   );
 }
 
@@ -196,7 +195,7 @@ function undeclaredSchemaRefusal(change: KeyChange, at: ForeignKeyAt) {
     change,
     at,
     `the contract does not declare schema "${at.ddlSchemaName}", whose tables a plan never drops`,
-    `With migration plan, ${changeInContractSource(`declare ${table}`)}, and plan again, or ${migrationNewAdvice} With db update, drop that foreign key yourself, run db update, then add the foreign key back if you still want it.`,
+    `With migration plan, ${changeInContractSource(`declare ${table}`)}; then plan again. Or ${migrationNewAdvice} With db update, drop that foreign key yourself; then run db update; then add the foreign key back if you still want it.`,
   );
 }
 

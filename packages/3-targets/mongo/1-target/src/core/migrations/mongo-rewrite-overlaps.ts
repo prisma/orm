@@ -484,7 +484,7 @@ export function overlapRefusal(
       'One of these operations finds its documents by what another changes, and the order the plan needs runs it on the wrong side of that change.',
       twoContractChangesText(
         `make only the part of the change that "${conflict.later.rewrite.call.label}" carries out`,
-        'the rest',
+        'make the rest of the change',
       ),
     ),
     contracts,

@@ -126,7 +126,7 @@ describe('MongoMigrationPlanner, a field of an embedded model whose name both co
           kind: 'unsupportedOperation',
           summary:
             'Cannot rename key "sku" to "item.code" of field "Line.sku": the stored name "item.code" cannot be written',
-          why: 'The stored name of field "Line.sku" changes from "sku" to "item.code". MongoDB reads a name containing "." as a path into embedded documents. Give the field a stored name without "." that does not start with "$", or keep the stored name "sku" in the contract source, run contract emit, then run this command again.',
+          why: 'The stored name of field "Line.sku" changes from "sku" to "item.code". MongoDB reads a name containing "." as a path into embedded documents. Give the field a stored name without "." that does not start with "$", or give the field its stored name "sku" again in the contract source; then run `prisma contract emit`; then run this command again.',
         },
       ],
     });
@@ -146,7 +146,7 @@ describe('MongoMigrationPlanner, a field of an embedded model whose name both co
           kind: 'unsupportedOperation',
           summary:
             'Cannot rename key "sku" to "code" of embedded model "Line": the objects of embedded model "Line" already hold key "code"',
-          why: 'The stored name of field "Line.sku" changes from "sku" to "code", and the objects of embedded model "Line" already hold key "code", the stored name of field "Line.note". Without the rename the plan would read the values of key "code" as values of field "Line.sku". Make the change in two plans: first remove field "Line.note", or keep it and change its key (@map) to a name neither contract uses, such as "prisma_swap_code", or another if the objects already hold a key of that name, run contract emit, and plan and apply that; then make this change, run contract emit again, and plan again.',
+          why: 'The stored name of field "Line.sku" changes from "sku" to "code", and the objects of embedded model "Line" already hold key "code", the stored name of field "Line.note". Without the rename the plan would read the values of key "code" as values of field "Line.sku". Make the change in two plans. First, in the contract source, remove field "Line.note", or keep it and change its key (@map) to a name neither contract uses, such as "prisma_swap_code", or another if the objects already hold a key of that name; then run `prisma contract emit`; then plan and apply that. Second, make this change; then run `prisma contract emit`; then plan again.',
         },
       ],
     });
@@ -165,7 +165,7 @@ describe('MongoMigrationPlanner, a field of an embedded model whose name both co
           kind: 'unsupportedOperation',
           summary:
             'Cannot rename key "x" to "y" of embedded model "Line": key "y" is renamed in the same plan',
-          why: 'The stored name of field "Line.a" changes from "x" to "y", and the stored name of field "Line.b" changes from "y" to "x". A rename onto a name another rename frees, or takes, needs an order or a temporary name that the plan does not work out, and without the renames the plan would read the values of key "y" as values of field "Line.a". Make the change in two plans: first give field "Line.a" the key (@map) "prisma_swap_y" and field "Line.b" the key (@map) "prisma_swap_x", keys neither contract uses, run contract emit, and plan and apply that; then give field "Line.a" the key (@map) "y" and field "Line.b" the key (@map) "x", run contract emit again, and plan again. If the objects already hold a key of one of those names, pick another.',
+          why: 'The stored name of field "Line.a" changes from "x" to "y", and the stored name of field "Line.b" changes from "y" to "x". A rename onto a name another rename frees, or takes, needs an order or a temporary name that the plan does not work out, and without the renames the plan would read the values of key "y" as values of field "Line.a". Make the change in two plans. First, in the contract source, give field "Line.a" the key (@map) "prisma_swap_y" and field "Line.b" the key (@map) "prisma_swap_x", keys neither contract uses; then run `prisma contract emit`; then plan and apply that. Second, give field "Line.a" the key (@map) "y" and field "Line.b" the key (@map) "x"; then run `prisma contract emit`; then plan again. If the objects already hold a key of one of those names, pick another.',
         },
       ],
       kind: 'failure',
@@ -187,7 +187,7 @@ describe('MongoMigrationPlanner, a field of an embedded model whose name both co
           kind: 'unsupportedOperation',
           summary:
             'Cannot rename key "x" to "y" of embedded model "Line": key "y" is renamed in the same plan',
-          why: 'The stored name of field "Line.a" changes from "x" to "y", and field "Line.b" is renamed to "Line.c", which renames key "y" to "z" of embedded model "Line". A rename onto a name another rename frees, or takes, needs an order or a temporary name that the plan does not work out, and without the renames the plan would read the values of key "y" as values of field "Line.a". Make the change in two plans: first give field "Line.a" the key (@map) "prisma_swap_y" and field "Line.c" the key (@map) "prisma_swap_z", keys neither contract uses, run contract emit, and plan and apply that with the same statements; then give field "Line.a" the key (@map) "y" and field "Line.c" the key (@map) "z", run contract emit again, and plan again without them. If the objects already hold a key of one of those names, pick another.',
+          why: 'The stored name of field "Line.a" changes from "x" to "y", and field "Line.b" is renamed to "Line.c", which renames key "y" to "z" of embedded model "Line". A rename onto a name another rename frees, or takes, needs an order or a temporary name that the plan does not work out, and without the renames the plan would read the values of key "y" as values of field "Line.a". Make the change in two plans. First, in the contract source, give field "Line.a" the key (@map) "prisma_swap_y" and field "Line.c" the key (@map) "prisma_swap_z", keys neither contract uses; then run `prisma contract emit`; then plan and apply that with the same statements. Second, give field "Line.a" the key (@map) "y" and field "Line.c" the key (@map) "z"; then run `prisma contract emit`; then plan again without them. If the objects already hold a key of one of those names, pick another.',
         },
       ],
       kind: 'failure',
@@ -358,7 +358,7 @@ describe('MongoMigrationPlanner, embedded keys that swap in a collection the pla
           kind: 'unsupportedOperation',
           summary:
             'Cannot rename key "s" to "g" of embedded model "Address": the objects of embedded model "Address" already hold key "g"',
-          why: 'The stored name of field "Address.street" changes from "s" to "g", and the objects of embedded model "Address" already hold key "g", the stored name of embedded relation "Address.geo". Without the rename the plan would read the values of key "g" as values of field "Address.street". Removing embedded relation "Address.geo" does not free the name: it plans nothing, and its key stays in the documents. Keep the stored name "s" of field "Address.street" in the contract source, run contract emit, then run this command again.',
+          why: 'The stored name of field "Address.street" changes from "s" to "g", and the objects of embedded model "Address" already hold key "g", the stored name of embedded relation "Address.geo". Without the rename the plan would read the values of key "g" as values of field "Address.street". Removing embedded relation "Address.geo" does not free the name: it plans nothing, and its key stays in the documents. Give field "Address.street" its stored name "s" again in the contract source; then run `prisma contract emit`; then run this command again.',
         },
       ],
     });

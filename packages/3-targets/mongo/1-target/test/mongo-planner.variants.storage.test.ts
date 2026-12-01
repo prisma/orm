@@ -108,7 +108,7 @@ describe('MongoMigrationPlanner, a variant sharing its collection with another r
     Note: { collection: 'tasks', fields: ['_id', 'type', 'text'] },
   };
   const SHARED_WHY = (change: string, route: string) =>
-    `Collection "tasks" stores several models and no discriminator tells their documents apart, so ${change} of "Note" too. To change only the documents of variant "Bug", move the models to separate collections, or ${route}.`;
+    `Collection "tasks" stores several models and no discriminator tells their documents apart, so ${change} of "Note" too. To change only the documents of variant "Bug", ${route}.`;
 
   it('refuses deleting the documents of a removed variant', () => {
     expect(
@@ -126,7 +126,7 @@ describe('MongoMigrationPlanner, a variant sharing its collection with another r
           'Cannot delete the documents of variant "Bug": the documents of model "Note" in collection "tasks" can hold type "bug"',
         why: SHARED_WHY(
           'deleting the documents with that value would delete the documents',
-          'keep variant "Bug" in the contract source, run contract emit, then run this command again',
+          'in the contract source, move the models to separate collections; then run `prisma contract emit`; then plan again. Or put variant "Bug" back in the contract source; then run `prisma contract emit`; then run this command again',
         ),
       },
     ]);
@@ -149,7 +149,7 @@ describe('MongoMigrationPlanner, a variant sharing its collection with another r
           'Cannot convert variant "Bug": the documents of model "Note" in collection "tasks" can hold type "bug"',
         why: SHARED_WHY(
           'replacing the value would replace it in the documents',
-          'carry out the change yourself, with a filter that selects only their documents, in a dataTransform operation of the migration.ts that migration plan writes or in mongosh',
+          'move the models to separate collections, or carry out the change yourself, with a filter that selects only their documents, in a dataTransform operation of the migration.ts that migration plan writes or in mongosh',
         ),
       },
     ]);

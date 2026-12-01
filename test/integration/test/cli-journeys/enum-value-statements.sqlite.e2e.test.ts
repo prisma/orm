@@ -465,7 +465,7 @@ model Job {
         const refused = await runDbUpdate(ctx, [...renames, '--no-interactive', '--json']);
         expect(engineError(refused)?.code, 'S11.04').toBe('MIGRATION.PLANNING_FAILED');
         expect(nextActionLabels(refused), 'S11.04: the two plans').toEqual([
-          'The plan rewrites a changed stored value in every row that holds it, one value after another, and no order of the rewrites moves values in a cycle. Make the change in two plans: first give "Status.X" a stored value no member stores, such as "prisma_swap", and give "Status.Y" the stored value "active", run contract emit, and plan and apply that with the same statements; then give "Status.X" the stored value "archived", run contract emit again, and plan again without them.',
+          'The plan rewrites a changed stored value in every row that holds it, one value after another, and no order of the rewrites moves values in a cycle. Make the change in two plans. First, in the contract source, give "Status.X" a stored value no member stores, such as "prisma_swap", and give "Status.Y" the stored value "active"; then run `prisma contract emit`; then plan and apply that with the same statements. Second, give "Status.X" the stored value "archived"; then run `prisma contract emit`; then plan again without them.',
         ]);
 
         await emit(ctx, cycle('prisma_swap'), 'S11.05');
