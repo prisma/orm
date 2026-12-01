@@ -6,7 +6,7 @@ changes:
     detection:
       glob: "**/*.{ts,tsx,mts,cts}"
       matches:
-        - '(?<![\w$])(?:createOperationRegistry|createSqlOperationRegistry|createFunctions|createAggregateFunctions)(?![\w$])\s*(?:<[^()]*>)?\s*\('
+        - '(?<![\w$])(?:createOperationRegistry|createSqlOperationRegistry|createFunctions|createAggregateFunctions)\s*[<(]'
         - '\.queryOperations\.(?:entries|register)\('
         - 'export type QueryOperationTypes =[^;]*&'
 ---
