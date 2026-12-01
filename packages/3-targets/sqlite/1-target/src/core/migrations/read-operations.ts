@@ -1,6 +1,10 @@
 import { createSqlOperationsReader } from '@internal/family-sql/control';
 import { type } from 'arktype';
-import { TableDependentsJson, TableHoldsOnlyColumnsJson } from './blocking-objects';
+import {
+  TableDependentsJson,
+  TableHoldsOnlyColumnsJson,
+  TableNameTakenJson,
+} from './blocking-objects';
 import { ConversionCopyJson } from './operations/tables';
 import type { SqlitePlanTargetDetails } from './planner-target-details';
 
@@ -24,5 +28,6 @@ export const readSqliteOperations = createSqlOperationsReader<SqlitePlanTargetDe
     'conversionCopy?': ConversionCopyJson,
     'tableDependents?': TableDependentsJson,
     'tableHoldsOnlyColumns?': TableHoldsOnlyColumnsJson,
+    'tableNameTaken?': TableNameTakenJson,
   }),
 });

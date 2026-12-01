@@ -2,7 +2,7 @@
 changes:
   - id: sqlite-prisma-tables-renamed
     summary: |
-      On SQLite, Prisma's own tables `_prisma_marker` and `_prisma_ledger` are replaced by `prisma_signatures` (one row per contract space: `space`, `core_hash`, `profile_hash`, `invariants`, `signed_at`), `prisma_config` (at most one row, the database's policies in `policies`) and `prisma_ledger`. The first `db migrate`, `db update`, `db init` or `db sign` of this release moves the rows and drops the old tables. Queries, scripts and project docs that name `_prisma_marker` or `_prisma_ledger` name the new tables instead.
+      On SQLite, Prisma's own tables `_prisma_marker` and `_prisma_ledger` are replaced by `prisma_signatures` (one row per contract space: `space`, `core_hash`, `profile_hash`, `invariants`, `signed_at`), `prisma_config` (at most one row, the database's policies in `policies`) and `prisma_ledger`. The first `db migrate`, `db update`, `db init` or `db sign` of this release moves the rows and drops the old tables, unless a project added a column to one of them, which stops it first. Queries, scripts and project docs that name `_prisma_marker` or `_prisma_ledger` name the new tables instead.
     detection:
       glob: "**/*"
       matches:
@@ -31,6 +31,8 @@ SELECT space, core_hash FROM _prisma_marker ORDER BY space;
 SELECT space, core_hash FROM prisma_signatures WHERE space <> '_prisma' ORDER BY space;
 ```
 
-A view or trigger that names `_prisma_marker` or `_prisma_ledger` stops the first command before anything changes, and the message names the table. Drop it, run the command, then create it again over the new tables.
+While `_prisma_marker` or `_prisma_ledger` exists, a view or trigger that names it, even in a string, stops the first command before anything changes, and the message names each view and trigger. Drop it, run the command, then create it again over the new tables. Once the old tables are gone, such a view stops nothing.
 
-A project table named `prisma_signatures`, `prisma_config` or `prisma_ledger` also stops the first command, and the planner refuses a contract that declares one. Map the model to another table name in the contract, and rename the table in the database with `ALTER TABLE "<table>" RENAME TO <new name>` before running the command.
+A column a project added to `_prisma_marker` or `_prisma_ledger`, generated or not, also stops the first command, and the message names it, because the command drops those tables. Copy its data to a table of the project's own, drop the column with `ALTER TABLE "<table>" DROP COLUMN <column>`, then run the command again.
+
+A project table, index, view or trigger named `prisma_signatures`, `prisma_config` or `prisma_ledger`, in any letter case, also stops the first command, and the planner refuses a contract that declares such a table. Map the model to another table name in the contract, and rename the table in the database with `ALTER TABLE "<table>" RENAME TO <new name>` before running the command.

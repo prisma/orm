@@ -13,7 +13,7 @@ import type {
   StorageHashBase,
   TypeMaps as TypeMapsType,
 } from '#contract-types';
-import type { CodecTypes as SqliteTypes } from '@internal/adapter-sqlite/codec-types';
+import type { CodecTypes as SqliteTypes } from '@internal/target-sqlite/codec-types';
 
 export type StorageHash =
   StorageHashBase<'9f8c1b9edbd59535929de634b6665f8a0793268af8f98f45f9dd4d488d25a507'>;

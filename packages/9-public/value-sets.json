@@ -1232,6 +1232,12 @@
     },
     {
       "package": "@prisma/orm-target-sqlite",
+      "type": "PrismaTableName",
+      "status": "input",
+      "reason": "The names of the tables SQLite keeps Prisma's own records in. A caller passes them to prismaTablesMissingSummary(); a later 8.x release may add a table, which adds a name and breaks no caller, and a catch-all member would remove the check that a name is one of Prisma's."
+    },
+    {
+      "package": "@prisma/orm-target-sqlite",
       "type": "SqliteReportedDefault",
       "status": "input",
       "reason": "The target's default normalizer builds it from the default SQLite reports, and the planner and verifier read it; adding a value never breaks them, and a catch-all member would remove their spelling check."

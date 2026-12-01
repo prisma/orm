@@ -501,5 +501,56 @@ describe("applying the SQLite target's _prisma contract space", {
         blockingObjects: [{ kind: 'table column', name: 'PRISMA_CONFIG.theme' }],
       });
     });
+
+    it.each([
+      [
+        'an index named prisma_config',
+        'CREATE TABLE "notes" ("x" TEXT); CREATE INDEX "prisma_config" ON "notes" ("x")',
+        'Table "prisma_config" cannot be created while index prisma_config has its name.',
+        { kind: 'index', name: 'prisma_config' },
+      ],
+      [
+        'a view named PRISMA_LEDGER',
+        'CREATE VIEW "PRISMA_LEDGER" AS SELECT 1 AS "x"',
+        'Table "prisma_ledger" cannot be created while view PRISMA_LEDGER has its name.',
+        { kind: 'view', name: 'PRISMA_LEDGER' },
+      ],
+    ])('on %s', async (_case, statements, message, blockingObject) => {
+      const driver = await emptyDatabase();
+      driver.db.exec(statements);
+
+      await expectStoppedNaming(driver, {
+        message,
+        why: 'must not be the name of an index, view or trigger',
+        blockingObjects: [blockingObject],
+      });
+    });
+
+    it("on a release candidate's _prisma_marker that a project added a generated column to", async () => {
+      const driver = await emptyDatabase();
+      createReleaseCandidateTables(driver, RC_15_DEFAULT);
+      driver.db.exec(
+        `ALTER TABLE "_prisma_marker" ADD COLUMN "label" TEXT GENERATED ALWAYS AS ("space" || '-label') VIRTUAL`,
+      );
+
+      await expectStoppedNaming(driver, {
+        message:
+          'Table "_prisma_marker" has column label, which Prisma did not create and does not keep.',
+        why: 'Table "_prisma_marker", which the release candidates of Prisma 8 created, must have no columns but theirs',
+        blockingObjects: [{ kind: 'table column', name: '_prisma_marker.label' }],
+      });
+    });
+
+    it('on a _prisma_ledger whose id is not its primary key, whose ids the copy would not keep', async () => {
+      const driver = await emptyDatabase();
+      driver.db.exec(
+        `CREATE TABLE "_prisma_ledger" ("id" INTEGER, "created_at" TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')), "space" TEXT NOT NULL, "migration_name" TEXT NOT NULL, "migration_hash" TEXT NOT NULL, "origin_core_hash" TEXT, "origin_profile_hash" TEXT, "destination_core_hash" TEXT NOT NULL, "destination_profile_hash" TEXT, "contract_json_before" TEXT, "contract_json_after" TEXT, "operations" TEXT NOT NULL)`,
+      );
+
+      await expectStopped(
+        driver,
+        'Table "_prisma_ledger", which the release candidates of Prisma 8 created, must have column "id" as its primary key',
+      );
+    });
   });
 });

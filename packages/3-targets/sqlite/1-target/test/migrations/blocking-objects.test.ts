@@ -2,8 +2,10 @@ import { describe, expect, it } from 'vitest';
 import {
   dependentObjects,
   dependentsSummary,
+  nameTakenSummary,
   tableDependentsOf,
   tableHoldsOnlyColumnsOf,
+  tableNameTakenOf,
   unexpectedColumnObjects,
   unexpectedColumnsSummary,
 } from '../../src/core/migrations/blocking-objects';
@@ -30,6 +32,16 @@ describe('the objects a check of the _prisma space names', () => {
     expect(dependentsSummary('_prisma_marker', [{ kind: 'view', name: 'signed' }])).toBe(
       'Table "_prisma_marker" cannot be dropped while view signed depends on it.',
     );
+  });
+
+  it("names the index, view or trigger that has the name of one of Prisma's tables", () => {
+    expect({
+      one: nameTakenSummary('prisma_config', [{ kind: 'index', name: 'prisma_config' }]),
+      meta: tableNameTakenOf(step({ tableNameTaken: { table: 'prisma_config' } })),
+    }).toEqual({
+      one: 'Table "prisma_config" cannot be created while index prisma_config has its name.',
+      meta: { table: 'prisma_config' },
+    });
   });
 
   it('names the columns Prisma did not create, under the table name the database gives', () => {

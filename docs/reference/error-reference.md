@@ -2095,9 +2095,10 @@ No command offers a default: one value in every row breaks a unique field, and a
 
 On SQLite these checks are:
 
-- A release candidate's `_prisma_marker` and `_prisma_ledger`, when they exist, have their columns and no other, since the command copies their rows and drops them. A column a project added is named, for example `Table "_prisma_ledger" has column note, which Prisma did not create and does not keep.`
+- A release candidate's `_prisma_marker` and `_prisma_ledger`, when they exist, have their columns and no other, generated columns included, since the command copies their rows and drops them. `_prisma_ledger.id` is its primary key, so the copy keeps each row's id. A column a project added is named, for example `Table "_prisma_ledger" has column note, which Prisma did not create and does not keep.`
 - No view or trigger uses `_prisma_marker` or `_prisma_ledger` while it exists. Each one is named, for example `Table "_prisma_marker" cannot be dropped while view marker_view depends on it.`
 - A table `prisma_signatures`, `prisma_config` or `prisma_ledger`, in any letter case, has no columns but Prisma's, unless `prisma_signatures` already has the four columns every release reads. Another column makes it the project's table: it is named, and the description says to rename the table.
+- No index, view or trigger has one of those names, in any letter case. One that does is named, for example `Table "prisma_config" cannot be created while index prisma_config has its name.`
 - Each of those tables has the columns this release creates.
 
 **A schema still holds objects.** On Postgres a schema drop checks that the schema holds no table, view, sequence, type or function, since it drops without `CASCADE`. When it does, the summary names them, such as `Schema "billing" still holds view billing.v_const, so it cannot be dropped.`, and the advice says to drop or move them in the database and re-run the same command with the same `--to` and statements.

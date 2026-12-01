@@ -57,9 +57,12 @@ import { quoteIdentifier } from '../sql-utils';
 import {
   dependentObjects,
   dependentsSummary,
+  NAME_TAKEN_SQL,
+  nameTakenSummary,
   TABLE_DEPENDENTS_SQL,
   tableDependentsOf,
   tableHoldsOnlyColumnsOf,
+  tableNameTakenOf,
   UNEXPECTED_COLUMNS_SQL,
   type UnexpectedColumn,
   unexpectedColumnObjects,
@@ -557,6 +560,16 @@ class SqliteMigrationRunner implements SqlMigrationRunner<SqlitePlanTargetDetail
       if (rows.length > 0) {
         return {
           summary: dependentsSummary(dependedOn.table, rows),
+          objects: dependentObjects(rows),
+        };
+      }
+    }
+    const nameTaken = tableNameTakenOf(step);
+    if (nameTaken !== undefined) {
+      const { rows } = await driver.query<BlockingObject>(NAME_TAKEN_SQL, [nameTaken.table]);
+      if (rows.length > 0) {
+        return {
+          summary: nameTakenSummary(nameTaken.table, rows),
           objects: dependentObjects(rows),
         };
       }

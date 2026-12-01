@@ -48,7 +48,7 @@ Every database records two policies about itself, and every command that changes
 - a **change policy**: whether the database may be moved by walking the migration graph, by reconciling it directly to a contract, or by both;
 - a **data protection policy**: whether a change may lose data, and whether it may widen who can read or write rows.
 
-The database records them in a table of its own (on PostgreSQL; elsewhere in its contract signature). A ref declares the policies its database should have. A command given a ref refuses to run when the two disagree, and changes the database's policies only when told it may.
+The database records them in a table of its own (on PostgreSQL and SQLite; elsewhere in its contract signature). A ref declares the policies its database should have. A command given a ref refuses to run when the two disagree, and changes the database's policies only when told it may.
 
 ## The two policies
 
@@ -123,7 +123,7 @@ Another process may change the policies while a command runs. The runner therefo
 | `db sign` | Needs `reconcile` | Not applicable: it changes no schema |
 | `migration plan --to <ref>` | Not applicable | Refuses to write a plan the ref's declared settings forbid |
 
-A refusal by the change policy is `MIGRATION.CHANGE_POLICY_FORBIDS`; one by the data protection policy is `MIGRATION.DATA_PROTECTION_FORBIDS`. `db sign` is governed because it rewrites the contract signature to whatever contract the database satisfies, which is the move that takes a database off its migration graph. A database that records no policies takes the defaults, so adopting an existing database with `db sign` and creating one with `db init` are not refused. On SQLite, MySQL, MariaDB and MongoDB the policies are in the application space's signature, so a database with no such signature records none. On PostgreSQL they are in `prisma.config`, which is read whatever `prisma.signatures` holds: deleting the application space's signature does not loosen the database's policies, and `db sign` on such a database still needs `reconcile`.
+A refusal by the change policy is `MIGRATION.CHANGE_POLICY_FORBIDS`; one by the data protection policy is `MIGRATION.DATA_PROTECTION_FORBIDS`. `db sign` is governed because it rewrites the contract signature to whatever contract the database satisfies, which is the move that takes a database off its migration graph. A database that records no policies takes the defaults, so adopting an existing database with `db sign` and creating one with `db init` are not refused. On MySQL, MariaDB and MongoDB the policies are in the application space's signature, so a database with no such signature records none. On PostgreSQL they are in `prisma.config`, and on SQLite in `prisma_config`, which is read whatever the signatures hold: deleting the application space's signature does not loosen the database's policies, and `db sign` on such a database still needs `reconcile`.
 
 When a database's signature names a contract that is not in the migration graph, the error and the `migration status` warning give the one recovery its change policy permits ([ADR 307](ADR%20307%20-%20No%20recovery%20resets%20or%20drops%20a%20database.md)): `db update` where `reconcile` is permitted, otherwise authoring migrations that bring the database back onto the graph.
 

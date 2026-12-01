@@ -128,8 +128,9 @@ const absentOrColumnHasForm = `SELECT NOT EXISTS (SELECT 1 FROM sqlite_master WH
     SELECT 1 FROM pragma_table_info(?1)
     WHERE name = ?2 COLLATE NOCASE AND upper(type) = ?3 AND "notnull" = ?4
   ) AS "result"`;
+/** `pragma_table_xinfo`, unlike `pragma_table_info`, lists generated columns too, whose values a drop would lose. */
 const hasOnlyColumns = `NOT EXISTS (
-  SELECT 1 FROM pragma_table_info(?1) WHERE lower(name) NOT IN (SELECT lower(value) FROM json_each(?2))
+  SELECT 1 FROM pragma_table_xinfo(?1) WHERE lower(name) NOT IN (SELECT lower(value) FROM json_each(?2))
 )`;
 /** A table that does not exist has no column, so it passes. */
 const absentOrHasOnlyColumns = `SELECT ${hasOnlyColumns} AS "result"`;
@@ -206,20 +207,29 @@ export default class M extends Migration {
         label: 'Check that nothing but Prisma uses the tables the release candidates created',
         operationClass: 'additive',
         target: { id: 'sqlite' },
-        precheck: releaseCandidateTables.flatMap((table) => [
+        precheck: [
           {
-            description: `Table "${table.name}", which the release candidates of Prisma 8 created, must have no columns but theirs, ${table.columns.map(({ name }) => `"${name}"`).join(', ')}, because Prisma copies its rows into its own tables, which keep only some of those columns, and then drops it, so the data in any other column would be lost. Copy the data of each other column to a table of the project's own, drop the column with ALTER TABLE "${table.name}" DROP COLUMN <column>, then run the command again.`,
-            sql: absentOrHasOnlyColumns,
-            params: [table.name, columnNamesJson(table)],
-            meta: { tableHoldsOnlyColumns: { table: table.name, columns: columnNames(table) } },
+            description:
+              'Table "_prisma_ledger", which the release candidates of Prisma 8 created, must have column "id" as its primary key, because Prisma copies its rows into "prisma_ledger" with their ids, and a row without an id would be given a new one. Prisma brings up to date only the tables the release candidates of Prisma 8 created, and leaves a table in another form as it is.',
+            sql: `SELECT NOT EXISTS (SELECT 1 FROM sqlite_master WHERE ${isTable})
+  OR EXISTS (SELECT 1 FROM pragma_table_info(?1) WHERE name = 'id' COLLATE NOCASE AND pk = 1) AS "result"`,
+            params: ['_prisma_ledger'],
           },
-          {
-            description: `No view or trigger may name table "${table.name}", which the release candidates of Prisma 8 created, because Prisma drops it once its rows are moved into its own tables, and SQLite would drop a trigger on it with it and leave a view over it broken. Drop each such view or trigger, then create it again over Prisma's own tables once the command has run.`,
-            sql: absentOrNothingNamesTable,
-            params: [table.name],
-            meta: { tableDependents: { table: table.name } },
-          },
-        ]),
+          ...releaseCandidateTables.flatMap((table) => [
+            {
+              description: `Table "${table.name}", which the release candidates of Prisma 8 created, must have no columns but theirs, ${table.columns.map(({ name }) => `"${name}"`).join(', ')}, because Prisma copies its rows into its own tables, which keep only some of those columns, and then drops it, so the data in any other column would be lost. Copy the data of each other column to a table of the project's own, drop the column with ALTER TABLE "${table.name}" DROP COLUMN <column>, then run the command again.`,
+              sql: absentOrHasOnlyColumns,
+              params: [table.name, columnNamesJson(table)],
+              meta: { tableHoldsOnlyColumns: { table: table.name, columns: columnNames(table) } },
+            },
+            {
+              description: `No view or trigger may name table "${table.name}", which the release candidates of Prisma 8 created, because Prisma drops it once its rows are moved into its own tables, and SQLite would drop a trigger on it with it and leave a view over it broken. Drop each such view or trigger, then create it again over Prisma's own tables once the command has run.`,
+              sql: absentOrNothingNamesTable,
+              params: [table.name],
+              meta: { tableDependents: { table: table.name } },
+            },
+          ]),
+        ],
         execute: [],
         postcheck: [],
       }),
@@ -228,12 +238,20 @@ export default class M extends Migration {
         label: "Check that the tables of Prisma's names are Prisma's",
         operationClass: 'additive',
         target: { id: 'sqlite' },
-        precheck: tables.map((table) => ({
-          description: `Table "${table.name}" must have no columns but Prisma's, ${table.columns.map(({ name }) => `"${name}"`).join(', ')}, because Prisma keeps its own records in a table of this name and never mixes them with a project's own, so a table "${table.name}" with other columns is the project's own. Rename it with ALTER TABLE "${table.name}" RENAME TO <other table>, change the contract and every other place that names it to the new name, then run the command again.`,
-          sql: `SELECT ${holdsPrismaSignatures} OR ${hasOnlyColumns} AS "result"`,
-          params: [table.name, columnNamesJson(table)],
-          meta: { tableHoldsOnlyColumns: { table: table.name, columns: columnNames(table) } },
-        })),
+        precheck: tables.flatMap((table) => [
+          {
+            description: `Table "${table.name}" must not be the name of an index, view or trigger, because Prisma keeps its own records in a table of this name, and SQLite gives tables, indexes, views and triggers names from one set. Rename the object, change every place that names it to the new name, then run the command again.`,
+            sql: `SELECT NOT EXISTS (SELECT 1 FROM sqlite_master WHERE type <> 'table' AND name = ?1 COLLATE NOCASE) AS "result"`,
+            params: [table.name],
+            meta: { tableNameTaken: { table: table.name } },
+          },
+          {
+            description: `Table "${table.name}" must have no columns but Prisma's, ${table.columns.map(({ name }) => `"${name}"`).join(', ')}, because Prisma keeps its own records in a table of this name and never mixes them with a project's own, so a table "${table.name}" with other columns is the project's own. Rename it with ALTER TABLE "${table.name}" RENAME TO <other table>, change the contract and every other place that names it to the new name, then run the command again.`,
+            sql: `SELECT ${holdsPrismaSignatures} OR ${hasOnlyColumns} AS "result"`,
+            params: [table.name, columnNamesJson(table)],
+            meta: { tableHoldsOnlyColumns: { table: table.name, columns: columnNames(table) } },
+          },
+        ]),
         execute: [],
         postcheck: [],
       }),

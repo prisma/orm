@@ -12,7 +12,11 @@ export const TableHoldsOnlyColumnsJson = type({
   columns: 'string[]',
 });
 
+/** What a step's `meta.tableNameTaken` holds in an `ops.json`: the name of one of Prisma's tables, whose index, view or trigger of that name the runner names when the step fails. */
+export const TableNameTakenJson = type({ '+': 'reject', table: 'string' });
+
 const TableDependentsMeta = type({ tableDependents: TableDependentsJson });
+const TableNameTakenMeta = type({ tableNameTaken: TableNameTakenJson });
 const TableHoldsOnlyColumnsMeta = type({ tableHoldsOnlyColumns: TableHoldsOnlyColumnsJson });
 
 export function tableDependentsOf(
@@ -20,6 +24,13 @@ export function tableDependentsOf(
 ): typeof TableDependentsJson.infer | undefined {
   const meta = TableDependentsMeta(step.meta ?? {});
   return meta instanceof type.errors ? undefined : meta.tableDependents;
+}
+
+export function tableNameTakenOf(
+  step: SqlMigrationPlanOperationStep,
+): typeof TableNameTakenJson.infer | undefined {
+  const meta = TableNameTakenMeta(step.meta ?? {});
+  return meta instanceof type.errors ? undefined : meta.tableNameTaken;
 }
 
 export function tableHoldsOnlyColumnsOf(
@@ -37,9 +48,14 @@ WHERE type IN ('view', 'trigger')
   AND (tbl_name = ?1 COLLATE NOCASE OR ' ' || lower(sql) || ' ' GLOB '*[^a-z0-9_$]' || lower(?1) || '[^a-z0-9_$]*')
 ORDER BY type, name`;
 
-/** The columns of table `?1`, under the name the database gives it, other than those the JSON array `?2` names. */
+/** The indexes, views and triggers named `?1`, compared as SQLite compares names. */
+export const NAME_TAKEN_SQL = `SELECT type AS "kind", name AS "name" FROM sqlite_master
+WHERE type <> 'table' AND name = ?1 COLLATE NOCASE
+ORDER BY type, name`;
+
+/** The columns of table `?1`, under the name the database gives it, other than those the JSON array `?2` names. Generated columns count, which `pragma_table_info` leaves out. */
 export const UNEXPECTED_COLUMNS_SQL = `SELECT m.name AS "table", p.name AS "column"
-FROM sqlite_master m, pragma_table_info(m.name) p
+FROM sqlite_master m, pragma_table_xinfo(m.name) p
 WHERE m.type = 'table' AND m.name = ?1 COLLATE NOCASE
   AND lower(p.name) NOT IN (SELECT lower(value) FROM json_each(?2))
 ORDER BY p.cid`;
@@ -69,6 +85,11 @@ export function dependentObjects(dependents: readonly BlockingObject[]): readonl
 export function dependentsSummary(table: string, dependents: readonly BlockingObject[]): string {
   const named = listed(dependentObjects(dependents).map(({ kind, name }) => `${kind} ${name}`));
   return `Table "${table}" cannot be dropped while ${named} ${dependents.length === 1 ? 'depends' : 'depend'} on it.`;
+}
+
+export function nameTakenSummary(table: string, objects: readonly BlockingObject[]): string {
+  const named = listed(dependentObjects(objects).map(({ kind, name }) => `${kind} ${name}`));
+  return `Table "${table}" cannot be created while ${named} ${objects.length === 1 ? 'has' : 'have'} its name.`;
 }
 
 export function unexpectedColumnsSummary(columns: readonly UnexpectedColumn[]): string {

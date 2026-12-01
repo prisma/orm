@@ -145,8 +145,13 @@
     },
     "precheck": [
       {
+        "description": "Table \"_prisma_ledger\", which the release candidates of Prisma 8 created, must have column \"id\" as its primary key, because Prisma copies its rows into \"prisma_ledger\" with their ids, and a row without an id would be given a new one. Prisma brings up to date only the tables the release candidates of Prisma 8 created, and leaves a table in another form as it is.",
+        "sql": "SELECT NOT EXISTS (SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?1 COLLATE NOCASE)\n  OR EXISTS (SELECT 1 FROM pragma_table_info(?1) WHERE name = 'id' COLLATE NOCASE AND pk = 1) AS \"result\"",
+        "params": ["_prisma_ledger"]
+      },
+      {
         "description": "Table \"_prisma_marker\", which the release candidates of Prisma 8 created, must have no columns but theirs, \"space\", \"core_hash\", \"profile_hash\", \"contract_json\", \"canonical_version\", \"updated_at\", \"app_tag\", \"meta\", \"invariants\", because Prisma copies its rows into its own tables, which keep only some of those columns, and then drops it, so the data in any other column would be lost. Copy the data of each other column to a table of the project's own, drop the column with ALTER TABLE \"_prisma_marker\" DROP COLUMN <column>, then run the command again.",
-        "sql": "SELECT NOT EXISTS (\n  SELECT 1 FROM pragma_table_info(?1) WHERE lower(name) NOT IN (SELECT lower(value) FROM json_each(?2))\n) AS \"result\"",
+        "sql": "SELECT NOT EXISTS (\n  SELECT 1 FROM pragma_table_xinfo(?1) WHERE lower(name) NOT IN (SELECT lower(value) FROM json_each(?2))\n) AS \"result\"",
         "params": [
           "_prisma_marker",
           "[\"space\",\"core_hash\",\"profile_hash\",\"contract_json\",\"canonical_version\",\"updated_at\",\"app_tag\",\"meta\",\"invariants\"]"
@@ -180,7 +185,7 @@
       },
       {
         "description": "Table \"_prisma_ledger\", which the release candidates of Prisma 8 created, must have no columns but theirs, \"id\", \"created_at\", \"space\", \"migration_name\", \"migration_hash\", \"origin_core_hash\", \"origin_profile_hash\", \"destination_core_hash\", \"destination_profile_hash\", \"contract_json_before\", \"contract_json_after\", \"operations\", because Prisma copies its rows into its own tables, which keep only some of those columns, and then drops it, so the data in any other column would be lost. Copy the data of each other column to a table of the project's own, drop the column with ALTER TABLE \"_prisma_ledger\" DROP COLUMN <column>, then run the command again.",
-        "sql": "SELECT NOT EXISTS (\n  SELECT 1 FROM pragma_table_info(?1) WHERE lower(name) NOT IN (SELECT lower(value) FROM json_each(?2))\n) AS \"result\"",
+        "sql": "SELECT NOT EXISTS (\n  SELECT 1 FROM pragma_table_xinfo(?1) WHERE lower(name) NOT IN (SELECT lower(value) FROM json_each(?2))\n) AS \"result\"",
         "params": [
           "_prisma_ledger",
           "[\"id\",\"created_at\",\"space\",\"migration_name\",\"migration_hash\",\"origin_core_hash\",\"origin_profile_hash\",\"destination_core_hash\",\"destination_profile_hash\",\"contract_json_before\",\"contract_json_after\",\"operations\"]"
@@ -228,8 +233,18 @@
     },
     "precheck": [
       {
+        "description": "Table \"prisma_signatures\" must not be the name of an index, view or trigger, because Prisma keeps its own records in a table of this name, and SQLite gives tables, indexes, views and triggers names from one set. Rename the object, change every place that names it to the new name, then run the command again.",
+        "sql": "SELECT NOT EXISTS (SELECT 1 FROM sqlite_master WHERE type <> 'table' AND name = ?1 COLLATE NOCASE) AS \"result\"",
+        "params": ["prisma_signatures"],
+        "meta": {
+          "tableNameTaken": {
+            "table": "prisma_signatures"
+          }
+        }
+      },
+      {
         "description": "Table \"prisma_signatures\" must have no columns but Prisma's, \"space\", \"core_hash\", \"profile_hash\", \"invariants\", \"signed_at\", because Prisma keeps its own records in a table of this name and never mixes them with a project's own, so a table \"prisma_signatures\" with other columns is the project's own. Rename it with ALTER TABLE \"prisma_signatures\" RENAME TO <other table>, change the contract and every other place that names it to the new name, then run the command again.",
-        "sql": "SELECT (\n  SELECT count(*) FROM pragma_table_info('prisma_signatures')\n  WHERE (lower(name), upper(type)) IN (VALUES ('space', 'TEXT'), ('core_hash', 'TEXT'), ('profile_hash', 'TEXT'), ('invariants', 'TEXT'))\n) = 4 OR NOT EXISTS (\n  SELECT 1 FROM pragma_table_info(?1) WHERE lower(name) NOT IN (SELECT lower(value) FROM json_each(?2))\n) AS \"result\"",
+        "sql": "SELECT (\n  SELECT count(*) FROM pragma_table_info('prisma_signatures')\n  WHERE (lower(name), upper(type)) IN (VALUES ('space', 'TEXT'), ('core_hash', 'TEXT'), ('profile_hash', 'TEXT'), ('invariants', 'TEXT'))\n) = 4 OR NOT EXISTS (\n  SELECT 1 FROM pragma_table_xinfo(?1) WHERE lower(name) NOT IN (SELECT lower(value) FROM json_each(?2))\n) AS \"result\"",
         "params": [
           "prisma_signatures",
           "[\"space\",\"core_hash\",\"profile_hash\",\"invariants\",\"signed_at\"]"
@@ -242,8 +257,18 @@
         }
       },
       {
+        "description": "Table \"prisma_config\" must not be the name of an index, view or trigger, because Prisma keeps its own records in a table of this name, and SQLite gives tables, indexes, views and triggers names from one set. Rename the object, change every place that names it to the new name, then run the command again.",
+        "sql": "SELECT NOT EXISTS (SELECT 1 FROM sqlite_master WHERE type <> 'table' AND name = ?1 COLLATE NOCASE) AS \"result\"",
+        "params": ["prisma_config"],
+        "meta": {
+          "tableNameTaken": {
+            "table": "prisma_config"
+          }
+        }
+      },
+      {
         "description": "Table \"prisma_config\" must have no columns but Prisma's, \"id\", \"policies\", because Prisma keeps its own records in a table of this name and never mixes them with a project's own, so a table \"prisma_config\" with other columns is the project's own. Rename it with ALTER TABLE \"prisma_config\" RENAME TO <other table>, change the contract and every other place that names it to the new name, then run the command again.",
-        "sql": "SELECT (\n  SELECT count(*) FROM pragma_table_info('prisma_signatures')\n  WHERE (lower(name), upper(type)) IN (VALUES ('space', 'TEXT'), ('core_hash', 'TEXT'), ('profile_hash', 'TEXT'), ('invariants', 'TEXT'))\n) = 4 OR NOT EXISTS (\n  SELECT 1 FROM pragma_table_info(?1) WHERE lower(name) NOT IN (SELECT lower(value) FROM json_each(?2))\n) AS \"result\"",
+        "sql": "SELECT (\n  SELECT count(*) FROM pragma_table_info('prisma_signatures')\n  WHERE (lower(name), upper(type)) IN (VALUES ('space', 'TEXT'), ('core_hash', 'TEXT'), ('profile_hash', 'TEXT'), ('invariants', 'TEXT'))\n) = 4 OR NOT EXISTS (\n  SELECT 1 FROM pragma_table_xinfo(?1) WHERE lower(name) NOT IN (SELECT lower(value) FROM json_each(?2))\n) AS \"result\"",
         "params": ["prisma_config", "[\"id\",\"policies\"]"],
         "meta": {
           "tableHoldsOnlyColumns": {
@@ -253,8 +278,18 @@
         }
       },
       {
+        "description": "Table \"prisma_ledger\" must not be the name of an index, view or trigger, because Prisma keeps its own records in a table of this name, and SQLite gives tables, indexes, views and triggers names from one set. Rename the object, change every place that names it to the new name, then run the command again.",
+        "sql": "SELECT NOT EXISTS (SELECT 1 FROM sqlite_master WHERE type <> 'table' AND name = ?1 COLLATE NOCASE) AS \"result\"",
+        "params": ["prisma_ledger"],
+        "meta": {
+          "tableNameTaken": {
+            "table": "prisma_ledger"
+          }
+        }
+      },
+      {
         "description": "Table \"prisma_ledger\" must have no columns but Prisma's, \"id\", \"created_at\", \"space\", \"migration_name\", \"migration_hash\", \"origin_core_hash\", \"origin_profile_hash\", \"destination_core_hash\", \"destination_profile_hash\", \"operations\", because Prisma keeps its own records in a table of this name and never mixes them with a project's own, so a table \"prisma_ledger\" with other columns is the project's own. Rename it with ALTER TABLE \"prisma_ledger\" RENAME TO <other table>, change the contract and every other place that names it to the new name, then run the command again.",
-        "sql": "SELECT (\n  SELECT count(*) FROM pragma_table_info('prisma_signatures')\n  WHERE (lower(name), upper(type)) IN (VALUES ('space', 'TEXT'), ('core_hash', 'TEXT'), ('profile_hash', 'TEXT'), ('invariants', 'TEXT'))\n) = 4 OR NOT EXISTS (\n  SELECT 1 FROM pragma_table_info(?1) WHERE lower(name) NOT IN (SELECT lower(value) FROM json_each(?2))\n) AS \"result\"",
+        "sql": "SELECT (\n  SELECT count(*) FROM pragma_table_info('prisma_signatures')\n  WHERE (lower(name), upper(type)) IN (VALUES ('space', 'TEXT'), ('core_hash', 'TEXT'), ('profile_hash', 'TEXT'), ('invariants', 'TEXT'))\n) = 4 OR NOT EXISTS (\n  SELECT 1 FROM pragma_table_xinfo(?1) WHERE lower(name) NOT IN (SELECT lower(value) FROM json_each(?2))\n) AS \"result\"",
         "params": [
           "prisma_ledger",
           "[\"id\",\"created_at\",\"space\",\"migration_name\",\"migration_hash\",\"origin_core_hash\",\"origin_profile_hash\",\"destination_core_hash\",\"destination_profile_hash\",\"operations\"]"
