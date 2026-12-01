@@ -1283,6 +1283,7 @@ describe('db update', () => {
           configLacksConnection: false,
           rerunArgs: [],
           statementArgs: [],
+          refToAdvance: 'db',
         },
         emittedContractHash: 'a'.repeat(64),
       }),
