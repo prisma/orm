@@ -7,13 +7,6 @@ changes:
       glob: "**/*.{ts,mts,cts}"
       matches:
         - '^(?=[\s\S]*(?:\.entries\s*(?:\[|\.\w)|IndexTypeEntry|IndexTypeRegistry|indexTypeRegistryOf|defineIndexTypes|indexTypes))[\s\S]*\.options\s*(?:\?\.)?\('
-  - id: data-type-params-same-arktype-copy
-    summary: |
-      A data type's parameter schema, `params` in `sqlDataType(...)`, is unchanged and still typed as arktype's `Type`. Build it with the same copy of arktype as `@prisma/orm-family-sql`, and never cast around a type error there.
-    detection:
-      glob: "**/*.{ts,mts,cts}"
-      contains:
-        - "sqlDataType("
 ---
 
 ## `index-type-options-standard-schema`
@@ -31,7 +24,3 @@ const result = indexTypes.entries[0].options['~standard'].validate({ key_column:
 if (result instanceof Promise) throw new Error('the validator must be synchronous');
 const problems = result.issues; // undefined when the options are valid
 ```
-
-## `data-type-params-same-arktype-copy`
-
-A data type's parameter schema (`params` in `sqlDataType(...)`) is still typed as arktype's `Type`. Build it with the same copy of arktype as `@prisma/orm-family-sql`: `pnpm why arktype` should list one copy. The same version is not enough, because two installs of one version are two copies. Prisma's check of a data type's parameters does not recognise the errors of a schema from another copy, so the parameters that schema refuses pass. For example, with `params` requiring `length >= 1` and built by another copy, `renderSqlTypeName(bit, { length: 0 })` writes `bit(0)` instead of raising `CONTRACT.TYPE_PARAMS_INVALID`, and that text reaches a migration's DDL. A cast that silences a type mismatch between two arktype `Type`s does not help: it compiles, and the parameters are still not checked.

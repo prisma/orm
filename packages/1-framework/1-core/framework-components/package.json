@@ -24,6 +24,7 @@
   "devDependencies": {
     "@repo/tsconfig": "workspace:8.0.0-rc.25",
     "@repo/tsdown": "workspace:8.0.0-rc.25",
+    "arktype-second-copy": "npm:arktype@2.2.9",
     "tsdown": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"

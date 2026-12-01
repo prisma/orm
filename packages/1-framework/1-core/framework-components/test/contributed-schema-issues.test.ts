@@ -1,7 +1,7 @@
 import { runInNewContext } from 'node:vm';
 import { type } from 'arktype';
 import { describe, expect, it, vi } from 'vitest';
-import { standardSchemaProblems } from '../src/standard-schema-problems';
+import { contributedSchemaIssues } from '../src/shared/contributed-schema-issues';
 
 const validator = {
   description: 'The options validator of index type "x"',
@@ -14,17 +14,20 @@ const asynchronousValidators = [
   ['with a promise that rejects', async () => Promise.reject(new Error('validator failed'))],
 ] as const;
 
-describe('standardSchemaProblems', () => {
+describe('contributedSchemaIssues', () => {
   const lengthParams = type({ length: 'number.integer >= 1' });
 
   it('is undefined for a value the schema accepts', () => {
-    expect(standardSchemaProblems(lengthParams, { length: 3 }, validator)).toBeUndefined();
+    expect(contributedSchemaIssues(lengthParams, { length: 3 }, validator)).toBeUndefined();
   });
 
-  it('lists the messages of the problems the schema finds', () => {
-    expect(standardSchemaProblems(lengthParams, { length: 0 }, validator)).toEqual([
-      'length must be at least 1 (was 0)',
-    ]);
+  it('lists the issues the schema finds, with their messages and paths', () => {
+    expect(
+      contributedSchemaIssues(lengthParams, { length: 0 }, validator)?.map(({ message, path }) => ({
+        message,
+        path: [...(path ?? [])],
+      })),
+    ).toEqual([{ message: 'length must be at least 1 (was 0)', path: ['length'] }]);
   });
 
   describe.each(asynchronousValidators)('refuses a schema that answers %s', (_answer, validate) => {
@@ -33,7 +36,7 @@ describe('standardSchemaProblems', () => {
       process.on('unhandledRejection', unhandled);
       try {
         const schema = { '~standard': { vendor: 'test', version: 1 as const, validate } };
-        expect(() => standardSchemaProblems(schema, {}, validator)).toThrow(
+        expect(() => contributedSchemaIssues(schema, {}, validator)).toThrow(
           expect.objectContaining({
             code: 'CONTRACT.PACK_CONTRIBUTION_INVALID',
             message:
