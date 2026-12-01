@@ -459,4 +459,4 @@ Reviewed commit `69dfbcc654f6c`. Gate runs reported by the implementer were trus
 
 ## Orchestrator notes
 
-None yet.
+- 2026-12-01, after the pull request opened: the operator decided against the run-time refusal of a syntax-tree node that investigation A proposed. A condition is a valid value for a boolean column; the `field-conditions` slice makes a field comparison return a typed expression, and this slice's code then accepts it without further change. No code changed. The slice spec's edge-case table and the pull request description say so.
