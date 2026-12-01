@@ -128,6 +128,29 @@ describe('errorDataProtectionForbids', () => {
       );
     });
 
+    it('drops the consents of every refusing setting from each action when both settings refuse', () => {
+      const { nextActions } = errorDataProtectionForbids({
+        spaceId: 'app',
+        command: 'db update',
+        refusals: [
+          { setting: 'dataLoss', source: { kind: 'database' }, operations: [plannedDrop] },
+          { setting: 'accessWidening', source: { kind: 'database' }, operations: [plannedRls] },
+        ],
+        invocation: {
+          ...invocation,
+          statementArgs: ['--delete user.legacy_name', '--allow post', '--rename a:b'],
+        },
+      }).toEnvelope();
+      expect(
+        nextActions?.map(({ label }) =>
+          [...label.matchAll(/`\{bin\} db update[^`]*`/g)].map(([run]) => run),
+        ),
+      ).toEqual([
+        ['`{bin} db update --rename a:b --db <url>`'],
+        ['`{bin} db update --rename a:b --db <url>`'],
+      ]);
+    });
+
     it('keeps --dry-run in the db update re-run after a refused dry run', () => {
       expect(fix('db update', 'dataLoss', 'database', { ...invocation, dryRun: true })).toBe(
         `${lossForbidden} If a model or field was only renamed, state the rename with --rename <old>:<new>. Otherwise keep it in the contract source, run \`{bin} contract emit\`, and run \`{bin} db update --dry-run --db <url>\`.`,
