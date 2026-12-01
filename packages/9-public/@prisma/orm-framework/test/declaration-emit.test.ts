@@ -200,6 +200,7 @@ describe('declaration emit of an exported contract, of rows read through one, or
       'open-set-column-default.ts',
       'open-set-geometry.ts',
       'open-set-inline-strings.ts',
+      'open-set-through-runtime.ts',
       'pgvector.ts',
       'plain.ts',
       'postgis-emitted-row.ts',
