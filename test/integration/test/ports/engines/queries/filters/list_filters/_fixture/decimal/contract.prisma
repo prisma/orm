@@ -2,6 +2,6 @@
 
 model TestModel {
   id      Int       @id
-  decimal Decimal[]
+  decimal Decimal(as: string)[]
   @@map("testModel")
 }

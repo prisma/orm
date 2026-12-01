@@ -4911,6 +4911,9 @@ importers:
 
   packages/3-targets/postgres/1-target:
     dependencies:
+      '@formatjs/bigdecimal':
+        specifier: 0.2.12
+        version: 0.2.12
       '@internal/cli':
         specifier: workspace:8.0.0-rc.25
         version: link:../../../1-framework/3-tooling/cli
@@ -5215,6 +5218,9 @@ importers:
         specifier: workspace:8.0.0-rc.25
         version: link:../../../1-framework/0-foundation/utils
     devDependencies:
+      '@formatjs/bigdecimal':
+        specifier: 0.2.12
+        version: 0.2.12
       '@internal/driver-postgres':
         specifier: workspace:8.0.0-rc.25
         version: link:../3-driver
@@ -5245,6 +5251,9 @@ importers:
 
   packages/3-targets/postgres/9-facade:
     dependencies:
+      '@formatjs/bigdecimal':
+        specifier: 0.2.12
+        version: 0.2.12
       '@internal/adapter-postgres':
         specifier: workspace:8.0.0-rc.25
         version: link:../2-adapter
@@ -6356,6 +6365,9 @@ importers:
 
   packages/9-public/@prisma/orm-postgres:
     dependencies:
+      '@formatjs/bigdecimal':
+        specifier: 0.2.12
+        version: 0.2.12
       '@types/node':
         specifier: 'catalog:'
         version: 26.1.2
@@ -6637,6 +6649,9 @@ importers:
 
   packages/9-public/@prisma/orm-target-postgres:
     dependencies:
+      '@formatjs/bigdecimal':
+        specifier: 0.2.12
+        version: 0.2.12
       '@standard-schema/spec':
         specifier: ^1.1.0
         version: 1.1.0

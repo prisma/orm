@@ -85,6 +85,7 @@ export const LOSSLESS_VARIANT_INPUTS: Readonly<Record<string, readonly string[]>
     'pg/int8@1',
     'pg/int8number@1',
     'pg/int@1',
+    'pg/numeric-bigdecimal@1',
     'pg/numeric@1',
     'pg/unboundedint@1',
     'sql/int@1',
@@ -133,6 +134,7 @@ export const FIXTURES: readonly AggregateFixture[] = [
   { codecId: 'pg/float4@1', samples: ['1.5', '2.5'] },
   { codecId: 'pg/float8@1', samples: ['1.5', '2.5'] },
   { codecId: 'pg/numeric@1', samples: ['1.5', '2.5'] },
+  { codecId: 'pg/numeric-bigdecimal@1', samples: ['1.5', '2.5'] },
   { codecId: 'pg/unboundedint@1', samples: ['1', '2'] },
   // The `*-string` samples carry microseconds so an aggregate that rounded to
   // milliseconds would change the value it returns rather than pass unnoticed.
