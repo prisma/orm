@@ -1,7 +1,7 @@
 import {
   numericOperationEntry,
   type SqlFamilyQueryOperationEntry,
-} from '@internal/sql-relational-core/functions';
+} from '@internal/sql-relational-core/query-operations';
 import { SQLITE_REAL_CODEC_ID } from './codec-ids';
 
 export function sqliteQueryOperations(): {

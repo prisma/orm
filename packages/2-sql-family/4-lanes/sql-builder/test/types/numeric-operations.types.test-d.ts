@@ -1,10 +1,10 @@
 import type { ApplyOperationMethod } from '@internal/sql-contract/types';
 import type { Expression } from '@internal/sql-relational-core/expression';
+import type { Functions } from '@internal/sql-relational-core/functions';
 import type {
-  Functions,
   NumericOperation,
   SqlFamilyQueryOperationTypes,
-} from '@internal/sql-relational-core/functions';
+} from '@internal/sql-relational-core/query-operations';
 import type { CodecTypes } from '@internal/target-postgres/codec-types';
 import { expectTypeOf, test } from 'vitest';
 import type { WhereFilter } from '../../src/exports/types';

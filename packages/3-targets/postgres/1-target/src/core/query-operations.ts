@@ -3,7 +3,7 @@ import { buildOperation, isExpression, toExpr } from '@internal/sql-relational-c
 import {
   numericOperationEntry,
   type SqlFamilyQueryOperationEntry,
-} from '@internal/sql-relational-core/functions';
+} from '@internal/sql-relational-core/query-operations';
 import { assertDefined } from '@internal/utils/assertions';
 import { type } from 'arktype';
 import type { QueryOperationTypes } from '../types/operation-types';

@@ -8,7 +8,7 @@ import {
   TableSource,
 } from '@internal/sql-relational-core/ast';
 import { ExpressionImpl } from '@internal/sql-relational-core/expression';
-import { sqlFamilyQueryOperations } from '@internal/sql-relational-core/functions';
+import { sqlFamilyQueryOperations } from '@internal/sql-relational-core/query-operations';
 import { describe, expect, it } from 'vitest';
 import { contract as contractJson } from '../fixtures/contract';
 import type { Contract } from '../fixtures/generated/contract';

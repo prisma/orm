@@ -41,11 +41,11 @@ import type {
 import { buildCodecDescriptorRegistry } from '@internal/sql-relational-core/codec-descriptor-registry';
 import type { CollectionMethodContribution } from '@internal/sql-relational-core/collection-methods';
 import type { RawCodecInferer } from '@internal/sql-relational-core/expression';
-import { sqlFamilyQueryOperations } from '@internal/sql-relational-core/functions';
 import type {
   CodecDescriptorRegistry,
   ExecutionContext,
 } from '@internal/sql-relational-core/query-lane-context';
+import { sqlFamilyQueryOperations } from '@internal/sql-relational-core/query-operations';
 import { blindCast } from '@internal/utils/casts';
 import { createAstCodecResolver } from './codecs/ast-codec-resolver';
 

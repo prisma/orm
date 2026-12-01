@@ -4,7 +4,7 @@ import {
   sqlExpressionRegistration,
 } from '@internal/sql-contract/sql-expression';
 import { sqlAttributeSpecs } from '@internal/sql-contract-psl/attribute-specs';
-import type { SqlFamilyQueryOperationTypesForCodecs } from '@internal/sql-relational-core/functions';
+import type { SqlFamilyQueryOperationTypesForCodecs } from '@internal/sql-relational-core/query-operations';
 import { sqlFamilyEntityTypes, sqlFamilyPslBlockDescriptors } from '../core/authoring-entity-types';
 import { sqlFamilyAuthoringTypes } from '../core/authoring-types';
 import {

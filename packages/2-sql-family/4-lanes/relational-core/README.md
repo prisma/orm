@@ -170,8 +170,10 @@ See [ADR 204 — Single-Path Async Codec Runtime](../../../../docs/architecture%
 
 ### Functions and index references (`exports/functions.ts`, `exports/index-reference.ts`)
 - `createFunctions` builds the `fns` surface both query lanes hand to their callbacks: the built-in functions (`eq`, `and`, `or`, `in`, `exists`, `raw`, …) and every registered query operation. `Functions<QC>` types it from a context's codec types and query operation types.
-- `sqlFamilyQueryOperations` returns the SQL family's `add`, `subtract` and `multiply`, which every SQL execution context registers, and `SqlFamilyQueryOperationTypes<CT>` types them. A target declares an operation of the same form with `NumericOperation` or `NumericMethod`, derives its `impl` type with `OperationImpl` over `CodecValueTypes<CT>`, and builds its run-time entry with `numericOperationEntry(method, template, resultCodecId?)`, where `resultCodecId` maps the first argument's codec id to the result's.
 - `createIndexReferences` builds a table's index references, keyed by authored name, with columns supplied by the lane so they are bound to the table reference the query uses. `TableIndexReferences<Table>` types them from the contract's storage table. A name more than one index shares throws `ORM.ARGUMENT_INVALID` when read.
+
+### Query operations (`exports/query-operations.ts`)
+- `sqlFamilyQueryOperations` returns the SQL family's `add`, `subtract` and `multiply`, which every SQL execution context registers, and `SqlFamilyQueryOperationTypes<CT>` types them. A target declares an operation of the same form with `NumericOperation` or `NumericMethod`, derives its `impl` type with `OperationImpl` over `CodecValueTypes<CT>`, and builds its run-time entry with `numericOperationEntry(method, template, resultCodecId?)`, where `resultCodecId` maps the first argument's codec id to the result's.
 
 ### Type Definitions (`types.ts`)
 - Defines TypeScript types for column builders, operations, projections
@@ -191,6 +193,7 @@ This package follows the standard `exports/` directory pattern:
 - `src/exports/ast.ts` - Re-exports SQL AST types
 - `src/exports/expression.ts` - Re-exports expression types and helpers, and `ExpressionImpl`
 - `src/exports/functions.ts` - Re-exports the function surface
+- `src/exports/query-operations.ts` - Re-exports the SQL family's query operations and the types a target declares its own with
 - `src/exports/index-reference.ts` - Re-exports index reference types and construction
 - `src/index.ts` - Main entry point that re-exports from `exports/`
 

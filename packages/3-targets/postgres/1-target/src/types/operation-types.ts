@@ -7,7 +7,7 @@ import type {
   Expression,
   TraitExpression,
 } from '@internal/sql-relational-core/expression';
-import type { NumericOperationEntry } from '@internal/sql-relational-core/functions';
+import type { NumericOperationEntry } from '@internal/sql-relational-core/query-operations';
 import type { FullTextDocument } from '../core/full-text-document';
 import type { FULL_TEXT_INDEX_TYPE } from '../core/full-text-index-definition';
 import type {

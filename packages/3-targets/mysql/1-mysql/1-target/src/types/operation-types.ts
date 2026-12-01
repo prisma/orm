@@ -9,7 +9,7 @@ import type {
   NumericMethod,
   NumericOperation,
   OperationImpl,
-} from '@internal/sql-relational-core/functions';
+} from '@internal/sql-relational-core/query-operations';
 
 type IntegerCodecId = 'mysql/int@1' | 'mysql/bigint@1' | 'mysql/bigintnumber@1';
 

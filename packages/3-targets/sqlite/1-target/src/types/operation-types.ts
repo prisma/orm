@@ -9,7 +9,7 @@ import type {
   NumericMethod,
   NumericOperation,
   OperationImpl,
-} from '@internal/sql-relational-core/functions';
+} from '@internal/sql-relational-core/query-operations';
 
 type IntegerCodecId = 'sqlite/integer@1' | 'sqlite/bigint@1' | 'sqlite/bigintnumber@1';
 

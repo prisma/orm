@@ -17,7 +17,7 @@ changes:
 A package has its own types module when a config it publishes or uses sets `contract.typesModule` to a module of the package, such as its `contract-types` entry. In that module, add the line below. If the package does not list `@prisma/orm-family-sql` as a dependency or peer dependency, add it.
 
 ```ts
-export type { SqlFamilyQueryOperationTypes } from '@prisma/orm-family-sql/relational-core/functions';
+export type { SqlFamilyQueryOperationTypes } from '@prisma/orm-family-sql/relational-core/query-operations';
 ```
 
 A target package built on `@prisma/orm-target-sqlite` or `@prisma/orm-target-mysql`, which includes one built on MariaDB, must also export that target's operation types from its types module, because its contracts now import `SqliteTargetQueryOps` or `MysqlTargetQueryOps` from it. Add the line for the target it builds on:
