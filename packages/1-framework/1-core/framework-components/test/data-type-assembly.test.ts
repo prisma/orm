@@ -147,6 +147,34 @@ describe('assembleDataTypes', () => {
       ]),
     ).toThrow(/"other".*"demo"|"demo".*"other"/);
   });
+
+  it('refuses a type declared without dataType() that has params but no paramKeys, naming it and its contributor', () => {
+    const unpaired: DataType = {
+      ...text,
+      id: dataTypeId('demo/unpaired'),
+      params: type({ 'length?': 'number.integer >= 1' }),
+    };
+    const run = () => assembleDataTypes([contributor('x-pack', [unpaired])]);
+    expect(run).toThrow(InvariantError);
+    expect(run).toThrow(
+      'Data type demo/unpaired, registered by "x-pack", declares params without paramKeys.',
+    );
+  });
+
+  it('refuses a type declared without dataType() that has paramKeys but no params', () => {
+    const unpaired: DataType = {
+      ...text,
+      id: dataTypeId('demo/unpaired'),
+      paramKeys: { length: 'optional' },
+    };
+    expect(() => assembleDataTypes([contributor('x-pack', [unpaired])])).toThrow(
+      'Data type demo/unpaired, registered by "x-pack", declares paramKeys without params.',
+    );
+  });
+
+  it('accepts a type with both params and paramKeys, or neither', () => {
+    expect(assembleDataTypes([contributor('demo', [text, sized])]).declared).toHaveLength(2);
+  });
 });
 
 describe('enforceDataTypeAssemblyInvariants', () => {

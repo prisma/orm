@@ -56,22 +56,38 @@ export type DataTypeParamKind = 'required' | 'optional';
 /** Each parameter a data type declares, and whether it is required. */
 export type DataTypeParamKeys = Readonly<Record<string, DataTypeParamKind>>;
 
-/** The parameter keys of a schema of `Params`: each of its keys, required unless `Params` makes it optional. Any record of keys when `Params` does not list its keys. */
-export type DataTypeParamKeysOf<Params> = string extends keyof Params
-  ? DataTypeParamKeys
-  : {
-      readonly [K in keyof Params & string]-?: Partial<Pick<Params, K>> extends Pick<Params, K>
-        ? 'optional'
-        : 'required';
-    };
+type KeysOfAnyMember<Params> = Params extends unknown ? keyof Params & string : never;
 
-/** A data type's parameter schema, a Standard Schema of its parameters from any library, with the keys it declares; or neither, for a type without parameters. */
+type ParamKindIn<Params, K extends string> = Params extends unknown
+  ? K extends keyof Params
+    ? Partial<Pick<Params, K>> extends Pick<Params, K>
+      ? 'optional'
+      : 'required'
+    : 'optional'
+  : never;
+
+/** The parameter keys of a schema of `Params`: every key any member of `Params` lists, required only when every member requires it. Any record of keys when `Params` does not list its keys. */
+export type DataTypeParamKeysOf<Params> =
+  string extends KeysOfAnyMember<Params>
+    ? DataTypeParamKeys
+    : {
+        readonly [K in KeysOfAnyMember<Params>]: 'optional' extends ParamKindIn<Params, K>
+          ? 'optional'
+          : 'required';
+      };
+
+type ParamsSchemaDeclaration<Params extends DataTypeParams> = {
+  readonly params: StandardSchemaV1<Params>;
+  readonly paramKeys: DataTypeParamKeysOf<Params>;
+};
+
+/** A data type's parameter schema, a Standard Schema of its parameters from any library, with the keys it declares; or neither, for a type without parameters. Parameters narrower than {@link DataTypeParams} come only with a schema, since nothing else checks them. */
 export type DataTypeParamsDeclaration<Params extends DataTypeParams = DataTypeParams> =
-  | { readonly params?: undefined; readonly paramKeys?: undefined }
-  | {
-      readonly params: StandardSchemaV1<Params>;
-      readonly paramKeys: DataTypeParamKeysOf<Params>;
-    };
+  DataTypeParams extends Params
+    ?
+        | { readonly params?: undefined; readonly paramKeys?: undefined }
+        | ParamsSchemaDeclaration<Params>
+    : ParamsSchemaDeclaration<Params>;
 
 class DataTypeValueRecord<J extends JsonValue> {
   readonly #constructedByItsType = true;
@@ -162,7 +178,7 @@ export function dataType<Params extends DataTypeParams = DataTypeParams>(
   spec: DataTypeSpec<Params>,
 ): DataType {
   const typeId = dataTypeId(id);
-  checkParamsDeclaration(typeId, spec);
+  checkParamsDeclaration(`Data type ${typeId}`, spec);
   const casts: Record<string, Cast> = {};
   for (const [source, cast] of Object.entries(spec.casts ?? {})) {
     casts[dataTypeId(source)] = cast;
@@ -245,29 +261,29 @@ function paramsIssues(
 }
 
 function checkParamsDeclaration(
-  id: DataTypeId,
+  subject: string,
   declaration: { readonly params?: unknown; readonly paramKeys?: unknown },
 ): void {
   const { params, paramKeys } = declaration;
   if (params !== undefined && paramKeys === undefined) {
-    throw new InvariantError(`Data type ${id} declares params without paramKeys.`);
+    throw new InvariantError(`${subject} declares params without paramKeys.`);
   }
   if (paramKeys === undefined) return;
   if (params === undefined) {
-    throw new InvariantError(`Data type ${id} declares paramKeys without params.`);
+    throw new InvariantError(`${subject} declares paramKeys without params.`);
   }
   if (!isStandardSchema(params)) {
-    throw new InvariantError(`Data type ${id} declares params that are not a Standard Schema.`);
+    throw new InvariantError(`${subject} declares params that are not a Standard Schema.`);
   }
   if (typeof paramKeys !== 'object' || paramKeys === null || Array.isArray(paramKeys)) {
     throw new InvariantError(
-      `Data type ${id} declares paramKeys that are not an object of parameter keys.`,
+      `${subject} declares paramKeys that are not an object of parameter keys.`,
     );
   }
   for (const [key, kind] of Object.entries(paramKeys)) {
     if (kind !== 'required' && kind !== 'optional') {
       throw new InvariantError(
-        `Data type ${id} declares the parameter "${key}" as ${JSON.stringify(kind)}; a parameter is "required" or "optional".`,
+        `${subject} declares the parameter "${key}" as ${JSON.stringify(kind)}; a parameter is "required" or "optional".`,
       );
     }
   }
@@ -402,6 +418,7 @@ export function assembleDataTypes(
           { dataType: type.id, contributedBy, owner: existingOwner },
         );
       }
+      checkParamsDeclaration(`Data type ${type.id}, registered by "${contributedBy}",`, type);
       owners.set(type.id, contributedBy);
       declared.push({ type, contributedBy });
     }
