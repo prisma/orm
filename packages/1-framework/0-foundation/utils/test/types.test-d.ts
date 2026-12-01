@@ -79,25 +79,41 @@ describe('NonExhaustive', () => {
     expectTypeOf(forged).not.toBeAny();
   });
 
-  test('two discriminants compose, each with its own later value', () => {
+  test('the form without a discriminant takes only a union of strings', () => {
+    // @ts-expect-error a union of objects names the property that tells its members apart
+    type Objects = NonExhaustive<Change | DataLoss>;
+    // @ts-expect-error a union of numbers writes its catch-all member itself
+    type Numbers = NonExhaustive<1 | 2>;
+    expectTypeOf<Objects | Numbers>().not.toBeAny();
+  });
+
+  test('two discriminants compose, each with its own later value and its own shared properties', () => {
     type RenameField = {
       readonly kind: 'rename';
       readonly entity: 'field';
+      readonly from: string;
+      readonly to: string;
       readonly field: string;
     };
     type RenameModel = {
       readonly kind: 'rename';
       readonly entity: 'model';
+      readonly from: string;
+      readonly to: string;
       readonly model: string;
     };
     type Backfill = { readonly kind: 'backfill'; readonly entity: 'field'; readonly field: string };
     type Statement = NonExhaustive<
-      NonExhaustive<RenameField | RenameModel, 'entity'> | Backfill,
-      'kind'
+      NonExhaustive<RenameField | RenameModel, 'entity', 'kind'> | Backfill,
+      'kind',
+      'entity'
     >;
     expectTypeOf<Extract<Statement, { readonly kind: 'rename' }>['entity']>().toEqualTypeOf<
       'field' | 'model' | FutureCase
     >();
+    expectTypeOf<
+      Extract<Statement, { readonly kind: 'rename'; readonly entity: FutureCase }>
+    >().toEqualTypeOf<{ readonly kind: 'rename'; readonly entity: FutureCase }>();
     expectTypeOf<Extract<Statement, { readonly kind: FutureCase }>>().toEqualTypeOf<{
       readonly kind: FutureCase;
       readonly entity: 'field' | 'model' | FutureCase;
@@ -107,5 +123,5 @@ describe('NonExhaustive', () => {
 
 test('a later value is still a string', () => {
   expectTypeOf<FutureCase>().toExtend<string>();
-  expectTypeOf<'a value a later 8.x release adds'>().not.toExtend<FutureCase>();
+  expectTypeOf<'a case a later 8.x release adds'>().not.toExtend<FutureCase>();
 });
