@@ -15,17 +15,17 @@ const User = model('User', {
 
 test('a list spread from the version’s and the driver’s keeps each capability in the type', () => {
   const contract = defineContract({ requiredCapabilities: [...postgres18, ...postgresDriver] });
-  expectTypeOf(contract.requiredCapabilities.conn.interactiveTransactions).toEqualTypeOf<true>();
-  expectTypeOf(contract.requiredCapabilities.db.returning).toEqualTypeOf<true>();
-  expectTypeOf(contract.requiredCapabilities.db.forNoKeyUpdate).toEqualTypeOf<true>();
-  expectTypeOf(contract.requiredCapabilities.db).not.toHaveProperty('orderBy');
+  type Keys = (typeof contract.requiredCapabilities)[number];
+  expectTypeOf<'conn.interactiveTransactions'>().toExtend<Keys>();
+  expectTypeOf<'db.returning'>().toExtend<Keys>();
+  expectTypeOf<'db.forNoKeyUpdate'>().toExtend<Keys>();
+  expectTypeOf<'db.orderBy'>().not.toExtend<Keys>();
 });
 
 test('the list is the type, so a feature it leaves out is not offered', () => {
-  expectTypeOf(
-    defineContract({ requiredCapabilities: ['conn.pipelining'] }).requiredCapabilities.conn
-      .pipelining,
-  ).toEqualTypeOf<true>();
+  expectTypeOf<
+    ReturnType<typeof defineContract<readonly ['conn.pipelining']>>['requiredCapabilities'][number]
+  >().toEqualTypeOf<'conn.pipelining'>();
   const contract = defineContract({
     requiredCapabilities: postgres18.filter((capability) => capability !== 'db.forNoKeyUpdate'),
     models: { User },
@@ -40,8 +40,9 @@ test('a list filtered by a comparison leaves what it filters out of the type too
   const contract = defineContract({
     requiredCapabilities: postgres18.filter((capability) => capability !== 'db.returning'),
   });
-  expectTypeOf(contract.requiredCapabilities.db).not.toHaveProperty('returning');
-  expectTypeOf(contract.requiredCapabilities.db.lateral).toEqualTypeOf<true>();
+  type Keys = (typeof contract.requiredCapabilities)[number];
+  expectTypeOf<'db.returning'>().not.toExtend<Keys>();
+  expectTypeOf<'db.lateral'>().toExtend<Keys>();
 });
 
 test('a list typed as RequiredCapabilities names no capability in the type, and the client is still created', () => {

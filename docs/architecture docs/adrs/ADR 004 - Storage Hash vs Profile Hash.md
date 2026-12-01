@@ -11,7 +11,7 @@
 
 - Split hashing into two layers
 - **storageHash** (previously referred to as “coreHash” in early docs): a deterministic hash of the contract’s `storage` section, in its family’s normal form
-- **profileHash (pinned)**: a deterministic hash of the capabilities the contract requires (`requiredCapabilities`), counting only the flags that are on
+- **profileHash (pinned)**: a deterministic hash of the capabilities the contract requires (`requiredCapabilities`), the sorted list of their keys
 - Store both in artifacts and in the database's contract signature
 - Use storageHash for applicability of migrations and plan verification
 - Use profileHash to enforce capability parity with the database's contract signature; runtime compares equality to the signature, not a freshly computed runtime profile
@@ -20,7 +20,7 @@
 
 ### What each hash covers
 
-`storageHash` is the SHA-256 of `{ storage }`, with `storage` in its family's normal form. `profileHash` is the SHA-256 of `{ requiredCapabilities }`, with each flag that is off left out. Neither covers the target, the family, the file's format version, `domain`, `meta` or `extensions`. [ADR 332](ADR%20332%20-%20A%20hash%20covers%20what%20a%20contract%20means%2C%20by%20rules%20that%20do%20not%20change%20within%20a%20major.md) says why each hash covers only its own section and why the rules do not change within a major version; [ADR 010](ADR%20010%20-%20Canonicalization%20Rules.md) gives the computation.
+`storageHash` is the SHA-256 of `{ storage }`, with `storage` in its family's normal form. `profileHash` is the SHA-256 of `{ requiredCapabilities }`, the list of keys sorted and without duplicates. Neither covers the target, the family, the file's format version, `domain`, `meta` or `extensions`. [ADR 332](ADR%20332%20-%20A%20hash%20covers%20what%20a%20contract%20means%2C%20by%20rules%20that%20do%20not%20change%20within%20a%20major.md) says why each hash covers only its own section and why the rules do not change within a major version; [ADR 010](ADR%20010%20-%20Canonicalization%20Rules.md) gives the computation.
 
 ### Emission and storage
 

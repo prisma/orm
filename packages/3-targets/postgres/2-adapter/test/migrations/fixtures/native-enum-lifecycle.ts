@@ -222,7 +222,7 @@ export function buildContractFromPsl(psl: string, control: ControlPolicy): Contr
         dataTypeOfCodec: () => undefined,
       },
       resolvedInputs: [],
-      capabilities: { db: { scalarList: true } },
+      capabilities: ['db.scalarList'],
     },
   });
   const result = withSeedDiagnostics(
@@ -245,7 +245,7 @@ export function buildContractFromPsl(psl: string, control: ControlPolicy): Contr
         targetId: 'postgres' as const,
         id: 'postgres',
         version: postgresTargetDescriptor.version,
-        capabilities: {},
+        capabilities: [],
         defaultNamespaceId: 'public',
         ...ifDefined('authoring', postgresTargetDescriptor.authoring),
       },

@@ -1,25 +1,21 @@
+import { sortedCapabilityKeys } from '@internal/contract/hashing';
 import { postgresDriverCapabilities } from '@internal/driver-postgres/capabilities';
-import {
-  type CapabilitiesFromKeys,
-  type CapabilityKey,
-  capabilitiesFromKeys,
-  capabilityKeysOf,
-  isCapabilityKey,
-} from '@internal/sql-contract-ts/contract-builder';
+import { type CapabilityKey, isCapabilityKey } from '@internal/sql-contract-ts/contract-builder';
 import { postgresCapabilitiesByVersion } from '@internal/target-postgres/server-version';
+import { blindCast } from '@internal/utils/casts';
 import { postgresError } from '../errors';
 import { defaultRequiredCapabilityLists } from './default-required-capability-lists';
 
 /** The capabilities PostgreSQL 15 provides, as keys for `requiredCapabilities`. */
-export const postgres15 = capabilityKeysOf(postgresCapabilitiesByVersion[15]);
+export const postgres15 = postgresCapabilitiesByVersion[15];
 /** The capabilities PostgreSQL 16 provides, as keys for `requiredCapabilities`. */
-export const postgres16 = capabilityKeysOf(postgresCapabilitiesByVersion[16]);
+export const postgres16 = postgresCapabilitiesByVersion[16];
 /** The capabilities PostgreSQL 17 provides, as keys for `requiredCapabilities`. */
-export const postgres17 = capabilityKeysOf(postgresCapabilitiesByVersion[17]);
+export const postgres17 = postgresCapabilitiesByVersion[17];
 /** The capabilities PostgreSQL 18 provides, as keys for `requiredCapabilities`. */
-export const postgres18 = capabilityKeysOf(postgresCapabilitiesByVersion[18]);
+export const postgres18 = postgresCapabilitiesByVersion[18];
 /** The capabilities the connection of the PostgreSQL driver provides, as keys for `requiredCapabilities`. */
-export const postgresDriver = capabilityKeysOf(postgresDriverCapabilities);
+export const postgresDriver = postgresDriverCapabilities;
 
 /** Prisma 8.0 removes it. */
 const providedCapabilityLists = {
@@ -68,9 +64,9 @@ export function hasDefaultRequiredCapabilities(contract: unknown): boolean {
  */
 export type RequiredCapabilities = readonly CapabilityKey[];
 
-/** The capabilities a contract with `Required` records. */
+/** The capabilities a contract with `Required` records: its keys, which `contract.json` stores sorted and without duplicates. */
 export type PostgresRequiredCapabilities<Required extends RequiredCapabilities> =
-  CapabilitiesFromKeys<Required[number]>;
+  readonly Required[number][];
 
 function describeEntry(entry: unknown): string {
   switch (typeof entry) {
@@ -127,14 +123,8 @@ export function requiredCapabilitiesFor<const Required extends RequiredCapabilit
       `requiredCapabilities ${where} lists ${describeEntry(required[notAKey])}, which is not a capability key. A key is \`db.\` for a capability of the database or \`conn.\` for one of the connection, followed by its flag, such as \`db.returning\`.`,
     );
   }
-  return capabilitiesFromKeys<Required[number]>(required);
-}
-
-/**
- * The capabilities a PostgreSQL contract records for `requiredCapabilities`. A config that builds its contract source without `defineConfig` passes the result to the source, such as `prismaContract`'s `requiredCapabilities` option.
- */
-export function postgresRequiredCapabilities<const Required extends RequiredCapabilities>(
-  requiredCapabilities: Required,
-): PostgresRequiredCapabilities<Required> {
-  return requiredCapabilitiesFor(requiredCapabilities, 'given to postgresRequiredCapabilities');
+  return blindCast<
+    PostgresRequiredCapabilities<Required>,
+    'sorting and dropping duplicates keeps only the keys of Required'
+  >(sortedCapabilityKeys(required));
 }

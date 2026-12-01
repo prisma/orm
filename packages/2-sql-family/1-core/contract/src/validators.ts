@@ -30,7 +30,7 @@ import { ifDefined } from '@internal/utils/defined';
 import { docsUrlFor } from '@internal/utils/structured-error';
 import { type Type, type } from 'arktype';
 import { capabilityKeysText } from './capability-messages';
-import { CONNECTION, DATABASE, isCapabilityProvider } from './capability-providers';
+import { CONNECTION, DATABASE, isCapabilityKey } from './capability-providers';
 import { contractError } from './contract-errors';
 import { composeSqlEntityKinds } from './entity-kinds';
 import { sameColumns, startsWithColumns } from './index-equivalence';
@@ -571,7 +571,7 @@ export function createSqlContractSchema(
     targetFamily: "'sql'",
     'coreHash?': 'string',
     profileHash: 'string',
-    'requiredCapabilities?': 'Record<string, Record<string, boolean>>',
+    'requiredCapabilities?': 'string[]',
     'extensions?': 'Record<string, unknown>',
     'meta?': ContractMetaSchema,
     'defaultControlPolicy?': ControlPolicySchema,
@@ -639,16 +639,22 @@ export function validateModel(value: unknown): unknown {
 
 const WRITTEN_BY_EARLIER_RELEASE = `This contract was written by an earlier release of Prisma, in a format this release no longer reads. Prisma includes a tool that brings your stored contracts up to date. How to run it: ${docsUrlFor('CONTRACT.VALIDATION_FAILED')}`;
 
-function namespacesNamingNoProvider(value: object): readonly string[] {
-  return entriesOf(fieldOf(value, 'requiredCapabilities'))
-    .map(([namespace]) => namespace)
-    .filter((namespace) => !isCapabilityProvider(namespace));
+function keysNamingNoProvider(value: object): readonly string[] {
+  const required = fieldOf(value, 'requiredCapabilities');
+  if (!Array.isArray(required)) return [];
+  return required.filter((key): key is string => typeof key === 'string' && !isCapabilityKey(key));
 }
 
-function namespacesNamingNoProviderMessage(namespaces: readonly string[]): string {
-  const [use, name] =
-    namespaces.length === 1 ? ['the namespace', 'names'] : ['the namespaces', 'name'];
-  return `This contract's required capabilities use ${use} ${capabilityKeysText(namespaces)}, which ${name} no provider. A capability key starts with \`${DATABASE}.\` for a capability the database provides, or \`${CONNECTION}.\` for one the connection provides.`;
+function keysNamingNoProviderMessage(keys: readonly string[]): string {
+  const name = keys.length === 1 ? 'names' : 'name';
+  return `This contract's required capabilities list ${capabilityKeysText(keys)}, which ${name} no provider. A capability key starts with \`${DATABASE}.\` for a capability the database provides, or \`${CONNECTION}.\` for one the connection provides.`;
+}
+
+/** Whether `value` stores its required capabilities as an earlier release or a development build wrote them: under `capabilities`, or grouped by provider. */
+function storesCapabilitiesInAnEarlierForm(value: object): boolean {
+  return (
+    Object.hasOwn(value, 'capabilities') || isPlainRecord(fieldOf(value, 'requiredCapabilities'))
+  );
 }
 
 /**
@@ -684,13 +690,13 @@ function validateSqlContractStructure<T extends Contract<SqlStorage>>(
     );
   }
 
-  if (Object.hasOwn(value, 'capabilities')) {
+  if (storesCapabilitiesInAnEarlierForm(value)) {
     throw new ContractValidationError(WRITTEN_BY_EARLIER_RELEASE, 'structural');
   }
-  const unknownNamespaces = namespacesNamingNoProvider(value);
-  if (unknownNamespaces.length > 0) {
+  const keysWithoutProvider = keysNamingNoProvider(value);
+  if (keysWithoutProvider.length > 0) {
     throw new ContractValidationError(
-      namespacesNamingNoProviderMessage(unknownNamespaces),
+      keysNamingNoProviderMessage(keysWithoutProvider),
       'structural',
     );
   }

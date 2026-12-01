@@ -48,7 +48,7 @@ const contract = new SqlContractSerializer().deserializeContract({
   targetFamily: 'sql',
   profileHash: 'test-profile',
   roots: {},
-  requiredCapabilities: {},
+  requiredCapabilities: [],
   extensions: {},
   meta: {},
   storage: {
@@ -94,7 +94,7 @@ describe('SQLite adapter', () => {
   const adapter = createSqliteAdapter();
 
   it('lists interactive transactions, which the driver provides on a held connection, so a contract emitted for SQLite requires them', () => {
-    expect(sqliteAdapterDescriptorMeta.capabilities.conn.interactiveTransactions).toBe(true);
+    expect(sqliteAdapterDescriptorMeta.capabilities).toContain('conn.interactiveTransactions');
   });
 
   it('reports in its profile the capabilities its descriptor declares', () => {
@@ -102,28 +102,31 @@ describe('SQLite adapter', () => {
   });
 
   it('SQLite adapter does not report db.scalarList capability', () => {
-    expect(adapter.profile.capabilities['db']).not.toMatchObject({ scalarList: true });
+    expect(adapter.profile.capabilities).not.toContain('db.scalarList');
   });
 
   it('reports what the one-query include needs, in both of its capability lists', () => {
-    const includeCapabilities = {
-      jsonAgg: true,
-      outerReferencesInDerivedTables: true,
-      jsonAggWithoutTruncation: true,
-    };
+    const includeCapabilities = [
+      'db.jsonAgg',
+      'db.outerReferencesInDerivedTables',
+      'db.jsonAggWithoutTruncation',
+    ];
     expect({
-      profile: adapter.profile.capabilities['db'],
-      contract: sqliteAdapterDescriptorMeta.capabilities.db,
-    }).toMatchObject({ profile: includeCapabilities, contract: includeCapabilities });
+      profile: adapter.profile.capabilities,
+      contract: sqliteAdapterDescriptorMeta.capabilities,
+    }).toEqual({
+      profile: expect.arrayContaining(includeCapabilities),
+      contract: expect.arrayContaining(includeCapabilities),
+    });
   });
 
   it('reports that an insert conflict clause applies only to the columns it names', () => {
     expect({
-      profile: adapter.profile.capabilities['db'],
-      contract: sqliteAdapterDescriptorMeta.capabilities.db,
-    }).toMatchObject({
-      profile: { insertOnConflictTarget: true },
-      contract: { insertOnConflictTarget: true },
+      profile: adapter.profile.capabilities,
+      contract: sqliteAdapterDescriptorMeta.capabilities,
+    }).toEqual({
+      profile: expect.arrayContaining(['db.insertOnConflictTarget']),
+      contract: expect.arrayContaining(['db.insertOnConflictTarget']),
     });
   });
 

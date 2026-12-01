@@ -3,8 +3,8 @@ import type { ContractConfig, ContractSourceDiagnostic } from '@internal/config/
 import type { Contract, ControlPolicy } from '@internal/contract/types';
 import { validateContractDomain } from '@internal/contract/validate-domain';
 import {
-  type CapabilityMatrix,
-  mergeCapabilityMatrices,
+  type CapabilityKeys,
+  mergeCapabilityKeys,
 } from '@internal/framework-components/components';
 import type { ParseDiagnostic, SourceFile } from '@internal/psl-parser/syntax';
 import { parse } from '@internal/psl-parser/syntax';
@@ -29,7 +29,7 @@ export interface Prisma7ContractOptions {
   readonly output?: string;
   readonly defaultControlPolicy?: ControlPolicy;
   /** Capabilities the contract requires beyond those of the configured components, such as the connection's. */
-  readonly requiredCapabilities?: CapabilityMatrix;
+  readonly requiredCapabilities?: CapabilityKeys;
 }
 
 function defaultOutputFromSchemaPath(schemaPath: string): string {
@@ -192,7 +192,7 @@ export function prisma7Contract(
             requiredCapabilities:
               options.requiredCapabilities === undefined
                 ? context.capabilities
-                : mergeCapabilityMatrices(context.capabilities, [
+                : mergeCapabilityKeys(context.capabilities, [
                     { capabilities: options.requiredCapabilities },
                   ]),
           });

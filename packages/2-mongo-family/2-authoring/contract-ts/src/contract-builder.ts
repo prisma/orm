@@ -658,7 +658,7 @@ type MongoContractBaseFromDefinition<Definition> = Simplify<{
     };
   };
   readonly storage: DefinitionStorage<Definition>;
-  readonly requiredCapabilities: Record<string, never>;
+  readonly requiredCapabilities: readonly [];
   readonly extensions: DefinitionExtensions<Definition>;
   readonly profileHash: ProfileHashBase<string>;
   readonly meta: Record<string, never>;

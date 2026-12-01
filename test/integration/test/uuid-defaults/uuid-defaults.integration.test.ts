@@ -6,11 +6,7 @@ import type { Contract } from '@internal/contract/types';
 import postgresDriverDescriptor from '@internal/driver-postgres/control';
 import sql from '@internal/family-sql/control';
 import { createControlStack } from '@internal/framework-components/control';
-import {
-  postgres18,
-  postgresDriver,
-  postgresRequiredCapabilities,
-} from '@internal/postgres/config';
+import { postgres18, postgresDriver } from '@internal/postgres/config';
 import {
   defineContract,
   enumType,
@@ -190,7 +186,7 @@ function emitPsl(testDir: string, source: string) {
   return createClient().emit({
     contractConfig: {
       source: prismaContract(schemaPath, {
-        requiredCapabilities: postgresRequiredCapabilities([...postgres18, ...postgresDriver]),
+        requiredCapabilities: [...postgres18, ...postgresDriver],
         target: postgresPackRef,
         createNamespace: postgresCreateNamespace,
       }).source,

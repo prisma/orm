@@ -8,6 +8,5 @@ export {
   postgres17,
   postgres18,
   postgresDriver,
-  postgresRequiredCapabilities,
   type RequiredCapabilities,
 } from '../contract/contract-capabilities';

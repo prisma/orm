@@ -62,32 +62,45 @@ const WRITTEN_BY_EARLIER_RELEASE = `This contract was written by an earlier rele
 
 const CAPABILITY_PROVIDERS: readonly string[] = ['db', 'conn'];
 
-function namespacesNamingNoProvider(json: object): readonly string[] {
-  const required: unknown = Reflect.get(json, 'requiredCapabilities');
-  if (typeof required !== 'object' || required === null) return [];
-  return Object.keys(required).filter((namespace) => !CAPABILITY_PROVIDERS.includes(namespace));
+function namesAProvider(key: string): boolean {
+  const dot = key.indexOf('.');
+  return dot > 0 && dot < key.length - 1 && CAPABILITY_PROVIDERS.includes(key.slice(0, dot));
 }
 
-function namespacesNamingNoProviderMessage(namespaces: readonly string[]): string {
-  const listed = namespaces.map((namespace) => `\`${namespace}\``);
+function keysNamingNoProvider(json: object): readonly string[] {
+  const required: unknown = Reflect.get(json, 'requiredCapabilities');
+  if (!Array.isArray(required)) return [];
+  return required.filter((key): key is string => typeof key === 'string' && !namesAProvider(key));
+}
+
+function keysNamingNoProviderMessage(keys: readonly string[]): string {
+  const listed = keys.map((key) => `\`${key}\``);
   const text =
     listed.length <= 1 ? listed.join('') : `${listed.slice(0, -1).join(', ')} and ${listed.at(-1)}`;
-  const [use, name] =
-    namespaces.length === 1 ? ['the namespace', 'names'] : ['the namespaces', 'name'];
-  return `This contract's required capabilities use ${use} ${text}, which ${name} no provider. A capability key starts with \`db.\` for a capability the database provides, or \`conn.\` for one the connection provides.`;
+  const name = keys.length === 1 ? 'names' : 'name';
+  return `This contract's required capabilities list ${text}, which ${name} no provider. A capability key starts with \`db.\` for a capability the database provides, or \`conn.\` for one the connection provides.`;
 }
 
-/** Refuses required capabilities this release cannot read: stored as `capabilities` by an earlier release, or in a namespace that names no provider. */
+/** Whether `json` stores its required capabilities as an earlier release or a development build wrote them: under `capabilities`, or grouped by provider. */
+function storesCapabilitiesInAnEarlierForm(json: object): boolean {
+  const required: unknown = Reflect.get(json, 'requiredCapabilities');
+  return (
+    Object.hasOwn(json, 'capabilities') ||
+    (typeof required === 'object' && required !== null && !Array.isArray(required))
+  );
+}
+
+/** Refuses required capabilities this release cannot read: stored by an earlier release or a development build in an earlier form, or a key that names no provider. */
 function assertRequiredCapabilitiesReadable(json: unknown): void {
   if (typeof json !== 'object' || json === null) return;
-  if (Object.hasOwn(json, 'capabilities')) {
+  if (storesCapabilitiesInAnEarlierForm(json)) {
     throw structuredError('CONTRACT.VALIDATION_FAILED', WRITTEN_BY_EARLIER_RELEASE);
   }
-  const unknownNamespaces = namespacesNamingNoProvider(json);
-  if (unknownNamespaces.length > 0) {
+  const keysWithoutProvider = keysNamingNoProvider(json);
+  if (keysWithoutProvider.length > 0) {
     throw structuredError(
       'CONTRACT.VALIDATION_FAILED',
-      namespacesNamingNoProviderMessage(unknownNamespaces),
+      keysNamingNoProviderMessage(keysWithoutProvider),
     );
   }
 }

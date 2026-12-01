@@ -277,7 +277,7 @@ export type TestContract = Omit<MongoContract<TestStorage>, 'domain'> & {
     };
   };
   readonly profileHash: ProfileHashBase<'test-profile'>;
-  readonly requiredCapabilities: Record<string, never>;
+  readonly requiredCapabilities: readonly [];
   readonly extensions: Record<string, never>;
   readonly meta: Record<string, never>;
 };
@@ -573,7 +573,7 @@ export const testContractJson = {
       },
     },
   },
-  requiredCapabilities: {},
+  requiredCapabilities: [],
   extensions: {},
   profileHash: 'test-profile',
   meta: {},

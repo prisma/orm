@@ -745,7 +745,7 @@
 ./components/components: function isAnyInputAggregateDescriptor(descriptor: AggregateDescriptor): descriptor is AnyInputAggregateDescriptor
 ./components/components: function isNoInputAggregateDescriptor(descriptor: AggregateDescriptor): descriptor is NoInputAggregateDescriptor
 ./components/components: function isRuntimeError(error: unknown): error is RuntimeErrorEnvelope
-./components/components: function mergeCapabilityMatrices(base: Record<string, Record<string, boolean>>, contributors: ReadonlyArray<{ readonly capabilities?: unknown; }>): Record<string, Record<string, boolean>>
+./components/components: function mergeCapabilityKeys(base: CapabilityKeys, contributors: ReadonlyArray<{ readonly capabilities?: unknown; }>): CapabilityKeys
 ./components/components: function runtimeError(code: string, message: string, details?: Record<string, unknown>): RuntimeErrorEnvelope
 ./components/components: function settleAggregateOverloads<TDescriptor extends AggregateDescriptor>(descriptors: readonly TDescriptor[], codecs: Iterable<AggregateCodecTraits>): SettledAggregateOverloads<TDescriptor>
 ./components/components: function singleGeneratorBinding(input: { readonly codecIds: readonly string[]; readonly generatorId: string; readonly paramsFromField?: (field: GeneratorFunctionField) => Readonly<Record<string, unknown>> | undefined; }): GeneratorFunctionBinding
@@ -772,7 +772,7 @@
 ./components/components: interface ComponentDescriptor<Kind extends string> extends ComponentMetadata
 ./components/components: interface ComponentMetadata
 ./components/components: interface ComponentMetadata, readonly optional property authoring?: AuthoringContributions
-./components/components: interface ComponentMetadata, readonly optional property capabilities?: Record<string, unknown>
+./components/components: interface ComponentMetadata, readonly optional property capabilities?: readonly string[]
 ./components/components: interface ComponentMetadata, readonly optional property controlMutationDefaults?: ControlMutationDefaults
 ./components/components: interface ComponentMetadata, readonly optional property dataTypes?: ReadonlyArray<DataType>
 ./components/components: interface ComponentMetadata, readonly optional property generatorFunctions?: readonly GeneratorFunctionContribution[]
@@ -884,7 +884,7 @@
 ./components/components: type AggregateResultNullability = { readonly nullable: false; readonly emptyResultWire: unknown; } | { readonly nullable: true; }
 ./components/components: type AnyInputAggregateDescriptor = AggregateDescriptorBase & { readonly input: { readonly kind: 'any'; }; readonly output: NamedAggregateOutput; }
 ./components/components: type BindingResolution = { readonly ok: false; readonly message: string; } | { readonly ok: true; readonly generator: ExecutionMutationDefaultValue; }
-./components/components: type CapabilityMatrix = Record<string, Record<string, boolean>>
+./components/components: type CapabilityKeys = readonly string[]
 ./components/components: type DriverPackRef<TFamilyId extends string = string, TTargetId extends string = string> = PackRefBase<'driver', TFamilyId> & { readonly targetId: TTargetId; }
 ./components/components: type ExtensionPackRef<TFamilyId extends string = string, TTargetId extends string = string> = PackRefBase<'extension', TFamilyId> & { readonly targetId: TTargetId; readonly capabilities?: never; }
 ./components/components: type ExtensionPackValues<Extensions> = Extensions extends Record<string, infer Pack> ? Pack : never
@@ -1078,7 +1078,7 @@
 ./components/control: interface ControlStack, readonly optional property driver?: ControlDriverDescriptor<TFamilyId, TTargetId> | undefined
 ./components/control: interface ControlStack, readonly required property aggregateDescriptors: ReadonlyArray<AggregateDescriptor>
 ./components/control: interface ControlStack, readonly required property authoringContributions: AssembledAuthoringContributions
-./components/control: interface ControlStack, readonly required property capabilities: CapabilityMatrix
+./components/control: interface ControlStack, readonly required property capabilities: CapabilityKeys
 ./components/control: interface ControlStack, readonly required property codecDescriptors: ReadonlyArray<AnyCodecDescriptor>
 ./components/control: interface ControlStack, readonly required property codecLookup: CodecRegistry
 ./components/control: interface ControlStack, readonly required property codecTypeImports: ReadonlyArray<TypesImportSpec>
@@ -2237,7 +2237,7 @@
 ./components: function makePslNamespaceEntries(models: readonly PslModel[], compositeTypes: readonly PslCompositeType[], extensionBlocks: readonly PslExtensionBlock[]): Readonly<Record<string, Readonly<Record<string, PslNamespaceEntry>>>>
 ./components: function materializeCodec(descriptor: AnyCodecDescriptor, ref: CodecRef, ctx: CodecInstanceContext): Codec
 ./components: function mergeAuthoringNamespaces(target: Record<string, unknown>, source: Record<string, unknown>, path: readonly string[], descriptorKind: AuthoringDescriptorKinds, label: string): void
-./components: function mergeCapabilityMatrices(base: Record<string, Record<string, boolean>>, contributors: ReadonlyArray<{ readonly capabilities?: unknown; }>): Record<string, Record<string, boolean>>
+./components: function mergeCapabilityKeys(base: CapabilityKeys, contributors: ReadonlyArray<{ readonly capabilities?: unknown; }>): CapabilityKeys
 ./components: function migrationRunnerFailure<TCode extends MigrationRunnerFailure['code']>(code: TCode, message: string, options?: { readonly why?: string | undefined; readonly meta?: MigrationRunnerFailureMeta; readonly cause?: unknown; }): MigrationRunnerFailure & { readonly code: TCode; }
 ./components: function migrationStatementJson(statement: ResolvedMigrationStatement): MigrationStatementJson
 ./components: function migrationSubjectJson(subject: MigrationSubject): MigrationSubjectJson
@@ -2607,7 +2607,7 @@
 ./components: interface ComponentDescriptor<Kind extends string> extends ComponentMetadata
 ./components: interface ComponentMetadata
 ./components: interface ComponentMetadata, readonly optional property authoring?: AuthoringContributions
-./components: interface ComponentMetadata, readonly optional property capabilities?: Record<string, unknown>
+./components: interface ComponentMetadata, readonly optional property capabilities?: readonly string[]
 ./components: interface ComponentMetadata, readonly optional property controlMutationDefaults?: ControlMutationDefaults
 ./components: interface ComponentMetadata, readonly optional property dataTypes?: ReadonlyArray<DataType>
 ./components: interface ComponentMetadata, readonly optional property generatorFunctions?: readonly GeneratorFunctionContribution[]
@@ -2687,7 +2687,7 @@
 ./components: interface ControlStack, readonly optional property driver?: ControlDriverDescriptor<TFamilyId, TTargetId> | undefined
 ./components: interface ControlStack, readonly required property aggregateDescriptors: ReadonlyArray<AggregateDescriptor>
 ./components: interface ControlStack, readonly required property authoringContributions: AssembledAuthoringContributions
-./components: interface ControlStack, readonly required property capabilities: CapabilityMatrix
+./components: interface ControlStack, readonly required property capabilities: CapabilityKeys
 ./components: interface ControlStack, readonly required property codecDescriptors: ReadonlyArray<AnyCodecDescriptor>
 ./components: interface ControlStack, readonly required property codecLookup: CodecRegistry
 ./components: interface ControlStack, readonly required property codecTypeImports: ReadonlyArray<TypesImportSpec>
@@ -3619,7 +3619,7 @@
 ./components: type AuthoringTypeNamespace = { readonly [name: string]: AuthoringTypeNamespaceMember; }
 ./components: type AuthoringTypeNamespaceMember = AuthoringTypeAliasDescriptor | AuthoringTypeChoiceDescriptor | AuthoringTypeConstructorDescriptor | AuthoringTypeNamespace
 ./components: type BindingResolution = { readonly ok: false; readonly message: string; } | { readonly ok: true; readonly generator: ExecutionMutationDefaultValue; }
-./components: type CapabilityMatrix = Record<string, Record<string, boolean>>
+./components: type CapabilityKeys = readonly string[]
 ./components: type Cast = (value: JsonValue) => JsonValue
 ./components: type CastRefusal = { readonly kind: '%future added value'; } | { readonly kind: 'no-cast'; readonly receivingType: DataTypeId; readonly receivingParams: DataTypeParams; readonly valueType: DataTypeId; readonly casts: readonly string[]; } | { readonly kind: 'refused-by-type'; readonly receivingType: DataTypeId; readonly message: string; } | { readonly kind: 'unreadable'; readonly message: string; }
 ./components: type ChangeStrategy = (string & {}) | (typeof CHANGE_STRATEGIES)[number]
@@ -3729,7 +3729,7 @@
 ./config/config-types: interface ContractSourceContext, readonly optional property pslDiagnostics?: undefined | { readonly describeUnsupportedAttribute?: unknown; readonly describeUnresolvedType?: unknown; }
 ./config/config-types: interface ContractSourceContext, readonly optional property reportWarning?: (diagnostic: ContractSourceDiagnostic) => void
 ./config/config-types: interface ContractSourceContext, readonly required property authoringContributions: AssembledAuthoringContributions
-./config/config-types: interface ContractSourceContext, readonly required property capabilities: CapabilityMatrix
+./config/config-types: interface ContractSourceContext, readonly required property capabilities: CapabilityKeys
 ./config/config-types: interface ContractSourceContext, readonly required property codecLookup: CodecLookupWithDescriptors
 ./config/config-types: interface ContractSourceContext, readonly required property composedExtensionContracts: ReadonlyMap<string, Contract>
 ./config/config-types: interface ContractSourceContext, readonly required property composedExtensions: readonly string[]
@@ -3795,7 +3795,7 @@
 ./config: interface ContractSourceContext, readonly optional property pslDiagnostics?: undefined | { readonly describeUnsupportedAttribute?: unknown; readonly describeUnresolvedType?: unknown; }
 ./config: interface ContractSourceContext, readonly optional property reportWarning?: (diagnostic: ContractSourceDiagnostic) => void
 ./config: interface ContractSourceContext, readonly required property authoringContributions: AssembledAuthoringContributions
-./config: interface ContractSourceContext, readonly required property capabilities: CapabilityMatrix
+./config: interface ContractSourceContext, readonly required property capabilities: CapabilityKeys
 ./config: interface ContractSourceContext, readonly required property codecLookup: CodecLookupWithDescriptors
 ./config: interface ContractSourceContext, readonly required property composedExtensionContracts: ReadonlyMap<string, Contract>
 ./config: interface ContractSourceContext, readonly required property composedExtensions: readonly string[]
@@ -3862,7 +3862,6 @@
 ./contract-authoring: function isEnumTypeHandle(value: unknown): value is EnumTypeHandle
 ./contract-authoring: function member<const Name extends string, const Value>(name: Name, value: Value): EnumMember<Name, Value>
 ./contract-authoring: function member<const Name extends string>(name: Name): EnumMember<Name, Name>
-./contract-authoring: function mergeCapabilityMatrices(...sources: ReadonlyArray<CapabilityMatrix | undefined>): Record<string, Record<string, boolean>>
 ./contract-authoring: function resolveToOneRelationNullable(input: { readonly declaredNullable: boolean | undefined; readonly localFieldNullability: readonly boolean[]; readonly ownsReference: boolean; }): ToOneRelationNullability
 ./contract-authoring: function withDerivedToOneRelationNullability<TDomain extends ApplicationDomain>(domain: TDomain, localFieldNullability: LocalFieldNullabilityLookup): TDomain
 ./contract-authoring: interface EntityHelperFactoryOptions
@@ -3893,7 +3892,6 @@
 ./contract-authoring: type AuthoringNamespaceKey = 'entityTypes' | 'type'
 ./contract-authoring: type BoundEnumType<CodecTypes extends CodecTypeMap> = <const Name extends string, const Codec extends Pick<ColumnTypeDescriptor, 'codecId'>, const Members extends readonly [EnumMember<string, CodecInput<CodecTypes, Codec>>, ...EnumMember<string, CodecInput<CodecTypes, Codec>>[]]>(name: Name, codec: Codec, ...members: Members) => EnumTypeHandle<Name, MembersToValues<[...Members]>, MembersToNames<[...Members]>, MembersAccessorMap<[...Members]>, Codec['codecId']>
 ./contract-authoring: type CanonicalArguments<Args extends readonly AuthoringArgumentDescriptor[], Params extends readonly unknown[], ValueTypes extends DataTypeArgumentTypes = NoDataTypeArgumentTypes> = { readonly [Index in keyof Params]: Index extends `${infer Position extends number}` ? Args[Position] extends (infer Arg extends AuthoringArgumentDescriptor) ? CanonicalArgument<Arg, Params[Index], ValueTypes> : Params[Index] : Params[Index]; }
-./contract-authoring: type CapabilityMatrix = Readonly<Record<string, Readonly<Record<string, boolean>>>>
 ./contract-authoring: type CodecInput<CodecTypes extends CodecTypeMap, Codec extends { readonly codecId: string; }> = Codec['codecId'] extends keyof CodecTypes ? CodecTypes[Codec['codecId']] extends { readonly input: infer In; } ? In : unknown : unknown
 ./contract-authoring: type CodecTypeMap = Record<string, { readonly input?: unknown; }>
 ./contract-authoring: type DataTypeArgumentTypes = { readonly [dataType: string]: { readonly argument: unknown; readonly parameter: unknown; }; }
@@ -3962,8 +3960,9 @@
 ./contract/hashing: function canonicalizeContract(contract: Contract, options: CanonicalizeContractOptions): string
 ./contract/hashing: function canonicalizeContractToObject(contract: Contract, options: CanonicalizeContractOptions): Record<string, unknown>
 ./contract/hashing: function computeExecutionHash(args: { execution: Record<string, unknown>; }): ExecutionHashBase<string>
-./contract/hashing: function computeProfileHash(args: { requiredCapabilities: Record<string, Record<string, boolean>>; }): ProfileHashBase<string>
+./contract/hashing: function computeProfileHash(args: { requiredCapabilities: readonly string[]; }): ProfileHashBase<string>
 ./contract/hashing: function computeStorageHash(args: ComputeStorageHashArgs): StorageHashBase<string>
+./contract/hashing: function sortedCapabilityKeys(keys: Iterable<string>): readonly string[]
 ./contract/hashing: interface AssertContractHashesOptions
 ./contract/hashing: interface AssertContractHashesOptions, readonly required property contracts: readonly SavedContractHashes[]
 ./contract/hashing: interface AssertContractHashesOptions, readonly required property normalizeStorage: NormalizeStorage
@@ -3972,7 +3971,7 @@
 ./contract/hashing: interface CanonicalizeContractOptions, readonly required property serializeContract: SerializeContract
 ./contract/hashing: interface HashedContractSections
 ./contract/hashing: interface HashedContractSections, readonly optional property execution?: Record<string, unknown>
-./contract/hashing: interface HashedContractSections, readonly required property requiredCapabilities: Record<string, Record<string, boolean>>
+./contract/hashing: interface HashedContractSections, readonly required property requiredCapabilities: readonly string[]
 ./contract/hashing: interface HashedContractSections, readonly required property storage: Record<string, unknown>
 ./contract/hashing: interface SavedContractHashes
 ./contract/hashing: interface SavedContractHashes, readonly optional property executionHash?: string
@@ -4033,7 +4032,7 @@
 ./contract/types: interface Contract, readonly required property extensions: Record<string, unknown>
 ./contract/types: interface Contract, readonly required property meta: Record<string, unknown>
 ./contract/types: interface Contract, readonly required property profileHash: ProfileHashBase<string>
-./contract/types: interface Contract, readonly required property requiredCapabilities: Record<string, Record<string, boolean>>
+./contract/types: interface Contract, readonly required property requiredCapabilities: readonly string[]
 ./contract/types: interface Contract, readonly required property roots: Record<string, CrossReference>
 ./contract/types: interface Contract, readonly required property storage: TStorage
 ./contract/types: interface Contract, readonly required property target: string
@@ -4206,7 +4205,7 @@
 ./contract: function compareByNameProperty(a: unknown, b: unknown): number
 ./contract: function compareCodeUnits(a: string, b: string): number
 ./contract: function computeExecutionHash(args: { execution: Record<string, unknown>; }): ExecutionHashBase<string>
-./contract: function computeProfileHash(args: { requiredCapabilities: Record<string, Record<string, boolean>>; }): ProfileHashBase<string>
+./contract: function computeProfileHash(args: { requiredCapabilities: readonly string[]; }): ProfileHashBase<string>
 ./contract: function computeStorageHash(args: ComputeStorageHashArgs): StorageHashBase<string>
 ./contract: function convertContractDocument(document: unknown, location?: ContractFileLocation): StoredDocument
 ./contract: function coreHash<const T extends string>(value: T): StorageHashBase<T>
@@ -4226,6 +4225,7 @@
 ./contract: function removedDomainKeyProblems(contract: unknown): readonly string[]
 ./contract: function resolveDomainModel(domain: ApplicationDomain, modelName: string): ResolvedDomainModel | undefined
 ./contract: function soleDomainNamespaceId(domain: { readonly namespaces: Readonly<Record<string, unknown>>; }): string
+./contract: function sortedCapabilityKeys(keys: Iterable<string>): readonly string[]
 ./contract: function validateContractDomain(contract: DomainContractShape): void
 ./contract: function validateContractOnce<TContract extends object>(input: unknown, validator: string, validate: (input: unknown) => TContract): TContract
 ./contract: function validateStorageValueObjects(storage: Pick<StorageBase, 'namespaces'>): void
@@ -4248,7 +4248,7 @@
 ./contract: interface Contract, readonly required property extensions: Record<string, unknown>
 ./contract: interface Contract, readonly required property meta: Record<string, unknown>
 ./contract: interface Contract, readonly required property profileHash: ProfileHashBase<string>
-./contract: interface Contract, readonly required property requiredCapabilities: Record<string, Record<string, boolean>>
+./contract: interface Contract, readonly required property requiredCapabilities: readonly string[]
 ./contract: interface Contract, readonly required property roots: Record<string, CrossReference>
 ./contract: interface Contract, readonly required property storage: TStorage
 ./contract: interface Contract, readonly required property target: string
@@ -4325,7 +4325,7 @@
 ./contract: interface FieldType, readonly required property type: string
 ./contract: interface HashedContractSections
 ./contract: interface HashedContractSections, readonly optional property execution?: Record<string, unknown>
-./contract: interface HashedContractSections, readonly required property requiredCapabilities: Record<string, Record<string, boolean>>
+./contract: interface HashedContractSections, readonly required property requiredCapabilities: readonly string[]
 ./contract: interface HashedContractSections, readonly required property storage: Record<string, unknown>
 ./contract: interface LedgerEntryRecord
 ./contract: interface LedgerEntryRecord, readonly required property appliedAt: Date

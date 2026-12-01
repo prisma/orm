@@ -1,24 +1,18 @@
 import type {
-  ConnectionCapabilities,
-  DatabaseCapabilities,
+  ConnectionCapabilityKey,
+  DatabaseCapabilityKey,
 } from '@internal/sql-contract/capability-providers';
 
-export const sqliteAdapterCapabilities = Object.freeze({
-  db: {
-    orderBy: true,
-    limit: true,
-    lateral: false,
-    jsonAgg: true,
-    outerReferencesInDerivedTables: true,
-    jsonAggWithoutTruncation: true,
-    returning: true,
-    foreignKeys: true,
-    enums: false,
-    insertOnConflictSkip: true,
-    insertOnConflictWithoutTarget: true,
-    insertOnConflictTarget: true,
-  },
-  conn: {
-    interactiveTransactions: true,
-  },
-} as const satisfies DatabaseCapabilities & ConnectionCapabilities);
+export const sqliteAdapterCapabilities = Object.freeze([
+  'conn.interactiveTransactions',
+  'db.foreignKeys',
+  'db.insertOnConflictSkip',
+  'db.insertOnConflictTarget',
+  'db.insertOnConflictWithoutTarget',
+  'db.jsonAgg',
+  'db.jsonAggWithoutTruncation',
+  'db.limit',
+  'db.orderBy',
+  'db.outerReferencesInDerivedTables',
+  'db.returning',
+] as const satisfies readonly (DatabaseCapabilityKey | ConnectionCapabilityKey)[]);

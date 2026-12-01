@@ -47,7 +47,7 @@ const testContract: Contract<SqlStorage> = {
     },
   }),
   extensions: {},
-  requiredCapabilities: {},
+  requiredCapabilities: [],
   meta: {},
 };
 
@@ -77,7 +77,7 @@ function createStubAdapter(codecs: ReadonlyArray<Codec<string>>) {
     profile: {
       id: 'test-profile',
       target: 'postgres',
-      capabilities: {},
+      capabilities: [],
       codecs() {
         return codecs;
       },

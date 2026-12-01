@@ -8,7 +8,6 @@ import type {
 import { capabilityUnavailableMessage } from '@internal/sql-contract/capability-messages';
 import { DATABASE } from '@internal/sql-contract/capability-providers';
 import type { SqlStorage, StorageTable } from '@internal/sql-contract/types';
-import { type CapabilityRequirement, missingCapability } from '@internal/sql-relational-core/ast';
 import { isExpression } from '@internal/sql-relational-core/expression';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
@@ -1009,11 +1008,10 @@ export function assertDistinctOnCapability(
 
 export function assertLockCapability(
   contract: Contract<SqlStorage>,
-  requirement: CapabilityRequirement,
+  capability: string,
   methodName: string,
 ): void {
-  const capability = missingCapability(contract.requiredCapabilities, requirement);
-  if (capability === undefined) {
+  if (contract.requiredCapabilities.includes(capability)) {
     return;
   }
 
@@ -1032,7 +1030,7 @@ export function supportsDefaultInInsert(contract: Contract<SqlStorage>): boolean
 
 /** Whether `contract` requires the database capability `capability`. */
 export function hasContractCapability(contract: Contract<SqlStorage>, capability: string): boolean {
-  return contract.requiredCapabilities[DATABASE]?.[capability] === true;
+  return contract.requiredCapabilities.includes(`${DATABASE}.${capability}`);
 }
 
 export function isToOneCardinality(cardinality: RelationCardinalityTag | undefined): boolean {

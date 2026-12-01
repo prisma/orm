@@ -4,10 +4,9 @@ import type {
   ContractSourceDiagnostic,
   ContractSourceProvider,
 } from '@internal/config/config-types';
-import { mergeCapabilityMatrices } from '@internal/framework-components/components';
+import { mergeCapabilityKeys } from '@internal/framework-components/components';
 import { hasPslInterpreter, type PslInterpretCapable } from '@internal/psl-parser/interpret';
-import { capabilitiesFromKeys } from '@internal/sql-contract-ts/contract-builder';
-import { type ImportRequirement, renderImports, TsExpression } from '@internal/ts-render';
+import { renderImports, type TsExpression } from '@internal/ts-render';
 import {
   defaultRequiredCapabilities,
   hasDefaultRequiredCapabilities,
@@ -53,21 +52,6 @@ export function asTheContractEntry(
     path,
     alreadyImported,
   };
-}
-
-class RequiredCapabilitiesCall extends TsExpression {
-  readonly #required = new RequiredCapabilitiesList(configModule);
-
-  renderTypeScript(): string {
-    return `postgresRequiredCapabilities(${this.#required.renderTypeScript()})`;
-  }
-
-  importRequirements(): readonly ImportRequirement[] {
-    return [
-      { moduleSpecifier: configModule, symbol: 'postgresRequiredCapabilities' },
-      ...this.#required.importRequirements(),
-    ];
-  }
 }
 
 /** The warning the commands that load the contract source report for a contract that lists no required capabilities: what to write and its import. Prisma 8.0 removes it. */
@@ -116,20 +100,18 @@ export function warnWhenRequiredCapabilitiesDefaulted(
   };
 }
 
-const defaultCapabilities = capabilitiesFromKeys(defaultRequiredCapabilities);
-
 function withDefaultCapabilities(context: ContractSourceContext): ContractSourceContext {
   return {
     ...context,
-    capabilities: mergeCapabilityMatrices(context.capabilities, [
-      { capabilities: defaultCapabilities },
+    capabilities: mergeCapabilityKeys(context.capabilities, [
+      { capabilities: defaultRequiredCapabilities },
     ]),
   };
 }
 
 const inTheSourceOptions: Omit<RequiredCapabilitiesPlace, 'path'> = {
   key: 'requiredCapabilities',
-  value: new RequiredCapabilitiesCall(),
+  value: new RequiredCapabilitiesList(configModule),
   where: 'in the options of the contract source given to defineConfig',
   alreadyImported: [],
 };

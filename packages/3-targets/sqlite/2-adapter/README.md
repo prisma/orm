@@ -141,23 +141,23 @@ flowchart TD
 
 ## Capabilities
 
-The adapter declares one fixed list, `sqliteAdapterCapabilities` in `src/core/capabilities.ts`, and `prisma contract emit` writes the flags that are on (`true`) into the contract's `requiredCapabilities`. The database's flags are under `db`, and the connection's under `conn`:
+The adapter declares one fixed list of capability keys, `sqliteAdapterCapabilities` in `src/core/capabilities.ts`, and `prisma contract emit` writes them into the contract's `requiredCapabilities`. The database's keys start with `db.`, and the connection's with `conn.`:
 
-- **`db.orderBy: true`**: `ORDER BY` clauses.
-- **`db.limit: true`**: `LIMIT` clauses.
-- **`db.lateral: false`**: SQLite has no `LATERAL` join.
-- **`db.jsonAgg: true`**: JSON aggregation, through `json_group_array()`.
-- **`db.outerReferencesInDerivedTables: true`**: a derived table can refer to a column of the outer query.
-- **`db.jsonAggWithoutTruncation: true`**: JSON aggregation never cuts its result short.
-- **`db.returning: true`**: `RETURNING` clauses on insert, update and delete (SQLite 3.35 and later).
-- **`db.foreignKeys: true`**: foreign keys.
-- **`db.enums: false`**: SQLite has no native enum type.
-- **`db.insertOnConflictSkip: true`**: `createAll(rows, { onConflict: 'skip' })`.
-- **`db.insertOnConflictWithoutTarget: true`**: the same option without `conflictOn`.
-- **`db.insertOnConflictTarget: true`**: a conflict clause that names its columns.
-- **`conn.interactiveTransactions: true`**: `transaction()`.
+- **`db.orderBy`**: `ORDER BY` clauses.
+- **`db.limit`**: `LIMIT` clauses.
+- **`db.jsonAgg`**: JSON aggregation, through `json_group_array()`.
+- **`db.outerReferencesInDerivedTables`**: a derived table can refer to a column of the outer query.
+- **`db.jsonAggWithoutTruncation`**: JSON aggregation never cuts its result short.
+- **`db.returning`**: `RETURNING` clauses on insert, update and delete (SQLite 3.35 and later).
+- **`db.foreignKeys`**: foreign keys.
+- **`db.insertOnConflictSkip`**: `createAll(rows, { onConflict: 'skip' })`.
+- **`db.insertOnConflictWithoutTarget`**: the same option without `conflictOn`.
+- **`db.insertOnConflictTarget`**: a conflict clause that names its columns.
+- **`conn.interactiveTransactions`**: `transaction()`.
 
-With `db.jsonAgg`, `db.outerReferencesInDerivedTables` and `db.jsonAggWithoutTruncation` all on, the ORM client loads includes with one query. The list does not change within a major version: emit writes it into every contract, so a change would change each contract's profile hash. A test pins it.
+It does not list `db.lateral`, since SQLite has no `LATERAL` join, or `db.enums`, since SQLite has no native enum type.
+
+With `db.jsonAgg`, `db.outerReferencesInDerivedTables` and `db.jsonAggWithoutTruncation` all listed, the ORM client loads includes with one query. The list does not change within a major version: emit writes it into every contract, so a change would change each contract's profile hash. A test pins it.
 
 ## JSON Aggregation
 

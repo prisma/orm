@@ -49,7 +49,7 @@ const contract = new SqlContractSerializer().deserializeContract({
   targetFamily: 'sql',
   profileHash: 'test-profile',
   roots: {},
-  requiredCapabilities: {},
+  requiredCapabilities: [],
   extensions: {},
   meta: {},
   storage: {
@@ -703,7 +703,7 @@ describe('Postgres adapter', () => {
   it('exposes profile metadata: capabilities and readSignature', () => {
     expect(adapter.profile.target).toBe('postgres');
     expect(adapter.profile.id).toBe('postgres/default@1');
-    expect(adapter.profile.capabilities).toEqual({});
+    expect(adapter.profile.capabilities).toEqual([]);
     expect(typeof adapter.profile.readSignature).toBe('function');
   });
 

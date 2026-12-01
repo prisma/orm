@@ -34,12 +34,17 @@ The contract stores the keys the author wrote, sorted, with no duplicates:
 - **Every source takes the same list.** The SQL family's source options (`prismaContract`, `prisma7Contract`) take keys, and `postgresRequiredCapabilities` is removed.
 - **The one-time upgrade script**, `contract-hash-inputs`, writes the list. It already rewrites this field for release-candidate users, so they don't gain an extra step. It also accepts the grouped form, which has shipped only in dev builds.
 - **Docs:** ADR 335's stored example and its wording about grouping, ADR 332's hash rule, the glossary, and the contract's JSON schema.
-- **Fixtures, snapshots and examples** are re-emitted.
+- **Fixtures, snapshots and examples** are re-emitted. The frozen format-1 files that prisma/orm#31277's tests read are updated deliberately, in their own commit. The pull request says this is the last change to format 1 before a release fixes it.
+- **The upgrade from `v8.0.0-rc.25`** is checked on the next release candidate. So one run of `contract-hash-inputs` brings an rc.25 project to the list form, and a test shows it.
 - **The stored format version stays 1.** ADR 331 fixes format 1 at `8.0.0`. Neither format 1 nor the grouped form has shipped in a release yet, only in dev builds. So format 1 is redefined with the list form, and a dev build's file in the grouped form is refused with the same message as a release candidate's, which points to the upgrade script.
 
 ## Decided while shaping
 
 - **What components declare.** Targets, adapters and drivers also declare their capabilities as lists of keys, not grouped maps. Otherwise one concept would have two shapes, plus a conversion between them. This changes the framework's component metadata type, which targets built outside this repository implement. My view: it belongs in the same change, before 8.0, for the same reason as the stored form. Open to challenge if the code shows a reason the grouped form helps a provider.
+
+## Scope
+
+After this slice, everything in the repository treats capabilities as lists of keys. That covers what components declare, what contracts store, and every reader, type, helper, fixture and doc. The helpers that convert between maps and lists (`capabilityKeysOf`, `mergeCapabilityMatrices`, `postgresRequiredCapabilities`) go away. The only code that reads the grouped form is the upgrade script, which reads old files.
 
 ## Not in this slice
 

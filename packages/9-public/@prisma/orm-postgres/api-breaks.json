@@ -69,7 +69,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "The facade no longer forwards this path; import `@prisma/orm-framework/components`, which publishes the same module, except `compareMarkerDatabasePolicies` and `MarkerDatabasePoliciesComparison`, which it now publishes as `compareDatabasePolicies` and `DatabasePoliciesComparison`; renaming the import is not enough, because `compareDatabasePolicies` takes the database's config, the `DatabaseConfigRecord` that the family instance's `readDatabaseConfig` returns, in place of a contract signature. Because the contract marker is now called the contract signature, after the command that writes it, `db sign`, that module also renames names: `MarkerDestination` is `ContractSignatureDestination`, `SpaceMarkerConflict` is `SpaceSignConflict`, `SpaceSignature` is `SpaceSignOutcome`, `MarkerHashes` is `ContractSignatureHashes`, `MarkerInsert` is `ContractSignatureInsert`, `SpaceMarkerHashConflict` is `SpaceSignatureHashConflict`, `VERIFY_CODE_HASH_MISMATCH` is `VERIFY_CODE_SIGNATURE_MISMATCH`, `VERIFY_CODE_MARKER_MISSING` is `VERIFY_CODE_SIGNATURE_MISSING` and `sameMarkerHashes` is `sameContractSignatureHashes`."
+    "reason": "The facade no longer forwards this path; import `@prisma/orm-framework/components`, which publishes the same module, except `compareMarkerDatabasePolicies` and `MarkerDatabasePoliciesComparison`, which it now publishes as `compareDatabasePolicies` and `DatabasePoliciesComparison`; renaming the import is not enough, because `compareDatabasePolicies` takes the database's config, the `DatabaseConfigRecord` that the family instance's `readDatabaseConfig` returns, in place of a contract signature. Because the contract marker is now called the contract signature, after the command that writes it, `db sign`, that module also renames names: `MarkerDestination` is `ContractSignatureDestination`, `SpaceMarkerConflict` is `SpaceSignConflict`, `SpaceSignature` is `SpaceSignOutcome`, `MarkerHashes` is `ContractSignatureHashes`, `MarkerInsert` is `ContractSignatureInsert`, `SpaceMarkerHashConflict` is `SpaceSignatureHashConflict`, `VERIFY_CODE_HASH_MISMATCH` is `VERIFY_CODE_SIGNATURE_MISMATCH`, `VERIFY_CODE_MARKER_MISSING` is `VERIFY_CODE_SIGNATURE_MISSING` and `sameMarkerHashes` is `sameContractSignatureHashes`. It also no longer exports `CapabilityMatrix` or `mergeCapabilityMatrices`: capabilities are lists of keys, which `CapabilityKeys` types and `mergeCapabilityKeys` merges."
   },
   {
     "path": "./components/authoring",
@@ -96,7 +96,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "The facade no longer forwards this path; import `@prisma/orm-framework/components/components`, which publishes the same module."
+    "reason": "The facade no longer forwards this path; import `@prisma/orm-framework/components/components`, which publishes the same module. It also no longer exports `CapabilityMatrix` or `mergeCapabilityMatrices`: capabilities are lists of keys, which `CapabilityKeys` types and `mergeCapabilityKeys` merges."
   },
   {
     "path": "./components/control",
@@ -771,7 +771,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "The facade no longer forwards this path; import `@prisma/orm-family-sql/relational-core`, which publishes the same module, with `SqlParamRefMutatorInternal` renamed `SqlRuntimeParamRefMutator`. Because the contract marker is now called the contract signature, after the command that writes it, `db sign`, that module also renames names: `MarkerReadResult` is `ContractSignatureReadResult`."
+    "reason": "The facade no longer forwards this path; import `@prisma/orm-family-sql/relational-core`, which publishes the same module, with `SqlParamRefMutatorInternal` renamed `SqlRuntimeParamRefMutator`. Because the contract marker is now called the contract signature, after the command that writes it, `db sign`, that module also renames names: `MarkerReadResult` is `ContractSignatureReadResult`. It also no longer exports `CapabilityRequirement` or `missingCapability`: each locking requirement is a capability key, such as `db.forUpdate`, which a contract's list either holds or does not."
   },
   {
     "path": "./relational-core/aggregate-descriptor-registry",
@@ -2023,5 +2023,23 @@
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "e3b0c44298fc1c14",
     "reason": "Removed: the ORM client returned by orm() holds only the contract's namespaces or models. `fragment` is a member of the facade's client, `db.fragment(...)`, so a namespace or model named `fragment` no longer hides it."
+  },
+  {
+    "path": "./relational-core/ast",
+    "export": "CapabilityRequirement",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "A contract's required capabilities, and the capabilities a target, adapter or driver declares, are now a sorted list of keys such as `db.returning`, not flags grouped by provider; `lockStrengthCapabilities` and `lockOptionCapabilities` give a key, and the helpers that converted between the two forms (`capabilitiesFromKeys`, `capabilityKeysOf`, `mergeCapabilityMatrices`, `missingCapability`, `postgresRequiredCapabilities`) are removed."
+  },
+  {
+    "path": "./relational-core/ast",
+    "export": "missingCapability",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "A contract's required capabilities, and the capabilities a target, adapter or driver declares, are now a sorted list of keys such as `db.returning`, not flags grouped by provider; `lockStrengthCapabilities` and `lockOptionCapabilities` give a key, and the helpers that converted between the two forms (`capabilitiesFromKeys`, `capabilityKeysOf`, `mergeCapabilityMatrices`, `missingCapability`, `postgresRequiredCapabilities`) are removed."
   }
 ]

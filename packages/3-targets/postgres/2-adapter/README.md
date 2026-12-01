@@ -201,7 +201,7 @@ export default defineConfig({
 
 ## Capabilities
 
-The adapter declares no capabilities: `postgresAdapterCapabilities` is `{}`, exported from `@internal/adapter-postgres/capabilities`. Every PostgreSQL flag today is a fact about the database, so the target declares it, by version, in `postgresCapabilitiesByVersion`. The driver declares `conn.interactiveTransactions`.
+The adapter declares no capabilities: `postgresAdapterCapabilities` is `[]`, exported from `@internal/adapter-postgres/capabilities`. Every PostgreSQL flag today is a fact about the database, so the target declares it, by version, in `postgresCapabilitiesByVersion`. The driver declares `conn.interactiveTransactions`.
 
 A contract's capabilities are only what its author lists in `requiredCapabilities`; the adapter adds none. The control adapter declares no capabilities either, since it is the adapter that migrates the database, not the one the application runs with.
 

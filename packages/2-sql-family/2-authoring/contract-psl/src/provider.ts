@@ -3,9 +3,9 @@ import type { ContractConfig, ContractSourceDiagnostic } from '@internal/config/
 import type { ControlPolicy } from '@internal/contract/types';
 import { collectScalarTypeConstructors } from '@internal/framework-components/authoring';
 import {
-  type CapabilityMatrix,
+  type CapabilityKeys,
   type ExtensionPackRef,
-  mergeCapabilityMatrices,
+  mergeCapabilityKeys,
   type TargetPackRef,
 } from '@internal/framework-components/components';
 import {
@@ -37,7 +37,7 @@ export interface PrismaContractOptions {
   /** The target's default codec ids for an `enum` block that omits `@@type`. */
   readonly enumInferenceCodecs?: { readonly text: string; readonly int: string };
   /** Capabilities the contract requires beyond those of the configured components, such as the connection's. They join the context's, later flags winning. */
-  readonly requiredCapabilities?: CapabilityMatrix;
+  readonly requiredCapabilities?: CapabilityKeys;
 }
 
 /**
@@ -116,7 +116,7 @@ export function prismaContract(schemaPath: string, options: PrismaContractOption
         requiredCapabilities:
           options.requiredCapabilities === undefined
             ? context.capabilities
-            : mergeCapabilityMatrices(context.capabilities, [
+            : mergeCapabilityKeys(context.capabilities, [
                 { capabilities: options.requiredCapabilities },
               ]),
         codecLookup: context.codecLookup,

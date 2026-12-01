@@ -21,7 +21,7 @@ export type StorageHash =
   StorageHashBase<'8eae05a09b09f2c389326b38fb1a37e05b464ae7f39177c432909a8d007446ab'>;
 export type ExecutionHash = ExecutionHashBase<string>;
 export type ProfileHash =
-  ProfileHashBase<'f4faf93e1cddab09bdeafc949a76b457e79e08c78c276f7a8a57a5997d19b622'>;
+  ProfileHashBase<'acce1918cc027c4643d54a338c3244818bcb05a68c5bf3bee655dc1ed12e8310'>;
 
 export type CodecTypes = PgTypes;
 export type LaneCodecTypes = CodecTypes;
@@ -425,30 +425,28 @@ type ContractBase = Omit<
       };
     };
   };
-  readonly requiredCapabilities: {
-    readonly conn: { readonly interactiveTransactions: true };
-    readonly db: {
-      readonly checkConstraint: true;
-      readonly defaultInInsert: true;
-      readonly distinctOn: true;
-      readonly forKeyShare: true;
-      readonly forNoKeyUpdate: true;
-      readonly forShare: true;
-      readonly forUpdate: true;
-      readonly insertOnConflictSkip: true;
-      readonly insertOnConflictTarget: true;
-      readonly insertOnConflictWithoutTarget: true;
-      readonly jsonAgg: true;
-      readonly jsonAggWithoutTruncation: true;
-      readonly lateral: true;
-      readonly lockNowait: true;
-      readonly lockOf: true;
-      readonly lockSkipLocked: true;
-      readonly outerReferencesInDerivedTables: true;
-      readonly returning: true;
-      readonly scalarList: true;
-    };
-  };
+  readonly requiredCapabilities: readonly [
+    'conn.interactiveTransactions',
+    'db.checkConstraint',
+    'db.defaultInInsert',
+    'db.distinctOn',
+    'db.forKeyShare',
+    'db.forNoKeyUpdate',
+    'db.forShare',
+    'db.forUpdate',
+    'db.insertOnConflictSkip',
+    'db.insertOnConflictTarget',
+    'db.insertOnConflictWithoutTarget',
+    'db.jsonAgg',
+    'db.jsonAggWithoutTruncation',
+    'db.lateral',
+    'db.lockNowait',
+    'db.lockOf',
+    'db.lockSkipLocked',
+    'db.outerReferencesInDerivedTables',
+    'db.returning',
+    'db.scalarList',
+  ];
   readonly extensions: {
     readonly supabase: {
       readonly familyId: 'sql';

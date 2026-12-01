@@ -1,13 +1,9 @@
-export type { CapabilityProvider } from '@internal/sql-contract/capability-providers';
-export { type SqlExpression, sql } from '@internal/sql-contract/sql-expression';
 export {
-  type CapabilitiesFromKeys,
   type CapabilityKey,
-  type CapabilityKeysOf,
-  capabilitiesFromKeys,
-  capabilityKeysOf,
+  type CapabilityProvider,
   isCapabilityKey,
-} from '../capabilities';
+} from '@internal/sql-contract/capability-providers';
+export { type SqlExpression, sql } from '@internal/sql-contract/sql-expression';
 export { createComposedAuthoringHelpers } from '../composed-authoring-helpers';
 export { composedExtensionPackRefs } from '../composed-extension-pack-refs';
 export type {

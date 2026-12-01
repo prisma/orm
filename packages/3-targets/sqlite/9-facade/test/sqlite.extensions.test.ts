@@ -21,7 +21,7 @@ function createTestExtensionPack(id: string): SqlRuntimeExtensionDescriptor<'sql
     SqlRuntimeExtensionDescriptor<'sqlite'>,
     'an extension written without its types'
   >({
-    capabilities: { db: { [id]: true } },
+    capabilities: ['db.[id]'],
     kind: 'extension',
     id,
     version: '0.0.1',

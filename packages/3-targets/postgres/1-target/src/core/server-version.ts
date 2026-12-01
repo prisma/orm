@@ -4,29 +4,27 @@ import type { PostgresVersion } from './server-version-range';
 /** For each PostgreSQL version, the database capabilities that version provides. */
 export type CapabilitiesByVersion = Readonly<Record<number, DatabaseCapabilities>>;
 
-const postgres15Capabilities = {
-  db: {
-    distinctOn: true,
-    forNoKeyUpdate: true,
-    forKeyShare: true,
-    returning: true,
-    defaultInInsert: true,
-    lateral: true,
-    scalarList: true,
-    checkConstraint: true,
-    insertOnConflictSkip: true,
-    insertOnConflictWithoutTarget: true,
-    insertOnConflictTarget: true,
-    forUpdate: true,
-    forShare: true,
-    lockOf: true,
-    lockNowait: true,
-    lockSkipLocked: true,
-    jsonAgg: true,
-    outerReferencesInDerivedTables: true,
-    jsonAggWithoutTruncation: true,
-  },
-} as const satisfies DatabaseCapabilities;
+const postgres15Capabilities = Object.freeze([
+  'db.checkConstraint',
+  'db.defaultInInsert',
+  'db.distinctOn',
+  'db.forKeyShare',
+  'db.forNoKeyUpdate',
+  'db.forShare',
+  'db.forUpdate',
+  'db.insertOnConflictSkip',
+  'db.insertOnConflictTarget',
+  'db.insertOnConflictWithoutTarget',
+  'db.jsonAgg',
+  'db.jsonAggWithoutTruncation',
+  'db.lateral',
+  'db.lockNowait',
+  'db.lockOf',
+  'db.lockSkipLocked',
+  'db.outerReferencesInDerivedTables',
+  'db.returning',
+  'db.scalarList',
+] as const satisfies DatabaseCapabilities);
 
 /** The capabilities each supported PostgreSQL version provides. */
 export const postgresCapabilitiesByVersion = {

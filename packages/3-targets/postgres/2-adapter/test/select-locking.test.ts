@@ -17,17 +17,15 @@ import { postgresAdapterDescriptorMeta } from '../src/core/descriptor-meta';
 import { renderLoweredSql } from '../src/core/sql-renderer';
 import type { PostgresContract } from '../src/core/types';
 
-const lockFlags = {
-  db: {
-    forUpdate: true,
-    forShare: true,
-    lockOf: true,
-    lockNowait: true,
-    lockSkipLocked: true,
-    forNoKeyUpdate: true,
-    forKeyShare: true,
-  },
-};
+const lockFlags = [
+  'db.forKeyShare',
+  'db.forNoKeyUpdate',
+  'db.forShare',
+  'db.forUpdate',
+  'db.lockNowait',
+  'db.lockOf',
+  'db.lockSkipLocked',
+];
 
 const contract = new SqlContractSerializer().deserializeContract({
   formatVersion: 1,
@@ -83,13 +81,13 @@ describe('Postgres adapter row locking', () => {
 
   it('declares no locking flags, which are facts about the database the target declares by version', () => {
     expect([adapter.profile.capabilities, postgresAdapterDescriptorMeta.capabilities]).toEqual([
-      {},
-      {},
+      [],
+      [],
     ]);
   });
 
   it("refuses a clause the contract's capabilities do not list", () => {
-    const withoutLocking = { ...contract, requiredCapabilities: {} };
+    const withoutLocking = { ...contract, requiredCapabilities: [] };
     expect(() =>
       adapter.lower(base.withLocking([LockingClause.of('forUpdate')]), {
         contract: withoutLocking,
@@ -149,7 +147,7 @@ describe('Postgres adapter row locking', () => {
   });
 
   describe('refuses a clause the capabilities do not list', () => {
-    const withoutFlag = (flag: string) => ({ db: { ...lockFlags.db, [flag]: false } });
+    const withoutFlag = (flag: string) => lockFlags.filter((key) => key !== `db.${flag}`);
 
     it.each([
       { flag: 'forUpdate', clause: LockingClause.of('forUpdate') },

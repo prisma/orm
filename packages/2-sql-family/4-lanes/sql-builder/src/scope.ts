@@ -1,3 +1,4 @@
+import type { HasCapabilities } from '@internal/sql-contract/capability-providers';
 import type {
   AggregateTypesBase,
   QueryOperationTypesBase,
@@ -15,9 +16,9 @@ export type { ScopeField };
 export type TraitField = { traits: readonly string[]; nullable: boolean };
 export type FieldSpec = ScopeField | TraitField;
 
-export type GatedMethod<Capabilities, Required, Method> = Capabilities extends Required
-  ? Method
-  : never;
+/** `Method` when `Capabilities`, the contract's list of required capabilities, holds the key `Required`; `never` otherwise. */
+export type GatedMethod<Capabilities, Required extends string, Method> =
+  HasCapabilities<Capabilities, Required> extends true ? Method : never;
 
 export declare const JoinOuterScope: unique symbol;
 
@@ -89,7 +90,7 @@ export type NullableScope<S extends Scope> = {
 
 export type QueryContext = {
   readonly codecTypes: CodecTypesBase;
-  readonly capabilities: Record<string, Record<string, boolean>>;
+  readonly capabilities: readonly string[];
   readonly queryOperationTypes: QueryOperationTypesBase;
   readonly resolvedColumnOutputTypes: Record<string, unknown>;
   /** The aggregate result map the contract emits, settled per operation and input codec. */

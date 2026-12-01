@@ -35,7 +35,7 @@ const testContract: Contract<SqlStorage> = {
     },
   }),
   extensions: {},
-  requiredCapabilities: {},
+  requiredCapabilities: [],
   meta: {},
 };
 
@@ -487,19 +487,19 @@ describe('context.applyMutationDefaults', () => {
 
 describe("the contract's capabilities", () => {
   function targetWithCapabilities(
-    capabilities: Record<string, Record<string, boolean>>,
+    capabilities: readonly string[],
   ): SqlRuntimeTargetDescriptor<'postgres'> {
     return { ...createTestTargetDescriptor(), capabilities };
   }
 
   function adapterWithCapabilities(
-    capabilities: Record<string, Record<string, boolean>>,
+    capabilities: readonly string[],
   ): SqlRuntimeAdapterDescriptor<'postgres'> {
     return { ...createTestAdapterDescriptor(createStubAdapter()), capabilities };
   }
 
   function extensionDeclaringCapabilities(
-    capabilities: Record<string, Record<string, boolean>>,
+    capabilities: readonly string[],
   ): SqlRuntimeExtensionDescriptor<'postgres'> {
     return blindCast<
       SqlRuntimeExtensionDescriptor<'postgres'>,
@@ -513,19 +513,19 @@ describe("the contract's capabilities", () => {
   it('are the list the contract states: the target, the adapter and an extension that declares capabilities add nothing', () => {
     const contract: Contract<SqlStorage> = {
       ...testContract,
-      requiredCapabilities: { db: { lateral: true } },
+      requiredCapabilities: ['db.lateral'],
     };
 
     const context = createExecutionContext({
       contract,
       stack: {
-        target: targetWithCapabilities({ db: { returning: true } }),
-        adapter: adapterWithCapabilities({ db: { defaultInInsert: true, lateral: false } }),
-        extensions: [extensionDeclaringCapabilities({ db: { distinctOn: true } })],
+        target: targetWithCapabilities(['db.returning']),
+        adapter: adapterWithCapabilities(['db.defaultInInsert']),
+        extensions: [extensionDeclaringCapabilities(['db.distinctOn'])],
       },
     });
 
-    expect(context.contract.requiredCapabilities).toEqual({ db: { lateral: true } });
+    expect(context.contract.requiredCapabilities).toEqual(['db.lateral']);
   });
 
   it('stay empty for a contract that lists none, whatever the stack declares', () => {
@@ -533,11 +533,11 @@ describe("the contract's capabilities", () => {
       contract: testContract,
       stack: {
         target: createTestTargetDescriptor(),
-        adapter: adapterWithCapabilities({ db: { returning: true } }),
+        adapter: adapterWithCapabilities(['db.returning']),
         extensions: [],
       },
     });
 
-    expect(context.contract.requiredCapabilities).toEqual({});
+    expect(context.contract.requiredCapabilities).toEqual([]);
   });
 });

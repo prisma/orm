@@ -64,7 +64,7 @@ const postgresTarget = {
   targetId: 'postgres' as const,
   id: 'postgres',
   version: '0.0.1',
-  capabilities: {},
+  capabilities: [],
   defaultNamespaceId: 'public',
   // Native-enum column type names are schema-qualified at construction via the
   // target's `authoring.qualifyColumnType` hook, so this minimal target must
@@ -94,7 +94,7 @@ const scalarTypeConstructors: Record<string, AuthoringTypeConstructorDescriptor>
     ]),
   );
 
-function interpret(source: string, capabilities: Record<string, Record<string, boolean>> = {}) {
+function interpret(source: string, capabilities: readonly string[] = []) {
   const bound = bindPslSchema(source, {
     sourceId: 'psl-pg-enum-column.test.psl',
     context: {
@@ -215,7 +215,7 @@ namespace auth {
   }
 }
 `;
-    const result = interpret(source, { db: { scalarList: true } });
+    const result = interpret(source, ['db.scalarList']);
 
     expect(result.ok).toBe(true);
     if (!result.ok) return;
@@ -252,7 +252,7 @@ namespace auth {
   }
 }
 `;
-    const result = interpret(source, { db: { scalarList: true } });
+    const result = interpret(source, ['db.scalarList']);
 
     expect(result.ok).toBe(true);
     if (!result.ok) return;
@@ -288,7 +288,7 @@ namespace auth {
   }
 }
 `;
-    const result = interpret(source, { db: { scalarList: true } });
+    const result = interpret(source, ['db.scalarList']);
 
     expect(result.ok).toBe(true);
     if (!result.ok) return;
@@ -315,7 +315,7 @@ namespace auth {
   }
 }
 `;
-    const result = interpret(source, { db: { scalarList: true } });
+    const result = interpret(source, ['db.scalarList']);
 
     expect(result.ok).toBe(false);
     if (result.ok) return;

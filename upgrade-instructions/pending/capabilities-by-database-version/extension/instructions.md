@@ -2,7 +2,7 @@
 changes:
   - id: extension-contract-lists-required-capabilities
     summary: |
-      A PostgreSQL contract now lists every capability it requires. An extension's shipped contract requires what the oldest PostgreSQL version the extension supports provides, and the driver's: `defineContract({ requiredCapabilities: [...postgres15, ...postgresDriver], ... })`, or `requiredCapabilities: postgresRequiredCapabilities([...postgres15, ...postgresDriver])` for a `prismaContract` source. Each key names who provides it: `db.` for the database, `conn.` for the connection. Then run `prisma contract emit`, after the `contract-hash-inputs` script, and sign each test database again with `prisma db sign`.
+      A PostgreSQL contract now lists every capability it requires. An extension's shipped contract requires what the oldest PostgreSQL version the extension supports provides, and the driver's: `defineContract({ requiredCapabilities: [...postgres15, ...postgresDriver], ... })`, or `requiredCapabilities: [...postgres15, ...postgresDriver]` for a `prismaContract` source. Each key names who provides it: `db.` for the database, `conn.` for the connection. Then run `prisma contract emit`, after the `contract-hash-inputs` script, and sign each test database again with `prisma db sign`.
     detection:
       glob: "**/*.{ts,mts,cts,js,mjs,cjs}"
       matches:
@@ -93,13 +93,13 @@ An entry that is not a capability key is refused by name. A key starts with `db.
 
 > requiredCapabilities in defineContract lists "returning", which is not a capability key. A key is `db.` for a capability of the database or `conn.` for one of the connection, followed by its flag, such as `db.returning`.
 
-The config, `prisma7Schema` and `postgresRequiredCapabilities` refuse the same cases, naming where they take the list. These refusals have the code `CONTRACT.ARGUMENT_INVALID`.
+The config and `prisma7Schema` refuse the same cases, naming where they take the list. These refusals have the code `CONTRACT.ARGUMENT_INVALID`.
 
 A `db.` key that no PostgreSQL version provides, such as a mistyped one, is written to the contract as it is. `prisma db sign`, `prisma db verify` and the migration commands then refuse every database for it, with `CONTRACT.DATABASE_CAPABILITIES_NOT_PROVIDED` (`MIGRATION.DATABASE_CAPABILITIES_NOT_PROVIDED` from the migration commands):
 
 > Your contract requires unrecognized database capabilities (db.notAThing). They are not provided by any known PostgreSQL version. Remove them from your contract's required capabilities.
 
-A contract written in the Prisma schema language, whose config builds the source with `prismaContract` from `@prisma/orm-family-sql/contract-psl/provider`, passes the source its required capabilities. The target, adapter and driver in the config no longer add any, and a config built with the core `defineConfig` gets no default. So after the next `prisma contract emit`, a source given no `requiredCapabilities` writes a contract that lists no capabilities, with no warning. The client then refuses the features that need a capability: `transaction()` is a type error and throws `ORM.CAPABILITY_MISSING`, and row locks, `distinctOn`, skip-on-conflict writes, prepared reads with includes, and writes that read back their rows through `db.returning`, such as a `create()` whose key the database generates, are refused with the same code. Includes still work, with one query per relation. A schema with a scalar list (`String[]`) or `@@check` does not emit at all. Take the capabilities from `postgresRequiredCapabilities` in `@prisma/orm-postgres/config`, which takes the same list. Before:
+A contract written in the Prisma schema language, whose config builds the source with `prismaContract` from `@prisma/orm-family-sql/contract-psl/provider`, passes the source its required capabilities. The target, adapter and driver in the config no longer add any, and a config built with the core `defineConfig` gets no default. So after the next `prisma contract emit`, a source given no `requiredCapabilities` writes a contract that lists no capabilities, with no warning. The client then refuses the features that need a capability: `transaction()` is a type error and throws `ORM.CAPABILITY_MISSING`, and row locks, `distinctOn`, skip-on-conflict writes, prepared reads with includes, and writes that read back their rows through `db.returning`, such as a `create()` whose key the database generates, are refused with the same code. Includes still work, with one query per relation. A schema with a scalar list (`String[]`) or `@@check` does not emit at all. Pass it the same list of keys, from `@prisma/orm-postgres/config`. Before:
 
 ```ts
 contract: {
@@ -116,12 +116,11 @@ After:
 import {
   postgres15,
   postgresDriver,
-  postgresRequiredCapabilities,
 } from '@prisma/orm-postgres/config';
 
 contract: {
   ...prismaContract('src/contract.prisma', {
-    requiredCapabilities: postgresRequiredCapabilities([...postgres15, ...postgresDriver]),
+    requiredCapabilities: [...postgres15, ...postgresDriver],
     target: postgres,
     createNamespace: postgresCreateNamespace,
   }),
@@ -242,7 +241,7 @@ After:
 const context = createExecutionContext({ contract, stack });
 ```
 
-A contract stores what it requires as `requiredCapabilities`, the flags grouped under `db` for the database and `conn` for the connection, for example `"requiredCapabilities": { "db": { "returning": true }, "conn": { "interactiveTransactions": true } }`. A contract the extension builds by hand, for example in a test, must list every capability the code under test uses there. Take the flags from a contract emitted with the same list.
+A contract stores what it requires as `requiredCapabilities`, a sorted list of keys prefixed `db.` for the database and `conn.` for the connection, for example `"requiredCapabilities": ["conn.interactiveTransactions", "db.returning"]`. A contract the extension builds by hand, for example in a test, must list every capability the code under test uses there. Take the keys from a contract emitted with the same list.
 
 `transaction()` on the PostgreSQL client, a serverless connection or a Supabase role-bound client needs the contract to require `conn.interactiveTransactions`. Without it, the callback is a type error that names the flag, and the call throws `ORM.CAPABILITY_MISSING`:
 
@@ -264,4 +263,4 @@ Change these, if the extension has them. The old import paths and the ignored la
 | `POSTGRES_MIN_SERVER_VERSION` from `@prisma/orm-target-postgres/target/server-version` | `POSTGRES_MIN_SERVER_VERSION` from `@prisma/orm-target-postgres/target/server-version-range` |
 | `pgVersion` (text) on `PostgresDatabaseSchemaNode` and `PostgresDatabaseSchemaNodeInput` from `@prisma/orm-target-postgres/target/types` | `serverVersionNumber`: the server's `server_version_num` as a number, such as `150004` for 15.4, or `undefined` when it could not be read |
 
-`postgresAdapterCapabilities` is now an empty set. The driver's set, `postgresDriverCapabilities`, `{ conn: { interactiveTransactions: true } }`, is in `@prisma/orm-target-postgres/driver/capabilities`. `POSTGRES_MIN_SERVER_VERSION` is still `'15'`. It is the oldest entry in the list of supported PostgreSQL versions, which `@prisma/orm-target-postgres/target/server-version-range` exports with `POSTGRES_NEWEST_VERSION` and `PostgresVersion`; that entry point imports nothing. The version table in `@prisma/orm-target-postgres/target/server-version` has one row for each of those versions, and a test checks that its first row is `POSTGRES_MIN_SERVER_VERSION`.
+`postgresAdapterCapabilities` is now an empty list. The driver's list, `postgresDriverCapabilities`, `['conn.interactiveTransactions']`, is in `@prisma/orm-target-postgres/driver/capabilities`. `POSTGRES_MIN_SERVER_VERSION` is still `'15'`. It is the oldest entry in the list of supported PostgreSQL versions, which `@prisma/orm-target-postgres/target/server-version-range` exports with `POSTGRES_NEWEST_VERSION` and `PostgresVersion`; that entry point imports nothing. The version table in `@prisma/orm-target-postgres/target/server-version` has one row for each of those versions, and a test checks that its first row is `POSTGRES_MIN_SERVER_VERSION`.

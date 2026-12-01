@@ -26,19 +26,13 @@ const bareTargetPack = {
   familyId: 'sql',
   targetId: 'postgres',
   version: '0.0.1',
-  capabilities: {},
+  capabilities: [],
   defaultNamespaceId: 'public',
 } as const satisfies TargetPackRef<'sql', 'postgres'>;
 
 const targetWithCapabilities = {
   ...bareTargetPack,
-  capabilities: {
-    db: {
-      returning: true,
-      defaultInInsert: true,
-      lateral: true,
-    },
-  },
+  capabilities: ['db.defaultInInsert', 'db.lateral', 'db.returning'],
 } as const;
 
 const extension = {
@@ -71,7 +65,7 @@ describe('capability contribution at authoring time', () => {
       createNamespace: createTestSqlNamespace,
     });
 
-    expect(contract.requiredCapabilities).toEqual({});
+    expect(contract.requiredCapabilities).toEqual([]);
   });
 
   it('flows target-contributed capabilities through to the contract', () => {
@@ -82,13 +76,11 @@ describe('capability contribution at authoring time', () => {
       createNamespace: createTestSqlNamespace,
     });
 
-    expect(contract.requiredCapabilities).toEqual({
-      db: {
-        returning: true,
-        defaultInInsert: true,
-        lateral: true,
-      },
-    });
+    expect(contract.requiredCapabilities).toEqual([
+      'db.defaultInInsert',
+      'db.lateral',
+      'db.returning',
+    ]);
   });
 
   it('takes no capabilities from an extension pack, even one that declares them', () => {
@@ -99,43 +91,46 @@ describe('capability contribution at authoring time', () => {
       extensions: {
         pgvector: blindCast<typeof extension, 'an extension written without its types'>({
           ...extension,
-          capabilities: { db: { 'pgvector.cosine': true } },
+          capabilities: ['db.pgvector.cosine'],
         }),
       },
       createNamespace: createTestSqlNamespace,
     });
 
-    expect(contract.requiredCapabilities).toEqual({
-      db: { returning: true, defaultInInsert: true, lateral: true },
-    });
+    expect(contract.requiredCapabilities).toEqual([
+      'db.defaultInInsert',
+      'db.lateral',
+      'db.returning',
+    ]);
   });
 
-  it('records the required capabilities a bound definition gives after its adapter’s, each flag replacing the adapter’s', () => {
+  it('records the required capabilities a bound definition gives together with its adapter’s', () => {
     const contract = buildBoundContract(sqlFamilyPack, bareTargetPack, {
       ...testTypeLookups,
       createNamespace: createTestSqlNamespace,
-      adapter: { capabilities: { db: { returning: true, lateral: true } } },
-      requiredCapabilities: { db: { lateral: false }, conn: { interactiveTransactions: true } },
+      adapter: { capabilities: ['db.lateral', 'db.returning'] },
+      requiredCapabilities: ['conn.interactiveTransactions'],
     });
 
-    expect(contract.requiredCapabilities).toEqual({
-      db: { returning: true },
-      conn: { interactiveTransactions: true },
-    });
+    expect(contract.requiredCapabilities).toEqual([
+      'conn.interactiveTransactions',
+      'db.lateral',
+      'db.returning',
+    ]);
   });
 
-  it('drops capability values that are not booleans', () => {
+  it('drops capability entries that are not strings', () => {
     const contract = buildOneModelContract({
       ...testTypeLookups,
       family: sqlFamilyPack,
-      target: {
+      target: blindCast<typeof bareTargetPack, 'a target written without its types'>({
         ...bareTargetPack,
-        capabilities: { sql: { returning: true, limit: 'yes' }, postgres: 'lateral' },
-      },
+        capabilities: ['db.returning', 42, null],
+      }),
       createNamespace: createTestSqlNamespace,
     });
 
-    expect(contract.requiredCapabilities).toEqual({ sql: { returning: true } });
+    expect(contract.requiredCapabilities).toEqual(['db.returning']);
   });
 
   it('rejects an author-supplied `capabilities` block at the type level', () => {
@@ -149,7 +144,7 @@ describe('capability contribution at authoring time', () => {
       target: bareTargetPack,
       createNamespace: createTestSqlNamespace,
       // @ts-expect-error — `capabilities` was removed from the `defineContract` input.
-      capabilities: { db: { lateral: true } },
+      capabilities: ['db.lateral'],
     });
   });
 
@@ -168,8 +163,8 @@ describe('capability contribution at authoring time', () => {
       createNamespace: createTestSqlNamespace,
     });
     expect({ bare: bare.profileHash, decorated: decorated.profileHash }).toEqual({
-      bare: 'e9f7d6f93fc72335323ff9f24f34aa6f21aabcc3ceec6ac4848a3a5e8322b3d5',
-      decorated: '2aec7248386a0160261cbfd1a4badce789c43a9d53988798c8ec924b7f33c791',
+      bare: '67feb08173c52ded68d78fc12ab21d028c4bb9a0b90d162f518e67a8bad4c589',
+      decorated: '0b2710e311080cd7f00f30c5824f635bb460cfa50d6c2054acde0131e08af3aa',
     });
   });
 });

@@ -2,7 +2,7 @@ import { computeProfileHash } from '@internal/contract/hashing';
 import { compareCodeUnits } from '@internal/contract/hashing-utils';
 import type { Contract } from '@internal/contract/types';
 import {
-  mergeCapabilityMatrices,
+  mergeCapabilityKeys,
   type TargetBoundComponentDescriptor,
 } from '@internal/framework-components/components';
 
@@ -27,17 +27,6 @@ function sortDeep(value: unknown): unknown {
 
 function sortDeepTyped<T>(value: T): T {
   return sortDeep(value) as T;
-}
-
-function enabledCapabilities(
-  matrix: Record<string, Record<string, boolean>>,
-): Record<string, Record<string, boolean>> {
-  return Object.fromEntries(
-    Object.entries(matrix).flatMap(([namespace, flags]) => {
-      const enabled = Object.entries(flags).filter(([, flag]) => flag);
-      return enabled.length > 0 ? [[namespace, Object.fromEntries(enabled)]] : [];
-    }),
-  );
 }
 
 const TYPE_IMPORT_MEMBERS_THE_EMITTER_READS_FROM_THE_DESCRIPTOR = [
@@ -90,19 +79,15 @@ function extractExtensionPackMeta(
 }
 
 /**
- * Enriches a raw contract with framework-derived metadata: the enabled capabilities of the component descriptors other than extensions (callers pass the target and the adapter; an extension declares none), the profile hash of those capabilities, and extension pack metadata from extension descriptors. Produces deterministically sorted output.
+ * Enriches a raw contract with framework-derived metadata: the capabilities of the component descriptors other than extensions (callers pass the target and the adapter; an extension declares none), the profile hash of those capabilities, and extension pack metadata from extension descriptors. Produces deterministically sorted output.
  */
 export function enrichContract(
   ir: Contract,
   components: ReadonlyArray<TargetBoundComponentDescriptor<string, string>>,
 ): Contract {
-  const requiredCapabilities = sortDeepTyped(
-    enabledCapabilities(
-      mergeCapabilityMatrices(
-        ir.requiredCapabilities,
-        components.filter((component) => component.kind !== 'extension'),
-      ),
-    ),
+  const requiredCapabilities = mergeCapabilityKeys(
+    ir.requiredCapabilities,
+    components.filter((component) => component.kind !== 'extension'),
   );
 
   const extensionsMeta: Record<string, unknown> = {};

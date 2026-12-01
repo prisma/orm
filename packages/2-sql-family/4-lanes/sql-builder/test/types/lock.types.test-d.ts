@@ -9,23 +9,17 @@ type WithCapabilities<Capabilities> = Omit<Contract, 'requiredCapabilities'> & {
 type PostgresCapabilities = Contract['requiredCapabilities'];
 
 type Without<Flag extends string> = WithCapabilities<
-  Omit<PostgresCapabilities, 'db'> & {
-    readonly db: Omit<PostgresCapabilities['db'], Flag>;
-  }
+  readonly Exclude<PostgresCapabilities[number], `db.${Flag}`>[]
 >;
 
-type SqliteLike = WithCapabilities<{
-  readonly db: {
-    readonly orderBy: true;
-    readonly limit: true;
-    readonly lateral: false;
-    readonly jsonAgg: true;
-    readonly returning: true;
-  };
-}>;
+type SqliteLike = WithCapabilities<
+  readonly ['db.jsonAgg', 'db.limit', 'db.orderBy', 'db.returning']
+>;
+type UnknownCapabilities = WithCapabilities<readonly string[]>;
 
 declare const db: Db<Contract>;
 declare const sqliteDb: Db<SqliteLike>;
+declare const unknownDb: Db<UnknownCapabilities>;
 declare const noLockOf: Db<Without<'lockOf'>>;
 declare const noNowait: Db<Without<'lockNowait'>>;
 declare const noSkipLocked: Db<Without<'lockSkipLocked'>>;
@@ -58,6 +52,10 @@ test('the methods are never on a contract without the flags', () => {
   expectTypeOf(query.forNoKeyUpdate).toBeNever();
   expectTypeOf(query.forShare).toBeNever();
   expectTypeOf(query.forKeyShare).toBeNever();
+});
+
+test('the methods are never on a contract whose list of keys the type does not know', () => {
+  expectTypeOf(unknownDb.public.users.select('id').forUpdate).toBeNever();
 });
 
 test('of accepts only table names and aliases in scope', () => {

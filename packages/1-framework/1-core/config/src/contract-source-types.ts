@@ -2,7 +2,7 @@ import type { Contract } from '@internal/contract/types';
 import type { DataTypeSupport } from '@internal/framework-components/authoring';
 import type { CodecLookupWithDescriptors } from '@internal/framework-components/codec';
 import type {
-  CapabilityMatrix,
+  CapabilityKeys,
   GeneratorFunctionRegistry,
 } from '@internal/framework-components/components';
 import type {
@@ -61,7 +61,7 @@ export interface ContractSourceContext {
    * not mirror `source.inputs` entry-for-entry.
    */
   readonly resolvedInputs: readonly string[];
-  readonly capabilities: CapabilityMatrix;
+  readonly capabilities: CapabilityKeys;
   readonly defaultNamespaceId: string;
   /**
    * Receives a warning the source reports while it still produces a contract, such as a deprecated name. Callers that show diagnostics supply it; a source reports through it when present and otherwise drops the warning.

@@ -327,7 +327,7 @@ export interface TableNode extends TableProperties {
 
 /** A component whose capabilities a contract carries, such as an adapter. */
 export type CapabilityContributor = {
-  readonly capabilities: Readonly<Record<string, Readonly<Record<string, boolean>>>>;
+  readonly capabilities: readonly string[];
 };
 
 export interface ContractDefinition {

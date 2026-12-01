@@ -11,7 +11,7 @@ const timestampNow = { kind: 'generator', id: 'timestampNow' };
 function withExecution(defaults: readonly unknown[]) {
   return {
     ...mongoContractJson({}),
-    requiredCapabilities: {},
+    requiredCapabilities: [],
     extensions: {},
     meta: {},
     execution: { executionHash: 'test-execution-hash', mutations: { defaults } },

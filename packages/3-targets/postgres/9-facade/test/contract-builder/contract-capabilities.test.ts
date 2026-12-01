@@ -1,6 +1,5 @@
 import { postgresCapabilitiesByVersion } from '@internal/target-postgres/server-version';
 import { describe, expect, expectTypeOf, it, vi } from 'vitest';
-import { postgresRequiredCapabilities } from '../../src/exports/config';
 import {
   defineContract,
   postgres15,
@@ -10,12 +9,6 @@ import {
   postgresDriver,
 } from '../../src/exports/contract-builder';
 
-function keysOf(row: Readonly<Record<string, Readonly<Record<string, boolean>>>>) {
-  return Object.entries(row).flatMap(([namespace, flags]) =>
-    Object.keys(flags).map((flag) => `${namespace}.${flag}`),
-  );
-}
-
 describe('the lists of what a version and the driver provide', () => {
   it.each([
     [15, postgres15],
@@ -23,7 +16,7 @@ describe('the lists of what a version and the driver provide', () => {
     [17, postgres17],
     [18, postgres18],
   ] as const)('lists every capability of version %i in the target’s table', (version, list) => {
-    expect(list).toEqual(keysOf(postgresCapabilitiesByVersion[version]));
+    expect(list).toBe(postgresCapabilitiesByVersion[version]);
   });
 
   it('lists the driver’s interactive transactions', () => {
@@ -36,14 +29,12 @@ describe('the lists of what a version and the driver provide', () => {
 });
 
 describe('the required capabilities of a TypeScript contract', () => {
-  it('are stored as the contract records them, each key in the namespace of its provider', () => {
+  it('are stored as the keys the author wrote, sorted and without duplicates', () => {
     expect(
-      defineContract({ requiredCapabilities: [...postgres18, ...postgresDriver] })
-        .requiredCapabilities,
-    ).toEqual({
-      db: postgresCapabilitiesByVersion[18].db,
-      conn: { interactiveTransactions: true },
-    });
+      defineContract({
+        requiredCapabilities: [...postgresDriver, ...postgres18, ...postgresDriver],
+      }).requiredCapabilities,
+    ).toEqual(['conn.interactiveTransactions', ...postgresCapabilitiesByVersion[18]]);
   });
 
   it('name every capability of a version as the database’s', () => {
@@ -57,9 +48,10 @@ describe('the required capabilities of a TypeScript contract', () => {
         'conn.pipelining',
       ],
     });
-    const { returning: _returning, ...db } = postgresCapabilitiesByVersion[15].db;
-
-    expect(requiredCapabilities).toEqual({ db, conn: { pipelining: true } });
+    expect(requiredCapabilities).toEqual([
+      'conn.pipelining',
+      ...postgresCapabilitiesByVersion[15].filter((capability) => capability !== 'db.returning'),
+    ]);
   });
 
   it('take nothing from the extensions the contract lists', () => {
@@ -75,13 +67,6 @@ describe('the required capabilities of a TypeScript contract', () => {
       defineContract({ requiredCapabilities: postgres18, extensions: { example } })
         .requiredCapabilities,
     ).toEqual(postgresCapabilitiesByVersion[18]);
-  });
-
-  it('are the same as postgresRequiredCapabilities gives, for configs built by hand', () => {
-    const required = [...postgres16, ...postgresDriver];
-    expect(defineContract({ requiredCapabilities: required }).requiredCapabilities).toEqual(
-      postgresRequiredCapabilities(required),
-    );
   });
 });
 
@@ -137,15 +122,6 @@ describe('a contract whose required capabilities are not a list of keys', () => 
       }),
     );
   });
-
-  it('is refused by postgresRequiredCapabilities too', () => {
-    expect(() => postgresRequiredCapabilities([])).toThrow(
-      expect.objectContaining({
-        message:
-          'State the capabilities your contract requires in requiredCapabilities given to postgresRequiredCapabilities. The list is empty.',
-      }),
-    );
-  });
 });
 
 describe('an entry that is not a capability key', () => {
@@ -188,14 +164,16 @@ describe('an entry that is not a capability key', () => {
 describe('a key in the namespace of a retired capability', () => {
   it('is refused as a key in neither namespace', () => {
     expect(() =>
-      postgresRequiredCapabilities([
-        ...postgresDriver,
-        'postgres.limit' as unknown as 'conn.interactiveTransactions',
-      ]),
+      defineContract({
+        requiredCapabilities: [
+          ...postgresDriver,
+          'postgres.limit' as unknown as 'conn.interactiveTransactions',
+        ],
+      }),
     ).toThrow(
       expect.objectContaining({
         code: 'CONTRACT.ARGUMENT_INVALID',
-        message: `requiredCapabilities given to postgresRequiredCapabilities lists "postgres.limit", which is not a capability key. A key is \`db.\` for a capability of the database or \`conn.\` for one of the connection, followed by its flag, such as \`db.returning\`.`,
+        message: `requiredCapabilities in defineContract lists "postgres.limit", which is not a capability key. A key is \`db.\` for a capability of the database or \`conn.\` for one of the connection, followed by its flag, such as \`db.returning\`.`,
       }),
     );
   });

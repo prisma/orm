@@ -161,7 +161,7 @@ function rlsContract(tableName: string, hashSeed: string): Contract<SqlStorage> 
     }),
     roots: {},
     domain: applicationDomainOf({ models: {} }),
-    requiredCapabilities: {},
+    requiredCapabilities: [],
     extensions: {},
     meta: {},
   };

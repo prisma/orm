@@ -33,7 +33,7 @@ const contractWith = (storage: Record<string, unknown>, domain: unknown = { name
     domain,
     storage,
     extensions: {},
-    requiredCapabilities: {},
+    requiredCapabilities: [],
     meta: {},
   });
 

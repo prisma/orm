@@ -30,11 +30,11 @@ describe('collection-contract capability detection', () => {
     const contract = getTestContract();
     const withDatabaseCapability = {
       ...contract,
-      requiredCapabilities: { db: { returning: true } },
-    } as typeof contract;
+      requiredCapabilities: ['db.returning'],
+    } as unknown as typeof contract;
     const withConnectionCapability = {
       ...contract,
-      requiredCapabilities: { conn: { returning: true } },
+      requiredCapabilities: ['conn.returning'],
     } as unknown as typeof contract;
 
     expect(hasContractCapability(withDatabaseCapability, 'returning')).toBe(true);
@@ -44,9 +44,7 @@ describe('collection-contract capability detection', () => {
   it('assertInsertConflictSkipCapability refuses a flag the contract lists under conn', () => {
     const contract = {
       ...getTestContract(),
-      requiredCapabilities: {
-        conn: { insertOnConflictSkip: true, insertOnConflictWithoutTarget: true },
-      },
+      requiredCapabilities: ['conn.insertOnConflictSkip', 'conn.insertOnConflictWithoutTarget'],
     };
     expect(() => assertInsertConflictSkipCapability(contract, 'createMany()', false)).toThrow(
       /declares no dependency on `db\.insertOnConflictSkip`/,
@@ -54,7 +52,7 @@ describe('collection-contract capability detection', () => {
   });
 
   it('assertReturningCapability throws when returning is unavailable', () => {
-    const contract = { ...getTestContract(), requiredCapabilities: {} };
+    const contract = { ...getTestContract(), requiredCapabilities: [] };
     expect(() => assertReturningCapability(contract, 'create()')).toThrow(
       /declares no dependency on `db\.returning`/,
     );
@@ -64,18 +62,14 @@ describe('collection-contract capability detection', () => {
     const contract = getTestContract();
     const withDistinctOn = {
       ...contract,
-      requiredCapabilities: {
-        db: {
-          distinctOn: true,
-        },
-      },
-    } as typeof contract;
+      requiredCapabilities: ['db.distinctOn'],
+    } as unknown as typeof contract;
 
     expect(() => assertDistinctOnCapability(withDistinctOn, 'distinctOn')).not.toThrow();
   });
 
   it('assertDistinctOnCapability throws ORM.CAPABILITY_MISSING when distinctOn is unavailable', () => {
-    const contract = { ...getTestContract(), requiredCapabilities: {} };
+    const contract = { ...getTestContract(), requiredCapabilities: [] };
     expect(() => assertDistinctOnCapability(contract, 'distinctOn')).toThrow(
       '`distinctOn()` is unavailable: your contract declares no dependency on `db.distinctOn`',
     );
@@ -227,8 +221,8 @@ describe('collection-contract capability detection', () => {
     const contract = getTestContract();
     const withEmptyCapabilities = {
       ...contract,
-      requiredCapabilities: {},
-    } as typeof contract;
+      requiredCapabilities: [],
+    } as unknown as typeof contract;
 
     expect(hasContractCapability(withEmptyCapabilities, 'returning')).toBe(false);
   });

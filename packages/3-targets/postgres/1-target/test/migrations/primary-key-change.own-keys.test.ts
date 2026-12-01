@@ -41,7 +41,7 @@ function contractOf(tables: Record<string, StorageTableInput>, seed: string): Co
     }),
     roots: {},
     domain: applicationDomainOf({ models: {} }),
-    requiredCapabilities: {},
+    requiredCapabilities: [],
     extensions: {},
     meta: {},
   };

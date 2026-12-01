@@ -1265,8 +1265,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "3b6a41b9d5027fea",
-    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`."
+    "fingerprint": "2eaf20be34c623c9",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`. Its required capabilities, and the capabilities components declare, are now a sorted list of keys such as `db.returning`."
   },
   {
     "path": "./contract-ts",
@@ -1274,8 +1274,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "5e95733033acdbb4",
-    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`."
+    "fingerprint": "84cf7ce74e9dd10f",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`. Its required capabilities, and the capabilities components declare, are now a sorted list of keys such as `db.returning`."
   },
   {
     "path": "./contract-ts",
@@ -1283,8 +1283,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "652c43e424849d3d",
-    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`."
+    "fingerprint": "bd2d8c552ddd5bc1",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`. Its required capabilities, and the capabilities components declare, are now a sorted list of keys such as `db.returning`."
   },
   {
     "path": "./contract-ts/contract-builder",
@@ -1292,8 +1292,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "3b6a41b9d5027fea",
-    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`."
+    "fingerprint": "2eaf20be34c623c9",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`. Its required capabilities, and the capabilities components declare, are now a sorted list of keys such as `db.returning`."
   },
   {
     "path": "./contract-ts/contract-builder",
@@ -1301,8 +1301,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "5e95733033acdbb4",
-    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`."
+    "fingerprint": "84cf7ce74e9dd10f",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`. Its required capabilities, and the capabilities components declare, are now a sorted list of keys such as `db.returning`."
   },
   {
     "path": "./contract-ts/contract-builder",
@@ -1310,8 +1310,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "652c43e424849d3d",
-    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`."
+    "fingerprint": "bd2d8c552ddd5bc1",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`. Its required capabilities, and the capabilities components declare, are now a sorted list of keys such as `db.returning`."
   },
   {
     "path": "./emitter",

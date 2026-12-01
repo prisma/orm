@@ -182,3 +182,74 @@ describe.each([
     },
   );
 });
+
+describe('the postgres-app project 8.0.0-rc.25 wrote, whose contract stores `capabilities` with `sql.` and `postgres.` keys', () => {
+  const releaseCandidate = join(releaseCandidateDir, 'postgres-app');
+  const root = copyDirectory(releaseCandidate);
+  const run = runScript(root);
+  const snapshots = snapshotsOf(root);
+  const contracts = [
+    CONTRACT,
+    ...snapshots.map((hash) => `migrations/snapshots/${hash}/contract.json`),
+  ];
+  const required = [
+    'db.checkConstraint',
+    'db.defaultInInsert',
+    'db.distinctOn',
+    'db.forKeyShare',
+    'db.forNoKeyUpdate',
+    'db.forShare',
+    'db.forUpdate',
+    'db.insertOnConflictSkip',
+    'db.insertOnConflictTarget',
+    'db.insertOnConflictWithoutTarget',
+    'db.jsonAgg',
+    'db.jsonAggWithoutTruncation',
+    'db.lateral',
+    'db.lockNowait',
+    'db.lockOf',
+    'db.lockSkipLocked',
+    'db.outerReferencesInDerivedTables',
+    'db.returning',
+    'db.scalarList',
+  ];
+
+  it('stores the capabilities in the form 8.0.0-rc.25 wrote', () => {
+    expect(readJson(releaseCandidate, CONTRACT)).toMatchObject({
+      capabilities: { sql: { scalarList: true }, postgres: { distinctOn: true } },
+    });
+  });
+
+  it('gives every contract and snapshot the sorted list of keys in one run, and the profile hash of that list', () => {
+    expect({
+      status: run.status,
+      stderr: run.stderr,
+      contracts: contracts.map((path) => {
+        const contract = readJson(root, path);
+        return {
+          capabilities: contract.capabilities,
+          requiredCapabilities: contract.requiredCapabilities,
+          profileHash: contract.profileHash,
+        };
+      }),
+    }).toEqual({
+      status: 0,
+      stderr: '',
+      contracts: contracts.map(() => ({
+        capabilities: undefined,
+        requiredCapabilities: required,
+        profileHash: computeProfileHash({ requiredCapabilities: required }),
+      })),
+    });
+  });
+
+  it('types the list as a tuple of its keys in contract.d.ts', () => {
+    expect(readFileSync(join(root, DTS), 'utf8')).toContain(
+      `readonly requiredCapabilities: readonly [\n${required.map((key) => `    '${key}',\n`).join('')}  ];`,
+    );
+  });
+
+  it('changes nothing on a second run', () => {
+    expect(runScript(root)).toEqual({ status: 0, stdout: NOTHING_CHANGED, stderr: '' });
+  });
+});

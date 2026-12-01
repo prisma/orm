@@ -1179,13 +1179,12 @@
       "additionalProperties": {}
     },
     "requiredCapabilities": {
-      "type": "object",
-      "additionalProperties": {
-        "type": "object",
-        "additionalProperties": {
-          "type": "boolean"
-        }
-      }
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^(db|conn)\\..+$"
+      },
+      "uniqueItems": true
     },
     "roots": {
       "type": "object",

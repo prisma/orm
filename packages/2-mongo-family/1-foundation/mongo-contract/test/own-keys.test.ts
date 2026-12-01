@@ -39,7 +39,7 @@ function contractOf(
       },
     }),
     domain: applicationDomainOf({ models }),
-    requiredCapabilities: {},
+    requiredCapabilities: [],
     extensions: {},
     profileHash: profileHash('test'),
     meta: {},

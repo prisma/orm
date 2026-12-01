@@ -35,14 +35,13 @@
       "description": "SHA-256 hash of the pinned capability profile (capability keys/variants and adapter pins)"
     },
     "requiredCapabilities": {
-      "type": "object",
-      "description": "The capabilities the contract requires, as flags grouped by namespace",
-      "additionalProperties": {
-        "type": "object",
-        "additionalProperties": {
-          "type": "boolean"
-        }
-      }
+      "type": "array",
+      "description": "The keys of the capabilities the contract requires, sorted: `db.` and a flag for a capability the database provides, `conn.` and a flag for one the connection provides",
+      "items": {
+        "type": "string",
+        "pattern": "^(db|conn)\\..+$"
+      },
+      "uniqueItems": true
     },
     "extensions": {
       "type": "object",

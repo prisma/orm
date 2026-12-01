@@ -23,8 +23,8 @@ export type {
   SettledAggregateOverloads,
 } from '../shared/aggregate-overloads';
 export { settleAggregateOverloads } from '../shared/aggregate-overloads';
-export type { CapabilityMatrix } from '../shared/capabilities';
-export { mergeCapabilityMatrices } from '../shared/capabilities';
+export type { CapabilityKeys } from '../shared/capabilities';
+export { mergeCapabilityKeys } from '../shared/capabilities';
 export type {
   AdapterDescriptor,
   AdapterInstance,

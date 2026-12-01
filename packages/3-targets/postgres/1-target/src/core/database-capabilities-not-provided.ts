@@ -2,12 +2,11 @@ import type {
   DatabaseCapabilitiesNotProvided,
   DatabaseCapabilitiesNotProvidedFinding,
 } from '@internal/framework-components/control';
-import { DATABASE } from '@internal/sql-contract/capability-providers';
+import { capabilityKeysProvidedBy, DATABASE } from '@internal/sql-contract/capability-providers';
 import { InvariantError } from '@internal/utils/invariant-error';
-import { ownEntry } from './own-entry';
 import { type CapabilitiesByVersion, postgresCapabilitiesByVersion } from './server-version';
 
-type RequiredCapabilities = Readonly<Record<string, Readonly<Record<string, boolean>>>>;
+type RequiredCapabilities = readonly string[];
 
 const POSTGRES_VERSION_QUERY = 'SHOW server_version_num';
 
@@ -41,14 +40,10 @@ function rowVersionOf(
     .at(-1);
 }
 
-function firstVersionWith(table: CapabilitiesByVersion, flag: string): number | undefined {
-  return versionsOf(table).find((version) => ownEntry(table[version]?.[DATABASE], flag) === true);
-}
-
-function databaseFlagsRequired(capabilities: RequiredCapabilities): readonly string[] {
-  return Object.entries(capabilities[DATABASE] ?? {})
-    .filter(([, required]) => required)
-    .map(([flag]) => flag);
+function firstVersionWith(table: CapabilitiesByVersion, key: string): number | undefined {
+  return versionsOf(table).find((version) =>
+    (table[version] ?? []).some((provided) => provided === key),
+  );
 }
 
 function missingFinding(
@@ -58,11 +53,11 @@ function missingFinding(
   rowVersion: number,
 ): DatabaseCapabilitiesNotProvidedFinding | undefined {
   const missing = required
-    .flatMap((flag) => {
-      const firstVersion = firstVersionWith(table, flag);
+    .flatMap((capability) => {
+      const firstVersion = firstVersionWith(table, capability);
       return firstVersion === undefined || firstVersion <= rowVersion
         ? []
-        : [{ capability: `${DATABASE}.${flag}`, firstVersion }];
+        : [{ capability, firstVersion }];
     })
     .sort((a, b) => a.firstVersion - b.firstVersion);
   return missing.length === 0
@@ -74,9 +69,9 @@ function unrecognizedFinding(
   required: readonly string[],
   table: CapabilitiesByVersion,
 ): DatabaseCapabilitiesNotProvidedFinding | undefined {
-  const unrecognized = required
-    .filter((flag) => firstVersionWith(table, flag) === undefined)
-    .map((flag) => `${DATABASE}.${flag}`);
+  const unrecognized = required.filter(
+    (capability) => firstVersionWith(table, capability) === undefined,
+  );
   return unrecognized.length === 0
     ? undefined
     : { kind: 'unrecognized-capabilities', capabilities: unrecognized };
@@ -112,7 +107,7 @@ function findingsOf(
 }
 
 /**
- * What a PostgreSQL server at `serverVersionNumber` does not provide of the database capabilities (`db.`) a contract requires, by `table`, or `undefined` when it provides them all. A `db.` flag no row of `table` provides is not provided by any version. The connection's (`conn.`) are the client's to check against its adapter and driver. "First available in" holds because each row of the table holds every flag of the row before it.
+ * What a PostgreSQL server at `serverVersionNumber` does not provide of the database capabilities (`db.`) a contract requires, by `table`, or `undefined` when it provides them all. A `db.` key no row of `table` provides is not provided by any version. The connection's (`conn.`) are the client's to check against its adapter and driver. "First available in" holds because each row of the table holds every key of the row before it.
  */
 export function postgresDatabaseCapabilitiesNotProvided(input: {
   readonly capabilities: RequiredCapabilities;
@@ -120,7 +115,7 @@ export function postgresDatabaseCapabilitiesNotProvided(input: {
   readonly serverVersionNumber: number | undefined;
 }): DatabaseCapabilitiesNotProvided | undefined {
   const [first, ...rest] = findingsOf(
-    databaseFlagsRequired(input.capabilities),
+    capabilityKeysProvidedBy(input.capabilities, DATABASE),
     input.table,
     input.serverVersionNumber,
   );
