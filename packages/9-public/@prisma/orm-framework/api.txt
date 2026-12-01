@@ -742,7 +742,9 @@
 ./components/codec: type DateTimeShape = 'date' | 'dateTime' | 'instant' | 'time' | 'timeWithOffset'
 ./components/components: const EMPTY_GENERATOR_FUNCTIONS: GeneratorFunctionRegistry
 ./components/components: function aggregateDescriptorKey(descriptor: AggregateDescriptor): string
+./components/components: function aggregateOverloadClashes<TDescriptor extends AggregateDescriptor>(contributions: readonly AggregateContribution<TDescriptor>[], codecs: Iterable<AggregateCodecTraits>): readonly AggregateOverloadClash[]
 ./components/components: function assembleGeneratorFunctions(descriptors: ReadonlyArray<GeneratorFunctionComponent>): GeneratorFunctionRegistry
+./components/components: function assertAggregateOverloadsDoNotClash<TDescriptor extends AggregateDescriptor>(contributions: readonly AggregateContribution<TDescriptor>[], codecs: Iterable<AggregateCodecTraits>): void
 ./components/components: function checkContractComponentRequirements(input: ContractComponentRequirementsCheckInput): ContractComponentRequirementsCheckResult
 ./components/components: function createGeneratorHelpers<const Component extends GeneratorFunctionComponent>(components: readonly Component[]): GeneratorHelpersOf<Component>
 ./components/components: function isAggregateDescriptor(value: unknown): value is AggregateDescriptor
@@ -762,10 +764,17 @@
 ./components/components: interface AggregateCodecTraits
 ./components/components: interface AggregateCodecTraits, readonly required property codecId: string
 ./components/components: interface AggregateCodecTraits, readonly required property traits: readonly CodecTrait[]
+./components/components: interface AggregateContribution, readonly required property contributorId: string
+./components/components: interface AggregateContribution, readonly required property descriptor: TDescriptor
+./components/components: interface AggregateContribution<TDescriptor extends AggregateDescriptor>
 ./components/components: interface AggregateOverloadAmbiguity
 ./components/components: interface AggregateOverloadAmbiguity, readonly required property codecId: string
 ./components/components: interface AggregateOverloadAmbiguity, readonly required property operation: string
 ./components/components: interface AggregateOverloadAmbiguity, readonly required property traits: readonly CodecTrait[]
+./components/components: interface AggregateOverloadClash
+./components/components: interface AggregateOverloadClash, readonly required property codecId: string
+./components/components: interface AggregateOverloadClash, readonly required property contributors: readonly [string, string]
+./components/components: interface AggregateOverloadClash, readonly required property operation: string
 ./components/components: interface AggregateOverloadDuplicate, readonly required property first: TDescriptor
 ./components/components: interface AggregateOverloadDuplicate, readonly required property key: string
 ./components/components: interface AggregateOverloadDuplicate, readonly required property operation: string
@@ -2093,6 +2102,7 @@
 ./components: function admittedForms(support: DataTypeSupport, receivingTypes: readonly DataTypeId[]): readonly WrittenForm[]
 ./components: function admittedTags(support: DataTypeSupport, dataType: DataTypeId): readonly string[]
 ./components: function aggregateDescriptorKey(descriptor: AggregateDescriptor): string
+./components: function aggregateOverloadClashes<TDescriptor extends AggregateDescriptor>(contributions: readonly AggregateContribution<TDescriptor>[], codecs: Iterable<AggregateCodecTraits>): readonly AggregateOverloadClash[]
 ./components: function applyDiscriminatorRule<Key>(input: { readonly field: DiscriminatorField; readonly variants: readonly { readonly key: Key; readonly written: WrittenValue; }[]; readonly subject: string; readonly codecLookup: Pick<CodecLookupWithDescriptors, 'descriptorFor'>; readonly dataTypes: DataTypeSupport; }): DiscriminatorDecision<Key>
 ./components: function applyMutationDefaults(execution: ContractExecutionSection | undefined, generatorRegistry: ReadonlyMap<string, RuntimeMutationDefaultGenerator>, options: MutationDefaultsOptions): ReadonlyArray<AppliedMutationDefault>
 ./components: function assembleAuthoringContributions(descriptors: ReadonlyArray<{ readonly id?: string; readonly authoring?: AuthoringContributions; }>, dataTypes?: Readonly<Record<string, DataTypeAuthoringEntry>>): AssembledAuthoringContributions
@@ -2101,6 +2111,7 @@
 ./components: function assembleDataTypeSupport(components: ReadonlyArray<DataTypeComponent>, dataTypeOfCodec: (codecId: string) => DataTypeId | undefined): AssembledDataTypeSupport
 ./components: function assembleDataTypes(descriptors: ReadonlyArray<{ readonly id?: string; readonly dataTypes?: ReadonlyArray<DataType>; }>): { readonly lookup: DataTypeLookup; readonly declared: ReadonlyArray<{ readonly type: DataType; readonly contributedBy: string; }>; }
 ./components: function assembleGeneratorFunctions(descriptors: ReadonlyArray<GeneratorFunctionComponent>): GeneratorFunctionRegistry
+./components: function assertAggregateOverloadsDoNotClash<TDescriptor extends AggregateDescriptor>(contributions: readonly AggregateContribution<TDescriptor>[], codecs: Iterable<AggregateCodecTraits>): void
 ./components: function assertAnnotationsApplicable(annotations: readonly AnnotationValue<unknown, OperationKind>[], kind: OperationKind, terminalName: string): void
 ./components: function assertDataTypeParams(type: DataType, params: Readonly<Record<string, unknown>>, meta?: Readonly<Record<string, unknown>>): void
 ./components: function assertMutationDefaultGeneratorsAvailable(execution: ContractExecutionSection | undefined, generatorRegistry: ReadonlyMap<string, RuntimeMutationDefaultGenerator>): void
@@ -2365,10 +2376,17 @@
 ./components: interface AggregateCodecTraits
 ./components: interface AggregateCodecTraits, readonly required property codecId: string
 ./components: interface AggregateCodecTraits, readonly required property traits: readonly CodecTrait[]
+./components: interface AggregateContribution, readonly required property contributorId: string
+./components: interface AggregateContribution, readonly required property descriptor: TDescriptor
+./components: interface AggregateContribution<TDescriptor extends AggregateDescriptor>
 ./components: interface AggregateOverloadAmbiguity
 ./components: interface AggregateOverloadAmbiguity, readonly required property codecId: string
 ./components: interface AggregateOverloadAmbiguity, readonly required property operation: string
 ./components: interface AggregateOverloadAmbiguity, readonly required property traits: readonly CodecTrait[]
+./components: interface AggregateOverloadClash
+./components: interface AggregateOverloadClash, readonly required property codecId: string
+./components: interface AggregateOverloadClash, readonly required property contributors: readonly [string, string]
+./components: interface AggregateOverloadClash, readonly required property operation: string
 ./components: interface AggregateOverloadDuplicate, readonly required property first: TDescriptor
 ./components: interface AggregateOverloadDuplicate, readonly required property key: string
 ./components: interface AggregateOverloadDuplicate, readonly required property operation: string
@@ -4603,11 +4621,14 @@
 ./ids: function generatedLength(id: BuiltinGeneratorId, params: GeneratorParams_2): number
 ./ids: type BuiltinGeneratorId = (typeof builtinGeneratorIds)[number]
 ./operations: function createOperationRegistry<T extends OperationEntry = OperationEntry>(): OperationRegistry<T>
+./operations: interface OperationCodec
+./operations: interface OperationCodec, readonly required property codecId: string
+./operations: interface OperationCodec, readonly required property traits: readonly string[]
 ./operations: interface OperationEntry
 ./operations: interface OperationEntry, readonly optional property self?: SelfSpec
 ./operations: interface OperationEntry, readonly required property impl: (...args: never[]) => unknown
-./operations: interface OperationRegistry, required method entries(): Readonly<Record<string, T>>
-./operations: interface OperationRegistry, required method register(name: string, descriptor: OperationDescriptor<T>): void
+./operations: interface OperationRegistry, required method register(name: string, descriptor: OperationDescriptor<T>, contributorId: string): void
+./operations: interface OperationRegistry, required method settle(codecs: Iterable<OperationCodec>): SettledOperations<T>
 ./operations: interface OperationRegistry<T extends OperationEntry = OperationEntry>
 ./operations: interface ParamSpec
 ./operations: interface ParamSpec, readonly optional property codecId?: string
@@ -4616,6 +4637,9 @@
 ./operations: interface ReturnSpec
 ./operations: interface ReturnSpec, readonly required property codecId: string
 ./operations: interface ReturnSpec, readonly required property nullable: boolean
+./operations: interface SettledOperations, readonly required property byCodecId: ReadonlyMap<string, ReadonlyMap<string, T>>
+./operations: interface SettledOperations, readonly required property byName: ReadonlyMap<string, readonly T[]>
+./operations: interface SettledOperations<T extends OperationEntry = OperationEntry>
 ./operations: type OperationDescriptor<T extends OperationEntry = OperationEntry> = T
 ./operations: type OperationDescriptors<T extends OperationEntry = OperationEntry> = Readonly<Record<string, OperationDescriptor<T>>>
 ./operations: type SelfSpec = { readonly codecId: string; readonly traits?: never; readonly many?: never; } | { readonly many: true; readonly codecId?: never; readonly traits?: never; } | { readonly traits: readonly string[]; readonly codecId?: never; readonly many?: never; }

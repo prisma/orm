@@ -8305,5 +8305,23 @@
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "f995737d30881c1c",
     "reason": "It uses the set TaggedLiteralCanonicalization.false.reason, which is now open: it is written with NonExhaustive, which adds a member whose value is a FutureCase, so a later 8.x release may add a value, and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./operations",
+    "export": "OperationRegistry",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "6352de0f9bff2b8c",
+    "reason": "`register` takes the id of the package that provides the operation and `settle(codecs)` replaces `entries()`, because query operations are keyed by name and codec (ADR 342)."
+  },
+  {
+    "path": "./operations",
+    "export": "createOperationRegistry",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "23581392dc7f0dce",
+    "reason": "`register` takes the id of the package that provides the operation and `settle(codecs)` replaces `entries()`, because query operations are keyed by name and codec (ADR 342)."
   }
 ]

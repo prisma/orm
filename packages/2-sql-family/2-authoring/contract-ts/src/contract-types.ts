@@ -28,7 +28,7 @@ import type {
   QueryOperationTypesFunction,
   ReferentialAction,
 } from '@internal/sql-contract/types';
-import type { UnionToIntersection } from './authoring-type-utils';
+import type { UnionToIntersection } from '@internal/utils/types';
 import type { EnabledCapabilities, OverrideCapabilities } from './capabilities';
 import type {
   AttributeStageIdFieldNames,
