@@ -108,8 +108,8 @@ function rankContract(members: Readonly<Record<string, number>>): Contract<SqlSt
 describe('SQLite planner, stored enum values', { timeout: timeouts.databaseOperation }, () => {
   let testDb: TestDatabase;
 
-  beforeEach(() => {
-    testDb = createTestDatabase();
+  beforeEach(async () => {
+    testDb = await createTestDatabase();
   });
 
   afterEach(() => {

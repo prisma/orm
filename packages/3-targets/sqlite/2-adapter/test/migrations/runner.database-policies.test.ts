@@ -46,8 +46,8 @@ describe('SqliteMigrationRunner database policies', { timeout: timeouts.database
   let testDb: TestDatabase;
   let driver: TestDatabase['driver'];
 
-  beforeEach(() => {
-    testDb = createTestDatabase();
+  beforeEach(async () => {
+    testDb = await createTestDatabase();
     driver = testDb.driver;
   });
 
@@ -130,7 +130,7 @@ describe('SqliteMigrationRunner database policies', { timeout: timeouts.database
   }
 
   async function recordedPolicies(): Promise<unknown> {
-    return (await familyInstance.readSignature({ driver, space: APP_SPACE_ID }))?.meta['policies'];
+    return (await familyInstance.readDatabaseConfig({ driver })).policies;
   }
 
   async function ledgerLength(): Promise<number> {
@@ -150,7 +150,7 @@ describe('SqliteMigrationRunner database policies', { timeout: timeouts.database
 
     result.assertOk();
     const signature = await familyInstance.readSignature({ driver, space: APP_SPACE_ID });
-    expect({ invariants: signature?.invariants, policies: signature?.meta['policies'] }).toEqual({
+    expect({ invariants: signature?.invariants, policies: await recordedPolicies() }).toEqual({
       invariants: ['inv-a'],
       policies: MIGRATE_ONLY,
     });
@@ -266,15 +266,15 @@ describe('SqliteMigrationRunner database policies', { timeout: timeouts.database
     expect({
       started,
       invariants: signature?.invariants,
-      policies: signature?.meta['policies'],
+      policies: await recordedPolicies(),
     }).toEqual({ started: [], invariants: [], policies: MIGRATE_ONLY });
   });
 
   it('reports policies it cannot read inside its transaction as corrupt policies, keeping the row', async () => {
     await applyContract();
-    await driver.query(`UPDATE _prisma_marker SET meta = '{"policies":"strict"}' WHERE space = ?`, [
-      APP_SPACE_ID,
-    ]);
+    await driver.query(
+      `INSERT OR REPLACE INTO prisma_config (id, policies) VALUES (1, '"strict"')`,
+    );
 
     await expect(
       run([{ plan: selfEdgePlan(), migrationEdges: [] }], {
@@ -283,38 +283,27 @@ describe('SqliteMigrationRunner database policies', { timeout: timeouts.database
     ).rejects.toMatchObject({
       code: 'CONTRACT.DATABASE_POLICIES_CORRUPT',
       meta: {
-        databaseConfigLocation: "the application space's contract signature in _prisma_marker",
+        databaseConfigLocation: 'the table prisma_config',
       },
     });
     expect(await recordedPolicies()).toBe('strict');
   });
 
-  it("ignores policies an extension space's signature carries: the application space's signature governs", async () => {
-    await applyContract();
-    const extension = createLedgerTestPlan({
-      destinationHash: contract.storage.storageHash,
-      migrationEdges: [],
-      operations: [],
-    });
-    (await run([{ plan: extension, migrationEdges: synthEdges(extension) }])).assertOk();
-    await driver.query('UPDATE _prisma_marker SET meta = ? WHERE space = ?', [
-      JSON.stringify({ policies: MIGRATE_ONLY }),
-      LEDGER_TEST_SPACE_ID,
-    ]);
+  it('reports policies that are not JSON as corrupt policies, never as the defaults', async () => {
+    await applyContract(MIGRATE_ONLY);
+    await driver.query("UPDATE prisma_config SET policies = 'not json'");
 
-    const result = await run(
-      [{ plan: selfEdgePlan(), migrationEdges: [], databasePolicies: RECONCILE_ONLY }],
-      { expectedDatabasePolicies: DEFAULT_DATABASE_POLICIES },
-    );
+    await expect(
+      run([{ plan: selfEdgePlan(), migrationEdges: [] }], {
+        expectedDatabasePolicies: DEFAULT_DATABASE_POLICIES,
+      }),
+    ).rejects.toMatchObject({ code: 'CONTRACT.DATABASE_POLICIES_CORRUPT' });
+  });
 
-    result.assertOk();
-    const extensionSignature = await familyInstance.readSignature({
-      driver,
-      space: LEDGER_TEST_SPACE_ID,
-    });
-    expect({
-      app: await recordedPolicies(),
-      extension: extensionSignature?.meta['policies'],
-    }).toEqual({ app: RECONCILE_ONLY, extension: MIGRATE_ONLY });
+  it('keeps the policies when the application space signature is deleted', async () => {
+    await applyContract(MIGRATE_ONLY);
+    await driver.query('DELETE FROM prisma_signatures WHERE space = ?', [APP_SPACE_ID]);
+
+    expect(await recordedPolicies()).toEqual(MIGRATE_ONLY);
   });
 });

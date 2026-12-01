@@ -15,25 +15,22 @@ import {
   createControlStack,
   type MigrationPlan,
   type MigrationRunnerFailure,
+  PRISMA_SPACE_ID,
 } from '@internal/framework-components/control';
 import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import {
   type AggregateMigrationEdgeRef,
   buildFabricatedMigrationEdge,
 } from '@internal/migration-tools/aggregate';
+import { applyInstalledContractSpace } from '@internal/migration-tools/spaces';
 import { SqlStorage } from '@internal/sql-contract/types';
 import type { SqlExecuteRequest } from '@internal/sql-relational-core/ast';
 import { SqlSchemaIR } from '@internal/sql-schema-ir/types';
-import { createSqliteBuiltinCodecLookup } from '@internal/target-sqlite/codecs';
-import { buildControlTableBootstrapQueries } from '@internal/target-sqlite/contract-free';
 import sqliteTargetDescriptor from '@internal/target-sqlite/control';
-import type { SqliteDdlNode } from '@internal/target-sqlite/ddl';
 import type { SqlitePlanTargetDetails } from '@internal/target-sqlite/planner-target-details';
 import { sqliteCreateNamespace } from '@internal/target-sqlite/types';
 import { applicationDomainOf } from '@repo/test-utils';
-import type { SqliteContract } from '../../../src/core/types';
 import sqliteAdapterDescriptor from '../../../src/exports/control';
-import { createTestSqliteControlAdapter } from '../../helpers/test-control-adapter';
 
 export const contract: Contract<SqlStorage> = {
   target: 'sqlite',
@@ -104,7 +101,37 @@ export interface TestDatabase {
   cleanup(): void;
 }
 
-export function createTestDatabase(): TestDatabase {
+/**
+ * A new database in a temporary directory. It has Prisma's own tables, created as the commands create them, by applying the target's `_prisma` contract space, unless `prismaTables` is `false`.
+ */
+export async function createTestDatabase(
+  options: { readonly prismaTables?: boolean } = {},
+): Promise<TestDatabase> {
+  const testDb = createEmptyTestDatabase();
+  if (options.prismaTables !== false) await createPrismaTables(testDb.driver);
+  return testDb;
+}
+
+/** Creates Prisma's own tables as the commands do: by applying the target's `_prisma` contract space. */
+export async function createPrismaTables(driver: SqliteControlDriver): Promise<void> {
+  const contractSpace = sqliteTargetDescriptor.contractSpace;
+  if (contractSpace === undefined) {
+    throw new Error('the SQLite target descriptor carries no contract space');
+  }
+  const result = await applyInstalledContractSpace({
+    spaceId: PRISMA_SPACE_ID,
+    contractSpace,
+    driver,
+    familyInstance,
+    migrations: sqliteTargetDescriptor.migrations,
+    frameworkComponents,
+  });
+  if (!result.ok) {
+    throw new Error(formatRunnerFailure(result.failure));
+  }
+}
+
+function createEmptyTestDatabase(): TestDatabase {
   const dir = mkdtempSync(join(tmpdir(), 'prisma-sqlite-test-'));
   const dbPath = join(dir, 'test.db');
   const db = new DatabaseSync(dbPath);
@@ -196,19 +223,6 @@ export function createLedgerTestPlan(options: {
   });
 }
 
-const sqliteControlAdapter = createTestSqliteControlAdapter(createSqliteBuiltinCodecLookup());
-const sqliteControlLowererContext = { contract: {} as SqliteContract };
-
-export async function bootstrapSqliteControlTables(driver: SqliteControlDriver): Promise<void> {
-  for (const query of buildControlTableBootstrapQueries()) {
-    const sqliteQuery = query as unknown as SqliteDdlNode;
-    await executeStatement(
-      driver,
-      await sqliteControlAdapter.lowerToExecuteRequest(sqliteQuery, sqliteControlLowererContext),
-    );
-  }
-}
-
 export async function executeStatement(
   driver: SqliteControlDriver,
   statement: SqlExecuteRequest,
@@ -236,29 +250,27 @@ export function formatRunnerFailure(failure: MigrationRunnerFailure): string {
   return parts.join('\n');
 }
 
+/** No space other than `_prisma`, whose rows the test database's setup writes, has a signature or a ledger row. */
 export async function expectNoSignatureOrLedgerWrites(driver: SqliteControlDriver): Promise<void> {
-  const signatureExists = await driver.query<{ cnt: number }>(
-    "SELECT COUNT(*) as cnt FROM sqlite_master WHERE type = 'table' AND name = '_prisma_marker'",
+  const [signatures, ledgerRows] = await Promise.all(
+    ['prisma_signatures', 'prisma_ledger'].map(async (table) => {
+      const exists = await driver.query<{ cnt: number }>(
+        "SELECT COUNT(*) as cnt FROM sqlite_master WHERE type = 'table' AND name = ?",
+        [table],
+      );
+      if (exists.rows[0]!.cnt === 0) return 0;
+      const counted = await driver.query<{ cnt: number }>(
+        `SELECT COUNT(*) as cnt FROM ${table} WHERE space <> ?`,
+        [PRISMA_SPACE_ID],
+      );
+      return counted.rows[0]!.cnt;
+    }),
   );
-  if (signatureExists.rows[0]!.cnt > 0) {
-    const signatureCount = await driver.query<{ cnt: number }>(
-      'SELECT COUNT(*) as cnt FROM _prisma_marker',
-    );
-    if (signatureCount.rows[0]!.cnt !== 0) {
-      throw new Error(`Expected no signature writes but found ${signatureCount.rows[0]!.cnt} rows`);
-    }
+  if (signatures !== 0) {
+    throw new Error(`Expected no signature writes but found ${signatures} rows`);
   }
-
-  const ledgerExists = await driver.query<{ cnt: number }>(
-    "SELECT COUNT(*) as cnt FROM sqlite_master WHERE type = 'table' AND name = '_prisma_ledger'",
-  );
-  if (ledgerExists.rows[0]!.cnt > 0) {
-    const ledgerCount = await driver.query<{ cnt: number }>(
-      'SELECT COUNT(*) as cnt FROM _prisma_ledger',
-    );
-    if (ledgerCount.rows[0]!.cnt !== 0) {
-      throw new Error(`Expected no ledger writes but found ${ledgerCount.rows[0]!.cnt} rows`);
-    }
+  if (ledgerRows !== 0) {
+    throw new Error(`Expected no ledger writes but found ${ledgerRows} rows`);
   }
 }
 

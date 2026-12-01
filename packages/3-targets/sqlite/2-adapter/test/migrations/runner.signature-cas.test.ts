@@ -4,7 +4,6 @@ import type { SqlitePlanTargetDetails } from '@internal/target-sqlite/planner-ta
 import { timeouts } from '@repo/test-utils';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
-  bootstrapSqliteControlTables,
   contract,
   controlAdapter,
   createMigrationPlan,
@@ -28,9 +27,8 @@ describe('SqliteMigrationRunner signature compare-and-swap', {
   });
 
   it('names the signature it expected, the signature it found and its destination when the signature moved', async () => {
-    testDb = createTestDatabase();
+    testDb = await createTestDatabase();
     const { driver } = testDb;
-    await bootstrapSqliteControlTables(driver);
     await familyInstance.initSignature({
       driver,
       space: APP_SPACE_ID,
@@ -61,19 +59,19 @@ describe('SqliteMigrationRunner signature compare-and-swap', {
           operationClass: 'additive',
           target: {
             id: 'sqlite',
-            details: { objectType: 'table', name: '_prisma_marker' },
+            details: { objectType: 'table', name: 'prisma_signatures' },
           },
           precheck: [],
           execute: [
             {
               description: 'move the signature',
-              sql: "UPDATE _prisma_marker SET core_hash = 'moved' WHERE space = 'app'",
+              sql: "UPDATE prisma_signatures SET core_hash = 'moved' WHERE space = 'app'",
             },
           ],
           postcheck: [
             {
               description: 'the signature moved',
-              sql: "SELECT EXISTS (SELECT 1 FROM _prisma_marker WHERE space = 'app' AND core_hash = 'moved')",
+              sql: "SELECT EXISTS (SELECT 1 FROM prisma_signatures WHERE space = 'app' AND core_hash = 'moved')",
             },
           ],
         },

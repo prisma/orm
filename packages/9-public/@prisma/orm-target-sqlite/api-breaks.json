@@ -5,8 +5,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "ca16a2cbc4ab5ee9",
-    "reason": "The shared SQL-family type for a marker read gained the kind `earlier-release`, which only PostgreSQL returns today (prisma/orm#31234). It uses AccessWideningLevel, ChangeStrategy, ColumnDefault, DataLossLevel, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. The class gains `databaseConfigLocation`, `readDatabaseConfig` and `recordDatabasePolicies`, which read and write the database's policies in the application space's marker. The shared SQL-family type for a signature read gained the kind `earlier-release`, which only PostgreSQL returns today (prisma/orm#31234). The class gains `databaseConfigLocation`, `readDatabaseConfig` and `recordDatabasePolicies`, which read and write the database's policies in the application space's contract signature. The contract marker is now called the contract signature, after the command that writes it, `db sign`: `bootstrapSignMarkerQueries` is `bootstrapSignQueries`, `ContractMarkerRecord` is `ContractSignatureRecord`, `initMarker` is `initSignature`, `insertMarker` is `insertSignature`, `lockMarker` is `lockSignature`, `MarkerDestination` is `ContractSignatureDestination`, `MarkerInsert` is `ContractSignatureInsert`, `markerLocation` is `signatureLocation`, `MarkerReadResult` is `ContractSignatureReadResult`, `readAllMarkers` is `readAllSignatures`, `readMarker` is `readSignature`, `readMarkerDiscriminated` is `readSignatureDiscriminated` and `updateMarker` is `updateSignature`. Its `databaseConfigLocation`, which messages quote, now reads \"the application space's contract signature in …\" where it read \"the application space's marker in …\"."
+    "fingerprint": "c5e3531071204f08",
+    "reason": "The shared SQL-family type for a marker read gained the kind `earlier-release`, which only PostgreSQL returns today (prisma/orm#31234). It uses AccessWideningLevel, ChangeStrategy, ColumnDefault, DataLossLevel, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. The class gains `databaseConfigLocation`, `readDatabaseConfig` and `recordDatabasePolicies`, which read and write the database's policies in the application space's marker. The shared SQL-family type for a signature read gained the kind `earlier-release`, which only PostgreSQL returns today (prisma/orm#31234). The class gains `databaseConfigLocation`, `readDatabaseConfig` and `recordDatabasePolicies`, which read and write the database's policies in the application space's contract signature. The contract marker is now called the contract signature, after the command that writes it, `db sign`: `bootstrapSignMarkerQueries` is `bootstrapSignQueries`, `ContractMarkerRecord` is `ContractSignatureRecord`, `initMarker` is `initSignature`, `insertMarker` is `insertSignature`, `lockMarker` is `lockSignature`, `MarkerDestination` is `ContractSignatureDestination`, `MarkerInsert` is `ContractSignatureInsert`, `markerLocation` is `signatureLocation`, `MarkerReadResult` is `ContractSignatureReadResult`, `readAllMarkers` is `readAllSignatures`, `readMarker` is `readSignature`, `readMarkerDiscriminated` is `readSignatureDiscriminated` and `updateMarker` is `updateSignature`. Its `databaseConfigLocation`, which messages quote, now reads \"the application space's contract signature in …\" where it read \"the application space's marker in …\". On SQLite, Prisma's own tables are now `prisma_signatures`, `prisma_config` and `prisma_ledger`, created by the target's `_prisma` contract space: `signatureLocation` is `\"prisma_signatures\"`, `databaseConfigLocation` names the table `prisma_config`, the policies are read from and written to `prisma_config`, and `bootstrapControlTableQueries` and `bootstrapSignQueries` return no statements."
   },
   {
     "path": "./adapter",
@@ -14,8 +14,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "ca16a2cbc4ab5ee9",
-    "reason": "The shared SQL-family type for a marker read gained the kind `earlier-release`, which only PostgreSQL returns today (prisma/orm#31234). It uses AccessWideningLevel, ChangeStrategy, ColumnDefault, DataLossLevel, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. The class gains `databaseConfigLocation`, `readDatabaseConfig` and `recordDatabasePolicies`, which read and write the database's policies in the application space's marker. The shared SQL-family type for a signature read gained the kind `earlier-release`, which only PostgreSQL returns today (prisma/orm#31234). The class gains `databaseConfigLocation`, `readDatabaseConfig` and `recordDatabasePolicies`, which read and write the database's policies in the application space's contract signature. The contract marker is now called the contract signature, after the command that writes it, `db sign`: `bootstrapSignMarkerQueries` is `bootstrapSignQueries`, `ContractMarkerRecord` is `ContractSignatureRecord`, `initMarker` is `initSignature`, `insertMarker` is `insertSignature`, `lockMarker` is `lockSignature`, `MarkerDestination` is `ContractSignatureDestination`, `MarkerInsert` is `ContractSignatureInsert`, `markerLocation` is `signatureLocation`, `MarkerReadResult` is `ContractSignatureReadResult`, `readAllMarkers` is `readAllSignatures`, `readMarker` is `readSignature`, `readMarkerDiscriminated` is `readSignatureDiscriminated` and `updateMarker` is `updateSignature`. Its `databaseConfigLocation`, which messages quote, now reads \"the application space's contract signature in …\" where it read \"the application space's marker in …\"."
+    "fingerprint": "c5e3531071204f08",
+    "reason": "The shared SQL-family type for a marker read gained the kind `earlier-release`, which only PostgreSQL returns today (prisma/orm#31234). It uses AccessWideningLevel, ChangeStrategy, ColumnDefault, DataLossLevel, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. The class gains `databaseConfigLocation`, `readDatabaseConfig` and `recordDatabasePolicies`, which read and write the database's policies in the application space's marker. The shared SQL-family type for a signature read gained the kind `earlier-release`, which only PostgreSQL returns today (prisma/orm#31234). The class gains `databaseConfigLocation`, `readDatabaseConfig` and `recordDatabasePolicies`, which read and write the database's policies in the application space's contract signature. The contract marker is now called the contract signature, after the command that writes it, `db sign`: `bootstrapSignMarkerQueries` is `bootstrapSignQueries`, `ContractMarkerRecord` is `ContractSignatureRecord`, `initMarker` is `initSignature`, `insertMarker` is `insertSignature`, `lockMarker` is `lockSignature`, `MarkerDestination` is `ContractSignatureDestination`, `MarkerInsert` is `ContractSignatureInsert`, `markerLocation` is `signatureLocation`, `MarkerReadResult` is `ContractSignatureReadResult`, `readAllMarkers` is `readAllSignatures`, `readMarker` is `readSignature`, `readMarkerDiscriminated` is `readSignatureDiscriminated` and `updateMarker` is `updateSignature`. Its `databaseConfigLocation`, which messages quote, now reads \"the application space's contract signature in …\" where it read \"the application space's marker in …\". On SQLite, Prisma's own tables are now `prisma_signatures`, `prisma_config` and `prisma_ledger`, created by the target's `_prisma` contract space: `signatureLocation` is `\"prisma_signatures\"`, `databaseConfigLocation` names the table `prisma_config`, the policies are read from and written to `prisma_config`, and `bootstrapControlTableQueries` and `bootstrapSignQueries` return no statements."
   },
   {
     "path": "./adapter/control",
@@ -23,8 +23,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "ca16a2cbc4ab5ee9",
-    "reason": "The shared SQL-family type for a marker read gained the kind `earlier-release`, which only PostgreSQL returns today (prisma/orm#31234). It uses AccessWideningLevel, ChangeStrategy, ColumnDefault, DataLossLevel, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. The class gains `databaseConfigLocation`, `readDatabaseConfig` and `recordDatabasePolicies`, which read and write the database's policies in the application space's marker. The shared SQL-family type for a signature read gained the kind `earlier-release`, which only PostgreSQL returns today (prisma/orm#31234). The class gains `databaseConfigLocation`, `readDatabaseConfig` and `recordDatabasePolicies`, which read and write the database's policies in the application space's contract signature. The contract marker is now called the contract signature, after the command that writes it, `db sign`: `bootstrapSignMarkerQueries` is `bootstrapSignQueries`, `ContractMarkerRecord` is `ContractSignatureRecord`, `initMarker` is `initSignature`, `insertMarker` is `insertSignature`, `lockMarker` is `lockSignature`, `MarkerDestination` is `ContractSignatureDestination`, `MarkerInsert` is `ContractSignatureInsert`, `markerLocation` is `signatureLocation`, `MarkerReadResult` is `ContractSignatureReadResult`, `readAllMarkers` is `readAllSignatures`, `readMarker` is `readSignature`, `readMarkerDiscriminated` is `readSignatureDiscriminated` and `updateMarker` is `updateSignature`. Its `databaseConfigLocation`, which messages quote, now reads \"the application space's contract signature in …\" where it read \"the application space's marker in …\"."
+    "fingerprint": "c5e3531071204f08",
+    "reason": "The shared SQL-family type for a marker read gained the kind `earlier-release`, which only PostgreSQL returns today (prisma/orm#31234). It uses AccessWideningLevel, ChangeStrategy, ColumnDefault, DataLossLevel, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. The class gains `databaseConfigLocation`, `readDatabaseConfig` and `recordDatabasePolicies`, which read and write the database's policies in the application space's marker. The shared SQL-family type for a signature read gained the kind `earlier-release`, which only PostgreSQL returns today (prisma/orm#31234). The class gains `databaseConfigLocation`, `readDatabaseConfig` and `recordDatabasePolicies`, which read and write the database's policies in the application space's contract signature. The contract marker is now called the contract signature, after the command that writes it, `db sign`: `bootstrapSignMarkerQueries` is `bootstrapSignQueries`, `ContractMarkerRecord` is `ContractSignatureRecord`, `initMarker` is `initSignature`, `insertMarker` is `insertSignature`, `lockMarker` is `lockSignature`, `MarkerDestination` is `ContractSignatureDestination`, `MarkerInsert` is `ContractSignatureInsert`, `markerLocation` is `signatureLocation`, `MarkerReadResult` is `ContractSignatureReadResult`, `readAllMarkers` is `readAllSignatures`, `readMarker` is `readSignature`, `readMarkerDiscriminated` is `readSignatureDiscriminated` and `updateMarker` is `updateSignature`. Its `databaseConfigLocation`, which messages quote, now reads \"the application space's contract signature in …\" where it read \"the application space's marker in …\". On SQLite, Prisma's own tables are now `prisma_signatures`, `prisma_config` and `prisma_ledger`, created by the target's `_prisma` contract space: `signatureLocation` is `\"prisma_signatures\"`, `databaseConfigLocation` names the table `prisma_config`, the policies are read from and written to `prisma_config`, and `bootstrapControlTableQueries` and `bootstrapSignQueries` return no statements."
   },
   {
     "path": "./adapter/control",
@@ -32,8 +32,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "ca16a2cbc4ab5ee9",
-    "reason": "The shared SQL-family type for a marker read gained the kind `earlier-release`, which only PostgreSQL returns today (prisma/orm#31234). It uses AccessWideningLevel, ChangeStrategy, ColumnDefault, DataLossLevel, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. The class gains `databaseConfigLocation`, `readDatabaseConfig` and `recordDatabasePolicies`, which read and write the database's policies in the application space's marker. The shared SQL-family type for a signature read gained the kind `earlier-release`, which only PostgreSQL returns today (prisma/orm#31234). The class gains `databaseConfigLocation`, `readDatabaseConfig` and `recordDatabasePolicies`, which read and write the database's policies in the application space's contract signature. The contract marker is now called the contract signature, after the command that writes it, `db sign`: `bootstrapSignMarkerQueries` is `bootstrapSignQueries`, `ContractMarkerRecord` is `ContractSignatureRecord`, `initMarker` is `initSignature`, `insertMarker` is `insertSignature`, `lockMarker` is `lockSignature`, `MarkerDestination` is `ContractSignatureDestination`, `MarkerInsert` is `ContractSignatureInsert`, `markerLocation` is `signatureLocation`, `MarkerReadResult` is `ContractSignatureReadResult`, `readAllMarkers` is `readAllSignatures`, `readMarker` is `readSignature`, `readMarkerDiscriminated` is `readSignatureDiscriminated` and `updateMarker` is `updateSignature`. Its `databaseConfigLocation`, which messages quote, now reads \"the application space's contract signature in …\" where it read \"the application space's marker in …\"."
+    "fingerprint": "c5e3531071204f08",
+    "reason": "The shared SQL-family type for a marker read gained the kind `earlier-release`, which only PostgreSQL returns today (prisma/orm#31234). It uses AccessWideningLevel, ChangeStrategy, ColumnDefault, DataLossLevel, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. The class gains `databaseConfigLocation`, `readDatabaseConfig` and `recordDatabasePolicies`, which read and write the database's policies in the application space's marker. The shared SQL-family type for a signature read gained the kind `earlier-release`, which only PostgreSQL returns today (prisma/orm#31234). The class gains `databaseConfigLocation`, `readDatabaseConfig` and `recordDatabasePolicies`, which read and write the database's policies in the application space's contract signature. The contract marker is now called the contract signature, after the command that writes it, `db sign`: `bootstrapSignMarkerQueries` is `bootstrapSignQueries`, `ContractMarkerRecord` is `ContractSignatureRecord`, `initMarker` is `initSignature`, `insertMarker` is `insertSignature`, `lockMarker` is `lockSignature`, `MarkerDestination` is `ContractSignatureDestination`, `MarkerInsert` is `ContractSignatureInsert`, `markerLocation` is `signatureLocation`, `MarkerReadResult` is `ContractSignatureReadResult`, `readAllMarkers` is `readAllSignatures`, `readMarker` is `readSignature`, `readMarkerDiscriminated` is `readSignatureDiscriminated` and `updateMarker` is `updateSignature`. Its `databaseConfigLocation`, which messages quote, now reads \"the application space's contract signature in …\" where it read \"the application space's marker in …\". On SQLite, Prisma's own tables are now `prisma_signatures`, `prisma_config` and `prisma_ledger`, created by the target's `_prisma` contract space: `signatureLocation` is `\"prisma_signatures\"`, `databaseConfigLocation` names the table `prisma_config`, the policies are read from and written to `prisma_config`, and `bootstrapControlTableQueries` and `bootstrapSignQueries` return no statements."
   },
   {
     "path": "./adapter/control",
@@ -1222,6 +1222,60 @@
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "92a44a73a6f0af2f",
     "reason": "It uses OperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./target/control-tables",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "On SQLite, Prisma's own tables are now `prisma_signatures`, `prisma_config` and `prisma_ledger`, created by the first migration of the target's `_prisma` contract space; the table names are `PRISMA_TABLE_NAMES` and `RESERVED_TABLE_NAMES` in `./target/contract-free`. The `./target/control-tables` path, which exported only the release candidates' names, is gone."
+  },
+  {
+    "path": "./target",
+    "export": "CONTROL_TABLE_NAMES",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "On SQLite, Prisma's own tables are now `prisma_signatures`, `prisma_config` and `prisma_ledger`, created by the first migration of the target's `_prisma` contract space; the table names are `PRISMA_TABLE_NAMES` and `RESERVED_TABLE_NAMES` in `./target/contract-free`. `CONTROL_TABLE_NAMES` is `RESERVED_TABLE_NAMES`."
+  },
+  {
+    "path": "./target",
+    "export": "LEDGER_TABLE_NAME",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "On SQLite, Prisma's own tables are now `prisma_signatures`, `prisma_config` and `prisma_ledger`, created by the first migration of the target's `_prisma` contract space; the table names are `PRISMA_TABLE_NAMES` and `RESERVED_TABLE_NAMES` in `./target/contract-free`. `LEDGER_TABLE_NAME` is `PRISMA_TABLE_NAMES.ledger`."
+  },
+  {
+    "path": "./target",
+    "export": "MARKER_TABLE_NAME",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "On SQLite, Prisma's own tables are now `prisma_signatures`, `prisma_config` and `prisma_ledger`, created by the first migration of the target's `_prisma` contract space; the table names are `PRISMA_TABLE_NAMES` and `RESERVED_TABLE_NAMES` in `./target/contract-free`. `MARKER_TABLE_NAME` is `PRISMA_TABLE_NAMES.signatures`."
+  },
+  {
+    "path": "./target",
+    "export": "buildControlTableBootstrapQueries",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "On SQLite, the first migration of the target's `_prisma` contract space creates Prisma's own tables, so the statements that created them with `CREATE TABLE IF NOT EXISTS` are gone; code that ran them applies the space instead, with `bringPrismaSpaceUpToDate` on the control client or `applyInstalledContractSpace`."
+  },
+  {
+    "path": "./target/contract-free",
+    "export": "buildControlTableBootstrapQueries",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "On SQLite, the first migration of the target's `_prisma` contract space creates Prisma's own tables, so the statements that created them with `CREATE TABLE IF NOT EXISTS` are gone; code that ran them applies the space instead, with `bringPrismaSpaceUpToDate` on the control client or `applyInstalledContractSpace`."
   },
   {
     "path": "./adapter",

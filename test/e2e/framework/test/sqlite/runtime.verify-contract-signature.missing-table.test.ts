@@ -37,7 +37,7 @@ async function buildHarness(log: Log): Promise<Harness> {
   const testDir = mkdtempSync(join(tmpdir(), 'prisma-sqlite-verify-contract-signature-'));
   const dbPath = join(testDir, 'test.db');
 
-  // Deliberately skip `_prisma_marker` — exercises the
+  // Deliberately skip `prisma_signatures` — exercises the
   // attached-to-uninitialised-DB scenario.
   const rawDb = new DatabaseSync(dbPath);
   rawDb.exec(`

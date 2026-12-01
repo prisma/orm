@@ -115,7 +115,7 @@ The runner takes its lock before it applies anything, and the phase read the spa
 
 ## Where this stands
 
-PostgreSQL follows this record. SQLite, MySQL, MariaDB and MongoDB still create their tables with `CREATE … IF NOT EXISTS` or on first write, and their descriptors carry no space, so the phase does nothing for them. They move to it in a later change, and this section is removed when they have.
+PostgreSQL and SQLite follow this record. MySQL, MariaDB and MongoDB still create their tables with `CREATE … IF NOT EXISTS` or on first write, and their descriptors carry no space, so the phase does nothing for them. They move to it in a later change, and this section is removed when they have.
 
 ## Consequences
 

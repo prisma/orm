@@ -89,7 +89,7 @@ describe('a SQLite now() default', { timeout: timeouts.databaseOperation }, () =
   });
 
   it('stores the text the datetime codec writes', async () => {
-    testDb = createTestDatabase();
+    testDb = await createTestDatabase();
     const { driver } = testDb;
     const contract = contractOf({ createdAt: nowDefault });
     const planResult = sqliteTargetDescriptor.createPlanner(controlAdapter).plan({
@@ -128,19 +128,19 @@ describe('a SQLite now() default', { timeout: timeouts.databaseOperation }, () =
     const row = await driver.query<{ createdAt: string }>('SELECT "createdAt" FROM "post"');
     await expectCodecText(row.rows[0]!.createdAt, before, after);
 
-    const signature = await driver.query<{ updated_at: string }>(
-      'SELECT updated_at FROM _prisma_marker WHERE space = ?',
+    const signature = await driver.query<{ signed_at: string }>(
+      'SELECT signed_at FROM prisma_signatures WHERE space = ?',
       [APP_SPACE_ID],
     );
-    await expectCodecText(signature.rows[0]!.updated_at, before, after);
+    await expectCodecText(signature.rows[0]!.signed_at, before, after);
 
     const controlDefaults = await driver.query<{ name: string; dflt_value: string }>(
-      `SELECT 'signature.updated_at' AS name, dflt_value FROM pragma_table_info('_prisma_marker') WHERE name = 'updated_at'
+      `SELECT 'signature.signed_at' AS name, dflt_value FROM pragma_table_info('prisma_signatures') WHERE name = 'signed_at'
        UNION ALL
-       SELECT 'ledger.created_at', dflt_value FROM pragma_table_info('_prisma_ledger') WHERE name = 'created_at'`,
+       SELECT 'ledger.created_at', dflt_value FROM pragma_table_info('prisma_ledger') WHERE name = 'created_at'`,
     );
     expect(controlDefaults.rows).toEqual([
-      { name: 'signature.updated_at', dflt_value: "strftime('%Y-%m-%dT%H:%M:%fZ','now')" },
+      { name: 'signature.signed_at', dflt_value: "strftime('%Y-%m-%dT%H:%M:%fZ','now')" },
       { name: 'ledger.created_at', dflt_value: "strftime('%Y-%m-%dT%H:%M:%fZ','now')" },
     ]);
   });
@@ -148,7 +148,7 @@ describe('a SQLite now() default', { timeout: timeouts.databaseOperation }, () =
   it.each([["(datetime('now'))"], ['CURRENT_TIMESTAMP']])(
     'verifies clean and plans no change against a column created with DEFAULT %s',
     async (oldDefault) => {
-      testDb = createTestDatabase();
+      testDb = await createTestDatabase();
       const { driver } = testDb;
       await driver.query(
         `CREATE TABLE "post" ("id" INTEGER NOT NULL PRIMARY KEY, "createdAt" TEXT NOT NULL DEFAULT ${oldDefault})`,
