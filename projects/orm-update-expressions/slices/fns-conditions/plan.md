@@ -4,6 +4,8 @@
 **Linear:** none, by the operator's choice.
 **Branch:** `worktree/update-expressions-fns-conditions`, based on `worktree/orm-update-expressions` at `98075ccaf94ba` (pull request 31237). Rebase onto `origin/main` once 31237 has merged.
 
+**Status:** dispatches 1 to 3 are done. Two more followed on 2026-12-01 and are not described below: dispatch 4 (the two functions are no longer published; the break records) and dispatch 5 (rebase onto `origin/main`; the changes from the operator's walkthrough). Where the text below differs from the spec, the spec is current: the boolean codec id is a `string`, there is no error code `RUNTIME.BOOLEAN_CODEC_MISSING`, and the base is `origin/main`.
+
 ## Validation gate
 
 Every dispatch runs this gate before it reports.
