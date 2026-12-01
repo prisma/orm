@@ -106,14 +106,20 @@ export async function withMysqlDatabase<T>(
   }
 }
 
-/** Runs `sql` on the MySQL database `url` names, on a connection of its own. */
-export async function queryMysqlDatabase(url: string, sql: string): Promise<void> {
+/** Runs `sql` on the MySQL database `url` names, on a connection of its own, and returns the rows it reads. */
+export async function queryMysqlDatabase(
+  url: string,
+  sql: string,
+  params: readonly unknown[] = [],
+): Promise<readonly Record<string, unknown>[]> {
   const connection = await createConnection({
     ...serverOptions(url),
     database: decodeURIComponent(new URL(url).pathname.slice(1)),
+    dateStrings: true,
   });
   try {
-    await connection.query(sql);
+    const result: unknown = await connection.query(sql, [...params]);
+    return Array.isArray(result) ? result : [];
   } finally {
     await connection.end();
   }

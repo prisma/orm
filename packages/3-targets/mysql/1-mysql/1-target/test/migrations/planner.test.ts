@@ -38,6 +38,7 @@ function plan(
     readonly policy?: MigrationOperationPolicy;
     readonly ownership?: SchemaOwnership;
     readonly schema?: unknown;
+    readonly spaceId?: string;
   } = {},
 ) {
   return createMysqlPlanner().plan({
@@ -49,7 +50,7 @@ function plan(
     origin: from === null ? null : { storageHash: from.storage.storageHash },
     statements: [],
     frameworkComponents,
-    spaceId: 'app',
+    spaceId: options.spaceId ?? 'app',
     snapshotsImportPath: '../../snapshots',
     ...(options.ownership === undefined ? {} : { ownership: options.ownership }),
   });
@@ -247,6 +248,26 @@ describe('MysqlMigrationPlanner', () => {
       sql: [{ id: 'dropTable.Legacy', sql: ['DROP TABLE `Legacy`'] }],
       dataLoss: [{ kind: 'storage', name: 'Legacy' }],
     });
+  });
+
+  it.each(['prisma_signatures', 'PRISMA_LEDGER', '_prisma_ledger'])(
+    'refuses a contract whose model takes the name %s, reserved for Prisma',
+    (table) => {
+      const result = plan(null, contractOf('to', { [table]: user }));
+      expect(result.kind === 'failure' ? result.conflicts : result.kind).toEqual([
+        expect.objectContaining({
+          kind: 'unsupportedOperation',
+          summary: `Table "${table}" of this contract takes a name reserved for Prisma's own tables.`,
+          location: { entityKind: 'table', entityName: table },
+        }),
+      ]);
+    },
+  );
+
+  it("plans Prisma's own tables for the _prisma space", () => {
+    expect(plan(null, contractOf('to', { prisma_config: user }), { spaceId: '_prisma' }).kind).toBe(
+      'success',
+    );
   });
 
   it("never drops Prisma's own tables, or the release candidates', in any letter case", async () => {
