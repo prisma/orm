@@ -61,6 +61,7 @@ In #31014 and #31096, counted file by file, tests are two thirds of the diff (65
 - **Slice 8, `relation-conditions`** — `projects/orm-update-expressions/slices/relation-conditions/`
    - **Outcome:** A relation's `some`, `every` and `none` return a typed condition that is never nullable, and an update sets a boolean column from a field condition or a relation condition on Postgres, MySQL and SQLite.
    - **Builds on:** Slice 2's field conditions; slice 4's callback form.
+   - **Carried over from slice 1:** The ORM's `fns.and` and `fns.or` are its own functions, which wrap a filter node in an expression before they call the query builder's (`logical` and `asFunctionArgument` in `callback-tools.ts`, `OrmLogicalFunction` and `OrmLogicalOperandNullable` in `types.ts`). Once no callback can produce a filter node, which is after this slice and slice 3, remove the wrapper and those types, so that the ORM's `fns.and` and `fns.or` are the query builder's.
    - **Hands to:** Every condition a callback can produce is typed, and conditions are tested as update values.
    - **Focus:** `RelationFilterAccessor` types and `createRelationFilterAccessor`, the rejection test for a nullable condition in a non-null column, integration tests of `popular: p.views.gt(100)` and `hasPosts: u.posts.some()`. Spec decisions 3 and 17.
    - **Estimate:** 450 — source 80, tests 300, README and upgrade instructions 70.
