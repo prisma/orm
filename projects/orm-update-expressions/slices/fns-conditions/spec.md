@@ -62,7 +62,7 @@ export type BooleanCodecType<CT, N extends boolean = boolean> = {
 
 ### Run time
 
-- `createFunctions(operations, rawCodecInferer, booleanCodecId)` gains a third parameter, `booleanCodecId: string | undefined`: the id of the stack's codec with the `boolean` trait. `createAggregateFunctions` gains the same parameter after its registry.
+- `createFunctions(operations, rawCodecInferer, booleanCodecId)` gains a third parameter, `booleanCodecId: string | undefined`: the id of the stack's codec with the `boolean` trait. `createAggregateFunctions` gains the same parameter after its registry. Neither function is published any more (operator decision of 2026-12-01, see Open questions).
 - Every built-in condition is built with `returnType.codecId` set to it. With `undefined`, building a condition throws a structured error that says the stack registers no codec with the `boolean` trait. Functions that do not build a condition (`raw`, registered operations) are not affected.
 - One function in `relational-core` finds the id in a `CodecDescriptorRegistry` (`values()`, first descriptor whose `traits` include `boolean`). `sql()` calls it once and stores the result on `BuilderContext`; the ORM's `createOrmFunctions` calls it with `context.codecDescriptors`.
 - The id cannot come from `RawCodecInferer.inferCodec(true)`: the SQLite adapter returns `sqlite/integer@1` for a boolean.
@@ -87,15 +87,17 @@ On Postgres the decoded value does not change. The row type of a projected condi
 
 ## Published API changes
 
-All in `@prisma/orm-family-sql`. Each is named in the pull request's `## API changes` section. The type changes that the compatibility check reports as breaks are recorded in `api-breaks.json`; the two functions are not recorded (see Open questions).
+All in `@prisma/orm-family-sql`. Each is named in the pull request's `## API changes` section. Every break that the compatibility check reports is recorded in `api-breaks.json`:
+
+- `@prisma/orm-family-sql`: 14 new records for changed types, 2 new records for the two functions that are no longer published, and 22 existing records whose fingerprint changed.
+- `@prisma/orm-postgres`, `-mysql`, `-mariadb`, `-sqlite`: 2 new records each, for the forwarded names `BooleanCodecType` and `FunctionCondition`.
 
 | Export | Change |
 |---|---|
 | `BooleanCodecType` (`./builder/types`) | gains the parameters `<CT, N>`; a use without type arguments stops compiling |
 | `BooleanCodecId` (`./relational-core/expression`, `./relational-core`) | new: the id of the codec with the `boolean` trait in the given codec types |
 | `booleanCodecIdOf` (`./relational-core/query-lane-context`, `./relational-core`) | new: the id of the codec with the `boolean` trait in a codec descriptor registry |
-| `createFunctions` (`./builder/runtime`) | new required third parameter |
-| `createAggregateFunctions` (`./builder/runtime`) | new required fourth parameter |
+| `createFunctions`, `createAggregateFunctions` (`./builder/runtime`) | no longer published |
 | `BuiltinFunctions`, `Functions`, `AggregateFunctions`, `OrmFunctions`, `OrmFunctionsOf` | each condition's return type names the contract's boolean codec and a computed nullability |
 | `SelectQuery.where`, `UpdateQuery.where`, `DeleteQuery.where`, `GroupedQuery.having`, the join methods, `WhereFilter` | the callback's return type names the contract's boolean codec |
 | `FunctionCondition` (`./orm-client`) | gains a codec-types parameter and a nullability parameter |
@@ -116,6 +118,7 @@ One statement, applied where `fns` is typed and where it is built: a condition i
 - Tests: unit tests of `returnType`; type tests against a Postgres, a MySQL and a SQLite contract in the query builder and the ORM; a SQLite integration test of `where` on a boolean column and of `fns.and` with one; the changed SQLite projection test.
 - The README sentences of `sql-builder` and `sql-orm-client` that describe a condition.
 - Upgrade instructions (`app` and `extension`), regenerated `api.txt`, records in `api-breaks.json`.
+- The removal of `createFunctions` and `createAggregateFunctions` from the exports of the query builder's runtime entry, and the correction of the pending upgrade instruction `platform-paths-an-extension-uses`, which sent `createFunctions` imports to that entry.
 
 **Out:**
 
@@ -142,7 +145,7 @@ One statement, applied where `fns` is typed and where it is built: a condition i
 
 - [ ] Type tests show the nullability of each row of the table above once, on one contract in the query builder, and fail when the nullability computation is removed. On each of the three contracts, in the query builder and in the ORM, type tests show the codec id of a condition, that `where` accepts a boolean column, and that `fns.and` accepts a boolean column. In the query builder they also show that `where` rejects a non-boolean column. In the ORM a type test shows that a callback annotated as returning `Condition` is accepted by `where`, `some`, `every` and `none`. The nullability types do not depend on the contract, so the table is not repeated per contract.
 - [ ] The project-DoD item "On a MySQL and a SQLite contract, the SQL query builder's `where` accepts a boolean column and `fns.and` accepts one as an operand" is met.
-- [ ] `pnpm api:check` passes, and `pnpm api:compat --only @prisma/orm-family-sql` reports no unrecorded break.
+- [ ] `pnpm api:check` passes, and the `API compatibility` job of the pull request reports no unrecorded break. (`pnpm api:compat` cannot install the last release on the machine this slice was written on.)
 - [ ] `pnpm check:upgrade-coverage --mode pr --prev <base> --head HEAD` passes, with `<base>` being `origin/main` since the rebase of 2026-11-30.
 - [ ] The diff against the base is under 1,000 hand-written changed lines.
 
@@ -150,11 +153,13 @@ One statement, applied where `fns` is typed and where it is built: a condition i
 
 The plan estimates 450 changed lines. This spec's estimate is about 600: source 230, tests 300, README, upgrade instructions and records 70. The difference is the third parameter of `createFunctions` (14 call sites in source, 26 in tests) and the ORM acceptance types, which the plan entry did not count. After dispatch 1 (442 changed lines outside `projects/`) the estimate for the slice is about 700.
 
+Measured against `origin/main` on 2026-12-01, outside `projects/` and the generated `api.txt`: 875 changed lines without the five `api-breaks.json` files, 1,147 with them. The records are copied from the output of the compatibility check; only their one-line reasons are written by hand.
+
 ## Open questions
 
 None. Four choices in this spec are not stated in the project spec. The operator approved them on 2026-11-27:
 
-- `createFunctions` and `createAggregateFunctions` gain the required `booleanCodecId` parameter. The operator does not count these two functions as public API and wants no break record for them. If `pnpm api:compat` reports them as breaks anyway, report that to the operator; do not add a record without asking.
+- `createFunctions` and `createAggregateFunctions` gain the required `booleanCodecId` parameter. The operator does not count these two functions as public API and wants no break record for them. If `pnpm api:compat` reports them as breaks anyway, report that to the operator; do not add a record without asking. (Superseded on 2026-12-01; see below.)
 - A projected condition on MySQL and SQLite is decoded to a boolean, and the existing SQLite test that expects `1` and `0` changes.
 - The exported `and`, `or` and `not` of the ORM client accept an expression of any codec until slice 2.
 - `BooleanCodecType`, `FunctionCondition` and `WhereCallbackResult` keep their names and gain type parameters, which is a recorded break of three published types. (Changed on 2026-11-30 for `WhereCallbackResult`; see below.)
@@ -162,7 +167,12 @@ None. Four choices in this spec are not stated in the project spec. The operator
 Two more choices were decided by the operator on 2026-11-30, after the review of dispatch 3 found that a callback annotated as returning `Condition` no longer compiled when passed to `where` or to a relation filter:
 
 - The ORM's `where` and relation filters accept an expression of any codec until slice 2, so that such a callback keeps compiling. The alternative, keeping them strict and recording the break with an upgrade instruction, was not chosen.
-- `WhereCallbackResult` does not gain a type parameter in this slice: with the choice above the parameter would change nothing. The recorded break is of two published types, `BooleanCodecType` and `FunctionCondition`.
+- `WhereCallbackResult` does not gain a type parameter in this slice: with the choice above the parameter would change nothing. The recorded break is of two published types, `BooleanCodecType` and `FunctionCondition`. (The compatibility check reported more; see below.)
+
+Decided by the operator on 2026-12-01, after the `API compatibility` job of the pull request reported the two functions and 36 other exports:
+
+- `createFunctions` and `createAggregateFunctions` are no longer published. Nothing in the repository imported them through the published path `@prisma/orm-family-sql/builder/runtime`. The check reports a removed export as a break, so each has one record, and the upgrade instructions say that the two names are gone.
+- The check reports a break for every export whose type contains a changed type, not only for `BooleanCodecType` and `FunctionCondition`. All of them are recorded, as listed under "Published API changes".
 
 The operator also ruled on 2026-11-30 that the files under `projects/` do not count toward the limit of 1,000 changed lines.
 
