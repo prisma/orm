@@ -10,7 +10,13 @@ import {
   validatorRootShapesOf,
 } from '@internal/mongo-contract';
 import type { MongoFieldRewriteMeta } from '@internal/mongo-query-ast/control';
-import { joinedList, modelNamesText, quotedList } from './mongo-plan-text';
+import {
+  contractSourceChange,
+  emittedContractChange,
+  joinedList,
+  modelNamesText,
+  quotedList,
+} from './mongo-plan-text';
 import { renameRefused } from './mongo-storage-renames';
 
 export const SEPARATE_THE_MODELS =
@@ -108,8 +114,7 @@ const WORDS: Readonly<Record<RewriteKind, RewriteWords>> = {
     verb: 'remove',
     preposition: 'from',
     reaches: 'holding',
-    timeSeries:
-      'so the field cannot be removed from the documents that hold it. Keep the field in the contract source, as an optional field if new documents leave it out, run contract emit, then run this command again.',
+    timeSeries: `so the field cannot be removed from the documents that hold it. ${emittedContractChange('Keep the field in the contract source, as an optional field if new documents leave it out')}, then run this command again.`,
     sharedChange: 'removing the field would remove it from the documents',
     sharedGoal: (_model, others) => `To keep it in ${others} documents only`,
   },
@@ -119,8 +124,7 @@ const WORDS: Readonly<Record<RewriteKind, RewriteWords>> = {
     verb: 'cast',
     preposition: 'in',
     reaches: 'holding',
-    timeSeries:
-      "so the values of the field cannot be cast. Keep the field's type in the contract source, run contract emit, then run this command again.",
+    timeSeries: `so the values of the field cannot be cast. ${contractSourceChange("Keep the field's type")}, then run this command again.`,
     sharedChange: 'casting the field would cast it in the documents',
     sharedGoal: (model) => `To change it in ${model} documents only`,
   },
@@ -130,8 +134,7 @@ const WORDS: Readonly<Record<RewriteKind, RewriteWords>> = {
     verb: 'convert',
     preposition: 'in',
     reaches: 'holding',
-    timeSeries:
-      "so a data transform cannot convert the values of the field. Keep the field's type in the contract source, run contract emit, then run this command again.",
+    timeSeries: `so a data transform cannot convert the values of the field. ${contractSourceChange("Keep the field's type")}, then run this command again.`,
     sharedChange: 'the data transform would convert it in the documents',
     sharedGoal: (model) => `To change it in ${model} documents only`,
   },
@@ -141,8 +144,7 @@ const WORDS: Readonly<Record<RewriteKind, RewriteWords>> = {
     verb: 'fill',
     preposition: 'in',
     reaches: 'selected',
-    timeSeries:
-      'so the field cannot be filled in the documents. Make the field optional in the contract source, run contract emit, then run this command again.',
+    timeSeries: `so the field cannot be filled in the documents. ${contractSourceChange('Make the field optional')}, then run this command again.`,
     sharedChange: 'filling the field would add it to the documents',
     sharedGoal: (model) => `To fill it in ${model} documents only`,
   },
@@ -152,8 +154,7 @@ const WORDS: Readonly<Record<RewriteKind, RewriteWords>> = {
     verb: 'backfill',
     preposition: 'in',
     reaches: 'selected',
-    timeSeries:
-      'so a data transform cannot fill the field. Make the field optional in the contract source, run contract emit, then run this command again.',
+    timeSeries: `so a data transform cannot fill the field. ${contractSourceChange('Make the field optional')}, then run this command again.`,
     sharedChange: 'the data transform would fill it in the documents',
     sharedGoal: (model) => `To fill it in ${model} documents only`,
   },
@@ -163,8 +164,7 @@ const WORDS: Readonly<Record<RewriteKind, RewriteWords>> = {
     verb: 'rename a key inside',
     preposition: 'in',
     reaches: 'holding',
-    timeSeries:
-      "so the key cannot be renamed in the documents. Keep the key's name in the contract source, run contract emit, then run this command again.",
+    timeSeries: `so the key cannot be renamed in the documents. ${contractSourceChange("Keep the key's name")}, then run this command again.`,
     sharedChange: 'renaming the key would rename it in the documents',
     sharedGoal: (model) => `To rename it in ${model} documents only`,
   },
@@ -174,8 +174,7 @@ const WORDS: Readonly<Record<RewriteKind, RewriteWords>> = {
     verb: 'remove a key inside',
     preposition: 'in',
     reaches: 'holding',
-    timeSeries:
-      'so the key cannot be removed from the documents that hold it. Keep the key in the contract source, as an optional field if new documents leave it out, run contract emit, then run this command again.',
+    timeSeries: `so the key cannot be removed from the documents that hold it. ${emittedContractChange('Keep the key in the contract source, as an optional field if new documents leave it out')}, then run this command again.`,
     sharedChange: 'removing the key would remove it from the documents',
     sharedGoal: (_model, others) => `To keep it in ${others} documents only`,
   },
@@ -185,8 +184,7 @@ const WORDS: Readonly<Record<RewriteKind, RewriteWords>> = {
     verb: 'replace a value inside',
     preposition: 'in',
     reaches: 'holding',
-    timeSeries:
-      "so the stored value cannot be replaced in the documents. Keep the enum value's stored value in the contract source, run contract emit, then run this command again.",
+    timeSeries: `so the stored value cannot be replaced in the documents. ${contractSourceChange("Keep the enum value's stored value")}, then run this command again.`,
     sharedChange: 'replacing the value would replace it in the documents',
     sharedGoal: (model) => `To replace it in ${model} documents only`,
   },
@@ -196,8 +194,7 @@ const WORDS: Readonly<Record<RewriteKind, RewriteWords>> = {
     verb: 'remove a value inside',
     preposition: 'from',
     reaches: 'holding',
-    timeSeries:
-      'so the stored value cannot be removed from the documents that hold it. Keep the enum value in the contract source, run contract emit, then run this command again.',
+    timeSeries: `so the stored value cannot be removed from the documents that hold it. ${contractSourceChange('Keep the enum value')}, then run this command again.`,
     sharedChange: 'removing the value would remove it from the documents',
     sharedGoal: (_model, others) => `To keep it in ${others} documents only`,
   },
@@ -207,8 +204,7 @@ const WORDS: Readonly<Record<RewriteKind, RewriteWords>> = {
     verb: 'fill a key inside',
     preposition: 'in',
     reaches: 'holding',
-    timeSeries:
-      'so the key cannot be filled in the documents. Make the key optional in the contract source, run contract emit, then run this command again.',
+    timeSeries: `so the key cannot be filled in the documents. ${contractSourceChange('Make the key optional')}, then run this command again.`,
     sharedChange: 'filling the key would fill it in the documents',
     sharedGoal: (model) => `To fill it in ${model} documents only`,
   },
@@ -305,7 +301,7 @@ function sharedCollectionRefusal(
   return refusalOf(
     rewrite,
     `Cannot ${action(rewrite)} field ${JSON.stringify(field)} of model ${modelName} ${words.preposition} collection ${JSON.stringify(collection)}: ${modelNamesText(others)} ${words.reaches === 'holding' ? (others.length === 1 ? 'stores it' : 'store it') : others.length === 1 ? 'is stored' : 'are stored'} in the same collection`,
-    `${sharedCollectionWhy(collection, others, words.sharedChange)} ${words.sharedGoal(modelName, named)}, ${rewrite.keepAdvice === undefined ? SEPARATE_THE_MODELS : `move the models to separate collections, or ${rewrite.keepAdvice}`}.${earlier}`,
+    `${sharedCollectionWhy(collection, others, words.sharedChange)} ${words.sharedGoal(modelName, named)}, ${rewrite.keepAdvice === undefined ? SEPARATE_THE_MODELS : `move the models to separate collections, or ${contractSourceChange(rewrite.keepAdvice)}, then run this command again`}.${earlier}`,
   );
 }
 

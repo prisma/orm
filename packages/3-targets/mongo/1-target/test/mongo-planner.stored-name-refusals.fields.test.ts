@@ -151,7 +151,7 @@ describe('MongoMigrationPlanner, field renames that swap, chain or take a stored
         kind: 'unsupportedOperation',
         summary:
           'Cannot plan the migration: the migration writes a field that another of its operations reads (Rename field email to emailAddress in collection users; Fill field email in collection users where it is missing or null)',
-        why: "MongoDB applies a migration's operations one at a time, without a transaction, and knows that an operation already ran only from the documents. An operation that reads a field another operation of the same migration writes acts on what that operation wrote: at once when it runs later, and when the migration runs again after a later operation stops. Make the change as two changes to the contract, and apply the first, by a migration or by db update, before you make the second: first make the rename, without the new required field; then add the new field.",
+        why: "MongoDB applies a migration's operations one at a time, without a transaction, and knows that an operation already ran only from the documents. An operation that reads a field another operation of the same migration writes acts on what that operation wrote: at once when it runs later, and when the migration runs again after a later operation stops. Make the change as two changes to the contract source, and apply the first, by a migration or by db update, before you make the second: first make the rename, without the new required field, run contract emit, and apply that; then add the new field, run contract emit again, and apply that.",
       },
     ]);
   });
@@ -363,7 +363,7 @@ describe('MongoMigrationPlanner, the routes field rename refusals give, followed
         kind: 'unsupportedOperation',
         summary:
           'Cannot rename field "x" to "y" in collection "users": the documents already hold field "y"',
-        why: 'The stored name of field "User.a" changes from "x" to "y", and the documents already hold field "y", the stored name of embedded relation "User.notes". Without the rename the plan would read the values of field "y" as values of field "User.a". Removing embedded relation "User.notes" does not free the name: it plans nothing, and its key stays in the documents. Keep the stored name "x" of field "User.a" in the contract.',
+        why: 'The stored name of field "User.a" changes from "x" to "y", and the documents already hold field "y", the stored name of embedded relation "User.notes". Without the rename the plan would read the values of field "y" as values of field "User.a". Removing embedded relation "User.notes" does not free the name: it plans nothing, and its key stays in the documents. Keep the stored name "x" of field "User.a" in the contract source, run contract emit, then run this command again.',
       },
     ]);
   });

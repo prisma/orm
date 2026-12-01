@@ -26,8 +26,15 @@ import { collectionControlPolicy } from './mongo-control-policy';
 import { discriminatorRenameOf } from './mongo-discriminator-renames';
 import { type DocumentMove, documentMoveOf, type MovingModel } from './mongo-document-moves';
 import { documentCollectionOf, modelCoordinates, sameModel } from './mongo-model-coordinates';
-import { capitalized, documentMovesText, joinedList, modelNamesText } from './mongo-plan-text';
-import { inTwoSteps } from './mongo-rewrite-overlaps';
+import {
+  capitalized,
+  contractSourceChange,
+  documentMovesText,
+  emittedContractChange,
+  joinedList,
+  modelNamesText,
+  twoContractChangesText,
+} from './mongo-plan-text';
 import {
   SEPARATE_THE_MODELS,
   sharedCollectionWhy,
@@ -259,7 +266,7 @@ function refusedChange(
 }
 
 /** How to change discriminator values that one migration cannot change safely. */
-export const VARIANT_TWO_STEPS = inTwoSteps(
+export const VARIANT_TWO_STEPS = twoContractChangesText(
   'delete the variants, or move their values to discriminator values no variant uses',
   'change the values to their final ones',
 );
@@ -287,7 +294,7 @@ function collectionRefusal(
     change,
     label,
     `collection "${change.collection}" is a time-series collection`,
-    `${TIME_SERIES_UPDATES}, so the plan does not rewrite or delete the documents of a variant there. Keep the variant and its discriminator value in the contract source, run contract emit, then run this command again.`,
+    `${TIME_SERIES_UPDATES}, so the plan does not rewrite or delete the documents of a variant there. ${contractSourceChange('Keep the variant and its discriminator value')}, then run this command again.`,
   );
 }
 
@@ -303,18 +310,18 @@ function variantRoute(
   moves: readonly DocumentMove[],
   staying: readonly string[],
 ): string {
-  const keep = `keep ${change.to === undefined ? variantText(change.model) : `the discriminator value ${quoted(change.from)}`} in the contract`;
+  const keep = `keep ${change.to === undefined ? variantText(change.model) : `the discriminator value ${quoted(change.from)}`}`;
   const namesOf = (move: DocumentMove) => move.copies.flatMap((copy) => copy.models);
   const moving = moves.flatMap(namesOf);
   const destinations = joinedList(
     moves.map((move) => `${modelNamesText(namesOf(move))} to collection ${quoted(move.to)}`),
   );
   const sameTarget = `Write that first contract as this one with ${variantText(change.model)} kept, so its plan changes ${moves.length === 1 ? `collection ${quoted(moves[0]?.to ?? '')}` : 'those collections'} as this plan does, which the steps below expect.`;
-  const firstMove = `First move ${destinations}, keep ${variantText(change.model)} as it is, run contract emit, and plan that with migration plan. ${sameTarget}\n\n${documentMovesText(moves)}\n\nUnder db update, first stop writes to collection ${quoted(change.collection)}, then move the documents of ${modelNamesText(moving)} out of it by hand, then apply that change, and allow writes again only once it is applied: a document of ${modelNamesText(moving)} written there after the copy would not be moved. Applied before the move, the change can stop at the new validator of collection ${quoted(change.collection)}, which need not accept those documents.`;
+  const firstMove = `First ${emittedContractChange(`move ${destinations}, keep ${variantText(change.model)} as it is`)}, and plan that with migration plan. ${sameTarget}\n\n${documentMovesText(moves)}\n\nUnder db update, first stop writes to collection ${quoted(change.collection)}, then move the documents of ${modelNamesText(moving)} out of it by hand, then apply that change, and allow writes again only once it is applied: a document of ${modelNamesText(moving)} written there after the copy would not be moved. Applied before the move, the change can stop at the new validator of collection ${quoted(change.collection)}, which need not accept those documents.`;
   if (staying.length === 0) {
-    return `A model that moves out of collection ${quoted(change.collection)} leaves its documents in it, so make the change in two plans. ${firstMove}\n\nThen make the change to ${variantText(change.model)}, run contract emit again, and plan again. Or ${keep}.`;
+    return `A model that moves out of collection ${quoted(change.collection)} leaves its documents in it, so make the change in two plans. ${firstMove}\n\nThen ${emittedContractChange(`make the change to ${variantText(change.model)}`)} again, and plan again. Or ${contractSourceChange(keep)}, then run this command again.`;
   }
-  const stayAdvice = `To change only the documents of ${variantText(change.model)}, ${change.statement === undefined ? `move the models to separate collections, or ${keep}` : SEPARATE_THE_MODELS}.`;
+  const stayAdvice = `To change only the documents of ${variantText(change.model)}, ${change.statement === undefined ? `move the models to separate collections, or ${contractSourceChange(keep)}, then run this command again` : SEPARATE_THE_MODELS}.`;
   return moving.length === 0
     ? stayAdvice
     : `${stayAdvice} ${capitalized(modelNamesText(moving))} also ${moving.length === 1 ? 'moves' : 'move'} out of collection ${quoted(change.collection)} but ${moving.length === 1 ? 'leaves its' : 'leave their'} documents in it, so that move goes in a plan of its own before this change. ${firstMove}`;
@@ -433,7 +440,7 @@ function unrenamedDiscriminatorRefusal(
       : `--backfill ${fieldStatementText(input.contract, { ...destinationBase, field: discriminator })}`;
   const advice =
     rename === undefined
-      ? inTwoSteps(
+      ? twoContractChangesText(
           `make ${field} the discriminator with the variants' current values, giving every document its value there (under migration plan, with ${backfill})`,
           'change the variants',
         )

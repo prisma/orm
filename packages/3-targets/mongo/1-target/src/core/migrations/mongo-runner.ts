@@ -109,7 +109,7 @@ import {
   unionCopyOf,
   unrecognisedCopyText,
 } from './mongo-out-copy-reruns';
-import { byHandRenamePlacement } from './mongo-plan-text';
+import { byHandRenamePlacement, contractSourceChange } from './mongo-plan-text';
 import { type RewriteCollection, rewriteRefusals } from './mongo-rewrite-refusals';
 import { storedKeyFieldAt } from './mongo-stored-key-fills';
 import { callInSentence, RemoveStoredValueCall, ReplaceStoredValueCall } from './op-factory-call';
@@ -491,9 +491,9 @@ function renameTargetExistsRefusal(
     before,
   );
   const why = {
-    appMigration: `${drop} If an earlier operation of the same migration created ${to}, as a createIndex on ${to} does, in its migration.ts ${byHandRenamePlacement(from, to)}, run node on that migration.ts, and then drop ${to} and run the command again. If ${to} is a temporary name that a refused rename suggested, you can instead delete this migration, give the model another temporary name that the database does not have, and plan again.`,
+    appMigration: `${drop} If an earlier operation of the same migration created ${to}, as a createIndex on ${to} does, in its migration.ts ${byHandRenamePlacement(from, to)}, run node on that migration.ts, and then drop ${to} and run the command again. If ${to} is a temporary name that a refused rename suggested, you can instead delete this migration, ${contractSourceChange('give the model another temporary name that the database does not have')}, and plan again.`,
     extensionMigration: `${drop} ${EXTENSION_MIGRATION_TEXT}.`,
-    contract: `${drop} If ${to} is a temporary name that a refused rename suggested, you can instead give the model another temporary name that the database does not have in the contract source, run contract emit, and run the command again.`,
+    contract: `${drop} If ${to} is a temporary name that a refused rename suggested, you can instead ${contractSourceChange('give the model another temporary name that the database does not have')}, and run the command again.`,
   }[sourceOf(migration)];
   return runnerFailure(
     'MIGRATION.PRECHECK_FAILED',

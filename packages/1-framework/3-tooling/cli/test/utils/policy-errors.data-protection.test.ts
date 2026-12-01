@@ -24,7 +24,7 @@ describe('errorDataProtectionForbids', () => {
     "This database's data protection policy forbids losing data, so these operations cannot run on it.";
   const keepData = `${lossForbidden} If another database has already applied a migration listed here, keep it as it is: this database cannot run it, so report that to whoever owns the database. For a migration no database has applied, delete the migration and any later ones no database has applied, and plan again: with --rename if a model or field was only renamed, with --convert if its type changed, or after putting back in the contract source what the migration removes and running \`{bin} contract emit\`.`;
   const keepAccess = `production declares a data protection policy that forbids changing who can read or write data, so these operations cannot run on the database it describes. Keep the contract's access rules as they are.`;
-  const keepDataPlanned = `${lossForbidden} If a model or field was only renamed, state the rename with --rename <old>:<new>. Otherwise keep it in the contract.`;
+  const keepDataPlanned = `${lossForbidden} If a model or field was only renamed, state the rename with --rename <old>:<new>. Otherwise keep it in the contract source, run \`{bin} contract emit\`, and run the command again.`;
 
   it('refuses a migration that loses data under data-loss-forbidden the signature records', () => {
     expect(
@@ -106,7 +106,7 @@ describe('errorDataProtectionForbids', () => {
       [
         'db update',
         'dataLoss',
-        `${refusesLoss} If a model or field was only renamed, state the rename with --rename <old>:<new>. Otherwise keep it in the contract.`,
+        `${refusesLoss} If a model or field was only renamed, state the rename with --rename <old>:<new>. Otherwise keep it in the contract source, run \`{bin} contract emit\`, and run the command again.`,
       ],
       [
         'db update',
@@ -116,7 +116,7 @@ describe('errorDataProtectionForbids', () => {
       [
         'migration plan',
         'dataLoss',
-        `${refusesLoss} If a model or field was only renamed, state the rename with --rename <old>:<new>. Otherwise keep it in the contract.`,
+        `${refusesLoss} If a model or field was only renamed, state the rename with --rename <old>:<new>. Otherwise keep it in the contract source, run \`{bin} contract emit\`, and run the command again.`,
       ],
       [
         'migration plan',
@@ -251,7 +251,7 @@ describe('errorDataProtectionForbids', () => {
         'dataLoss',
         dropColumn,
         dropAuditColumn,
-        `${lossForbidden} For the application's operations: if a model or field was only renamed, state the rename with --rename <old>:<new>. Otherwise keep it in the contract. ${extensionOwns}`,
+        `${lossForbidden} For the application's operations: if a model or field was only renamed, state the rename with --rename <old>:<new>. Otherwise keep it in the contract source, run \`{bin} contract emit\`, and run the command again. ${extensionOwns}`,
       ],
       [
         'db update',
@@ -370,7 +370,7 @@ describe('errorDataProtectionForbids advice', () => {
       {
         kind: 'user-choice',
         label:
-          "This database's data protection policy forbids losing data, so these operations cannot run on it. If a model or field was only renamed, state the rename with --rename <old>:<new>. For a type change, write the conversion with `{bin} migration plan --from db --convert <field> --config app.config.ts`, run `node <migration directory>/migration.ts --config app.config.ts` for the directory it writes, and apply it with `{bin} db migrate --config app.config.ts --db <url>`. Otherwise keep it in the contract.",
+          "This database's data protection policy forbids losing data, so these operations cannot run on it. If a model or field was only renamed, state the rename with --rename <old>:<new>. For a type change, write the conversion with `{bin} migration plan --from db --convert <field> --config app.config.ts`, run `node <migration directory>/migration.ts --config app.config.ts` for the directory it writes, and apply it with `{bin} db migrate --config app.config.ts --db <url>`. Otherwise keep it in the contract source, run `{bin} contract emit --config app.config.ts`, and run the command again.",
       },
     ]);
   });

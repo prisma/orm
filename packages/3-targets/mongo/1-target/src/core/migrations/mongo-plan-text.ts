@@ -348,6 +348,22 @@ export function documentMovesText(moves: readonly DocumentMove[]): string {
 }
 
 /**
+ * The step after every change of the contract source: commands read the emitted contract, not the
+ * source, so a change the user makes there reaches them only once it is emitted.
+ */
+const EMIT_STEP = 'run contract emit';
+
+/** `change`, made in the contract source, then emitted: "X in the contract source, run contract emit". */
+export function contractSourceChange(change: string): string {
+  return `${change} in the contract source, ${EMIT_STEP}`;
+}
+
+/** `change`, which itself says where in the contract source it is made, then emitted. */
+export function emittedContractChange(change: string): string {
+  return `${change}, ${EMIT_STEP}`;
+}
+
+/**
  * A change made in two plans, each after its own change of the contract source: `first` frees what
  * the change needs, and `then` makes it. Each plan reads the emitted contract, so each step runs
  * `contract emit` before it plans. `statements` names the statements the first plan repeats and the
@@ -366,5 +382,13 @@ export function twoPlansText(
   const leftOut =
     statements === undefined ? '' : ` without ${statements === 'statement' ? 'it' : 'them'}`;
   const achieves = firstDoes === undefined ? '' : `, ${firstDoes}`;
-  return `Make the change in two plans: first ${first}, run contract emit, and plan and apply that${repeated}${achieves}; then ${then}, run contract emit again, and plan again${leftOut}.`;
+  return `Make the change in two plans: first ${emittedContractChange(first)}, and plan and apply that${repeated}${achieves}; then ${then}, ${EMIT_STEP} again, and plan again${leftOut}.`;
+}
+
+/**
+ * A change made as two changes of the contract source, each emitted and applied before the next, by
+ * a migration or by `db update`: `first` frees what the change needs, and `then` makes it.
+ */
+export function twoContractChangesText(first: string, then: string): string {
+  return `Make the change as two changes to the contract source, and apply the first, by a migration or by db update, before you make the second: first ${emittedContractChange(first)}, and apply that; then ${then}, ${EMIT_STEP} again, and apply that.`;
 }

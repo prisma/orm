@@ -356,7 +356,7 @@ describe('planning an application beside a pack that declares the extension', ()
         {
           kind: 'unsupportedOperation',
           summary: `Extension "vector" is declared in namespace "${namespaceId}" by this contract, and an extension pack declares it in namespace "unbound".`,
-          why: 'Remove this declaration from the contract; the pack installs the extension.',
+          why: 'Remove this declaration from the contract source, run contract emit, then run this command again; the pack installs the extension.',
         },
       ],
     });

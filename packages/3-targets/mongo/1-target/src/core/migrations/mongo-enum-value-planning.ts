@@ -34,8 +34,13 @@ import { notOk, ok, type Result } from '@internal/utils/result';
 import { type StoredValue, unrewritableKeyReason } from './migration-factories';
 import { collectionControlPolicy } from './mongo-control-policy';
 import { modelCoordinates } from './mongo-model-coordinates';
-import { joinedList, ONE_AT_A_TIME, twoPlansText } from './mongo-plan-text';
-import { inTwoSteps } from './mongo-rewrite-overlaps';
+import {
+  contractSourceChange,
+  joinedList,
+  ONE_AT_A_TIME,
+  twoContractChangesText,
+  twoPlansText,
+} from './mongo-plan-text';
 import { type ArrivalOf, type PlannedRewrite, rewriteRefusals } from './mongo-rewrite-refusals';
 import { renameRefused } from './mongo-storage-renames';
 import { rewriteCollectionOf } from './mongo-stored-key-planning';
@@ -266,7 +271,7 @@ const NO_THIRD_BOOLEAN =
 function enumTwoMigrationsAdvice(enums: EnumComparison): string {
   return isBooleanEnum(enums)
     ? booleanSwapAdvice(true)
-    : inTwoSteps(
+    : twoContractChangesText(
         'move every value they swap or chain to a stored value the enum does not use',
         'move them to their final values',
       );
@@ -278,7 +283,7 @@ function enumTwoMigrationsAdvice(enums: EnumComparison): string {
  * can run again after a stop. As on SQL, no hand-written rewrite of the values is offered.
  */
 function booleanSwapAdvice(withStatements: boolean): string {
-  return `${NO_THIRD_BOOLEAN} A swap of the two values cannot be made so that a migration that stops part way can run again to finish, so keep the stored values of this enum in the contract${withStatements ? ', and leave out the statements that rename values of this enum' : ''}.`;
+  return `${NO_THIRD_BOOLEAN} A swap of the two values cannot be made so that a migration that stops part way can run again to finish, so ${contractSourceChange('keep the stored values of this enum')}, then run this command again${withStatements ? ' without the statements that rename values of this enum' : ''}.`;
 }
 
 /** The expression that writes a stored value with the BSON type the enum's codec stores. */
@@ -336,7 +341,7 @@ function unsupportedValueRefusal(
     enums,
     change,
     `its stored value ${JSON.stringify(stored)} is not a string, a number or a boolean`,
-    `The plan matches stored enum values by equality, and MongoDB's equality on an object depends on the order of its keys and on a list matches lists that contain it, so the plan cannot change the stored values of this enum; ${keepAdvice(enums, change)}.`,
+    `The plan matches stored enum values by equality, and MongoDB's equality on an object depends on the order of its keys and on a list matches lists that contain it, so the plan cannot change the stored values of this enum; ${contractSourceChange(keepAdvice(enums, change))}, then run this command again.`,
   );
 }
 
@@ -346,8 +351,8 @@ function keepAdvice(enums: EnumComparison, change: ComparedChange): string {
     return `give "${enumValueStatementText(enums.contract, change.statement.to)}" the stored value ${JSON.stringify(change.from)}, or leave out this statement and keep the enum value`;
   }
   return change.to === undefined
-    ? 'keep the enum value in the contract'
-    : `keep its stored value ${JSON.stringify(change.from)} in the contract`;
+    ? 'keep the enum value'
+    : `keep its stored value ${JSON.stringify(change.from)}`;
 }
 
 function stillStoredRefusal(
@@ -391,7 +396,7 @@ function unlistedRefusal(
 ): MigrationPlannerConflict {
   const where = `field "${unlisted.field}" of collection "${unlisted.collection}"`;
   const keep = keepAdvice(enums, change);
-  const cannot = `The plan cannot change the stored values of this enum while ${where} holds them, so ${keep}.`;
+  const cannot = `The plan cannot change the stored values of this enum while ${where} holds them, so ${contractSourceChange(keep)}, then run this command again.`;
   return unlisted.reach.kind === 'containsItself'
     ? refused(
         enums,
@@ -852,7 +857,7 @@ function placeRefusals(
             enums,
             change,
             `the stored name "${unrewritable}" cannot be rewritten`,
-            `${unrewritableKeyReason(unrewritable)}, so the plan cannot rewrite the value there. Rewrite it in the database yourself, or ${change.statement !== undefined ? 'leave out this statement' : change.to === undefined ? 'keep the enum value in the contract' : `keep its stored value ${JSON.stringify(change.from)} in the contract`}.`,
+            `${unrewritableKeyReason(unrewritable)}, so the plan cannot rewrite the value there. Rewrite it in the database yourself, or ${change.statement !== undefined ? 'leave out this statement' : `${contractSourceChange(keepAdvice(enums, change))}, then run this command again`}.`,
           ),
         );
         continue;

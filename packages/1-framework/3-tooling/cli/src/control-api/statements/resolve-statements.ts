@@ -33,7 +33,7 @@ import {
   errorStatementOriginUnknown,
   errorStatementUnresolved,
 } from '../../utils/cli-errors';
-import type { CliInvocation } from '../../utils/printed-command';
+import { type CliInvocation, cliCommand } from '../../utils/printed-command';
 import { parseConsentStatement } from './parse-consent';
 import { type ParsedFieldStatement, parseFieldStatement } from './parse-field-statement';
 import {
@@ -144,6 +144,8 @@ type ValueObjectLookup =
   | ({ readonly kind: 'missing' | 'refused' } & Refusal);
 
 interface ResolutionState {
+  /** The `contract emit` the advice prints, which follows every change of the contract source. */
+  readonly emit: string;
   readonly origin: NamedContract;
   readonly destination: NamedContract;
   readonly originOfRenamedModel: Map<string, ModelCoordinate>;
@@ -696,7 +698,7 @@ function readSide(
     if (qualified.ok && dotted.ok) {
       return notOk({
         reason: `"${first}.${second}.${third}" resolves both as namespace "${first}" model "${second}" field "${third}" and as model "${first}" field "${second}.${third}"`,
-        fix: `Give the field a stored name without "." with @map, or rename namespace "${first}" or model "${first}", so that only one reading resolves.`,
+        fix: `In the contract source, give the field a stored name without "." with @map, or rename namespace "${first}" or model "${first}", so that only one reading resolves, then run ${state.emit} and run the command again.`,
       });
     }
     const asField = qualified.ok || !dotted.ok ? qualified : dotted;
@@ -820,7 +822,9 @@ function resolveModelRename(
     modelAt(state.origin.contract, to) !== undefined &&
     modelAt(state.destination.contract, from) !== undefined
   ) {
-    return notOk(swapRefusal(statement, 'model', qualifiedModel(from), qualifiedModel(to)));
+    return notOk(
+      swapRefusal(state.emit, statement, 'model', qualifiedModel(from), qualifiedModel(to)),
+    );
   }
   if (modelAt(state.origin.contract, to) !== undefined) {
     return notOk(
@@ -965,6 +969,7 @@ function resolveFieldRename(
   if (hasField(from.model, to.coordinate.field) && hasField(to.model, from.coordinate.field)) {
     return notOk(
       swapRefusal(
+        state.emit,
         statement,
         'field',
         `${toModel}.${from.coordinate.field}`,
@@ -977,7 +982,7 @@ function resolveFieldRename(
       errorStatementUnresolved(
         statement,
         `The field "${to.coordinate.field}" already exists on the origin model "${qualifiedModel(from.coordinate)}", so it cannot be the new name of a field.`,
-        newNameTakenFix(statement, from.coordinate.field, to.coordinate.field),
+        newNameTakenFix(state.emit, statement, from.coordinate.field, to.coordinate.field),
       ),
     );
   }
@@ -986,7 +991,7 @@ function resolveFieldRename(
       errorStatementUnresolved(
         statement,
         `The field "${from.coordinate.field}" still exists on the destination model "${toModel}", so it was not renamed.`,
-        oldNameReusedFix(statement, from.coordinate.field, to.coordinate.field),
+        oldNameReusedFix(state.emit, statement, from.coordinate.field, to.coordinate.field),
       ),
     );
   }
@@ -1053,7 +1058,13 @@ function resolveEnumValueRename(
   const oldInDestination = to.members.includes(oldMember);
   if (newInOrigin && oldInDestination) {
     return notOk(
-      swapRefusal(statement, 'enumValue', `${newEnum}.${oldMember}`, `${newEnum}.${newMember}`),
+      swapRefusal(
+        state.emit,
+        statement,
+        'enumValue',
+        `${newEnum}.${oldMember}`,
+        `${newEnum}.${newMember}`,
+      ),
     );
   }
   if (newInOrigin) {
@@ -1145,6 +1156,7 @@ function resolveValueObjectFieldRename(
   if (newInOrigin && oldInDestination) {
     return notOk(
       swapRefusal(
+        state.emit,
         statement,
         'valueObjectField',
         `${newValueObject}.${oldField}`,
@@ -1157,7 +1169,7 @@ function resolveValueObjectFieldRename(
       errorStatementUnresolved(
         statement,
         `The field "${newField}" already exists in the origin value object "${oldValueObject}", so it cannot be the new name of a field.`,
-        newNameTakenFix(statement, oldField, newField),
+        newNameTakenFix(state.emit, statement, oldField, newField),
       ),
     );
   }
@@ -1166,7 +1178,7 @@ function resolveValueObjectFieldRename(
       errorStatementUnresolved(
         statement,
         `The field "${oldField}" still exists in the destination value object "${newValueObject}", so it was not renamed.`,
-        oldNameReusedFix(statement, oldField, newField),
+        oldNameReusedFix(state.emit, statement, oldField, newField),
       ),
     );
   }
@@ -1185,13 +1197,23 @@ function resolveValueObjectFieldRename(
 }
 
 /** How to rename a field onto a name another field of the origin holds: free the name in one migration, then rename. */
-function newNameTakenFix(statement: ParsedRename, oldName: string, newName: string): string {
-  return `${CHECK_NAMES_FIX} If another field holds the name "${newName}" in the origin and this change renames or removes it, make the change in two migrations: first change the contract so that field has its new name or is gone, and plan only that; then give "${oldName}" the name "${newName}" and plan it with ${statementFlag(statement)}.`;
+function newNameTakenFix(
+  emit: string,
+  statement: ParsedRename,
+  oldName: string,
+  newName: string,
+): string {
+  return `${CHECK_NAMES_FIX} If another field holds the name "${newName}" in the origin and this change renames or removes it, make the change in two migrations: first change the contract source so that field has its new name or is gone, run ${emit}, and plan only that; then give "${oldName}" the name "${newName}", run ${emit} again, and plan it with ${statementFlag(statement)}.`;
 }
 
 /** How to give a renamed field's old name to another field: rename in one migration, then add or rename the other. */
-function oldNameReusedFix(statement: ParsedRename, oldName: string, newName: string): string {
-  return `${CHECK_NAMES_FIX} If "${oldName}" in the destination is another field that takes the name, make the change in two migrations: first change the contract so that "${oldName}" is renamed to "${newName}" and no field has the name "${oldName}", and plan it with ${statementFlag(statement)}; then add or rename the field that takes the name "${oldName}" and plan that.`;
+function oldNameReusedFix(
+  emit: string,
+  statement: ParsedRename,
+  oldName: string,
+  newName: string,
+): string {
+  return `${CHECK_NAMES_FIX} If "${oldName}" in the destination is another field that takes the name, make the change in two migrations: first change the contract source so that "${oldName}" is renamed to "${newName}" and no field has the name "${oldName}", run ${emit}, and plan it with ${statementFlag(statement)}; then add or rename the field that takes the name "${oldName}", run ${emit} again, and plan that.`;
 }
 
 /**
@@ -1199,6 +1221,7 @@ function oldNameReusedFix(statement: ParsedRename, oldName: string, newName: str
  * Statements resolve against contracts, so the swap takes three plans through a temporary name.
  */
 function swapRefusal(
+  emit: string,
   statement: ParsedRename,
   entity: 'model' | 'field' | 'enumValue' | 'valueObjectField',
   first: string,
@@ -1218,7 +1241,7 @@ function swapRefusal(
   return errorStatementInvalid(
     statement,
     `"${first}" and "${second}" swap names: each is both an old name and a new name, and statements cannot swap names in one plan.`,
-    `Make the swap in three plans. First change the contract so that "${first}" has a temporary name, and plan it with --${verb} ${oldName}:${temporary}. Then give "${second}" the name "${first}", and plan it with --${verb} ${newName}:${oldName}. Then give the temporary name the name "${second}", and plan it with --${verb} ${temporary}:${newName}.${keptNames}`,
+    `Make the swap in three plans, each after a change of the contract source and ${emit}. First change the contract source so that "${first}" has a temporary name, run ${emit}, and plan it with --${verb} ${oldName}:${temporary}. Then give "${second}" the name "${first}", run ${emit}, and plan it with --${verb} ${newName}:${oldName}. Then give the temporary name the name "${second}", run ${emit}, and plan it with --${verb} ${temporary}:${newName}.${keptNames}`,
   );
 }
 
@@ -1906,6 +1929,7 @@ export function resolveStatements(
   }
   if (input.origin.kind === 'missing') return ok([]);
   const state: ResolutionState = {
+    emit: `\`${cliCommand(input.invocation, 'contract emit')}\``,
     origin: { name: 'origin', contract: input.origin.contract },
     destination: { name: 'destination', contract: input.destination },
     originOfRenamedModel: new Map(),

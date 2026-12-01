@@ -126,7 +126,7 @@ describe('MongoMigrationPlanner, a field of an embedded model whose name both co
           kind: 'unsupportedOperation',
           summary:
             'Cannot rename key "sku" to "item.code" of field "Line.sku": the stored name "item.code" cannot be written',
-          why: 'The stored name of field "Line.sku" changes from "sku" to "item.code". MongoDB reads a name containing "." as a path into embedded documents. Give the field a stored name without "." that does not start with "$", or keep the stored name "sku" in the contract.',
+          why: 'The stored name of field "Line.sku" changes from "sku" to "item.code". MongoDB reads a name containing "." as a path into embedded documents. Give the field a stored name without "." that does not start with "$", or keep the stored name "sku" in the contract source, run contract emit, then run this command again.',
         },
       ],
     });
@@ -358,7 +358,7 @@ describe('MongoMigrationPlanner, embedded keys that swap in a collection the pla
           kind: 'unsupportedOperation',
           summary:
             'Cannot rename key "s" to "g" of embedded model "Address": the objects of embedded model "Address" already hold key "g"',
-          why: 'The stored name of field "Address.street" changes from "s" to "g", and the objects of embedded model "Address" already hold key "g", the stored name of embedded relation "Address.geo". Without the rename the plan would read the values of key "g" as values of field "Address.street". Removing embedded relation "Address.geo" does not free the name: it plans nothing, and its key stays in the documents. Keep the stored name "s" of field "Address.street" in the contract.',
+          why: 'The stored name of field "Address.street" changes from "s" to "g", and the objects of embedded model "Address" already hold key "g", the stored name of embedded relation "Address.geo". Without the rename the plan would read the values of key "g" as values of field "Address.street". Removing embedded relation "Address.geo" does not free the name: it plans nothing, and its key stays in the documents. Keep the stored name "s" of field "Address.street" in the contract source, run contract emit, then run this command again.',
         },
       ],
     });

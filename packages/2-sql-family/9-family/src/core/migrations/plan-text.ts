@@ -32,6 +32,22 @@ export function capitalized(text: string): string {
 }
 
 /**
+ * The step after every change of the contract source: commands read the emitted contract, not the
+ * source, so a change the user makes there reaches them only once it is emitted.
+ */
+const EMIT_STEP = 'run contract emit';
+
+/** `change`, made in the contract source, then emitted: "X in the contract source, run contract emit". */
+export function contractSourceChange(change: string): string {
+  return `${change} in the contract source, ${EMIT_STEP}`;
+}
+
+/** `change`, which itself says where in the contract source it is made, then emitted. */
+export function emittedContractChange(change: string): string {
+  return `${change}, ${EMIT_STEP}`;
+}
+
+/**
  * A change made in two plans, each after its own change of the contract source: `first` frees what
  * the change needs, and `then` makes it. Each plan reads the emitted contract, so each step runs
  * `contract emit` before it plans. With `withStatements`, the first plan repeats the run's
@@ -40,5 +56,5 @@ export function capitalized(text: string): string {
 export function twoPlansText(first: string, then: string, withStatements = false): string {
   const repeated = withStatements ? ' with the same statements' : '';
   const leftOut = withStatements ? ' without them' : '';
-  return `Make the change in two plans: first ${first}, run contract emit, and plan and apply that${repeated}; then ${then}, run contract emit again, and plan again${leftOut}.`;
+  return `Make the change in two plans: first ${emittedContractChange(first)}, and plan and apply that${repeated}; then ${then}, ${EMIT_STEP} again, and plan again${leftOut}.`;
 }

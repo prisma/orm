@@ -295,7 +295,7 @@ withTempDir(({ createTempDir }) => {
     const PLANNER_REFUSAL = (namespace: string) =>
       `Extension "vector" is declared in namespace "${namespace}" by this contract, and an extension pack declares it in namespace "unbound".`;
     const PLANNER_FIX =
-      'Remove this declaration from the contract; the pack installs the extension.';
+      'Remove this declaration from the contract source, run contract emit, then run this command again; the pack installs the extension.';
 
     function declareVector(project: { readonly contractPath: string }, declaration: string) {
       const fixture = readFileSync(project.contractPath, 'utf8');

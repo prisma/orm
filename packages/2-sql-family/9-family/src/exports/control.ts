@@ -97,6 +97,7 @@ export {
   runnerFailure,
   runnerSuccess,
 } from '../core/migrations/plan-helpers';
+export { contractSourceChange, emittedContractChange } from '../core/migrations/plan-text';
 export { INIT_ADDITIVE_POLICY } from '../core/migrations/policies';
 export type { RequiredColumn, RequiredColumnMark } from '../core/migrations/required-column';
 export {

@@ -126,7 +126,7 @@ describe('MongoMigrationPlanner, a variant sharing its collection with another r
           'Cannot delete the documents of variant "Bug": the documents of model "Note" in collection "tasks" can hold type "bug"',
         why: SHARED_WHY(
           'deleting the documents with that value would delete the documents',
-          'keep variant "Bug" in the contract',
+          'keep variant "Bug" in the contract source, run contract emit, then run this command again',
         ),
       },
     ]);

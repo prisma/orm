@@ -209,7 +209,7 @@ function keepAppProtected(
       ? "For the application's operations: if a model or field was only renamed, state the rename with --rename <old>:<new>."
       : 'If a model or field was only renamed, state the rename with --rename <old>:<new>.',
     ...(changesType ? [typeChangeSentence(invocation, migrationPlan)] : []),
-    'Otherwise keep it in the contract.',
+    `Otherwise keep it in the contract source, run \`${cliCommand(invocation, 'contract emit')}\`, and run the command again.`,
   ];
 }
 

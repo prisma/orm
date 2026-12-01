@@ -201,7 +201,7 @@ describe('MongoMigrationPlanner, a collection that several root models share', (
           kind: 'unsupportedOperation',
           summary:
             'Cannot rename field "level" to "rank" in collection "people": model "Admin" stores field "level" in the same collection, "people"',
-          why: 'The stored name of field "User.level" changes from "level" to "rank". Collection "people" stores several models and no discriminator tells their documents apart, so renaming the field would rename it in the documents of "Admin" too. To change it, move the models to separate collections, or keep the stored name "level" in the contract.',
+          why: 'The stored name of field "User.level" changes from "level" to "rank". Collection "people" stores several models and no discriminator tells their documents apart, so renaming the field would rename it in the documents of "Admin" too. To change it, move the models to separate collections, or keep the stored name "level" in the contract source, run contract emit, then run this command again.',
         },
       ],
     });
@@ -347,7 +347,7 @@ describe('MongoMigrationPlanner, a collection that several root models share', (
               kind: 'unsupportedOperation',
               summary:
                 'Cannot rename field "name" to "fullName" in collection "members": model "Member" stores field "name" in the same collection, "members"',
-              why: 'The stored name of field "Guest.name" changes from "name" to "fullName". Collection "members" stores several models and no discriminator tells their documents apart, so renaming the field would rename it in the documents of "Member" too. To change it, move the models to separate collections, or keep the stored name "name" in the contract. Or make the change in an earlier migration, before model "Member" is added to collection "members".',
+              why: 'The stored name of field "Guest.name" changes from "name" to "fullName". Collection "members" stores several models and no discriminator tells their documents apart, so renaming the field would rename it in the documents of "Member" too. To change it, move the models to separate collections, or keep the stored name "name" in the contract source, run contract emit, then run this command again. Or make the change in an earlier migration, before model "Member" is added to collection "members".',
             },
           ],
         },

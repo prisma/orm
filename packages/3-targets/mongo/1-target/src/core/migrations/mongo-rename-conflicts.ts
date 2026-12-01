@@ -19,6 +19,7 @@ import type { MongoSchemaIR } from '@internal/mongo-schema-ir';
 import { modelCoordinates, rootModelOf, sameModel } from './mongo-model-coordinates';
 import {
   capitalized,
+  contractSourceChange,
   fieldDisplayName,
   joinedList,
   modelsText,
@@ -591,7 +592,7 @@ function fieldRenameConflict(
     return renameRefused(
       undefined,
       `${label}: ${holding} already hold ${noun} "${change.to}"`,
-      `${text}, and ${holding} already hold ${noun} "${change.to}", the stored name of ${holdersText(holders)}. Without the rename the plan would read the ${misread(change.to)}. ${relationHolders.length > 0 ? `Removing ${holdersText(relationHolders)} does not free the name: it plans nothing, and its key stays in the documents. Keep the stored name "${change.from}" of ${moving} in the contract.` : removedModels.length > 0 ? `${twoPlansText(`keep ${modelsText(removedModels)} and ${freeName(routeNoun(change.nameKind), change.to, { text: holdersText(holders), count: holders.length }, unused(used, change.to))}`, 'make this change', { firstDoes: 'which frees the name in the documents' })} Removing ${modelsText(removedModels)} does not free the name: it plans nothing, and ${removedModels.length === 1 ? 'its' : 'their'} key stays in the documents. Or keep the stored name "${change.from}" of ${moving} in the contract.` : twoPlansText(freeName(routeNoun(change.nameKind), change.to, { text: holdersText(holders), count: holders.length }, unused(used, change.to)), 'make this change')}`,
+      `${text}, and ${holding} already hold ${noun} "${change.to}", the stored name of ${holdersText(holders)}. Without the rename the plan would read the ${misread(change.to)}. ${relationHolders.length > 0 ? `Removing ${holdersText(relationHolders)} does not free the name: it plans nothing, and its key stays in the documents. ${contractSourceChange(`Keep the stored name "${change.from}" of ${moving}`)}, then run this command again.` : removedModels.length > 0 ? `${twoPlansText(`keep ${modelsText(removedModels)} and ${freeName(routeNoun(change.nameKind), change.to, { text: holdersText(holders), count: holders.length }, unused(used, change.to))}`, 'make this change', { firstDoes: 'which frees the name in the documents' })} Removing ${modelsText(removedModels)} does not free the name: it plans nothing, and ${removedModels.length === 1 ? 'its' : 'their'} key stays in the documents. Or ${contractSourceChange(`keep the stored name "${change.from}" of ${moving}`)}, then run this command again.` : twoPlansText(freeName(routeNoun(change.nameKind), change.to, { text: holdersText(holders), count: holders.length }, unused(used, change.to)), 'make this change')}`,
     );
   }
   const takes = others.find(

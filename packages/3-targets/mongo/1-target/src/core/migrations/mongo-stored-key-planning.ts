@@ -32,6 +32,7 @@ import { notOk, ok, type Result } from '@internal/utils/result';
 import { unrewritableKeyReason } from './migration-factories';
 import { collectionControlOf, collectionControlPolicy } from './mongo-control-policy';
 import { modelCoordinates, sameModel } from './mongo-model-coordinates';
+import { contractSourceChange } from './mongo-plan-text';
 import { fieldRenamesConflict } from './mongo-rename-conflicts';
 import {
   type ArrivalOf,
@@ -210,6 +211,11 @@ function embeddedModelChanges(
   });
 }
 
+/** A change of the contract source that leaves the key as the origin has it, then the run again. */
+function keptInContract(keep: string): string {
+  return `${contractSourceChange(keep)}, then run this command again`;
+}
+
 /** The field a key change is about, as a refusal names it. */
 function fieldText(change: KeyChange, contracts: StoredKeyContracts): string {
   return change.subject.kind === 'valueObjectField'
@@ -232,14 +238,14 @@ function refused(
     return renameRefused(
       undefined,
       `Cannot rename key "${change.from}" to "${change.to}" of ${fieldText(change, contracts)}: ${reason}`,
-      `The stored name of ${fieldText(change, contracts)} changes from "${change.from}" to "${change.to}". ${why(`keep the stored name "${change.from}" in the contract`)}`,
+      `The stored name of ${fieldText(change, contracts)} changes from "${change.from}" to "${change.to}". ${why(keptInContract(`keep the stored name "${change.from}"`))}`,
     );
   }
   if (change.statement === undefined) {
     return {
       kind: 'fieldRemovalRefused',
       summary: `Cannot remove ${fieldText(change, contracts)}: ${reason}`,
-      why: why('keep the field in the contract'),
+      why: why(keptInContract('keep the field')),
     };
   }
   return {
@@ -347,8 +353,8 @@ function plannedRewriteOf(
       planned.change.statement !== undefined
         ? undefined
         : planned.change.to === undefined
-          ? 'keep the field in the contract'
-          : `keep the stored name ${JSON.stringify(planned.change.from)} in the contract`,
+          ? 'keep the field'
+          : `keep the stored name ${JSON.stringify(planned.change.from)}`,
   };
 }
 
@@ -395,7 +401,7 @@ export function planStoredKeyRewrites(
           variant: undefined,
           model: undefined,
           storedKey: { key: `key ${JSON.stringify(key)}`, together: [] },
-          keepAdvice: 'keep the field in the contract',
+          keepAdvice: 'keep the field',
           renameStatement: undefined,
         },
         contract,

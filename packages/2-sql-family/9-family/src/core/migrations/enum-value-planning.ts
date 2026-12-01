@@ -22,7 +22,7 @@ import { structuredError } from '@internal/utils/structured-error';
 import { buildColumnCodecRef } from './contract-to-schema-ir';
 import { jsonPathText } from './json-path';
 import { isSqlModelStorage, tableControlPolicy } from './model-storage';
-import { joinedList, twoPlansText } from './plan-text';
+import { emittedContractChange, joinedList, twoPlansText } from './plan-text';
 import type { SchemaTables } from './schema-tables';
 import type { SqlPlannerConflict } from './types';
 import { type UnlistedValueObjectPlace, valueObjectPlaces } from './value-object-field-planning';
@@ -207,7 +207,7 @@ function unlistedRefusal(
       : 'The plan rewrites an enum value inside JSON only in a column that holds a value object or a list of them.';
   const [first] = changes;
   invariant(first !== undefined, 'an enum with no changed value plans no rewrite to refuse');
-  const advice = `This change cannot be planned yet. Until it can, keep the members and stored values of enum "${enumText(enums, first.enumValue)}" in the contract source as the origin contract has them, run contract emit, and plan again.`;
+  const advice = `This change cannot be planned yet. Until it can, ${emittedContractChange(`keep the members and stored values of enum "${enumText(enums, first.enumValue)}" in the contract source as the origin contract has them`)}, and plan again.`;
   const statement = changes.find((change) => change.statement !== undefined)?.statement;
   if (statement === undefined) {
     return {
