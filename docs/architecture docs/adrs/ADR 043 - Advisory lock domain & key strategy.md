@@ -80,7 +80,7 @@ This ensures all runners derive identical keys without sharing configuration
 ## Stale lock mitigation
 
 - Native advisory locks are released on backend termination
-- Not built: a runner holding `migrate.schema` writes a heartbeat to the migration ledger, and another runner that finds the heartbeat older than a threshold fails at once instead of waiting
+- A runner could detect a stale lock from a heartbeat: the runner holding `migrate.schema` would write one to the migration ledger, and a runner that finds it older than a threshold would fail at once instead of waiting. This is not built.
 - PPg exposes an operator action to clear stale sessions, never an automatic unlock
 
 ## Targets without advisory locks

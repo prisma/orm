@@ -32,7 +32,7 @@ Introduce an Adapter SPI responsible for lowering the relational AST into concre
 export interface AdapterProfile {
   target: 'postgres' | 'mysql' | 'sqlite'
   version: string
-  capabilities: readonly string[] // capability keys this adapter provides, such as `db.returning`
+  capabilities: readonly string[] // capability keys this adapter provides, such as `conn.interactiveTransactions`
   lower(query: QueryAST, ctx: LoweringContext): LoweringResult
   explain?(sql: string, params: unknown[], ctx: ExplainContext): Promise<ExplainResult>
 }

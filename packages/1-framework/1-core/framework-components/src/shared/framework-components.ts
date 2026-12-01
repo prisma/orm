@@ -14,9 +14,9 @@ export interface ComponentMetadata {
   readonly version: string;
 
   /**
-   * The keys of the capabilities this component provides, such as `db.returning`.
+   * The keys of the capabilities this component provides, such as `conn.interactiveTransactions`.
    *
-   * For adapters, capabilities must be declared on the adapter descriptor (so they are emitted into the contract) and also exposed in runtime adapter code (e.g. `adapter.profile.capabilities`); keep these declarations in sync. Targets are identifiers/descriptors and typically do not declare capabilities. Extensions declare none: a contract's required capabilities are what its author writes and its target and adapter provide.
+   * Emit merges the target's and the adapter's keys into the contract's `requiredCapabilities`; extensions declare none. An adapter that declares keys here exposes the same keys at run time as `profile.capabilities`.
    */
   readonly capabilities?: readonly string[];
 

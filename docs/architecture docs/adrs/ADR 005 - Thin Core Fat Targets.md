@@ -33,7 +33,7 @@ Adopt a thin core, fat targets architecture:
 
 - Scalar codecs and type mappings (e.g., int4 → number, jsonb → unknown)
 - Storage constructs and constraints (tables, indexes, FK for SQL; collections, indexes for Mongo)
-- Capability flags (e.g., lateral joins, JSON aggregation, concurrent index builds)
+- Capabilities (e.g., lateral joins, JSON aggregation, concurrent index builds)
 - Lowerers from lane ASTs to executable statements or opsets
 - Migration operation executors and phased strategies per engine
 - Preflight analyzers and advisors tailored to the target

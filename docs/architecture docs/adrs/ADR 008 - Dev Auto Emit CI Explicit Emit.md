@@ -4,12 +4,12 @@
 
 | Where | Who emits `contract.json` and `contract.d.ts` | Which copy is trusted |
 | --- | --- | --- |
-| Development | A build-tool plugin, automatically, whenever the contract's source changes | None: it is a convenience for the inner loop |
+| Development | A build-tool plugin, automatically, whenever the contract's source changes | None: what the plugin writes is a convenience for the inner loop |
 | CI | An explicit `prisma contract emit` step, which fails when its output differs from the committed files | The committed files, once CI has checked them |
 
 ## Decision
 
-- **Development:** the emitted files follow the contract's source without a manual step. A plugin for the developer's build tool emits them when the dev server starts and whenever a file the contract is built from changes, and reports an emit error where the developer is looking.
+- **Development:** the emitted files follow the contract's source without a manual step. A plugin for the developer's build tool emits them when the dev server starts and whenever a file the contract is built from changes, and shows an emit error in the dev server's error display.
 - **CI:** emitting is an explicit step. CI does not trust the committed copies: it emits again from the contract source and fails the build on any difference.
 - **Authority:** the committed files that CI has checked are the authority. What a plugin writes in development is never trusted on its own.
 

@@ -22,7 +22,7 @@ Every call that can return many rows returns an `AsyncIterableResult<Row>`, whic
 
 The runtime of every family returns it, and so do ORM calls that can return many rows, such as `all()`. A call that returns at most one row, such as `first()`, returns a promise of that row, and a call that reports only how many rows it changed resolves that count.
 
-How rows arrive is the driver's business, not the runtime's. A driver may read every row before yielding the first, or read through a server-side cursor in batches, so that a loop holds one batch in memory at a time. The driver's own options choose; the runtime does not choose between buffering and streaming.
+How rows arrive is the driver's business, not the runtime's. A driver may read every row before yielding the first, or read through a server-side cursor in batches, so that a loop holds one batch in memory at a time. Which of the two a driver does is set by its own options; the runtime does not choose between buffering and streaming.
 
 ## Why
 

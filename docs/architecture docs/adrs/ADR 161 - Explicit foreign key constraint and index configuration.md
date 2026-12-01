@@ -248,7 +248,7 @@ No capability changes how foreign keys are planned.
 - Postgres-first implementation and tests.
 
 **v2 (deferred):**
-- A target without foreign keys: its capability list would say so with a `db.` capability, and the planner would read it. Deferred until such a target is supported.
+- A target without foreign keys: its capability lists would leave out `db.foreignKeys`, and the planner would read that. Deferred until such a target is supported.
 
 **Out of scope:**
 - Runtime emulated referential integrity.

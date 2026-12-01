@@ -118,13 +118,13 @@ flowchart LR
 
 **Facts about the database come from the target through one binding.** `Prisma7TargetBinding` is the complete list of what a target must answer: the target pack and namespace factory, the datasource providers it accepts, the type map of what the earlier version creates for each scalar and native-type attribute, with the extension that provides a native type such as `Citext`, the native enum entity kind, the extension entity kind and, for each extension a pack declares, that pack's id and published import path, which both a datasource `extensions` entry and a native type the extension provides are read through, the index types, the identifier byte limit, the junction relation field names, the "now" generator for each column codec, how a literal default is read for a column whose codec does not take the written value, and the SQL expression of a default whose value the column's type holds but its codec cannot hold exactly. The Postgres target exports one instance.
 
-**The facade publishes one function** that wires the two together:
+**The facade publishes one function**, `prisma7Schema(path, options)`, which calls the family factory with the target's binding:
 
 ```ts
-prisma7Contract(schemaPath, { binding: prisma7PostgresBinding });
+prisma7Contract(schemaPath, { binding: prisma7PostgresBinding, requiredCapabilities });
 ```
 
-Like any contract source, it also takes the capabilities the contract requires ([ADR 335](ADR%20335%20-%20A%20contract%20lists%20the%20capabilities%20it%20requires.md)).
+Like every contract source, it takes the list of capabilities the contract requires ([ADR 335](ADR%20335%20-%20A%20contract%20lists%20the%20capabilities%20it%20requires.md)).
 
 A second family or target adds a package and a binding. Neither adds a branch to the CLI, the control plane, or the framework. The mechanism that lets the CLI ignore where a contract comes from is [ADR 163](<./ADR 163 - Provider-invoked source interpretation packages.md>): a contract source is an authoring package whose `load` returns a contract or diagnostics.
 
@@ -132,7 +132,7 @@ A second family or target adds a package and a binding. Neither adds a branch to
 
 Each facade publishes one function, named after the Prisma version whose schema it reads, and no aliases:
 
-- `prisma7Schema(path)` on `@prisma/orm-postgres/config` reads a Prisma 7 PostgreSQL schema.
+- `prisma7Schema(path, options)` on `@prisma/orm-postgres/config` reads a Prisma 7 PostgreSQL schema.
 - The MongoDB reader is `prisma6Schema(path)` on `@prisma/orm-mongo/config`, because Prisma 6 is the last version with a MongoDB connector.
 - `prisma7Contract(path, { binding })` is the family-level factory the facades wrap. The facade name says `Schema` because the user points it at a schema file; the family name says `Contract` because it returns a `ContractConfig`.
 

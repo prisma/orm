@@ -19,7 +19,7 @@ Packages are organized by **domain**, then **layer**, then **plane**, and the im
 - **Planes.** A package belongs to the migration plane, the runtime plane, or the shared plane. Migration-plane code never imports runtime-plane code, and the reverse; both may import shared code, and shared code imports neither. The runtime may read what the migration plane produces, such as `contract.json`, but not import its code.
 - **Names.** A family package's name starts with its family (`@internal/sql-builder`, `@internal/mongo-orm`); a database package names its role and database (`@internal/adapter-postgres`). The folder path, not the name, gives the layer, and folder numbers order domains and layers on disk.
 
-The rules are kept in one machine-readable file, `architecture.config.json`, and CI checks every import against them, so a pull request that crosses a boundary fails. [ADR 278](ADR%20278%20-%20Each%20database's%20packages%20live%20in%20one%20folder.md) records where each database's own packages live, and [Package Layering](../Package-Layering.md) is the guide to the folder tree.
+CI checks every import against these rules, so a pull request that crosses a boundary fails. [ADR 278](ADR%20278%20-%20Each%20database's%20packages%20live%20in%20one%20folder.md) records where each database's own packages live, and [Package Layering](../Package-Layering.md) is the guide to the folder tree.
 
 ## Why
 
