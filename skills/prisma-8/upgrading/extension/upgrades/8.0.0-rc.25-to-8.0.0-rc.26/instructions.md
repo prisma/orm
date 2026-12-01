@@ -43,6 +43,13 @@ changes:
         - "case\\s*['\"`]InternalError['\"`]"
         - "['\"`]@prisma/orm-(?:family-sql/contract|toolchain/migration-tools)['\"`]"
     script: ./scripts/platform-paths-an-extension-uses/platform-paths-an-extension-uses.ts
+  - id: contract-types-exports-types-only
+    summary: |
+      The `contract-types` entry of `@prisma/orm-postgres`, `@prisma/orm-sqlite`, `@prisma/orm-mysql`, `@prisma/orm-mariadb` and `@prisma/orm-mongo` now declares types only, as it always exported at run time. Its declarations used to list runtime values, such as `coreHash`, that it never exported, so importing one compiled and then failed when the module loaded. Such an import now fails to compile with TS1362 or TS1361. Import the type with `import type`, or import the value from the path of the same package that exports it: `contract/types`, `family-contract/types` (`family-contract` on MongoDB) or `target/codec-types`. Imports of types do not change, and neither do generated `contract.d.ts` files.
+    detection:
+      glob: "**/*.{ts,mts,cts,tsx,js,mjs,cjs}"
+      matches:
+        - '@prisma/orm-(?:postgres|sqlite|mysql|mariadb|mongo)/contract-types[''"]'
   - id: contract-signature-flag
     summary: |
       `prisma db verify --marker-only` is now `prisma db verify --signature-only`; the old flag is refused. Run this guide's colocated script: it changes the flag wherever it is written as a whole word, in `package.json` scripts, CI workflow files, shell scripts, Markdown and code, including an argument array that spreads the command over several lines.
@@ -213,6 +220,13 @@ changes:
       glob: "**/*.{ts,mts,cts,js,mjs,cjs}"
       matches:
         - '\bdefineIndexTypes\s*\('
+  - id: control-api-ref-resolution-takes-migration-dir
+    summary: |
+      `resolveContractRef`, `resolveContractRefToSnapshot`, `resolveFromForPlan` and `resolveToForPlan`, from `@prisma/orm-toolchain/cli/control-api`, take one more required field in their options or context, `migrationDirResolution: { cwd, spaceMigrationsDir }`: the folder a path argument is resolved against, and the migrations folder of the space, such as `<project>/migrations/app`. A call without it no longer compiles.
+    detection:
+      glob: "**/*.{ts,mts,cts,tsx,js,mjs,cjs}"
+      matches:
+        - '\b(?:resolveContractRef|resolveContractRefToSnapshot|resolveFromForPlan|resolveToForPlan)\s*\('
   - id: read-the-database-config
     summary: |
       A family's control instance has two new required members, `readDatabaseConfig` and `databaseConfigLocation`, and so do the SQL family's control adapter (`SqlControlAdapter`, which also gains the required `recordDatabasePolicies`), the MongoDB family's control adapter (`MongoControlAdapter`) and the MongoDB runner's `ContractSignatureOperations`. The database's policies are read from what `readDatabaseConfig` returns, never from a contract signature's `meta.policies`.
@@ -417,8 +431,8 @@ This release changes every hash Prisma stores, so an extension built for an earl
 Make the changes below in this order, and skip a step that does not apply to the extension:
 
 1. Fix `package.json` before you run the install: move every `@prisma/orm-*` package the extension's shipped code uses to `peerDependencies`, and list it under `devDependencies` too, at `8.0.0-rc.26` (`prisma-packages-are-peer-dependencies`). Then install.
-2. Run the three scripts that rewrite import paths and names, in this order, and make the changes by hand that each one lists: `facade-paths-an-application-uses`, then `platform-paths-an-extension-uses`, then `contract-signature-names` (`contract-signature-flag` and the entries after it). Each later script reads what the earlier one wrote. Then change the imports of the PostgreSQL client's parts to their Early Access names (`postgres-client-parts-early-access-names`, `sql-prepared-query-early-access-names`).
-3. Make the code changes, in any order: capabilities (`extension-code-reads-required-capabilities`, `required-capabilities-as-list`, `extension-descriptor-declares-no-capabilities`, `extension-capability-flags-removed`, `extension-client-goes-by-the-contract`, `extension-capability-exports-moved`), data types and index types (`data-type-param-keys` and the entries after it, `index-type-options-standard-schema`, `extension-index-types-checked-for-prisma-schemas`), the database's config and Prisma's tables (`read-the-database-config`, `policy-helpers-renamed`, `name-the-prisma-schema`, `prisma-tables-api-breaks`, `sqlite-prisma-tables-renamed`, `sqlite-prisma-tables-api-breaks`), MongoDB and migration calls (`kept-enum-member-route-removed`, `mongo-runner-checked-policies-renamed`, `extension-migration-calls-use-framework-interface`), the ORM client (`fragment-on-the-client`, `aggregate-operation-names-after-8-0`, `orm-fns-comparison-takes-field-input-type`), sets of values that may grow (`extension-middleware-handles-later-activities`, `extension-switches-over-later-values`, `extension-more-open-sets-of-values`), and the stored-file APIs (`descriptor-self-consistency-takes-contract-json`, `contract-space-from-json-reads-stored-files`, `canonicalize-contract-takes-version-from-serializer`, `contract-serializer-prints-version-1`).
+2. Run the three scripts that rewrite import paths and names, in this order, and make the changes by hand that each one lists: `facade-paths-an-application-uses`, then `platform-paths-an-extension-uses`, then `contract-signature-names` (`contract-signature-flag` and the entries after it). Each later script reads what the earlier one wrote. Then change the imports of the PostgreSQL client's parts to their Early Access names (`postgres-client-parts-early-access-names`, `sql-prepared-query-early-access-names`), and any value imported from a database package's `contract-types` (`contract-types-exports-types-only`).
+3. Make the code changes, in any order: capabilities (`extension-code-reads-required-capabilities`, `required-capabilities-as-list`, `extension-descriptor-declares-no-capabilities`, `extension-capability-flags-removed`, `extension-client-goes-by-the-contract`, `extension-capability-exports-moved`), data types and index types (`data-type-param-keys` and the entries after it, `index-type-options-standard-schema`, `extension-index-types-checked-for-prisma-schemas`), the control API's contract resolvers (`control-api-ref-resolution-takes-migration-dir`), the database's config and Prisma's tables (`read-the-database-config`, `policy-helpers-renamed`, `name-the-prisma-schema`, `prisma-tables-api-breaks`, `sqlite-prisma-tables-renamed`, `sqlite-prisma-tables-api-breaks`), MongoDB and migration calls (`kept-enum-member-route-removed`, `mongo-runner-checked-policies-renamed`, `extension-migration-calls-use-framework-interface`), the ORM client (`fragment-on-the-client`, `aggregate-operation-names-after-8-0`, `orm-fns-comparison-takes-field-input-type`), sets of values that may grow (`extension-middleware-handles-later-activities`, `extension-switches-over-later-values`, `extension-more-open-sets-of-values`), and the stored-file APIs (`descriptor-self-consistency-takes-contract-json`, `contract-space-from-json-reads-stored-files`, `canonicalize-contract-takes-version-from-serializer`, `contract-serializer-prints-version-1`).
 4. On PostgreSQL, write the list of capabilities the extension's contract requires (`extension-contract-lists-required-capabilities`, its step 1). Do not run `prisma contract emit` yet.
 5. Bring the bundled files up to date: run the `stored-files-format-version` script, then the `contract-hash-inputs` script, then `prisma contract emit` once. That one emit also covers `extension-stored-contract-needs-the-upgrade-script`. If the emitted contract's storage hash differs from the one the script printed, follow `contract-hash-inputs` under "When the emitted contract gets a different storage hash". Then build, run the tests, sign each test database again (`extension-contract-lists-required-capabilities`, its step 4), and publish a new version with no new migration.
 
@@ -884,6 +898,33 @@ Every other name that is no longer published was a part of how Prisma builds its
 #### Check the result
 
 Type-check and test the extension. Then run the script again: once you have rewritten everything it listed, it changes nothing and lists nothing.
+
+## `contract-types` exports types only
+
+### `contract-types-exports-types-only`
+
+`contract-types` is the entry a generated `contract.d.ts` imports its types from. At run time it exports nothing. Its type declarations used to say it also exported runtime values, such as `coreHash` or `CODEC_INSTANCE_KIND`, so this compiled and then failed when the module loaded, with `SyntaxError: The requested module '@prisma/orm-postgres/contract-types' does not provide an export named 'coreHash'`:
+
+```ts
+import { coreHash } from '@prisma/orm-postgres/contract-types';
+```
+
+It now fails to compile: `error TS1362: 'coreHash' cannot be used as a value because it was exported using 'export type'`. Code that worked before still compiles: importing a type, and `typeof coreHash`, are unchanged.
+
+In each file the detection matches, look at each import from `contract-types`:
+
+- If it imports only types, nothing changes. You may write it as `import type`.
+- If the compiler reports a name in it as a value, import that name from the path of the same database package that exports it. Look for the name in these entries, in this order: `contract/types`, then `family-contract/types` (on MongoDB, `family-contract`), then `target/codec-types`. Keep the type names in the `contract-types` import.
+
+```ts
+// before
+import { coreHash, type Contract } from '@prisma/orm-postgres/contract-types';
+// after
+import type { Contract } from '@prisma/orm-postgres/contract-types';
+import { coreHash } from '@prisma/orm-postgres/contract/types';
+```
+
+An extension that builds on the platform packages can import the same value from the platform package instead, as the `facade-paths-an-application-uses` script does for the other paths. Run the type checker after that script.
 
 ## The contract marker is now the contract signature
 
@@ -1532,6 +1573,28 @@ const problems = result.issues; // undefined when the options are valid
 ### `extension-index-types-checked-for-prisma-schemas`
 
 A Prisma schema read through `defineConfig` now receives each configured extension's index types, and checks them when it loads, as a TypeScript contract already did. An extension whose `indexTypes` registers a type another extension or the target also registers, or registers a type whose `accessMethod` differs from its literal, now makes every such schema fail to load with `CONTRACT.PACK_CONTRIBUTION_INVALID`, even a schema that does not use the type. Rename the conflicting type, or remove its `accessMethod`.
+
+## Resolving a contract argument through the control API
+
+The CLI now reads every contract argument with one parser, which also accepts a path to a migration directory. Extension code that only runs the CLI sees the error-code changes the app guide describes under `contract-argument-one-parser`. Code that calls the control API's resolvers changes as below.
+
+### `control-api-ref-resolution-takes-migration-dir`
+
+A program that resolves contract arguments through the control API passes the folder a path argument is resolved against, and the space's migrations folder:
+
+```ts
+import { resolveContractRef } from '@prisma/orm-toolchain/cli/control-api';
+
+// before
+resolveContractRef(input, { ...context });
+// after
+resolveContractRef(input, {
+  ...context,
+  migrationDirResolution: { cwd: process.cwd(), spaceMigrationsDir: join(projectDir, 'migrations/app') },
+});
+```
+
+The same field goes in the options of `resolveContractRefToSnapshot`, `resolveFromForPlan` and `resolveToForPlan`.
 
 ## Commands read the database's policies as its config
 

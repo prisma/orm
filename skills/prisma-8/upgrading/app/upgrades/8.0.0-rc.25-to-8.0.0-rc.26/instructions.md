@@ -50,6 +50,13 @@ changes:
         - "case\\s*['\"`]InternalError['\"`]"
         - "['\"`]@prisma/orm-(?:family-sql/contract|toolchain/migration-tools)['\"`]"
     script: ./scripts/platform-paths-an-extension-uses/platform-paths-an-extension-uses.ts
+  - id: contract-types-exports-types-only
+    summary: |
+      The `contract-types` entry of `@prisma/orm-postgres`, `@prisma/orm-sqlite`, `@prisma/orm-mysql`, `@prisma/orm-mariadb` and `@prisma/orm-mongo` now declares types only, as it always exported at run time. Its declarations used to list runtime values, such as `coreHash`, that it never exported, so importing one compiled and then failed when the module loaded. Such an import now fails to compile with TS1362 or TS1361. Import the type with `import type`, or import the value from the path of the same package that exports it: `contract/types`, `family-contract/types` (`family-contract` on MongoDB) or `target/codec-types`. Imports of types do not change, and neither do generated `contract.d.ts` files.
+    detection:
+      glob: "**/*.{ts,mts,cts,tsx,js,mjs,cjs}"
+      matches:
+        - '@prisma/orm-(?:postgres|sqlite|mysql|mariadb|mongo)/contract-types[''"]'
   - id: contract-signature-flag
     summary: |
       `prisma db verify --marker-only` is now `prisma db verify --signature-only`; the old flag is refused. Run this guide's colocated script: it changes the flag wherever it is written as a whole word, in `package.json` scripts, CI workflow files, shell scripts, Markdown and code, including an argument array that spreads the command over several lines.
@@ -234,6 +241,22 @@ changes:
       glob: "**/{*.json,*.sh,*.bash,*.zsh,*.yml,*.yaml,*.toml,*.md,*.mdx,*.ts,*.mts,*.js,*.mjs,*.cjs,Dockerfile*,*.dockerfile,Procfile*,Makefile,justfile}"
       matches:
         - '(?<![\w-])db(?:[ \t]+|[ \t]*\\\n\s*|["'']\s*,\s*["'']|\s*\n\s*-\s+["'']?)(?:init|update)\b(?:(?=(?:[^\n;&|"\\]|\\.)*--advance-ref\b)|(?!(?:[^\n;&|"\\]|\\.)*--(?:db|no-advance-ref)\b))'
+  - id: contract-argument-one-parser
+    summary: |
+      Every command that takes a contract argument now reads it with one parser. A path to a migration directory works wherever its name does, and `migration new --from` takes what `migration plan --from` takes. Some error codes change for scripts that match on them. On `migration new --from`, a hash prefix needs six characters or more, an empty string is `MIGRATION.REF_INVALID_FORMAT`, an unknown name, prefix or path is `MIGRATION.REF_NOT_FOUND` where it was `MIGRATION.HASH_NOT_IN_GRAPH`, a prefix that matches several contracts is `MIGRATION.REF_AMBIGUOUS`, and `@empty` is accepted. `@db` and `@contract` given to `migration ref set`, `migration plan --from` or `--to`, or `migration new --from` are refused first with `MIGRATION.REF_WRONG_GRAMMAR`. `migration plan --from empty` or `--from <first migration>^` now plans from an empty database. A `--from <ref>` whose contract no migration records and whose snapshot is missing is `MIGRATION.HASH_NOT_IN_GRAPH` where it was `MIGRATION.SNAPSHOT_MISSING`.
+    detection:
+      glob: "**/{*.json,*.sh,*.bash,*.zsh,*.yml,*.yaml,*.toml,*.md,*.mdx,*.ts,*.mts,*.cts,*.js,*.mjs,*.cjs,Dockerfile*,Makefile,justfile}"
+      matches:
+        - '\bmigration[ \t]+new\b[^\n]*--from\b'
+        - '\bmigration[ \t]+(?:ref[ \t]+set|plan)\b[^\n]*@(?:db|contract)\b'
+        - 'MIGRATION\.(?:HASH_NOT_IN_GRAPH|SNAPSHOT_MISSING|REF_SET_EMPTY_SENTINEL)\b'
+  - id: control-api-ref-resolution-takes-migration-dir
+    summary: |
+      `resolveContractRef`, `resolveContractRefToSnapshot`, `resolveFromForPlan` and `resolveToForPlan`, from `@prisma/orm-toolchain/cli/control-api`, take one more required field in their options or context, `migrationDirResolution: { cwd, spaceMigrationsDir }`: the folder a path argument is resolved against, and the migrations folder of the space, such as `<project>/migrations/app`. A call without it no longer compiles.
+    detection:
+      glob: "**/*.{ts,mts,cts,tsx,js,mjs,cjs}"
+      matches:
+        - '\b(?:resolveContractRef|resolveContractRefToSnapshot|resolveFromForPlan|resolveToForPlan)\s*\('
   - id: mongo-proto-field-and-relation-names-refused
     summary: |
       A MongoDB contract now refuses a field, a relation, or a member of a composite type or value object named `__proto__`, an embed relation stored under that name, and, in a Mongo PSL contract, an enum named `__proto__` and a wildcard index path `__proto__`. Choose another name, and move the values that documents hold under the old key.
@@ -359,11 +382,11 @@ Do the steps in this order, and skip a step that does not apply to the project:
 
 1. Before you upgrade, with the release you are on now, deploy every pending migration, the application's and every extension's, to every database (`contract-hash-inputs`, its step 1). On PostgreSQL, check that every database runs PostgreSQL 15 or later (`postgres-signing-refuses-servers-older-than-15`). Tell the user that every service, deploy script and pipeline that runs a `prisma` command against a database must move to this release at the same time (`prisma-tables-move-to-prisma-schema` on PostgreSQL, `sqlite-prisma-tables-renamed` on SQLite). If the contract declares a namespace `prisma` or `prisma_contract`, settle its new name with the user before anything else (`rename-a-namespace-named-prisma`). On MongoDB, if a relation or a member of a composite type or value object is named `__proto__`, rename it and move its values with the release you are on (`mongo-proto-field-and-relation-names-refused`), so the upgrade carries no change of its own to what is stored.
 2. Upgrade Prisma in a release of the application that carries no new migration of its own. Before you run the install, fix `package.json`: list the platform packages beside the database package (`list-the-platform-packages`), and change the config to import `prisma/config` and remove the `@prisma/cli-engine` line where its section says so (`config-imports-prisma-config`). Then move every `@prisma/orm-*` package, and each extension, to `8.0.0-rc.26` and install.
-3. Run the three scripts that rewrite import paths and names, in this order, and make the changes by hand that each one lists: `facade-paths-an-application-uses`, then `platform-paths-an-extension-uses`, then `contract-signature-names` (`contract-signature-flag` and the entries after it). Each later script reads what the earlier one wrote.
+3. Run the three scripts that rewrite import paths and names, in this order, and make the changes by hand that each one lists: `facade-paths-an-application-uses`, then `platform-paths-an-extension-uses`, then `contract-signature-names` (`contract-signature-flag` and the entries after it). Each later script reads what the earlier one wrote. Then change any value imported from a database package's `contract-types` (`contract-types-exports-types-only`).
 4. Change the code that reads a contract's capabilities (`code-reads-required-capabilities`, `required-capabilities-as-list`, `postgres-hand-built-contract-lists-capabilities`, `postgres-capability-flags-removed`, `postgres-capability-exports-moved`). On PostgreSQL, write the list of capabilities the contract requires where the contract is written (`postgres-contract-lists-required-capabilities`, `postgres-config-without-define-config-passes-capabilities`, `postgres-transaction-needs-interactive-transactions`). Do not run `prisma contract emit` yet.
 5. Bring the stored files up to date: run the `stored-files-format-version` script, then the `contract-hash-inputs` script, then upgrade the extensions and run `prisma contract emit` once, as `contract-hash-inputs` says in its steps 2 to 4. That one emit also covers `stored-contract-needs-the-upgrade-script`, `stored-required-capabilities-as-list` and `postgres-emitted-contract-is-emitted-again`. Commit the result. If the emitted contract's storage hash differs from the one the script printed, plan the one migration `contract-hash-inputs` describes in its step 4. Rewrite a `__proto__:` key in a `migration.ts` that an earlier release generated before you run that file again (`migration-ts-proto-key-computed`).
 6. Change the rest of the application code: `fragment()` on the client (`fragment-on-the-client`), `fns` comparisons (`orm-fns-comparison-takes-field-input-type`), SQL builder joins (`sql-builder-shared-join-column-name-needs-table`), sets of values that may grow (`app-middleware-handles-later-activities`, `app-switches-over-later-values`, `app-geometry-may-gain-types`), the console logger (`default-logger-console`), and code that caught the signature read errors (`runtime-signature-check-only-warns`). On MongoDB, read what the planner now does with a changed stored name before you plan any migration (`mongo-stored-name-change-is-a-rename` and the entries after it).
-7. Change the project's own text that names Prisma's tables or the old commands: SQL, scripts, grants, tests and docs that name `prisma_contract`, the `marker` table, `_prisma_marker` or `_prisma_ledger` (`name-the-prisma-schema`, `marker-table-is-signatures`, `sqlite-prisma-tables-renamed`), and CI commands that run `db init` or `db update` (`db-init-db-update-ref-rule`). Planned migrations are not edited.
+7. Change the project's own text that names Prisma's tables or the old commands: SQL, scripts, grants, tests and docs that name `prisma_contract`, the `marker` table, `_prisma_marker` or `_prisma_ledger` (`name-the-prisma-schema`, `marker-table-is-signatures`, `sqlite-prisma-tables-renamed`), CI commands that run `db init` or `db update` (`db-init-db-update-ref-rule`), and scripts that pass a contract argument or match on its error codes, or resolve one through the control API (`contract-argument-one-parser`, `control-api-ref-resolution-takes-migration-dir`). Planned migrations are not edited.
 8. Deploy. Against every database that existed before the deploy, run `prisma db sign --no-advance-ref` and then `prisma db migrate`, as `contract-hash-inputs` says in its step 5. That first command also moves Prisma's own tables (`prisma-tables-move-to-prisma-schema`, `sqlite-prisma-tables-renamed`); if it stops, its section says why and what to do. On PostgreSQL, right after it and before the application on the new release runs, grant a role other than the one that ran the command `SELECT` on `prisma.signatures`, and on `prisma.config` where the role runs Prisma's commands (`name-the-prisma-schema`).
 
 ## The application lists the platform packages
@@ -846,6 +869,33 @@ Every other name that is no longer published was a part of how Prisma builds its
 #### Check the result
 
 Type-check and test the application. Then run the script again: once you have rewritten everything it listed, it changes nothing and lists nothing.
+
+## `contract-types` exports types only
+
+### `contract-types-exports-types-only`
+
+`contract-types` is the entry a generated `contract.d.ts` imports its types from. At run time it exports nothing. Its type declarations used to say it also exported runtime values, such as `coreHash` or `CODEC_INSTANCE_KIND`, so this compiled and then failed when the module loaded, with `SyntaxError: The requested module '@prisma/orm-postgres/contract-types' does not provide an export named 'coreHash'`:
+
+```ts
+import { coreHash } from '@prisma/orm-postgres/contract-types';
+```
+
+It now fails to compile: `error TS1362: 'coreHash' cannot be used as a value because it was exported using 'export type'`. Code that worked before still compiles: importing a type, and `typeof coreHash`, are unchanged.
+
+In each file the detection matches, look at each import from `contract-types`:
+
+- If it imports only types, nothing changes. You may write it as `import type`.
+- If the compiler reports a name in it as a value, import that name from the path of the same database package that exports it. Look for the name in these entries, in this order: `contract/types`, then `family-contract/types` (on MongoDB, `family-contract`), then `target/codec-types`. Keep the type names in the `contract-types` import.
+
+```ts
+// before
+import { coreHash, type Contract } from '@prisma/orm-postgres/contract-types';
+// after
+import type { Contract } from '@prisma/orm-postgres/contract-types';
+import { coreHash } from '@prisma/orm-postgres/contract/types';
+```
+
+Run the type checker after the `facade-paths-an-application-uses` script, so the paths you write are ones the database package still publishes.
 
 ## The contract marker is now the contract signature
 
@@ -1849,6 +1899,51 @@ Change the commands the project runs:
 - On a development machine where the notice appears, a variable in the shell, or in a `.env` file that `prisma.config.ts` loads, made the CLI detect CI. Unset it, or set `CI=false`.
 
 A ref that `db init` or `db update` cannot write, for example on a read-only filesystem, is now a warning, `MIGRATION.REF_NOT_WRITTEN`, and the command exits 0. Before, the command failed after the database had changed. A script that checked the exit code to detect that failure reads the warning from the `--json` result's diagnostics instead. The warning's next action is the command it prints: `migration ref set <name> <hash>` when a migration on disk ends at the contract the database is at and its snapshot is stored, and otherwise the run's command with `--advance-ref <name>` and without its statements (`--rename`, `--delete`, `--allow`), which applies nothing if the contract has not changed since and writes the ref. Run the printed command, not the original one: a `db update` with statements fails when run again as typed.
+
+## One parser reads a contract argument on every command
+
+### `contract-argument-one-parser`
+
+Many commands take a contract as an argument: a hash, a hash prefix, a ref name, a migration directory name, `<dir>^` for the contract a migration starts from, or a reserved word, `@empty`, `@db` or `@contract`. Each command used to read the argument with code of its own. They now share one parser. Two things that failed now work:
+
+- A path to a migration directory, such as `migrations/app/20261130T1230_init`, works wherever the directory's name does. It is resolved against the folder the command runs in, and must name a folder directly inside the space's migrations folder.
+- `migration new --from` takes everything `migration plan --from` takes, `@empty` included.
+
+Search the project's scripts, CI files and docs for `migration new --from`, for `@db` or `@contract` passed to `migration ref set`, `migration plan --from` or `--to`, and for code that matches on the error codes below. Change each as this table says:
+
+| Command and argument | Before | Now |
+| --- | --- | --- |
+| `migration new --from` with a hash prefix shorter than six characters | Accepted | `MIGRATION.REF_NOT_FOUND`. Write six characters or more |
+| `migration new --from ""` in a project with migrations | Matched every migration | `MIGRATION.REF_INVALID_FORMAT` |
+| `migration new --from` with an unknown name, prefix or path | `MIGRATION.HASH_NOT_IN_GRAPH` | `MIGRATION.REF_NOT_FOUND`. A full hash no migration records stays `MIGRATION.HASH_NOT_IN_GRAPH` |
+| `migration new --from` with a prefix that matches several contracts | Looked only at contracts a migration ends at | `MIGRATION.REF_AMBIGUOUS`, counting contracts a migration only starts from too |
+| `migration new --from @empty`, `empty` or `<first migration>^` | `MIGRATION.HASH_NOT_IN_GRAPH` | Accepted: the migration starts from an empty database |
+| `migration ref set`, `migration plan --from` or `--to`, `migration new --from` with `@db` | `MIGRATION.HASH_NOT_IN_GRAPH` | `MIGRATION.REF_WRONG_GRAMMAR` |
+| The same four with `@contract` | `MIGRATION.REF_NOT_FOUND` (`MIGRATION.HASH_NOT_IN_GRAPH` on `migration new`) | `MIGRATION.REF_WRONG_GRAMMAR` |
+| `migration plan --from empty` or `--from <first migration>^` | `CLI.UNEXPECTED` or `MIGRATION.HASH_NOT_IN_GRAPH`, or `MIGRATION.SNAPSHOT_MISSING` with no migrations | Plans from an empty database |
+| `migration plan --from <ref>`, when no migration records the ref's contract and its snapshot is missing | `MIGRATION.SNAPSHOT_MISSING` | `MIGRATION.HASH_NOT_IN_GRAPH` |
+
+`migration ref set <name>` with `@empty`, `empty` or `<first migration>^` is still refused with `MIGRATION.REF_SET_EMPTY_SENTINEL`, with new text. `@db` is not accepted by `migration ref set`, because that command does not connect to a database: name the contract the database is at by its hash, ref or migration directory instead.
+
+Where a script matched on an old code to detect one of these cases, match on the new code. Where it worked around the old rules, for example by passing a migration's directory name where it had a path, it may now pass the path.
+
+### `control-api-ref-resolution-takes-migration-dir`
+
+A program that resolves contract arguments through the control API passes the folder a path argument is resolved against, and the space's migrations folder:
+
+```ts
+import { resolveContractRef } from '@prisma/orm-toolchain/cli/control-api';
+
+// before
+resolveContractRef(input, { ...context });
+// after
+resolveContractRef(input, {
+  ...context,
+  migrationDirResolution: { cwd: process.cwd(), spaceMigrationsDir: join(projectDir, 'migrations/app') },
+});
+```
+
+The same field goes in the options of `resolveContractRefToSnapshot`, `resolveFromForPlan` and `resolveToForPlan`.
 
 ## A MongoDB field, relation or enum named `__proto__`
 
