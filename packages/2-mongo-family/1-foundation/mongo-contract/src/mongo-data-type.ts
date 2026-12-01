@@ -8,6 +8,7 @@
 import type { JsonValue } from '@internal/contract/types';
 import type {
   DataType,
+  DataTypeParams,
   DataTypeParamsProblem,
   DataTypeSpec,
   TypeLookups,
@@ -24,10 +25,11 @@ export interface MongoTemporaryValue {
   readonly text: string;
 }
 
-export interface MongoDataTypeSpec extends DataTypeSpec {
-  readonly bsonTypes: readonly string[];
-  readonly temporaryValue?: MongoTemporaryValue;
-}
+export type MongoDataTypeSpec<Params extends DataTypeParams = DataTypeParams> =
+  DataTypeSpec<Params> & {
+    readonly bsonTypes: readonly string[];
+    readonly temporaryValue?: MongoTemporaryValue;
+  };
 
 export interface MongoDataTypeFacts {
   readonly bsonTypes: readonly string[];
@@ -38,7 +40,10 @@ export interface MongoDataType extends DataType {
   readonly mongo: MongoDataTypeFacts;
 }
 
-export function mongoDataType(id: string, spec: MongoDataTypeSpec): MongoDataType {
+export function mongoDataType<Params extends DataTypeParams = DataTypeParams>(
+  id: string,
+  spec: MongoDataTypeSpec<Params>,
+): MongoDataType {
   const { bsonTypes, temporaryValue, ...frameworkSpec } = spec;
   return {
     ...dataType(id, frameworkSpec),

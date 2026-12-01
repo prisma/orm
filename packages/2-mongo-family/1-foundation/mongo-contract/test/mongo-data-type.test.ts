@@ -49,6 +49,7 @@ describe('mongoDataType', () => {
       read: (json) => json,
       bsonTypes: ['array'],
       params,
+      paramKeys: { length: 'optional' },
       casts: { [text.id]: (value) => value },
     });
     expect(declared.params).toBe(params);

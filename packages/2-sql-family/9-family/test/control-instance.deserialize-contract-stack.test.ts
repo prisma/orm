@@ -46,6 +46,7 @@ const numeric = sqlDataType('t/numeric', {
     return json;
   },
   params: type({ 'precision?': 'number', 'scale?': 'number' }),
+  paramKeys: { precision: 'optional', scale: 'optional' },
   texts: [
     { text: 'numeric', written: true },
     { text: 'numeric({precision},{scale})', written: true },
@@ -56,6 +57,7 @@ const varcharParams = type({ '+': 'reject', length: 'number' });
 const varchar = sqlDataType('t/varchar', {
   read: (json) => json,
   params: varcharParams,
+  paramKeys: { length: 'required' },
   texts: [{ text: 'varchar({length})', written: true }],
 });
 

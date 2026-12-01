@@ -35,6 +35,7 @@ const readThing: DataTypeReader = (json) =>
 
 export const testextThing = sqlDataType('testext/thing', {
   params: thingParams,
+  paramKeys: { size: 'required' },
   texts: [{ text: 'vector({size})', written: true, catalog: true }],
   read: readThing,
 });

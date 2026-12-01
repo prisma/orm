@@ -44,9 +44,14 @@ export { column } from '../shared/column-spec';
 export type {
   Cast,
   DataType,
+  DataTypeBehaviourSpec,
   DataTypeId,
   DataTypeLookup,
+  DataTypeParamKeys,
+  DataTypeParamKeysOf,
+  DataTypeParamKind,
   DataTypeParams,
+  DataTypeParamsDeclaration,
   DataTypeParamsProblem,
   DataTypeReader,
   DataTypeSpec,
@@ -63,11 +68,8 @@ export {
   dataTypeParams,
   dataTypeParamsProblem,
   dataTypeValuesEqual,
-  objectSchemaKeys,
   requiredParamKeys,
-  requiredSchemaKeys,
   requireValueOf,
-  schemaKeysAllowing,
 } from '../shared/data-type';
 export { DATA_TYPE_ID_PATTERN } from '../shared/data-type-id-pattern';
 export type { DateTimeShape, DateTimeStoredTextOptions } from '../shared/date-time-stored-form';

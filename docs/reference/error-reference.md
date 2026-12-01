@@ -794,7 +794,7 @@ A column's type parameters do not fit its data type: a parameter fails the data 
 
 A data type's `params` is the only place its bounds are written, and the code that reports a failure depends on where the parameters came from: a PSL type constructor argument is reported at the argument as the diagnostic `PSL_INVALID_ATTRIBUTE_ARGUMENT`; a TypeScript `type.*` constructor call raises `CONTRACT.ARGUMENT_INVALID` naming the argument; a column's parameters checked when a TypeScript contract is built, and a type name rendered from parameters, raise `CONTRACT.TYPE_PARAMS_INVALID`.
 
-In every case above, a parameter that fails the data type's schema is reported only when that schema comes from the same copy of arktype as `@prisma/orm-family-sql`. This holds when a type name is rendered, when a TypeScript or Mongo contract is built, and when a contract is read. With a schema from another copy, such parameters pass. A set of parameters that no written or catalog text takes is still refused.
+In every case above, the data type's schema is asked through Standard Schema, so a schema from another copy of arktype, or from another library, refuses the same parameters. A schema that answers asynchronously is refused with `CONTRACT.PACK_CONTRIBUTION_INVALID`.
 
 ### CONTRACT.TYPE_UNKNOWN
 

@@ -109,6 +109,7 @@ describe('resolveReportedSqlType', () => {
     const range = sqlDataType<{ readonly precision?: number }>('t/range', {
       read: (json) => json,
       params: type({ 'precision?': 'number.integer >= 0' }),
+      paramKeys: { precision: 'optional' },
       claimsKind: 'range',
       fromReported: () => ({}),
       normalize: (params) =>
@@ -127,6 +128,7 @@ describe('resolveReportedSqlType', () => {
         precision: 'number.integer >= 1 & number.integer <= 1000',
         scale: 'number.integer >= -1000 & number.integer <= 1000',
       }),
+      paramKeys: { precision: 'required', scale: 'required' },
       texts: [{ text: 'numeric({precision},{scale})', written: true, catalog: true }],
     });
     expect(resolveReportedSqlType(reported('numeric(10,-2)'), [signedNumeric])).toEqual({
@@ -136,7 +138,7 @@ describe('resolveReportedSqlType', () => {
     expect(resolveReportedSqlType(reported('numeric(-10,2)'), [signedNumeric])).toBeUndefined();
   });
 
-  it('reads no minus in a placeholder whose schema forbids negative integers', () => {
+  it('reads no type from a negative parameter its schema refuses', () => {
     expect(resolveReportedSqlType(reported('numeric(10,-2)'), allTypes)).toBeUndefined();
   });
 

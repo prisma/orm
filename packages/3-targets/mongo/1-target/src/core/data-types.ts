@@ -51,6 +51,8 @@ import {
 /** The vector's dimension: the TypeScript type `Vector<n>` and the type's reader read it. */
 export const mongoVectorParams = arktype({ '+': 'reject', 'length?': 'number.integer >= 1' });
 
+const mongoVectorParamKeys = { length: 'optional' } as const;
+
 /** Text as the ObjectId it names; {@link spellObjectIdJson} gives it the lower case the type stores. */
 const asObjectId: Cast = (value) => {
   if (typeof value !== 'string') return refuseWrongShape(value, 'text');
@@ -262,6 +264,7 @@ export const mongoVector = mongoDataType('mongo/vector', {
     ),
   bsonTypes: ['array'],
   params: mongoVectorParams,
+  paramKeys: mongoVectorParamKeys,
   listCast: {
     of: [mongoInt32.id, mongoInt64.id, mongoDecimal128.id, mongoDouble.id],
     cast: vectorElements,

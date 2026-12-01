@@ -16,6 +16,8 @@ import type { Geometry } from './geojson';
 
 export const postgisGeometryParams = arktype({ '+': 'reject', 'srid?': 'number.integer >= 1' });
 
+const postgisGeometryParamKeys = { srid: 'optional' } as const;
+
 const HEX_TEXT = /^(?:[0-9A-Fa-f]{2})*$/;
 
 /** The geometry HEXEWKB holds, or `undefined` when it is not EWKB. */
@@ -55,6 +57,7 @@ const spellGeometry = (json: JsonValue): JsonValue => {
 
 export const postgisGeometry = sqlDataType('postgis/geometry', {
   params: postgisGeometryParams,
+  paramKeys: postgisGeometryParamKeys,
   read: readGeometry,
   spell: spellGeometry,
   texts: [
