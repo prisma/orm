@@ -17,7 +17,7 @@ const count = await db.Post.where({ published: false }).updateAndCount((p) => ({
 
 `slug` is assigned before `title` on purpose: MySQL and MariaDB evaluate `SET` left to right, so with `title` first, `slug` would receive `'Draft'` there.
 
-Each call sends one `UPDATE` whose `SET` holds a bound parameter for a plain value and SQL for an expression. The object form, `updateAll({ title: 'Draft' })`, compiles and behaves as before.
+Each call sends one `UPDATE` whose `SET` holds a bound parameter for a plain value and SQL for an expression. The object form, `updateAll({ title: 'Draft' })`, compiles and behaves as before; the one exception is a value with a `buildAst` method that a cast gets past its types, described under "Run time".
 
 ## Chosen design
 
@@ -144,7 +144,7 @@ The slice is one user-visible feature on two functions that share their input ty
 - Single-row `update` (slice 5), the nested `update` and `updateAll` of a relation callback (slice 6), and reading a field stored in a variant's own table (slice 7).
 - Typed conditions as values (slices 1, 2 and 8) and numeric operations (slices 9 and 10). In this slice a value is a plain value, a column of the same codec, an existing operation called through `fns` whose return codec matches, or `fns.raw` with a declared codec.
 - The result of an operation called as a method on a field, such as `p.title.fullTextHeadline(q)`. It is not an expression until slice 3; `fns.fullTextHeadline(p.title, q)` is.
-- `upsert`, and any change to the object form's types or behaviour.
+- `upsert`, and any change to the object form's types or behaviour beyond the `buildAst` check described under "Run time".
 
 ## Contract impact
 
@@ -195,7 +195,7 @@ None. The operator settled these in this session:
 - One signature with a union parameter and the `Values` type parameter, not overloads.
 - A read of a field in a variant's own table is left as a database error until slice 7.
 - A syntax-tree node returned from a callback gets no run-time refusal. Conditions as values arrive with the `field-conditions` slice.
-- In the review of the pull request: no marker class, and a value with a `buildAst` method is an expression in both forms; no test or README text for limits a later slice removes, since no release happens between the slices; no test or README text for how a database evaluates `SET`; a relation's `count()` as a value becomes slice 11, `relation-count-value`.
+- In the review of the pull request: no marker class, and a value with a `buildAst` method is an expression in both forms; no test for limits a later slice removes, since no release happens between the slices, while the README and skill sentences about those limits stay until the slice that removes the limit rewrites them; no test or README text for how a database evaluates `SET`; a relation's `count()` as a value becomes slice 11, `relation-count-value`.
 - The MySQL and MariaDB containers from the root `docker-compose.yaml` may be started for the live tests.
 
 ## References

@@ -58,7 +58,7 @@ The snippets above are illustrative. Before a slice treats one as fact, it re-ve
 
 ## Decisions
 
-1. **The update functions gain a callback overload; the object form does not change.** The callback receives `(model, { fns, indexes })`, the same two arguments a `where` callback receives. The SQL query builder already has this form for `table.update(...)` ([`table-proxy.ts`](../../packages/2-sql-family/4-lanes/sql-builder/src/types/table-proxy.ts)), and the ORM's `UpdateAst.set` already holds expressions; only the ORM's input path turns every value into a bound parameter.
+1. **The update functions gain a callback overload; the object form does not change, except as decision 10 states.** The callback receives `(model, { fns, indexes })`, the same two arguments a `where` callback receives. The SQL query builder already has this form for `table.update(...)` ([`table-proxy.ts`](../../packages/2-sql-family/4-lanes/sql-builder/src/types/table-proxy.ts)), and the ORM's `UpdateAst.set` already holds expressions; only the ORM's input path turns every value into a bound parameter.
 
 2. **The callback returns the same object the object form takes, with each scalar field widened to a plain value or an expression.** Relation callbacks stay allowed in top-level `update`. Rejected: expressions only, as in the SQL query builder's callback. It would force the user to wrap every literal as soon as one column is computed.
 

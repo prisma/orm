@@ -54,4 +54,4 @@ Every dispatch writes its tests before the implementation, follows the repositor
 ## Hand-off check
 
 - Linear order: each dispatch builds on the one before it; dispatch 4 also reads dispatch 3's results.
-- Done conditions of the slice spec: the four-database run is dispatch 3; the negative type tests, the `buildAst` unit test, the order unit test and "no existing type test changes" are dispatch 2; the "API changes" text is dispatch 4 and the upgrade instructions are dispatch 1; the line budget is checked by the orchestrator after every dispatch.
+- Done conditions of the slice spec: the four-database run is dispatch 3; the negative type tests, the `buildAst` unit test (removed in the operator's review, with the rule it tested), the order unit test and "no existing type test changes" are dispatch 2; the "API changes" text is dispatch 4 and the upgrade instructions are dispatch 1; the line budget is checked by the orchestrator after every dispatch.
