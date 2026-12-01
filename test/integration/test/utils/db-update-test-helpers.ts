@@ -53,6 +53,7 @@ function terminalDocument(json: readonly StreamEvent[]): unknown {
 export async function runDbUpdate(
   testSetup: DbUpdateTestSetup,
   args: readonly string[],
+  env?: Readonly<Record<string, string>>,
 ): Promise<DbUpdateRun> {
   const mount = ormEngineMount();
   const cli = createTestCli({
@@ -69,6 +70,7 @@ export async function runDbUpdate(
   const run = await cli.run(['db', 'update', ...args], {
     cwd: testSetup.testDir,
     isTty: { stdout: true, stderr: true },
+    ...(env === undefined ? {} : { env }),
   });
   return {
     exitCode: run.exitCode,

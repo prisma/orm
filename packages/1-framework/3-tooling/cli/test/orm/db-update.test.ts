@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import {
   migrationRunnerFailure,
@@ -287,10 +287,9 @@ describe('db update --rename', () => {
       cwd: projectDir,
     });
 
-    expect(envelopeOf(run.json)).toMatchObject({
-      ok: false,
-      error: { code: 'MIGRATION.INVALID_REF_FILE' },
-    });
+    expect(readFileSync(join(projectDir, 'migrations', 'app', 'refs', 'db.json'), 'utf-8')).toBe(
+      '{ not json',
+    );
     expect(JSON.stringify(run.events)).toContain(
       'this answer is recorded for every database at this storage',
     );

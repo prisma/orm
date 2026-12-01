@@ -11,7 +11,8 @@ Spec: [spec.md](spec.md). Stream plan: `projects/ga-compatibility/plan.md` on br
 | 1c. Sets on types that are not exported | Merged. The check reads types that are not exported, a set on the members of one `kind`, and refuses a numbered name on a set without a catch-all member; every set it finds is decided in [unexported-sets.md](unexported-sets.md) | prisma/orm#31293 |
 | 1d. Unions told apart by a property other than `kind` | Not started; must be done before 8.0. | |
 | 2. Error codes do not disappear | Merged | prisma/orm#31245 |
-| 3. The name rule | Agreed 2026-11-29: `fragment` moves to `db`, and an extension's aggregate operation is not refused for a collection method added after 8.0; being built | |
+| 3. The name rule | Merged | prisma/orm#31259 |
+| 3b. Query operations keyed by name and codec | Not started; must merge before 8.0. | |
 | 4. Interfaces users implement | Done: the API check reported a required member planted on the cache middleware's store interface, so no list is needed (ADR 336) | prisma/orm#31246 |
 
 ## Slices
@@ -58,13 +59,24 @@ Spec: [spec.md](spec.md). Stream plan: `projects/ga-compatibility/plan.md` on br
 
 ### 3. The name rule
 
-Waits for Will's answer on the proposal in the spec.
+Agreed on 2026-11-29. Recorded in ADR 342.
 
-- `db.fragment` and `tx.fragment` on the PostgreSQL, SQLite and Supabase clients; remove `fragment` from `orm()`'s client and the SQLite special case. Check the MongoDB client for any of our names beside model names.
-- Contributed aggregate operations' reducers under `using`; remove `ORM.AGGREGATE_OPERATION_RESERVED` and its reserved-name list.
-- Decide the shared registries (column operators, aggregate operations, `using` methods), with evidence.
-- A new decision record for the rule; update ADRs 020, 259 and 272, the ORM client README, the aggregate descriptor guide and the error reference; add the client half to section 5.1 of the stream spec.
-- An upgrade-instruction entry for `db.orm.fragment` → `db.fragment` and for extension reducers under `using`.
+- `fragment` is a member of the facade's client: `db.fragment`, `tx.fragment`, the serverless client and its connections, Supabase's role-bound clients, and the SQLite and MySQL clients. `orm()`'s client holds only the contract's namespaces or models; the SQLite special case is gone. The MongoDB client holds none of our names.
+- A contributed aggregate operation is refused only for the collection members 8.0 has (`reservedCollectionMemberNames`). Until 8.0.0 a new member goes on that list; an operation named like a member added after 8.0.0 wins on that client. An operation named like a member every object inherits (`valueOf`, `toString`) is refused too. Nothing moves under `using`.
+- The shared registries (query operations, aggregate operations, `using` methods): ADR 342 records the decision; slice 3b builds it.
+- ADRs 020 and 259 updated in place; the stream spec's section 5.1 gains the client half.
+- An upgrade-instruction entry for `db.orm.fragment` → `db.fragment`.
+
+### 3b. Query operations keyed by name and codec
+
+- The query operation registry (`createOperationRegistry` in `packages/1-framework/1-core/operations`, filled from each package's `queryOperations()`) is keyed by name alone, so two packages cannot both have a `distance`, even for different codecs. Key it by name and the codec each operation applies to, resolving an operation attached by a trait to every codec that carries the trait, as the aggregate registry already does.
+- Key the contract's emitted types the same way. Today the emitter joins each package's `QueryOperationTypes` with `&`, which merges two entries with one name into one that fits neither.
+- `fns.<name>` chooses by the codec of its first argument when two operations share the name.
+- Refuse at start-up, with `CONTRACT.PACK_CONTRIBUTION_INVALID` naming both packages and the codec: two operations from different packages with one name for one codec; an operation named like a built-in `fns` function or a built-in field method; two aggregate overloads from different packages that resolve to one input codec, where today an exact claim silently beats a trait claim (within one package an exact claim may still shadow its own trait claim, as Postgres's `min`/`max` do for `varchar`). Check query operations at `contract emit` too, as aggregates are.
+- Extension authors keep writing one record per package, keyed by name.
+- This changes the framework's operation registry, within this project's agreement to change the framework domain for its goals.
+- Measure the type-checking cost before and after on `examples/prisma-8-demo` with `pnpm typecheck --extendedDiagnostics`, as ADR 259 did.
+- Must merge before 8.0: generated `contract.d.ts` files and the copies in migration snapshots keep the `&`, and published APIs (`OperationRegistry.entries()`, `ExecutionContext.queryOperations`, `createFunctions`) expose the name-keyed shape.
 
 ### 4. Interfaces users implement
 

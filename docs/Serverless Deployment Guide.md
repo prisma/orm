@@ -11,7 +11,7 @@ This guide covers the serverless client from `@prisma/orm-postgres/serverless` a
 | Surface                                           | `db = postgres()` — `/runtime`        | `postgres = postgresServerless()` — `/serverless`                   |
 | ------------------------------------------------- | ------------------------------------- | ------------------------------------------------------------------- |
 | Lifecycle                                         | Long-lived process                    | Serverless client: the whole isolate; connection: one request       |
-| `sql`, `raw`, `enums`, `nativeEnums`              | on `db`                               | on `postgres` and on each connection `db` (the same objects)        |
+| `sql`, `raw`, `enums`, `nativeEnums`, `fragment`  | on `db`                               | on `postgres` and on each connection `db` (the same objects)        |
 | `context`, `contract`, `stack`                    | on `db`                               | on `postgres` and on each connection `db` (the same objects)        |
 | `orm`, `runtime()`, `transaction()`, `prepare()`  | on `db`, bound to one lazy pool       | on the connection `db` from `postgres.connect({ url })` only        |
 | Cursor default                                    | off; `cursor: { batchSize }` streams  | off; `cursor: { batchSize }` streams                                |
@@ -124,8 +124,8 @@ import contractJson from './contract.json' with { type: 'json' };
 export const contract = contractFromJson<Contract>(contractJson);
 
 // Constructed once per isolate. Holds no database connection: only the
-// static members (sql / raw / enums / nativeEnums / context / contract /
-// stack), which are pure functions of the contract. Each fetch opens its
+// static members (sql / raw / enums / nativeEnums / fragment / context /
+// contract / stack), which are pure functions of the contract. Each fetch opens its
 // own connection with postgres.connect(...).
 export const postgres = postgresServerless({
   contract,

@@ -8,7 +8,7 @@ import { canonicalizeJson } from '@internal/framework-components/utils';
 import { MigrationToolsError } from '@internal/migration-tools/errors';
 import { readMigrationPackage, readMigrationsDir } from '@internal/migration-tools/io';
 import { reconstructGraph } from '@internal/migration-tools/migration-graph';
-import { readRefs } from '@internal/migration-tools/refs';
+import { advanceRef, readRefs } from '@internal/migration-tools/refs';
 import { spaceMigrationDirectory, spaceRefsDirectory } from '@internal/migration-tools/spaces';
 import { ifDefined } from '@internal/utils/defined';
 import { InvariantError } from '@internal/utils/invariant-error';
@@ -16,6 +16,7 @@ import { isStructuredError } from '@internal/utils/structured-error';
 import type { Block, Presentations } from '@prisma/cli-engine';
 import { flag, noDataLines } from '@prisma/cli-engine';
 import {
+  type Diagnostic,
   CliStructuredError as EngineStructuredError,
   notOk,
   ok,
@@ -37,17 +38,9 @@ import {
   type PlanEnd,
   type PlanSpace,
 } from '../../control-api/operations/plan-arguments';
-import {
-  buildRefAdvancementFields,
-  computeRefAdvancementName,
-  NO_REF_ADVANCEMENT,
-  preflightRefAdvancement,
-} from '../../control-api/operations/ref-advancement';
+import type { RefPointerWriter } from '../../control-api/operations/ref-advancement';
 import { retryCommandFor } from '../../control-api/operations/ref-resolution';
-import {
-  prepareAppliedSnapshot,
-  recordStorageContract,
-} from '../../control-api/operations/storage-contract';
+import { prepareAppliedSnapshot } from '../../control-api/operations/storage-contract';
 import { matchConsents } from '../../control-api/statements/plan-questions';
 import type { AppliedStatementReport } from '../../control-api/statements/report-applied-statements';
 import { renamedAndDeleted } from '../../control-api/statements/resolve-statements';
@@ -66,6 +59,7 @@ import type {
 } from '../../control-api/types';
 import {
   CliStructuredError,
+  errorAdvanceRefArgConflict,
   errorContractValidationFailed,
   errorStatementNeedsMigrationFile,
 } from '../../utils/cli-errors';
@@ -86,7 +80,13 @@ import {
   rerunFlags,
 } from '../../utils/printed-command';
 import { defineOrmCommand } from '../define-command';
-import { dbFlag, permitPolicyChangeFlag } from '../flags';
+import {
+  advanceRefFlag,
+  dbFlag,
+  noAdvanceRefFlag,
+  permitPolicyChangeFlag,
+  REF_ADVANCEMENT_HELP,
+} from '../flags';
 import { migrationsDirFor } from '../migration/paths';
 import { normalizeError } from '../normalize-error';
 import { promptPlanQuestions } from '../plan-question-prompt';
@@ -95,7 +95,14 @@ import { controlProgressReporter } from '../progress';
 import { dbUpdateStatementVerbs } from '../statement-verbs';
 import { migrationResultBlocks, migrationResultNextActions } from './migration-blocks';
 import { plannerWarningsCollector } from './planner-warnings';
-import { prepareMigrationRun } from './prepare';
+import { prepareMigrationRun, storageHashOf } from './prepare';
+import { recordAppliedContract } from './record-applied-contract';
+import {
+  planOrApplyRefFields,
+  refAdvancementDecision,
+  refAdvancementOf,
+  refAdvancementRefusal,
+} from './ref-advancement';
 import { unrecordedSnapshotWarning } from './unrecorded-snapshots';
 
 /**
@@ -354,7 +361,10 @@ function unansweredConsents(statements: {
     .flatMap(({ verb, text }) => (verb === 'delete' || verb === 'allow' ? [{ verb, text }] : []));
 }
 
-export function createDbUpdateCommand(createClient: CreateControlClient) {
+export function createDbUpdateCommand(
+  createClient: CreateControlClient,
+  writeRefPointer: RefPointerWriter = advanceRef,
+) {
   return defineOrmCommand({
     help: {
       summary: 'Update your database schema to match your contract',
@@ -365,13 +375,15 @@ export function createDbUpdateCommand(createClient: CreateControlClient) {
         'operation means: --rename keeps the data under a new name, --delete lets it\n' +
         "go. Before it changes who can read or write a model's data, it asks for\n" +
         '--allow. Where nobody can answer, it refuses and lists every question. Use\n' +
-        '--dry-run to see the operations and the questions without applying anything.',
+        '--dry-run to see the operations and the questions without applying anything.\n' +
+        REF_ADVANCEMENT_HELP,
       examples: [
         'db update',
         'db update --dry-run',
         'db update --delete Legacy',
         'db update --rename Profile:User --allow User',
         'db update --to production',
+        'db update --no-advance-ref',
       ],
     },
     args: {
@@ -382,16 +394,19 @@ export function createDbUpdateCommand(createClient: CreateControlClient) {
           brief: `Contract to update to (${RECORDED_CONTRACT_REF_FORMS})`,
           placeholder: 'contract',
         }),
-        advanceRef: flag.string({
-          brief: 'Advance the named ref to the post-command contract hash',
-          placeholder: 'name',
-        }),
+        advanceRef: advanceRefFlag,
+        noAdvanceRef: noAdvanceRefFlag,
         permitPolicyChange: permitPolicyChangeFlag,
       },
     },
     statements: dbUpdateStatementVerbs,
     needs: { config: ormConfigSection },
     handler: async (args, ctx) => {
+      if (args.flags.noAdvanceRef && args.flags.advanceRef !== undefined) {
+        return notOk(
+          normalizeError(errorAdvanceRefArgConflict({ advanceRef: args.flags.advanceRef })),
+        );
+      }
       const startedAt = Date.now();
       const given = ctx.statements
         .values()
@@ -438,7 +453,7 @@ export function createDbUpdateCommand(createClient: CreateControlClient) {
               cannotBeVariantConverts,
               {
                 ...cliInvocation(ctx, args.flags.db),
-                rerunArgs: rerunFlags({ ...args.flags, noAdvanceRef: undefined }),
+                rerunArgs: rerunFlags(args.flags),
               },
               migrationPlan,
             ),
@@ -475,7 +490,7 @@ export function createDbUpdateCommand(createClient: CreateControlClient) {
           retryCommandFor({
             commandName: args.flags.dryRun ? 'db update --dry-run' : 'db update',
             rerunArgs: [
-              ...rerunFlags({ ...args.flags, noAdvanceRef: undefined }),
+              ...rerunFlags(args.flags),
               ...[...planned, ...previewConsents, ...unansweredConsents(ctx.statements)].map(
                 statementFlag,
               ),
@@ -502,11 +517,20 @@ export function createDbUpdateCommand(createClient: CreateControlClient) {
             )
           : undefined;
 
-      const refName = computeRefAdvancementName({
-        ...ifDefined('advanceRef', args.flags.advanceRef),
-        ...ifDefined('db', args.flags.db),
-      });
-      const snapshotSource = {
+      const decision = refAdvancementDecision(args.flags, ctx.isCI, false);
+      const rerunWith = (refFlags: { advanceRef?: string; noAdvanceRef?: boolean }) =>
+        rerunFlags({ ...args.flags, advanceRef: undefined, noAdvanceRef: undefined, ...refFlags });
+      const refusal = refAdvancementRefusal(decision, () =>
+        cliCommand(
+          cliInvocation(ctx, args.flags.db),
+          'db update',
+          rerunWith({ noAdvanceRef: true }),
+        ),
+      );
+      if (refusal !== undefined) {
+        return notOk(normalizeError(refusal));
+      }
+      const preflight = await prepareAppliedSnapshot({
         contractJson,
         contractJsonPath: snapshotContractPath,
         config: ctx.config,
@@ -514,20 +538,17 @@ export function createDbUpdateCommand(createClient: CreateControlClient) {
         ...(destination?.source === 'snapshot'
           ? { snapshot: { rewrittenBy: destinationRewrite } }
           : {}),
-      };
-      const preflight =
-        refName === null
-          ? await prepareAppliedSnapshot(snapshotSource)
-          : await preflightRefAdvancement({ ...snapshotSource, name: refName });
+      });
       if (!preflight.ok) {
         return notOk(normalizeError(preflight.failure));
       }
       const snapshotIR = preflight.value;
-      const advancement = refName === null ? null : { name: refName, contractIR: snapshotIR };
+      const advancement = refAdvancementOf(decision, snapshotIR);
 
       const mode = args.flags.dryRun ? 'plan' : 'apply';
       let document: MigrationCommandResult;
       let migrationPlan: MigrationPlanArguments | undefined;
+      let diagnostics: readonly Diagnostic[] = [];
       try {
         await client.connect(dbConnection);
 
@@ -548,7 +569,7 @@ export function createDbUpdateCommand(createClient: CreateControlClient) {
           answerQuestions: promptPlanQuestions(ctx.prompt, ctx.statements),
           invocation: {
             ...cliInvocation(ctx, args.flags.db),
-            rerunArgs: rerunFlags({ ...args.flags, noAdvanceRef: undefined }),
+            rerunArgs: rerunFlags(args.flags),
             statementArgs,
           },
           ...ifDefined('emittedContractHash', storageHashOf(prepared.value.contractJson)),
@@ -561,26 +582,23 @@ export function createDbUpdateCommand(createClient: CreateControlClient) {
           return notOk(normalizeError(result.failure));
         }
 
-        const advancementHash =
-          mode === 'apply'
-            ? (result.value.signature?.storageHash ?? result.value.destination.storageHash)
-            : result.value.destination.storageHash;
-        const storageUnchanged = result.value.originStorageHash === advancementHash;
         if (result.value.mode === 'apply') {
-          const recorded = await recordStorageContract({
+          const appliedHash =
+            result.value.signature?.storageHash ?? result.value.destination.storageHash;
+          const storageUnchanged = result.value.originStorageHash === appliedHash;
+          const recorded = await recordAppliedContract({
             config: ctx.config,
             migrationsDir,
-            hash: advancementHash,
+            hash: appliedHash,
             contractIR: snapshotIR,
             answered: storageUnchanged,
           });
-          if (!recorded.ok) return notOk(normalizeError(recorded.failure));
-          if (recorded.value.warning !== undefined) {
-            ctx.report({ kind: 'message', severity: 'warn', text: recorded.value.warning });
+          if (recorded.warning !== undefined) {
+            ctx.report({ kind: 'message', severity: 'warn', text: recorded.warning });
           }
           if (
             storageUnchanged &&
-            recorded.value.kind === 'written' &&
+            recorded.kind === 'written' &&
             result.value.appliedStatements.some(({ verb }) => verb === 'delete')
           ) {
             ctx.report({
@@ -593,28 +611,33 @@ export function createDbUpdateCommand(createClient: CreateControlClient) {
             });
           }
         }
-        const advanced =
-          advancement === null
-            ? ok(NO_REF_ADVANCEMENT)
-            : await buildRefAdvancementFields({
-                name: advancement.name,
-                refsDir,
-                migrationsDir,
-                contractIR: advancement.contractIR,
-                mode,
-                hash: advancementHash,
-              });
-        if (!advanced.ok) {
-          return notOk(normalizeError(advanced.failure));
-        }
+        const refs = await planOrApplyRefFields(
+          {
+            mode,
+            destinationHash: result.value.destination.storageHash,
+            signatureHash: result.value.signature?.storageHash,
+          },
+          {
+            decision,
+            advancement,
+            refsDir,
+            migrationsDir,
+            writePointer: writeRefPointer,
+            command: 'db update',
+            changed: 'Database updated',
+            invocation: cliInvocation(ctx, args.flags.db),
+            rerunAdvancing: (name) => rerunWith({ advanceRef: name }),
+          },
+        );
+        diagnostics = refs.diagnostics;
 
         migrationPlan = result.value.migrationPlan;
         document = updateDocument({
           mode,
           value: result.value,
           targetId: ctx.config.target.targetId,
-          advancedRef: advanced.value.advancedRef,
-          plannedAdvanceRef: advanced.value.plannedAdvanceRef,
+          advancedRef: refs.advancedRef,
+          plannedAdvanceRef: refs.plannedAdvanceRef,
           startedAt,
           statements: previewConsents,
           plannerWarnings: plannerWarnings.collected(),
@@ -668,12 +691,12 @@ export function createDbUpdateCommand(createClient: CreateControlClient) {
 
       return ok(
         ctx.present(
-          { data: document },
+          { data: document, ...(diagnostics.length === 0 ? {} : { diagnostics }) },
           updatePresentations({
             document,
             invocation: {
               ...cliInvocation(ctx, args.flags.db),
-              rerunArgs: rerunFlags({ ...args.flags, noAdvanceRef: undefined }),
+              rerunArgs: rerunFlags(args.flags),
             },
             migrationPlan,
             contractPath: prepared.value.contractDisplayPath,
@@ -754,13 +777,6 @@ async function migrationPlanIfReachable(
 
 /** A space read as having no migrations and no refs, for when the migrations cannot be read. */
 const NO_MIGRATIONS: PlanSpace = { graph: reconstructGraph([]), refs: {} };
-
-function storageHashOf(contractJson: Record<string, unknown>): string | undefined {
-  const storage = contractJson['storage'];
-  if (typeof storage !== 'object' || storage === null) return undefined;
-  const hash = 'storageHash' in storage ? storage.storageHash : undefined;
-  return typeof hash === 'string' ? hash : undefined;
-}
 
 function causeText(error: unknown): string {
   return error instanceof Error ? error.message : String(error);

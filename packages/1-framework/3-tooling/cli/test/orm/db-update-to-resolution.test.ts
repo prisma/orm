@@ -1,4 +1,4 @@
-import { mkdir, rm, writeFile } from 'node:fs/promises';
+import { chmod, mkdir, rm, writeFile } from 'node:fs/promises';
 import type { MigrationPlanOperation } from '@internal/framework-components/control';
 import { writeContractSnapshot } from '@internal/migration-tools/contract-snapshot-store';
 import { computeMigrationHash } from '@internal/migration-tools/hash';
@@ -277,7 +277,7 @@ describe('db update --to bundle resolution', () => {
     { form: 'directory name', to: (dir: string) => dir },
     { form: 'directory path', to: (dir: string) => `migrations/app/${dir}` },
   ])(
-    'hands the snapshot-store contract for the bundle destination named by its $form to the client on --dry-run',
+    'hands the snapshot-store contract for the bundle destination named by its $form to the client on --dry-run, rendering its declarations once',
     async ({ to }) => {
       const { cwd, dirNext, endContract } = await setupFixture();
       mocks.dbUpdate.mockResolvedValue(
@@ -304,9 +304,7 @@ describe('db update --to bundle resolution', () => {
       expect(run.exitCode).toBe(0);
       const callContract = mocks.dbUpdate.mock.calls[0]![0].contract as Record<string, unknown>;
       expect(callContract).toEqual(endContract);
-      expect(mocks.renderContractDts).toHaveBeenCalledWith(
-        expect.objectContaining({ contract: endContract }),
-      );
+      expect(mocks.renderContractDts).toHaveBeenCalledTimes(1);
       expect(run.presented?.data).toEqual({
         ok: true,
         mode: 'plan',
@@ -360,6 +358,121 @@ describe('db update --to bundle resolution', () => {
         command: 'prisma-test db update --to production --permit-policy-change',
       },
     ]);
+  });
+
+  function updatedAt(hash: string) {
+    return ok({
+      ok: true,
+      mode: 'apply',
+      plan: { operations: [ADDITIVE_OP] },
+      destination: { storageHash: hash },
+      execution: { operationsPlanned: 1, operationsExecuted: 1 },
+      signature: { storageHash: hash },
+      appliedStatements: [],
+      dataLoss: [],
+      accessChanges: [],
+      temporaryValues: [],
+      summary: 'Database updated',
+    });
+  }
+
+  it('prints a ref write it could not finish as the same run with --db <url>, without the statements', async () => {
+    const { cwd } = await setupFixture();
+    mocks.dbUpdate.mockResolvedValue(updatedAt(HASH_A));
+    const snapshotsDir = join(cwd, 'migrations', 'snapshots');
+    await chmod(snapshotsDir, 0o555);
+
+    const run = await harness(cwd)
+      .run(
+        [
+          'db',
+          'update',
+          '--db',
+          'postgres://user:secret@localhost:5432/other',
+          '--advance-ref',
+          'staging',
+          '--rename',
+          'Profile:User',
+          '--json',
+        ],
+        { cwd },
+      )
+      .finally(() => chmod(snapshotsDir, 0o755));
+
+    expect(run.exitCode).toBe(0);
+    const envelope = run.json.at(-1);
+    expect(envelope).toMatchObject({
+      kind: 'result',
+      envelope: {
+        ok: true,
+        diagnostics: [
+          {
+            code: 'MIGRATION.REF_NOT_WRITTEN',
+            nextActions: [
+              {
+                kind: 'run-command',
+                command: 'prisma-test db update --advance-ref staging --db <url>',
+              },
+            ],
+          },
+        ],
+      },
+    });
+    expect(JSON.stringify(envelope)).not.toContain('--rename');
+    expect(JSON.stringify(envelope)).not.toContain('secret');
+    expect(run.events).toContainEqual({
+      kind: 'message',
+      severity: 'warn',
+      text: expect.stringMatching(
+        new RegExp(`^Could not write the contract snapshot of storage ${HASH_A}: .*EACCES`),
+      ),
+    });
+  });
+
+  it('prints migration ref set for a ref write it could not finish after --to, since a migration ends there', async () => {
+    const { cwd } = await setupFixture();
+    const refsDir = join(cwd, 'migrations', 'app', 'refs');
+    await writeRef(refsDir, 'production', {
+      hash: HASH_B,
+      invariants: [],
+      policies: { change: ['migrate', 'reconcile'] },
+    });
+    mocks.dbUpdate.mockResolvedValue(updatedAt(HASH_B));
+    await chmod(refsDir, 0o555);
+
+    const run = await harness(cwd)
+      .run(
+        [
+          'db',
+          'update',
+          '--to',
+          'production',
+          '--permit-policy-change',
+          '--advance-ref',
+          'staging',
+          '--rename',
+          'Profile:User',
+          '--json',
+        ],
+        { cwd },
+      )
+      .finally(() => chmod(refsDir, 0o755));
+
+    expect(run.exitCode).toBe(0);
+    expect(run.json.at(-1)).toMatchObject({
+      kind: 'result',
+      envelope: {
+        ok: true,
+        diagnostics: [
+          {
+            code: 'MIGRATION.REF_NOT_WRITTEN',
+            nextActions: [
+              { kind: 'run-command', command: `prisma-test migration ref set staging ${HASH_B}` },
+            ],
+          },
+        ],
+      },
+    });
   });
 
   it('hands the client the emitted contract hash, not the hash of the contract --to names', async () => {

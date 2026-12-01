@@ -35,6 +35,7 @@ import type { SqlStorage } from '@internal/sql-contract/types';
 import {
   type CollectionClasses,
   checkCollectionClasses,
+  type FragmentMember,
   type NoCollectionClasses,
   orm,
   prepareQuery,
@@ -120,7 +121,7 @@ export type SupabaseTransactionContext<
  * app root and this secondary root are served by separate runtimes that do not
  * share one pinned connection, so a transaction spanning both is out of scope for v1.
  */
-export interface SupabaseSchemasDb extends ToSqlMember {
+export interface SupabaseSchemasDb extends ToSqlMember, FragmentMember<SupabaseSchemasContract> {
   readonly sql: Db<SupabaseSchemasContract>;
   readonly orm: OrmClient<SupabaseSchemasContract>;
   readonly nativeEnums: NamespacedNativeEnums<SupabaseSchemasContract>;
@@ -386,6 +387,7 @@ export default async function supabase<
     toSql,
     enums,
     nativeEnums,
+    fragment,
   } = ea_buildPostgresStaticContext(contract, context, stack);
 
   // The contract for Supabase's own schemas (auth/storage) as a separate secondary root.
@@ -510,6 +512,7 @@ export default async function supabase<
       prepare(declaration, callback) {
         return prepareQuery(workRuntime, declaration, callback);
       },
+      fragment,
       query: role.query,
       execute: role.execute,
       [ea_preparedStatementQuery]: role[ea_preparedStatementQuery],
@@ -545,6 +548,7 @@ export default async function supabase<
     sql: extStatic.sql,
     toSql: extStatic.toSql,
     orm: orm({ runtime: serviceRole, context: extContext }),
+    fragment: extStatic.fragment,
     nativeEnums: extStatic.nativeEnums,
     query: serviceRole.query,
     execute: serviceRole.execute,

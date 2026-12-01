@@ -596,10 +596,48 @@ function assertDeclaredFieldsFragmentFields(
   }
 }
 
-/**
- * Define a fragment for any model that has the declared fields. Reached as the `fragment` method of the client `orm()` returns.
- */
-export function defineDeclaredFieldsFragment<
+/** The `fragment` member a client and its transactions offer, typed by the client's contract. It needs no database connection. */
+export interface FragmentMember<TContract extends Contract<SqlStorage>> {
+  /**
+   * Define a query fragment for any model that has the declared fields. Declare each field with a field builder from the contract DSL or with `{ codecId, nullable }`, and a list field with `.many()` or `many: { elementNullable: false }`, or `.many({ elementsNullable: true })` or `many: { elementNullable: true }` when its elements may be null. The body sees only the declared fields and may call `where`, `orderBy`, `limit` and `offset`; `updateAll`, `updateAndCount`, `deleteAll` and `deleteAndCount` throw `ORM.ARGUMENT_INVALID` after a fragment that set a limit or an offset, as they do for any limit, offset, cursor, `distinct` or `distinctOn` they would ignore. The fragment accepts a collection of any model whose fields include the declared ones with the same codec and nullability, a list with the same element nullability exactly where the declaration declares one, and returns that collection with the filter and order the body applied.
+   *
+   * ```ts
+   * const notDeleted = db.fragment(
+   *   { deletedAt: field.column(type.TimestamptzTemporal()).optional() },
+   *   (rows) => rows.where((r) => r.deletedAt.isNull()),
+   * );
+   * db.orm.public.Post.with(notDeleted).deleteAll();
+   * ```
+   */
+  fragment<
+    const Declarations extends DeclaredFieldsFragmentFieldDeclarations<
+      keyof ExtractCodecTypes<TContract> & string
+    >,
+    Facts extends FragmentFacts,
+  >(
+    fields: Declarations,
+    body: (
+      rows: DeclaredFieldsFragmentCollection<
+        DeclaredFieldsFragmentModelAccessor<TContract, DeclaredFields<Declarations>>,
+        FragmentFacts,
+        TContract
+      >,
+    ) => DeclaredFieldsFragmentCollection<
+      DeclaredFieldsFragmentModelAccessor<TContract, DeclaredFields<Declarations>>,
+      Facts,
+      TContract
+    >,
+  ): DeclaredFieldsFragment<TContract, DeclaredFields<Declarations>, Facts>;
+}
+
+/** The `fragment` member for a client of `TContract`. */
+export function fragmentMember<
+  TContract extends Contract<SqlStorage>,
+>(): FragmentMember<TContract> {
+  return { fragment: defineDeclaredFieldsFragment };
+}
+
+function defineDeclaredFieldsFragment<
   TContract extends Contract<SqlStorage>,
   const Declarations extends DeclaredFieldsFragmentFieldDeclarations,
   Facts extends FragmentFacts,

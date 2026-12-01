@@ -108,6 +108,7 @@ describe('the serverless client', () => {
         'context',
         'contract',
         'enums',
+        'fragment',
         'nativeEnums',
         'raw',
         'sql',

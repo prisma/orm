@@ -23,10 +23,10 @@ test('each query member of a transaction has the type it has on the client', () 
   expectTypeOf<Tx['orm']['Post']['titled']>().toBeFunction();
 });
 
-test('the ORM offers fragment beside the models', () => {
-  expectTypeOf<Client['orm']>().toHaveProperty('fragment');
-  expectTypeOf<Tx['orm']>().toHaveProperty('fragment');
-  expectTypeOf<Client['orm']>().toHaveProperty('Post');
+test('the client and a transaction offer fragment, and the ORM holds only the models', () => {
+  expectTypeOf<Tx['fragment']>().toEqualTypeOf<Client['fragment']>();
+  expectTypeOf<Client['orm']>().not.toHaveProperty('fragment');
+  expectTypeOf<Tx['orm']>().not.toHaveProperty('fragment');
 });
 
 test('a transaction has no lifecycle members or runtime', () => {

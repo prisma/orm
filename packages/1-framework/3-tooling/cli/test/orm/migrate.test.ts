@@ -297,7 +297,7 @@ describe('migrate', () => {
       expect(mocks.renderContractDts).not.toHaveBeenCalled();
     });
 
-    it('is not advanced when the CI variable is set, and says why', async () => {
+    it('is not advanced when the CI variable is set, and says so in one line', async () => {
       const cwd = await buildProject();
 
       const run = await harness(ormConfig(cwd)).run(['db', 'migrate', '--json'], {
@@ -314,27 +314,13 @@ describe('migrate', () => {
           {
             code: 'MIGRATION.REF_NOT_ADVANCED_IN_CI',
             severity: 'info',
-            summary: 'Ref "db" was not advanced: the CLI detected CI',
-            why: expect.stringContaining('--no-advance-ref silences this notice'),
-            nextActions: [
-              {
-                kind: 'user-choice',
-                label:
-                  'If this is your development machine and not CI: unset the variable that made the CLI detect CI, or set CI=false, so later runs advance the db ref',
-              },
-              {
-                kind: 'run-command',
-                label: 'If this is your development machine and not CI: advance ref "db" now',
-                command: 'prisma-test db migrate --advance-ref db',
-              },
-              {
-                kind: 'user-choice',
-                label: 'In a pipeline: pass --no-advance-ref to silence this notice',
-              },
-            ],
+            summary:
+              'Ref db not advanced because CI was detected. Silence this warning with --no-advance-ref.',
+            nextActions: [],
           },
         ],
       });
+      expect(JSON.stringify(envelopeOf(run.json))).not.toContain('"why"');
     });
 
     it('is not advanced when a CI service variable is set without CI', async () => {
@@ -351,7 +337,7 @@ describe('migrate', () => {
       });
     });
 
-    it('prints why it was not advanced in CI', async () => {
+    it('prints the CI notice as one line', async () => {
       const cwd = await buildProject();
 
       const run = await harness(ormConfig(cwd)).run(['db', 'migrate'], {
@@ -359,9 +345,12 @@ describe('migrate', () => {
         env: { CI: 'true' },
       });
 
-      const stderr = stripAnsi(run.stderr);
-      expect(stderr).toContain('Ref "db" was not advanced: the CLI detected CI');
-      expect(stderr).toContain('prisma-test db migrate --advance-ref db');
+      const lines = stripAnsi(run.stderr).split('\n');
+      const start = lines.findIndex((line) => line.includes('[MIGRATION.REF_NOT_ADVANCED_IN_CI]'));
+      const end = lines.findIndex((line, index) => index > start && !line.startsWith('  '));
+      expect(lines.slice(start, end)).toEqual([
+        'ℹ [MIGRATION.REF_NOT_ADVANCED_IN_CI] Ref db not advanced because CI was detected. Silence this warning with --no-advance-ref.',
+      ]);
     });
 
     it('says nothing about CI when another flag decides', async () => {
@@ -484,6 +473,7 @@ describe('migrate', () => {
         ],
       });
       expect(await dbRefHash(cwd)).toBeUndefined();
+      expect(JSON.stringify(envelopeOf(run.json))).not.toContain('The command below');
 
       const suggested = await runSuggestedCommand(cwd, run.json);
       expect(suggested.exitCode).toBe(0);
@@ -563,6 +553,42 @@ describe('migrate', () => {
         ],
       });
       expect(await dbRefHash(cwd)).toBeUndefined();
+    });
+
+    it('refuses before applying when the snapshot store cannot be read, since it reads the store to plan', async () => {
+      const cwd = await buildProject();
+      const snapshotsDir = join(cwd, 'migrations', 'snapshots');
+      await mkdir(snapshotsDir, { recursive: true });
+      await chmod(snapshotsDir, 0o000);
+
+      const run = await harness(ormConfig(cwd))
+        .run(['db', 'migrate', '--json'], { cwd })
+        .finally(() => chmod(snapshotsDir, 0o755));
+
+      expect(run.exitCode).toBe(2);
+      expect(envelopeOf(run.json)).toMatchObject({
+        ok: false,
+        error: { code: 'MIGRATION.CONTRACT_SPACE_VIOLATION' },
+      });
+      expect(mocks.migrate).not.toHaveBeenCalled();
+    });
+
+    it('refuses before applying when the snapshot entry of the target cannot be read', async () => {
+      const cwd = await buildProject();
+      await storeSnapshot(cwd, C2);
+      const entryDir = contractSnapshotDir(join(cwd, 'migrations'), C2);
+      await chmod(entryDir, 0o000);
+
+      const run = await harness(ormConfig(cwd))
+        .run(['db', 'migrate', '--json'], { cwd })
+        .finally(() => chmod(entryDir, 0o755));
+
+      expect(run.exitCode).toBe(2);
+      expect(envelopeOf(run.json)).toMatchObject({
+        ok: false,
+        error: { code: 'MIGRATION.CONTRACT_SPACE_VIOLATION' },
+      });
+      expect(mocks.migrate).not.toHaveBeenCalled();
     });
 
     it('lets an internal error during the ref write reach the top level', async () => {
