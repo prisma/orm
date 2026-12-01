@@ -2,7 +2,7 @@
 changes:
   - id: extension-more-open-sets-of-values
     summary: |
-      More sets of values that a later 8.x release may grow now say so in their types. A union of strings gains `(string & {})`; a union of objects gains a member whose `kind`, or whichever property tells its members apart (`reason`, `status`, `by`, `setting`, `format`), is `'%future added value'`. The sets:
+      More sets of values that a later 8.x release may grow now say so in their types. Each is written `NonExhaustive<…>`, from `@prisma/orm-framework/utils/types`. A union of strings gains `(string & {})`; a union of objects gains a member whose `kind`, or whichever property tells its members apart (`reason`, `status`, `by`, `setting`, `format`), is a `FutureCase`, a value no release has and no code can write, which stands for one a later release adds. The sets:
 
       - an attribute spec's argument types (`ArgType` and `InspectableArgType`, by `kind`);
       - the declaration that owns a field in `UnsupportedAttribute.owner` and `UnresolvedTypeReference.owner`;

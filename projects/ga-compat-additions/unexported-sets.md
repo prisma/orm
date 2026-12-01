@@ -52,7 +52,7 @@
 - `@prisma/orm-target-sqlite: GreenElement`: closed
 - `@prisma/orm-target-sqlite: IdentifierArgType`: input
 - `@prisma/orm-target-sqlite: OperationClass`: open
-- `@prisma/orm-toolchain: ConsentVerb`: closed, and used only by our own code, so it is no longer in any listing. What users receive is open: `AnsweredWithoutAsking.verb`, `ConsentStatementJson.kind` and `PlanQuestionVerb` take any string beside the named verbs, and `AppliedStatementReport` has a member whose `verb` is `'%future added value'`
+- `@prisma/orm-toolchain: ConsentVerb`: closed, and used only by our own code, so it is no longer in any listing. What users receive is open: `AnsweredWithoutAsking.verb`, `ConsentStatementJson.kind` and `PlanQuestionVerb` take any string beside the named verbs, and `AppliedStatementReport` has a member whose `verb` is a `FutureCase`
 - `@prisma/orm-toolchain: DatabasePosition`: closed
 - `@prisma/orm-toolchain: MigrateTarget`: input
 - `@prisma/orm-toolchain: MigrationEdgeAnnotation.pathHighlight`: closed
