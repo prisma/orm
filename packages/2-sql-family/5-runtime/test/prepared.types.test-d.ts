@@ -95,6 +95,23 @@ test('a list parameter is declared with many and binds as a list expression of i
   }>();
 });
 
+test('a declaration whose nullability widened to boolean is typed as possibly null', () => {
+  type Decl = {
+    readonly ids: {
+      readonly codecId: 'pg/int4@1';
+      readonly many: { readonly elementNullable: boolean };
+    };
+    readonly maybe: { readonly codecId: 'pg/int4@1'; readonly nullable: boolean };
+  };
+  expectTypeOf<ParamsFromDeclaration<Decl, FixtureCT>>().toEqualTypeOf<{
+    readonly ids: ReadonlyArray<number | null>;
+    readonly maybe: number | null;
+  }>();
+  expectTypeOf<BindSiteParams<Decl>['ids']>().toEqualTypeOf<
+    Expression<{ codecId: 'pg/int4@1'; nullable: false; many: true; elementNullable: true }>
+  >();
+});
+
 test('statement.query(target, params, options?) is typed by the declaration', () => {
   type Decl = { readonly userId: 'pg/int4@1' };
   type Params = ParamsFromDeclaration<Decl, FixtureCT>;

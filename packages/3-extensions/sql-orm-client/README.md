@@ -533,7 +533,7 @@ for await (const row of rows) {
 
 The [Postgres](../../3-targets/postgres/9-facade/README.md#prepared-sql-and-orm-rows) and [SQLite](../../3-targets/sqlite/9-facade/README.md#prepared-sql-and-orm-rows) facades compose this surface through `db.prepare({}, () => db.orm.public.Post.select('title').prepared.all())` (SQLite uses `db.orm.Post`). SQL callbacks capture `db.sql` and receive only params. Non-nullable scalar placeholders work in shorthand filters, callback comparisons, relation/include predicates, `prepared.first` filters and fixed lists such as `user.id.in([params.first, 42, params.second])`. Repeated placeholders retain their bind identity; each target keeps its stable slot layout across invocations. Comparisons retain codec identity, existing literal types and field trait requirements.
 
-On PostgreSQL, `in` and `notIn` on a scalar field also take one list parameter in place of a fixed list, so one statement serves every list length:
+On PostgreSQL, `in` and `notIn` on a scalar field also take one list parameter in place of a fixed list, so one statement serves every list length. The contract must require `db.scalarList` (every list from `postgres15` to `postgres18` includes it); without it `prepare` throws `ORM.CAPABILITY_MISSING`. The [PostgreSQL client README](../../3-targets/postgres/9-facade/README.md#prepared-sql-and-orm-rows) gives the rules for both lanes:
 
 ```ts
 const byIds = await db.prepare(

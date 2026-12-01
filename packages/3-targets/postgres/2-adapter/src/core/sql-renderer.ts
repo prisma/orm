@@ -569,8 +569,7 @@ function renderListOperandMembership(
     );
   }
   const left = renderExpr(expr.left, contract, pim);
-  const leftRendered =
-    expr.left.kind === 'operation' || expr.left.kind === 'subquery' ? `(${left})` : left;
+  const leftRendered = isAtomicExpressionKind(expr.left.kind) ? left : `(${left})`;
   const right = renderExpr(expr.right, contract, pim);
   return expr.op === 'in' ? `${leftRendered} = ANY(${right})` : `${leftRendered} <> ALL(${right})`;
 }
@@ -590,8 +589,7 @@ function renderBinary(expr: BinaryExpr, contract: PostgresContract, pim: ParamIn
 
   const leftExpr = expr.left;
   const left = renderExpr(leftExpr, contract, pim);
-  const leftRendered =
-    leftExpr.kind === 'operation' || leftExpr.kind === 'subquery' ? `(${left})` : left;
+  const leftRendered = isAtomicExpressionKind(leftExpr.kind) ? left : `(${left})`;
 
   const rightNode = expr.right;
   let right: string;

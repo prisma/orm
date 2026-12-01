@@ -3,6 +3,7 @@ import {
   type AnyExpression,
   BinaryExpr,
   ColumnRef,
+  ExistsExpr,
   InsertAst,
   ListExpression,
   OperationExpr,
@@ -124,6 +125,21 @@ describe('in and notIn with a list expression', () => {
     expect(render(selectWhere(BinaryExpr.in(lower, list('pg/text@1'))))).toBe(
       'SELECT "item"."id" AS "id" FROM "item" WHERE (lower("item"."code")) = ANY($1::text[])',
     );
+  });
+
+  it('groups a left operand that is not atomic, in the list form and the fixed list form', () => {
+    const notExists = ExistsExpr.notExists(
+      SelectAst.from(TableSource.named('item')).withProjection([ProjectionItem.of('id', id)]),
+    );
+    const flag = (value: boolean) => ParamRef.of(value, { codec: { codecId: 'pg/bool@1' } });
+
+    expect([
+      render(selectWhere(BinaryExpr.in(notExists, list('pg/bool@1')))),
+      render(selectWhere(BinaryExpr.in(notExists, ListExpression.of([flag(true)])))),
+    ]).toEqual([
+      'SELECT "item"."id" AS "id" FROM "item" WHERE (NOT EXISTS (SELECT "item"."id" AS "id" FROM "item")) = ANY($1::bool[])',
+      'SELECT "item"."id" AS "id" FROM "item" WHERE (NOT EXISTS (SELECT "item"."id" AS "id" FROM "item")) IN ($1)',
+    ]);
   });
 
   it('keeps the fixed list and subquery forms', () => {

@@ -6,7 +6,8 @@ import type {
 } from '@internal/sql-relational-core/functions';
 import { expectTypeOf, test } from 'vitest';
 import type { FieldProxy } from '../../src/expression';
-import type { QueryContext, Scope } from '../../src/scope';
+import type { ResolveRow } from '../../src/resolve';
+import type { NullableScopeTable, QueryContext, Scope } from '../../src/scope';
 
 type CT = {
   'pg/int4@1': { input: number; output: number; traits: readonly ['equality', 'order'] };
@@ -144,4 +145,30 @@ test('eq compares a list column with a raw expression declared as a list', () =>
   expectTypeOf(fns.eq(f.tags, raw)).toEqualTypeOf<BoolExpr>();
   // @ts-expect-error -- a raw expression declared as one value is not a list
   fns.eq(f.tags, fns.raw`'a'`.returns('pg/text@1'));
+});
+
+test('a list column made nullable by an outer join stays a list', () => {
+  type Joined = NullableScopeTable<PostColumns>;
+  expectTypeOf<Joined['tags']>().toExtend<{ codecId: 'pg/text@1'; nullable: true; many: true }>();
+  expectTypeOf<Joined['name']>().not.toHaveProperty('many');
+});
+
+test('a list expression in a projection resolves to an array of the element output', () => {
+  type Row = ResolveRow<
+    {
+      tags: { codecId: 'pg/text@1'; nullable: false; many: true };
+      maybeTags: { codecId: 'pg/text@1'; nullable: true; many: true };
+      withNulls: { codecId: 'pg/text@1'; nullable: false; many: true; elementNullable: true };
+      noNulls: { codecId: 'pg/text@1'; nullable: false; many: true; elementNullable: false };
+      name: { codecId: 'pg/text@1'; nullable: false };
+    },
+    CT
+  >;
+  expectTypeOf<Row>().toEqualTypeOf<{
+    tags: string[];
+    maybeTags: string[] | null;
+    withNulls: (string | null)[];
+    noNulls: string[];
+    name: string;
+  }>();
 });

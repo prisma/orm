@@ -36,9 +36,17 @@ export type DeclaredCodecId<S> = S extends string
     ? C
     : never;
 
-export type DeclaredNullable<S> = S extends { readonly nullable: true } ? true : false;
+export type DeclaredNullable<S> = S extends { readonly nullable: boolean }
+  ? [S['nullable']] extends [false]
+    ? false
+    : true
+  : false;
 
-type DeclaredElementNullable<M> = M extends { readonly elementNullable: true } ? true : false;
+type DeclaredElementNullable<M> = M extends { readonly elementNullable: boolean }
+  ? [M['elementNullable']] extends [false]
+    ? false
+    : true
+  : false;
 
 export type BindSiteParams<D> = {
   readonly [K in keyof D]: D[K] extends { readonly many: infer M }
