@@ -2229,7 +2229,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "f22b7f90265206e9",
-    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. Its required capabilities, and the capabilities components declare, are now a sorted list of keys such as `db.returning`."
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. Its required capabilities, and the capabilities components declare, are now a sorted list of keys such as `db.returning`. The fields of the accessor it returns also carry the type-only `input` member when the contract has an input type for the field, so in an ORM callback an `fns` comparison of a field with a plain value now takes the field's input type."
   },
   {
     "path": "./orm-client",
