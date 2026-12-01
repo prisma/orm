@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import type { AggregateDescriptor } from '../src/shared/aggregate-descriptor';
-import { settleAggregateOverloads } from '../src/shared/aggregate-overloads';
+import {
+  type SettledAggregateOverloads,
+  settleAggregateOverloads,
+} from '../src/shared/aggregate-overloads';
 
 const codecs = [
   { codecId: 'lib/int4@1', traits: ['numeric', 'order'] as const },
@@ -39,7 +42,7 @@ const sumInt8: AggregateDescriptor = {
 };
 
 function operation(
-  settled: ReturnType<typeof settleAggregateOverloads>,
+  settled: SettledAggregateOverloads<AggregateDescriptor>,
   name: string,
 ): { byCodecId: ReadonlyMap<string, AggregateDescriptor>; noInput?: unknown; anyInput?: unknown } {
   const entry = settled.operations.get(name);
@@ -205,6 +208,6 @@ describe('aggregate overloads from two components', () => {
   });
 
   it('are not reported without the components', () => {
-    expect(settleAggregateOverloads([sumNumeric, sumInt8], codecs).clashes).toEqual([]);
+    expect('clashes' in settleAggregateOverloads([sumNumeric, sumInt8], codecs)).toBe(false);
   });
 });

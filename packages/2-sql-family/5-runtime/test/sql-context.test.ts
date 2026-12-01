@@ -213,6 +213,51 @@ describe('createExecutionContext', () => {
     );
   });
 
+  it('refuses trait overloads of one aggregate from two packages on one codec, naming both, before the aggregate registry calls them ambiguous', () => {
+    const sumBy = (trait: 'numeric' | 'textual') =>
+      ({
+        operation: 'sum',
+        input: { kind: 'trait', trait },
+        output: { kind: 'self' },
+        nullable: true,
+      }) as const;
+
+    expect(() =>
+      createExecutionContext({
+        contract: testContract,
+        stack: {
+          ...createStack(),
+          target: {
+            ...createTestTargetDescriptor(),
+            types: { aggregateDescriptors: [sumBy('numeric')] },
+          },
+          extensions: [
+            {
+              ...createTestExtensionDescriptor(),
+              codecs: () =>
+                descriptorsFromCodecs([
+                  Object.assign(
+                    defineTestCodec({
+                      typeId: 'test/both@1',
+                      toWire: (v: string) => v,
+                      fromWire: (w: string) => w,
+                    }),
+                    { traits: ['numeric', 'textual'] as const },
+                  ),
+                ]),
+              types: { aggregateDescriptors: [sumBy('textual')] },
+            },
+          ],
+        },
+      }),
+    ).toThrow(
+      expect.objectContaining({
+        code: 'CONTRACT.PACK_CONTRIBUTION_INVALID',
+        meta: { operation: 'sum', codecId: 'test/both@1', packIds: ['postgres', 'test-extension'] },
+      }),
+    );
+  });
+
   describe('two packages with an operation of one name', () => {
     const targetDistance = {
       self: { codecId: 'target/special@1' },

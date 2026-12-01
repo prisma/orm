@@ -534,6 +534,16 @@ describe('an extension operation called with a value first, after the target add
         },
       }),
     );
+    expect(() => similarity(twoExtensions)([1, 2])).toThrow(
+      expect.objectContaining({
+        message: expect.stringContaining('first argument of an array, which has no codec.'),
+      }),
+    );
+    expect(() => similarity(twoExtensions)(undefined)).toThrow(
+      expect.objectContaining({
+        message: expect.stringContaining('first argument of undefined, which has no codec.'),
+      }),
+    );
     expect(() => similarity(twoExtensions)(column('t', 'n', int4))).toThrow(
       expect.objectContaining({
         message: expect.stringContaining('first argument of codec "pg/int4@1".'),

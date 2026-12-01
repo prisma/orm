@@ -66,7 +66,10 @@ function contextWithChainOperation() {
     },
     'test',
   );
-  return { ...context, queryOperations: registry.settle(context.codecDescriptors.values()) };
+  return {
+    ...context,
+    queryOperations: registry.settle(context.codecDescriptors.values(), 'postgres'),
+  };
 }
 
 describe('a value from fns', () => {

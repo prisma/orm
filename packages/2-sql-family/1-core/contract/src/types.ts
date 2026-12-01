@@ -1,5 +1,6 @@
 import type { CodecTrait } from '@internal/framework-components/codec';
 import type { ControlDriverInstance } from '@internal/framework-components/control';
+import type { UnionToIntersection } from '@internal/utils/types';
 import type { ForeignKeyIndex, ReferentialAction } from './ir/foreign-key';
 
 export interface SqlControlDriverInstance<T extends string = string>
@@ -366,6 +367,11 @@ export type QueryOperationTypesBase = Record<string, QueryOperationTypeEntry>;
 export type QueryOperationNames<OT> = OT extends unknown
   ? keyof { [Name in keyof OT as string extends Name ? never : Name]: unknown } & string
   : never;
+
+/** One function with each of `Functions` as an overload, as `fns.<name>` offers the operations of one name from several packages; `never` when there are none. */
+export type QueryOperationOverloads<Functions> = [Functions] extends [never]
+  ? never
+  : UnionToIntersection<Functions>;
 
 /** The query operations named `Name`, one for each package that provides the name, as a union. */
 export type QueryOperationsNamed<OT, Name extends string> = OT extends unknown

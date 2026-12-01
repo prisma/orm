@@ -376,7 +376,7 @@ describe('postgres target query operations', () => {
       registry.register(name, op, 'postgres');
     }
 
-    const byName = registry.settle([]).byName;
+    const byName = registry.settle([], 'postgres').byName;
     for (const method of [
       'ilike',
       'fullTextMatches',

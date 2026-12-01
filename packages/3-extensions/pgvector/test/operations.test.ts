@@ -61,7 +61,7 @@ describe('pgvector operations', () => {
       registry.register(name, op, 'pgvector');
     }
 
-    const forVector = registry.settle([]).byCodecId.get('pg/vector@1');
+    const forVector = registry.settle([], 'postgres').byCodecId.get('pg/vector@1');
     expect(forVector?.get('cosineDistance')).toBeDefined();
     expect(forVector?.get('cosineSimilarity')).toBeDefined();
   });

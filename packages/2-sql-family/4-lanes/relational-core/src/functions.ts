@@ -1,12 +1,12 @@
 import type {
   QueryOperationNames,
+  QueryOperationOverloads,
   QueryOperationsNamed,
   QueryOperationTypesBase,
 } from '@internal/sql-contract/types';
 import type { SqlOperationEntry, SqlQueryOperations } from '@internal/sql-operations';
 import { blindCast } from '@internal/utils/casts';
 import { structuredError } from '@internal/utils/structured-error';
-import type { UnionToIntersection } from '@internal/utils/types';
 import type { CodecRef } from './ast/codec-types';
 import {
   AndExpr,
@@ -56,10 +56,11 @@ type ImplOf<Op> = Op extends { readonly impl: infer Impl } ? Impl : never;
 
 /** Each operation under its name; two packages' operations with one name become overloads of one function. */
 type DeriveExtFunctions<OT extends QueryOperationTypesBase> = {
-  [Name in QueryOperationNames<OT>]: Overloads<ImplOf<QueryOperationsNamed<OT, Name>>>;
+  [Name in QueryOperationNames<OT>]: QueryOperationOverloads<
+    ImplOf<QueryOperationsNamed<OT, Name>>
+  >;
 };
 
-type Overloads<Impls> = [Impls] extends [never] ? never : UnionToIntersection<Impls>;
 /** The codec's raw `input` type, which a comparison falls back to when no operand is a column. */
 type CodecInput<
   CodecId extends string,
@@ -235,9 +236,10 @@ function describeArgument(argument: unknown): string {
       ? `a list of codec "${argument.returnType.codecId}"`
       : `codec "${argument.returnType.codecId}"`;
   }
-  return argument === null
-    ? 'null, which has no codec'
-    : `a ${typeof argument}, which has no codec`;
+  if (argument === null || argument === undefined) return `${argument}, which has no codec`;
+  if (Array.isArray(argument)) return 'an array, which has no codec';
+  const kind = typeof argument;
+  return `${kind === 'object' ? 'an' : 'a'} ${kind}, which has no codec`;
 }
 
 function whatOperationsApplyTo(name: string, operations: SqlQueryOperations): readonly string[] {

@@ -52,7 +52,11 @@ export interface SettledAggregateOverloads<TDescriptor extends AggregateDescript
   readonly operations: ReadonlyMap<string, SettledAggregateOperation<TDescriptor>>;
   readonly ambiguities: readonly AggregateOverloadAmbiguity[];
   readonly duplicates: readonly AggregateOverloadDuplicate<TDescriptor>[];
-  /** Filled only when settling is told which component contributed each overload. */
+}
+
+/** Settled overloads, with the codecs overloads of one operation from two components reach. */
+export interface SettledAggregateOverloadsByComponent<TDescriptor extends AggregateDescriptor>
+  extends SettledAggregateOverloads<TDescriptor> {
   readonly clashes: readonly AggregateOverloadClash[];
 }
 
@@ -77,8 +81,17 @@ interface MutableOperation<TDescriptor extends AggregateDescriptor> {
 export function settleAggregateOverloads<TDescriptor extends AggregateDescriptor>(
   descriptors: readonly TDescriptor[],
   codecs: Iterable<AggregateCodecTraits>,
+): SettledAggregateOverloads<TDescriptor>;
+export function settleAggregateOverloads<TDescriptor extends AggregateDescriptor>(
+  descriptors: readonly TDescriptor[],
+  codecs: Iterable<AggregateCodecTraits>,
+  contributedBy: (descriptor: TDescriptor) => string,
+): SettledAggregateOverloadsByComponent<TDescriptor>;
+export function settleAggregateOverloads<TDescriptor extends AggregateDescriptor>(
+  descriptors: readonly TDescriptor[],
+  codecs: Iterable<AggregateCodecTraits>,
   contributedBy?: (descriptor: TDescriptor) => string,
-): SettledAggregateOverloads<TDescriptor> {
+): SettledAggregateOverloads<TDescriptor> | SettledAggregateOverloadsByComponent<TDescriptor> {
   const byOperation = new Map<string, MutableOperation<TDescriptor>>();
   const firstClaims = new Map<string, TDescriptor>();
   const duplicates: AggregateOverloadDuplicate<TDescriptor>[] = [];
@@ -145,11 +158,13 @@ export function settleAggregateOverloads<TDescriptor extends AggregateDescriptor
     });
   }
 
-  const clashes =
-    contributedBy === undefined
-      ? []
-      : clashesAcrossComponents(descriptors, codecList, contributedBy);
-  return { operations, ambiguities, duplicates, clashes };
+  if (contributedBy === undefined) return { operations, ambiguities, duplicates };
+  return {
+    operations,
+    ambiguities,
+    duplicates,
+    clashes: clashesAcrossComponents(descriptors, codecList, contributedBy),
+  };
 }
 
 function reaches(descriptor: AggregateDescriptor, codec: AggregateCodecTraits): boolean {

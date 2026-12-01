@@ -41,6 +41,7 @@ export type {
   NamespacedStorageColumnTypeMap,
   PrimaryKeyInput,
   QueryOperationNames,
+  QueryOperationOverloads,
   QueryOperationReturn,
   QueryOperationSelfSpec,
   QueryOperationsNamed,

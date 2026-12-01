@@ -19,6 +19,7 @@ import type {
 } from './fixtures/generated/contract';
 
 type Float = Expression<{ codecId: 'pg/float8@1'; nullable: false }>;
+type Text = Expression<{ codecId: 'pg/text@1'; nullable: false }>;
 
 type NumberDistance = {
   readonly distance: {
@@ -33,10 +34,7 @@ type NumberDistance = {
 type TextDistance = {
   readonly distance: {
     readonly self: { readonly codecId: 'pg/text@1' };
-    readonly impl: (
-      self: CodecExpression<'pg/text@1', boolean, CodecTypes>,
-      other: string,
-    ) => Float;
+    readonly impl: (self: CodecExpression<'pg/text@1', boolean, CodecTypes>, other: string) => Text;
   };
 };
 
@@ -70,7 +68,7 @@ describe('one operation name from two packages, on different codecs', () => {
 
   test('is one fns function with each package signature as an overload', () => {
     expectTypeOf(tools.fns.distance(post.views, 3)).toEqualTypeOf<Float & Orderable>();
-    expectTypeOf(tools.fns.distance(post.title, 'x')).toEqualTypeOf<Float & Orderable>();
+    expectTypeOf(tools.fns.distance(post.title, 'x')).toEqualTypeOf<Text & Orderable>();
     // @ts-expect-error a text column takes the text overload's argument
     tools.fns.distance(post.title, 3);
   });

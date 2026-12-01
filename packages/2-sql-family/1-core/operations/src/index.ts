@@ -36,9 +36,9 @@ export interface SqlQueryOperations extends SettledOperations<SqlOperationEntry>
 }
 
 /**
- * The names a query operation may not take: the built-in `fns` functions, the members of an ORM field, and the aggregate operations the SQL targets have in 8.0, which `fns` offers where a query aggregates.
+ * The names an extension's query operation may not take: the built-in `fns` functions, the members of an ORM field, the aggregate operations the SQL targets have in 8.0, which `fns` offers where a query aggregates, and the query operations the SQL targets have in 8.0.
  *
- * A function, field method or target aggregate added after 8.0.0 does not go on this list, because that would refuse every extension that already has an operation with its name; such an operation keeps its name and wins over the built-in.
+ * The target's own operations are not refused: an extension must not provide an operation its target provides (ADR 342), and refusing the target's 8.0 names enforces that rule for every name the target already has, whatever codecs the two would reach. It is not a list that lets a later name give way. A name of any of these kinds added after 8.0.0 does not go on this list, because that would refuse every extension that already has an operation with its name; such an operation keeps its name and wins over the built-in, and `fns` calls it when its first argument chooses no operation by codec.
  */
 export const reservedQueryOperationNames: ReadonlySet<string> = new Set([
   'and',
@@ -51,8 +51,12 @@ export const reservedQueryOperationNames: ReadonlySet<string> = new Set([
   'desc',
   'eq',
   'exists',
+  'fullTextHeadline',
+  'fullTextMatches',
+  'fullTextRank',
   'gt',
   'gte',
+  'ilike',
   'in',
   'isNotNull',
   'isNull',
@@ -66,14 +70,18 @@ export const reservedQueryOperationNames: ReadonlySet<string> = new Set([
   'notExists',
   'notIn',
   'or',
+  'phrasetoTsquery',
+  'plaintoTsquery',
   'raw',
   'returnType',
   'sum',
   'sumBigInt',
+  'toTsquery',
+  'websearchToTsquery',
 ]);
 
-/** Names a JavaScript object or a promise already gives a meaning: an ORM field or `fns` with an operation of such a name would change how it behaves. */
-const objectMemberNames: ReadonlySet<string> = new Set([
+/** Names a JavaScript object or a promise already gives a meaning: the members of `Object.prototype` and `then`. A contributed operation of such a name, on an ORM field, in `fns` or as a reducer on a collection, would change how that object behaves, or make it thenable. */
+export const objectMemberNames: ReadonlySet<string> = new Set([
   ...Object.getOwnPropertyNames(Object.prototype),
   'then',
 ]);
@@ -113,11 +121,11 @@ function refuseWithoutCodecToChooseBy(name: string, registered: readonly Registe
 /**
  * A registry of the query operations a SQL stack composes.
  *
- * `register` refuses a name in `reservedQueryOperationNames` and a name every JavaScript object or promise has. `settle` refuses what the framework registry refuses and, because `fns.<name>` has no codec to choose by among them, two operations of one name for list fields and an operation without `self` beside another of its name. `targetId` is the component id the target and its adapter contribute under; every other contributor is an extension.
+ * `register` refuses a name in `objectMemberNames`. `settle` takes `targetId`, the component id the target and its adapter contribute under; every other contributor is an extension. It refuses an extension's operation named in `reservedQueryOperationNames`, what the framework registry refuses and, because `fns.<name>` has no codec to choose by among them, two operations of one name for list fields and an operation without `self` beside another of its name.
  */
 export interface SqlOperationRegistry {
   register(name: string, descriptor: SqlOperationDescriptor, contributedBy: string): void;
-  settle(codecs: Iterable<OperationCodecTraits>, targetId?: string): SqlQueryOperations;
+  settle(codecs: Iterable<OperationCodecTraits>, targetId: string): SqlQueryOperations;
 }
 
 export function createSqlOperationRegistry(): SqlOperationRegistry {
@@ -125,12 +133,10 @@ export function createSqlOperationRegistry(): SqlOperationRegistry {
   const registered: Registered[] = [];
   return {
     register(name, descriptor, contributedBy) {
-      if (reservedQueryOperationNames.has(name) || objectMemberNames.has(name)) {
+      if (objectMemberNames.has(name)) {
         throw structuredError(
           'CONTRACT.PACK_CONTRIBUTION_INVALID',
-          reservedQueryOperationNames.has(name)
-            ? `Package "${contributedBy}" provides the query operation "${name}", which is the name of a built-in function, field method or aggregate. Rename the operation in "${contributedBy}"; an extension avoids this by giving its operations a prefix of its own.`
-            : `Package "${contributedBy}" provides the query operation "${name}", a name every JavaScript object or promise already has. Rename the operation in "${contributedBy}"; an extension avoids this by giving its operations a prefix of its own.`,
+          `Package "${contributedBy}" provides the query operation "${name}", a name every JavaScript object or promise already has. Rename the operation in "${contributedBy}"; an extension avoids this by giving its operations a prefix of its own.`,
           { meta: { operation: name, packIds: [contributedBy] } },
         );
       }
@@ -138,6 +144,17 @@ export function createSqlOperationRegistry(): SqlOperationRegistry {
       registered.push({ name, entry: descriptor, contributedBy });
     },
     settle(codecs, targetId) {
+      const reserved = registered.find(
+        ({ name, contributedBy }) =>
+          contributedBy !== targetId && reservedQueryOperationNames.has(name),
+      );
+      if (reserved !== undefined) {
+        throw structuredError(
+          'CONTRACT.PACK_CONTRIBUTION_INVALID',
+          `Package "${reserved.contributedBy}" provides the query operation "${reserved.name}", which is the name of a built-in function, field method, aggregate or target operation. Rename the operation in "${reserved.contributedBy}"; an extension avoids this by giving its operations a prefix of its own.`,
+          { meta: { operation: reserved.name, packIds: [reserved.contributedBy] } },
+        );
+      }
       for (const name of new Set(registered.map((each) => each.name))) {
         refuseWithoutCodecToChooseBy(
           name,

@@ -1237,7 +1237,7 @@ describe('createModelAccessor', () => {
     ) {
       const registry = createSqlOperationRegistry();
       register(registry);
-      return registry.settle(codecDescriptors.values());
+      return registry.settle(codecDescriptors.values(), 'postgres');
     }
 
     it('attaches trait-targeted op only when codec traits are a superset of required traits', () => {
@@ -1296,6 +1296,51 @@ describe('createModelAccessor', () => {
       const name = user['name'] as unknown as Record<string, unknown>;
       expect(typeof name['attached']).toBe('function');
       expect(name['selfless']).toBeUndefined();
+    });
+
+    it('gives an operation precedence over a field method of its name added after 8.0', () => {
+      const codecDescriptors = makeDescriptors({
+        'pg/int4@1': ['equality', 'order', 'numeric'],
+        'pg/bool@1': ['equality', 'boolean'],
+      });
+      const laterMethod = {
+        self: { codecId: 'pg/int4@1' },
+        impl: (self: { buildAst(): AnyExpression }) =>
+          new ExpressionImpl(
+            new OperationExpr({
+              method: 'gt',
+              self: self.buildAst(),
+              args: [],
+              returns: { codecId: 'pg/bool@1', nullable: false },
+              lowering: { targetFamily: 'sql', template: 'acme_gt({{self}})' },
+            }),
+            { codecId: 'pg/bool@1', nullable: false },
+          ),
+      };
+      const post = createModelAccessor(
+        {
+          ...context,
+          codecDescriptors,
+          queryOperations: {
+            byCodecId: new Map([['pg/int4@1', new Map([['gt', laterMethod]])]]),
+            byName: new Map([['gt', [laterMethod]]]),
+            fromExtensions: new Map([['gt', [laterMethod]]]),
+          },
+        },
+        'public',
+        'Post',
+        createCollectionTables(context.contract, 'public', 'Post'),
+      ) as unknown as Record<string, { gt(): unknown }>;
+
+      expect(post['views']!.gt()).toEqual(
+        new OperationExpr({
+          method: 'gt',
+          self: ColumnRef.of('posts', 'views'),
+          args: [],
+          returns: { codecId: 'pg/bool@1', nullable: false },
+          lowering: { targetFamily: 'sql', template: 'acme_gt({{self}})' },
+        }),
+      );
     });
 
     it('gives each field the operation two packages provide under one name for its own codec', () => {

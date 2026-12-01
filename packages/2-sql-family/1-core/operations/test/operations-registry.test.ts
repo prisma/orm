@@ -22,7 +22,10 @@ describe('SqlOperationRegistry', () => {
     registry.register('cosineDistance', descriptor(), 'pgvector');
     registry.register('l2Distance', descriptor({ self: { traits: ['order'] } }), 'pgvector');
 
-    const settled = registry.settle([{ codecId: 'pg/int4@1', traits: ['equality', 'order'] }]);
+    const settled = registry.settle(
+      [{ codecId: 'pg/int4@1', traits: ['equality', 'order'] }],
+      'pgvector',
+    );
     expect({
       byCodecId: [...settled.byCodecId].map(([codecId, ops]) => [codecId, [...ops.keys()]]),
       byName: [...settled.byName.keys()],
@@ -47,16 +50,24 @@ describe('SqlOperationRegistry', () => {
     ]);
   });
 
-  it.each([...reservedQueryOperationNames])('refuses an operation named %s', (name) => {
+  it.each([...reservedQueryOperationNames])("refuses an extension's operation named %s", (name) => {
     const registry = createSqlOperationRegistry();
+    registry.register(name, descriptor(), 'acme');
 
-    expect(() => registry.register(name, descriptor(), 'acme')).toThrow(
+    expect(() => registry.settle([], 'postgres')).toThrow(
       expect.objectContaining({
         code: 'CONTRACT.PACK_CONTRIBUTION_INVALID',
-        message: `Package "acme" provides the query operation "${name}", which is the name of a built-in function, field method or aggregate. Rename the operation in "acme"; an extension avoids this by giving its operations a prefix of its own.`,
+        message: `Package "acme" provides the query operation "${name}", which is the name of a built-in function, field method, aggregate or target operation. Rename the operation in "acme"; an extension avoids this by giving its operations a prefix of its own.`,
         meta: { operation: name, packIds: ['acme'] },
       }),
     );
+  });
+
+  it("keeps the target's own operation of a reserved name", () => {
+    const registry = createSqlOperationRegistry();
+    registry.register('ilike', descriptor({ self: { traits: ['textual'] } }), 'postgres');
+
+    expect(registry.settle([], 'postgres').byName.get('ilike')).toHaveLength(1);
   });
 
   it.each(['__proto__', 'constructor', 'toString', 'valueOf', 'hasOwnProperty', 'then'])(
@@ -76,7 +87,7 @@ describe('SqlOperationRegistry', () => {
     registry.register('contains', descriptor({ self: { many: true } }), 'postgres');
     registry.register('contains', descriptor({ self: { many: true } }), 'acme');
 
-    expect(() => registry.settle([])).toThrow(
+    expect(() => registry.settle([], 'postgres')).toThrow(
       expect.objectContaining({
         code: 'CONTRACT.PACK_CONTRIBUTION_INVALID',
         message: `Packages "postgres" and "acme" both provide the query operation "contains" for list fields. List fields can have only one operation with a name. ${RENAME_ADVICE}`,
@@ -87,14 +98,14 @@ describe('SqlOperationRegistry', () => {
 
   it('refuses an operation without self beside another with its name', () => {
     const registry = createSqlOperationRegistry();
-    registry.register('toTsquery', descriptor({ self: { traits: ['textual'] } }), 'acme');
-    registry.register('toTsquery', { impl: noopImpl }, 'postgres');
+    registry.register('parse', descriptor({ self: { traits: ['textual'] } }), 'acme');
+    registry.register('parse', { impl: noopImpl }, 'postgres');
 
-    expect(() => registry.settle([])).toThrow(
+    expect(() => registry.settle([], 'postgres')).toThrow(
       expect.objectContaining({
         code: 'CONTRACT.PACK_CONTRIBUTION_INVALID',
-        message: `Packages "acme" and "postgres" both provide the query operation "toTsquery". The one from "postgres" applies to no field, so it is called only as fns.toTsquery and must have a name of its own. ${RENAME_ADVICE}`,
-        meta: { operation: 'toTsquery', packIds: ['acme', 'postgres'] },
+        message: `Packages "acme" and "postgres" both provide the query operation "parse". The one from "postgres" applies to no field, so it is called only as fns.parse and must have a name of its own. ${RENAME_ADVICE}`,
+        meta: { operation: 'parse', packIds: ['acme', 'postgres'] },
       }),
     );
   });

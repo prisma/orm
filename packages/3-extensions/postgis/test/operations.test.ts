@@ -132,7 +132,7 @@ describe('postgis operations', () => {
       registry.register(method, entry, 'postgis');
     }
 
-    const forGeometry = registry.settle([]).byCodecId.get('pg/geometry@1');
+    const forGeometry = registry.settle([], 'postgres').byCodecId.get('pg/geometry@1');
     expect(forGeometry?.get('distance')).toBeDefined();
     expect(forGeometry?.get('dwithin')).toBeDefined();
     expect(forGeometry?.get('intersectsBbox')).toBeDefined();

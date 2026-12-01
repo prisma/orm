@@ -540,11 +540,11 @@ export function createExecutionContext<
 
   const codecDescriptors = buildCodecDescriptorRegistry(allCodecDescriptors, contract.storage);
   assertColumnCodecIntegrity(contract.storage, codecDescriptors);
+  const queryOperations = settleSqlQueryOperations(stack, codecDescriptors.values());
   const aggregateDescriptors = buildSqlAggregateDescriptorRegistry(
     collectAggregateDescriptorContributions(contributors),
     codecDescriptors,
   );
-  const queryOperations = settleSqlQueryOperations(stack, codecDescriptors.values());
   const mutationDefaultGeneratorRegistry = collectMutationDefaultGenerators(contributors);
   assertMutationDefaultGeneratorsAvailable(contract.execution, mutationDefaultGeneratorRegistry);
 

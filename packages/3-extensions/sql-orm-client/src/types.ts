@@ -8,6 +8,7 @@ import type {
   HasExecutionCreateDefault,
   IsOptionalCreateColumn,
   QueryOperationNames,
+  QueryOperationOverloads,
   QueryOperationsNamed,
   QueryOperationTypesBase,
   SqlStorage,
@@ -42,7 +43,7 @@ import type {
 import type { ExecutionContext } from '@internal/sql-relational-core/query-lane-context';
 import type { ComputeColumnJsType, RuntimeScope } from '@internal/sql-relational-core/types';
 import type { ActivitySourceTarget } from '@internal/sql-runtime';
-import type { NonExhaustive, UnionToIntersection } from '@internal/utils/types';
+import type { NonExhaustive } from '@internal/utils/types';
 import type { CollectionTables } from './collection-tables';
 import type { HasRow } from './collection-types';
 import { checkedOrderByItem } from './order-by-guards';
@@ -777,12 +778,10 @@ export type OrmFunctionsOf<
   readonly and: OrmLogicalFunction<CT>;
   readonly or: OrmLogicalFunction<CT>;
 } & {
-  readonly [Name in QueryOperationNames<OT>]: OrmOverloads<
+  readonly [Name in QueryOperationNames<OT>]: QueryOperationOverloads<
     OrmOperationOf<QueryOperationsNamed<OT, Name>, CT>
   >;
 };
-
-type OrmOverloads<Functions> = [Functions] extends [never] ? never : UnionToIntersection<Functions>;
 
 type OrmOperationOf<Op, CT extends Record<string, unknown>> = Op extends {
   readonly impl: infer Impl;

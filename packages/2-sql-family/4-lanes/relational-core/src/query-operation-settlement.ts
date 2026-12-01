@@ -2,7 +2,10 @@ import type {
   AggregateCodecTraits,
   AggregateDescriptor,
 } from '@internal/framework-components/components';
-import { settleAggregateOverloads } from '@internal/framework-components/components';
+import {
+  isAggregateDescriptor,
+  settleAggregateOverloads,
+} from '@internal/framework-components/components';
 import {
   createSqlOperationRegistry,
   type SqlOperationDescriptors,
@@ -27,9 +30,9 @@ const RENAME_ADVICE =
   'Compose only one of these packages, or rename the operation in one of them; an extension avoids this by giving its operations a prefix of its own.';
 
 /**
- * Settles the query operations of a SQL stack against its codecs and applies every refusal of ADR 342 to them, so `contract emit` refuses exactly what the client refuses when it starts: both call this.
+ * Where every ADR 342 refusal for a SQL stack lives, for query operations and aggregate operations alike: settles the stack's query operations against its codecs and refuses what clashes, so `contract emit` refuses exactly what the client refuses when it starts, since both call this.
  *
- * The target and its adapter count as one package, under the target's id. Beyond what the registry refuses, an extension's aggregate operation is refused beside any query operation of its name, since both are `fns.<name>` where a query aggregates, and overloads of one aggregate operation from two packages that reach one codec are refused.
+ * The target and its adapter count as one package, under the target's id. Beyond what the registry refuses, an extension's aggregate operation is refused beside any query operation of its name, since both are `fns.<name>` where a query aggregates, and overloads of one aggregate operation from two packages that reach one codec are refused. It runs before the aggregate registry is built, so a clash between packages is reported naming both, and it skips a malformed aggregate descriptor, which that registry refuses.
  */
 export function settleSqlQueryOperations(
   { target, adapter, extensions }: SqlStackComponents,
@@ -53,7 +56,9 @@ export function settleSqlQueryOperations(
   const settled = registry.settle(codecList, target.id);
 
   for (const extension of extensions) {
-    for (const { operation } of extension.types?.aggregateDescriptors ?? []) {
+    for (const descriptor of extension.types?.aggregateDescriptors ?? []) {
+      if (!isAggregateDescriptor(descriptor)) continue;
+      const { operation } = descriptor;
       const operationPackId = operationPackIds.get(operation);
       if (operationPackId === undefined) continue;
       throw structuredError(
@@ -69,7 +74,7 @@ export function settleSqlQueryOperations(
   const aggregatePackIds = new Map<AggregateDescriptor, string>();
   for (const { component, packId } of packages) {
     for (const descriptor of component.types?.aggregateDescriptors ?? []) {
-      aggregatePackIds.set(descriptor, packId);
+      if (isAggregateDescriptor(descriptor)) aggregatePackIds.set(descriptor, packId);
     }
   }
   const [clash] = settleAggregateOverloads(
