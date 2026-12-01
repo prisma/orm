@@ -1355,7 +1355,7 @@
     "test": "constructor",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "8f6c553997460ff7",
+    "fingerprint": "34d5e33e044c218a",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It uses AccessWideningLevel, ChangeStrategy, ColumnDefault, ContractFieldType, DataLossLevel and IncludeCombineBranch, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. Its fingerprint also covers types this release changed for prepared list parameters: a list column typed as a list in the SQL builder, list forms of `in`, `notIn`, `eq` and `ne`, and `many` in a prepared declaration."
   },
   {
@@ -1364,7 +1364,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "8f6c553997460ff7",
+    "fingerprint": "34d5e33e044c218a",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It uses AccessWideningLevel, ChangeStrategy, ColumnDefault, ContractFieldType, DataLossLevel and IncludeCombineBranch, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. Its fingerprint also covers types this release changed for prepared list parameters: a list column typed as a list in the SQL builder, list forms of `in`, `notIn`, `eq` and `ne`, and `many` in a prepared declaration."
   },
   {
@@ -1373,7 +1373,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "8f6c553997460ff7",
+    "fingerprint": "34d5e33e044c218a",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It uses AccessWideningLevel, ChangeStrategy, ColumnDefault, ContractFieldType, DataLossLevel and IncludeCombineBranch, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. Its fingerprint also covers types this release changed for prepared list parameters: a list column typed as a list in the SQL builder, list forms of `in`, `notIn`, `eq` and `ne`, and `many` in a prepared declaration."
   },
   {
@@ -2111,8 +2111,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "b261b9a5869c6fce",
-    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It also uses IncludeCombineBranch, which now carries a catch-all member. Its required capabilities, and the capabilities components declare, are now a sorted list of keys such as `db.returning`. Its fingerprint also covers types this release changed for prepared list parameters: a list column typed as a list in the SQL builder, list forms of `in`, `notIn`, `eq` and `ne`, and `many` in a prepared declaration."
+    "fingerprint": "a8b8cb5ef4f13001",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It also uses IncludeCombineBranch, which now carries a catch-all member. Its required capabilities, and the capabilities components declare, are now a sorted list of keys such as `db.returning`. `updateAll` and `updateAndCount` also take a callback and have a second type parameter, so a call that passes one explicit type argument no longer compiles, and in an ORM callback an `fns` comparison of a field with a plain value now takes the field's input type. Its fingerprint also covers types this release changed for prepared list parameters: a list column typed as a list in the SQL builder, list forms of `in`, `notIn`, `eq` and `ne`, and `many` in a prepared declaration."
   },
   {
     "path": "./orm-client",
@@ -2120,8 +2120,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "b261b9a5869c6fce",
-    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It also uses IncludeCombineBranch, which now carries a catch-all member. Its required capabilities, and the capabilities components declare, are now a sorted list of keys such as `db.returning`. Its fingerprint also covers types this release changed for prepared list parameters: a list column typed as a list in the SQL builder, list forms of `in`, `notIn`, `eq` and `ne`, and `many` in a prepared declaration."
+    "fingerprint": "a8b8cb5ef4f13001",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It also uses IncludeCombineBranch, which now carries a catch-all member. Its required capabilities, and the capabilities components declare, are now a sorted list of keys such as `db.returning`. `updateAll` and `updateAndCount` also take a callback and have a second type parameter, so a call that passes one explicit type argument no longer compiles, and in an ORM callback an `fns` comparison of a field with a plain value now takes the field's input type. Its fingerprint also covers types this release changed for prepared list parameters: a list column typed as a list in the SQL builder, list forms of `in`, `notIn`, `eq` and `ne`, and `many` in a prepared declaration."
   },
   {
     "path": "./orm-client",
@@ -2183,7 +2183,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "bc1047c5510592ec",
+    "fingerprint": "01afda7868364b48",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It also uses IncludeCombineBranch, which now carries a catch-all member. Its required capabilities, and the capabilities components declare, are now a sorted list of keys such as `db.returning`. Its fingerprint also covers types this release changed for prepared list parameters: a list column typed as a list in the SQL builder, list forms of `in`, `notIn`, `eq` and `ne`, and `many` in a prepared declaration."
   },
   {
@@ -2201,7 +2201,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "bc1047c5510592ec",
+    "fingerprint": "01afda7868364b48",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It also uses IncludeCombineBranch, which now carries a catch-all member. Its required capabilities, and the capabilities components declare, are now a sorted list of keys such as `db.returning`. Its fingerprint also covers types this release changed for prepared list parameters: a list column typed as a list in the SQL builder, list forms of `in`, `notIn`, `eq` and `ne`, and `many` in a prepared declaration."
   },
   {
@@ -2228,8 +2228,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "425b21b21e56634c",
-    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. Its required capabilities, and the capabilities components declare, are now a sorted list of keys such as `db.returning`. Its fingerprint also covers types this release changed for prepared list parameters: a list column typed as a list in the SQL builder, list forms of `in`, `notIn`, `eq` and `ne`, and `many` in a prepared declaration."
+    "fingerprint": "582bb7a87819679c",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. Its required capabilities, and the capabilities components declare, are now a sorted list of keys such as `db.returning`. The fields of the accessor it returns also carry the type-only `input` member when the contract has an input type for the field, so in an ORM callback an `fns` comparison of a field with a plain value now takes the field's input type. Its fingerprint also covers types this release changed for prepared list parameters: a list column typed as a list in the SQL builder, list forms of `in`, `notIn`, `eq` and `ne`, and `many` in a prepared declaration."
   },
   {
     "path": "./orm-client",
@@ -2237,7 +2237,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "5a3d399a7ef03ecc",
+    "fingerprint": "cb35fa432c93483a",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It also uses IncludeCombineBranch, which now carries a catch-all member. It also changes because `fragment` moved from the ORM client to the facade's client (ADR 342). Its required capabilities, and the capabilities components declare, are now a sorted list of keys such as `db.returning`. Its fingerprint also covers types this release changed for prepared list parameters: a list column typed as a list in the SQL builder, list forms of `in`, `notIn`, `eq` and `ne`, and `many` in a prepared declaration."
   },
   {
@@ -4793,7 +4793,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "b71264a831756716",
+    "fingerprint": "7204fc902c866d6c",
     "reason": "A list column (a scalar list field) is now typed as a list in the SQL builder, so it is refused where one value goes, and `in`, `notIn`, `eq` and `ne` gained list forms for prepared list parameters; see the sql-builder-list-columns-are-lists upgrade instructions."
   },
   {
@@ -4802,7 +4802,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "b71264a831756716",
+    "fingerprint": "7204fc902c866d6c",
     "reason": "A list column (a scalar list field) is now typed as a list in the SQL builder, so it is refused where one value goes, and `in`, `notIn`, `eq` and `ne` gained list forms for prepared list parameters; see the sql-builder-list-columns-are-lists upgrade instructions."
   },
   {
