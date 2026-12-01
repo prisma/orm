@@ -460,3 +460,10 @@ Reviewed commit `69dfbcc654f6c`. Gate runs reported by the implementer were trus
 ## Orchestrator notes
 
 - 2026-12-01, after the pull request opened: the operator decided against the run-time refusal of a syntax-tree node that investigation A proposed. A condition is a valid value for a boolean column; the `field-conditions` slice makes a field comparison return a typed expression, and this slice's code then accepts it without further change. No code changed. The slice spec's edge-case table and the pull request description say so.
+- 2026-12-01, the operator's walkthrough of the pull request. Six changes requested; the implementer made the code changes in `7933501781b85`, `9a5ae4ab4c64a` and `8158929c1511b`, and the orchestrator changed the specs and the plan.
+  1. No marker class. `updateAst` renders a value that has a `buildAst` method as SQL, in both forms. The operator reversed the project spec's rule that the object form always binds; the spec's decision, its non-goal line and its done condition are changed, and the unit test for the old rule is removed. This supersedes the reviewer's earlier checks that objects imitating the wrapper are bound.
+  2. Accepted calls in the two type-test files assert something specific and no longer `not.toBeAny()`.
+  3. A relation's `count()` as an update value is a new slice 11, `relation-count-value`, in the project plan.
+  4. The list-column type test uses SQL that produces a list.
+  5. No test pins behaviour a later slice of this project changes: the refusals of a relation count, a field comparison and an operation called as a method on a field are removed. No release happens between the slices.
+  6. No test and no README text for how a database evaluates `SET`: the swap tests on Postgres and SQLite and the left-to-right test on MySQL and MariaDB are removed, and the README keeps one sentence.

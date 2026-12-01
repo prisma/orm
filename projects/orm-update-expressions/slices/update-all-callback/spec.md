@@ -112,11 +112,10 @@ With the prototype of this change, the repo-wide `pnpm typecheck` reported no ne
 ### Run time
 
 1. When `data` is a function, the collection builds the model accessor and the callback tools the way `where` does (`createModelAccessor` with `withScopeCopy(this.state.tables)`, `this.#callbackTools(tables)`), calls the callback once, and takes the returned object.
-2. Each value of that object that is an expression (`isExpression`) is wrapped in a marker class that is private to the package. Plain values are left as they are.
-3. The object then follows the object form's path unchanged: field names are mapped to columns, the discriminator and unknown fields are refused, and update defaults are added (`updateValuesOf` in `storage-rows.ts`).
-4. `updateAst` in `mutation-statements.ts` emits the expression's syntax tree for a marked value and a bound parameter for every other value.
+2. The returned object follows the object form's path unchanged: field names are mapped to columns, the discriminator and unknown fields are refused, and update defaults are added (`updateValuesOf` in `storage-rows.ts`).
+3. `updateAst` in `mutation-statements.ts` emits the syntax tree of a value that is an expression (`isExpression`: it has a `buildAst` method) and a bound parameter for every other value.
 
-Only the callback path creates the marker, and the class is not exported, so a value passed in the object form is always bound as a parameter, including an object that has a `buildAst` method. `updateAssignments` and `upsertAst`, which also build assignments, keep binding every value.
+`updateAst` cannot tell which form a value came from, so a value with a `buildAst` method is rendered as SQL in every update that reaches it through `updateRows`: `update`, `updateAll`, `updateAndCount`, and the nested `update` and `updateAll` of a relation. The object form's types refuse an expression, so it gets there only through a cast. `updateAssignments` and `upsertAst`, which also build assignments, keep binding every value. The first version of this slice wrapped a callback's expressions in a class private to the package so that the object form always bound its values; the operator had it removed in review as defensive for no gain, and reversed the project spec's rule with it.
 
 The accessor's column references use the collection's root table alias, the same one the `UPDATE` statement and its `WHERE` use, so an expression in `SET` refers to the row being updated.
 
@@ -124,11 +123,11 @@ Assignments are sent in the order the callback returned them, with update defaul
 
 ### README
 
-`packages/3-extensions/sql-orm-client/README.md` gains a section on the callback form of `updateAll` and `updateAndCount`: the three kinds of value, what the types reject, the limits of the enum check, and that assignment order follows the database. MySQL and MariaDB evaluate `SET` left to right, so `({ title: p.slug, slug: p.title })` swaps the two columns on Postgres and SQLite and writes the old `slug` to both on MySQL. The `doc-review` skill runs on the section before it is called done.
+`packages/3-extensions/sql-orm-client/README.md` gains a section on the callback form of `updateAll` and `updateAndCount`: the three kinds of value, what the types reject, the limits of the enum check, and one sentence that how the assignments are evaluated is up to the database. The operator had the description of each database's rules removed in review. The `doc-review` skill runs on the section before it is called done.
 
 ## Coherence rationale
 
-The slice is one user-visible feature on two functions that share their input type and their run-time path. The accessor change belongs to it because the enum check, which the plan puts in this slice, cannot be written without it, and shipping the callback without the enum check would let `status: p.role` compile. A reviewer reads one type (`ScalarUpdateValues`), one helper, one changed signature used twice, one run-time path of four steps, and the tests for them.
+The slice is one user-visible feature on two functions that share their input type and their run-time path. The accessor change belongs to it because the enum check, which the plan puts in this slice, cannot be written without it, and shipping the callback without the enum check would let `status: p.role` compile. A reviewer reads one type (`ScalarUpdateValues`), one helper, one changed signature used twice, one run-time path of three steps, and the tests for them.
 
 ## Scope
 
@@ -136,7 +135,7 @@ The slice is one user-visible feature on two functions that share their input ty
 
 - The signatures of `Collection.updateAll` and `Collection.updateAndCount`, and the callback branch in their implementations.
 - `ScalarUpdateValues`, `ExactUpdateValues`, and the `input` member on the accessor's fields, in `types.ts`.
-- The marker class and its handling in `mutation-statements.ts`; changes in `storage-rows.ts` only if a marked value does not pass through field mapping and update defaults as it is.
+- The check for an expression in `updateAst` in `mutation-statements.ts`.
 - Type tests, unit tests, and integration tests on Postgres, SQLite, MySQL and MariaDB.
 - The README section, the upgrade instructions for the stricter `where`, and the recorded public API (`api.txt`) of the packages that publish the ORM client.
 
@@ -168,22 +167,21 @@ This slice writes no ADR. The project writes the ADR for the callback form at cl
 | A callback with a block body and `return` | Compiles and is checked. An error is reported on the callback, as for an expression body. |
 | A helper generic over the model that passes `ScalarUpdateInput<Contract, M>` (`model-with-no-fields.types.test-d.ts:152`) | Keeps compiling. Measured on the prototype. |
 | `{ title: null }` for a non-null field | Rejected. The message is "The intersection 'ExactUpdateValues<…>' was reduced to 'never' because property 'title' has conflicting types". The implementer may change how `ExactUpdateValues` is written to improve messages, as long as every case in this table and under "Done conditions" keeps its result. |
-| `{ views: p.comments.count() }` | Compile error: a relation's `count()` is an order, not an expression. |
+| `{ views: p.comments.count() }` | Compile error today: a relation's `count()` is an order, not an expression. No test holds this in place, because the `relation-count-value` slice makes it a value. |
 | A relation callback (`posts: (posts) => …`) in the returned object | Compile error: `updateAll` takes scalar fields only. |
 | The discriminator field | Compile error through `WithoutDiscriminator`, and `ORM.FIELD_IMMUTABLE` at run time, as in the object form. |
 | A scalar `fns.raw` for a list column | Compiles. The accessor's types carry no list marker, so only a column copy between a list and a scalar column is rejected, through `input`. `.returns(...)` declares a codec and the types do not check whether the SQL produces a list. Postgres, the only target with list fields, decides: measured on PGlite during the build, a single value is refused (`malformed array literal: "x"`, SQLSTATE `22P02`) and `ARRAY[…]` is accepted. No committed test runs it. |
 | A syntax-tree node returned from a callback, such as `p.views.gt(100)`, which is what a field comparison returns until the typed-conditions slices | A type error on every contract whose types resolve. Reached through a cast, or on a field whose input type is `any` or `unknown`, it is bound as a parameter, as in the object form: measured on PGlite, a boolean or integer column refuses it, and a text or jsonb column stores the node's JSON. The operator decided against a run-time refusal: a condition is a valid value for a boolean column, and once the `field-conditions` slice makes a field comparison return a typed expression, this slice's code accepts it without further change. |
 | A value that reads a field stored in a variant's own table | Compiles, and the database refuses the statement because the variant's table is not part of the `UPDATE`. Measured on Postgres in dispatch 3: `missing FROM-clause entry for table "features"`, SQLSTATE `42P01`. The operator chose to leave this until slice 7; the README section names it. |
 | A key column set by an expression on a database without `RETURNING` | `updateAll` is refused with `ORM.CAPABILITY_MISSING` by the existing check in `statement-graph/update.ts`. One unit test covers it for the callback form. |
-| A callback result whose value has a `buildAst` method | Treated as an expression. In the object form the same value is bound as a parameter. |
+| A value that has a `buildAst` method | Treated as an expression, in the callback's result and, when a cast gets it past the types, in the object form. |
 | A call with one explicit type argument, `updateAll<X>(…)` | Stops compiling, because the method has two type parameters. No call in this repository passes one. Named under "API changes". |
 | `p.status.eq(p.role)` on two different enums | Still compiles. Comparison methods take the field's input type or an expression checked by codec; this slice does not change them. |
 
 ## Slice-specific done conditions
 
 - [ ] `updateAll` and `updateAndCount` with a callback run on Postgres, SQLite, MySQL and MariaDB with a plain value, a column copy and `fns.raw` in one call, and each sends one `UPDATE` for the assignment. The Postgres and SQLite tests are in `test/integration/test/sql-orm-client/`, the MySQL and MariaDB tests in `packages/3-targets/mysql/3-live-tests/test/suites/orm-writes.ts`.
-- [ ] A negative type test, which fails when the check is removed, exists for each of: a column of another codec, a nullable expression for a non-null field, a column of another enum, `fns.raw` with another codec, a relation's `count()`, a wrong plain value, an unknown key alone, and an unknown key beside a valid one.
-- [ ] A unit test shows that an object-form `updateAll` given an object with a `buildAst` method binds it as a parameter.
+- [ ] A negative type test, which fails when the check is removed, exists for each of: a column of another codec, a nullable expression for a non-null field, a column of another enum, `fns.raw` with another codec, a wrong plain value, an unknown key alone, and an unknown key beside a valid one.
 - [ ] A unit test shows that assignments are sent in the order the callback returned them.
 - [ ] No existing type test changes, including the `ReturnType` assertions in `collection-guards.types.test-d.ts`.
 - [ ] The pull request's "API changes" section names the new form of `updateAll` and `updateAndCount` with the second type parameter, the export `ScalarUpdateValues`, and the `input` member on accessor fields with the stricter `where`. An `extension` and an `app` upgrade-instructions fragment cover the stricter `where`.
@@ -197,11 +195,12 @@ None. The operator settled these in this session:
 - One signature with a union parameter and the `Values` type parameter, not overloads.
 - A read of a field in a variant's own table is left as a database error until slice 7.
 - A syntax-tree node returned from a callback gets no run-time refusal. Conditions as values arrive with the `field-conditions` slice.
+- In the review of the pull request: no marker class, and a value with a `buildAst` method is an expression in both forms; no test or README text for limits a later slice removes, since no release happens between the slices; no test or README text for how a database evaluates `SET`; a relation's `count()` as a value becomes slice 11, `relation-count-value`.
 - The MySQL and MariaDB containers from the root `docker-compose.yaml` may be started for the live tests.
 
 ## References
 
-- Project spec: [`spec.md`](../../spec.md), sections "Decisions" (the callback form, the value check, assignment order, the object form always binds) and "Cross-cutting requirements".
+- Project spec: [`spec.md`](../../spec.md), sections "Decisions" (the callback form, the value check, assignment order, a value with `buildAst` is an expression) and "Cross-cutting requirements".
 - Plan entry: [`plan.md`](../../plan.md), "Slice 4, `update-all-callback`".
 - Open pull requests that change the same code, checked on 2026-11-27 and to be checked again before this slice's pull request opens:
   - #31237, the project's spec and plan: open, approved. This branch starts from it.

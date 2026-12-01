@@ -47,7 +47,6 @@ What a value position rejects at compile time:
 | `{ title: p.subtitle }` | nullable expression into a non-null column |
 | `{ status: p.role }`, two different enums | different enum, although both use the same codec id |
 | `{ popular: p.subtitle.like('Draft%') }` | nullable condition into a non-null column |
-| `{ views: p.comments.count() }` | a relation's `count()` is an order, not a value |
 
 The project delivers three capabilities:
 
@@ -63,7 +62,7 @@ The snippets above are illustrative. Before a slice treats one as fact, it re-ve
 
 2. **The callback returns the same object the object form takes, with each scalar field widened to a plain value or an expression.** Relation callbacks stay allowed in top-level `update`. Rejected: expressions only, as in the SQL query builder's callback. It would force the user to wrap every literal as soon as one column is computed.
 
-3. **`model` is the same accessor `where` receives on that collection.** One accessor type serves `where`, `orderBy` and `update`, so a helper typed against `ModelAccessor<Contract, 'Post'>` works in all three, and the implementation reuses the accessor the ORM already builds. Relation members are present. `count()` and a to-one relation's fields return an order, which fits no value position; `some`, `every` and `none` return a condition, which fits a boolean column (decision 17). Rejected: an accessor with scalar fields only, which adds a second type to prevent a mistake the types already prevent.
+3. **`model` is the same accessor `where` receives on that collection.** One accessor type serves `where`, `orderBy` and `update`, so a helper typed against `ModelAccessor<Contract, 'Post'>` works in all three, and the implementation reuses the accessor the ORM already builds. Relation members are present. A to-one relation's fields return an order, which fits no value position. `count()` returns an order today, and the `relation-count-value` slice makes it an expression a value position accepts. `some`, `every` and `none` return a condition, which fits a boolean column (decision 17). Rejected: an accessor with scalar fields only, which adds a second type to prevent a mistake the types already prevent.
 
 4. **A value position accepts an expression when three things match.**
    - The codec id is the column's.
@@ -85,7 +84,7 @@ The snippets above are illustrative. Before a slice treats one as fact, it re-ve
 
 9. **Numeric operations are defined once for the SQL family, dispatched on the `numeric` trait, and delivered as their own slice.** No target registers an arithmetic operation today. Until that slice lands, the callback form is usable with column copies, existing operations whose return codec matches, and `fns.raw` with a declared return codec.
 
-10. **A value passed in the object form is always bound as a parameter.** Only the object a callback returns is inspected for expressions, so data an application passes to `update({ ... })` cannot become part of the SQL text.
+10. **A value that has a `buildAst` method is an expression, in the callback form and in the object form.** The ORM decides between SQL and a bound parameter with that one check, where it builds the `SET` clause. The object form's types refuse an expression, so one reaches the object form only through a cast, and it is then rendered as SQL. Data parsed from JSON, a form or a database row cannot have a method, so it is still bound. `create` and `upsert` bind every value. Rejected, after it was built: wrapping a callback's expressions in a class private to the package, so that the object form always bound its values. It added a class and a pass over the values to guard against a value only the application's own code can construct.
 
 11. **The SQL family contributes the numeric operations itself; no target declares them.** They are defined once in the relational core, beside the built-in functions, with a template every SQL adapter renders by the same substitution. They reach a stack in three places:
     - `createExecutionContext` ([`sql-context.ts`](../../packages/2-sql-family/5-runtime/src/sql-context.ts)) registers them before the operations of the target, the adapter and the extensions.
@@ -154,7 +153,7 @@ The snippets above are illustrative. Before a slice treats one as fact, it re-ve
 - **Making `SET` evaluation order the same on every database.**
 - **Checking type parameters** (length, precision, vector dimension) of an expression against the column.
 - **Text operations** such as concatenation. Numeric operations are the only new operations.
-- **Changing the object form**, its types or its behaviour.
+- **Changing the object form**, its types or its behaviour, except as decision 10 states for a value with a `buildAst` method.
 
 ## Place in the larger world
 
@@ -200,7 +199,6 @@ The project writes two ADRs at close-out: one for the callback form (decisions 1
 - [ ] The three calls under "At a glance" run in integration tests on Postgres, MySQL and SQLite and each sends one `UPDATE` for the rows it changes.
 - [ ] Type tests reject each row of the rejection table under "At a glance", and a nested callback that sets the parent link column.
 - [ ] An update on a variant collection whose value reads a field in the variant's separate table runs on all three databases.
-- [ ] An object-form update given an object with a `buildAst` method binds it as a parameter.
 - [ ] On a MySQL and a SQLite contract, the SQL query builder's `where` accepts a boolean column and `fns.and` accepts one as an operand.
 - [ ] An update that sets a boolean column from a relation condition (`u.posts.some()`) runs on Postgres, MySQL and SQLite.
 - [ ] Upgrade instructions cover the change of what a field comparison, a relation condition and the exported `and`, `or` and `not` return.
