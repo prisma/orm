@@ -2,10 +2,8 @@ import type { Contract } from '@internal/contract/types';
 import type { CodecDescriptor } from '@internal/framework-components/codec';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import type { RawCodecInferer } from '@internal/sql-relational-core/expression';
-import {
-  booleanCodecIdOf,
-  type ExecutionContext,
-} from '@internal/sql-relational-core/query-lane-context';
+import { booleanCodecIdOf } from '@internal/sql-relational-core/functions';
+import type { ExecutionContext } from '@internal/sql-relational-core/query-lane-context';
 import { blindCast } from '@internal/utils/casts';
 import type { Db, TableProxyContract } from '../types/db';
 import type { BuilderContext } from './builder-base';

@@ -1,11 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import {
-  ColumnRef,
-  isExpressionNode,
-  isWhereExpr,
-  SelectAst,
-  TableSource,
-} from '../../src/ast/types';
+import { isExpressionNode } from '../../src/ast/expression-node';
+import { ColumnRef, isWhereExpr, SelectAst, TableSource } from '../../src/ast/types';
 import { ExpressionImpl } from '../../src/expression-impl';
 
 describe('isExpressionNode', () => {

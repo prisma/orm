@@ -28,13 +28,16 @@ import {
   type WhereArg,
 } from '@internal/sql-relational-core/ast';
 import {
-  type BooleanCodecId,
   type CodecExpression,
   type Expression,
   isExpression,
   type RawSqlInterpolation,
 } from '@internal/sql-relational-core/expression';
-import type { BuiltinFunctions, FunctionCondition } from '@internal/sql-relational-core/functions';
+import type {
+  BooleanCodecId,
+  BuiltinFunctions,
+  FunctionCondition,
+} from '@internal/sql-relational-core/functions';
 import type {
   IndexReference,
   TableIndexReferences,

@@ -1,5 +1,11 @@
-import type { QueryOperationTypesBase } from '@internal/sql-contract/types';
+import type { Contract } from '@internal/contract/types';
+import type {
+  ExtractCodecTypes,
+  QueryOperationTypesBase,
+  SqlStorage,
+} from '@internal/sql-contract/types';
 import type { SqlOperationEntry } from '@internal/sql-operations';
+import { assertDefined } from '@internal/utils/assertions';
 import { blindCast } from '@internal/utils/casts';
 import { structuredError } from '@internal/utils/structured-error';
 import type { CodecRef } from './ast/codec-types';
@@ -16,8 +22,8 @@ import {
   type SelectAst,
   SubqueryExpr,
 } from './ast/types';
+import type { CodecIdsWithTrait } from './codec-ids-with-trait';
 import {
-  type BooleanCodecId,
   type CodecExpression,
   type CodecTypesBase,
   type ComparisonOperand,
@@ -31,8 +37,24 @@ import {
   toExpr,
 } from './expression';
 import { ExpressionImpl } from './expression-impl';
+import type { ExecutionContext } from './query-lane-context';
 
 type CodecTypes = Record<string, { readonly input: unknown }>;
+
+export type BooleanCodecId<CT extends CodecTypes> = CodecIdsWithTrait<CT, ['boolean']>;
+
+export function booleanCodecIdOf<TContract extends Contract<SqlStorage>>(
+  context: ExecutionContext<TContract>,
+): BooleanCodecId<ExtractCodecTypes<TContract>> {
+  const descriptor = [...context.codecDescriptors.values()].find(({ traits }) =>
+    traits.includes('boolean'),
+  );
+  assertDefined(descriptor, 'The stack registers no codec with the boolean trait');
+  return blindCast<
+    BooleanCodecId<ExtractCodecTypes<TContract>>,
+    'the descriptor registry of a context is built from its contract, so its codec with the boolean trait is the one the contract codec types name'
+  >(descriptor.codecId);
+}
 
 export type BooleanCodecType<CT extends CodecTypes, N extends boolean = boolean> = {
   codecId: BooleanCodecId<CT>;

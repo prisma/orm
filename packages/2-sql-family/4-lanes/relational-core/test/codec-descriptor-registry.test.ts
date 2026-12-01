@@ -6,11 +6,8 @@ import { describe, expect, it } from 'vitest';
 import { createTestSqlNamespace } from '../../../1-core/contract/test/test-support';
 import type { AnyCodecDescriptor } from '../src/ast/codec-types';
 import { buildCodecDescriptorRegistry } from '../src/codec-descriptor-registry';
-import {
-  booleanCodecIdOf,
-  type CodecDescriptorRegistry,
-  type ExecutionContext,
-} from '../src/query-lane-context';
+import { booleanCodecIdOf } from '../src/functions';
+import type { CodecDescriptorRegistry, ExecutionContext } from '../src/query-lane-context';
 
 const DATA_TYPE_OF_CODEC: Readonly<Record<string, string>> = {
   'lib/a@1': 'lib/a',

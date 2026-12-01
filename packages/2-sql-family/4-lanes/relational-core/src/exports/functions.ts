@@ -1,6 +1,9 @@
+export { isExpressionNode } from '../ast/expression-node';
 export {
+  type BooleanCodecId,
   type BooleanCodecType,
   type BuiltinFunctions,
+  booleanCodecIdOf,
   createFunctions,
   type FunctionCondition,
   type Functions,

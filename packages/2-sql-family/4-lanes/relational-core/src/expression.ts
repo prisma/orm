@@ -17,6 +17,7 @@ import type {
   UpdateAst,
 } from './ast/types';
 import { OperationExpr, ParamRef, RawExpr, RawQueryAst } from './ast/types';
+import type { CodecIdsWithTrait } from './codec-ids-with-trait';
 import type { Subquery } from './functions';
 import { planFromAst, type SqlQueryPlan } from './plan';
 
@@ -63,20 +64,6 @@ export type Expression<T extends ScopeField> = QueryOperationReturn & {
   readonly returnType: T;
   buildAst(): AstExpression;
 };
-
-type CodecIdsWithTrait<
-  CT extends Record<string, { readonly input: unknown }>,
-  RequiredTraits extends readonly string[],
-> = {
-  [K in keyof CT & string]: CT[K] extends { readonly traits: infer T }
-    ? [RequiredTraits[number]] extends [T]
-      ? K
-      : never
-    : never;
-}[keyof CT & string];
-
-export type BooleanCodecId<CT extends Record<string, { readonly input: unknown }>> =
-  CodecIdsWithTrait<CT, ['boolean']>;
 
 type NullSuffix<N> = N extends true ? null : never;
 

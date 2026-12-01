@@ -4,9 +4,8 @@ import type {
   ExtractQueryOperationTypes,
   SqlStorage,
 } from '@internal/sql-contract/types';
-import { type AnyExpression, isExpressionNode } from '@internal/sql-relational-core/ast';
+import type { AnyExpression } from '@internal/sql-relational-core/ast';
 import {
-  type BooleanCodecId,
   type CodecExpression,
   type Expression,
   ExpressionImpl,
@@ -16,12 +15,14 @@ import {
   type RawSqlInterpolation,
   type ScopeField,
 } from '@internal/sql-relational-core/expression';
-import { createFunctions } from '@internal/sql-relational-core/functions';
-import type { IndexReference } from '@internal/sql-relational-core/index-reference';
 import {
+  type BooleanCodecId,
   booleanCodecIdOf,
-  type ExecutionContext,
-} from '@internal/sql-relational-core/query-lane-context';
+  createFunctions,
+  isExpressionNode,
+} from '@internal/sql-relational-core/functions';
+import type { IndexReference } from '@internal/sql-relational-core/index-reference';
+import type { ExecutionContext } from '@internal/sql-relational-core/query-lane-context';
 import { blindCast } from '@internal/utils/casts';
 import { codecTraits } from './column-codec';
 import { checkedOrderByItem } from './order-by-guards';
