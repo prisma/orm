@@ -26,7 +26,7 @@ describe('SqliteMigrationRunner - Basic Execution', { timeout: timeouts.database
   });
 
   it('applies an additive plan, creating the table and writing signature and ledger', async () => {
-    testDb = createTestDatabase();
+    testDb = await createTestDatabase();
     const { driver } = testDb;
     const planner = sqliteTargetDescriptor.createPlanner(controlAdapter);
     const runner = sqliteTargetDescriptor.createRunner(familyInstance);
@@ -74,7 +74,7 @@ describe('SqliteMigrationRunner - Basic Execution', { timeout: timeouts.database
     expect(tableRow.rows[0]!.cnt).toBe(1);
 
     const signatureRow = await driver.query<{ core_hash: string; profile_hash: string }>(
-      'SELECT core_hash, profile_hash FROM _prisma_marker WHERE space = ?',
+      'SELECT core_hash, profile_hash FROM prisma_signatures WHERE space = ?',
       ['app'],
     );
     expect(signatureRow.rows[0]).toMatchObject({
@@ -83,7 +83,7 @@ describe('SqliteMigrationRunner - Basic Execution', { timeout: timeouts.database
     });
 
     const ledgerRow = await driver.query<{ destination_core_hash: string; operations: string }>(
-      'SELECT destination_core_hash, operations FROM _prisma_ledger ORDER BY id DESC LIMIT 1',
+      'SELECT destination_core_hash, operations FROM prisma_ledger ORDER BY id DESC LIMIT 1',
     );
     expect(ledgerRow.rows[0]).toMatchObject({
       destination_core_hash: contract.storage.storageHash,
@@ -92,7 +92,7 @@ describe('SqliteMigrationRunner - Basic Execution', { timeout: timeouts.database
   });
 
   it('when schema already matches, executes empty plan and still upserts signature and appends ledger', async () => {
-    testDb = createTestDatabase();
+    testDb = await createTestDatabase();
     const { driver } = testDb;
     const planner = sqliteTargetDescriptor.createPlanner(controlAdapter);
     const runner = sqliteTargetDescriptor.createRunner(familyInstance);
@@ -157,13 +157,13 @@ describe('SqliteMigrationRunner - Basic Execution', { timeout: timeouts.database
     });
 
     const signatureCount = await driver.query<{ cnt: number }>(
-      'SELECT COUNT(*) as cnt FROM _prisma_marker WHERE space = ?',
+      'SELECT COUNT(*) as cnt FROM prisma_signatures WHERE space = ?',
       ['app'],
     );
     expect(signatureCount.rows[0]!.cnt).toBe(1);
 
     const ledgerCount = await driver.query<{ cnt: number }>(
-      'SELECT COUNT(*) as cnt FROM _prisma_ledger',
+      "SELECT COUNT(*) as cnt FROM prisma_ledger WHERE space <> '_prisma'",
     );
     expect(ledgerCount.rows[0]!.cnt).toBe(2);
   });
