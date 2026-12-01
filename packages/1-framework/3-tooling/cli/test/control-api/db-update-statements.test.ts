@@ -140,7 +140,7 @@ describe('executeDbUpdate with statements', () => {
           message: 'Cannot update the database: its contract snapshot cannot be read',
           why: expect.stringMatching(
             new RegExp(
-              `^The contract snapshot \\S+, the copy of the contract the database was last updated to, cannot be read: .*${escaped(reason)}.*\\. ${escaped(WITHOUT_SNAPSHOT)}$`,
+              `^The contract snapshot \\S+, the previous version of your contract that db update compares your contract with, cannot be read: .*${escaped(reason)}.*\\. ${escaped(WITHOUT_SNAPSHOT)}$`,
             ),
           ),
           fix: expect.stringMatching(

@@ -1663,7 +1663,7 @@ export class PostgresControlAdapter implements SqlControlAdapter<'postgres'> {
       column: string;
       kind: string;
       name: string;
-      identity: string;
+      owner: string | null;
       policy_schema: string | null;
       policy_table: string | null;
     }>(COLUMN_DEPENDENTS_SQL, [schema, readSchemas]);
@@ -1674,7 +1674,7 @@ export class PostgresControlAdapter implements SqlControlAdapter<'postgres'> {
         column: row.column,
         kind: row.kind,
         name: row.name,
-        identity: row.identity,
+        table: row.owner ?? undefined,
         policyOn:
           row.policy_schema === null || row.policy_table === null
             ? undefined
@@ -1707,11 +1707,14 @@ export class PostgresControlAdapter implements SqlControlAdapter<'postgres'> {
 }
 
 /**
- * The objects that keep `DROP COLUMN` without `CASCADE` from dropping a column of a table in schema `$1`: those that depend on the column normally and not also automatically, as the table's own constraints and indexes do, apart from the policies of tables in the schemas `$2` that the table listing returns, which introspection reads as policies; a policy of a table the connecting role cannot see is kept, since no table node carries it. Each object's dependencies on one column are grouped in a single pass over `pg_depend`, so the cost stays linear in the number of dependents. A view is named, not its `_RETURN` rule; a generated column is named, not its expression; a policy comes with its own name and table; any other object with the kind and schema-qualified identity `pg_identify_object` gives it. Each object's own name is the last of the names `pg_identify_object_as_address` gives it.
+ * The objects that keep `DROP COLUMN` without `CASCADE` from dropping a column of a table in schema `$1`: those that depend on the column normally and not also automatically, as the table's own constraints and indexes do, apart from the policies of tables in the schemas `$2` that the table listing returns, which introspection reads as policies; a policy of a table the connecting role cannot see is kept, since no table node carries it. Each object's dependencies on one column are grouped in a single pass over `pg_depend`, so the cost stays linear in the number of dependents. A view is named, not its `_RETURN` rule; a generated column is named, not its expression; a policy comes with its own name and table; any other object with the kind and schema-qualified identity `pg_identify_object` gives it. An object that belongs to a table, such as a constraint, trigger, rule or generated column, is named by the last of the names `pg_identify_object_as_address` gives it, with its schema-qualified table as its owner; any other object, such as a view, by its schema-qualified identity.
  */
 const COLUMN_DEPENDENTS_SQL = `SELECT t.relname AS "table", a.attname AS "column", o.type AS "kind",
-  COALESCE(p.polname, oa.object_names[cardinality(oa.object_names)], o.identity) AS "name",
-  o.identity AS "identity", pn.nspname AS "policy_schema", pc.relname AS "policy_table"
+  COALESCE(p.polname, CASE WHEN cardinality(oa.object_names) >= 3
+    THEN oa.object_names[cardinality(oa.object_names)] END, o.identity) AS "name",
+  CASE WHEN cardinality(oa.object_names) >= 3
+    THEN oa.object_names[1] || '.' || oa.object_names[2] END AS "owner",
+  pn.nspname AS "policy_schema", pc.relname AS "policy_table"
 FROM (
   SELECT dep.classid, dep.objid, dep.objsubid, dep.refobjid, dep.refobjsubid
   FROM pg_catalog.pg_depend dep

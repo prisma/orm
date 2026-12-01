@@ -4,15 +4,15 @@ import {
   modelDisplayName,
 } from '@internal/framework-components/control';
 
-/** The databases a refusal's by-hand change is for: the rename it offers may alter their structure, so no snapshot is shared yet. */
-export const APPLIED_DATABASES = 'each database you apply this rename to';
+/** The databases a refusal's by-hand change is for, after "pass that rename, then,": the rename it offers may alter their structure, so no snapshot is shared yet. */
+export const APPLIED_DATABASES = 'in each database you run it against';
 
 /**
- * The commands a refusal for a narrower command points to. `{bin}` stands for the binary the user
- * ran, which the surface that renders the refusal fills in; the family does not know it, nor the
- * `--config` and `--db` of the run, so it names commands and never gives one to run as written.
+ * The commands a refusal for a narrower command points to. The family knows neither the binary the
+ * user ran nor the run's `--config` and `--db`, so it names the commands without them, and the CLI
+ * gives the command to run.
  */
-export const COMMANDS_ALLOWING_EVERY_CHANGE = '`{bin} db update` or `{bin} migration plan`';
+export const COMMANDS_ALLOWING_EVERY_CHANGE = '`db update` or `migration plan`';
 
 /** Joins items into text: "a", "a and b", "a, b and c". */
 export function joinedList(items: readonly string[]): string {

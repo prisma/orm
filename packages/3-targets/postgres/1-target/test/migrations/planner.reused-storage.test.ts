@@ -996,7 +996,7 @@ describe('Postgres planner, a new field stored in the column of a field the chan
         {
           kind: 'policy',
           name: 'audit_read',
-          identity: 'audit_read on ext.audit',
+          table: 'ext.audit',
           policyOn: { schemaName: 'ext', table: 'audit' },
         },
         'row-level security policy "audit_read" of table "ext.audit" uses it, and the contract does not declare table "ext.audit"',
@@ -1005,8 +1005,8 @@ describe('Postgres planner, a new field stored in the column of a field the chan
         'no table, such as a view, read from the database',
         {
           kind: 'view',
-          name: 'user_names',
-          identity: 'reporting.user_names',
+          name: 'reporting.user_names',
+          table: undefined,
           policyOn: undefined,
         },
         'view "reporting.user_names" uses it and would stop the drop',
@@ -1016,10 +1016,10 @@ describe('Postgres planner, a new field stored in the column of a field the chan
         {
           kind: 'table constraint',
           name: 'posts_author_n_fkey',
-          identity: 'posts_author_n_fkey on ext.posts',
+          table: 'ext.posts',
           policyOn: undefined,
         },
-        'table constraint "posts_author_n_fkey on ext.posts" uses it and would stop the drop',
+        'constraint "posts_author_n_fkey" on table "ext.posts" uses it and would stop the drop',
       ],
     ])('%s', async (_, dependent, reason) => {
       const from = contractOf('from', fromUsers);
@@ -1048,7 +1048,7 @@ describe('Postgres planner, a new field stored in the column of a field the chan
               column: 'n',
               kind: 'policy',
               name: 'posts_read',
-              identity: 'posts_read on public.posts',
+              table: 'public.posts',
               policyOn: { schemaName: 'public', table: 'posts' },
             },
           ],
@@ -1061,7 +1061,7 @@ describe('Postgres planner, a new field stored in the column of a field the chan
         'Cannot drop column "users"."n": row-level security policy "posts_read" of table "posts" uses it, and the database does not show that table to the role db update connects as, so "posts_read" would stop the drop',
       );
       expect(result.kind === 'failure' ? result.conflicts[0]?.why : undefined).toBe(
-        'Your contract removes field "User.nick" and adds field "User.alias", stored in the same column, "n". Deleting the values of "User.nick" would drop column "n". Row-level security policy "posts_read" of table "posts" uses it, and the database does not show that table to the role db update connects as, so dropping the column would fail. Drop or change "posts_read" first. To keep the values of column "n" for "User.alias", pass `--rename User.nick:User.alias`. To give "User.alias" its own values, pass that rename, then change the values of column "n" yourself in each database you apply this rename to.',
+        'Your contract removes field "User.nick" and adds field "User.alias", stored in the same column, "n". Deleting the values of "User.nick" would drop column "n". Row-level security policy "posts_read" of table "posts" uses it, and the database does not show that table to the role db update connects as, so dropping the column would fail. Drop or change "posts_read" first. To keep the values of column "n" for "User.alias", pass `--rename User.nick:User.alias`. To give "User.alias" its own values, pass that rename, then, in each database you run it against, change the values of column "n" yourself.',
       );
     });
 
@@ -1077,7 +1077,7 @@ describe('Postgres planner, a new field stored in the column of a field the chan
               column: 'n',
               kind: 'table constraint',
               name: 'posts_author_n_fkey',
-              identity: 'posts_author_n_fkey on ext.posts',
+              table: 'ext.posts',
               policyOn: undefined,
             },
           ],
@@ -1086,7 +1086,7 @@ describe('Postgres planner, a new field stored in the column of a field the chan
       };
       const result = planResult(from, to, [], start);
       expect(result.kind === 'failure' ? result.conflicts[0]?.why : undefined).toBe(
-        'Your contract removes field "User.nick" and adds field "User.alias", stored in the same column, "n". Deleting the values of "User.nick" would drop column "n". Table constraint "posts_author_n_fkey on ext.posts" uses column "n", so dropping the column would fail. Drop or change "posts_author_n_fkey" first. To keep the values of column "n" for "User.alias", pass `--rename User.nick:User.alias`. To give "User.alias" its own values, pass that rename, then change the values of column "n" yourself in each database you apply this rename to.',
+        'Your contract removes field "User.nick" and adds field "User.alias", stored in the same column, "n". Deleting the values of "User.nick" would drop column "n". Constraint "posts_author_n_fkey" on table "ext.posts" uses column "n", so dropping the column would fail. Drop or change "posts_author_n_fkey" first. To keep the values of column "n" for "User.alias", pass `--rename User.nick:User.alias`. To give "User.alias" its own values, pass that rename, then, in each database you run it against, change the values of column "n" yourself.',
       );
     });
 

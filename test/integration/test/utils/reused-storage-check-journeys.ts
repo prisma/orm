@@ -106,7 +106,7 @@ export async function reusedKeyColumnRouteJourney(journey: StoredNameJourney): P
     (error.nextActions ?? []).map(({ label }) => label).join('\n'),
     'K2.03: the route',
   ).toContain(
-    'To give "User.userId" its own values, pass that rename, then change the values in column "id" and the values in table "posts" that refer to them yourself, in each database you apply this rename to.',
+    'To give "User.userId" its own values, pass that rename, then, in each database you run it against, make two changes yourself: give column "id" its new values, and set column "author_id" of table "posts" to the new value of the row it refers to.',
   );
   if (journey.command === 'db update') {
     await planAndApply(journey, ['--rename', 'User.id:User.userId'], 'K2.04');

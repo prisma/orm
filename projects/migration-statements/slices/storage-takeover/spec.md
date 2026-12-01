@@ -17,7 +17,7 @@ model Account {                    model Person {
 
 ```text
 $ prisma db update
-Your contract removes model "Account" and adds model "Person", stored in the same place as "Account", so the rows of "Account" are still there. Renaming keeps them as rows of "Person". Deleting deletes them, so "Person" starts empty. Your answer counts for all the databases whose structure already matches your contract: db update records it once and will not ask this question on the others. So give it while connected to a database that still holds the data this question is about.
+Your contract removes model "Account" and adds model "Person", stored in the same place as "Account", so the rows of "Account" are still there. Renaming keeps them as rows of "Person". Deleting deletes them, so "Person" starts empty. Your change needs nothing in the database's structure to change, so the databases whose structure already matches your contract share one answer: db update records the first answer and will not ask this question on any of them again. So answer while connected to a database that still holds the data this question is about.
 ✘ [CLI.CONSENT_REQUIRED] This command requires explicit consent, but it was not provided.
 → Run the command again with --rename Account:Person
 → Run the command again with --delete Account

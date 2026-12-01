@@ -10,9 +10,7 @@ import { reconstructGraph } from '@internal/migration-tools/migration-graph';
 import { advanceRef, readRefs } from '@internal/migration-tools/refs';
 import { spaceMigrationDirectory, spaceRefsDirectory } from '@internal/migration-tools/spaces';
 import { ifDefined } from '@internal/utils/defined';
-import { InvariantError } from '@internal/utils/invariant-error';
 import { isStructuredError } from '@internal/utils/structured-error';
-import type { FutureCase } from '@internal/utils/types';
 import type { Block, Presentations } from '@prisma/cli-engine';
 import { flag, noDataLines } from '@prisma/cli-engine';
 import {
@@ -40,29 +38,16 @@ import {
 } from '../../control-api/operations/plan-arguments';
 import type { RefPointerWriter } from '../../control-api/operations/ref-advancement';
 import { retryCommandFor } from '../../control-api/operations/ref-resolution';
-import {
-  MATCHING_DATABASES,
-  prepareAppliedSnapshot,
-  STRUCTURE_UNCHANGED,
-} from '../../control-api/operations/storage-contract';
-import {
-  enumValueByHand,
-  matchConsents,
-  notTheNewEnumValue,
-} from '../../control-api/statements/plan-questions';
+import { prepareAppliedSnapshot } from '../../control-api/operations/storage-contract';
+import { matchConsents } from '../../control-api/statements/plan-questions';
 import { renamedAndDeleted } from '../../control-api/statements/resolve-statements';
 import { statementFlag } from '../../control-api/statements/statement-flag';
-import {
-  ENTITY_WORDS,
-  isStatementVerb,
-  type StatementText,
-} from '../../control-api/statements/statement-text';
+import { isStatementVerb, type StatementText } from '../../control-api/statements/statement-text';
 import type {
   AskedDataLoss,
   AskedSubject,
   CreateControlClient,
   DbUpdateSuccess,
-  DeletedSubject,
 } from '../../control-api/types';
 import {
   CliStructuredError,
@@ -100,6 +85,7 @@ import { promptPlanQuestions } from '../plan-question-prompt';
 import { reportPrismaSpaceApplied } from '../prisma-space-report';
 import { controlProgressReporter } from '../progress';
 import { dbUpdateStatementVerbs } from '../statement-verbs';
+import { unchangedStorageDeleteWarning } from './deleted-data';
 import { migrationResultBlocks, migrationResultNextActions } from './migration-blocks';
 import { plannerWarningsCollector } from './planner-warnings';
 import { prepareMigrationRun, storageHashOf } from './prepare';
@@ -111,82 +97,6 @@ import {
   refAdvancementRefusal,
 } from './ref-advancement';
 import { unrecordedSnapshotWarning } from './unrecorded-snapshots';
-
-/**
- * Said after `db update --delete` at a storage the run did not change, when the run recorded its
- * answer: the answer is recorded for every database there, so each other one that still holds the
- * earlier data is changed by hand, as the kind of subject needs.
- */
-function unchangedStorageDeleteWarning(deleted: readonly DeletedSubject[]): string {
-  const edits = deleted.map(byHandEdit);
-  const [only] = edits;
-  const byHand =
-    edits.length === 1 && only !== undefined
-      ? `this run's answer, ${only.answer}, counts for ${MATCHING_DATABASES}, and db update will not ask it again on the others. Make the same change by hand in each of those databases that still holds ${only.data}${only.how === undefined ? '.' : `: ${only.how}`}`
-      : `this run's answers count for ${MATCHING_DATABASES}, and db update will not ask them again on the others. Make the same changes by hand in each of those databases that still holds the data they deleted. ${edits.map(({ alone }) => alone).join(' ')}`;
-  return `${STRUCTURE_UNCHANGED}, so ${byHand} A database you already changed needs nothing more.`;
-}
-
-function capitalized(text: string): string {
-  return `${text.charAt(0).toUpperCase()}${text.slice(1)}`;
-}
-
-/**
- * A deleted subject's answer as the warning quotes it, the data it leaves in another database, how
- * to change that data by hand when "the same change" does not say it, and that change as sentences
- * of their own.
- */
-interface ByHandEdit {
-  readonly answer: string;
-  readonly data: string;
-  readonly how?: string;
-  readonly alone: string;
-}
-
-function byHandEdit(deleted: DeletedSubject): ByHandEdit {
-  const { subject, text, added, enumValue } = deleted;
-  const named = (kind: keyof typeof ENTITY_WORDS) => `${ENTITY_WORDS[kind]} "${text}"`;
-  switch (subject.kind) {
-    case 'model':
-      return {
-        answer: `delete the rows of ${named(subject.kind)}`,
-        data: `rows of "${text}"`,
-        alone: `Delete the rows of ${named(subject.kind)}.`,
-      };
-    case 'enumValue': {
-      if (enumValue === undefined) {
-        throw new InvariantError(`A deleted enum value has a stored value: ${text}`);
-      }
-      const how = `change ${enumValueByHand(enumValue, false)}.${notTheNewEnumValue(enumValue, added)}`;
-      return {
-        answer: `delete ${named(subject.kind)}`,
-        data: enumValue.value,
-        how,
-        alone: capitalized(how),
-      };
-    }
-    case 'field':
-    case 'valueObjectField': {
-      const newField = added === undefined ? 'the new field' : `"${added}"`;
-      return {
-        answer: `delete the values of ${named(subject.kind)}`,
-        data: `values of "${text}"`,
-        how: `clear them, or replace them with the values ${newField} should hold.`,
-        alone: `Clear the values of "${text}", or replace them with the values ${newField} should hold.`,
-      };
-    }
-    case 'storage':
-      return {
-        answer: `delete the data of ${named(subject.kind)}`,
-        data: `data of ${named(subject.kind)}`,
-        alone: `Delete the data of ${named(subject.kind)}.`,
-      };
-    default: {
-      const later: FutureCase = subject.kind;
-      throw new InvariantError(`db update applied a statement of the subject kind "${later}".`);
-    }
-  }
-}
 
 function updatePresentations(inputs: {
   readonly document: MigrationCommandResult;
@@ -696,7 +606,7 @@ export function createDbUpdateCommand(
                   ? undefined
                   : {
                       applied: result.value.appliedStatements,
-                      deleted: (result.value.deletedSubjects ?? []).map(({ text }) => text),
+                      deleted: result.value.deletedSubjects ?? [],
                       rerun: cliCommand(
                         cliInvocation(ctx, args.flags.db),
                         'db update',

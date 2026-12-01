@@ -32,7 +32,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "64d633a3d4ebac27",
+    "fingerprint": "6f293619dffb873f",
     "reason": "The PostgreSQL schema tree holds the server's version as the number `serverVersionNumber`, read from `server_version_num`, in place of the text `pgVersion` (prisma/orm#31218). `markerLocation` is now typed `string`, no longer the literal `\"prisma_contract.marker\"`, and the class gains the method `readSignatureDiscriminated`, which reads a space's row of `prisma.signatures` (prisma/orm#31234). The class gains `databaseConfigLocation`, `readDatabaseConfig`, which reads the policies from `prisma.config` whatever `prisma.signatures` holds, and a public `recordDatabasePolicies`; `readMarker` and `readAllMarkers` no longer read `prisma.config`, and `readSignatureDiscriminated`, which had become the same read as `readMarkerDiscriminated`, is gone. It also uses PostgresExtensionLocation, which now carries a catch-all member. `markerLocation` is now typed `string`, no longer the literal `\"prisma_contract.marker\"` (prisma/orm#31234). The class gains `databaseConfigLocation`, `readDatabaseConfig`, which reads the policies from `prisma.config` whatever `prisma.signatures` holds, and a public `recordDatabasePolicies`; reading a space's signature no longer reads `prisma.config`. The contract marker is now called the contract signature, after the command that writes it, `db sign`: `bootstrapSignMarkerQueries` is `bootstrapSignQueries`, `ContractMarkerRecord` is `ContractSignatureRecord`, `initMarker` is `initSignature`, `insertMarker` is `insertSignature`, `lockMarker` is `lockSignature`, `MarkerDestination` is `ContractSignatureDestination`, `MarkerInsert` is `ContractSignatureInsert`, `markerLocation` is `signatureLocation`, `MarkerReadResult` is `ContractSignatureReadResult`, `readAllMarkers` is `readAllSignatures`, `readMarker` is `readSignature`, `readMarkerDiscriminated` is `readSignatureDiscriminated` and `updateMarker` is `updateSignature`. Its introspection now reads each column's dependents from `pg_depend`, which the schema tree carries as `columnDependents` (prisma/orm#31295)."
   },
   {
@@ -41,7 +41,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "64d633a3d4ebac27",
+    "fingerprint": "6f293619dffb873f",
     "reason": "The PostgreSQL schema tree holds the server's version as the number `serverVersionNumber`, read from `server_version_num`, in place of the text `pgVersion` (prisma/orm#31218). `markerLocation` is now typed `string`, no longer the literal `\"prisma_contract.marker\"`, and the class gains the method `readSignatureDiscriminated`, which reads a space's row of `prisma.signatures` (prisma/orm#31234). The class gains `databaseConfigLocation`, `readDatabaseConfig`, which reads the policies from `prisma.config` whatever `prisma.signatures` holds, and a public `recordDatabasePolicies`; `readMarker` and `readAllMarkers` no longer read `prisma.config`, and `readSignatureDiscriminated`, which had become the same read as `readMarkerDiscriminated`, is gone. It also uses PostgresExtensionLocation, which now carries a catch-all member. `markerLocation` is now typed `string`, no longer the literal `\"prisma_contract.marker\"` (prisma/orm#31234). The class gains `databaseConfigLocation`, `readDatabaseConfig`, which reads the policies from `prisma.config` whatever `prisma.signatures` holds, and a public `recordDatabasePolicies`; reading a space's signature no longer reads `prisma.config`. The contract marker is now called the contract signature, after the command that writes it, `db sign`: `bootstrapSignMarkerQueries` is `bootstrapSignQueries`, `ContractMarkerRecord` is `ContractSignatureRecord`, `initMarker` is `initSignature`, `insertMarker` is `insertSignature`, `lockMarker` is `lockSignature`, `MarkerDestination` is `ContractSignatureDestination`, `MarkerInsert` is `ContractSignatureInsert`, `markerLocation` is `signatureLocation`, `MarkerReadResult` is `ContractSignatureReadResult`, `readAllMarkers` is `readAllSignatures`, `readMarker` is `readSignature`, `readMarkerDiscriminated` is `readSignatureDiscriminated` and `updateMarker` is `updateSignature`. Its introspection now reads each column's dependents from `pg_depend`, which the schema tree carries as `columnDependents` (prisma/orm#31295)."
   },
   {
@@ -203,7 +203,7 @@
     "test": "constructor",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "a2e1be6434011470",
+    "fingerprint": "ecaec51de0b41b25",
     "reason": "The PostgreSQL schema tree holds the server's version as the number `serverVersionNumber`, read from `server_version_num`, in place of the text `pgVersion` (prisma/orm#31218). It also uses PostgresExtensionLocation, which now carries a catch-all member. Each table now carries `columnDependents`, the objects in the database that use each column, read from `pg_depend` (prisma/orm#31295)."
   },
   {
@@ -212,7 +212,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "a2e1be6434011470",
+    "fingerprint": "ecaec51de0b41b25",
     "reason": "The PostgreSQL schema tree holds the server's version as the number `serverVersionNumber`, read from `server_version_num`, in place of the text `pgVersion` (prisma/orm#31218). It also uses PostgresExtensionLocation, which now carries a catch-all member. Each table now carries `columnDependents`, the objects in the database that use each column, read from `pg_depend` (prisma/orm#31295)."
   },
   {
@@ -221,7 +221,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "a2e1be6434011470",
+    "fingerprint": "ecaec51de0b41b25",
     "reason": "The PostgreSQL schema tree holds the server's version as the number `serverVersionNumber`, read from `server_version_num`, in place of the text `pgVersion` (prisma/orm#31218). It also uses PostgresExtensionLocation, which now carries a catch-all member. Each table now carries `columnDependents`, the objects in the database that use each column, read from `pg_depend` (prisma/orm#31295)."
   },
   {
@@ -230,7 +230,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "f50da04faaae6360",
+    "fingerprint": "5806b44c2bfc51a9",
     "reason": "The PostgreSQL schema tree holds the server's version as the number `serverVersionNumber`, read from `server_version_num`, in place of the text `pgVersion` (prisma/orm#31218). It also uses PostgresExtensionLocation, which now carries a catch-all member. Each table now carries `columnDependents`, the objects in the database that use each column, read from `pg_depend` (prisma/orm#31295)."
   },
   {
@@ -239,7 +239,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "3acfecc6abcb500e",
+    "fingerprint": "5b9e9b3c8653f85f",
     "reason": "It uses ColumnDefault, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. Each table now carries `columnDependents`, the objects in the database that use each column, read from `pg_depend` (prisma/orm#31295)."
   },
   {
@@ -248,7 +248,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "3acfecc6abcb500e",
+    "fingerprint": "5b9e9b3c8653f85f",
     "reason": "It uses ColumnDefault, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. Each table now carries `columnDependents`, the objects in the database that use each column, read from `pg_depend` (prisma/orm#31295)."
   },
   {
@@ -257,7 +257,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "26c71415ae68973a",
+    "fingerprint": "009d7e316b266d7a",
     "reason": "It uses ColumnDefault, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. Each table now carries `columnDependents`, the objects in the database that use each column, read from `pg_depend` (prisma/orm#31295)."
   },
   {
@@ -275,7 +275,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "f6d2ef3173c8865e",
+    "fingerprint": "9197a5bfe18340eb",
     "reason": "It uses ColumnDefault, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. Each table now carries `columnDependents`, the objects in the database that use each column, read from `pg_depend` (prisma/orm#31295)."
   },
   {
@@ -284,7 +284,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "f6d2ef3173c8865e",
+    "fingerprint": "9197a5bfe18340eb",
     "reason": "It uses ColumnDefault, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. Each table now carries `columnDependents`, the objects in the database that use each column, read from `pg_depend` (prisma/orm#31295)."
   },
   {
@@ -293,7 +293,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "cf4ac4e93f5e2c73",
+    "fingerprint": "c560a2c82dd59f8c",
     "reason": "It uses ColumnDefault, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. Each table now carries `columnDependents`, the objects in the database that use each column, read from `pg_depend` (prisma/orm#31295)."
   },
   {
@@ -1958,7 +1958,7 @@
     "test": "constructor",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "3acfecc6abcb500e",
+    "fingerprint": "5b9e9b3c8653f85f",
     "reason": "Each table it takes now carries `columnDependents`, the objects in the database that use each column, read from `pg_depend`, so the planner can refuse to drop a reused column that another object would block (prisma/orm#31295)."
   }
 ]

@@ -173,10 +173,11 @@ export function dbUpdateRowsWithoutValueAdvice(
   migrationPlan: MigrationPlanArguments,
   invocation: CliInvocation,
 ): RunnerAdvice {
-  const flags = backfillFlags(reports);
+  const backfills = backfillFlags(reports);
+  const flags = distinct([...(invocation.statementArgs ?? []), ...backfills]);
   const plan = printedWayToTarget(invocation, migrationPlan, flags);
   const planned =
-    flags.length === 0
+    backfills.length === 0
       ? []
       : plan.kind === 'on-disk'
         ? [chooseAction(plan.text)]

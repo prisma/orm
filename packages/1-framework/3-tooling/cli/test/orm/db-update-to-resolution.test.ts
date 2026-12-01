@@ -15,6 +15,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ControlClient } from '../../src/control-api/types';
 import { BIN_GROUPS, createBinCommands } from '../../src/orm/cli';
 import {
+  askingToDelete,
   askingToDeleteAccount,
   askingToDeleteNamespace,
 } from '../helpers/asking-to-delete-account';
@@ -468,6 +469,7 @@ describe('db update --to bundle resolution', () => {
             operationIndexes: [],
             description: 'rename model "Account" to "Person"',
           },
+          answer: 'rename model "Account" to "Person"',
           repeat: ' The command below gives the same answer.',
           deleted: [],
           prompted: false,
@@ -480,11 +482,66 @@ describe('db update --to bundle resolution', () => {
             operationIndexes: [0],
             description: 'delete model "Account"',
           },
+          answer: 'delete the rows of model "Account"',
           repeat:
-            ' The command below gives the same answer. Its --delete also deletes anything the app has written since this run where "Account" was stored, so run it before the app writes more.',
-          deleted: [{ subject: { kind: 'model', model: 'Account' }, text: 'Account' }],
+            ' The command below gives the same answer. Its --delete also deletes rows of "Person" the app has written since this run, so run it before the app writes more.',
+          deleted: [
+            { subject: { kind: 'model', model: 'Account' }, text: 'Account', added: 'Person' },
+          ],
           prompted,
         })),
+        {
+          statement: ['--delete', 'User.nick'],
+          applied: {
+            verb: 'delete',
+            statement: {
+              kind: 'delete',
+              subject: { kind: 'field', model: 'User', field: 'nick' },
+            },
+            operationIndexes: [0],
+            description: 'delete field "User.nick"',
+          },
+          answer: 'delete the values of field "User.nick"',
+          repeat:
+            ' The command below gives the same answer. Its --delete also deletes values of "User.alias" the app has written since this run, so run it before the app writes more.',
+          deleted: [
+            {
+              subject: { kind: 'field', model: 'User', field: 'nick' },
+              text: 'User.nick',
+              added: 'User.alias',
+              addedOptional: false,
+            },
+          ],
+          prompted: false,
+        },
+        {
+          statement: ['--delete', 'Status.CANCELLED'],
+          applied: {
+            verb: 'delete',
+            statement: {
+              kind: 'delete',
+              subject: { kind: 'enumValue', enum: 'Status', member: 'CANCELLED' },
+            },
+            operationIndexes: [0],
+            description: 'delete enum value "Status.CANCELLED"',
+          },
+          answer: 'delete enum value "Status.CANCELLED"',
+          repeat:
+            ' The command below gives the same answer. Its --delete acts again on every row that holds "cancelled", including rows the app has written since this run, so run it before the app writes more.',
+          deleted: [
+            {
+              subject: { kind: 'enumValue', enum: 'Status', member: 'CANCELLED' },
+              text: 'Status.CANCELLED',
+              added: 'Status.VOIDED',
+              enumValue: {
+                value: '"cancelled"',
+                enumText: 'Status',
+                fields: [{ text: 'Task.status', list: false, optional: false }],
+              },
+            },
+          ],
+          prompted: false,
+        },
         {
           statement: ['--delete', 'billing'],
           applied: {
@@ -496,6 +553,7 @@ describe('db update --to bundle resolution', () => {
             operationIndexes: [0],
             description: 'delete model "billing.Invoice"',
           },
+          answer: 'delete the rows of model "billing.Invoice"',
           repeat:
             ' The command below gives the same answer. Its --delete also deletes anything the app has written since this run where "billing.Invoice" was stored, so run it before the app writes more.',
           deleted: [
@@ -510,7 +568,7 @@ describe('db update --to bundle resolution', () => {
     ),
   )(
     'says an answer at an unchanged storage was not recorded, and gives the command that records it, when the snapshot cannot be replaced: $statement, answered at the prompt $prompted, store mode $mode',
-    async ({ statement, applied, repeat, deleted, prompted, mode }) => {
+    async ({ statement, applied, answer, repeat, deleted, prompted, mode }) => {
       const { cwd } = await setupFixture();
       const stale = {
         storage: { storageHash: HASH_A },
@@ -532,9 +590,11 @@ describe('db update --to bundle resolution', () => {
       mocks.dbUpdate.mockImplementation(
         statement[1] === 'billing'
           ? askingToDeleteNamespace('billing', 'Invoice', result)
-          : applied.verb === 'delete'
+          : statement[1] === 'Account'
             ? askingToDeleteAccount(result)
-            : async () => result,
+            : statement[0] === '--delete' && statement[1] !== undefined
+              ? askingToDelete(statement[1], result)
+              : async () => result,
       );
       const snapshotsDir = join(cwd, 'migrations', 'snapshots');
       await chmod(snapshotsDir, mode);
@@ -562,7 +622,7 @@ describe('db update --to bundle resolution', () => {
               ),
               why: expect.stringMatching(
                 new RegExp(
-                  `^Could not write it: .*EACCES.*\\. This run's answer \\(${escapeRegExp(applied.description)}\\) is therefore not recorded, and the next db update against one of the databases whose structure already matches your contract asks again\\.${escapeRegExp(repeat)}$`,
+                  `^Could not write it: .*EACCES.*\\. This run's answer \\(${escapeRegExp(answer)}\\) is therefore not recorded, and the next db update against one of the databases whose structure already matches your contract asks again\\.${escapeRegExp(repeat)}$`,
                 ),
               ),
               nextActions: [

@@ -42,6 +42,7 @@
 (not exported) interface DefaultOriginForks, readonly required property refName: string
 (not exported) interface DeletedSubject
 (not exported) interface DeletedSubject, readonly optional property added?: string
+(not exported) interface DeletedSubject, readonly optional property addedOptional?: boolean
 (not exported) interface DeletedSubject, readonly optional property enumValue?: StoredEnumValue
 (not exported) interface DeletedSubject, readonly required property subject: MigrationSubjectJson
 (not exported) interface DeletedSubject, readonly required property text: string

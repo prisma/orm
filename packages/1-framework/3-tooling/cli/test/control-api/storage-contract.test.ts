@@ -243,10 +243,10 @@ describe('recordStorageContract when the stored contract asks', () => {
     const recorded = await record(offlinePlannerSections(true));
 
     expect(SHARED_SNAPSHOT_ANSWER).toBe(
-      'Your answer counts for all the databases whose structure already matches your contract: db update records it once and will not ask this question on the others. So give it while connected to a database that still holds the data this question is about.',
+      "Your change needs nothing in the database's structure to change, so the databases whose structure already matches your contract share one answer: db update records the first answer and will not ask this question on any of them again. So answer while connected to a database that still holds the data this question is about.",
     );
     expect(recorded.ok && recorded.value.kind === 'kept' ? recorded.value.warning : '').toBe(
-      `Kept the contract snapshot ${relative(process.cwd(), contractSnapshotDir(migrationsDir, HASH))}/, the previous version of your contract that db update compares against for the databases whose structure already matches your contract. The comparison raises questions this run did not answer. The next db update against one of those databases asks them, and its answers count for all of those databases, so run it against one that still holds the data the questions are about.`,
+      `This run kept the contract snapshot in ${relative(process.cwd(), contractSnapshotDir(migrationsDir, HASH))}/, the previous version of your contract that db update compares your contract with. Your change needs nothing in the database's structure to change, and the comparison raises questions this run did not answer. The next db update against a database whose structure already matches your contract asks them, and its answers count for all such databases, so run it against one that still holds the data the questions are about.`,
     );
   });
 });

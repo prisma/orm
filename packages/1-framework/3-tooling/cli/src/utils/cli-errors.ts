@@ -1010,7 +1010,11 @@ export interface UnreadableSnapshot {
   readonly remedy?: { readonly fix: string; readonly nextActions: readonly NextAction[] };
 }
 
-/** What `db update` cannot do without the snapshot of the contract the database was last updated to. */
+/** What the contract snapshot is, said wherever a message names one. */
+export const CONTRACT_SNAPSHOT_IS =
+  'the previous version of your contract that db update compares your contract with';
+
+/** What `db update` cannot do without the contract snapshot it compares your contract with. */
 export const WITHOUT_SNAPSHOT =
   'Without a readable snapshot, db update cannot tell when your contract removes a model, field or enum value and adds a new one in the same place. It would not ask what to do with the data already there, and the app would read that data as belonging to the new one.';
 
@@ -1048,7 +1052,7 @@ export function errorContractSnapshotUnreadable(snapshot: UnreadableSnapshot): A
     'MIGRATION.CONTRACT_SNAPSHOT_UNREADABLE',
     'Cannot update the database: its contract snapshot cannot be read',
     {
-      why: `The contract snapshot ${snapshot.path}, the copy of the contract the database was last updated to, cannot be read: ${snapshot.reason}. ${WITHOUT_SNAPSHOT}`,
+      why: `The contract snapshot ${snapshot.path}, ${CONTRACT_SNAPSHOT_IS}, cannot be read: ${snapshot.reason}. ${WITHOUT_SNAPSHOT}`,
       fix: unreadableSnapshotAdvice(snapshot),
       nextActions:
         snapshot.remedy === undefined

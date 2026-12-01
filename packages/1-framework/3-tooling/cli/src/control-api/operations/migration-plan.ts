@@ -83,7 +83,7 @@ import {
 } from '../statements/report-applied-statements';
 import { resolveStatements } from '../statements/resolve-statements';
 import { statementFlag } from '../statements/statement-flag';
-import { isPlannedStatement, type StatementText } from '../statements/statement-text';
+import { ENTITY_WORDS, isPlannedStatement, type StatementText } from '../statements/statement-text';
 import { reportTemporaryValues, type TemporaryValueReport } from '../statements/temporary-values';
 import type { ControlClient } from '../types';
 import { errorFromCaught, readFailureReportedAsItself } from './caught-errors';
@@ -1393,7 +1393,7 @@ function sameStorageDelete(invocation: CliInvocation): DeleteUnavailable {
       case 'valueObjectField': {
         const newField = added === undefined ? 'the new field' : `"${added}"`;
         return [
-          `${cannotOffer(`the values of "${text}"`)} To give ${newField} values of its own instead:`,
+          `${cannotOffer(`the values of ${ENTITY_WORDS[kind]} "${text}"`)} To give ${newField} values of its own instead:`,
           `1. Set them by hand in each of those databases. Until you do, ${newField} holds the values of "${text}".`,
           `2. Answer with \`${statementFlag({ verb: 'rename', text: rename })}\`. The answer counts for all of those databases.`,
         ].join('\n');
@@ -1405,7 +1405,7 @@ function sameStorageDelete(invocation: CliInvocation): DeleteUnavailable {
           );
         }
         return [
-          `${cannotOffer(`the stored value ${stored.value}`)} To stop using ${stored.value} instead:`,
+          `${cannotOffer(`enum value "${text}"`)} To stop using ${stored.value} instead:`,
           `1. In each of those databases, change ${enumValueByHand(stored, true)}.${notTheNewEnumValue(stored, added)}`,
           renameStep(rename, `With no row holding ${stored.value}`),
           dbUpdateDelete(text),
@@ -1413,7 +1413,7 @@ function sameStorageDelete(invocation: CliInvocation): DeleteUnavailable {
       }
       case 'model':
         return [
-          `${cannotOffer(`the rows of "${text}"`)} To delete the rows instead:`,
+          `${cannotOffer(`the rows of model "${text}"`)} To delete the rows instead:`,
           '1. Delete them by hand in each of those databases.',
           renameStep(rename, 'With the rows gone'),
           dbUpdateDelete(text),

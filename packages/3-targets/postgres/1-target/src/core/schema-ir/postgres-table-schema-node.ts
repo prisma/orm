@@ -27,10 +27,10 @@ export interface PostgresColumnDependent {
   readonly column: string;
   /** The object's kind, as PostgreSQL's `pg_identify_object` names it, such as `view`. */
   readonly kind: string;
-  /** The object's own name, which a user types to drop or change it, such as `users_n_trg` for a trigger. */
+  /** The object's name as a user types it to drop or change it: its own name for an object that belongs to a table, such as `users_n_trg`, else its schema-qualified name, such as `ext.user_names`. */
   readonly name: string;
-  /** The object's identity as `pg_identify_object` gives it, schema-qualified and naming its table where it has one, such as `users_n_trg on public.users`. */
-  readonly identity: string;
+  /** The schema-qualified table an object that belongs to a table is on, such as `public.users`; `undefined` for any other object. */
+  readonly table: string | undefined;
   /** The DDL schema and table a policy is on; `undefined` for any other object. */
   readonly policyOn: { readonly schemaName: string; readonly table: string } | undefined;
 }

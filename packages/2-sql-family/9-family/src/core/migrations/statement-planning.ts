@@ -179,7 +179,7 @@ export type ColumnDependent =
     }
   | {
       readonly object: string;
-      /** The object's own name, which the user types to drop or change it, such as `user_names` of `view "user_names"`. */
+      /** The object's name as the user types it to drop or change it: `posts_author_n_fkey` of `constraint "posts_author_n_fkey" on table "ext.posts"`, `ext.user_names` of `view "ext.user_names"`. */
       readonly name: string;
       readonly effect: 'blocking' | 'broken';
       /**
@@ -703,7 +703,7 @@ class StatementPlanner<TCall extends StatementPlanningCall> {
     const label = `Cannot drop column "${location.table}"."${location.column}"`;
     const column = `column "${location.column}"`;
     const { lead, names } = change;
-    const routes = `To keep the values of ${column} for ${names.added}, pass ${rename}. To give ${names.added} its own values, pass that rename, then change the values of ${column} yourself in ${APPLIED_DATABASES}.`;
+    const routes = `To keep the values of ${column} for ${names.added}, pass ${rename}. To give ${names.added} its own values, pass that rename, then, ${APPLIED_DATABASES}, change the values of ${column} yourself.`;
     const dependents = this.#target.columnDependents(location);
     const notCreatedAgain = dependents.objects.flatMap((dependent) => {
       if (dependent.effect !== 'dropped' && dependent.effect !== 'lost') return [];
@@ -788,7 +788,7 @@ class StatementPlanner<TCall extends StatementPlanningCall> {
     return renameRefused(
       undefined,
       `${label}: extension "${otherSpace}" may add objects that use it`,
-      `${lead} migration plan cannot see the objects extension "${otherSpace}" adds to the database, so it cannot tell whether dropping ${column} breaks them. Run db update with \`${deletes}\` against a database instead, where they can be seen. ${routes}`,
+      `${lead} migration plan cannot see the objects extension "${otherSpace}" adds to the database, so it cannot tell whether dropping ${column} breaks them. Run \`db update ${deletes}\` against a database instead, where they can be seen. ${routes}`,
       location,
     );
   }
@@ -1241,35 +1241,30 @@ function keyedColumnRefused(
       ),
   );
   if (!primaryKey && referencing.length === 0) return undefined;
-  const referencingTables = [...new Set(referencing.map(({ table }) => table))];
-  const foreignKeys = `the foreign ${referencingTables.length === 1 ? 'key' : 'keys'} of ${referencingTables.length === 1 ? 'table' : 'tables'} ${joinedList(referencingTables.map((name) => `"${name}"`))}`;
-  const roles = [
-    ...(primaryKey ? [`it is the primary key of table "${table}"`] : []),
-    ...(referencing.length === 0
-      ? []
-      : [`${foreignKeys} ${referencingTables.length === 1 ? 'references' : 'reference'} it`]),
-  ];
   const column = `"${reused.column}"`;
   const referringColumns = joinedList(
     referencing.map((each) => `column "${each.column}" of table "${each.table}"`),
   );
+  const refer = referencing.length === 1 ? 'refers' : 'refer';
+  const roles = [
+    ...(primaryKey ? [`it is the primary key of table "${table}"`] : []),
+    ...(referencing.length === 0 ? [] : [`${referringColumns} ${refer} to it`]),
+  ];
   const keeps = [
     ...(primaryKey ? [`${column} is the primary key of table "${table}"`] : []),
     ...(referencing.length === 0
       ? []
-      : [
-          `${referringColumns} ${referencing.length === 1 ? 'refers' : 'refer'} to ${primaryKey ? 'it' : `column ${column}`}`,
-        ]),
+      : [`${referringColumns} ${refer} to ${primaryKey ? 'it' : `column ${column}`}`]),
   ];
   const names = reusedColumnNames(fromContract, contract, reused);
   const change =
     referencing.length === 0
-      ? `change the values in column ${column} yourself in ${APPLIED_DATABASES}`
-      : `change the values in column ${column} and the values in ${joinedList(referencingTables.map((name) => `table "${name}"`))} that refer to them yourself, in ${APPLIED_DATABASES}`;
+      ? `change the values in column ${column} yourself`
+      : `make two changes yourself: give column ${column} its new values, and set ${referringColumns} to the new value of the row ${referencing.length === 1 ? 'it refers' : 'each refers'} to`;
   return renameRefused(
     undefined,
     `Cannot drop column "${location.table}"."${location.column}": ${roles.join(', and ')}`,
-    `${reusedColumnLead(names, reused.column)} Deleting the values of ${names.removed} would drop the column and add it again empty. ${capitalized(keeps.join(', and '))}, so column ${column} cannot be dropped. To keep the values for ${names.added}, pass ${rename}. To give ${names.added} its own values, pass that rename, then ${change}.`,
+    `${reusedColumnLead(names, reused.column)} Deleting the values of ${names.removed} would drop the column and add it again empty. ${capitalized(keeps.join(', and '))}, so column ${column} cannot be dropped. To keep the values for ${names.added}, pass ${rename}. To give ${names.added} its own values, pass that rename, then, ${APPLIED_DATABASES}, ${change}.`,
     location,
   );
 }

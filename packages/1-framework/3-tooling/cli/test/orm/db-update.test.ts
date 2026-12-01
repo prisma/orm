@@ -196,7 +196,7 @@ const PROFILE_TO_USER = {
 
 const STRUCTURE_UNCHANGED = "Your change needs nothing in the database's structure to change, so";
 const COUNTS_FOR_MATCHING =
-  'counts for the databases whose structure already matches your contract, and db update will not ask it again on the others.';
+  "the databases whose structure already matches your contract share this run's answer: db update will not ask this question on any of them again.";
 const deletedAccount = {
   subject: { kind: 'model', model: 'Account' },
   text: 'Account',
@@ -246,40 +246,43 @@ describe('db update --rename', () => {
     expect(mocks.dbUpdate).toHaveBeenCalledWith(expect.objectContaining({ statements: [] }));
   });
 
+  const nickToAlias = (addedOptional: boolean) => ({
+    subject: { kind: 'field', model: 'User', field: 'nick' },
+    text: 'User.nick',
+    added: 'User.alias',
+    addedOptional,
+  });
   it.each([
     {
       name: 'model',
       deleted: [deletedAccount],
       flags: ['--delete', 'Account'],
-      byHand:
-        'this run\'s answer, delete the rows of model "Account", counts for the databases whose structure already matches your contract, and db update will not ask it again on the others. Make the same change by hand in each of those databases that still holds rows of "Account".',
+      byHand: `${COUNTS_FOR_MATCHING} In each of those databases that still holds rows of "Account", delete those rows by hand.`,
     },
     {
       name: 'enum value',
       deleted: [deletedCancelled],
       flags: ['--delete', 'Status.CANCELLED'],
-      byHand:
-        'this run\'s answer, delete enum value "Status.CANCELLED", counts for the databases whose structure already matches your contract, and db update will not ask it again on the others. Make the same change by hand in each of those databases that still holds "cancelled": change "Task.status" in every row that holds "cancelled" to another of the stored values of "Status". "Status.VOIDED" will not do, because it also stores "cancelled".',
+      byHand: `${COUNTS_FOR_MATCHING} In each of those databases, change "Task.status" by hand in every row that holds "cancelled". Set it to another of the stored values of "Status". "Status.VOIDED" will not do, because it also stores "cancelled".`,
     },
     {
-      name: 'field',
-      deleted: [
-        {
-          subject: { kind: 'field', model: 'User', field: 'nick' },
-          text: 'User.nick',
-          added: 'User.alias',
-        },
-      ],
+      name: 'optional field',
+      deleted: [nickToAlias(true)],
       flags: ['--delete', 'User.nick'],
-      byHand:
-        'this run\'s answer, delete the values of field "User.nick", counts for the databases whose structure already matches your contract, and db update will not ask it again on the others. Make the same change by hand in each of those databases that still holds values of "User.nick": clear them, or replace them with the values "User.alias" should hold.',
+      byHand: `${COUNTS_FOR_MATCHING} In each of those databases that still holds values of "User.nick", clear them or set them to what "User.alias" should hold.`,
+    },
+    {
+      name: 'required field',
+      deleted: [nickToAlias(false)],
+      flags: ['--delete', 'User.nick'],
+      byHand: `${COUNTS_FOR_MATCHING} In each of those databases that still holds values of "User.nick", set them to what "User.alias" should hold.`,
     },
     {
       name: 'several',
-      deleted: [deletedCancelled, deletedAccount],
-      flags: ['--delete', 'Status.CANCELLED', '--delete', 'Account'],
+      deleted: [deletedCancelled, deletedAccount, nickToAlias(false)],
+      flags: ['--delete', 'Status.CANCELLED', '--delete', 'Account', '--delete', 'User.nick'],
       byHand:
-        'this run\'s answers count for the databases whose structure already matches your contract, and db update will not ask them again on the others. Make the same changes by hand in each of those databases that still holds the data they deleted. Change "Task.status" in every row that holds "cancelled" to another of the stored values of "Status". "Status.VOIDED" will not do, because it also stores "cancelled". Delete the rows of model "Account".',
+        'the databases whose structure already matches your contract share this run\'s answers: db update will not ask these questions on any of them again. In each of those databases that still holds data this run deleted, make these changes by hand. Change "Task.status" in every row that holds "cancelled". Set it to another of the stored values of "Status". "Status.VOIDED" will not do, because it also stores "cancelled". Delete the rows of model "Account". Set the values of field "User.nick" to what "User.alias" should hold.',
     },
   ])(
     'says another database at an unchanged storage is not asked again, and what to change in it: $name',
@@ -296,7 +299,7 @@ describe('db update --rename', () => {
       expect(run.events).toContainEqual({
         kind: 'message',
         severity: 'warn',
-        text: `${STRUCTURE_UNCHANGED} ${byHand} A database you already changed needs nothing more.`,
+        text: `${STRUCTURE_UNCHANGED} ${byHand} The database this run changed needs nothing more.`,
       });
     },
   );
@@ -1511,7 +1514,7 @@ describe('db update', () => {
         expect([
           stored.includes('"Account"'),
           JSON.stringify(run.events).includes(
-            'The comparison raises questions this run did not answer.',
+            'and the comparison raises questions this run did not answer.',
           ),
         ]).toEqual([kept, kept]);
       },

@@ -264,7 +264,7 @@ describe('dataLossQuestion for storage a new object takes', () => {
       sharedSnapshotAnswer: SHARED_SNAPSHOT_ANSWER,
     });
     expect(question.question).toBe(
-      'Your contract removes model "Account" and adds model "Person", stored in the same place as "Account", so the rows of "Account" are still there. Renaming keeps them as rows of "Person". Deleting deletes them, so "Person" starts empty. Your answer counts for all the databases whose structure already matches your contract: db update records it once and will not ask this question on the others. So give it while connected to a database that still holds the data this question is about.',
+      'Your contract removes model "Account" and adds model "Person", stored in the same place as "Account", so the rows of "Account" are still there. Renaming keeps them as rows of "Person". Deleting deletes them, so "Person" starts empty. Your change needs nothing in the database\'s structure to change, so the databases whose structure already matches your contract share one answer: db update records the first answer and will not ask this question on any of them again. So answer while connected to a database that still holds the data this question is about.',
     );
   });
 
@@ -347,6 +347,7 @@ describe('dataLossQuestion for storage a new object takes', () => {
           readonly value: string;
         }[];
         readonly statements?: readonly { readonly verb: 'backfill'; readonly text: string }[];
+        readonly canConvert?: boolean;
       } = {},
       labels: readonly string[] = ['Drop column "n" from "users"'],
     ) =>
@@ -368,17 +369,40 @@ describe('dataLossQuestion for storage a new object takes', () => {
       ]);
     });
 
-    it('names the temporary value a required field gets in every row when the plan gives one', () => {
+    it('names in words the temporary value a required field gets in every row when the plan gives one', () => {
       expect(
         asked(alias(false), { temporaryValues: [{ subject: aliasSubject, value: "''" }] }).question,
       ).toBe(
-        `${lead} Deleting deletes them and gives "User.alias" the value '' in every row, which you then replace with real values.`,
+        `${lead} Deleting deletes them. "User.alias" is required, so the migration fills it with an empty string in every row, which you then replace with real values.`,
+      );
+    });
+
+    it.each([
+      ["'{}'", 'an empty list'],
+      ['false', 'false'],
+      ["'epoch'", "the value 'epoch'"],
+    ])('says the temporary value %s as %s', (value, text) => {
+      expect(
+        asked(alias(false), { temporaryValues: [{ subject: aliasSubject, value }] }).question,
+      ).toBe(
+        `${lead} Deleting deletes them. "User.alias" is required, so the migration fills it with ${text} in every row, which you then replace with real values.`,
+      );
+    });
+
+    it('says db update fills the field where db update asks', () => {
+      expect(
+        asked(alias(false), {
+          temporaryValues: [{ subject: aliasSubject, value: '0' }],
+          canConvert: false,
+        }).question,
+      ).toBe(
+        `${lead} Deleting deletes them. "User.alias" is required, so db update fills it with 0 in every row, which you then replace with real values.`,
       );
     });
 
     it('says a required field with no temporary value takes its default where every row can hold it, or stops the migration if the model has rows', () => {
       expect(asked(alias(false)).question).toBe(
-        `${lead} Deleting deletes them, and "User.alias" takes its default, if it has one and the database accepts that value in every row; otherwise the migration stops before changing anything if "User" has rows.`,
+        `${lead} Deleting deletes them. "User.alias" is required, so each row takes its default, if the field has one every row can hold. If not, and "User" has rows, the migration stops before changing anything.`,
       );
     });
 
@@ -505,22 +529,22 @@ describe('dataLossQuestion for storage a new object takes', () => {
         [
           'a required field',
           [status],
-          '"Task.status" by hand in every row that holds "cancelled": to another of the stored values of "Status"',
+          '"Task.status" by hand in every row that holds "cancelled". Set it to another of the stored values of "Status"',
         ],
         [
           'an optional field',
           [{ ...status, optional: true }],
-          '"Task.status" by hand in every row that holds "cancelled": to another of the stored values of "Status", or to no value',
+          '"Task.status" by hand in every row that holds "cancelled". Set it to another of the stored values of "Status", or to no value',
         ],
         [
           'a list field',
           [{ text: 'Task.tags', list: true, optional: false }],
-          '"Task.tags" by hand in every row that holds "cancelled": remove "cancelled" from the list, or change it to another of the stored values of "Status"',
+          '"Task.tags" by hand in every row that holds "cancelled". Remove "cancelled" from the list, or change it to another of the stored values of "Status"',
         ],
         [
           'several fields',
           [status, { text: 'Task.previous', list: false, optional: true }],
-          'the fields that use "Status" by hand in every row that holds "cancelled": to another of the stored values of "Status", or to no value where such a field is optional',
+          'the fields that use "Status" by hand in every row that holds "cancelled". Set each to another of the stored values of "Status", or to no value where the field is optional',
         ],
       ] as const)('for %s', (_, fields, text) => {
         expect(enumValueByHand(stored(fields), true)).toBe(text);
@@ -528,7 +552,7 @@ describe('dataLossQuestion for storage a new object takes', () => {
 
       it('without saying "by hand" where the message already has', () => {
         expect(enumValueByHand(stored([status, status]), false)).toBe(
-          'the fields that use "Status" in every row that holds "cancelled" to another of the stored values of "Status", or to no value where such a field is optional',
+          'the fields that use "Status" in every row that holds "cancelled". Set each to another of the stored values of "Status", or to no value where the field is optional',
         );
       });
     });
@@ -551,7 +575,10 @@ describe('dataLossQuestion for storage a new object takes', () => {
         }),
       ),
     );
-    expect(question.verbs).toEqual(['delete']);
+    expect([question.verbs, question.question]).toEqual([
+      ['delete'],
+      'Your contract removes model "Bug" and adds model "Defect", stored in the same place as "Bug", so the rows of "Bug" are still there. "Bug" is a variant of "Task" and "Defect" is not, so a rename cannot keep them as rows of "Defect". Deleting deletes them, so "Defect" starts empty.',
+    ]);
   });
 });
 

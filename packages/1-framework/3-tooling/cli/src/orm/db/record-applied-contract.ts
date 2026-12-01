@@ -8,8 +8,11 @@ import {
   recordStorageContract,
 } from '../../control-api/operations/storage-contract';
 import type { AppliedStatementReport } from '../../control-api/statements/report-applied-statements';
+import type { DeletedSubject } from '../../control-api/types';
 import { andList } from '../../utils/and-list';
+import { CONTRACT_SNAPSHOT_IS } from '../../utils/cli-errors';
 import { runCommandAction } from '../../utils/next-actions';
+import { deletedDataText, deletesWrittenSince } from './deleted-data';
 
 export type RecordedAppliedContract =
   | RecordedStorageContract
@@ -26,8 +29,8 @@ export interface AppliedRun {
   readonly answer:
     | {
         readonly applied: readonly AppliedStatementReport[];
-        /** What each `--delete` deleted, as a statement names it, such as `Account`. */
-        readonly deleted: readonly string[];
+        /** What each `--delete` deleted. */
+        readonly deleted: readonly DeletedSubject[];
         /** The run's command again, with the statements it was given. */
         readonly rerun: string;
       }
@@ -59,15 +62,11 @@ function notWritten(
   const reason = error instanceof Error ? error.message : String(error);
   const causeCode = Reflect.get(Object(error), 'code');
   const { answer } = run;
-  const deleted = answer?.deleted ?? [];
-  const deletes =
-    deleted.length === 0
-      ? ''
-      : ` Its --delete also deletes anything the app has written since this run where ${andList(deleted.map((text) => `"${text}"`))} ${deleted.length === 1 ? 'was' : 'were'} stored, so run it before the app writes more.`;
+  const deletes = deletesWrittenSince(answer?.deleted ?? []);
   const why =
     answer === undefined
-      ? `Could not write it: ${reason}. The next db update needs this snapshot, the copy of the contract the database was last updated to, for example to know what a --rename renames.`
-      : `Could not write it: ${reason}. This run's answer (${andList(answer.applied.map(({ description }) => description))}) is therefore not recorded, and the next db update against one of ${MATCHING_DATABASES} asks again. The command below gives the same answer.${deletes}`;
+      ? `Could not write it: ${reason}. The next db update needs this snapshot, ${CONTRACT_SNAPSHOT_IS}, for example to know what a --rename renames.`
+      : `Could not write it: ${reason}. This run's ${answer.applied.length === 1 ? 'answer' : 'answers'} (${andList(answer.applied.map((applied) => answerText(applied, answer.deleted)))}) ${answer.applied.length === 1 ? 'is' : 'are'} therefore not recorded, and the next db update against one of ${MATCHING_DATABASES} asks again. The command below gives the same ${answer.applied.length === 1 ? 'answer' : 'answers'}.${deletes === undefined ? '' : ` ${deletes}`}`;
   return {
     kind: 'not-written',
     diagnostic: {
@@ -93,4 +92,12 @@ function notWritten(
       },
     },
   };
+}
+
+/** An applied statement as the warning quotes it: a `--delete` names what it deleted, as every message about that answer does. */
+function answerText(applied: AppliedStatementReport, deleted: readonly DeletedSubject[]): string {
+  if (applied.verb !== 'delete' || !('subject' in applied.statement)) return applied.description;
+  const key = JSON.stringify(applied.statement.subject);
+  const match = deleted.find(({ subject }) => JSON.stringify(subject) === key);
+  return match === undefined ? applied.description : `delete ${deletedDataText(match)}`;
 }

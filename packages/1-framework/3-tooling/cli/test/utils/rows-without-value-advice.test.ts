@@ -53,6 +53,24 @@ describe('the advice for rows a required field has no value for', () => {
     );
   });
 
+  it('on db update, plans the backfill with the statements the run was given', () => {
+    expect(
+      dbUpdateError(
+        {
+          ...runnerFailed,
+          conflicts: undefined,
+          rowsWithoutValue: [
+            { field: 'User.alias', reason: 'newField', rows: 3, discriminator: false },
+          ],
+          planFrom: DATABASE,
+        },
+        { ...FROM_PROJECT, statementArgs: ['--delete User.nick'] },
+      ).fix,
+    ).toBe(
+      `Plan it with \`{bin} migration plan --from ${DATABASE} --delete User.nick --backfill User.alias\`, fill the backfill steps in the migration.ts it writes, run \`node <migration directory>/migration.ts\` for the directory it writes, and apply it with \`{bin} db migrate\`. Or: Make the field optional in the contract source.`,
+    );
+  });
+
   it('suggests no backfill when the contract names no field', () => {
     expect([
       dbUpdateError(

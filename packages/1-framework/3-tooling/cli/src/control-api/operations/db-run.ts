@@ -62,6 +62,8 @@ import type { DataProtectionKey } from '../../utils/policy-settings';
 import { type CliInvocation, cliCommand } from '../../utils/printed-command';
 import {
   type AnswerPlanQuestions,
+  addedFieldOptional,
+  addedText,
   askPlanQuestions,
   type ConsentedSubject,
   givenConsents,
@@ -70,7 +72,6 @@ import {
   removedNamespaceOf,
   type StatementContracts,
   storedEnumValue,
-  storedInItsPlaceText,
   subjectText,
 } from '../statements/plan-questions';
 import {
@@ -605,7 +606,8 @@ export async function executeRun<TFamilyId extends string, TTargetId extends str
           {
             subject: migrationSubjectJson(subject),
             text,
-            ...ifDefined('added', storedInItsPlaceText(subject, contractsAsked)),
+            ...ifDefined('added', addedText(subject, contractsAsked)),
+            ...ifDefined('addedOptional', addedFieldOptional(subject, contractsAsked)),
             ...ifDefined('enumValue', storedEnumValue(subject, contractsAsked)),
           },
         ]

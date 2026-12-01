@@ -82,3 +82,24 @@ export function askingToDeleteNamespace<T>(namespace: string, model: string, res
     return result;
   };
 }
+
+/**
+ * A `dbUpdate` double that, on an apply, asks one question whose only answer is a `--delete` of
+ * `subject`, so a `--delete <subject>` the run was given answers it; then returns `result`.
+ */
+export function askingToDelete<T>(subject: string, result: T) {
+  return async (options: DbUpdateOptions): Promise<T> => {
+    if (options.mode === 'apply') {
+      await options.answerQuestions([
+        {
+          question: `Deleting deletes the data of "${subject}".`,
+          subject,
+          verbs: ['delete'],
+          forms: {},
+          validate: (_verb, text) => (text === subject ? undefined : `Write ${subject}.`),
+        },
+      ]);
+    }
+    return result;
+  };
+}

@@ -97,7 +97,7 @@ const ACCOUNT_TO_PERSON =
   'Your contract removes model "Account" and adds model "Person", stored in the same place as "Account", so the rows of "Account" are still there. Renaming keeps them as rows of "Person".';
 
 const SHARED_ANSWER =
-  'Your answer counts for all the databases whose structure already matches your contract: db update records it once and will not ask this question on the others. So give it while connected to a database that still holds the data this question is about.';
+  "Your change needs nothing in the database's structure to change, so the databases whose structure already matches your contract share one answer: db update records the first answer and will not ask this question on any of them again. So answer while connected to a database that still holds the data this question is about.";
 
 const NICK_TO_ALIAS =
   'Your contract removes field "User.nick" and adds field "User.alias", stored in the same place as "User.nick", so the values of "User.nick" are still there. Renaming keeps them as values of "User.alias".';
@@ -131,9 +131,18 @@ export async function reusedTableJourney(
     await expectSameStorageRefusal(journey, ['--delete', 'Account'], 'M1.04');
     return;
   }
-  expect(await planAndApply(journey, ['--delete', 'Account'], 'M1.04')).toEqual([
-    { label: 'Delete every row of "accounts"', operationClass: 'destructive' },
-  ]);
+  const deleted = await run(journey, ['--delete', 'Account']);
+  expect(deleted.exitCode, `M1.04: ${JSON.stringify(engineError(deleted))}`).toBe(0);
+  expect(
+    parseJsonOutput<{ plan: { operations: PlannedOperation[] } }>(deleted).plan.operations.map(
+      ({ label, operationClass }) => ({ label, operationClass }),
+    ),
+  ).toEqual([{ label: 'Delete every row of "accounts"', operationClass: 'destructive' }]);
+  expect(JSON.stringify(deleted.events), 'M1.04: what another database needs').toContain(
+    JSON.stringify(
+      'Your change needs nothing in the database\'s structure to change, so the databases whose structure already matches your contract share this run\'s answer: db update will not ask this question on any of them again. In each of those databases that still holds rows of "Account", delete those rows by hand. The database this run changed needs nothing more.',
+    ),
+  );
   expect(await accounts(journey), 'M1.05: Person starts with no rows').toEqual([]);
   await expectSettled(journey, 'M1.06');
 }
@@ -417,7 +426,7 @@ ${kind}model User {
 };
 
 const DEFAULT_OR_STOP =
-  'Deleting deletes them, and "User.alias" takes its default, if it has one and the database accepts that value in every row; otherwise the migration stops before changing anything if "User" has rows.';
+  'Deleting deletes them. "User.alias" is required, so each row takes its default, if the field has one every row can hold. If not, and "User" has rows, the migration stops before changing anything.';
 
 /**
  * Required field `User.nick` removed and required `User.alias` added in its column, on a table
@@ -439,7 +448,7 @@ export async function requiredReusedColumnJourney(
   await emit(journey, requiredFieldContract('alias', variant, typeLine), 'F4.02');
   const deleting = {
     'no default':
-      'Deleting deletes them and gives "User.alias" the value \'\' in every row, which you then replace with real values.',
+      'Deleting deletes them. "User.alias" is required, so db update fills it with an empty string in every row, which you then replace with real values.',
     default: DEFAULT_OR_STOP,
     enum: DEFAULT_OR_STOP,
     unique: DEFAULT_OR_STOP,
@@ -470,7 +479,7 @@ export async function requiredReusedColumnJourney(
     expect(deleted.exitCode, `F4.04: ${JSON.stringify(engineError(deleted))}`).toBe(0);
     expect(JSON.stringify(deleted.events), 'F4.04: what another database needs').toContain(
       JSON.stringify(
-        'Your change needs nothing in the database\'s structure to change, so this run\'s answer, delete the values of field "User.nick", counts for the databases whose structure already matches your contract, and db update will not ask it again on the others. Make the same change by hand in each of those databases that still holds values of "User.nick": clear them, or replace them with the values "User.alias" should hold. A database you already changed needs nothing more.',
+        'Your change needs nothing in the database\'s structure to change, so the databases whose structure already matches your contract share this run\'s answer: db update will not ask this question on any of them again. In each of those databases that still holds values of "User.nick", set them to what "User.alias" should hold. The database this run changed needs nothing more.',
       ),
     );
   } else {
@@ -837,9 +846,9 @@ export async function reusedKeyColumnJourney(journey: StoredNameJourney): Promis
   const error = await refusal(journey, [], 'K1.03');
   expect([error.code, error.why, flagsOf(error)], 'K1.03: the drop is refused').toEqual([
     'MIGRATION.PLANNING_FAILED',
-    'Cannot drop column "users"."id": it is the primary key of table "users", and the foreign key of table "posts" references it',
+    'Cannot drop column "users"."id": it is the primary key of table "users", and column "author_id" of table "posts" refers to it',
     [
-      'Your contract removes field "User.id" and adds field "User.userId", stored in the same column, "id". Deleting the values of "User.id" would drop the column and add it again empty. "id" is the primary key of table "users", and column "author_id" of table "posts" refers to it, so column "id" cannot be dropped. To keep the values for "User.userId", pass `--rename User.id:User.userId`. To give "User.userId" its own values, pass that rename, then change the values in column "id" and the values in table "posts" that refer to them yourself, in each database you apply this rename to.',
+      'Your contract removes field "User.id" and adds field "User.userId", stored in the same column, "id". Deleting the values of "User.id" would drop the column and add it again empty. "id" is the primary key of table "users", and column "author_id" of table "posts" refers to it, so column "id" cannot be dropped. To keep the values for "User.userId", pass `--rename User.id:User.userId`. To give "User.userId" its own values, pass that rename, then, in each database you run it against, make two changes yourself: give column "id" its new values, and set column "author_id" of table "posts" to the new value of the row it refers to.',
     ],
   ]);
   expect(await applySameStorage(journey, ['--rename', 'User.id:User.userId'], 'K1.04')).toEqual([]);

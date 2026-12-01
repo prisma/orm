@@ -148,14 +148,14 @@ describe('planStatements, a new field stored in the column of a field the change
     ).toMatchObject({
       summary:
         'Cannot drop column "users"."n": this command allows only "additive" and "widening" changes',
-      why: 'Your contract removes field "User.nick" and adds field "User.alias", stored in the same column, "n". Deleting the values of "User.nick" means dropping the column and adding it again, which is a "destructive" change. To keep the values of column "n" for "User.alias", pass `--rename User.nick:User.alias`, which needs no "destructive" change. To let them go, make the change with a command that allows "destructive" changes, such as `{bin} db update` or `{bin} migration plan`.',
+      why: 'Your contract removes field "User.nick" and adds field "User.alias", stored in the same column, "n". Deleting the values of "User.nick" means dropping the column and adding it again, which is a "destructive" change. To keep the values of column "n" for "User.alias", pass `--rename User.nick:User.alias`, which needs no "destructive" change. To let them go, make the change with a command that allows "destructive" changes, such as `db update` or `migration plan`.',
     });
   });
 });
 
 describe('planStatements, a new field stored in a key column of a field the change removes', () => {
   const route = (change: string) =>
-    `To give "User.userId" its own values, pass that rename, then ${change}.`;
+    `To give "User.userId" its own values, pass that rename, then, in each database you run it against, ${change}.`;
 
   it('refuses the drop of a primary key column, and names the rename that keeps its values', () => {
     expect(
@@ -168,7 +168,7 @@ describe('planStatements, a new field stored in a key column of a field the chan
       ),
     ).toMatchObject({
       summary: 'Cannot drop column "users"."id": it is the primary key of table "users"',
-      why: `Your contract removes field "User.id" and adds field "User.userId", stored in the same column, "id". Deleting the values of "User.id" would drop the column and add it again empty. "id" is the primary key of table "users", so column "id" cannot be dropped. To keep the values for "User.userId", pass \`--rename User.id:User.userId\`. ${route('change the values in column "id" yourself in each database you apply this rename to')}`,
+      why: `Your contract removes field "User.id" and adds field "User.userId", stored in the same column, "id". Deleting the values of "User.id" would drop the column and add it again empty. "id" is the primary key of table "users", so column "id" cannot be dropped. To keep the values for "User.userId", pass \`--rename User.id:User.userId\`. ${route('change the values in column "id" yourself')}`,
       location: { namespaceId: 'app', entityKind: 'table', entityName: 'users', column: 'id' },
     });
   });
@@ -200,8 +200,8 @@ describe('planStatements, a new field stored in a key column of a field the chan
         ),
       ),
     ).toMatchObject({
-      summary: 'Cannot drop column "users"."id": the foreign key of table "posts" references it',
-      why: `Your contract removes field "User.id" and adds field "User.userId", stored in the same column, "id". Deleting the values of "User.id" would drop the column and add it again empty. Column "author_id" of table "posts" refers to column "id", so column "id" cannot be dropped. To keep the values for "User.userId", pass \`--rename User.id:User.userId\`. ${route('change the values in column "id" and the values in table "posts" that refer to them yourself, in each database you apply this rename to')}`,
+      summary: 'Cannot drop column "users"."id": column "author_id" of table "posts" refers to it',
+      why: `Your contract removes field "User.id" and adds field "User.userId", stored in the same column, "id". Deleting the values of "User.id" would drop the column and add it again empty. Column "author_id" of table "posts" refers to column "id", so column "id" cannot be dropped. To keep the values for "User.userId", pass \`--rename User.id:User.userId\`. ${route('make two changes yourself: give column "id" its new values, and set column "author_id" of table "posts" to the new value of the row it refers to')}`,
     });
   });
 
@@ -233,8 +233,8 @@ describe('planStatements, a new field stored in a key column of a field the chan
       ),
     ).toMatchObject({
       summary:
-        'Cannot drop column "users"."id": it is the primary key of table "users", and the foreign key of table "posts" references it',
-      why: `Your contract removes field "User.id" and adds field "User.userId", stored in the same column, "id". Deleting the values of "User.id" would drop the column and add it again empty. "id" is the primary key of table "users", and column "author_id" of table "posts" refers to it, so column "id" cannot be dropped. To keep the values for "User.userId", pass \`--rename User.id:User.userId\`. ${route('change the values in column "id" and the values in table "posts" that refer to them yourself, in each database you apply this rename to')}`,
+        'Cannot drop column "users"."id": it is the primary key of table "users", and column "author_id" of table "posts" refers to it',
+      why: `Your contract removes field "User.id" and adds field "User.userId", stored in the same column, "id". Deleting the values of "User.id" would drop the column and add it again empty. "id" is the primary key of table "users", and column "author_id" of table "posts" refers to it, so column "id" cannot be dropped. To keep the values for "User.userId", pass \`--rename User.id:User.userId\`. ${route('make two changes yourself: give column "id" its new values, and set column "author_id" of table "posts" to the new value of the row it refers to')}`,
     });
   });
 
@@ -272,7 +272,7 @@ describe('planStatements, a new field stored in a key column of a field the chan
       ),
     ).toMatchObject({
       summary:
-        'Cannot drop column "users"."id": the foreign key of table "blog.posts" references it',
+        'Cannot drop column "users"."id": column "author_id" of table "blog.posts" refers to it',
     });
   });
 
@@ -329,7 +329,7 @@ describe('planStatements, a new field stored in a column that objects of the dat
       ...(ownership === undefined ? {} : { ownership }),
     });
   const routes =
-    'To keep the values of column "n" for "User.alias", pass `--rename User.nick:User.alias`. To give "User.alias" its own values, pass that rename, then change the values of column "n" yourself in each database you apply this rename to.';
+    'To keep the values of column "n" for "User.alias", pass `--rename User.nick:User.alias`. To give "User.alias" its own values, pass that rename, then, in each database you run it against, change the values of column "n" yourself.';
   const lead =
     'Your contract removes field "User.nick" and adds field "User.alias", stored in the same column, "n". Deleting the values of "User.nick" would drop column "n".';
 
@@ -373,11 +373,11 @@ describe('planStatements, a new field stored in a column that objects of the dat
     [
       'that belongs to no table',
       undefined,
-      [{ object: 'view "app.user_names"', name: 'user_names', effect: 'blocking' as const }],
+      [{ object: 'view "app.user_names"', name: 'app.user_names', effect: 'blocking' as const }],
       true,
       undefined,
       'view "app.user_names" uses it and would stop the drop',
-      'View "app.user_names" uses column "n", so dropping the column would fail. Drop or change "user_names" first.',
+      'View "app.user_names" uses column "n", so dropping the column would fail. Drop or change "app.user_names" first.',
     ],
     [
       'that belongs to no table, beside one of a table no contract declares',
@@ -498,7 +498,7 @@ describe('planStatements, a new field stored in a column that objects of the dat
     const dependents = { objects: [], complete: false };
     expect(rejection(planWith(undefined, dependents, otherSpace(false)))).toMatchObject({
       summary: 'Cannot drop column "users"."n": extension "ext" may add objects that use it',
-      why: `Your contract removes field "User.nick" and adds field "User.alias", stored in the same column, "n". migration plan cannot see the objects extension "ext" adds to the database, so it cannot tell whether dropping column "n" breaks them. Run db update with \`--delete User.nick\` against a database instead, where they can be seen. ${routes}`,
+      why: `Your contract removes field "User.nick" and adds field "User.alias", stored in the same column, "n". migration plan cannot see the objects extension "ext" adds to the database, so it cannot tell whether dropping column "n" breaks them. Run \`db update --delete User.nick\` against a database instead, where they can be seen. ${routes}`,
     });
     expect(
       planned(
@@ -647,7 +647,7 @@ describe('planStoredRewrites, a removed model whose table a new model keeps', ()
       kind: 'unsupportedOperation',
       summary:
         'Cannot delete the rows of model "Account": this command allows only "additive" and "widening" changes',
-      why: 'Your contract removes model "Account" and adds model "Person", stored in the same table, "accounts". The rows of "Account" are still there. Deleting those rows is a "destructive" change. To keep them as rows of "Person", pass `--rename Account:Person`, which needs no "destructive" change. To let them go, make the change with a command that allows "destructive" changes, such as `{bin} db update` or `{bin} migration plan`.',
+      why: 'Your contract removes model "Account" and adds model "Person", stored in the same table, "accounts". The rows of "Account" are still there. Deleting those rows is a "destructive" change. To keep them as rows of "Person", pass `--rename Account:Person`, which needs no "destructive" change. To let them go, make the change with a command that allows "destructive" changes, such as `db update` or `migration plan`.',
       refusedOperationClass: 'destructive',
       location: { namespaceId: 'app', entityKind: 'table', entityName: 'accounts' },
     });

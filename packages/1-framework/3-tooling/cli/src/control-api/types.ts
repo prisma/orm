@@ -256,9 +256,9 @@ export interface DbInitOptions
 }
 
 /**
- * A subject whose data a `db update --delete` deleted: as the applied statement names it, as a
- * statement names it, the new object stored in its place, and for an enum value, the value it
- * stored, its enum and the fields that use it.
+ * A subject whose data a `db update --delete` deleted: the subject, its name as a statement writes
+ * it, the new object stored in its place and, for a field, whether that new field may hold no
+ * value, and for an enum value, the value it stored, its enum and the fields that use it.
  */
 export interface DeletedSubject {
   readonly subject: MigrationSubjectJson;
@@ -266,6 +266,8 @@ export interface DeletedSubject {
   readonly text: string;
   /** The new model, field or enum value stored where the subject was, as a statement names it. */
   readonly added?: string;
+  /** For a field: whether the new field stored where it was may hold no value. */
+  readonly addedOptional?: boolean;
   readonly enumValue?: StoredEnumValue;
 }
 
