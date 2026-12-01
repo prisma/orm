@@ -1,6 +1,6 @@
 import type { Contract } from '@internal/contract/types';
 import type { SqlStorage } from '@internal/sql-contract/types';
-import type { AnyExpression } from '@internal/sql-relational-core/ast';
+import { isExpressionNode } from '@internal/sql-relational-core/ast';
 import {
   type Expression,
   ExpressionImpl,
@@ -77,25 +77,19 @@ function orderableRaw(
 }
 
 /** An ORM condition as an argument of `fns.and` or `fns.or`, which read an expression. */
-function asFunctionArgument(argument: unknown, booleanCodecId: string | undefined): unknown {
-  return booleanCodecId !== undefined && isOrmCondition(argument)
+function asFunctionArgument(argument: unknown, booleanCodecId: string): unknown {
+  return isExpressionNode(argument)
     ? new ExpressionImpl(argument, { codecId: booleanCodecId, nullable: true })
     : argument;
 }
 
-function isOrmCondition(value: unknown): value is AnyExpression {
-  return (
-    typeof value === 'object' &&
-    value !== null &&
-    !isExpression(value) &&
-    'accept' in value &&
-    typeof value.accept === 'function'
-  );
-}
-
-function logical(fn: (...conditions: unknown[]) => unknown, booleanCodecId: string | undefined) {
-  return (...conditions: unknown[]) =>
-    fn(...conditions.map((condition) => asFunctionArgument(condition, booleanCodecId)));
+function logical(fn: (...conditions: never[]) => unknown, booleanCodecId: string) {
+  return (...conditions: unknown[]): unknown =>
+    Reflect.apply(
+      fn,
+      undefined,
+      conditions.map((condition) => asFunctionArgument(condition, booleanCodecId)),
+    );
 }
 
 function createOrmFunctions<TContract extends Contract<SqlStorage>>(
