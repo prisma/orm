@@ -17,7 +17,7 @@ changes:
 
       What to do:
 
-      - Where code checks every value, with a `switch` or a `const unreachable: never = value` assignment, add a `default` branch.
+      - Where code checks every value, with a `switch` or a `const unreachable: never = value` assignment, add a `default` branch. To keep the compiler's check that every kind the code knows is handled, assign the value there to `FutureCase` in place of `never`, as in `const later: FutureCase = value.kind`: a kind the code forgets is still a compile error.
       - An extension does not release with Prisma, so after an application upgrades Prisma the extension can be handed a value it does not know. In the `default` branch, refuse with the extension's own ordinary error, naming the unknown value and saying the extension needs a newer release, and never treat it as one of the values it knows.
       - For `ContractSourceProvider`'s `format`, branch on `'psl'` and `'typescript'` by name, and treat any other format as one the integration does not read, never as TypeScript.
       - A `describeUnsupportedAttribute` that reads `owner.node` first checks that `owner.kind` is `'model'`, `'compositeType'` or `'mixin'`, since the new member has no `node`.

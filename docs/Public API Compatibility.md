@@ -189,7 +189,7 @@ A set users receive is closed, not open, when one of these holds:
 
 A set is not closed only because adding a value would be our own change: a release may add a feature at any time. A set read from a stored format, such as a migration's change strategy or a column default, is open: a release may add a value as long as a later release still reads what an earlier one stored.
 
-The catch-all member of an open union of strings or of objects is written with `NonExhaustive`, from `@prisma/orm-framework/utils/types` (`@internal/utils/types` inside the repository). A union of codes under a prefix, or of numbers, writes its catch-all member itself:
+The catch-all member of an open union of strings or of objects is written with `NonExhaustive`, from `@prisma/orm-framework/utils/types` (`@internal/utils/types` inside the repository). Every entry of a facade or an extension re-exports `NonExhaustive` and `FutureCase` as types, so an application names them through the entry it imports (ADR 341). A union of codes under a prefix, or of numbers, writes its catch-all member itself:
 
 - A union of strings is `NonExhaustive<'a' | 'b'>`, which adds `(string & {})` and keeps the named values in editor completion. This form takes only strings.
 - A union of objects is `NonExhaustive<A | B, 'kind'>`, which adds a member whose `kind` is a `FutureCase`, so narrowing on `kind` keeps working. Name the property that tells the members apart, as `DatabasePolicyDifference` names `setting`. Where a second property tells the members of one `kind` apart, such as a migration statement's `entity`, wrap those members as well, in one wrap for one kind or for several: `NonExhaustive<NonExhaustive<RenameA | RenameB, 'entity', 'kind'> | Convert, 'kind', 'entity'>`.
