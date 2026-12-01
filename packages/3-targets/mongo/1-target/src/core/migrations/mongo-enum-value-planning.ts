@@ -341,18 +341,27 @@ function unsupportedValueRefusal(
     enums,
     change,
     `its stored value ${JSON.stringify(stored)} is not a string, a number or a boolean`,
-    `The plan matches stored enum values by equality, and MongoDB's equality on an object depends on the order of its keys and on a list matches lists that contain it, so the plan cannot change the stored values of this enum; ${changeInContractSource(keepAdvice(enums, change))}, then run this command again.`,
+    `The plan matches stored enum values by equality, and MongoDB's equality on an object depends on the order of its keys and on a list matches lists that contain it, so the plan cannot change the stored values of this enum; ${keepAdvice(enums, change)}.`,
   );
 }
 
-/** How to leave a change of an enum's stored values out of the plan: keep the contract as the origin stores it. */
-function keepAdvice(enums: EnumComparison, change: ComparedChange): string {
-  if (change.statement !== undefined) {
-    return `give "${enumValueStatementText(enums.contract, change.statement.to)}" the stored value ${JSON.stringify(change.from)}, or leave out this statement and keep the enum value`;
-  }
+/** The contract change that leaves an enum's stored value as the origin stores it. */
+function keptValue(change: ComparedChange): string {
   return change.to === undefined
     ? 'keep the enum value'
     : `keep its stored value ${JSON.stringify(change.from)}`;
+}
+
+/**
+ * How to leave a change of an enum's stored values out of the plan, each way a complete step: keep
+ * the contract as the origin stores it, or, for a rename statement, give the renamed value the
+ * stored value it had.
+ */
+function keepAdvice(enums: EnumComparison, change: ComparedChange): string {
+  if (change.statement !== undefined) {
+    return `${changeInContractSource(`give "${enumValueStatementText(enums.contract, change.statement.to)}" the stored value ${JSON.stringify(change.from)}`)}, then run this command again; or ${changeInContractSource('keep the enum value')}, then run this command again without this statement`;
+  }
+  return `${changeInContractSource(keptValue(change))}, then run this command again`;
 }
 
 function stillStoredRefusal(
@@ -396,7 +405,7 @@ function unlistedRefusal(
 ): MigrationPlannerConflict {
   const where = `field "${unlisted.field}" of collection "${unlisted.collection}"`;
   const keep = keepAdvice(enums, change);
-  const cannot = `The plan cannot change the stored values of this enum while ${where} holds them, so ${changeInContractSource(keep)}, then run this command again.`;
+  const cannot = `The plan cannot change the stored values of this enum while ${where} holds them, so ${keep}.`;
   return unlisted.reach.kind === 'containsItself'
     ? refused(
         enums,
@@ -857,7 +866,7 @@ function placeRefusals(
             enums,
             change,
             `the stored name "${unrewritable}" cannot be rewritten`,
-            `${unrewritableKeyReason(unrewritable)}, so the plan cannot rewrite the value there. Rewrite it in the database yourself, or ${change.statement !== undefined ? 'leave out this statement' : `${changeInContractSource(keepAdvice(enums, change))}, then run this command again`}.`,
+            `${unrewritableKeyReason(unrewritable)}, so the plan cannot rewrite the value there. Rewrite it in the database yourself, or ${change.statement !== undefined ? 'leave out this statement' : keepAdvice(enums, change)}.`,
           ),
         );
         continue;
@@ -870,7 +879,7 @@ function placeRefusals(
           variant: place.variant,
           model: place.model,
           storedKey: { key: enumValueText(enums.fromContract, change.enumValue), together },
-          keepAdvice: change.statement === undefined ? keepAdvice(enums, change) : undefined,
+          keepAdvice: change.statement === undefined ? keptValue(change) : undefined,
           renameStatement: change.statement,
         },
         input.contract,

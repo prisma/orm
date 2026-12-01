@@ -96,6 +96,18 @@ describe('MongoMigrationPlanner, enum value refusals', () => {
     ]);
   });
 
+  it('refuses a renamed enum value whose stored object changes, with each way out as a complete step', () => {
+    const result = plan({
+      from: users('from', statuses({ A: { x: 1 }, B: { x: 2 } }, 'mongo/document@1')),
+      to: users('to', statuses({ A: { x: 1 }, C: { x: 3 } }, 'mongo/document@1')),
+      schema: live,
+      statements: [renameValue('B', 'C')],
+    });
+    expect(refusal(result).map(({ why }) => why)).toEqual([
+      'The plan matches stored enum values by equality, and MongoDB\'s equality on an object depends on the order of its keys and on a list matches lists that contain it, so the plan cannot change the stored values of this enum; give "Status.C" the stored value {"x":2} in the contract source, run contract emit, then run this command again; or keep the enum value in the contract source, run contract emit, then run this command again without this statement.',
+    ]);
+  });
+
   it('refuses a rename that merges two values', () => {
     const result = plan({
       from: users('from', BEFORE),
