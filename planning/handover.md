@@ -17,7 +17,7 @@ The typical requests from Will, and what each one means:
 
 ## State on 2026-12-01
 
-GA readiness is 42 of 61 Must projects done (69%). 13 are in progress and 6 are not started. Since 2026-10-16, Will's rule is that **a project that has started is Must**, whatever it was placed as before. The plan's "How far from GA" table has the count for each stream.
+GA readiness is 42 of 63 Must projects done (67%). 13 are in progress and 8 are not started. Since 2026-10-16, Will's rule is that **a project that has started is Must**, whatever it was placed as before. The plan's "How far from GA" table has the count for each stream.
 
 Since 2026-12-01 the session holding this work is the coordinator of the whole plan, not only its record keeper (neville-41). Stream 7 (compatibility policy) and [rollout-8.0.md](rollout-8.0.md) are kept current by that stream's lead, khan-87; its handover is [handover-thucydides-56.md](handover-thucydides-56.md). Leave stream 7 rows and the totals for stream 7 to khan-87, and only check that they agree with GitHub.
 

@@ -116,6 +116,10 @@ Will, 2026-09-30: the emulator controls (start, stop, list, reset) are now urgen
   - **Table size is given statically at plan time**, as estimates the user provides, in the way the budgets middleware takes order-of-magnitude table sizes. Rejected: a warning at plan time, because warnings are ignored, most of all by people who do not know what they mean. Rejected: a check of the table's size when the migration runs that refuses a large table, because the migration then passes in development and staging and fails in production with an error that could have been predicted. Not decided: whether size also chooses if a group of operations runs in a transaction.
   - **A time limit on each wait for a table lock** is part of the project and its first slice. The reviewed design: 5 seconds by default, set in the PostgreSQL target's config, no automatic retry, its own error code, and the marker lock keeps its own wait.
 
+## Changes of 2026-12-01
+
+- Two benchmark checks are Must before GA (stream 6, rows 20 and 21; agreed with Will on 2026-12-01). TypeScript type-checking time on large schemas is measured first, because a fix that changes a public type is breaking after 8.0; prisma/type-benchmarks is updated from Prisma 6.15 to Prisma 8 rather than building something new. The database benchmark in prisma/prisma-orm-benchmarks is re-run once against the current release candidate, because a runtime slowdown can be fixed in any 8.x and GA needs only a check that nothing has slowed since 2026-08-31. Nightly runs, a pull request check in prisma/orm and a public dashboard come after GA.
+
 ## Changes of 2026-11-20
 
 - The Prisma Studio command (stream 3, row 1b) stays Must, no longer marked urgent. Will expects it to be a small piece of work (Will, 2026-11-20). Until it ships, the docs tell Prisma 8 users to run `npx prisma@prev studio`.
