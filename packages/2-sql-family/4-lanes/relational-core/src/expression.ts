@@ -523,10 +523,16 @@ class RawSqlBuilderImpl implements RawSqlBuilder {
     const paramSpec: ParamSpec = { codecId, nullable };
     const node = new RawExpr({ parts: this.parts, returns: paramSpec });
     const many = typeof spec === 'string' ? undefined : spec.many;
-    const returnType: ScopeField =
+    const returnType: ScopeField & { readonly elementNullable?: boolean } =
       many === undefined
         ? { codecId, nullable }
-        : { codecId, nullable, many: true, codec: { codecId, many: true } };
+        : {
+            codecId,
+            nullable,
+            many: true,
+            elementNullable: many.elementNullable,
+            codec: { codecId, many: true },
+          };
     return {
       returnType,
       buildAst: () => node,
