@@ -1349,6 +1349,15 @@ export class BinaryExpr extends Expression {
     return new BinaryExpr('notIn', left, right);
   }
 
+  /** Whether this is `in` or `notIn` with one expression holding the whole list on the right, such as a list parameter or a list column, rather than a fixed list or a subquery. */
+  isListExpressionMembership(): boolean {
+    return (
+      (this.op === 'in' || this.op === 'notIn') &&
+      this.right.kind !== 'list' &&
+      this.right.kind !== 'subquery'
+    );
+  }
+
   override accept<R>(visitor: ExprVisitor<R>): R {
     return visitor.binary(this);
   }

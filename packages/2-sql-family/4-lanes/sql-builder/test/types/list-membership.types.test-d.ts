@@ -1,5 +1,9 @@
-import type { Expression } from '@internal/sql-relational-core/expression';
-import type { BooleanCodecType, Functions } from '@internal/sql-relational-core/functions';
+import type { Expression, StorageColumnScopeField } from '@internal/sql-relational-core/expression';
+import type {
+  BooleanCodecType,
+  Functions,
+  Subquery,
+} from '@internal/sql-relational-core/functions';
 import { expectTypeOf, test } from 'vitest';
 import type { FieldProxy } from '../../src/expression';
 import type { QueryContext, Scope } from '../../src/scope';
@@ -70,9 +74,37 @@ test('a scalar position refuses a list parameter', () => {
   fns.in(f.id, [p.ids]);
 });
 
-test('in refuses a list on the left', () => {
+declare const idSubquery: Subquery<{ id: { codecId: 'pg/int4@1'; nullable: false } }>;
+
+test('in refuses a list on the left in every form', () => {
   // @ts-expect-error -- a list parameter cannot be the value tested for membership
   fns.in(p.ids, p.ids);
   // @ts-expect-error -- a list column cannot be the value tested for membership
   fns.in(f.tags, p.names);
+  // @ts-expect-error -- a list parameter on the left of a fixed list
+  fns.in(p.ids, [1, 2]);
+  // @ts-expect-error -- a list parameter on the left of a subquery
+  fns.in(p.ids, idSubquery);
+  // @ts-expect-error -- a list column on the left of a fixed list
+  fns.notIn(f.tags, ['a']);
+  expectTypeOf(fns.in(f.id, idSubquery)).toEqualTypeOf<BoolExpr>();
+  expectTypeOf(fns.in(f.id, [1, p.id])).toEqualTypeOf<BoolExpr>();
+});
+
+test('a fixed list refuses an expression of another codec', () => {
+  // @ts-expect-error -- p.tag is text, the left operand is int4
+  fns.in(f.id, [p.tag]);
+  // @ts-expect-error -- f.name is text, the left operand is int4
+  fns.notIn(f.id, [1, f.name]);
+});
+
+test('a storage column whose contract entry has many is a list scope field', () => {
+  type Column<Many> = { codecId: 'pg/text@1'; nullable: false; many: Many };
+  expectTypeOf<StorageColumnScopeField<Column<{ elementNullable: false }>>>().toExtend<{
+    many: true;
+  }>();
+  expectTypeOf<StorageColumnScopeField<Column<{ elementNullable: true }>>>().toExtend<{
+    many: true;
+  }>();
+  expectTypeOf<StorageColumnScopeField<Column<false>>>().not.toHaveProperty('many');
 });

@@ -115,9 +115,9 @@ const POSTGRES_PARAMETER_READ_AS: ReadonlyMap<string, string> = new Map([
 ]);
 
 /**
- * Element type names for a list parameter whose data type's base name means a length of one: `character` is `character(1)` and `bit` is `bit(1)`, so `$1::character[]` would truncate every element. These names carry no length.
+ * Cast names for data types whose base name means a length of one: `character` is `character(1)` and `bit` is `bit(1)`, so `$1::character` would truncate the value. These names carry no length.
  */
-const POSTGRES_LIST_ELEMENT_NAMES: ReadonlyMap<string, string> = new Map([
+const POSTGRES_LENGTHLESS_CAST_NAMES: ReadonlyMap<string, string> = new Map([
   [pgChar.id, 'bpchar'],
   [pgBit.id, 'varbit'],
 ]);
@@ -161,7 +161,7 @@ function renderTypedParam(
   if (forceCast || !POSTGRES_INFERRABLE_DATA_TYPES.has(dataType.id) || many) {
     const params = isPlainRecord(typeParams) ? typeParams : undefined;
     const baseName =
-      (many ? POSTGRES_LIST_ELEMENT_NAMES.get(dataType.id) : undefined) ??
+      POSTGRES_LENGTHLESS_CAST_NAMES.get(dataType.id) ??
       sqlBaseName(dataType, dataTypeParams(dataType, params));
     const readAs = POSTGRES_PARAMETER_READ_AS.get(dataType.id);
     const readAsCast = readAs === undefined ? '' : `::${readAs}${arraySuffix}`;
@@ -555,14 +555,6 @@ function isAtomicExpressionKind(kind: AnyExpression['kind']): boolean {
   }
 }
 
-function isListOperandMembership(expr: BinaryExpr): boolean {
-  return (
-    (expr.op === 'in' || expr.op === 'notIn') &&
-    expr.right.kind !== 'list' &&
-    expr.right.kind !== 'subquery'
-  );
-}
-
 function renderListOperandMembership(
   expr: BinaryExpr,
   contract: PostgresContract,
@@ -591,7 +583,7 @@ function renderBinary(expr: BinaryExpr, contract: PostgresContract, pim: ParamIn
       return 'TRUE';
     }
   }
-  if (isListOperandMembership(expr)) {
+  if (expr.isListExpressionMembership()) {
     return renderListOperandMembership(expr, contract, pim);
   }
 

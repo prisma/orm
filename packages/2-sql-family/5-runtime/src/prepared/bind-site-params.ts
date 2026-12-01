@@ -8,27 +8,27 @@ import type { BindSiteParams, Declaration, ParamSpec } from './types';
 interface NormalizedSpec {
   readonly codec: CodecRef;
   readonly nullable: boolean;
-  readonly elementNullable: boolean | undefined;
+  readonly elementNullable: boolean;
 }
 
 function normalizeSpec(spec: ParamSpec): NormalizedSpec {
   if (typeof spec === 'string') {
-    return { codec: { codecId: spec }, nullable: false, elementNullable: undefined };
+    return { codec: { codecId: spec }, nullable: false, elementNullable: false };
   }
   const codec: CodecRef = {
     codecId: spec.codecId,
     ...ifDefined('typeParams', spec.typeParams),
-    ...ifDefined('many', spec.many === undefined ? undefined : true),
+    ...(spec.many !== undefined ? { many: true } : {}),
   };
   return {
     codec,
     nullable: spec.nullable === true,
-    elementNullable: spec.many?.elementNullable,
+    elementNullable: spec.many?.elementNullable === true,
   };
 }
 
 function returnTypeOf({ codec, nullable, elementNullable }: NormalizedSpec): ScopeField {
-  if (elementNullable === undefined) return { codecId: codec.codecId, nullable };
+  if (codec.many !== true) return { codecId: codec.codecId, nullable };
   return { codecId: codec.codecId, nullable, many: true, elementNullable };
 }
 
@@ -49,7 +49,7 @@ export function buildBindSiteParams<D extends Declaration>(declaration: D): Bind
   for (const [name, spec] of Object.entries(declaration)) {
     const normalized = normalizeSpec(spec);
     const { codec, nullable, elementNullable } = normalized;
-    const ref = PreparedParamRef.of(name, codec, nullable, elementNullable === true);
+    const ref = PreparedParamRef.of(name, codec, nullable, elementNullable);
     params[name] = new BindSiteExpression(ref, returnTypeOf(normalized));
   }
   return blindCast<

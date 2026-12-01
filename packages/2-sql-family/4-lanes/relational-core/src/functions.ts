@@ -67,13 +67,15 @@ type Comparison<CT extends Record<string, { readonly input: unknown }>> = <
 
 type MembershipTest<CT extends Record<string, { readonly input: unknown }>> = {
   <CodecId extends string>(
-    expr: Expression<{ codecId: CodecId; nullable: boolean }>,
+    expr: Expression<{ codecId: CodecId; nullable: boolean; many?: never }>,
     subquery: Subquery<Record<string, { codecId: CodecId; nullable: boolean }>>,
   ): Expression<BooleanCodecType>;
   <CodecId extends string, Input = CodecInput<CodecId, CT>>(
-    expr: Expression<{ codecId: CodecId; nullable: boolean; input?: Input }>,
+    expr: Expression<{ codecId: CodecId; nullable: boolean; many?: never; input?: Input }>,
     values: Array<
-      Expression<{ codecId: CodecId; nullable: boolean; many?: never }> | NoInfer<Input> | null
+      | Expression<{ codecId: NoInfer<CodecId>; nullable: boolean; many?: never }>
+      | NoInfer<Input>
+      | null
     >,
   ): Expression<BooleanCodecType>;
   <CodecId extends string>(

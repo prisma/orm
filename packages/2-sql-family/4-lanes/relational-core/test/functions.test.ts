@@ -20,12 +20,20 @@ import type { ScopeField } from '../src/expression';
 import { ExpressionImpl } from '../src/expression-impl';
 import { createFunctions, type Functions } from '../src/functions';
 
-const int4: ScopeField = { codecId: 'pg/int4@1', nullable: false, codec: { codecId: 'pg/int4@1' } };
-const text: ScopeField = { codecId: 'pg/text@1', nullable: false, codec: { codecId: 'pg/text@1' } };
+const int4 = {
+  codecId: 'pg/int4@1',
+  nullable: false,
+  codec: { codecId: 'pg/int4@1' },
+} satisfies ScopeField;
+const text = {
+  codecId: 'pg/text@1',
+  nullable: false,
+  codec: { codecId: 'pg/text@1' },
+} satisfies ScopeField;
 
-const topLevel = (name: string, field: ScopeField) =>
+const topLevel = <T extends ScopeField>(name: string, field: T) =>
   new ExpressionImpl(IdentifierRef.of(name), field);
-const column = (table: string, name: string, field: ScopeField) =>
+const column = <T extends ScopeField>(table: string, name: string, field: T) =>
   new ExpressionImpl(ColumnRef.of(table, name), field);
 
 const f = () => ({

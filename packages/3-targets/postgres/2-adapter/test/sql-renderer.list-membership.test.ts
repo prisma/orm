@@ -10,6 +10,7 @@ import {
   PreparedParamRef,
   ProjectionItem,
   SelectAst,
+  SubqueryExpr,
   TableSource,
 } from '@internal/sql-relational-core/ast';
 import { postgresCodecDescriptorRegistry } from '@internal/target-postgres/codecs';
@@ -130,7 +131,19 @@ describe('in and notIn with a list expression', () => {
       BinaryExpr.in(id, ListExpression.of([ParamRef.of(1n, { codec: { codecId: 'pg/int8@1' } })])),
     );
 
-    expect(render(fixed)).toBe('SELECT "item"."id" AS "id" FROM "item" WHERE "item"."id" IN ($1)');
+    const subquery = selectWhere(
+      BinaryExpr.in(
+        id,
+        SubqueryExpr.of(
+          SelectAst.from(TableSource.named('item')).withProjection([ProjectionItem.of('id', id)]),
+        ),
+      ),
+    );
+
+    expect([render(fixed), render(subquery)]).toEqual([
+      'SELECT "item"."id" AS "id" FROM "item" WHERE "item"."id" IN ($1)',
+      'SELECT "item"."id" AS "id" FROM "item" WHERE "item"."id" IN (SELECT "item"."id" AS "id" FROM "item")',
+    ]);
   });
 
   it('refuses a row value on the left with RUNTIME.AST_UNSUPPORTED', () => {
@@ -142,7 +155,22 @@ describe('in and notIn with a list expression', () => {
   });
 });
 
-describe('the cast of a list parameter names its element type without a length', () => {
+describe('a cast of a char or bit parameter names its type without a length', () => {
+  it('casts a projected char parameter to bpchar and a bit parameter to varbit', () => {
+    const projected = (codecId: string) =>
+      SelectAst.from(TableSource.named('item')).withProjection([
+        ProjectionItem.of(
+          'value',
+          PreparedParamRef.of('value', { codecId, typeParams: { length: 3 } }),
+        ),
+      ]);
+
+    expect([render(projected('pg/char@1')), render(projected('pg/bit@1'))]).toEqual([
+      'SELECT $1::bpchar AS "value" FROM "item"',
+      'SELECT $1::varbit AS "value" FROM "item"',
+    ]);
+  });
+
   it('casts a char list to bpchar[] and a bit list to varbit[]', () => {
     expect([
       render(

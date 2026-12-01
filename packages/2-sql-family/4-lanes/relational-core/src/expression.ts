@@ -50,7 +50,9 @@ export type StorageColumnScopeField<
 > = {
   codecId: Column['codecId'];
   nullable: Column['nullable'];
-} & (Column extends { many: true } ? { many: true } : Record<never, never>) &
+} & (Column extends { readonly many: true | { readonly elementNullable: boolean } }
+  ? { many: true }
+  : Record<never, never>) &
   ([Input] extends [never] ? Record<never, never> : { input?: Input });
 
 export type CodecTypesBase = Record<string, { readonly input: unknown; readonly output: unknown }>;

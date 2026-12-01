@@ -5,6 +5,7 @@ import {
   ListExpression,
   PreparedParamRef,
   SelectAst,
+  SubqueryExpr,
   TableSource,
 } from '../../src/ast/types';
 
@@ -41,5 +42,26 @@ describe('PreparedParamRef declaration metadata', () => {
       elementNullable: true,
     });
     expect(PreparedParamRef.of('value', { codecId: 'test/value@1' }).elementNullable).toBe(false);
+  });
+});
+
+describe('BinaryExpr.isListExpressionMembership', () => {
+  const column = ColumnRef.of('items', 'value');
+  const ids = PreparedParamRef.of('ids', { codecId: 'test/value@1', many: true });
+
+  it('holds for in and notIn with a list expression on the right', () => {
+    expect([
+      BinaryExpr.in(column, ids).isListExpressionMembership(),
+      BinaryExpr.notIn(column, ColumnRef.of('items', 'values')).isListExpressionMembership(),
+    ]).toEqual([true, true]);
+  });
+
+  it('does not hold for a fixed list, a subquery or another operator', () => {
+    const subquery = SubqueryExpr.of(SelectAst.from(TableSource.named('items')));
+    expect([
+      BinaryExpr.in(column, ListExpression.of([ids])).isListExpressionMembership(),
+      BinaryExpr.in(column, subquery).isListExpressionMembership(),
+      BinaryExpr.eq(column, ids).isListExpressionMembership(),
+    ]).toEqual([false, false, false]);
   });
 });

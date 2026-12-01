@@ -630,11 +630,7 @@ export class MysqlSqlRenderer {
       if (expr.op === 'in') return 'FALSE';
       if (expr.op === 'notIn') return 'TRUE';
     }
-    if (
-      (expr.op === 'in' || expr.op === 'notIn') &&
-      expr.right.kind !== 'list' &&
-      expr.right.kind !== 'subquery'
-    ) {
+    if (expr.isListExpressionMembership()) {
       throw this.unsupported(
         'membership-in-list-expression',
         `${this.target.displayName} has no arrays, so \`in\` and \`notIn\` take a fixed list of values or a subquery, not a list expression such as a list parameter`,

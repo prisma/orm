@@ -42,3 +42,14 @@ it('declares a list parameter as a list expression of its element codec', () => 
     elementNullable: true,
   });
 });
+
+it('declares a list from many alone, with elements that may not be null unless it says so', () => {
+  const declaration: Record<string, unknown> = { ids: { codecId: 'pg/int8@1', many: {} } };
+  const params = buildBindSiteParams(declaration as Parameters<typeof buildBindSiteParams>[0]);
+  expect(params['ids']?.returnType).toEqual({
+    codecId: 'pg/int8@1',
+    nullable: false,
+    many: true,
+    elementNullable: false,
+  });
+});
