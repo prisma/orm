@@ -22,15 +22,20 @@ type NumericCodecId<CT extends CodecTypesBase> = Extract<
   Expression<ScopeField>
 >['returnType']['codecId'];
 
-type NumericMethod<CodecId extends string, Nullable extends boolean, CT extends CodecTypesBase> = {
+export type NumericMethod<
+  CodecId extends string,
+  Nullable extends boolean,
+  CT extends CodecTypesBase,
+  ResultCodecId extends string = CodecId,
+> = {
   (
     other:
       | Expression<{ codecId: CodecId; nullable: false; many?: never }>
       | CodecValue<CodecId, false, CT>,
-  ): Expression<{ codecId: CodecId; nullable: Nullable }>;
+  ): Expression<{ codecId: ResultCodecId; nullable: Nullable }>;
   (
     other: Expression<{ codecId: CodecId; nullable: boolean; many?: never }>,
-  ): Expression<{ codecId: CodecId; nullable: true }>;
+  ): Expression<{ codecId: ResultCodecId; nullable: true }>;
 };
 
 export interface NumericOperation<CT extends CodecTypesBase> extends OperationMethod {
@@ -90,19 +95,22 @@ export type SqlFamilyQueryOperationEntry = {
 export function numericOperationEntry(
   method: string,
   template: string,
+  resultCodecId?: (codecId: string) => string,
 ): SqlFamilyQueryOperationEntry {
   return {
-    impl: (self, other) =>
-      buildOperation({
+    impl: (self, other) => {
+      const codecId = resultCodecId?.(self.returnType.codecId);
+      return buildOperation({
         method,
         args: [self.buildAst(), toExpr(other, codecOf(self))],
         returns: {
-          codecId: self.returnType.codecId,
+          codecId: codecId ?? self.returnType.codecId,
           nullable: self.returnType.nullable || (isExpression(other) && other.returnType.nullable),
-          ...ifDefined('codec', self.returnType.codec),
+          ...ifDefined('codec', codecId === undefined ? self.returnType.codec : { codecId }),
         },
         lowering: { targetFamily: 'sql', template },
-      }),
+      });
+    },
   };
 }
 

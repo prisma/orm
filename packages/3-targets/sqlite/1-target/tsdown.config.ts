@@ -14,6 +14,7 @@ export default defineConfig({
     'src/exports/default-normalizer.ts',
     'src/exports/migration.ts',
     'src/exports/op-factory-call.ts',
+    'src/exports/operation-types.ts',
     'src/exports/pack.ts',
     'src/exports/planner.ts',
     'src/exports/planner-produced-sqlite-migration.ts',

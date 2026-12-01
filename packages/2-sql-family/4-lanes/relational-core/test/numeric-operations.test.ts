@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { ColumnRef, OperationExpr, ParamRef } from '../src/ast/types';
 import type { Expression, ScopeField } from '../src/expression';
 import { ExpressionImpl } from '../src/expression-impl';
-import { sqlFamilyQueryOperations } from '../src/numeric-operations';
+import { numericOperationEntry, sqlFamilyQueryOperations } from '../src/numeric-operations';
 
 const int4 = (nullable: boolean): ScopeField => ({
   codecId: 'pg/int4@1',
@@ -58,6 +58,19 @@ describe('the SQL family operations', () => {
       nullable: false,
       codec: { codecId: 'pg/numeric@1', typeParams: { precision: 10, scale: 2 } },
     });
+  });
+
+  it('returns the result codec a target gives, binding a plain argument with the first argument codec', () => {
+    const result = numericOperationEntry('q', 'q', (id) => `${id}/real`).impl(views(true), 3);
+
+    expect(result.returnType).toEqual({
+      codecId: 'pg/int4@1/real',
+      nullable: true,
+      codec: { codecId: 'pg/int4@1/real' },
+    });
+    expect((result.buildAst() as OperationExpr).args).toEqual([
+      ParamRef.of(3, { codec: { codecId: 'pg/int4@1' } }),
+    ]);
   });
 
   it('returns the codec id of a first argument that carries no codec reference', () => {

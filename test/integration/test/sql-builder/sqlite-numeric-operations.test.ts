@@ -32,7 +32,7 @@ describe('integration: SQLite numeric operations', { timeout: timeouts.databaseO
     rmSync(directory, { recursive: true, force: true });
   });
 
-  it('computes the four operations, a nested call and a nullable side in a select', async () => {
+  it('computes the operations, a nested call and a nullable side in a select', async () => {
     const rows = await db.runtime().query(
       db.sql.posts
         .select((f, fns) => ({
@@ -59,17 +59,38 @@ describe('integration: SQLite numeric operations', { timeout: timeouts.databaseO
     ]);
   });
 
+  it('divides as a real, and as an integer with integerDivide', async () => {
+    const rows = await db.runtime().query(
+      db.sql.posts
+        .select((f, fns) => ({
+          divided: fns.divide(f.views, 3),
+          truncated: fns.integerDivide(f.views, 3),
+          byColumn: fns.divide(f.views, f.bonus),
+        }))
+        .orderBy('id')
+        .build(),
+    );
+
+    expectTypeOf(rows).toEqualTypeOf<
+      { divided: number; truncated: number; byColumn: number | null }[]
+    >();
+    expect(rows).toEqual([
+      { divided: 3.3333333333333335, truncated: 3, byColumn: 2.5 },
+      { divided: 2.3333333333333335, truncated: 2, byColumn: null },
+    ]);
+  });
+
   it('filters on an operation in a where and sets a column from one in an update', async () => {
     await db.runtime().query(
       db.sql.posts
-        .update((f, fns) => ({ views: fns.multiply(f.views, 3) }))
+        .update((f, fns) => ({ views: fns.integerDivide(f.views, 3) }))
         .where((f, fns) => fns.gt(fns.add(f.views, 2), 10))
         .build(),
     );
     const rows = await db.runtime().query(db.sql.posts.select('id', 'views').orderBy('id').build());
 
     expect(rows).toEqual([
-      { id: 1, views: 30 },
+      { id: 1, views: 3 },
       { id: 2, views: 7 },
     ]);
   });
