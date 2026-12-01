@@ -216,14 +216,16 @@ export interface SqlControlAdapter<TTarget extends string = string>
   ): Promise<SqlSchemaIRNode>;
 
   /**
-   * Ordered DDL queries that bootstrap signature/ledger control tables for migration
-   * runners. Postgres includes `CREATE SCHEMA`; SQLite does not.
+   * Ordered DDL queries that create the signature and ledger tables before a migration runner
+   * runs, on a target whose tables are not created by its Prisma space. A target with a Prisma
+   * space (PostgreSQL, SQLite) returns none.
    */
   bootstrapControlTableQueries(): readonly DdlNode[];
 
   /**
-   * Ordered DDL queries that bootstrap the signature table (and Postgres schema) for
-   * `sign` — excludes the ledger table.
+   * Ordered DDL queries that create the signature table for `sign`, without the ledger table, on a
+   * target whose tables are not created by its Prisma space. A target with a Prisma space
+   * (PostgreSQL, SQLite) returns none.
    */
   bootstrapSignQueries(): readonly DdlNode[];
 }

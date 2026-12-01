@@ -69,6 +69,12 @@ Eight slices, one pull request each, in this order. PostgreSQL comes first becau
 
 **Known before starting.** MySQL's and MongoDB's runners check every space's schema, and their introspection hides Prisma's own tables by name, so the `_prisma` contract would fail its own check until that filter changes. SQLite changed a column default at `rc.15`, so its first migration accepts both. These targets are at Early Access; one that cannot be finished before `8.0.0` gets a ticket that stands alone.
 
+**Deferred to the MySQL and MariaDB pull request,** from the review of the SQLite part:
+
+- Remove `bootstrapControlTableQueries` and `bootstrapSignQueries` from `SqlControlAdapter`, and the table-creation step (`createSignatureTable`) from the SQL family's sign path. PostgreSQL and SQLite return no statements from them; MySQL is the last target that uses them.
+- Move the Prisma-space error helpers (the target's `prismaTablesMissingSummary` and `PRISMA_TABLES_MISSING_WHY`, and the adapter's `prisma-tables-state.ts`) into the SQL family, with the clause that says where the release candidates kept the tables as a parameter. PostgreSQL and SQLite hold near-copies of them, and MySQL would add a third. The change touches PostgreSQL, so it waits for a pull request that may.
+- A second command racing the first can leave a duplicate `_prisma` ledger row for the first migration, on PostgreSQL and SQLite alike, because a plan from the empty contract always runs. It harms nothing; decide on it with the framework's `applyInstalledContractSpace` in the project's last slice.
+
 ## Slice 6. Prisma Studio reads the new names
 
 **Outcome.** Studio's Migrations view reads `prisma.ledger` and `prisma.contract`, and falls back to `prisma_contract` for a database not yet brought up to date. Its queries are in `data/migrations.ts` in prisma/studio. A pull request there. It is safe to release at any time, and must be released before the ORM release that renames the schema.

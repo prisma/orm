@@ -1,9 +1,9 @@
 import { isPrismaSpace } from '@internal/framework-components/control';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import {
-  PRISMA_OWNED_TABLE_NAMES,
   PRISMA_TABLE_NAMES,
   RELEASE_CANDIDATE_TABLE_NAMES,
+  RESERVED_TABLE_NAMES,
 } from '../prisma-tables';
 import { sqliteIdentifiersCollide } from './identifier-case';
 
@@ -15,7 +15,7 @@ export function reservedTableUses(spaceId: string, storage: SqlStorage): readonl
   return Object.values(storage.namespaces)
     .flatMap((namespace) => Object.keys(namespace.entries.table ?? {}))
     .filter((table) =>
-      [...PRISMA_OWNED_TABLE_NAMES].some((reserved) => sqliteIdentifiersCollide(table, reserved)),
+      [...RESERVED_TABLE_NAMES].some((reserved) => sqliteIdentifiersCollide(table, reserved)),
     );
 }
 

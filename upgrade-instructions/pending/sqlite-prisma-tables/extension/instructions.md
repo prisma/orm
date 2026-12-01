@@ -9,7 +9,7 @@ changes:
         - '\b_prisma_(?:marker|ledger)\b'
   - id: sqlite-prisma-tables-api-breaks
     summary: |
-      `@prisma/orm-target-sqlite` no longer exports `MARKER_TABLE_NAME`, `LEDGER_TABLE_NAME` or `CONTROL_TABLE_NAMES` (and the `./target/control-tables` entry is gone), nor `buildControlTableBootstrapQueries` or `buildSignBootstrapQueries`. The table names are `PRISMA_TABLE_NAMES` and `PRISMA_OWNED_TABLE_NAMES` from `./target/contract-free`. The SQLite migration runner, and a direct sign of a SQLite database, refuse with `MIGRATION.PRISMA_TABLES_MISSING` until Prisma's own tables exist; they no longer create them.
+      `@prisma/orm-target-sqlite` no longer exports `MARKER_TABLE_NAME`, `LEDGER_TABLE_NAME` or `CONTROL_TABLE_NAMES` (and the `./target/control-tables` entry is gone), nor `buildControlTableBootstrapQueries` or `buildSignBootstrapQueries`. The table names are `PRISMA_TABLE_NAMES` and `RESERVED_TABLE_NAMES` from `./target/contract-free`. The SQLite migration runner, and a direct sign of a SQLite database, refuse with `MIGRATION.PRISMA_TABLES_MISSING` until Prisma's own tables exist; they no longer create them.
     detection:
       glob: "**/*.{ts,tsx,mts,cts}"
       contains:
@@ -29,5 +29,5 @@ Search extension code and tests for `_prisma_marker` and `_prisma_ledger`. In ea
 
 ## `sqlite-prisma-tables-api-breaks`
 
-- Replace `MARKER_TABLE_NAME` with `PRISMA_TABLE_NAMES.signatures`, `LEDGER_TABLE_NAME` with `PRISMA_TABLE_NAMES.ledger`, and `CONTROL_TABLE_NAMES` with `PRISMA_OWNED_TABLE_NAMES`, which also lists the release candidates' table names. Import them from `@prisma/orm-target-sqlite/target/contract-free`, not `@prisma/orm-target-sqlite/target/control-tables`.
+- Replace `MARKER_TABLE_NAME` with `PRISMA_TABLE_NAMES.signatures`, `LEDGER_TABLE_NAME` with `PRISMA_TABLE_NAMES.ledger`, and `CONTROL_TABLE_NAMES` with `RESERVED_TABLE_NAMES`, which also lists the release candidates' table names. Import them from `@prisma/orm-target-sqlite/target/contract-free`, not `@prisma/orm-target-sqlite/target/control-tables`.
 - Remove calls to `buildControlTableBootstrapQueries` and `buildSignBootstrapQueries`. Code that ran their statements to create Prisma's tables before running the migration runner or signing a database directly applies the target's `_prisma` contract space instead: call `bringPrismaSpaceUpToDate` on the control client, or, without the control client, `applyInstalledContractSpace` from `@prisma/orm-toolchain/migration-tools/spaces` with the SQLite target descriptor's `contractSpace`. The commands `db init`, `db update`, `db migrate` and `db sign` already do this.

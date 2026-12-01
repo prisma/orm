@@ -77,8 +77,6 @@ export const ledgerReadShape = sqliteTable(PRISMA_TABLE_NAMES.ledger, {
   created_at: text(),
 });
 
-export const sqliteCatalog = sqliteTable('sqlite_master', { type: text(), name: text() });
-
 export const NOW = new RawExpr({
   parts: [SQLITE_NOW_EXPRESSION],
   returns: { codecId: SQLITE_DATETIME_CODEC_ID, nullable: false },
@@ -111,19 +109,18 @@ export async function execute(
   return result.rows;
 }
 
-/** Whether a table exists. Reads `sqlite_master`, so a missing table answers no instead of raising "no such table". */
+/** Whether a table exists, by its name compared as SQLite compares it, without regard to the case of ASCII letters. Reads `sqlite_master`, so a missing table answers no instead of raising "no such table". */
 export async function tableExists(
-  lower: Lower,
   driver: ContractSignatureDriver,
   name:
     | PrismaTableName
     | (typeof RELEASE_CANDIDATE_TABLE_NAMES)[keyof typeof RELEASE_CANDIDATE_TABLE_NAMES],
 ): Promise<boolean> {
-  const probe = sqliteCatalog
-    .select(sqliteCatalog.name)
-    .where(sqliteCatalog.type.eq('table').and(sqliteCatalog.name.eq(name)))
-    .build();
-  return (await execute(lower, driver, probe)).length > 0;
+  const { rows } = await driver.query(
+    "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?1 COLLATE NOCASE",
+    [name],
+  );
+  return rows.length > 0;
 }
 
 /** Whether one of Prisma's own tables has every column in `columns`, by name. */

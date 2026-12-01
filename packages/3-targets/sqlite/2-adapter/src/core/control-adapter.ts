@@ -68,10 +68,7 @@ import type {
 } from '@internal/sql-schema-ir/types';
 import { RelationalSchemaNodeKind, SqlSchemaIR, SqlTableIR } from '@internal/sql-schema-ir/types';
 import { type SqliteCodecRegistry, sqliteNowExpressionFor } from '@internal/target-sqlite/codecs';
-import {
-  PRISMA_OWNED_TABLE_NAMES,
-  PRISMA_TABLE_NAMES,
-} from '@internal/target-sqlite/contract-free';
+import { PRISMA_TABLE_NAMES, RESERVED_TABLE_NAMES } from '@internal/target-sqlite/contract-free';
 import type { SqliteCreateTable, SqliteDdlNode } from '@internal/target-sqlite/ddl';
 import { readSqliteDefault } from '@internal/target-sqlite/default-normalizer';
 import { escapeLiteral, quoteIdentifier } from '@internal/target-sqlite/sql-utils';
@@ -303,8 +300,8 @@ export class SqliteControlAdapter implements SqlControlAdapter<'sqlite'> {
     driver: SqlControlDriverInstance<'sqlite'>,
   ): Promise<DatabaseConfigRecord> {
     const lower = (query: AnyQueryAst) => this.lower(query, { contract: undefined });
-    if (!(await tableExists(lower, driver, PRISMA_TABLE_NAMES.config))) {
-      if (await prismaTablesFromEarlierRelease(lower, driver, undefined)) {
+    if (!(await tableExists(driver, PRISMA_TABLE_NAMES.config))) {
+      if (await prismaTablesFromEarlierRelease(driver, undefined)) {
         throw errorPrismaTablesFromEarlierRelease();
       }
       return { policies: undefined };
@@ -330,8 +327,8 @@ export class SqliteControlAdapter implements SqlControlAdapter<'sqlite'> {
     driver: SqlControlDriverInstance<'sqlite'>,
   ): Promise<ReadonlyMap<string, ContractSignatureRecord>> {
     const lower = (query: AnyQueryAst) => this.lower(query, { contract: undefined });
-    if (!(await tableExists(lower, driver, PRISMA_TABLE_NAMES.signatures))) {
-      if (await prismaTablesFromEarlierRelease(lower, driver, undefined)) {
+    if (!(await tableExists(driver, PRISMA_TABLE_NAMES.signatures))) {
+      if (await prismaTablesFromEarlierRelease(driver, undefined)) {
         throw errorPrismaTablesFromEarlierRelease();
       }
       return new Map();
@@ -383,8 +380,8 @@ export class SqliteControlAdapter implements SqlControlAdapter<'sqlite'> {
     space: string | undefined,
   ): Promise<readonly LedgerEntryRecord[]> {
     const lower = (query: AnyQueryAst) => this.lower(query, { contract: undefined });
-    if (!(await tableExists(lower, driver, PRISMA_TABLE_NAMES.ledger))) {
-      if (await prismaTablesFromEarlierRelease(lower, driver, space)) {
+    if (!(await tableExists(driver, PRISMA_TABLE_NAMES.ledger))) {
+      if (await prismaTablesFromEarlierRelease(driver, space)) {
         throw errorPrismaTablesFromEarlierRelease();
       }
       return [];
@@ -425,7 +422,7 @@ export class SqliteControlAdapter implements SqlControlAdapter<'sqlite'> {
     destination: ContractSignatureInsert,
   ): Promise<void> {
     const lower = (query: AnyQueryAst) => this.lower(query, { contract: undefined });
-    if (!(await tableExists(lower, driver, PRISMA_TABLE_NAMES.signatures))) {
+    if (!(await tableExists(driver, PRISMA_TABLE_NAMES.signatures))) {
       throw errorPrismaTablesMissing([PRISMA_TABLE_NAMES.signatures], this.signatureLocation);
     }
     await execute(
@@ -581,8 +578,8 @@ export class SqliteControlAdapter implements SqlControlAdapter<'sqlite'> {
    */
   private async readSignatureResult(driver: SqlControlDriverInstance<'sqlite'>, space: string) {
     const lower = (query: AnyQueryAst) => this.lower(query, { contract: undefined });
-    if (!(await tableExists(lower, driver, PRISMA_TABLE_NAMES.signatures))) {
-      return (await prismaTablesFromEarlierRelease(lower, driver, space))
+    if (!(await tableExists(driver, PRISMA_TABLE_NAMES.signatures))) {
+      return (await prismaTablesFromEarlierRelease(driver, space))
         ? { kind: 'earlier-release' as const }
         : { kind: 'no-table' as const };
     }
@@ -661,7 +658,7 @@ export class SqliteControlAdapter implements SqlControlAdapter<'sqlite'> {
          AND name NOT LIKE 'sqlite_%'
          AND name NOT IN (SELECT value FROM json_each(?1))
        ORDER BY name`,
-      [JSON.stringify([...PRISMA_OWNED_TABLE_NAMES])],
+      [JSON.stringify([...RESERVED_TABLE_NAMES])],
     );
 
     const tables: Record<string, SqlTableIR> = {};

@@ -36,7 +36,7 @@ import {
 import { blindCast } from '@internal/utils/casts';
 import type { Result } from '@internal/utils/result';
 import { notOk, ok } from '@internal/utils/result';
-import { PRISMA_OWNED_TABLE_NAMES } from '../prisma-tables';
+import { RESERVED_TABLE_NAMES } from '../prisma-tables';
 import {
   columnSpecFromNode,
   ddlColumnFromNode,
@@ -236,7 +236,7 @@ function mapTableIssue(
       SqlTableIR,
       'a not-expected table issue always carries the actual table node'
     >(issue.actual);
-    if (PRISMA_OWNED_TABLE_NAMES.has(table.name)) return ok([]);
+    if (RESERVED_TABLE_NAMES.has(table.name)) return ok([]);
     return ok([new DropTableCall(table.name)]);
   }
   // Unreachable: SqlTableIR.isEqualTo is identity, so a paired table can

@@ -219,6 +219,54 @@ describe("applying the SQLite target's _prisma contract space", {
     });
   });
 
+  /** Every record but the `_prisma` space's own, which a run of the first migration writes. */
+  function recordsOtherThanPrismaSpace(driver: TestDatabase['driver']) {
+    return {
+      tables: tables(driver),
+      signatures: rows(
+        driver,
+        "SELECT space, core_hash, profile_hash, invariants, signed_at FROM prisma_signatures WHERE space <> '_prisma' ORDER BY space",
+      ),
+      config: rows(driver, 'SELECT id, policies FROM prisma_config'),
+      ledger: rows(
+        driver,
+        "SELECT id, created_at, space, migration_name, migration_hash, origin_core_hash, destination_core_hash, operations FROM prisma_ledger WHERE space <> '_prisma' ORDER BY id",
+      ),
+    };
+  }
+
+  it('changes no record when the first migration itself runs again on a database it brought up to date', async () => {
+    const driver = await emptyDatabase();
+    createReleaseCandidateTables(driver, RC_15_DEFAULT);
+    (await apply(driver)).assertOk();
+    const before = recordsOtherThanPrismaSpace(driver);
+    driver.db.exec("DELETE FROM prisma_signatures WHERE space = '_prisma'");
+
+    const again = await apply(driver);
+
+    expect({
+      outcome: again.ok && again.value.outcome,
+      records: recordsOtherThanPrismaSpace(driver),
+      prismaSpace: rows(driver, "SELECT core_hash FROM prisma_signatures WHERE space = '_prisma'"),
+    }).toEqual({
+      outcome: 'applied',
+      records: before,
+      prismaSpace: [{ core_hash: headHash }],
+    });
+  });
+
+  it("runs on tables a later release of Prisma 8 widened, taking them as Prisma's", async () => {
+    const driver = await emptyDatabase();
+    (await apply(driver)).assertOk();
+    driver.db.exec('ALTER TABLE "prisma_signatures" ADD COLUMN "later" TEXT');
+    driver.db.exec('ALTER TABLE "prisma_config" ADD COLUMN "later" TEXT');
+    driver.db.exec("DELETE FROM prisma_signatures WHERE space = '_prisma'");
+
+    const again = await apply(driver);
+
+    expect(again.ok && again.value.outcome).toBe('applied');
+  });
+
   it("records no policies when the application's row records none", async () => {
     const driver = await emptyDatabase();
     createReleaseCandidateTables(driver, RC_15_DEFAULT, '{}');
@@ -244,6 +292,40 @@ describe("applying the SQLite target's _prisma contract space", {
     (await apply(driver)).assertOk();
 
     expect(rows(driver, 'SELECT policies FROM prisma_config')).toEqual([{ policies: 'null' }]);
+  });
+
+  it.each([
+    [
+      'a view whose name contains the name of a release candidate table',
+      'CREATE VIEW "my_prisma_marker_view" AS SELECT 1 AS "x"',
+    ],
+    [
+      'a view that names _prisma_marker, which does not exist',
+      'CREATE VIEW "v" AS SELECT 1 AS "x" WHERE \'_prisma_marker\' IS NOT NULL',
+    ],
+  ])('runs on a database with %s', async (_case, view) => {
+    const driver = await emptyDatabase();
+    driver.db.exec(view);
+
+    expect((await apply(driver)).ok).toBe(true);
+  });
+
+  it('runs on a release candidate database whose views only contain the name of its tables inside a longer one', async () => {
+    const driver = await emptyDatabase();
+    createReleaseCandidateTables(driver, RC_15_DEFAULT);
+    driver.db.exec('CREATE TABLE "my_prisma_marker_notes" ("id" INTEGER PRIMARY KEY)');
+    driver.db.exec('CREATE VIEW "notes" AS SELECT "id" FROM "my_prisma_marker_notes"');
+
+    expect((await apply(driver)).ok).toBe(true);
+  });
+
+  it("adopts a table PRISMA_LEDGER of Prisma's columns, whose name SQLite takes as prisma_ledger", async () => {
+    const driver = await emptyDatabase();
+    driver.db.exec(
+      `CREATE TABLE "PRISMA_LEDGER" ("id" INTEGER PRIMARY KEY AUTOINCREMENT, "created_at" TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')), "space" TEXT NOT NULL, "migration_name" TEXT NOT NULL, "migration_hash" TEXT NOT NULL, "origin_core_hash" TEXT, "origin_profile_hash" TEXT, "destination_core_hash" TEXT NOT NULL, "destination_profile_hash" TEXT, "operations" TEXT NOT NULL)`,
+    );
+
+    expect((await apply(driver)).ok).toBe(true);
   });
 
   it("leaves Prisma 7's _prisma_migrations alone", async () => {
@@ -331,6 +413,31 @@ describe("applying the SQLite target's _prisma contract space", {
       driver.db.exec('CREATE VIEW "signed" AS SELECT "space" FROM "_prisma_marker"');
 
       await expectStopped(driver, 'No view or trigger may name table "_prisma_marker"');
+    });
+
+    it("on a release candidate's _prisma_ledger that a project added a column to", async () => {
+      const driver = await emptyDatabase();
+      createReleaseCandidateTables(driver, RC_15_DEFAULT);
+      driver.db.exec('ALTER TABLE "_prisma_ledger" ADD COLUMN "note" TEXT');
+
+      await expectStopped(
+        driver,
+        'Table "_prisma_ledger", which the release candidates of Prisma 8 created, must have no columns but theirs',
+      );
+    });
+
+    it("on a project's own table named prisma_signatures", async () => {
+      const driver = await emptyDatabase();
+      driver.db.exec('CREATE TABLE "prisma_signatures" ("id" INTEGER PRIMARY KEY, "name" TEXT)');
+
+      await expectStopped(driver, 'Table "prisma_signatures" must have no columns but Prisma\'s');
+    });
+
+    it("on a project's own table PRISMA_CONFIG, whose name SQLite takes as prisma_config", async () => {
+      const driver = await emptyDatabase();
+      driver.db.exec('CREATE TABLE "PRISMA_CONFIG" ("id" INTEGER PRIMARY KEY, "theme" TEXT)');
+
+      await expectStopped(driver, 'Table "prisma_config" must have no columns but Prisma\'s');
     });
   });
 });

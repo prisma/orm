@@ -119,28 +119,35 @@ const tables: ReadonlyArray<TableForm<TableName> & { readonly create: string }> 
   },
 ];
 
-const tableExists = `SELECT EXISTS (SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?1) AS "result"`;
-const tableAbsent = `SELECT NOT EXISTS (SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?1) AS "result"`;
-const absentOrColumnHasForm = `SELECT NOT EXISTS (SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?1)
+/** SQLite compares table and column names without regard to the case of ASCII letters, and so does every check here. */
+const isTable = `type = 'table' AND name = ?1 COLLATE NOCASE`;
+const tableExists = `SELECT EXISTS (SELECT 1 FROM sqlite_master WHERE ${isTable}) AS "result"`;
+const tableAbsent = `SELECT NOT EXISTS (SELECT 1 FROM sqlite_master WHERE ${isTable}) AS "result"`;
+const absentOrColumnHasForm = `SELECT NOT EXISTS (SELECT 1 FROM sqlite_master WHERE ${isTable})
   OR EXISTS (
     SELECT 1 FROM pragma_table_info(?1)
-    WHERE name = ?2 AND upper(type) = ?3 AND "notnull" = ?4
+    WHERE name = ?2 COLLATE NOCASE AND upper(type) = ?3 AND "notnull" = ?4
   ) AS "result"`;
+const hasOnlyColumns = `NOT EXISTS (
+  SELECT 1 FROM pragma_table_info(?1) WHERE lower(name) NOT IN (SELECT lower(value) FROM json_each(?2))
+)`;
 /** A table that does not exist has no column, so it passes. */
-const absentOrHasOnlyColumns = `SELECT NOT EXISTS (
-  SELECT 1 FROM pragma_table_info(?1) WHERE name NOT IN (SELECT value FROM json_each(?2))
-) AS "result"`;
-/** A view or trigger that names the table, or a trigger on it, which dropping the table would break or drop with it. */
-const nothingNamesTable = `SELECT NOT EXISTS (
-  SELECT 1 FROM sqlite_master
-  WHERE type IN ('view', 'trigger') AND (tbl_name = ?1 OR instr(lower(sql), lower(?1)) > 0)
-) AS "result"`;
+const absentOrHasOnlyColumns = `SELECT ${hasOnlyColumns} AS "result"`;
+/**
+ * A view or trigger that names the table, or a trigger on it, which dropping the table would break or drop with it. A name counts only where it stands alone, between characters that cannot be part of a name, so a project's `my_prisma_marker_view` does not count. A table that does not exist passes.
+ */
+const absentOrNothingNamesTable = `SELECT NOT EXISTS (SELECT 1 FROM sqlite_master WHERE ${isTable})
+  OR NOT EXISTS (
+    SELECT 1 FROM sqlite_master
+    WHERE type IN ('view', 'trigger')
+      AND (tbl_name = ?1 COLLATE NOCASE OR ' ' || lower(sql) || ' ' GLOB '*[^a-z0-9_$]' || lower(?1) || '[^a-z0-9_$]*')
+  ) AS "result"`;
 /**
  * Whether `prisma_signatures` has the columns every release of this major reads the `_prisma` space's row through. A later release of this major may add columns and tables, and this migration runs again when a command cannot see the space's row, so it takes such tables as Prisma's in any later form and leaves each table's form to the checks of its columns.
  */
 const holdsPrismaSignatures = `(
   SELECT count(*) FROM pragma_table_info('prisma_signatures')
-  WHERE (name, upper(type)) IN (VALUES ('space', 'TEXT'), ('core_hash', 'TEXT'), ('profile_hash', 'TEXT'), ('invariants', 'TEXT'))
+  WHERE (lower(name), upper(type)) IN (VALUES ('space', 'TEXT'), ('core_hash', 'TEXT'), ('profile_hash', 'TEXT'), ('invariants', 'TEXT'))
 ) = 4`;
 
 function nullability(column: ExpectedColumn): string {
@@ -203,7 +210,7 @@ export default class M extends Migration {
           },
           {
             description: `No view or trigger may name table "${table.name}", which the release candidates of Prisma 8 created, because Prisma drops it once its rows are moved into its own tables, and SQLite would drop a trigger on it with it and leave a view over it broken. Drop each such view or trigger, then create it again over Prisma's own tables once the command has run.`,
-            sql: nothingNamesTable,
+            sql: absentOrNothingNamesTable,
             params: [table.name],
           },
         ]),
@@ -217,9 +224,7 @@ export default class M extends Migration {
         target: { id: 'sqlite' },
         precheck: tables.map((table) => ({
           description: `Table "${table.name}" must have no columns but Prisma's, ${table.columns.map(({ name }) => `"${name}"`).join(', ')}, while table "prisma_signatures" does not hold Prisma's contract signatures, because this release keeps its own records in "${table.name}" and never mixes them with a project's own. A table "${table.name}" with other columns is the project's own. Rename it with ALTER TABLE "${table.name}" RENAME TO <other table>, change the contract and every other place that names it to the new name, then run the command again.`,
-          sql: `SELECT ${holdsPrismaSignatures} OR NOT EXISTS (
-  SELECT 1 FROM pragma_table_info(?1) WHERE name NOT IN (SELECT value FROM json_each(?2))
-) AS "result"`,
+          sql: `SELECT ${holdsPrismaSignatures} OR ${hasOnlyColumns} AS "result"`,
           params: [table.name, columnNamesJson(table)],
         })),
         execute: [],

@@ -336,6 +336,17 @@ describe("SqliteControlAdapter's database config", () => {
     await driver.close();
   });
 
+  it('fails, naming prisma_config, when the table has no policies column, never reading the defaults', async () => {
+    const driver = createMemoryDriver();
+    driver.db.exec('CREATE TABLE prisma_config (id INTEGER PRIMARY KEY, settings TEXT)');
+
+    await expect(adapter.readDatabaseConfig(driver)).rejects.toMatchObject({
+      code: 'CONTRACT.DATABASE_POLICIES_READ_FAILED',
+      meta: { databaseConfigLocation: 'the table prisma_config' },
+    });
+    await driver.close();
+  });
+
   it('records no policies when there is no prisma_config table', async () => {
     const driver = createMemoryDriver();
 

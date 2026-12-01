@@ -442,7 +442,7 @@ class SqliteMigrationRunner implements SqlMigrationRunner<SqlitePlanTargetDetail
   ): Promise<Result<void, SqlMigrationRunnerFailure>> {
     const tables = Object.values(PRISMA_TABLE_NAMES);
     const found = await driver.query<{ readonly name: PrismaTableName }>(
-      "SELECT value AS name FROM json_each(?1) WHERE value NOT IN (SELECT name FROM sqlite_master WHERE type = 'table')",
+      "SELECT value AS name FROM json_each(?1) WHERE lower(value) NOT IN (SELECT lower(name) FROM sqlite_master WHERE type = 'table')",
       [JSON.stringify(tables)],
     );
     const missing = found.rows.map((row) => row.name);
