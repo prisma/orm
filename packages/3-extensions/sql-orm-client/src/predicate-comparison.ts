@@ -23,6 +23,14 @@ export function predicateComparison(
     }
     return new BinaryExpr(op, left, right);
   }
+  const listItem = right.kind === 'list' ? right.values.find(isListParameter) : undefined;
+  if (listItem?.kind === 'prepared-param-ref') {
+    throw ormError(
+      'ORM.FILTER_UNSUPPORTED',
+      `ORM ${op} takes list parameter "${listItem.name}" as its whole right operand, not as one item of a fixed list: write ${op}(params.${listItem.name})`,
+      { meta: { parameter: listItem.name, op } },
+    );
+  }
   const operands = right.kind === 'list' ? [left, ...right.values] : [left, right];
   const nullable = operands.find(
     (operand) => operand.kind === 'prepared-param-ref' && operand.nullable,
@@ -36,4 +44,8 @@ export function predicateComparison(
     `Structured ORM ${op} comparisons do not support nullable prepared parameter "${nullable.name}"`,
     { meta: { parameter: nullable.name } },
   );
+}
+
+function isListParameter(operand: AnyExpression): boolean {
+  return operand.kind === 'prepared-param-ref' && operand.codec.many === true;
 }

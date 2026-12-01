@@ -579,7 +579,7 @@
 (not exported) type EnumHandleOf<State> = State extends { readonly enumHandle?: infer EnumHandle; } ? string extends EnumHandle ? never : Extract<EnumHandle, EnumTypeHandle> : never
 (not exported) type EnumHandleValueSets<Enums> = { readonly [K in keyof Enums as HandleName<Enums[K]>]: { readonly kind: 'valueSet'; readonly values: Enums[K] extends EnumTypeHandle<string, infer Values> ? { readonly [I in keyof Values]: StoredEnumValue_2<Values[I]>; } : never; }; }
 (not exported) type EnumValueUnion<FieldState> = [FieldEnumHandleOf<FieldState>] extends [EnumTypeHandle<string, infer Values>] ? readonly unknown[] extends Values ? never : Values[number] : never
-(not exported) type Equality<CT extends Record<string, { readonly input: unknown; }>> = { <CodecId extends string, Input = CodecInput_2<CodecId, CT>>(a: ComparisonOperand<CodecId, boolean, Input> | null, b: ComparisonOperand<CodecId, boolean, Input> | null): Expression<BooleanCodecType>; } & ListEquality<CT>
+(not exported) type Equality<CT extends Record<string, { readonly input: unknown; }>> = (<CodecId extends string, Input = CodecInput_2<CodecId, CT>>(a: ComparisonOperand<CodecId, boolean, Input> | null, b: ComparisonOperand<CodecId, boolean, Input> | null) => Expression<BooleanCodecType>) & ListEquality<CT>
 (not exported) type ExactCodecIds<Descriptors> = Descriptors extends { readonly input: { readonly kind: 'codec'; readonly codecId: infer CodecId extends string; }; } ? CodecId : never
 (not exported) type ExactOverloads<Descriptors, CodecId> = Descriptors extends { readonly input: { readonly kind: 'codec'; readonly codecId: infer Claimed; }; } ? CodecId extends Claimed ? Descriptors : never : never
 (not exported) type ExactRecord<T> = T extends Record<string, unknown> ? string extends keyof T ? Record<string, never> : T : Record<string, never>
@@ -700,7 +700,7 @@
 (not exported) type IndexTypeMap_2 = Record<string, { readonly options: unknown; }>
 (not exported) type IndexTypeOf<I> = I extends { readonly type: infer Type extends string; } ? Type : undefined
 (not exported) type IndexesNamed<I, Key> = I extends unknown ? AuthoredIndexName<I> extends Key ? I : never : never
-(not exported) type Inequality<CT extends Record<string, { readonly input: unknown; }>> = { <CodecId extends string, N extends boolean, Input = CodecInput_2<CodecId, CT>>(a: ComparisonOperand<CodecId, N, Input> | null, b: ComparisonOperand<CodecId, N, Input> | null): Expression<BooleanCodecType>; } & ListEquality<CT>
+(not exported) type Inequality<CT extends Record<string, { readonly input: unknown; }>> = (<CodecId extends string, N extends boolean, Input = CodecInput_2<CodecId, CT>>(a: ComparisonOperand<CodecId, N, Input> | null, b: ComparisonOperand<CodecId, N, Input> | null) => Expression<BooleanCodecType>) & ListEquality<CT>
 (not exported) type InferRootRow<TContract extends Contract<SqlStorage>, ModelName extends string, NsId extends string = never> = VariantRow<TContract, ModelName, NsId>
 (not exported) type InlineIdFieldName<Definition, ModelName extends ModelNames<Definition>> = { [FieldName in ModelFieldNames<Definition, ModelName>]: [FieldInlineIdSpecOf<ModelFieldState<Definition, ModelName, FieldName>>] extends [never] ? never : FieldName; }[ModelFieldNames<Definition, ModelName>]
 (not exported) type InlineIdFieldNames<Definition, ModelName extends ModelNames<Definition>> = [InlineIdFieldName<Definition, ModelName>] extends [never] ? undefined : readonly [InlineIdFieldName<Definition, ModelName>]

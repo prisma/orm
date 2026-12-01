@@ -334,6 +334,30 @@ describe('structured nullable prepared comparisons', () => {
       },
     );
 
+    it('names the parameter when refusing one whose elements may be null', () => {
+      const comparison = COMPARISON_METHODS_META.notIn.create(column, { codecId: 'pg/int4@1' });
+      expect(() => comparison(list('idsWithNulls', false, true))).toThrow(
+        expect.objectContaining({
+          code: 'ORM.FILTER_UNSUPPORTED',
+          message: expect.stringContaining('"idsWithNulls"'),
+          meta: { op: 'notIn', parameter: 'idsWithNulls' },
+        }),
+      );
+    });
+
+    it.each(['in', 'notIn'] as const)(
+      'refuses a list parameter as one item of a fixed list in %s',
+      (op) => {
+        const comparison = COMPARISON_METHODS_META[op].create(column, { codecId: 'pg/int4@1' });
+        expect(() => comparison([1, ids])).toThrow(
+          expect.objectContaining({
+            code: 'ORM.FILTER_UNSUPPORTED',
+            meta: { parameter: 'ids', op },
+          }),
+        );
+      },
+    );
+
     it('refuses a list field on the left with ORM.FILTER_UNSUPPORTED', () => {
       const comparison = COMPARISON_METHODS_META.notIn.create(ColumnRef.of('tags', 'ids'), {
         codecId: 'pg/int4@1',

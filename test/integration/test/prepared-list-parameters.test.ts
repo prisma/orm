@@ -365,4 +365,60 @@ describe('a prepared list parameter on PostgreSQL', () => {
     },
     timeouts.spinUpPpgDev,
   );
+
+  it(
+    'matches no row with in or notIn when a nullable list parameter is null',
+    async () => {
+      await withCompanies(async (db) => {
+        const runtime = await db.connect();
+        const maybeIds = { ...intList, nullable: true } as const;
+        const inIds = await db.prepare({ ids: maybeIds }, (p) =>
+          db.sql.public.company
+            .select('id')
+            .where((f, fns) => fns.in(f.id, p.ids))
+            .build(),
+        );
+        const notInIds = await db.prepare({ ids: maybeIds }, (p) =>
+          db.sql.public.company
+            .select('id')
+            .where((f, fns) => fns.notIn(f.id, p.ids))
+            .build(),
+        );
+
+        expect(await inIds.query(runtime, { ids: null })).toEqual([]);
+        expect(await notInIds.query(runtime, { ids: null })).toEqual([]);
+      });
+    },
+    timeouts.spinUpPpgDev,
+  );
+
+  it(
+    'refuses in the ORM a list parameter whose elements may be null, and one inside a fixed list',
+    async () => {
+      await withCompanies(async (db) => {
+        const withNulls = { codecId: 'pg/int8@1', many: { elementNullable: true } } as const;
+        await expect(
+          db.prepare({ ids: withNulls }, (p) =>
+            db.orm.public.Company.where((c) => c.id.notIn(p.ids as never))
+              .select('id')
+              .prepared.all(),
+          ),
+        ).rejects.toMatchObject({
+          code: 'ORM.FILTER_UNSUPPORTED',
+          meta: { op: 'notIn', parameter: 'ids' },
+        });
+        await expect(
+          db.prepare({ ids: intList }, (p) =>
+            db.orm.public.Company.where((c) => c.id.in([p.ids as never]))
+              .select('id')
+              .prepared.all(),
+          ),
+        ).rejects.toMatchObject({
+          code: 'ORM.FILTER_UNSUPPORTED',
+          meta: { op: 'in', parameter: 'ids' },
+        });
+      });
+    },
+    timeouts.spinUpPpgDev,
+  );
 });

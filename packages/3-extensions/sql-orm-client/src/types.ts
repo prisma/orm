@@ -41,6 +41,7 @@ import type {
 import type { ExecutionContext } from '@internal/sql-relational-core/query-lane-context';
 import type { ComputeColumnJsType, RuntimeScope } from '@internal/sql-relational-core/types';
 import type { ActivitySourceTarget } from '@internal/sql-runtime';
+import { ifDefined } from '@internal/utils/defined';
 import type { CollectionTables } from './collection-tables';
 import type { HasRow } from './collection-types';
 import { checkedOrderByItem } from './order-by-guards';
@@ -505,10 +506,11 @@ function listComparisonMethod(op: BinaryOp) {
       );
     }
     if (holdsNullElements(values)) {
+      const parameter = list.kind === 'prepared-param-ref' ? list.name : undefined;
       throw ormError(
         'ORM.FILTER_UNSUPPORTED',
-        `ORM ${op} does not take a list parameter whose elements may be null: a null element makes notIn exclude every row`,
-        { meta: { op } },
+        `ORM ${op} does not take list parameter "${parameter ?? 'unnamed'}", whose elements may be null: a null element makes notIn exclude every row`,
+        { meta: { op, ...ifDefined('parameter', parameter) } },
       );
     }
     return predicateComparison(op, left, list);
