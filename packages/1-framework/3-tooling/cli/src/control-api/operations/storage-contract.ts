@@ -19,6 +19,7 @@ import {
   type CliStructuredError,
   type UnreadableSnapshot,
   unreadableSnapshotAdvice,
+  WITHOUT_SNAPSHOT,
 } from '../../utils/cli-errors';
 import { contractTypesModuleOf, getTargetMigrations } from '../../utils/command-helpers';
 import { assertFrameworkComponentsCompatible } from '../../utils/framework-components';
@@ -174,27 +175,35 @@ async function holdsFiles(directory: string): Promise<boolean> {
 }
 
 /** A database at the contract's storage, in words the user can check: one answer settles them all. */
-export const MATCHING_DATABASE = 'database whose structure matches this contract';
+export const MATCHING_DATABASE = 'database whose structure matches your contract';
 
-/** Why the databases at the contract's storage share one answer: the user's change needs no change to their structure. */
-export const STRUCTURE_UNCHANGED = "Your change leaves the database's structure as it is";
+/** Why the databases at the contract's storage share one answer: the contract needs no change to their structure. */
+export const STRUCTURE_UNCHANGED = "Your contract needs no change to the database's structure";
 
 /**
  * Why one answer at a storage settles every database there, and which database to give it on:
  * added to the first question `db update` asks when the database is already at the contract's
  * storage.
  */
-export const SHARED_SNAPSHOT_ANSWER = `${STRUCTURE_UNCHANGED}, so db update records the first answer to each question for every ${MATCHING_DATABASE}, and does not ask it on the others. Answer on a database that still holds the data in question.`;
+export const SHARED_SNAPSHOT_ANSWER = `The first answer counts for every ${MATCHING_DATABASE}: db update records it once and does not ask it on the others. So answer on a database that still holds the data this question is about.`;
 
-const KEPT_SNAPSHOT = `This run kept the existing contract snapshot, the earlier contract that db update plans from for every ${MATCHING_DATABASE}`;
+/** The folder of the snapshot of a storage, as the user sees its path. */
+export function contractSnapshotFolder(migrationsDir: string, hash: string): string {
+  return `${relative(process.cwd(), contractSnapshotDir(migrationsDir, hash))}/`;
+}
 
-const KEPT_SNAPSHOT_ANSWER =
-  'the next db update against one of those databases asks them and records the first answers for all of them, so run it on a database that still holds the data in question.';
+function keptSnapshot(folder: string): string {
+  return `Kept the contract snapshot ${folder}, the copy of the contract that every ${MATCHING_DATABASE} was last updated to.`;
+}
 
-export const KEPT_SNAPSHOT_WARNING = `${KEPT_SNAPSHOT}. Moving from that earlier contract to the current one raises questions this run did not answer, and ${KEPT_SNAPSHOT_ANSWER}`;
+const ANSWERS_COUNT = 'and its answers count for all of those databases';
 
-function cannotTellWarning(reason: string): string {
-  return `${KEPT_SNAPSHOT}. This run could not tell whether moving from that earlier contract to the current one raises questions: ${reason}. If it does, ${KEPT_SNAPSHOT_ANSWER}`;
+export function keptSnapshotWarning(folder: string): string {
+  return `${keptSnapshot(folder)} db update compares your contract with it, and that raises questions this run did not answer. The next db update against one of those databases asks them, ${ANSWERS_COUNT}. Run it against one that still holds the data the questions are about.`;
+}
+
+function cannotTellWarning(folder: string, reason: string): string {
+  return `${keptSnapshot(folder)} This run could not tell whether comparing your contract with it raises questions: ${reason}. If it does, the next db update against one of those databases asks them, ${ANSWERS_COUNT}.`;
 }
 
 type Judgement =
@@ -204,7 +213,7 @@ type Judgement =
 
 /** Said when a command keeps a snapshot it cannot read, with the advice `db update` refuses with. */
 export function unreadableSnapshotWarning(snapshot: UnreadableSnapshot): string {
-  return `Kept the contract snapshot ${snapshot.path}, which this run cannot read: ${snapshot.reason}. ${unreadableSnapshotAdvice(snapshot)}`;
+  return `Kept the contract snapshot ${snapshot.path}, which this run cannot read: ${snapshot.reason}. ${WITHOUT_SNAPSHOT} ${unreadableSnapshotAdvice(snapshot)}`;
 }
 
 /**
@@ -259,6 +268,7 @@ async function judgeStoredContract(
   },
   contractJson: unknown,
 ): Promise<Judgement> {
+  const folder = contractSnapshotFolder(args.migrationsDir, args.hash);
   let stored: StoredContract;
   try {
     stored = await readStoredContract({
@@ -270,7 +280,7 @@ async function judgeStoredContract(
     });
   } catch (error) {
     if (!isStructuredError(error)) throw error;
-    return { kind: 'kept', warning: cannotTellWarning(reasonOf(error)) };
+    return { kind: 'kept', warning: cannotTellWarning(folder, reasonOf(error)) };
   }
   if (stored.kind === 'absent') return { kind: 'replace' };
   if (stored.kind === 'unreadable') {
@@ -285,10 +295,12 @@ async function judgeStoredContract(
       stored.contract,
       contractJson,
     );
-    if (!asks.ok) return { kind: 'kept', warning: cannotTellWarning(asks.failure) };
-    return asks.value ? { kind: 'kept', warning: KEPT_SNAPSHOT_WARNING } : { kind: 'replace' };
+    if (!asks.ok) return { kind: 'kept', warning: cannotTellWarning(folder, asks.failure) };
+    return asks.value
+      ? { kind: 'kept', warning: keptSnapshotWarning(folder) }
+      : { kind: 'replace' };
   } catch (error) {
-    return { kind: 'kept', warning: cannotTellWarning(reasonOf(error)) };
+    return { kind: 'kept', warning: cannotTellWarning(folder, reasonOf(error)) };
   }
 }
 

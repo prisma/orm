@@ -235,7 +235,7 @@ describe('deleteRows', () => {
         loss: 'drop',
         label: 'Delete the rows of "User" that hold value "x" in column "email"',
         keepDataAdvice:
-          'Rows of "Post" may reference rows of "User". SQLite migrations run with foreign keys off, so a migration that deletes the rows of "User" leaves those rows of "Post" in place, and then fails at PRAGMA foreign_key_check. So before the migration runs, delete or change those rows of "Post". If you delete the rows of "User" by hand with foreign keys on, SQLite acts on the rows of "Post" as each foreign key\'s ON DELETE says.',
+          'Rows of "Post" may reference rows of "User". SQLite migrations run with foreign keys off, so the migration would delete the rows of "User", leave the rows of "Post" that reference them, and then fail its foreign key check. Before it runs, delete those rows of "Post" or point them at other rows. If you delete the rows of "User" by hand with foreign keys on, SQLite applies each foreign key\'s ON DELETE to the rows of "Post".',
       },
     ]);
   });

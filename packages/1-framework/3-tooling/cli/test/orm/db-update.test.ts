@@ -219,7 +219,8 @@ describe('db update --rename', () => {
       subject: { kind: 'model', model: 'Account' },
       flag: 'Account',
       described: 'model "Account"',
-      edit: 'delete the rows of model "Account"',
+      held: 'the rows of model "Account"',
+      edit: 'delete those rows',
     },
     {
       subject: { kind: 'enumValue', enum: 'Status', member: 'CANCELLED' },
@@ -232,17 +233,19 @@ describe('db update --rename', () => {
           alsoStoredBy: 'Status.VOIDED',
         },
       ],
-      edit: 'give each row that holds "cancelled" the stored value of another enum value of the same enum (not "Status.VOIDED", which is stored as "cancelled" too), or no value where the field is optional',
+      held: 'the stored value "cancelled"',
+      edit: 'give each row that holds "cancelled" the stored value of another enum value of "Status", or no value if the field is optional. "Status.VOIDED" will not do: it is stored as "cancelled" too',
     },
     {
       subject: { kind: 'field', model: 'User', field: 'nick' },
       flag: 'User.nick',
       described: 'field "User.nick"',
-      edit: 'change the values of field "User.nick" to what the new field should hold',
+      held: 'the values of field "User.nick"',
+      edit: 'change them to what the new field should hold',
     },
   ])(
     'says another database at an unchanged storage is not asked again, and what to change in it: $subject.kind',
-    async ({ subject, flag, described, edit, ...enumValues }) => {
+    async ({ subject, flag, described, held, edit, ...enumValues }) => {
       const deleted = {
         verb: 'delete',
         statement: { kind: 'delete', subject },
@@ -261,7 +264,7 @@ describe('db update --rename', () => {
       expect(run.events).toContainEqual({
         kind: 'message',
         severity: 'warn',
-        text: `Your change leaves the database's structure as it is, so db update recorded this answer for every database whose structure matches this contract, and will not ask it on the others. Any of those databases that still holds the data this run deleted needs the same change by hand: ${edit}. A database you already changed needs nothing more.`,
+        text: `Your contract needs no change to the database's structure, so this answer counts for every database whose structure matches your contract, and db update will not ask about it on the others. Any of those databases that still holds ${held} needs the same change by hand: ${edit}. A database you already changed needs nothing more.`,
       });
     },
   );
@@ -299,7 +302,7 @@ describe('db update --rename', () => {
       '{ not json',
     );
     expect(JSON.stringify(run.events)).toContain(
-      'db update recorded this answer for every database whose structure matches this contract',
+      'so this answer counts for every database whose structure matches your contract',
     );
   });
 
@@ -1484,7 +1487,7 @@ describe('db update', () => {
         expect([
           stored.includes('"Account"'),
           JSON.stringify(run.events).includes(
-            'This run kept the existing contract snapshot, the earlier contract that db update plans from',
+            'db update compares your contract with it, and that raises questions this run did not answer.',
           ),
         ]).toEqual([kept, kept]);
       },
@@ -1524,7 +1527,7 @@ describe('db update', () => {
       expect([
         texts.includes('Kept the contract snapshot'),
         texts.includes(
-          'db update recorded this answer for every database whose structure matches this contract',
+          'so this answer counts for every database whose structure matches your contract',
         ),
       ]).toEqual([true, false]);
     });

@@ -29,7 +29,7 @@ import {
   sqlModelStorage,
   tableControlPolicy,
 } from './model-storage';
-import { capitalized, fieldsText, joinedList, modelsText } from './plan-text';
+import { capitalized, fieldsText, joinedList, MATCHING_DATABASE, modelsText } from './plan-text';
 import {
   type ColumnRename,
   type ColumnRenameMismatch,
@@ -540,23 +540,23 @@ class StatementPlanner<TCall extends StatementPlanningCall> {
     const rename = `--rename ${fieldStatementText(this.#fromContract, reused.keptBy.from)}:${fieldStatementText(this.#contract, reused.keptBy.to)}`;
     const keyed = keyedColumnRefused(this.#fromContract, this.#contract, reused, location, rename);
     if (keyed !== undefined) return notOk(keyed);
-    const change = reusedColumnChange(this.#fromContract, this.#contract, reused);
+    const names = reusedColumnNames(this.#fromContract, this.#contract, reused);
+    const lead = reusedColumnLead(names, `stored in the same place as ${names.removed}`);
     const removed = reused.fields.map((field) => fieldStatementText(this.#fromContract, field));
     const dependentsRefused = this.#dependentsRefusal(
       location,
-      capitalized(change),
+      { lead, names },
       rename,
       removed.map((field) => `--delete ${field}`).join(' '),
     );
     if (dependentsRefused !== undefined) return notOk(dependentsRefused);
     return this.#emit(
-      { statement: undefined, change },
+      { statement: undefined, change: lead },
       `Cannot drop column "${current.table}"."${column}"`,
       location,
       this.#target.dropColumnCalls(location),
-      'dropping the column',
-      (refused) =>
-        `To keep the values of the column under the new field, pass ${rename}, which needs no "${refused}" operation. To let them go, make`,
+      (refused, allowed) =>
+        `${lead} Deleting the values of ${names.removed} means dropping the column and adding it again, which is a "${refused}" change, and this command makes only ${allowed} changes. To keep the values of the column for ${names.added}, pass ${rename}, which needs no "${refused}" operation. To let them go, make the change with a command that allows "${refused}" operations, such as db update or migration plan.`,
     );
   }
 
@@ -685,12 +685,14 @@ class StatementPlanner<TCall extends StatementPlanningCall> {
    */
   #dependentsRefusal(
     location: SchemaColumn,
-    change: string,
+    change: { readonly lead: string; readonly names: ReusedColumnNames },
     rename: string,
     deletes: string,
   ): SqlPlannerConflict | undefined {
     const label = `Cannot drop column "${location.table}"."${location.column}"`;
-    const routes = `To keep the values of the column under the new field, pass ${rename}. To give the new field its own values instead, pass that rename, then change the values of the column yourself in each database.`;
+    const column = `column "${location.column}"`;
+    const { lead, names } = change;
+    const routes = `To keep the values of the column for ${names.added}, pass ${rename}. To give ${names.added} its own values, pass that rename, then change the values of the column yourself in every ${MATCHING_DATABASE}.`;
     const dependents = this.#target.columnDependents(location);
     const notCreatedAgain = dependents.objects.flatMap((dependent) => {
       if (dependent.effect !== 'dropped' && dependent.effect !== 'lost') return [];
@@ -700,7 +702,7 @@ class StatementPlanner<TCall extends StatementPlanningCall> {
           {
             object,
             lost: true,
-            uses: `${object} of table "${tableText(table, location.namespaceId)}" would be dropped with it, and nothing creates it again`,
+            uses: `${object} of table "${tableText(table, location.namespaceId)}" would be dropped with it, and your contract does not create it again`,
           },
         ];
       }
@@ -720,10 +722,11 @@ class StatementPlanner<TCall extends StatementPlanningCall> {
         ? [
             {
               object: dependent.object,
+              reason: dependent.reason,
               uses:
                 dependent.reason === undefined
-                  ? `${dependent.object} uses it, and nothing drops it first`
-                  : `${dependent.object} ${dependent.reason}, and nothing drops it first`,
+                  ? `${dependent.object} uses it and would stop the drop`
+                  : `${dependent.object} ${dependent.reason}, so it would stop the drop`,
             },
           ]
         : [],
@@ -740,30 +743,31 @@ class StatementPlanner<TCall extends StatementPlanningCall> {
     );
     if (notCreatedAgain.length > 0 || notDropped.length > 0 || broken.length > 0) {
       const consequences = [
-        ...(notCreatedAgain.length > 0
-          ? [
-              `Nothing would create ${joinedList(notCreatedAgain.map(({ object }) => object))} again.`,
-            ]
-          : []),
-        ...(notDropped.length > 0
-          ? [
-              `Nothing drops ${joinedList(notDropped.map(({ object }) => object))} first, so dropping the column would fail.`,
-            ]
-          : []),
+        ...[
+          { lost: true, how: 'also drops' },
+          { lost: false, how: 'means dropping' },
+        ].flatMap(({ lost, how }) => {
+          const objects = notCreatedAgain.filter((each) => each.lost === lost);
+          return objects.length === 0
+            ? []
+            : [
+                `Dropping ${column} ${how} ${joinedList(objects.map(({ object }) => object))}${lost ? '' : ' first'}, and your contract does not create ${objects.length === 1 ? 'it' : 'them'} again.`,
+              ];
+        }),
+        ...notDropped.map(
+          ({ object, reason }) =>
+            `${capitalized(object)} ${reason ?? `uses ${column}`}, so dropping the column would fail. Drop or change ${objectName(object)} first.`,
+        ),
         ...(broken.length > 0
           ? [
-              `Dropping the column would succeed and leave ${joinedList(broken.map(({ object }) => object))} not working.`,
+              `Dropping ${column} would succeed and leave ${joinedList(broken.map(({ object }) => object))} not working.`,
             ]
           : []),
-      ];
-      const goneFirst = [
-        ...notCreatedAgain.flatMap(({ object, lost }) => (lost ? [] : [object])),
-        ...notDropped.map(({ object }) => object),
       ];
       return renameRefused(
         undefined,
         `${label}: ${[...notCreatedAgain, ...notDropped, ...broken].map(({ uses }) => uses).join('; ')}`,
-        `${change}, so answering with --delete would drop the column${goneFirst.length > 0 ? `, which needs ${joinedList(goneFirst)} gone first` : ''}. ${consequences.join(' ')} ${routes}`,
+        `${lead} Deleting the values of ${names.removed} would drop ${column}. ${consequences.join(' ')} ${routes}`,
         location,
       );
     }
@@ -771,8 +775,8 @@ class StatementPlanner<TCall extends StatementPlanningCall> {
     if (otherSpace === undefined) return undefined;
     return renameRefused(
       undefined,
-      `${label}: contract space "${otherSpace}" may declare objects that use it`,
-      `${change}, so answering with --delete would drop the column. The contracts do not show the objects contract space "${otherSpace}" declares; if one of them uses the column, dropping the column fails in each database. ${routes} To let the values go, run db update ${deletes} against each database instead, which reads the objects that use the column from the database.`,
+      `${label}: extension "${otherSpace}" may add objects that use it`,
+      `${lead} migration plan cannot see the objects extension "${otherSpace}" adds to the database, so it cannot tell whether dropping ${column} breaks them. Run db update ${deletes} against a database instead, where they can be seen. ${routes}`,
       location,
     );
   }
@@ -791,7 +795,7 @@ class StatementPlanner<TCall extends StatementPlanningCall> {
           entityName: table.table,
         }) === true;
       return otherSpace
-        ? `another contract space declares ${named}`
+        ? `an extension declares ${named}`
         : `the contract does not declare ${named}`;
     }
     const controlPolicy = tableControlPolicy(this.#contract, table);
@@ -834,8 +838,7 @@ class StatementPlanner<TCall extends StatementPlanningCall> {
     label: string,
     location: ConflictLocation | undefined,
     calls: readonly TCall[],
-    action = 'the rename',
-    instead: (refused: MigrationOperationClass) => string = () => 'Make',
+    refusedWhy?: (refused: MigrationOperationClass, allowed: string) => string,
   ): Result<readonly number[], SqlPlannerConflict> {
     const operations = calls.flatMap(operationsOf);
     const refused = operations
@@ -847,9 +850,14 @@ class StatementPlanner<TCall extends StatementPlanningCall> {
         renameRefused(
           source.statement,
           `${label}: the plan does not allow "${refused}" operations`,
-          source.statement === undefined
-            ? `${capitalized(source.change)}, and ${action} produces a "${refused}" operation, which this command does not plan: it plans only ${allowed} operations. ${instead(refused)} the change with a command that allows "${refused}" operations, such as db update or migration plan.`
-            : `The rename produces a "${refused}" operation, and this command plans only ${allowed} operations. Leave out this statement, or make the change with a command that allows "${refused}" operations, such as migration plan.`,
+          refusedWhy !== undefined
+            ? refusedWhy(
+                refused,
+                joinedList(this.#policy.allowedOperationClasses.map((c) => `"${c}"`)),
+              )
+            : source.statement === undefined
+              ? `${capitalized(source.change)}, and the rename produces a "${refused}" operation, which this command does not plan: it plans only ${allowed} operations. Make the change with a command that allows "${refused}" operations, such as db update or migration plan.`
+              : `The rename produces a "${refused}" operation, and this command plans only ${allowed} operations. Leave out this statement, or make the change with a command that allows "${refused}" operations, such as migration plan.`,
           location,
           refused,
         ),
@@ -1153,25 +1161,36 @@ class StatementPlanner<TCall extends StatementPlanningCall> {
   }
 }
 
-/**
- * Plans the renames of a plan against a target's working schema: those its statements ask for, and
- * those of the tables and columns whose models and fields both contracts name alike. Every rename
- * no statement asks for is checked against all the others first. Then, in order: namespace
- * renames, the table renames no statement asks for, the other statements in the order given, and
- * the column renames no statement asks for. Each model rename becomes a table rename and each field
- * rename a column rename, computed against the schema earlier renames left, then applied to it.
- * The first rename that cannot be planned fails the whole plan; its conflict carries the statement
- * that asks for it, if one does.
- */
-/** What the user changed that frees a column a new field takes, as the refusals about that column open. */
-function reusedColumnChange(
+/** The name of an object as its description quotes it: `"v"` of `view "v"`. */
+function objectName(object: string): string {
+  return /"[^"]*"$/.exec(object)?.[0] ?? object;
+}
+
+/** The removed fields whose column a new field takes, and that new field, as the refusals about that column name them. */
+interface ReusedColumnNames {
+  readonly removed: string;
+  readonly fields: string;
+  readonly added: string;
+}
+
+function reusedColumnNames(
   fromContract: Contract<SqlStorage>,
   contract: Contract<SqlStorage>,
   reused: ReusedColumn,
-): string {
-  const removed = reused.fields.map((field) => `"${fieldStatementText(fromContract, field)}"`);
-  const fields = `${removed.length === 1 ? 'field' : 'fields'} ${joinedList(removed)}`;
-  return `your change removes ${fields} and stores new field "${fieldStatementText(contract, reused.keptBy.to)}" in ${removed.length === 1 ? 'its' : 'their'} column "${reused.column}"`;
+): ReusedColumnNames {
+  const removed = joinedList(
+    reused.fields.map((field) => `"${fieldStatementText(fromContract, field)}"`),
+  );
+  return {
+    removed,
+    fields: `${reused.fields.length === 1 ? 'field' : 'fields'} ${removed}`,
+    added: `"${fieldStatementText(contract, reused.keptBy.to)}"`,
+  };
+}
+
+/** What the user changed that frees a column a new field takes, as the refusals about that column open. */
+function reusedColumnLead(names: ReusedColumnNames, place: string): string {
+  return `Your contract removes ${names.fields} and adds field ${names.added}, ${place}.`;
 }
 
 /**
@@ -1212,28 +1231,38 @@ function keyedColumnRefused(
       ? []
       : [`${foreignKeys} ${referencing.length === 1 ? 'references' : 'reference'} it`]),
   ];
-  const lost = [
-    ...(primaryKey
-      ? [`The rows already in table "${table}" would then have no value in their primary key.`]
-      : []),
+  const referencingTables = joinedList(referencing.map((name) => `table "${name}"`));
+  const keeps = [
+    ...(primaryKey ? [`"${reused.column}" is the primary key of table "${table}"`] : []),
     ...(referencing.length === 0
       ? []
       : [
-          `${capitalized(joinedList(referencing.map((name) => `table "${name}"`)))} would then hold references to values that are gone.`,
+          `${referencingTables} ${referencing.length === 1 ? 'references' : 'reference'} its values`,
         ]),
   ];
+  const names = reusedColumnNames(fromContract, contract, reused);
   const change =
     referencing.length === 0
-      ? 'change the values of the column yourself'
-      : `change the values yourself: those of the column, and those of the columns of ${joinedList(referencing.map((name) => `table "${name}"`))} that refer to them`;
+      ? `change the values of the column yourself in every ${MATCHING_DATABASE}`
+      : `change the values yourself in every ${MATCHING_DATABASE}: those of the column, and those of the columns of ${referencingTables} that refer to them`;
   return renameRefused(
     undefined,
     `Cannot drop column "${location.table}"."${location.column}": ${roles.join(', and ')}`,
-    `${capitalized(reusedColumnChange(fromContract, contract, reused))}, so answering with --delete would drop the column and add it again for the new field. ${lost.join(' ')} To keep the values of the column under the new field, pass ${rename}. To give the new field its own values instead, pass that rename, then, in each database, ${change}.`,
+    `${reusedColumnLead(names, `stored in the same column, "${reused.column}"`)} Deleting the values of ${names.removed} would drop the column and add it again empty. ${capitalized(keeps.join(', and '))}, so ${referencing.length === 0 ? 'its values' : 'they'} cannot be dropped. To keep the values for ${names.added}, pass ${rename}. To give ${names.added} its own values, pass that rename, then ${change}.`,
     location,
   );
 }
 
+/**
+ * Plans the renames of a plan against a target's working schema: those its statements ask for, and
+ * those of the tables and columns whose models and fields both contracts name alike. Every rename
+ * no statement asks for is checked against all the others first. Then, in order: namespace
+ * renames, the table renames no statement asks for, the other statements in the order given, and
+ * the column renames no statement asks for. Each model rename becomes a table rename and each field
+ * rename a column rename, computed against the schema earlier renames left, then applied to it.
+ * The first rename that cannot be planned fails the whole plan; its conflict carries the statement
+ * that asks for it, if one does.
+ */
 export function planStatements<TCall extends StatementPlanningCall>(input: {
   readonly statements: readonly ResolvedRenameStatement[];
   readonly fromContract: Contract<SqlStorage> | null;

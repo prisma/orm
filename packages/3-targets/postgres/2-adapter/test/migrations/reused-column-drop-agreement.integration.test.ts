@@ -498,7 +498,7 @@ describe('a reused column drop planned from the contract and from the database',
     [
       'a view in any schema',
       ['CREATE SCHEMA reporting', 'CREATE VIEW reporting.user_names AS SELECT n FROM public.users'],
-      'view "reporting.user_names" uses it, and nothing drops it first',
+      'view "reporting.user_names" uses it and would stop the drop',
       false,
     ],
     [
@@ -508,7 +508,7 @@ describe('a reused column drop planned from the contract and from the database',
         'CREATE SCHEMA ext',
         'CREATE TABLE ext.posts (id int4 PRIMARY KEY, author_n int4 REFERENCES public.users (n))',
       ],
-      'table constraint "posts_author_n_fkey on ext.posts" uses it, and nothing drops it first',
+      'table constraint "posts_author_n_fkey on ext.posts" uses it and would stop the drop',
       true,
     ],
   ])(

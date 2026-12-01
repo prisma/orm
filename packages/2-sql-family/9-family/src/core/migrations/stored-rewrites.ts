@@ -99,19 +99,19 @@ function reusedTableRefused(
     readonly contract: Contract<SqlStorage>;
   },
 ): SqlPlannerConflict {
-  const allowed = policy.allowedOperationClasses.map((c) => `"${c}"`).join(', ');
+  const allowed = joinedList(policy.allowedOperationClasses.map((c) => `"${c}"`));
   const stored = storageRenames.destinationModelsIn(reused);
   const rename = keepingRename(contracts.fromContract, contracts.contract, reused, stored);
+  const removedName = `"${modelStatementText(contracts.fromContract, reused.model)}"`;
+  const addedNames = stored.map((model) => `"${modelStatementText(contracts.contract, model)}"`);
   const instead =
     rename === undefined
       ? 'Make'
-      : `To keep those rows under the new model, pass ${rename}, which needs no "${call.operationClass}" operation. To let them go, make`;
-  const removed = `model "${modelStatementText(contracts.fromContract, reused.model)}"`;
-  const added = `${stored.length === 1 ? 'model' : 'models'} ${joinedList(stored.map((model) => `"${modelStatementText(contracts.contract, model)}"`))}`;
+      : `To keep them as rows of ${joinedList(addedNames)}, pass ${rename}, which needs no "${call.operationClass}" operation. To let them go, make`;
   return {
     kind: 'unsupportedOperation',
-    summary: `Cannot delete the rows of ${removed}: the plan does not allow "${call.operationClass}" operations`,
-    why: `Your change removes ${removed} and stores new ${added} in its table "${reused.table}", so the rows of ${removed} must be deleted first, which is a "${call.operationClass}" operation, and this command plans only ${allowed} operations. ${instead} the change with a command that allows "${call.operationClass}" operations, such as db update or migration plan.`,
+    summary: `Cannot delete the rows of model ${removedName}: this command allows only ${allowed} changes`,
+    why: `Your contract removes model ${removedName} and adds ${stored.length === 1 ? 'model' : 'models'} ${joinedList(addedNames)}, stored in the same table, "${reused.table}", so the rows of ${removedName} are still there. Deleting those rows is a "${call.operationClass}" change. ${instead} the change with a command that allows "${call.operationClass}" operations, such as db update or migration plan.`,
     refusedOperationClass: call.operationClass,
     location: { namespaceId: reused.namespaceId, entityKind: 'table', entityName: reused.table },
   };

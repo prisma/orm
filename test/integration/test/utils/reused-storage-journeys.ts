@@ -68,7 +68,7 @@ async function expectSameStorageRefusal(
     `${label}: ${JSON.stringify(error)}`,
   ).toEqual(['CLI.CONSENT_REQUIRED', false]);
   expect(error.why, label).toContain(
-    "Deleting is not offered here: your change leaves the database's structure as it is, so db migrate runs no migration on a database that already matches this contract, and the data would stay.",
+    "Your contract needs no change to the database's structure, so db migrate would not run a migration on a database that already matches it.",
   );
 }
 
@@ -93,12 +93,14 @@ const MODEL_FLAGS = [
   'Run the command again with --delete Account',
 ];
 
-/** The name the database knows a table or column by: PostgreSQL's carries its schema. */
-const storedName = (journey: StoredNameJourney, name: string) =>
-  journey.database.kind === 'postgres' ? `public.${name}` : name;
+const ACCOUNT_TO_PERSON =
+  'Your contract removes model "Account" and adds model "Person", stored in the same place as "Account", so the rows of "Account" are still there. Renaming keeps them as rows of "Person".';
 
-const ACCOUNT_TO_PERSON = (journey: StoredNameJourney) =>
-  `Your change removes model "Account" and adds model "Person", stored under the same name, "${storedName(journey, 'accounts')}". The rows of "Account" are still there, so they would become rows of "Person". Renaming keeps them as rows of "Person"`;
+const SHARED_ANSWER =
+  'The first answer counts for every database whose structure matches your contract: db update records it once and does not ask it on the others. So answer on a database that still holds the data this question is about.';
+
+const NICK_TO_ALIAS =
+  'Your contract removes field "User.nick" and adds field "User.alias", stored in the same place as "User.nick", so the values of "User.nick" are still there. Renaming keeps them as values of "User.alias".';
 
 const accounts = (journey: StoredNameJourney) =>
   rows(journey, 'SELECT id, name FROM "accounts" ORDER BY id');
@@ -111,7 +113,7 @@ export async function reusedTableJourney(
   await start(journey, ACCOUNT, ACCOUNT_SEED, 'M1.01');
   await emit(journey, PERSON, 'M1.02');
   expect(
-    await refusedFlags(journey, 'M1.03', ACCOUNT_TO_PERSON(journey)),
+    await refusedFlags(journey, 'M1.03', ACCOUNT_TO_PERSON),
     'M1.03: asked about Account',
   ).toEqual(sameStorageFlags(journey, MODEL_FLAGS));
 
@@ -210,7 +212,7 @@ export async function reusedReferencedTableJourney(journey: StoredNameJourney): 
   expect([error.code, flagsOf(error), error.why], 'M3.03: asked about Account').toEqual([
     'CLI.CONSENT_REQUIRED',
     MODEL_FLAGS,
-    `${ACCOUNT_TO_PERSON(journey)}; deleting would delete every row of "accounts". ${CASCADE_ADVICE} Your change leaves the database's structure as it is, so db update records the first answer to each question for every database whose structure matches this contract, and does not ask it on the others. Answer on a database that still holds the data in question.`,
+    `${ACCOUNT_TO_PERSON} Deleting deletes them, so "Person" starts empty. ${CASCADE_ADVICE} ${SHARED_ANSWER}`,
   ]);
   expect(await planAndApply(journey, ['--delete', 'Account'], 'M3.04')).toEqual([
     { label: 'Delete every row of "accounts"', operationClass: 'destructive' },
@@ -358,7 +360,10 @@ export async function reusedColumnJourney(
     'F1.01',
   );
   await emit(journey, fieldContract('alias'), 'F1.02');
-  expect(await refusedFlags(journey, 'F1.03'), 'F1.03: asked about User.nick').toEqual(
+  expect(
+    await refusedFlags(journey, 'F1.03', NICK_TO_ALIAS),
+    'F1.03: asked about User.nick',
+  ).toEqual(
     sameStorageFlags(journey, [
       'Run the command again with --rename User.nick:User.alias',
       'Run the command again with --delete User.nick',
@@ -387,6 +392,49 @@ export async function reusedColumnJourney(
     { id: 2, n: null },
   ]);
   await expectSettled(journey, 'F1.06');
+}
+
+const indexedFieldContract = (field: string) => `// use prisma-8
+
+model User {
+  id  Int     @id
+  ${field} String? @map("n")
+  @@index([${field}], map: "users_n_idx")
+  @@map("users")
+}
+`;
+
+/**
+ * Field `User.nick` removed and `User.alias` added in its column, which an index uses. SQLite drops such a column by rebuilding the table, and the question still names the field, not the table it rebuilds.
+ */
+export async function reusedIndexedColumnJourney(journey: StoredNameJourney): Promise<void> {
+  await start(
+    journey,
+    indexedFieldContract('nick'),
+    `INSERT INTO "users" (id, n) VALUES (1, 'ada'), (2, NULL)`,
+    'F3.01',
+  );
+  await emit(journey, indexedFieldContract('alias'), 'F3.02');
+  const error = await refusal(journey, [], 'F3.03');
+  expect([error.code, flagsOf(error), error.why], 'F3.03: asked about User.nick').toEqual([
+    'CLI.CONSENT_REQUIRED',
+    [
+      'Run the command again with --rename User.nick:User.alias',
+      'Run the command again with --delete User.nick',
+    ],
+    `${NICK_TO_ALIAS} Deleting deletes them, so "User.alias" starts empty, or with its default if it has one. ${SHARED_ANSWER}`,
+  ]);
+  expect(await applySameStorage(journey, ['--rename', 'User.nick:User.alias'], 'F3.04')).toEqual(
+    [],
+  );
+  expect(
+    await rows(journey, 'SELECT id, n FROM "users" ORDER BY id'),
+    'F3.05: the values read as alias',
+  ).toEqual([
+    { id: 1, n: 'ada' },
+    { id: 2, n: null },
+  ]);
+  await expectSettled(journey, 'F3.06');
 }
 
 const statusContract = (members: string, required = false) => `// use prisma-8
@@ -421,7 +469,7 @@ export async function reusedStoredValueJourney(
     await refusedFlags(
       journey,
       'E1.03',
-      'Your change removes enum value "Status.CANCELLED" and adds enum value "Status.VOIDED" with the same stored value, "cancelled". The rows that hold "cancelled" are still there, so they would read as "Status.VOIDED". Renaming keeps them as "Status.VOIDED"',
+      'Your contract removes enum value "Status.CANCELLED" and adds enum value "Status.VOIDED" with the same stored value, "cancelled". Renaming keeps the rows that hold "cancelled" as "Status.VOIDED".',
     ),
     'E1.03: asked about Status.CANCELLED',
   ).toEqual(
@@ -702,7 +750,7 @@ export async function reusedKeyColumnJourney(journey: StoredNameJourney): Promis
     'MIGRATION.PLANNING_FAILED',
     'Cannot drop column "users"."id": it is the primary key of table "users", and the foreign key of table "posts" references it',
     [
-      'Your change removes field "User.id" and stores new field "User.userId" in its column "id", so answering with --delete would drop the column and add it again for the new field. The rows already in table "users" would then have no value in their primary key. Table "posts" would then hold references to values that are gone. To keep the values of the column under the new field, pass --rename User.id:User.userId. To give the new field its own values instead, pass that rename, then, in each database, change the values yourself: those of the column, and those of the columns of table "posts" that refer to them.',
+      'Your contract removes field "User.id" and adds field "User.userId", stored in the same column, "id". Deleting the values of "User.id" would drop the column and add it again empty. "id" is the primary key of table "users", and table "posts" references its values, so they cannot be dropped. To keep the values for "User.userId", pass --rename User.id:User.userId. To give "User.userId" its own values, pass that rename, then change the values yourself in every database whose structure matches your contract: those of the column, and those of the columns of table "posts" that refer to them.',
     ],
   ]);
   expect(await applySameStorage(journey, ['--rename', 'User.id:User.userId'], 'K1.04')).toEqual([]);

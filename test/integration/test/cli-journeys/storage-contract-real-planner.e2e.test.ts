@@ -44,7 +44,7 @@ model Post {
 `;
 
 const KEPT =
-  'This run kept the existing contract snapshot, the earlier contract that db update plans from for every database whose structure matches this contract.';
+  'db update compares your contract with it, and that raises questions this run did not answer.';
 
 const emittedContract = (journey: StoredNameJourney): unknown =>
   JSON.parse(readFileSync(join(journey.testDir, 'contract.json'), 'utf-8'));

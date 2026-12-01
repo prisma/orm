@@ -4,6 +4,9 @@ import {
   modelDisplayName,
 } from '@internal/framework-components/control';
 
+/** Every database a contract snapshot is shared by, in words the user can check. */
+export const MATCHING_DATABASE = 'database whose structure matches your contract';
+
 /** Joins items into text: "a", "a and b", "a, b and c". */
 export function joinedList(items: readonly string[]): string {
   return items.length === 1

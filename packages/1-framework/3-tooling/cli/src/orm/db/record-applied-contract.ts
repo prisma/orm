@@ -60,8 +60,8 @@ function notWritten(
   const deletes = answer?.applied.some(({ verb }) => verb === 'delete') === true;
   const why =
     answer === undefined
-      ? `Could not write it: ${reason}. The next db update needs this snapshot as the contract the database is at, for example to know what a --rename renames.`
-      : `Could not write it: ${reason}. This run's answer (${andList(answer.applied.map(({ description }) => description))}) is therefore not recorded, and the next db update against any ${MATCHING_DATABASE} asks again.${deletes ? ' The command below answers with --delete again, which deletes any data the app has written in the meantime, so run it before the app writes new data.' : ''}`;
+      ? `Could not write it: ${reason}. The next db update needs this snapshot, the copy of the contract the database was last updated to, for example to know what a --rename renames.`
+      : `Could not write it: ${reason}. This run's answer (${andList(answer.applied.map(({ description }) => description))}) is therefore not recorded, and the next db update against any ${MATCHING_DATABASE} asks again. The command below gives the same answer.${deletes ? ' Its --delete also deletes whatever the app has written there since, so run it before the app writes more data.' : ''}`;
   return {
     kind: 'not-written',
     diagnostic: {

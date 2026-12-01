@@ -196,7 +196,7 @@ describe('SQLite reused column that a view or trigger names', {
       'a view that names the column',
       false,
       ['create view "user_names" as select n from users'],
-      'view "user_names" uses it, and nothing drops it first',
+      'view "user_names" uses it and would stop the drop',
     ],
     [
       "another table's trigger that names the column",
@@ -210,7 +210,7 @@ describe('SQLite reused column that a view or trigger names', {
       [
         'create trigger "users_audit" after update on users begin insert into logs values (new.n); end',
       ],
-      'trigger "users_audit" uses it, and nothing drops it first',
+      'trigger "users_audit" uses it and would stop the drop',
     ],
     [
       "the table's own trigger that fires on updates of the column",
@@ -224,7 +224,7 @@ describe('SQLite reused column that a view or trigger names', {
       'a view of the table that a rebuild breaks',
       true,
       ['create view "user_emails" as select email from users'],
-      'view "user_emails" names table "users", which SQLite rebuilds to drop the column, and nothing drops it first',
+      'view "user_emails" names table "users", which SQLite rebuilds to drop the column, so it would stop the drop',
     ],
     [
       "the table's own trigger, which a rebuild drops",
@@ -232,7 +232,7 @@ describe('SQLite reused column that a view or trigger names', {
       [
         'create trigger "users_audit" after insert on users begin insert into logs values (new.email); end',
       ],
-      'trigger "users_audit" of table "users" would be dropped with it, and nothing creates it again',
+      'trigger "users_audit" of table "users" would be dropped with it, and your contract does not create it again',
     ],
   ])(
     'refuses to drop the column when %s, and plans the rename it offers',

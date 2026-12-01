@@ -13,7 +13,7 @@ import { join } from 'pathe';
 import stripAnsi from 'strip-ansi';
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { runnerFailureFacts } from '../../src/control-api/operations/run-migration';
-import { KEPT_SNAPSHOT_WARNING } from '../../src/control-api/operations/storage-contract';
+import { contractSnapshotFolder } from '../../src/control-api/operations/storage-contract';
 import type { ControlClient } from '../../src/control-api/types';
 import { BIN_GROUPS, createBinCommands } from '../../src/orm/cli';
 import {
@@ -773,7 +773,7 @@ describe('db init', () => {
       expect(run.events).toContainEqual({
         kind: 'message',
         severity: 'warn',
-        text: KEPT_SNAPSHOT_WARNING,
+        text: `Kept the contract snapshot ${contractSnapshotFolder(migrationsDir, SIGNATURE_HASH)}, the copy of the contract that every database whose structure matches your contract was last updated to. db update compares your contract with it, and that raises questions this run did not answer. The next db update against one of those databases asks them, and its answers count for all of those databases. Run it against one that still holds the data the questions are about.`,
       });
     });
 
@@ -800,9 +800,11 @@ describe('db init', () => {
       });
       const storeDir = contractSnapshotDir(migrationsDir, SIGNATURE_HASH);
       expect(await readFile(join(storeDir, 'contract.json'), 'utf-8')).toContain('"Account"');
-      expect(JSON.stringify(run.events)).toContain(
-        'This run could not tell whether moving from that earlier contract to the current one raises questions: the planner fell over. If it does,',
-      );
+      expect(run.events).toContainEqual({
+        kind: 'message',
+        severity: 'warn',
+        text: `Kept the contract snapshot ${contractSnapshotFolder(migrationsDir, SIGNATURE_HASH)}, the copy of the contract that every database whose structure matches your contract was last updated to. This run could not tell whether comparing your contract with it raises questions: the planner fell over. If it does, the next db update against one of those databases asks them, and its answers count for all of those databases.`,
+      });
     });
 
     it('replaces the snapshot of another contract of the storage when a plan from it asks nothing', async () => {

@@ -47,9 +47,9 @@ const ACCOUNT_ROWS = [
   { id: 2, name: 'bob' },
 ];
 const KEPT =
-  'This run kept the existing contract snapshot, the earlier contract that db update plans from for every database whose structure matches this contract.';
+  'the copy of the contract that every database whose structure matches your contract was last updated to. db update compares your contract with it, and that raises questions this run did not answer. The next db update against one of those databases asks them, and its answers count for all of those databases. Run it against one that still holds the data the questions are about.';
 const SHARED_SNAPSHOT_NOTE =
-  "Your change leaves the database's structure as it is, so db update records the first answer to each question for every database whose structure matches this contract, and does not ask it on the others. Answer on a database that still holds the data in question.";
+  'The first answer counts for every database whose structure matches your contract: db update records it once and does not ask it on the others. So answer on a database that still holds the data this question is about.';
 
 function at(journey: StoredNameJourney, connectionString: string): StoredNameJourney {
   return { ...journey, database: { kind: 'postgres', connectionString } };
@@ -71,7 +71,7 @@ async function expectAsksAboutAccount(journey: StoredNameJourney, url: string, l
     'CLI.CONSENT_REQUIRED',
   ]);
   expect(error?.why, label).toContain(
-    'Your change removes model "Account" and adds model "Person", stored under the same name, "public.accounts".',
+    'Your contract removes model "Account" and adds model "Person", stored in the same place as "Account", so the rows of "Account" are still there. Renaming keeps them as rows of "Person". Deleting deletes them, so "Person" starts empty.',
   );
   expect(
     error?.why,
@@ -153,8 +153,8 @@ withTempDir(({ createTempDir }) => {
         expect(initialised.exitCode, `P1.03: ${initialised.stderr}`).toBe(0);
         const events = JSON.stringify(initialised.events);
         expect(events, 'P1.03: says it kept the snapshot').toContain(KEPT);
-        expect(events, 'P1.03: says which database to answer on').toContain(
-          'records the first answers for all of them, so run it on a database that still holds the data in question.',
+        expect(events, 'P1.03: names the snapshot folder').toMatch(
+          /Kept the contract snapshot \S*migrations\/snapshots\/[0-9a-f]{64}\/, the copy of the contract/,
         );
 
         await expectAsksAboutAccount(journey, first.connectionString, 'P1.04');
@@ -186,8 +186,8 @@ withTempDir(({ createTempDir }) => {
         const question = engineError(planned);
         expect(question?.code, `P2.02: ${JSON.stringify(question)}`).toBe('CLI.CONSENT_REQUIRED');
         expectRoute(question?.why, 'P2.02', [
-          'To delete the data, first delete the rows of model "Account" by hand in every database whose structure matches this contract. Once the rows are gone, renaming and deleting leave the same result, so answer this question with the rename, which needs no database, or run `',
-          'db update --delete Account` against one of those databases where db update is allowed to make changes. Either way, the answer is recorded for all of those databases, and db update does not ask it on any of them again.',
+          "migration plan cannot offer to delete these rows. Your contract needs no change to the database's structure, so db migrate would not run a migration on a database that already matches it. To delete the rows, delete them by hand in every database whose structure matches your contract. With the rows gone, a rename and a delete have the same result, so answer with --rename Account:Person, which needs no database, or run `",
+          'db update --delete Account` against one of those databases where db update may make changes. Either way, the answer counts for all of those databases.',
         ]);
 
         await execute(journey, 'DELETE FROM "accounts"');
@@ -236,15 +236,15 @@ withTempDir(({ createTempDir }) => {
         );
         await emit(journey, statusContract('VOIDED'), 'P3.02');
         expectRoute(await plannedQuestion(journey, 'P3.03'), 'P3.03', [
-          'To delete the data, first find the rows that hold "cancelled" in every database whose structure matches this contract, and by hand give each one the stored value of another enum value of the same enum, or no value where the field is optional. "Status.VOIDED" will not do, because it is stored as "cancelled" too. Once no row holds "cancelled", renaming and deleting leave the same result, so answer this question with the rename, which needs no database, or run `',
-          'db update --delete Status.CANCELLED` against one of those databases where db update is allowed to make changes. Either way, the answer is recorded for all of those databases, and db update does not ask it on any of them again.',
+          'migration plan cannot offer to delete this stored value. Your contract needs no change to the database\'s structure, so db migrate would not run a migration on a database that already matches it. To delete it, change every row that holds "cancelled" by hand, in every database whose structure matches your contract, to the stored value of another enum value of "Status", or to no value if the field is optional. "Status.VOIDED" will not do: it is stored as "cancelled" too. With no row holding "cancelled", answer with --rename Status.CANCELLED:Status.VOIDED, which needs no database, or run `',
+          'db update --delete Status.CANCELLED` against one of those databases where db update may make changes. Either way, the answer counts for all of those databases.',
         ]);
 
         await execute(journey, `UPDATE "task" SET status = 'open' WHERE status = 'cancelled'`);
         const deleted = await dbUpdate(journey, ['--delete', 'Status.CANCELLED']);
         expect(deleted.exitCode, `P3.04: ${JSON.stringify(engineError(deleted))}`).toBe(0);
         expect(JSON.stringify(deleted.events), 'P3.04: what another database needs').toContain(
-          'Any of those databases that still holds the data this run deleted needs the same change by hand: give each row that holds \\"cancelled\\" the stored value of another enum value of the same enum (not \\"Status.VOIDED\\", which is stored as \\"cancelled\\" too), or no value where the field is optional. A database you already changed needs nothing more.',
+          'Any of those databases that still holds the stored value \\"cancelled\\" needs the same change by hand: give each row that holds \\"cancelled\\" the stored value of another enum value of \\"Status\\", or no value if the field is optional. \\"Status.VOIDED\\" will not do: it is stored as \\"cancelled\\" too. A database you already changed needs nothing more.',
         );
         expect(
           await rows(journey, 'SELECT id, status FROM "task" ORDER BY id'),
@@ -274,13 +274,13 @@ withTempDir(({ createTempDir }) => {
         );
         await emit(journey, userContract('alias'), 'P4.02');
         expectRoute(await plannedQuestion(journey, 'P4.03'), 'P4.03', [
-          'To give the new field its own values, first change the values stored under "public.users.n", by hand in every database whose structure matches this contract, to what the new field should hold. Then answer this question with the rename, which needs no database, or run `',
-          'db update --rename User.nick:User.alias` against one of those databases where db update is allowed to make changes: it changes nothing there. Either way, the answer is recorded for all of those databases, and db update does not ask it on any of them again.',
+          'migration plan cannot offer to delete these values. Your contract needs no change to the database\'s structure, so db migrate would not run a migration on a database that already matches it. To give "User.alias" its own values, first change the values "User.nick" stored to what "User.alias" should hold. Do this by hand in every database whose structure matches your contract. Then answer with --rename User.nick:User.alias, which needs no database, or run `',
+          'db update --rename User.nick:User.alias` against one of those databases where db update may make changes; it changes nothing there. Either way, the answer counts for all of those databases.',
         ]);
         expect(
           await plannedQuestion(journey, 'P4.03'),
           'P4.03: no --delete is offered',
-        ).not.toContain('--delete would');
+        ).not.toContain('Deleting deletes them');
 
         await execute(journey, `UPDATE "users" SET n = 'alias-' || id`);
         const renamed = await dbUpdate(journey, ['--rename', 'User.nick:User.alias']);

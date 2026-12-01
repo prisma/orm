@@ -468,7 +468,7 @@ describe('db update --to bundle resolution', () => {
             operationIndexes: [],
             description: 'rename model "Account" to "Person"',
           },
-          repeat: '',
+          repeat: ' The command below gives the same answer.',
           prompted: false,
         },
         ...[false, true].map((prompted) => ({
@@ -480,7 +480,7 @@ describe('db update --to bundle resolution', () => {
             description: 'delete model "Account"',
           },
           repeat:
-            ' The command below answers with --delete again, which deletes any data the app has written in the meantime, so run it before the app writes new data.',
+            ' The command below gives the same answer. Its --delete also deletes whatever the app has written there since, so run it before the app writes more data.',
           prompted,
         })),
         {
@@ -495,7 +495,7 @@ describe('db update --to bundle resolution', () => {
             description: 'delete model "billing.Invoice"',
           },
           repeat:
-            ' The command below answers with --delete again, which deletes any data the app has written in the meantime, so run it before the app writes new data.',
+            ' The command below gives the same answer. Its --delete also deletes whatever the app has written there since, so run it before the app writes more data.',
           prompted: false,
         },
       ].map((testCase) => ({ ...testCase, mode })),
@@ -553,7 +553,7 @@ describe('db update --to bundle resolution', () => {
               ),
               why: expect.stringMatching(
                 new RegExp(
-                  `^Could not write it: .*EACCES.*\\. This run's answer \\(${escapeRegExp(applied.description)}\\) is therefore not recorded, and the next db update against any database whose structure matches this contract asks again\\.${escapeRegExp(repeat)}$`,
+                  `^Could not write it: .*EACCES.*\\. This run's answer \\(${escapeRegExp(applied.description)}\\) is therefore not recorded, and the next db update against any database whose structure matches your contract asks again\\.${escapeRegExp(repeat)}$`,
                 ),
               ),
               nextActions: [

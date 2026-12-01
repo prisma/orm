@@ -230,7 +230,6 @@ describe('dataLossQuestion for storage a new object takes', () => {
       label: 'Delete every row of "accounts"',
       subject,
       loss: 'drop',
-      storedAs: 'public.accounts',
     }) as const;
   const contractsOf = (origin: typeof destination, target: typeof destination) => ({
     origin,
@@ -250,25 +249,7 @@ describe('dataLossQuestion for storage a new object takes', () => {
       ),
     );
     expect(question.question).toBe(
-      'Your change removes model "Account" and adds model "Person", stored under the same name, "public.accounts". The rows of "Account" are still there, so they would become rows of "Person". Renaming keeps them as rows of "Person"; deleting would delete every row of "accounts".',
-    );
-  });
-
-  it('says the place is the same without naming it when the operation names no stored object', () => {
-    const { storedAs: _storedAs, ...unnamed } = loss({
-      kind: 'model',
-      namespaceId: app,
-      model: 'Account',
-    });
-    const question = dataLossQuestion(
-      unnamed,
-      contractsOf(
-        contractOf({ app: { models: { Account: { storage: { table: 'accounts' } } } } }),
-        contractOf({ app: { models: { Person: { storage: { table: 'accounts' } } } } }),
-      ),
-    );
-    expect(question.question).toBe(
-      'Your change removes model "Account" and adds model "Person", stored in the same place in the database. The rows of "Account" are still there, so they would become rows of "Person". Renaming keeps them as rows of "Person"; deleting would delete every row of "accounts".',
+      'Your contract removes model "Account" and adds model "Person", stored in the same place as "Account", so the rows of "Account" are still there. Renaming keeps them as rows of "Person". Deleting deletes them, so "Person" starts empty.',
     );
   });
 
@@ -280,8 +261,8 @@ describe('dataLossQuestion for storage a new object takes', () => {
       ),
       sharedSnapshotAnswer: SHARED_SNAPSHOT_ANSWER,
     });
-    expect(question.question).toMatch(
-      /would delete every row of "accounts"\. Your change leaves the database's structure as it is, so db update records the first answer to each question for every database whose structure matches this contract, and does not ask it on the others\. Answer on a database that still holds the data in question\.$/,
+    expect(question.question).toBe(
+      'Your contract removes model "Account" and adds model "Person", stored in the same place as "Account", so the rows of "Account" are still there. Renaming keeps them as rows of "Person". Deleting deletes them, so "Person" starts empty. The first answer counts for every database whose structure matches your contract: db update records it once and does not ask it on the others. So answer on a database that still holds the data this question is about.',
     );
   });
 
@@ -302,7 +283,7 @@ describe('dataLossQuestion for storage a new object takes', () => {
       },
     );
     expect({ question: question.question, verbs: question.verbs }).toEqual({
-      question: `Your change removes model "Account" and adds model "Person", stored under the same name, "public.accounts". The rows of "Account" are still there, so they would become rows of "Person". Renaming keeps them as rows of "Person". ${cascade} Route with --rename Account:Person.`,
+      question: `Your contract removes model "Account" and adds model "Person", stored in the same place as "Account", so the rows of "Account" are still there. Renaming keeps them as rows of "Person". ${cascade} Route with --rename Account:Person.`,
       verbs: ['rename'],
     });
   });
@@ -319,7 +300,7 @@ describe('dataLossQuestion for storage a new object takes', () => {
     );
     expect(question.question).toBe(
       [
-        'Your change removes model "Account" and adds model "Person", stored under the same name, "public.accounts". The rows of "Account" are still there, so they would become rows of "Person". Renaming keeps them as rows of "Person". Deleting would run these operations:',
+        'Your contract removes model "Account" and adds model "Person", stored in the same place as "Account", so the rows of "Account" are still there. Renaming keeps them as rows of "Person". Deleting runs these operations:',
         '- Delete every row of "accounts"',
         '- Drop column "nick" from "accounts"',
       ].join('\n'),
@@ -337,7 +318,6 @@ describe('dataLossQuestion for storage a new object takes', () => {
       {
         ...loss({ kind: 'field', namespaceId: app, model: 'User', field: 'nick' }),
         label: 'Drop column "n" from "users"',
-        storedAs: 'public.users.n',
       },
       contractsOf(
         contractOf({
@@ -354,7 +334,7 @@ describe('dataLossQuestion for storage a new object takes', () => {
     );
     expect([question.forms, question.question]).toEqual([
       { rename: 'User.nick:User.alias' },
-      'Your change removes field "User.nick" and adds field "User.alias", stored under the same name, "public.users.n". The values of "User.nick" are still there, so they would become values of "User.alias". Renaming keeps them as values of "User.alias"; deleting would drop column "n" from "users".',
+      'Your contract removes field "User.nick" and adds field "User.alias", stored in the same place as "User.nick", so the values of "User.nick" are still there. Renaming keeps them as values of "User.alias". Deleting deletes them, so "User.alias" starts empty, or with its default if it has one.',
     ]);
   });
 
@@ -384,7 +364,6 @@ describe('dataLossQuestion for storage a new object takes', () => {
       {
         ...loss({ kind: 'enumValue', namespaceId: app, enum: 'Status', member: 'CANCELLED' }),
         label: 'Remove value "cancelled" from column "status" of "task"',
-        storedAs: 'public.status',
       },
       contractsOf(
         withStatus([
@@ -399,7 +378,7 @@ describe('dataLossQuestion for storage a new object takes', () => {
     );
     expect([question.forms, question.question]).toEqual([
       { rename: 'Status.CANCELLED:Status.VOIDED' },
-      'Your change removes enum value "Status.CANCELLED" and adds enum value "Status.VOIDED" with the same stored value, "cancelled". The rows that hold "cancelled" are still there, so they would read as "Status.VOIDED". Renaming keeps them as "Status.VOIDED"; deleting would remove value "cancelled" from column "status" of "task".',
+      'Your contract removes enum value "Status.CANCELLED" and adds enum value "Status.VOIDED" with the same stored value, "cancelled". Renaming keeps the rows that hold "cancelled" as "Status.VOIDED". Deleting clears the stored value from those rows, which a required field does not allow.',
     ]);
   });
 

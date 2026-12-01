@@ -128,33 +128,67 @@ function unchangedStorageDeleteWarning(
     );
     return [byHandEdit(statement.subject.kind, description, stored)];
   });
-  return `${STRUCTURE_UNCHANGED}, so db update recorded this answer for every ${MATCHING_DATABASE}, and will not ask it on the others. Any of those databases that still holds the data this run deleted needs the same change by hand: ${edits.join('; ')}. A database you already changed needs nothing more.`;
+  const [only] = edits;
+  const byHand =
+    edits.length === 1 && only !== undefined
+      ? `Any of those databases that still holds ${only.data} needs the same change by hand: ${only.change}.`
+      : `Any of those databases that still holds the data this run deleted needs the same changes by hand: ${edits.map(({ alone }) => alone).join('; ')}.`;
+  return `${STRUCTURE_UNCHANGED}, so this answer counts for every ${MATCHING_DATABASE}, and db update will not ask about it on the others. ${byHand} A database you already changed needs nothing more.`;
+}
+
+/** The data a deleted subject leaves in another database, and the change that deletes it there, also said on its own. */
+interface ByHandEdit {
+  readonly data: string;
+  readonly change: string;
+  readonly alone: string;
 }
 
 function byHandEdit(
   kind: MigrationSubjectJson['kind'],
   description: string,
   stored: DeletedEnumValue | undefined,
-): string {
+): ByHandEdit {
   const named = (word: string) =>
     description.startsWith('delete ') ? description.slice('delete '.length) : word;
+  const edit = (data: string, change: string, alone: string): ByHandEdit => ({
+    data,
+    change,
+    alone,
+  });
   switch (kind) {
-    case 'model':
-      return `delete the rows of ${named(ENTITY_WORDS.model)}`;
+    case 'model': {
+      const rows = `the rows of ${named(ENTITY_WORDS.model)}`;
+      return edit(rows, 'delete those rows', `delete ${rows}`);
+    }
     case 'enumValue': {
-      const value = stored?.value ?? `the stored value of ${named(ENTITY_WORDS.enumValue)}`;
+      const member = named(ENTITY_WORDS.enumValue);
+      const value = stored?.value ?? `the stored value of ${member}`;
+      const quoted = /"([^"]*)\.[^".]*"$/.exec(member)?.[1];
+      const enumName = quoted === undefined ? 'the same enum' : `"${quoted}"`;
       const notTheNewOne =
         stored?.alsoStoredBy === undefined
           ? ''
-          : ` (not "${stored.alsoStoredBy}", which is stored as ${value} too)`;
-      return `give each row that holds ${value} the stored value of another enum value of the same enum${notTheNewOne}, or no value where the field is optional`;
+          : `. "${stored.alsoStoredBy}" will not do: it is stored as ${value} too`;
+      const change = `give each row that holds ${value} the stored value of another enum value of ${enumName}, or no value if the field is optional${notTheNewOne}`;
+      return edit(
+        stored === undefined ? `the stored value of ${member}` : `the stored value ${value}`,
+        change,
+        change,
+      );
     }
     case 'field':
-      return `change the values of ${named(ENTITY_WORDS.field)} to what the new field should hold`;
-    case 'valueObjectField':
-      return `change the values of ${named(ENTITY_WORDS.valueObjectField)} to what the new field should hold`;
-    case 'storage':
-      return `delete the data of ${named(ENTITY_WORDS.storage)}`;
+    case 'valueObjectField': {
+      const values = `the values of ${named(ENTITY_WORDS[kind])}`;
+      return edit(
+        values,
+        'change them to what the new field should hold',
+        `change ${values} to what the new field should hold`,
+      );
+    }
+    case 'storage': {
+      const data = `the data of ${named(ENTITY_WORDS.storage)}`;
+      return edit(data, 'delete it', `delete ${data}`);
+    }
     default: {
       const later: FutureCase = kind;
       throw new InvariantError(`db update applied a statement of the subject kind "${later}".`);

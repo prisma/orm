@@ -153,8 +153,6 @@ export interface PlannedDataLoss extends PlannedSubject {
   readonly keepDataAdvice?: string;
   /** The edit to a planned migration.ts that keeps the data, which the command words. */
   readonly keepDataEdit?: KeepDataEdit;
-  /** The name the database knows the operation's object by, which a question about reused storage names. */
-  readonly storedAs?: string;
 }
 
 /** An operation of a plan that changes who can read or write its subject's data. */
@@ -730,23 +728,17 @@ function variantWithNoVariantToRenameTo(
 
 /**
  * For a removed model, field or enum value whose stored data one new object takes over: what the
- * user changed and what becomes of that data, and what renaming keeps.
+ * user changed and what becomes of that data, what renaming keeps, and what deleting does.
  */
 interface ReusedPlace {
   readonly lead: string;
   readonly renamingKeeps: string;
-}
-
-function storedUnder(storedAs: string | undefined): string {
-  return storedAs === undefined
-    ? 'stored in the same place in the database'
-    : `stored under the same name, "${storedAs}"`;
+  readonly deleting: string;
 }
 
 function storedInItsPlace(
   subject: MigrationSubject,
   contracts: StatementContracts & { readonly destination: ContractWithDomain },
-  storedAs: string | undefined,
 ): ReusedPlace | undefined {
   if (subject.kind === 'model') {
     if (domainModel(contracts.origin, subject.namespaceId, subject.model)?.base !== undefined) {
@@ -757,8 +749,9 @@ function storedInItsPlace(
     const removed = modelStatementText(contracts.origin, subject);
     const added = modelStatementText(contracts.destination, only);
     return {
-      lead: `Your change removes model "${removed}" and adds model "${added}", ${storedUnder(storedAs)}. The rows of "${removed}" are still there, so they would become rows of "${added}".`,
-      renamingKeeps: `Renaming keeps them as rows of "${added}"`,
+      lead: `Your contract removes model "${removed}" and adds model "${added}", stored in the same place as "${removed}", so the rows of "${removed}" are still there.`,
+      renamingKeeps: `Renaming keeps them as rows of "${added}".`,
+      deleting: `Deleting deletes them, so "${added}" starts empty.`,
     };
   }
   if (subject.kind === 'field') {
@@ -768,16 +761,19 @@ function storedInItsPlace(
     const removed = `${modelStatementText(contracts.origin, subject)}.${subject.field}`;
     const added = `${modelStatementText(contracts.destination, model)}.${only}`;
     return {
-      lead: `Your change removes field "${removed}" and adds field "${added}", ${storedUnder(storedAs)}. The values of "${removed}" are still there, so they would become values of "${added}".`,
-      renamingKeeps: `Renaming keeps them as values of "${added}"`,
+      lead: `Your contract removes field "${removed}" and adds field "${added}", stored in the same place as "${removed}", so the values of "${removed}" are still there.`,
+      renamingKeeps: `Renaming keeps them as values of "${added}".`,
+      deleting: `Deleting deletes them, so "${added}" starts empty, or with its default if it has one.`,
     };
   }
   if (subject.kind === 'enumValue') {
     const stored = storedEnumValue(subject, contracts);
     if (stored?.alsoStoredBy === undefined) return undefined;
     return {
-      lead: `Your change removes enum value "${enumValueStatementText(contracts.origin, subject)}" and adds enum value "${stored.alsoStoredBy}" with the same stored value, ${stored.value}. The rows that hold ${stored.value} are still there, so they would read as "${stored.alsoStoredBy}".`,
-      renamingKeeps: `Renaming keeps them as "${stored.alsoStoredBy}"`,
+      lead: `Your contract removes enum value "${enumValueStatementText(contracts.origin, subject)}" and adds enum value "${stored.alsoStoredBy}" with the same stored value, ${stored.value}.`,
+      renamingKeeps: `Renaming keeps the rows that hold ${stored.value} as "${stored.alsoStoredBy}".`,
+      deleting:
+        'Deleting clears the stored value from those rows, which a required field does not allow.',
     };
   }
   return undefined;
@@ -878,8 +874,6 @@ export type DeleteUnavailable = (subject: {
   readonly rename: string;
   /** For an enum value: the value it stores, as JSON, and the new enum value that stores it too, if any. */
   readonly stored: StoredEnumValue | undefined;
-  /** The name the database knows the subject's data by, when the question's operation names it. */
-  readonly storedAs: string | undefined;
 }) => string;
 
 export interface StoredEnumValue {
@@ -1140,7 +1134,8 @@ function lossQuestion(
 
 /**
  * The question about a subject whose stored data a new object takes over: what the user changed,
- * what renaming keeps, and the operations deleting would run, when the command offers delete.
+ * what renaming keeps, and what deleting does, or the operations it runs, when the command offers
+ * delete.
  */
 function reusedPlaceQuestion(
   reused: ReusedPlace,
@@ -1148,17 +1143,12 @@ function reusedPlaceQuestion(
   deletable: boolean,
   advice: readonly string[],
 ): string {
-  const [only] = operations;
-  if (!deletable) return [reused.lead, `${reused.renamingKeeps}.`, ...advice].join(' ');
-  if (operations.length === 1 && only !== undefined) {
-    return [
-      reused.lead,
-      `${reused.renamingKeeps}; deleting would ${only.charAt(0).toLowerCase()}${only.slice(1)}.`,
-      ...advice,
-    ].join(' ');
+  if (!deletable) return [reused.lead, reused.renamingKeeps, ...advice].join(' ');
+  if (operations.length <= 1) {
+    return [reused.lead, reused.renamingKeeps, reused.deleting, ...advice].join(' ');
   }
   return [
-    `${reused.lead} ${reused.renamingKeeps}. Deleting would run these operations:`,
+    `${reused.lead} ${reused.renamingKeeps} Deleting runs these operations:`,
     ...operations.map((label) => `- ${label}`),
     ...(advice.length === 0 ? [] : [advice.join(' ')]),
   ].join('\n');
@@ -1193,8 +1183,7 @@ export function dataLossQuestion(
         );
   const lost = lossText(loss.subject, subject, contracts.originKnown, loss.loss);
   const operations = [...new Set(labels)];
-  const reused =
-    loss.loss === 'drop' ? storedInItsPlace(loss.subject, contracts, loss.storedAs) : undefined;
+  const reused = loss.loss === 'drop' ? storedInItsPlace(loss.subject, contracts) : undefined;
   const advice = [
     ...typeChangeNote(loss, contracts.canConvert),
     ...changedVariantNote(loss.subject, contracts),
@@ -1280,7 +1269,6 @@ export function dataLossQuestion(
             text: subject,
             rename: renameForm(loss.subject, subject, contracts),
             stored: storedEnumValue(loss.subject, contracts),
-            storedAs: loss.storedAs,
           })}`,
     ...ifDefined('keepDataWays', keepData?.ways),
     subject,

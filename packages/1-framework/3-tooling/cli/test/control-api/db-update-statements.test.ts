@@ -17,8 +17,15 @@ import {
   update,
 } from './db-update-statement-fixtures';
 
-const DELETING_COSTS =
-  /^Deleting the folder \S+, by that fix or by hand, means that db update then cannot tell when your change removes a model, field or enum value and adds a new one stored in the same place/;
+const REF_COST =
+  'A ref, or migration plan --from, that names the contract in this snapshot would also find nothing.';
+
+const DELETING_COSTS = new RegExp(
+  `^Deleting the folder \\S+, by that fix or by hand, loses the snapshot\\. ${escaped(REF_COST)}$`,
+);
+
+const WITHOUT_SNAPSHOT =
+  'Without it, db update cannot tell when your contract removes a model, field or enum value and adds a new one in the same place. It would not ask what to do with the data already there, and the app would read that data as belonging to the new one.';
 
 function escaped(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -130,10 +137,14 @@ describe('executeDbUpdate with statements', () => {
         });
         expect(result.ok ? undefined : result.failure).toMatchObject({
           code: 'MIGRATION.CONTRACT_SNAPSHOT_UNREADABLE',
-          why: expect.stringContaining(reason),
+          why: expect.stringMatching(
+            new RegExp(
+              `^The contract snapshot \\S+, the copy of the contract the database was last updated to, cannot be read: .*${escaped(reason)}.*\\. ${escaped(WITHOUT_SNAPSHOT)}$`,
+            ),
+          ),
           fix: expect.stringMatching(
             new RegExp(
-              `^${escaped(advice)}.* ${remedied ? 'Deleting the folder \\S+, by that fix or by hand, means that' : 'delete the folder \\S+:'} db update then cannot tell `,
+              `^${escaped(advice)}.* ${remedied ? 'Deleting the folder \\S+, by that fix or by hand, loses the snapshot\\.' : 'If no good copy exists, delete the folder \\S+\\.'} ${escaped(REF_COST)}$`,
             ),
           ),
           nextActions: remedied
@@ -175,7 +186,7 @@ describe('executeDbUpdate with statements', () => {
       code: 'MIGRATION.CONTRACT_SNAPSHOT_UNREADABLE',
       why: expect.stringContaining('its content recomputes to'),
       fix: expect.stringMatching(
-        /^If the project was upgraded from an earlier release of Prisma 8, follow the app upgrade instructions .* Deleting the folder \S+, by that fix or by hand, means that db update then cannot tell /,
+        /^If the project was upgraded from an earlier release of Prisma 8, follow the app upgrade instructions .* Deleting the folder \S+, by that fix or by hand, loses the snapshot\. A ref, or migration plan --from, that names the contract in this snapshot would also find nothing\.$/,
       ),
     });
     expect(failure?.nextActions?.[0]).toMatchObject({
@@ -185,11 +196,8 @@ describe('executeDbUpdate with statements', () => {
     });
     expect(failure?.nextActions?.at(-1)?.label).toMatch(DELETING_COSTS);
     expect(failure?.fix).not.toMatch(/If you delete the folder .* instead/);
-    expect(
-      failure?.fix?.split(
-        'db update then cannot tell when your change removes a model, field or enum value and adds a new one stored in the same place',
-      ),
-    ).toHaveLength(2);
+    expect(failure?.fix?.split(REF_COST)).toHaveLength(2);
+    expect(failure?.why?.split(WITHOUT_SNAPSHOT)).toHaveLength(2);
     expect(calls).toEqual([]);
   });
 

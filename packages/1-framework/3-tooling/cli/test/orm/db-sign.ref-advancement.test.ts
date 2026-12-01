@@ -38,7 +38,7 @@ import {
 } from './fixtures/snapshot-planner';
 
 const KEPT =
-  'This run kept the existing contract snapshot, the earlier contract that db update plans from for every database whose structure matches this contract. Moving from that earlier contract';
+  'the copy of the contract that every database whose structure matches your contract was last updated to. db update compares your contract with it, and that raises questions this run did not answer.';
 
 const HASH_B = `55bada2${'0'.repeat(57)}`;
 const SNAPSHOT_B_DTS = 'export type Contract = { b: true };\n';

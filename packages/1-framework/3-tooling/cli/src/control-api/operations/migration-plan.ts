@@ -246,7 +246,6 @@ async function runPlannerLeg(
   ownership: SchemaOwnership,
   snapshotsImportPath: string,
   migrationModule: string,
-  storageNameOf: (operation: MigrationPlanOperation) => string,
   refused: (conflicts: readonly MigrationPlannerConflict[]) => CliStructuredError = (conflicts) =>
     errorMigrationPlanningFailed({ conflicts: castAs<readonly CliErrorConflict[]>(conflicts) }),
 ): Promise<Result<PlannerSuccess, CliStructuredError>> {
@@ -305,8 +304,6 @@ async function runPlannerLeg(
       : { id: op.id, label: op.label, operationClass: op.operationClass },
   );
   const position = resolvedPositions(listed);
-  const storedAs = (operation: MigrationPlanOperation | undefined) =>
-    operation === undefined ? undefined : storageNameOf(operation);
   return ok({
     plannedOps,
     listedOps: listed.filter((op): op is OperationSummary => op !== undefined),
@@ -320,7 +317,6 @@ async function runPlannerLeg(
         label,
         ...ifDefined('keepDataAdvice', keepDataAdvice),
         ...ifDefined('keepDataEdit', keepDataEdit),
-        ...ifDefined('storedAs', storedAs(resolved[operationIndex])),
       }),
     ),
     accessChanges: plannerResult.accessChanges.map(({ operationIndex, subject, widens }) => {
@@ -937,8 +933,6 @@ async function executeMigrationPlanCommandInner(
       return refused === undefined ? leg : notOk(refused);
     };
     const planner = migrations.createPlanner(controlAdapter);
-    const storageNameOf = (operation: MigrationPlanOperation) =>
-      familyInstance.storageNameOf(operation);
     const planDestination: PlanDestination = {
       hash: toStorageHash,
       isEmitted: options.to === undefined,
@@ -1023,7 +1017,6 @@ async function executeMigrationPlanCommandInner(
         aggregate,
         snapshotsImportPathFrom(baselinePackageDir, migrationsDir),
         migrationModule.value,
-        storageNameOf,
       );
       if (!baselineLeg.ok) {
         return baselineLeg;
@@ -1046,7 +1039,6 @@ async function executeMigrationPlanCommandInner(
           aggregate,
           snapshotsImportPathFrom(deltaPackageDir, migrationsDir),
           migrationModule.value,
-          storageNameOf,
           refusedWith(texts, resolved),
         );
       const plannedDelta = await planBaselineDelta(statementTexts, statements);
@@ -1259,7 +1251,6 @@ async function executeMigrationPlanCommandInner(
         aggregate,
         snapshotsImportPathFrom(packageDir, migrationsDir),
         migrationModule.value,
-        storageNameOf,
         refusedWith(texts, resolved),
       );
     const plannedDelta = await planDelta(statementTexts, statements);
@@ -1390,33 +1381,26 @@ async function executeMigrationPlanCommandInner(
 function sameStorageDelete(invocation: CliInvocation): DeleteUnavailable {
   const dbUpdate = (verb: 'rename' | 'delete', text: string) =>
     `\`${cliCommand(invocation, 'db update', [statementFlag({ verb, text })])}\``;
-  const anyDatabase = (command: string) =>
-    `run ${command} against one of those databases where db update is allowed to make changes`;
-  const records =
-    'Either way, the answer is recorded for all of those databases, and db update does not ask it on any of them again.';
-  const unavailable = `Deleting is not offered here: ${lowerFirst(STRUCTURE_UNCHANGED)}, so db migrate runs no migration on a database that already matches this contract, and the data would stay.`;
-  return ({ kind, described, text, rename, stored, storedAs }) => {
-    const recordGone = (once: string) =>
-      `${once}, renaming and deleting leave the same result, so answer this question with the rename, which needs no database, or ${anyDatabase(dbUpdate('delete', text))}. ${records}`;
+  const answer = (rename: string, command: string) =>
+    `answer with ${statementFlag({ verb: 'rename', text: rename })}, which needs no database, or run ${command} against one of those databases where db update may make changes`;
+  const counts = 'Either way, the answer counts for all of those databases.';
+  const reason = `${STRUCTURE_UNCHANGED}, so db migrate would not run a migration on a database that already matches it.`;
+  return ({ kind, described, text, rename, stored }) => {
     switch (kind) {
       case 'field':
-      case 'valueObjectField': {
-        const values =
-          storedAs === undefined
-            ? `the values of ${described}`
-            : `the values stored under "${storedAs}"`;
-        return `${unavailable} To give the new field its own values, first change ${values}, by hand in every ${MATCHING_DATABASE}, to what the new field should hold. Then answer this question with the rename, which needs no database, or ${anyDatabase(dbUpdate('rename', rename))}: it changes nothing there. ${records}`;
-      }
+      case 'valueObjectField':
+        return `migration plan cannot offer to delete these values. ${reason} To give "${newName(rename)}" its own values, first change the values "${text}" stored to what "${newName(rename)}" should hold. Do this by hand in every ${MATCHING_DATABASE}. Then ${answer(rename, dbUpdate('rename', rename))}; it changes nothing there. ${counts}`;
       case 'enumValue': {
         const value = stored?.value ?? `the stored value of ${described}`;
+        const enumName = text.slice(0, text.lastIndexOf('.'));
         const notTheNewOne =
           stored?.alsoStoredBy === undefined
             ? ''
-            : ` "${stored.alsoStoredBy}" will not do, because it is stored as ${value} too.`;
-        return `${unavailable} To delete the data, first find the rows that hold ${value} in every ${MATCHING_DATABASE}, and by hand give each one the stored value of another enum value of the same enum, or no value where the field is optional.${notTheNewOne} ${recordGone(`Once no row holds ${value}`)}`;
+            : ` "${stored.alsoStoredBy}" will not do: it is stored as ${value} too.`;
+        return `migration plan cannot offer to delete this stored value. ${reason} To delete it, change every row that holds ${value} by hand, in every ${MATCHING_DATABASE}, to the stored value of another enum value of "${enumName}", or to no value if the field is optional.${notTheNewOne} With no row holding ${value}, ${answer(rename, dbUpdate('delete', text))}. ${counts}`;
       }
       case 'model':
-        return `${unavailable} To delete the data, first delete the rows of ${described} by hand in every ${MATCHING_DATABASE}. ${recordGone('Once the rows are gone')}`;
+        return `migration plan cannot offer to delete these rows. ${reason} To delete the rows, delete them by hand in every ${MATCHING_DATABASE}. With the rows gone, a rename and a delete have the same result, so ${answer(rename, dbUpdate('delete', text))}. ${counts}`;
       case 'storage':
         throw new InvariantError(
           `Unreachable: data no model stores is never renamed, so its question has no answer to route: ${described}`,
@@ -1427,6 +1411,11 @@ function sameStorageDelete(invocation: CliInvocation): DeleteUnavailable {
       }
     }
   };
+}
+
+/** The new name a `--rename` text gives, after its colon. */
+function newName(rename: string): string {
+  return rename.slice(rename.indexOf(':') + 1);
 }
 
 function lowerFirst(text: string): string {
@@ -1462,7 +1451,7 @@ function sameStorageRefusal(
       {
         kind: 'unsupportedOperation',
         summary: `Cannot write a migration to ${change}: ${lowerFirst(STRUCTURE_UNCHANGED)}`,
-        why: `A migration changes the database's structure, and db migrate refuses one that does not, because a database that already matches this contract would never run it. First make this change by hand in every ${MATCHING_DATABASE}: ${change}. Then run \`${cliCommand(invocation, 'db update', flags)}\` against one of those databases: it runs the same operations there and records the change for all of them, so db update asks none of them again.`,
+        why: `db migrate would not run a migration on a database that already matches your contract, so none of those databases would run this one. Make the change by hand instead, in every ${MATCHING_DATABASE}: ${change}. Then run \`${cliCommand(invocation, 'db update', flags)}\` against one of those databases. It makes the same change there and records it for all of them, so db update does not ask about it again.`,
       },
     ],
   });

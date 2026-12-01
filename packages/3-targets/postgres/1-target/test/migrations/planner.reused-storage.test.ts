@@ -999,7 +999,7 @@ describe('Postgres planner, a new field stored in the column of a field the chan
       [
         'no table, such as a view, read from the database',
         { kind: 'view', name: 'reporting.user_names', policyOn: undefined },
-        'view "reporting.user_names" uses it, which this plan does not drop first',
+        'view "reporting.user_names" uses it and would stop the drop',
       ],
       [
         'no table, such as a foreign key into the column, read from the database',
@@ -1008,7 +1008,7 @@ describe('Postgres planner, a new field stored in the column of a field the chan
           name: 'posts_author_n_fkey on ext.posts',
           policyOn: undefined,
         },
-        'table constraint "posts_author_n_fkey on ext.posts" uses it, which this plan does not drop first',
+        'table constraint "posts_author_n_fkey on ext.posts" uses it and would stop the drop',
       ],
     ])('%s', async (_, dependent, reason) => {
       const from = contractOf('from', fromUsers);
@@ -1045,7 +1045,7 @@ describe('Postgres planner, a new field stored in the column of a field the chan
       };
       expectRefused(
         planResult(from, to, [], start),
-        'Cannot drop column "users"."n": row-level security policy "posts_read" of table "posts" uses it, and the database does not show that table to the role this plan connects as; this plan does not drop it first',
+        'Cannot drop column "users"."n": row-level security policy "posts_read" of table "posts" uses it, and the database does not show that table to the role this plan connects as, so it would stop the drop',
       );
     });
 
@@ -1059,7 +1059,7 @@ describe('Postgres planner, a new field stored in the column of a field the chan
       };
       expectRefused(
         planResult(from, to, [], start),
-        'Cannot drop column "users"."n": row-level security policy "posts_read" of table "posts" uses it, and another contract space declares table "posts"',
+        'Cannot drop column "users"."n": row-level security policy "posts_read" of table "posts" uses it, and an extension declares table "posts"',
       );
       expect(await labelsOf(plan(from, to, [nickToAlias], start))).toEqual([]);
     });
@@ -1070,7 +1070,7 @@ describe('Postgres planner, a new field stored in the column of a field the chan
       const start = { ownership: postsOfExt };
       expectRefused(
         planResult(from, to, [], start),
-        'Cannot drop column "users"."n": contract space "ext" may declare objects that use it',
+        'Cannot drop column "users"."n": extension "ext" may add objects that use it',
       );
       expect(await labelsOf(plan(from, to, [nickToAlias], start))).toEqual([]);
     });

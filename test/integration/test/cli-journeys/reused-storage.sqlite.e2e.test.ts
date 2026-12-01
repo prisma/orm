@@ -12,6 +12,7 @@ import {
   removedVariantTableJourney,
   requiredReusedStoredValueJourney,
   reusedColumnJourney,
+  reusedIndexedColumnJourney,
   reusedKeyColumnJourney,
   reusedStoredValueJourney,
   reusedTableJourney,
@@ -43,6 +44,16 @@ withTempDir(({ createTempDir }) => {
       },
       timeouts.spinUpPpgDev,
     );
+
+    if (command === 'db update') {
+      it(
+        'asks about a removed field whose indexed column a new field takes by the field, though SQLite rebuilds the table to drop it',
+        async () => {
+          await reusedIndexedColumnJourney(sqliteJourney(createTempDir, command));
+        },
+        timeouts.spinUpPpgDev,
+      );
+    }
 
     it.each(ANSWERS)(
       'asks about a removed field whose column a new field takes, answered with --%s',

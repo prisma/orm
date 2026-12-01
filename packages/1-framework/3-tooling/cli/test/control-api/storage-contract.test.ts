@@ -215,14 +215,16 @@ describe('recordStorageContract when the stored contract exists but cannot be re
       expect(warning).toContain(relative(process.cwd(), join(directory(), 'contract.json')));
       expect(warning).toContain(advice);
       const folder = relative(process.cwd(), directory());
+      const refCost =
+        'A ref, or migration plan --from, that names the contract in this snapshot would also find nothing.';
       const cost = remedied
-        ? `Deleting the folder ${folder}, by that fix or by hand, means that db update then cannot tell when your change removes a model, field or enum value and adds a new one stored in the same place`
-        : `If no good copy exists, delete the folder ${folder}: db update then cannot tell when your change removes a model, field or enum value and adds a new one stored in the same place`;
+        ? `Deleting the folder ${folder}, by that fix or by hand, loses the snapshot. ${refCost}`
+        : `If no good copy exists, delete the folder ${folder}. ${refCost}`;
       expect(warning).toContain(cost);
       expect(warning.indexOf(advice)).toBeLessThan(warning.indexOf(cost));
       expect(
         warning.split(
-          'db update then cannot tell when your change removes a model, field or enum value and adds a new one stored in the same place',
+          'Without it, db update cannot tell when your contract removes a model, field or enum value and adds a new one in the same place. It would not ask what to do with the data already there, and the app would read that data as belonging to the new one.',
         ),
       ).toHaveLength(2);
       expect(warning).not.toMatch(/If you delete the folder .* instead/);
@@ -241,10 +243,10 @@ describe('recordStorageContract when the stored contract asks', () => {
     const recorded = await record(offlinePlannerSections(true));
 
     expect(SHARED_SNAPSHOT_ANSWER).toBe(
-      "Your change leaves the database's structure as it is, so db update records the first answer to each question for every database whose structure matches this contract, and does not ask it on the others. Answer on a database that still holds the data in question.",
+      'The first answer counts for every database whose structure matches your contract: db update records it once and does not ask it on the others. So answer on a database that still holds the data this question is about.',
     );
     expect(recorded.ok && recorded.value.kind === 'kept' ? recorded.value.warning : '').toBe(
-      'This run kept the existing contract snapshot, the earlier contract that db update plans from for every database whose structure matches this contract. Moving from that earlier contract to the current one raises questions this run did not answer, and the next db update against one of those databases asks them and records the first answers for all of them, so run it on a database that still holds the data in question.',
+      `Kept the contract snapshot ${relative(process.cwd(), contractSnapshotDir(migrationsDir, HASH))}/, the copy of the contract that every database whose structure matches your contract was last updated to. db update compares your contract with it, and that raises questions this run did not answer. The next db update against one of those databases asks them, and its answers count for all of those databases. Run it against one that still holds the data the questions are about.`,
     );
   });
 });
