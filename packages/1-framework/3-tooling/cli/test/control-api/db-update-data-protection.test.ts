@@ -286,6 +286,12 @@ describe('executeDbUpdate, data-loss-forbidden', () => {
     expect(result.ok ? undefined : result.failure.code).toBe('MIGRATION.DATA_PROTECTION_FORBIDS');
   });
 
+  it('prints a dry-run re-run after a refused dry run, though the invocation does not say it was one', async () => {
+    const { result } = await update({ policies: DATA_LOSS_FORBIDDEN, mode: 'plan' });
+
+    expect(result.ok ? undefined : result.failure.fix).toContain('run `{bin} db update --dry-run`');
+  });
+
   it('runs a plan whose loss a --rename answers', async () => {
     const { result, executed } = await update({
       policies: DATA_LOSS_FORBIDDEN,

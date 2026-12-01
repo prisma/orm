@@ -26,7 +26,7 @@ export interface CliInvocation {
   readonly rerunArgs?: readonly string[];
   /** The run's statements, as flags, which another command that plans the same change repeats. */
   readonly statementArgs?: readonly string[];
-  /** Whether the run was a dry run, which a re-run of the same command keeps; never repeated into another command. */
+  /** Whether the run was a dry run, which the `db update` operation sets from its mode; the re-run to the emitted contract keeps it. */
   readonly dryRun?: boolean;
   /** The run's `--to` as the user wrote it: a ref, a contract hash, or a migration's directory or name. */
   readonly targetArgument?: string;
@@ -198,7 +198,10 @@ export function dbUpdateApplyCommand(
   return cliCommand(invocation, 'db migrate', [...target, ...given]);
 }
 
-/** The `db update` the user ran, with the flags they gave and `statements`, by default the run's own. */
+/**
+ * The `db update` the user ran, with the flags they gave and `statements`, by default the run's own.
+ * It always prints the apply, whatever the run's mode: after a dry run, the next step is to apply.
+ */
 export function dbUpdateRerun(
   invocation: CliInvocation,
   statements: readonly string[] = invocation.statementArgs ?? [],
