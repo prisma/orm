@@ -32,7 +32,7 @@ export type BooleanCodecType<CT, N extends boolean = boolean> = {
 ```
 
 - A condition is `Expression<BooleanCodecType<CT, N>>`. `CT` is the contract's codec types, as `BuiltinFunctions<CT>` already receives them.
-- `BooleanCodecId` reuses `CodecIdsWithTrait` from `expression.ts`, which `TraitExpression` already uses. For codec types with a string index signature, such as the default map of an untyped context, it is `string`, so that code typed without a contract keeps compiling.
+- `BooleanCodecId` reuses `CodecIdsWithTrait` from `expression.ts`, which `TraitExpression` already uses. It has no branch for codec types without a concrete contract (operator decision of 2026-12-01).
 - `BooleanCodecType` keeps its name. It changes from a fixed object type to a generic one. This is the type later slices import. It is published at `@prisma/orm-family-sql/builder/types` only: `main` stopped publishing `./relational-core/functions` in pull request 31276, before this slice was rebased.
 
 ### Nullability of each function's result
@@ -62,8 +62,9 @@ export type BooleanCodecType<CT, N extends boolean = boolean> = {
 
 ### Run time
 
-- `createFunctions(operations, rawCodecInferer, booleanCodecId)` gains a third parameter, `booleanCodecId: string | undefined`: the id of the stack's codec with the `boolean` trait. `createAggregateFunctions` gains the same parameter after its registry. Neither function is published any more (operator decision of 2026-12-01, see Open questions).
-- Every built-in condition is built with `returnType.codecId` set to it. With `undefined`, building a condition throws a structured error that says the stack registers no codec with the `boolean` trait. Functions that do not build a condition (`raw`, registered operations) are not affected.
+- `createFunctions(operations, rawCodecInferer, booleanCodecId)` gains a third parameter, `booleanCodecId: string`: the id of the stack's codec with the `boolean` trait. `createAggregateFunctions` gains the same parameter after its registry. Neither function is published any more (operator decision of 2026-12-01, see Open questions).
+- Every built-in condition is built with `returnType.codecId` set to it.
+- A stack must register a codec with the `boolean` trait. When none does, the lookup fails with an invariant error, so `sql()` and the ORM's callbacks fail on such a stack whether or not a condition is built. There is no public error code for it (operator decision of 2026-12-01).
 - One function in `relational-core` finds the id in a `CodecDescriptorRegistry` (`values()`, first descriptor whose `traits` include `boolean`). `sql()` calls it once and stores the result on `BuilderContext`; the ORM's `createOrmFunctions` calls it with `context.codecDescriptors`.
 - The id cannot come from `RawCodecInferer.inferCodec(true)`: the SQLite adapter returns `sqlite/integer@1` for a boolean.
 
@@ -78,7 +79,7 @@ On Postgres the decoded value does not change. The row type of a projected condi
 - `OrmFunctionsOf` takes the comparison functions from `BuiltinFunctions<CT>` unchanged, so they return the contract's condition type.
 - `OrmLogicalFunction<CT>` (`fns.and`, `fns.or`) takes `AnyExpression | CodecExpression<BooleanCodecId<CT>, boolean, CT>`. Its result is nullable by the table above, and also when an operand is a syntax-tree node, whose nullability is not known.
 - At run time a node operand is wrapped as an expression of the stack's boolean codec with `nullable: true`, in place of the fixed `pg/bool@1`.
-- `FunctionCondition<CT, N extends boolean = boolean>` is `Expression<BooleanCodecType<CT, N>>`.
+- `FunctionCondition<CT, N extends boolean = boolean>` is `Expression<BooleanCodecType<CT, N>>`. It is declared once, in `relational-core`, which uses it in the signatures of the built-in functions; the ORM client re-exports it.
 - `WhereCallbackResult` has no type parameter, as on the base. It accepts a filter or a `Condition`. `where((p) => p.active)` compiles on every target.
 - `Condition`, the operand type of the exported `and`, `or` and `not`, has no contract to read. Its `fns` half becomes an expression of any codec (`Expression<{ codecId: string; nullable: boolean; many?: never }>`), so a condition from `fns` of any target is accepted. Accepted consequence: `and(p.title)` compiles. Postgres rejects the query. The other databases convert the value to a number and filter rows by it. Run on 2026-11-30 with a text column as the condition, on SQLite in memory, MySQL 8.4 and MariaDB 10.11 with their default SQL modes: a read returns the rows whose text starts with a non-zero number on all three, with no error; an update fails with error 1292 on MySQL and MariaDB; a delete fails with error 1292 on MySQL and deletes those rows on MariaDB. Slice 2 retypes these three functions.
 - Every ORM callback position that accepted a value typed `Condition` on the base still accepts one: the `where` of a collection, of a declared-fields fragment and of a relation mutation filter, and a relation predicate (`some`, `every`, `none`, `count`). User code passes them a function annotated as returning `Condition` (`const byId = (a): Condition => and(a.id.eq(1)); accounts.where(byId)`), and `Condition` is not assignable to `FunctionCondition<CT>`. Accepted consequence, decided by the operator on 2026-11-30: in the ORM, `where((p) => p.title)` compiles until slice 2, with the same result in the database as `and(p.title)`. The SQL query builder's `where` keeps rejecting a non-boolean column.
@@ -89,7 +90,7 @@ On Postgres the decoded value does not change. The row type of a projected condi
 
 All in `@prisma/orm-family-sql`. Each is named in the pull request's `## API changes` section. Every break that the compatibility check reports is recorded in `api-breaks.json`:
 
-- `@prisma/orm-family-sql`: 14 new records for changed types, 2 new records for the two functions that are no longer published, and 22 existing records whose fingerprint changed.
+- `@prisma/orm-family-sql`: 14 new records for changed types, 2 new records for the two functions that are no longer published, and 24 existing records whose fingerprint changed.
 - `@prisma/orm-postgres`, `-mysql`, `-mariadb`, `-sqlite`: 2 new records each, for the forwarded names `BooleanCodecType` and `FunctionCondition`.
 
 | Export | Change |
@@ -97,6 +98,7 @@ All in `@prisma/orm-family-sql`. Each is named in the pull request's `## API cha
 | `BooleanCodecType` (`./builder/types`) | gains the parameters `<CT, N>`; a use without type arguments stops compiling |
 | `BooleanCodecId` (`./relational-core/expression`, `./relational-core`) | new: the id of the codec with the `boolean` trait in the given codec types |
 | `booleanCodecIdOf` (`./relational-core/query-lane-context`, `./relational-core`) | new: the id of the codec with the `boolean` trait in a codec descriptor registry |
+| `isExpressionNode` (`./relational-core/ast`, `./relational-core`) | new: recognises any syntax-tree expression node by its `kind` |
 | `createFunctions`, `createAggregateFunctions` (`./builder/runtime`) | no longer published |
 | `BuiltinFunctions`, `Functions`, `AggregateFunctions`, `OrmFunctions`, `OrmFunctionsOf` | each condition's return type names the contract's boolean codec and a computed nullability |
 | `SelectQuery.where`, `UpdateQuery.where`, `DeleteQuery.where`, `GroupedQuery.having`, the join methods, `WhereFilter` | the callback's return type names the contract's boolean codec |
@@ -153,7 +155,7 @@ One statement, applied where `fns` is typed and where it is built: a condition i
 
 The plan estimates 450 changed lines. This spec's estimate is about 600: source 230, tests 300, README, upgrade instructions and records 70. The difference is the third parameter of `createFunctions` (14 call sites in source, 26 in tests) and the ORM acceptance types, which the plan entry did not count. After dispatch 1 (442 changed lines outside `projects/`) the estimate for the slice is about 700.
 
-Measured against `origin/main` on 2026-12-01, outside `projects/` and the generated `api.txt`: 875 changed lines without the five `api-breaks.json` files, 1,147 with them. The records are copied from the output of the compatibility check; only their one-line reasons are written by hand.
+Measured against `origin/main` (`13ac47d1ea53d`) on 2026-12-01 after the walkthrough changes, outside `projects/` and the generated `api.txt`: 1,151 changed lines without the five `api-breaks.json` files, 1,425 with them. Before those changes the counts were 875 and 1,147. The records are copied from the output of the compatibility check; only their one-line reasons are written by hand.
 
 ## Open questions
 
@@ -173,6 +175,15 @@ Decided by the operator on 2026-12-01, after the `API compatibility` job of the 
 
 - `createFunctions` and `createAggregateFunctions` are no longer published. Nothing in the repository imported them through the published path `@prisma/orm-family-sql/builder/runtime`. The check reports a removed export as a break, so each has one record, and the upgrade instructions say that the two names are gone.
 - The check reports a break for every export whose type contains a changed type, not only for `BooleanCodecType` and `FunctionCondition`. All of them are recorded, as listed under "Published API changes".
+
+Decided by the operator on 2026-12-01 in a walkthrough of the pull request:
+
+- `BooleanCodecId` has no branch for codec types without a concrete contract, and `N` has no default in the signatures of the comparisons.
+- The boolean codec id is a `string` at run time. The lookup fails with an invariant error on a stack without a boolean codec; the error code `RUNTIME.BOOLEAN_CODEC_MISSING` and its section in the error reference are removed.
+- `FunctionCondition` is declared once, in `relational-core`.
+- The ORM recognises a filter node by its `kind`, through the new guard `isExpressionNode` in `relational-core`, which is a new published export (`./relational-core/ast`, `./relational-core`).
+- The Postgres test `raw-sql-composition.test.ts` builds each case through a real `sql()` callback.
+- The limit of 1,000 changed lines no longer stops the slice.
 
 The operator also ruled on 2026-11-30 that the files under `projects/` do not count toward the limit of 1,000 changed lines.
 
