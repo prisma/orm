@@ -624,6 +624,15 @@ describe('withDatabase', () => {
     expect(params.database).toBe('shadow_db')
   })
 
+  it('replaces every db key in a socket query and keeps other parameters as written', () => {
+    const config = withDatabase(
+      { connectionString: 'socket:/var/run/my pg?options=-c search_path=app&db=a&%64%62=b' },
+      'shadow_db',
+    )
+    const params = new pg.Client(config).connectionParameters
+    expect(params).toMatchObject({ database: 'shadow_db', options: '-c search_path=app' })
+  })
+
   it('keeps a URL with an empty host and the socket path in the query', () => {
     const config = withDatabase(
       { connectionString: 'postgresql://user:pass@/maindb?host=/var/run/postgresql' },

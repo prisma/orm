@@ -423,10 +423,9 @@ function withSocketDatabase(connectionString: string, database: string): string 
   const queryStart = beforeFragment.search(/\?|$/)
   const base = beforeFragment.slice(0, queryStart)
   const query = beforeFragment.slice(queryStart + 1)
-  const params = new URLSearchParams(query)
-  params.delete('db')
-  params.append('db', database)
-  return `${base}?${params.toString()}${fragment}`
+  const params = query.split('&').filter((param) => param !== '' && !new URLSearchParams(param).has('db'))
+  params.push(`db=${encodeURIComponent(database)}`)
+  return `${base}?${params.join('&')}${fragment}`
 }
 
 export class PrismaPgAdapterFactory implements SqlMigrationAwareDriverAdapterFactory {
