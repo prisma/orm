@@ -29,7 +29,7 @@ changes:
 
 ## `data-type-param-keys`
 
-Add `paramKeys` beside every `params` in a data type declaration. List each key of the parameter schema, in the schema's order, as `'required'` when the schema requires it and `'optional'` when the key ends in `?`. Leave out arktype's `'+'` key, which is not a parameter. A declaration without `params` needs no change.
+Add `paramKeys` beside every `params` in a data type declaration. List each key of the parameter schema, in the schema's order, as `'required'` when the schema requires it and `'optional'` when the schema lets it be absent. In an arktype schema an optional key is written with a trailing `?`, such as `'srid?'`; another library marks it its own way. Leave out arktype's `'+'` key, which is not a parameter. A declaration without `params` needs no change.
 
 When `params` names a schema declared as a constant, such as `geometryParams`, declare its keys once, right after that constant's statement, as a constant named after it with `Params` replaced by `ParamKeys`, written `as const satisfies DataTypeParamKeysOf<typeof geometryParams.infer>`, and write `paramKeys` on the line after `params`. Import `DataTypeParamKeysOf` as a type from `@prisma/orm-framework/components/codec`, in the file's existing import from that module when it has one. For a schema that is not built with arktype, write `DataTypeParamKeysOf<StandardSchemaV1.InferInput<typeof geometryParams>>`.
 
@@ -60,7 +60,54 @@ When `params` is written inline, write the keys inline on the next line: `paramK
 
 Remove any cast that made a schema from another copy of arktype fit `params`, such as `as unknown as Type<…>`. The cast is no longer needed, and parameters that schema refuses are now refused with `CONTRACT.TYPE_PARAMS_INVALID`.
 
-A type-constructor argument gives a parameter of the data type. A key a codec keeps for itself is set by the codec's TypeScript column helper, never by a type constructor, so a type constructor that maps an argument onto a key only the codec's own `paramsSchema` declares is now refused when the stack is assembled. Remove that argument from the type constructor and set the key through the codec's column helper. Do not add the key to the data type's `params` and `paramKeys`: the data type's parameters are the ones in its database type name, so the key would have to appear in a written text, and the migration planner would treat a change to it as a change of column type.
+A type-constructor argument gives a parameter of the data type. A key a codec keeps for itself is set by the codec's TypeScript column helper, never by a type constructor, so a type constructor that maps an argument onto a key only the codec's own `paramsSchema` declares is now refused when the stack is assembled. Remove that argument from the type constructor and set the key through the codec's column helper. Here the codec `acme/text@1` keeps `collation` for itself, beside its data type's `length`:
+
+```ts
+// before
+export const acmeAuthoringTypes = {
+  acme: {
+    Text: {
+      kind: 'typeConstructor',
+      args: [
+        { kind: 'value', dataType: 'pg/int4', name: 'length' },
+        { kind: 'value', dataType: 'pg/text', name: 'collation', optional: true },
+      ],
+      output: {
+        codecId: 'acme/text@1',
+        typeParams: { length: { kind: 'arg', index: 0 }, collation: { kind: 'arg', index: 1 } },
+      },
+    },
+  },
+} as const satisfies AuthoringTypeNamespace;
+
+// after
+export const acmeAuthoringTypes = {
+  acme: {
+    Text: {
+      kind: 'typeConstructor',
+      args: [{ kind: 'value', dataType: 'pg/int4', name: 'length' }],
+      output: {
+        codecId: 'acme/text@1',
+        typeParams: { length: { kind: 'arg', index: 0 } },
+      },
+    },
+  },
+} as const satisfies AuthoringTypeNamespace;
+
+export function acmeTextColumn(
+  length: number,
+  collation?: string,
+): ColumnTypeDescriptor<'acme/text@1'> & {
+  readonly typeParams: { readonly length: number; readonly collation?: string };
+} {
+  return {
+    codecId: 'acme/text@1',
+    typeParams: collation === undefined ? { length } : { length, collation },
+  };
+}
+```
+
+`AuthoringTypeNamespace` is imported from `@prisma/orm-framework/components/authoring`, and `ColumnTypeDescriptor` from `@prisma/orm-framework/components/codec`. A TypeScript contract that wrote `field.column(type.acme.Text(10, 'C'))` writes `field.column(acmeTextColumn(10, 'C'))` instead; a call without the argument, such as `type.acme.Text(10)`, needs no change. PSL has no column helpers, so a PSL schema can no longer set the key. Do not add the key to the data type's `params` and `paramKeys`: the data type's parameters are the ones in its database type name, so the key would have to appear in a written text, and the migration planner would treat a change to it as a change of column type.
 
 A file this change's detection matches can also contain an unrelated `params` property; change only data type declarations.
 
@@ -78,7 +125,7 @@ const keys = Object.keys(type.paramKeys ?? {});
 const required = requiredParamKeys(type);
 ```
 
-`schemaKeysAllowing(schema, value)` has no replacement. Ask the schema about the whole parameter set instead, with `dataTypeParamsProblem(type, params)`.
+`schemaKeysAllowing(schema, value)` has no replacement: the framework no longer reads a schema's structure, so it cannot say which of a schema's keys accept a value. Remove the code that depended on that answer, or keep that logic in the extension, written against its own schema.
 
 Replace a direct call of a data type's parameter schema:
 

@@ -631,6 +631,7 @@ import { sqlDataType } from '@internal/sql-contract/data-type';
 
 export const pgEnum = sqlDataType('pg/enum', {
   params: pgEnumParams,
+  paramKeys: { typeName: 'required' },
   read: (json) => readJsonString('pg/enum', json),
   claimsKind: 'enum',
   render: ({ typeName }) => {
@@ -662,6 +663,7 @@ import { pgInt2, pgInt4, pgInt8, pgNumeric } from '@internal/target-postgres/dat
 
 export const pgvectorVector = sqlDataType('pgvector/vector', {
   params: pgvectorVectorParams,
+  paramKeys: { length: 'required' },
   texts: [{ text: 'vector({length})', written: true, catalog: true }],
   read: readVector,
   listCast: {
