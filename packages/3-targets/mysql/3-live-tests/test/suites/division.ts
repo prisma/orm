@@ -11,7 +11,24 @@ const database = [
 ] as const;
 
 export function describeDivision(server: LiveServer): void {
-  describe(`${server.displayName} division`, { timeout: timeouts.databaseOperation }, () => {
+  describe(`${server.displayName} arithmetic`, { timeout: timeouts.databaseOperation }, () => {
+    it('adds, subtracts and multiplies', async () => {
+      await withSeededDatabase(server, database, async (url) => {
+        await using db = server.client({ url, verifyMarker: false });
+        const rows = await db.query(
+          db.sql.Task.select((f, fns) => ({
+            sum: fns.add(f.id, 4),
+            diff: fns.subtract(f.id, 2),
+            product: fns.multiply(f.id, 3),
+          }))
+            .where((f, fns) => fns.eq(f.id, 10))
+            .build(),
+        );
+        expectTypeOf(rows).toEqualTypeOf<{ sum: number; diff: number; product: number }[]>();
+        expect(rows).toEqual([{ sum: 14, diff: 8, product: 30 }]);
+      });
+    });
+
     it('divides to a decimal, and to an integer with integerDivide', async () => {
       await withSeededDatabase(server, database, async (url) => {
         await using db = server.client({ url, verifyMarker: false });
