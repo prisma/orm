@@ -37,29 +37,27 @@ describe('fns.eq on a field whose input type is a union of values, in a where ca
   });
 
   test('takes one of the values', () => {
-    expectTypeOf(tasks.where((t, { fns }) => fns.eq(t.type, 'bug'))).not.toBeAny();
+    tasks.where((t, { fns }) => fns.eq(t.type, 'bug'));
   });
 
   test('takes a field with other values, because the input type is inferred from both operands', () => {
-    expectTypeOf(tasks.where((t, { fns }) => fns.eq(t.type, user.kind))).not.toBeAny();
+    tasks.where((t, { fns }) => fns.eq(t.type, user.kind));
   });
 });
 
 describe('the other filters on a field whose input type is a union of values', () => {
   test('take one of the values in the shorthand object', () => {
-    expectTypeOf(tasks.where({ type: 'bug' })).not.toBeAny();
+    tasks.where({ type: 'bug' });
   });
 
-  test('take one of the values in a comparison method', () => {
-    expectTypeOf(tasks.where((t) => t.type.eq('bug'))).not.toBeAny();
-  });
-
-  test('refuse a string that is not one of the values in a comparison method', () => {
-    // @ts-expect-error 'story' is not one of the field's values
-    tasks.where((t) => t.type.eq('story'));
+  test('take exactly the values in a comparison method', () => {
+    expectTypeOf<ModelAccessor<PolyContract, 'Task'>['type']['eq']>()
+      .parameter(0)
+      .extract<string>()
+      .toEqualTypeOf<'bug' | 'epic' | 'feature'>();
   });
 
   test('take a field with other values in a comparison method', () => {
-    expectTypeOf(tasks.where((t) => t.type.eq(user.kind))).not.toBeAny();
+    tasks.where((t) => t.type.eq(user.kind));
   });
 });
