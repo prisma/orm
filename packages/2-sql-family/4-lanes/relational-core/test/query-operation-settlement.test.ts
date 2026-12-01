@@ -1,4 +1,5 @@
 import type { AggregateDescriptor } from '@internal/framework-components/components';
+import { blindCast } from '@internal/utils/casts';
 import { describe, expect, it } from 'vitest';
 import {
   type SqlStackComponent,
@@ -15,6 +16,7 @@ const codecs = [
 const sumOf = (
   input:
     | { readonly kind: 'trait'; readonly trait: 'numeric' }
+    | { readonly kind: 'trait'; readonly trait: 'equality' }
     | { readonly kind: 'codec'; readonly codecId: string },
 ): AggregateDescriptor => ({
   operation: 'sum',
@@ -22,6 +24,13 @@ const sumOf = (
   output: { kind: 'codec', codecId: 'pg/int4@1' },
   nullable: true,
 });
+
+const sumOfAnything: AggregateDescriptor = {
+  operation: 'sum',
+  input: { kind: 'any' },
+  output: { kind: 'codec', codecId: 'pg/int4@1' },
+  nullable: true,
+};
 
 const component = (id: string, rest: Omit<SqlStackComponent, 'id'> = {}): SqlStackComponent => ({
   id,
@@ -105,5 +114,104 @@ describe('settleSqlQueryOperations', () => {
         meta: { operation: 'sum', codecId: 'pg/int4@1', packIds: ['postgres', 'acme'] },
       }),
     );
+  });
+
+  it("refuses an extension's aggregate beside the target's query operation of its name", () => {
+    expect(() =>
+      settleSqlQueryOperations(
+        {
+          target: component('postgres', {
+            queryOperations: () => ({ median: { self: { codecId: 'pg/int4@1' }, impl } }),
+          }),
+          adapter: component('postgres'),
+          extensions: [
+            component('acme', {
+              types: {
+                aggregateDescriptors: [
+                  { ...sumOf({ kind: 'codec', codecId: 'acme/vec@1' }), operation: 'median' },
+                ],
+              },
+            }),
+          ],
+        },
+        codecs,
+      ),
+    ).toThrow(
+      expect.objectContaining({
+        message:
+          'Package "acme" provides the aggregate operation "median" and package "postgres" the query operation "median", which share fns.median where a query aggregates. Compose only one of these packages, or rename the operation in one of them; an extension avoids this by giving its operations a prefix of its own.',
+        meta: { operation: 'median', packIds: ['acme', 'postgres'] },
+      }),
+    );
+  });
+
+  it('leaves a malformed aggregate descriptor to the aggregate registry', () => {
+    const malformed = blindCast<AggregateDescriptor, 'a descriptor missing every field'>({});
+    expect(() =>
+      settleSqlQueryOperations(
+        {
+          target: component('postgres'),
+          adapter: component('postgres'),
+          extensions: [component('acme', { types: { aggregateDescriptors: [malformed] } })],
+        },
+        codecs,
+      ),
+    ).not.toThrow();
+  });
+
+  describe('aggregate overloads of one operation', () => {
+    const stack = (
+      targetAggregates: readonly AggregateDescriptor[],
+      extensionAggregates: readonly AggregateDescriptor[],
+    ) => ({
+      target: component('postgres', { types: { aggregateDescriptors: targetAggregates } }),
+      adapter: component('postgres'),
+      extensions: [component('acme', { types: { aggregateDescriptors: extensionAggregates } })],
+    });
+
+    it("refuse an input-agnostic overload beside another package's exact overload", () => {
+      expect(() =>
+        settleSqlQueryOperations(
+          stack([sumOfAnything], [sumOf({ kind: 'codec', codecId: 'acme/vec@1' })]),
+          codecs,
+        ),
+      ).toThrow(
+        expect.objectContaining({
+          code: 'CONTRACT.PACK_CONTRIBUTION_INVALID',
+          meta: { operation: 'sum', codecId: 'acme/vec@1', packIds: ['postgres', 'acme'] },
+        }),
+      );
+    });
+
+    it("refuse two trait overloads of one package on a codec another package's overload reaches", () => {
+      expect(() =>
+        settleSqlQueryOperations(
+          stack(
+            [
+              sumOf({ kind: 'trait', trait: 'numeric' }),
+              sumOf({ kind: 'trait', trait: 'equality' }),
+            ],
+            [sumOf({ kind: 'codec', codecId: 'pg/int4@1' })],
+          ),
+          codecs,
+        ),
+      ).toThrow(
+        expect.objectContaining({
+          meta: { operation: 'sum', codecId: 'pg/int4@1', packIds: ['postgres', 'acme'] },
+        }),
+      );
+    });
+
+    it('keep overloads from two packages on different codecs', () => {
+      expect(() =>
+        settleSqlQueryOperations(
+          stack(
+            [sumOf({ kind: 'codec', codecId: 'pg/int4@1' })],
+            [sumOf({ kind: 'codec', codecId: 'acme/vec@1' })],
+          ),
+          codecs,
+        ),
+      ).not.toThrow();
+    });
   });
 });

@@ -1,7 +1,6 @@
 import { readFileSync } from 'node:fs';
 import {
   createSqlOperationRegistry,
-  reservedQueryOperationNames,
   type SqlOperationDescriptors,
   type SqlQueryOperations,
 } from '@internal/sql-operations';
@@ -552,6 +551,56 @@ describe('an extension operation called with a value first, after the target add
   });
 });
 
+describe('the refusal of a first argument that chooses no operation', () => {
+  const marker = () => ({ returnType: { codecId: 'pg/float8@1', nullable: false } });
+  const twoCodecs = createFunctions(
+    settled({
+      acme: { similarity: { self: { codecId: 'acme/vec@1' }, impl: marker } },
+      other: { similarity: { self: { codecId: 'other/vec@1' }, impl: marker } },
+    }),
+    stubInferer,
+  );
+  const similarity = Reflect.get(twoCodecs, 'similarity') as (...args: unknown[]) => unknown;
+  const textList: ScopeField = { codecId: 'pg/text@1', nullable: false, many: true };
+
+  it('describes an object and a list column, and lists only the codecs', () => {
+    expect(() => similarity({})).toThrow(
+      expect.objectContaining({
+        message:
+          'fns.similarity received a first argument of an object, which has no codec. Several packages provide an operation named "similarity", and fns.similarity chooses one by the codec of its first argument: they apply to codec "acme/vec@1" or codec "other/vec@1". Pass a column or an expression of one of those as the first argument.',
+      }),
+    );
+    expect(() => similarity(column('t', 'tags', textList))).toThrow(
+      expect.objectContaining({
+        meta: {
+          helper: 'similarity',
+          argument: 'first',
+          received: 'a list of codec "pg/text@1"',
+          appliesTo: ['codec "acme/vec@1"', 'codec "other/vec@1"'],
+        },
+      }),
+    );
+  });
+
+  it('is refused when no extension provides the name', () => {
+    const fns = createFunctions(
+      {
+        byCodecId: new Map([
+          ['pg/int4@1', new Map([['near', { impl: marker }]])],
+          ['pg/text@1', new Map([['near', { impl: marker }]])],
+        ]),
+        byName: new Map([['near', [{ impl: marker }, { impl: marker }]]]),
+        fromExtensions: new Map(),
+      },
+      stubInferer,
+    );
+
+    expect(() => (Reflect.get(fns, 'near') as (first: unknown) => unknown)(3)).toThrow(
+      expect.objectContaining({ code: 'RUNTIME.ARGUMENT_INVALID' }),
+    );
+  });
+});
+
 describe('an operation named like a built-in function added after 8.0', () => {
   it('wins over the built-in function', () => {
     const impl = () => new ExpressionImpl(LiteralExpr.of(1), int4);
@@ -568,7 +617,7 @@ describe('an operation named like a built-in function added after 8.0', () => {
   });
 });
 
-/** Built-in functions added after 8.0.0, which stay off `reservedQueryOperationNames` (ADR 342). */
+/** Built-in functions added after 8.0.0, which stay off `builtinNames` in the SQL operations package (ADR 342). */
 const builtinFunctionsAddedAfter80: readonly string[] = [];
 
 const builtinFunctionNames = {
@@ -594,23 +643,30 @@ const { version: rootVersion } = JSON.parse(
   readFileSync(new URL('../../../../../package.json', import.meta.url), 'utf8'),
 ) as { version: string };
 
+const int4Expression = () => new ExpressionImpl(LiteralExpr.of(1), int4);
+
 describe('the names a query operation may not take', () => {
   it('include every built-in function', () => {
     const fns = createFunctions(noOperations, stubInferer);
     const names = Object.keys(builtinFunctionNames);
 
     expect(names.filter((name) => Reflect.get(fns, name) === undefined)).toEqual([]);
+    const refusedFromTheTarget = (name: string) => {
+      try {
+        createSqlOperationRegistry().register(name, { impl: () => int4Expression() }, 'postgres');
+        return false;
+      } catch {
+        return true;
+      }
+    };
     expect(
       names.filter(
-        (name) =>
-          !reservedQueryOperationNames.has(name) && !builtinFunctionsAddedAfter80.includes(name),
+        (name) => !refusedFromTheTarget(name) && !builtinFunctionsAddedAfter80.includes(name),
       ),
       rootVersion.startsWith('8.0.0-')
-        ? 'Until 8.0.0 is released, add each new built-in function to reservedQueryOperationNames.'
-        : 'A built-in function added after 8.0.0 must not go on reservedQueryOperationNames: that would refuse every extension that already has an operation with its name, which then wins over the built-in (ADR 342). Add it to builtinFunctionsAddedAfter80 here instead.',
+        ? 'Until 8.0.0 is released, add each new built-in function to builtinNames in packages/2-sql-family/1-core/operations/src/index.ts.'
+        : 'A built-in function added after 8.0.0 must not go on builtinNames in packages/2-sql-family/1-core/operations/src/index.ts: that would refuse every extension that already has an operation with its name, which then wins over the built-in (ADR 342). Add it to builtinFunctionsAddedAfter80 here instead.',
     ).toEqual([]);
-    expect(
-      builtinFunctionsAddedAfter80.filter((name) => reservedQueryOperationNames.has(name)),
-    ).toEqual([]);
+    expect(builtinFunctionsAddedAfter80.filter(refusedFromTheTarget)).toEqual([]);
   });
 });
