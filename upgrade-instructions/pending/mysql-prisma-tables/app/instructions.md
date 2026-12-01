@@ -31,7 +31,11 @@ SELECT space, core_hash FROM _prisma_marker ORDER BY space;
 SELECT space, core_hash FROM prisma_signatures WHERE space <> '_prisma' ORDER BY space;
 ```
 
-While `_prisma_marker` or `_prisma_ledger` exists, a view of this database, a view of another database that the migrating role can see, trigger, stored routine or scheduled event that names it, a trigger or check constraint on it, or a table with a foreign key to it stops the first command before anything changes, and the message names each one. A check constraint is named because it would be lost with the table. Not checked: a view in another database that the migrating role cannot see; a trigger, stored routine or scheduled event in another database; and a view or stored routine whose definition the migrating role cannot read, such as another account's routine. Before upgrading, look for such objects with a role that can read every definition, and drop them first. Drop it, or the foreign key with `ALTER TABLE <table> DROP FOREIGN KEY <name>`, run the command, then create it again over the new tables. Once the old tables are gone, such an object stops nothing.
+While `_prisma_marker` or `_prisma_ledger` exists, the first command checks what depends on them before it drops them.
+
+- **Stops the command, and is named in the message:** a view, trigger, stored routine or scheduled event of this database that names either table; a view of another database that the migrating role can see and that names either table; a trigger or check constraint on either table (a check constraint would be lost with the table); a table with a foreign key to either table. Nothing changes.
+- **Not checked:** a view of another database that the migrating role cannot see; a trigger, stored routine or scheduled event of another database; a view or stored routine whose definition the migrating role cannot read, such as another account's routine. Before upgrading, look for these with a role that can read every definition.
+- **To get past a stop:** drop the object, or drop the foreign key with `ALTER TABLE <table> DROP FOREIGN KEY <name>`, run the command, then create it again over the new tables. Once the old tables are gone, such an object stops nothing.
 
 A column a project added to `_prisma_marker` or `_prisma_ledger`, generated or not, also stops the first command, and the message names it, because the command drops those tables. Copy its data to a table of the project's own, drop the column with ``ALTER TABLE `<table>` DROP COLUMN <column>``, then run the command again.
 
