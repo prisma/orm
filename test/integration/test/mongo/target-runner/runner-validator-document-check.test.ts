@@ -61,9 +61,10 @@ const schemaWithPlan = {
 };
 
 const CHECK_DOCUMENTS_FALSE =
-  'Under db migrate you can instead apply the validator over them: set checkDocuments to false on this operation in that migration.ts, run the file with node, and run db migrate again. db update writes no migration.ts, so there fix the documents first.';
-const NO_VALIDATOR_BY_HAND =
-  'Change them with a dataTransform in migration.ts, or with an update in mongosh.';
+  "You can instead apply the validator over them: set checkDocuments to false on this operation in the migration's migration.ts, run the file with node, and run the command again.";
+const NO_VALIDATOR_BY_HAND = 'Change them with an update in mongosh.';
+const NO_VALIDATOR_IN_MIGRATION =
+  "Change them with a dataTransform in the migration's migration.ts, or with an update in mongosh.";
 
 const usersWithPlan = {
   target: 'mongo',
@@ -131,6 +132,7 @@ function addPlanValidator(checkDocuments: boolean | undefined): AnyMongoMigratio
 async function run(
   operations: readonly AnyMongoMigrationOperation[],
   destinationContract: MongoContract = usersWithPlan,
+  migrationDirName?: string,
 ) {
   const plan: MigrationPlan = {
     targetId: 'mongo',
@@ -143,11 +145,14 @@ async function run(
   return runner.execute({
     plan,
     migrationEdges: [
-      buildFabricatedMigrationEdge({
-        currentSignatureStorageHash: 'origin',
-        destinationStorageHash: 'dest',
-        operationCount: operations.length,
-      }),
+      {
+        ...buildFabricatedMigrationEdge({
+          currentSignatureStorageHash: 'origin',
+          destinationStorageHash: 'dest',
+          operationCount: operations.length,
+        }),
+        ...(migrationDirName === undefined ? {} : { dirName: migrationDirName }),
+      },
     ],
     destinationContract,
     policy,
@@ -186,7 +191,7 @@ describe('MongoMigrationRunner, a validator change that checks the documents fir
         code: 'MIGRATION.PRECHECK_FAILED',
         message:
           'Operation validator.users.update stopped: 2 documents in collection users do not fit the new validator',
-        why: `This validator change makes "plan" required. One of them has _id ObjectId("64b7f0c2a1b2c3d4e5f60718"). That document has no "plan". Find them all with ${query} in mongosh. ${NO_VALIDATOR_BY_HAND} ${CHECK_DOCUMENTS_FALSE} This operation did not change the validator. Once the documents are fixed, run the command again; operations that already ran are skipped. The failed apply changed nothing.`,
+        why: `This validator change makes "plan" required. One of them has _id ObjectId("64b7f0c2a1b2c3d4e5f60718"). That document has no "plan". Find them all with ${query} in mongosh. ${NO_VALIDATOR_BY_HAND} This operation did not change the validator. Once the documents are fixed, run the command again; operations that already ran are skipped. The failed apply changed nothing.`,
         meta: {
           databaseUnchanged: true,
           operationId: 'validator.users.update',
@@ -213,6 +218,31 @@ describe('MongoMigrationRunner, a validator change that checks the documents fir
   );
 
   it(
+    'names migration.ts and checkDocuments only for an operation of a migration on disk, which db update does not write',
+    async () => {
+      await db.createCollection('users');
+      await db
+        .collection('users')
+        .insertOne({ _id: new ObjectId('64b7f0c2a1b2c3d4e5f60718'), name: 'Ada' });
+
+      const fromMigration = await run(
+        [addPlanValidator(true)],
+        usersWithPlan,
+        '20261201T0000_plan',
+      );
+
+      if (fromMigration.ok) {
+        throw new Error('Expected the validator change to stop at its document check');
+      }
+      const query = `db.getCollection("users").find(${JSON.stringify({ $nor: [{ $jsonSchema: schemaWithPlan }] })})`;
+      expect(fromMigration.failure.why).toBe(
+        `This validator change makes "plan" required. It has _id ObjectId("64b7f0c2a1b2c3d4e5f60718"). That document has no "plan". Find them all with ${query} in mongosh. ${NO_VALIDATOR_IN_MIGRATION} ${CHECK_DOCUMENTS_FALSE} This operation did not change the validator. Once the documents are fixed, run the command again; operations that already ran are skipped. The failed apply changed nothing.`,
+      );
+    },
+    timeouts.spinUpMongoMemoryServer,
+  );
+
+  it(
     'says the operations before it stay applied when an index was created first',
     async () => {
       await db.createCollection('users');
@@ -232,7 +262,7 @@ describe('MongoMigrationRunner, a validator change that checks the documents fir
         databaseUnchanged: result.failure.meta.databaseUnchanged,
         indexes: (await db.collection('users').indexes()).map(({ name }) => name),
       }).toEqual({
-        why: `This validator change makes "plan" required. It has _id ObjectId("64b7f0c2a1b2c3d4e5f60718"). That document has no "plan". Find them all with ${query} in mongosh. ${NO_VALIDATOR_BY_HAND} ${CHECK_DOCUMENTS_FALSE} This operation did not change the validator. Once the documents are fixed, run the command again; operations that already ran are skipped. The operations that ran before the failure stay applied.`,
+        why: `This validator change makes "plan" required. It has _id ObjectId("64b7f0c2a1b2c3d4e5f60718"). That document has no "plan". Find them all with ${query} in mongosh. ${NO_VALIDATOR_BY_HAND} This operation did not change the validator. Once the documents are fixed, run the command again; operations that already ran are skipped. The operations that ran before the failure stay applied.`,
         databaseUnchanged: false,
         indexes: ['_id_', 'name_1'],
       });

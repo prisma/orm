@@ -1061,8 +1061,11 @@ function backfillStatements(
 }
 
 /** How to change documents by hand while the old validator, which may reject their new shape, is in place. */
-function byHandAdvice(collection: string): string {
-  return `The old validator may reject a document changed to the new shape, so the update that fixes one can skip document validation: change them with a dataTransform in migration.ts, or in mongosh with an update command that sets bypassDocumentValidation: true, such as db.runCommand({ update: ${JSON.stringify(collection)}, updates: [{ q: { _id: <id> }, u: { $set: { <field>: <value> } } }], bypassDocumentValidation: true }).`;
+function byHandAdvice(collection: string, inMigration: boolean): string {
+  const ways = inMigration
+    ? "with a dataTransform in the migration's migration.ts, or in mongosh"
+    : 'in mongosh';
+  return `The old validator may reject a document changed to the new shape, so the update that fixes one can skip document validation: change them ${ways} with an update command that sets bypassDocumentValidation: true, such as db.runCommand({ update: ${JSON.stringify(collection)}, updates: [{ q: { _id: <id> }, u: { $set: { <field>: <value> } } }], bypassDocumentValidation: true }).`;
 }
 
 function bsonTypeOf(value: object): unknown {
@@ -2053,7 +2056,13 @@ export class MongoMigrationRunner {
                 operation,
                 failing,
                 options.destinationContract,
-                { operationIndex, plan: operations, skips },
+                {
+                  operationIndex,
+                  plan: operations,
+                  skips,
+                  inMigration:
+                    migrationDirNameAt(options.migrationEdges, operationIndex) !== undefined,
+                },
               )) ??
               runnerFailure(
                 'MIGRATION.PRECHECK_FAILED',
@@ -2433,9 +2442,10 @@ export class MongoMigrationRunner {
       readonly operationIndex: number;
       readonly plan: readonly AnyMongoMigrationOperation[];
       readonly skips: boolean;
+      readonly inMigration: boolean;
     },
   ): Promise<MongoMigrationRunnerResult | undefined> {
-    const { operationIndex, plan } = position;
+    const { operationIndex, plan, inMigration } = position;
     if (isInspectionCheckSource(failed.source)) return undefined;
     const collMod = validatorSetBy(op);
     if (collMod?.validator === undefined) return undefined;
@@ -2518,12 +2528,20 @@ export class MongoMigrationRunner {
           'A document that holds such a field can never fit the validator, so changing the documents does not help: store the field under a name without "." that does not start with "$".',
         ]
       : hadValidator
-        ? [...backfills.sentences, byHandAdvice(collection)]
-        : ['Change them with a dataTransform in migration.ts, or with an update in mongosh.'];
+        ? [...backfills.sentences, byHandAdvice(collection, inMigration)]
+        : [
+            inMigration
+              ? "Change them with a dataTransform in the migration's migration.ts, or with an update in mongosh."
+              : 'Change them with an update in mongosh.',
+          ];
     const why = [
       ...found,
       ...advice,
-      `Under db migrate you can instead apply the validator over them: set checkDocuments to false on this operation in that migration.ts, run the file with node, and run db migrate again. db update writes no migration.ts, so there ${uncheckable ? 'store the field under another name' : 'fix the documents'} first.`,
+      ...(inMigration
+        ? [
+            "You can instead apply the validator over them: set checkDocuments to false on this operation in the migration's migration.ts, run the file with node, and run the command again.",
+          ]
+        : []),
       'This operation did not change the validator.',
       rerunText(
         uncheckable

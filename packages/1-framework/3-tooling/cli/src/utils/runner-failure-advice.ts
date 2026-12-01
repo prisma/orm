@@ -75,6 +75,11 @@ function quoted(command: string): string {
   return `\`${command}\``;
 }
 
+/** The step after a change of the contract source: commands read the emitted contract, not the source. */
+function emitStep(invocation: CliInvocation): string {
+  return `run ${quoted(cliCommand(invocation, 'contract emit'))}`;
+}
+
 /** The `db migrate` the user ran, as advice that repeats it prints it. */
 function dbMigrateAgain(invocation: CliInvocation): string {
   return quoted(dbMigrateRerun(invocation));
@@ -184,13 +189,18 @@ export function dbUpdateRowsWithoutValueAdvice(
               ),
             ];
   const [first] = reports;
+  const updateAgain = `${emitStep(invocation)}, and run ${quoted(dbUpdateRerun(invocation))} again`;
   if (first?.reason === 'nullValues') {
     const keep = optionalFields([first], 'the field');
     return [
       chooseAction(`Set a value in ${theRows(first.rows)}`),
       ...(keep === undefined
         ? []
-        : [editFileAction(`Keep ${keep.text} optional in the contract source`)]),
+        : [
+            editFileAction(
+              `Keep ${keep.text} optional: make ${keep.one ? 'it' : 'them'} optional in the contract source again, ${updateAgain}`,
+            ),
+          ]),
       ...planned,
     ];
   }
@@ -199,7 +209,7 @@ export function dbUpdateRowsWithoutValueAdvice(
     ...planned,
     ...(optional === undefined
       ? []
-      : [editFileAction(`Make ${optional.text} optional in the contract source`)]),
+      : [editFileAction(`Make ${optional.text} optional in the contract source, ${updateAgain}`)]),
   ];
 }
 
@@ -435,7 +445,7 @@ export function dbInitRowsWithoutValueAdvice(
   const subject = field === undefined ? 'it' : `field "${field}"`;
   return [
     editFileAction(
-      `Make ${subject} optional in the contract source, run ${quoted(cliCommand(invocation, 'db init'))}, then make it required with ${quoted(cliCommand(invocation, 'db update'))}, which says how to give the rows a value`,
+      `Make ${subject} optional in the contract source, run ${quoted(cliCommand(invocation, 'contract emit'))} and ${quoted(cliCommand(invocation, 'db init'))}, then make it required again in the contract source, ${emitStep(invocation)}, and run ${quoted(cliCommand(invocation, 'db update'))}, which says how to give the rows a value`,
     ),
   ];
 }
@@ -606,7 +616,7 @@ function migrateRowsWithoutValueAdvice(
         : [
             failedMigration === undefined
               ? editFileAction(
-                  `Keep ${fields.text} optional in the contract source, and plan the migration again`,
+                  `Keep ${fields.text} optional in the contract source, ${emitStep(invocation)}, and plan the migration again`,
                 )
               : keepOptional(fields.text, fields.one ? 'it' : 'them', failedMigration, invocation),
           ].filter((action) => action !== undefined);
@@ -638,7 +648,7 @@ function migrateRowsWithoutValueAdvice(
       newFields === undefined
         ? resolveTheCause(invocation)
         : editFileAction(
-            `${notEnough} Make ${newFields.text} optional in the contract source, and plan the migration again`,
+            `${notEnough} Make ${newFields.text} optional in the contract source, ${emitStep(invocation)}, and plan the migration again`,
           ),
     ];
   }
@@ -658,7 +668,7 @@ function migrateRowsWithoutValueAdvice(
       optional === undefined
         ? resolveTheCause(invocation)
         : editFileAction(
-            `Make ${optional.text} optional in the contract source, and plan the migration again`,
+            `Make ${optional.text} optional in the contract source, ${emitStep(invocation)}, and plan the migration again`,
           ),
     ];
   }
@@ -668,7 +678,7 @@ function migrateRowsWithoutValueAdvice(
       ? []
       : [
           editFileAction(
-            `Make ${optional.text} optional in the contract source, and plan it again`,
+            `Make ${optional.text} optional in the contract source, ${emitStep(invocation)}, and plan it again`,
           ),
         ]),
   ];
@@ -721,7 +731,7 @@ function keepOptional(
   const plan = replacingPlan(failedMigration, []);
   if (plan.kind === 'none') return undefined;
   return editFileAction(
-    `Keep ${fields} optional: make ${pronoun} optional in the contract source again, delete \`${failedMigration.directory}\` (copy any code you wrote in its migration.ts first), and plan it again with ${quotedPlan(plan)}, ${OTHER_STATEMENTS}, put back any code you copied, ${RUN_PLANNED_FILE}, and apply it with ${applyToEmitted(invocation)}`,
+    `Keep ${fields} optional: make ${pronoun} optional in the contract source again, ${emitStep(invocation)}, delete \`${failedMigration.directory}\` (copy any code you wrote in its migration.ts first), and plan it again with ${quotedPlan(plan)}, ${OTHER_STATEMENTS}. If it prints \`No changes detected\`, the failed migration made no other change, so there is nothing to apply. Otherwise put back any code you copied, ${RUN_PLANNED_FILE}, and apply it with ${applyToEmitted(invocation)}`,
   );
 }
 

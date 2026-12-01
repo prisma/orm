@@ -15,7 +15,7 @@ import {
 const live = useUsersDatabase('runner_document_check_reasons_test');
 const PLAN = { name: { bsonType: 'string' }, plan: { bsonType: 'string' } };
 const BY_HAND =
-  'The old validator may reject a document changed to the new shape, so the update that fixes one can skip document validation: change them with a dataTransform in migration.ts, or in mongosh with an update command that sets bypassDocumentValidation: true, such as db.runCommand({ update: "users", updates: [{ q: { _id: <id> }, u: { $set: { <field>: <value> } } }], bypassDocumentValidation: true }).';
+  'The old validator may reject a document changed to the new shape, so the update that fixes one can skip document validation: change them in mongosh with an update command that sets bypassDocumentValidation: true, such as db.runCommand({ update: "users", updates: [{ q: { _id: <id> }, u: { $set: { <field>: <value> } } }], bypassDocumentValidation: true }).';
 
 function run(operations: readonly AnyMongoMigrationOperation[], destination = usersContract(PLAN)) {
   return live.run(operations, destination);
