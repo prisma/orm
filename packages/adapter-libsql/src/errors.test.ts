@@ -46,10 +46,26 @@ describe('LibSQL error handling', () => {
         'FOREIGN KEY constraint failed',
         { kind: 'ForeignKeyConstraintViolation', constraint: { foreignKey: {} } },
       ],
+      [
+        'check',
+        'CHECK constraint failed: t_sum_check',
+        { kind: 'CheckConstraintViolation', constraint: { index: 't_sum_check' } },
+      ],
     ])('%s violation is mapped from the message', (_name, message, expected) => {
       const error = remote(message)
       expect(convertDriverError(error)).toEqual({
         ...expected,
+        originalCode: undefined,
+        originalMessage: error.message,
+      })
+    })
+
+    test('a non-constraint error that mentions a check constraint keeps the generic code', () => {
+      const error = { code: 'SQLITE_ERROR', message: "SQLITE_ERROR: SQLite error: near 'CHECK constraint failed: x'" }
+      expect(convertDriverError(error)).toEqual({
+        kind: 'sqlite',
+        extendedCode: 1,
+        message: error.message,
         originalCode: undefined,
         originalMessage: error.message,
       })
@@ -102,16 +118,6 @@ describe('LibSQL error handling', () => {
       kind: 'CheckConstraintViolation',
       constraint: { index: 't_sum_check' },
       originalCode: '275',
-      originalMessage: message,
-    })
-  })
-
-  test('check constraint violation from a remote connection without a numeric code', () => {
-    const message = 'SQLITE_CONSTRAINT: SQLite error: CHECK constraint failed: t_sum_check'
-    expect(convertDriverError({ code: 'SQLITE_CONSTRAINT', message, cause: { code: 'SQLITE_CONSTRAINT' } })).toEqual({
-      kind: 'CheckConstraintViolation',
-      constraint: { index: 't_sum_check' },
-      originalCode: undefined,
       originalMessage: message,
     })
   })

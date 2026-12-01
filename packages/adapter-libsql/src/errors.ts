@@ -57,8 +57,6 @@ export function mapDriverError(error: LibsqlError): MappedError {
         return {
           kind: 'SocketTimeout',
         }
-      } else if (error.message.includes(CHECK_CONSTRAINT_FAILED)) {
-        return mapCheckConstraintViolation(error.message)
       } else if (error.message.startsWith('no such table')) {
         return {
           kind: 'TableDoesNotExist',
@@ -105,6 +103,7 @@ const CONSTRAINT_CODES_BY_MESSAGE: [header: string, extendedCode: number][] = [
   ['PRIMARY KEY constraint failed', 1555],
   ['NOT NULL constraint failed', 1299],
   ['FOREIGN KEY constraint failed', 787],
+  ['CHECK constraint failed', 275],
 ]
 
 const REMOTE_ERROR_PREFIX = /^(?:[A-Z_]+: )*(?:SQLite error: )?/
