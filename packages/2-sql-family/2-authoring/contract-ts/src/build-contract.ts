@@ -3,6 +3,7 @@ import {
   computeProfileHash,
   computeStorageHash,
 } from '@internal/contract/hashing';
+import { compareCodeUnits } from '@internal/contract/hashing-utils';
 import {
   type Contract,
   type ContractEnum,
@@ -535,10 +536,12 @@ export function buildSqlContractFromDefinition(
     }
   }
 
-  const requiredCapabilities = unionCapabilityKeys(
-    definition.requiredCapabilities ?? [],
-    capabilityKeysDeclaredBy(definition.target),
-  );
+  const requiredCapabilities = [
+    ...unionCapabilityKeys(
+      definition.requiredCapabilities ?? [],
+      capabilityKeysDeclaredBy(definition.target),
+    ),
+  ].sort(compareCodeUnits);
   const profileHash = computeProfileHash({
     requiredCapabilities,
   });
