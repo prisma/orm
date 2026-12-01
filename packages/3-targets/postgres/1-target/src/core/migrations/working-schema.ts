@@ -4,7 +4,7 @@ import {
   PrimaryKey,
   RelationalSchemaNodeKind,
   SqlCheckConstraintIR,
-  SqlForeignKeyIR,
+  type SqlForeignKeyIR,
   SqlIndexIR,
   SqlUniqueIR,
 } from '@internal/sql-schema-ir/types';
@@ -15,6 +15,7 @@ import {
   defaultUniqueName,
 } from '../default-constraint-names';
 import { PostgresDatabaseSchemaNode } from '../schema-ir/postgres-database-schema-node';
+import { PostgresForeignKeySchemaNode } from '../schema-ir/postgres-foreign-key-schema-node';
 import { PostgresNamespaceSchemaNode } from '../schema-ir/postgres-namespace-schema-node';
 import { PostgresPolicySchemaNode } from '../schema-ir/postgres-policy-schema-node';
 import { PostgresTableSchemaNode } from '../schema-ir/postgres-table-schema-node';
@@ -130,13 +131,17 @@ function withForeignKey(
   rewrite: RefRewrite,
   columnName: ColumnMap,
 ): SqlForeignKeyIR {
-  return new SqlForeignKeyIR({
+  return new PostgresForeignKeySchemaNode({
     columns: fk.columns.map(columnName),
     referencedTable: overrides.referencedTable,
     referencedColumns: overrides.referencedColumns ?? fk.referencedColumns,
     ...ifDefined('referencedSchema', overrides.referencedSchema ?? fk.referencedSchema),
     ...ifDefined('name', overrides.name),
     ...ifDefined('onDelete', fk.onDelete),
+    ...ifDefined(
+      'onDeleteColumns',
+      fk instanceof PostgresForeignKeySchemaNode ? fk.onDeleteColumns?.map(columnName) : undefined,
+    ),
     ...ifDefined('onUpdate', fk.onUpdate),
     ...ifDefined('annotations', fk.annotations),
     ...ifDefined(

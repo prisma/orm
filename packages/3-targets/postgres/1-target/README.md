@@ -47,6 +47,46 @@ This package provides the Postgres implementation of the SQL migration planner/r
 
 For the CLI orchestration, see `packages/1-framework/3-tooling/cli/src/commands/db-init.ts`.
 
+## Physical foreign keys and delete-action columns
+
+PostgreSQL `foreign_key` blocks declare physical constraints independently of client relation fields. They support all five referential actions. `onDeleteColumns` restricts `SetNull` or `SetDefault` to a nonempty subset of the source columns; omitting it applies the action to the whole foreign key. The columns are physical storage names, in foreign-key order.
+
+```prisma
+namespace public {
+  model Parent {
+    tenantId Int @map("tenant_id")
+    id Int @map("parent_id")
+    children Child[]
+    @@id([tenantId, id])
+    @@map("parent")
+  }
+
+  model Child {
+    id Int @id
+    tenantId Int @map("tenant_id")
+    parentId Int? @map("parent_id")
+    parent Parent? @relation(fields: [tenantId, parentId], references: [tenantId, id], constraint: false, index: false)
+    @@map("child")
+  }
+
+  foreign_key childParent {
+    source = Child
+    target = Parent
+    columns = ["tenant_id", "parent_id"]
+    references = ["tenant_id", "parent_id"]
+    onDelete = SetNull
+    onDeleteColumns = ["parent_id"]
+    @@map("child_parent_fk")
+  }
+}
+```
+
+Deleting a parent nulls `parent_id` and preserves the required tenant identity. The optional client relation is domain-only (`constraint: false`); the block owns the physical constraint. `index: false` suppresses an implicit backing index, so an index can be authored separately when needed. A physical constraint can also have no client relation at all.
+
+TypeScript contracts import `foreignKey` from `@prisma/orm-postgres/contract-builder` and include `foreignKey(Child, Parent, { name: 'child_parent_fk', columns: ['tenant_id', 'parent_id'], references: ['tenant_id', 'parent_id'], onDelete: 'setNull', onDeleteColumns: ['parent_id'] })` in `defineContract`'s `entities` array. Both model handles must belong to the contract.
+
+Introspection, schema verification, native migration planning and post-apply checks preserve the delete-action subset. `contract infer` emits the block and a domain-only relation. `contract print` also uses a block for an existing physical foreign key that no client relation traverses: it preserves the domain and physical schema, while canonicalizing that constraint from a table entry to a target-owned entity. Printing the resulting native PSL again is stable. Cross-contract-space foreign keys with delete-action columns are refused explicitly until their standalone authoring is supported.
+
 ## Usage
 
 ### Control Plane (CLI)

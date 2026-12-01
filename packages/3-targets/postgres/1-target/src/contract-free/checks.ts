@@ -652,6 +652,7 @@ export function relationKindAst(options: {
 export type ReferentialActionCode = 'a' | 'r' | 'c' | 'n' | 'd';
 
 export interface ForeignKeyDefinition {
+  readonly onDeleteColumns?: readonly string[];
   readonly referencedSchema: string;
   readonly referencedTable: string;
   readonly referencedColumns: readonly string[];
@@ -706,6 +707,33 @@ export function constraintDefinitionAst(options: {
       cfExpr.columnRef('c', 'confdeltype').eqParam(foreignKey.onDelete, PG_TEXT_CODEC_ID),
       cfExpr.columnRef('c', 'confupdtype').eqParam(foreignKey.onUpdate, PG_TEXT_CODEC_ID),
     );
+    if (foreignKey.onDelete === 'n' || foreignKey.onDelete === 'd') {
+      const expectedColumns = foreignKey.onDeleteColumns;
+      const actualColumns =
+        "coalesce(nullif(to_jsonb(c)->'confdelsetcols', 'null'::jsonb), to_jsonb(c.conkey))";
+      conditions.push(
+        cfExpr.fn({
+          method: 'foreign_key_delete_columns_are',
+          template:
+            expectedColumns === undefined
+              ? `(${actualColumns} @> to_jsonb(c.conkey) AND to_jsonb(c.conkey) @> ${actualColumns})`
+              : `(SELECT coalesce(jsonb_object_agg(a.attname, true), '{}'::jsonb) FROM jsonb_array_elements_text(${actualColumns}) AS k(attnum) JOIN pg_attribute a ON a.attrelid = {{self}} AND a.attnum = k.attnum::int2) = ({{arg0}})::jsonb`,
+          self: cfExpr.columnRef('c', 'conrelid'),
+          args:
+            expectedColumns === undefined
+              ? []
+              : [
+                  cfExpr.param(
+                    JSON.stringify(
+                      Object.fromEntries(expectedColumns.map((column) => [column, true])),
+                    ),
+                    PG_TEXT_CODEC_ID,
+                  ),
+                ],
+          returns: { codecId: PG_BOOL_CODEC_ID, nullable: false },
+        }),
+      );
+    }
   }
   const inner = exprSelect()
     .from(cfTable('pg_constraint', 'c'))

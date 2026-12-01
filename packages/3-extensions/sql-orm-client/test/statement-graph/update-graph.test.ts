@@ -317,6 +317,23 @@ describe('updateFirstGraph with relation operations', () => {
     );
   });
 
+  it('rejects a nonunique disconnect filter instead of unlinking every matching child', () => {
+    expect(() =>
+      printUpdate({
+        invitedUsers: (invited: Mutator) => invited.disconnect([{ id: undefined, name: 'Ada' }]),
+      }),
+    ).toThrow(
+      expect.objectContaining({
+        code: 'ORM.ARGUMENT_INVALID',
+        meta: {
+          kind: 'disconnect',
+          relation: 'invitedUsers',
+          problem: 'incomplete-unique-criterion',
+        },
+      }),
+    );
+  });
+
   it('rejects an empty disconnect criterion on a many-to-many relation', () => {
     expect(() => printUpdate({ tags: (tags: Mutator) => tags.disconnect([{}]) })).toThrow(
       expect.objectContaining({

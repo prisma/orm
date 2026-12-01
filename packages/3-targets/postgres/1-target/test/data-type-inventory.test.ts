@@ -28,6 +28,7 @@ const EXPECTED: Readonly<Record<string, string>> = {
   'pg/timetz@1': 'pg/timetz',
   'pg/date-temporal@1': 'pg/date',
   'pg/date-string@1': 'pg/date',
+  'pg/date-date@1': 'pg/date',
   'pg/time-temporal@1': 'pg/time',
   'pg/time-string@1': 'pg/time',
   'pg/timestamp-temporal@1': 'pg/timestamp',

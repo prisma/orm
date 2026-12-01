@@ -26,7 +26,9 @@ import type { ForeignKey, SqlModelStorage, SqlStorage } from '@internal/sql-cont
 import { invariant } from '@internal/utils/assertions';
 import { blindCast } from '@internal/utils/casts';
 import { DEFAULT_NAMESPACE_ID } from '../namespace-ids';
+import { PostgresForeignKey } from '../postgres-foreign-key';
 import { PostgresNativeEnum } from '../postgres-native-enum';
+import { buildForeignKeyBlock, foreignKeyBlockHead } from '../psl-build/foreign-key-block';
 import { SYNTHETIC_SPAN } from '../psl-build/psl-literals';
 import {
   discriminatorValueSetOf,
@@ -45,6 +47,7 @@ import {
   type NativeEnumEmission,
 } from './enum-blocks';
 import { buildExtensionBlocks } from './extension-blocks';
+import { standaloneForeignKeys } from './foreign-keys';
 import { buildModelAttributes, derivedChecks } from './model-attributes';
 import {
   refuseContractMeta,
@@ -59,9 +62,7 @@ import {
   refuseUnderivedRoots,
   refuseUnderivedValueSets,
   refuseUnderivedVariantLink,
-  refuseUnmodelledTablesAndColumns,
   refuseUnprintedEntryKinds,
-  refuseUntravelledForeignKeys,
   refuseUnwritableMappedName,
   refuseUnwritableName,
   refuseUnwrittenNamespaces,
@@ -168,6 +169,7 @@ function buildModel(
   entry: ModelWithTable,
   enums: NativeEnumEmission,
   rlsTables: ReadonlySet<string>,
+  foreignKeys: PostgresForeignKey[],
 ): PslModel {
   const { models, variants, relationsByModel, byCoordinate } = all;
   refuseUnwritableName('model', entry.name);
@@ -212,7 +214,7 @@ function buildModel(
       }
     }
   }
-  refuseUntravelledForeignKeys(entry, variant, travelledForeignKeys);
+  foreignKeys.push(...standaloneForeignKeys(entry, variant, travelledForeignKeys));
   const discriminatorValueSet = discriminatorValueSetOf(entry);
   const checks = derivedChecks({
     table: entry.table,
@@ -293,9 +295,10 @@ function buildNamespace(
     domainEnums: all.defaultDomainEnums,
   });
   const rlsTables = rlsEnabledTables(namespaceId, namespace.entries['rls']);
+  const foreignKeys: PostgresForeignKey[] = [];
   const namespaceModels = models
     .filter((entry) => entry.namespaceId === namespaceId)
-    .map((entry) => buildModel(all, entry, enums, rlsTables));
+    .map((entry) => buildModel(all, entry, enums, rlsTables, foreignKeys));
   const modelNameForTable = (tableName: string): string | undefined =>
     models.find(
       (entry) =>
@@ -306,7 +309,37 @@ function buildNamespace(
   for (const tableName of rlsTables) {
     if (modelNameForTable(tableName) === undefined) refuseRlsWithoutModel(namespaceId, tableName);
   }
+  const usedHeads = new Set([
+    ...models.map((entry) => entry.name),
+    ...Object.values(namespace.entries).flatMap((entries) => Object.keys(entries ?? {})),
+  ]);
   const blocks: readonly PslExtensionBlock[] = [
+    ...[...Object.values(namespace.entries['foreign_key'] ?? {}), ...foreignKeys].map((entity) => {
+      invariant(
+        PostgresForeignKey.is(entity),
+        'foreign_key entries are hydrated PostgreSQL foreign keys',
+      );
+      const source = modelNameForTable(entity.tableName);
+      const targetModel = models.find(
+        (entry) =>
+          entry.namespaceId === entity.references.namespaceId &&
+          entry.tableName === entity.references.tableName,
+      );
+      invariant(
+        source !== undefined && targetModel !== undefined,
+        'foreign_key source and target have PSL storage declarations',
+      );
+      const target =
+        targetModel.namespaceId === namespaceId
+          ? targetModel.name
+          : `${pslNamespaceName(targetModel.namespaceId)}.${targetModel.name}`;
+      return buildForeignKeyBlock(
+        foreignKeyBlockHead(entity.tableName, entity.name, usedHeads),
+        entity,
+        source,
+        target,
+      );
+    }),
     ...buildExtensionBlocks(namespaceId, namespace.entries['extension']),
     ...enums.blocks,
     ...buildRoleBlocks(namespaceId, namespace.entries['role']),
@@ -332,6 +365,10 @@ function buildNamespace(
 }
 
 function refuseUnwritableTableNames(contract: Contract<SqlStorage>): void {
+  for (const namespace of Object.values(contract.storage.namespaces)) {
+    for (const table of Object.keys(namespace.entries.table ?? {}))
+      refuseUnwritableMappedName('table', table);
+  }
   for (const domainNamespace of Object.values(contract.domain.namespaces)) {
     for (const model of Object.values(domainNamespace.models)) {
       const storage = blindCast<SqlModelStorage, 'SQL contract model storage'>(model.storage);
@@ -403,7 +440,6 @@ export function buildPostgresPslContract(
     namespaces.push(built);
   }
 
-  refuseUnmodelledTablesAndColumns(contract, models, all.variants);
   refuseUnwrittenNamespaces({ contract, models, writtenStorageNamespaces });
   refuseContractMeta(contract);
   refuseUnderivedRoots(contract, models, all.variants);

@@ -6,13 +6,13 @@ import {
   type SqlAnnotations,
   SqlCheckConstraintIR,
   SqlColumnIR,
-  SqlForeignKeyIR,
   SqlIndexIR,
   SqlSchemaIRNode,
   type SqlTableIRInput,
   SqlUniqueIR,
 } from '@internal/sql-schema-ir/types';
 import { blindCast } from '@internal/utils/casts';
+import { PostgresForeignKeySchemaNode } from './postgres-foreign-key-schema-node';
 import type { PostgresPolicySchemaNode } from './postgres-policy-schema-node';
 import { PostgresSchemaNodeKind } from './schema-node-kinds';
 
@@ -51,7 +51,7 @@ export class PostgresTableSchemaNode extends SqlSchemaIRNode implements Diffable
 
   readonly name: string;
   readonly columns: Readonly<Record<string, SqlColumnIR>>;
-  readonly foreignKeys: ReadonlyArray<SqlForeignKeyIR>;
+  readonly foreignKeys: ReadonlyArray<PostgresForeignKeySchemaNode>;
   readonly uniques: ReadonlyArray<SqlUniqueIR>;
   readonly indexes: ReadonlyArray<SqlIndexIR>;
   declare readonly primaryKey?: PrimaryKey;
@@ -73,7 +73,9 @@ export class PostgresTableSchemaNode extends SqlSchemaIRNode implements Diffable
       ),
     );
     this.foreignKeys = Object.freeze(
-      input.foreignKeys.map((fk) => (fk instanceof SqlForeignKeyIR ? fk : new SqlForeignKeyIR(fk))),
+      input.foreignKeys.map((fk) =>
+        fk instanceof PostgresForeignKeySchemaNode ? fk : new PostgresForeignKeySchemaNode(fk),
+      ),
     );
     this.uniques = Object.freeze(
       input.uniques.map((u) => (u instanceof SqlUniqueIR ? u : new SqlUniqueIR(u))),

@@ -1,5 +1,6 @@
+import { postgresAdapterCapabilities } from '@internal/adapter-postgres/adapter';
 import type { Contract, ControlPolicy } from '@internal/contract/types';
-import { INIT_ADDITIVE_POLICY } from '@internal/family-sql/control';
+import sqlFamilyDescriptor, { INIT_ADDITIVE_POLICY } from '@internal/family-sql/control';
 import { createDataTypeLookup } from '@internal/framework-components/codec';
 import { EMPTY_GENERATOR_FUNCTIONS } from '@internal/framework-components/components';
 import {
@@ -25,6 +26,7 @@ import {
   postgresCreateNamespace,
 } from '@internal/target-postgres/types';
 import { ifDefined } from '@internal/utils/defined';
+import { postgresDataTypeSupport } from '../../helpers/postgres-data-type-support';
 import {
   controlAdapter,
   emptySchema,
@@ -201,7 +203,7 @@ namespace public {
 // ============================================================================
 
 export function buildContractFromPsl(psl: string, control: ControlPolicy): Contract<SqlStorage> {
-  const assembled = assembleAuthoringContributions([postgresTargetDescriptor]);
+  const assembled = assembleAuthoringContributions([sqlFamilyDescriptor, postgresTargetDescriptor]);
   const bound = bindPslSchema(psl, {
     sourceId: 'native-enum-lifecycle-e2e.integration.test.psl',
     context: {
@@ -216,13 +218,9 @@ export function buildContractFromPsl(psl: string, control: ControlPolicy): Contr
       codecLookup: createPostgresBuiltinCodecLookup(),
       controlMutationDefaults: { defaultFunctionRegistry: new Map(), generatorDescriptors: [] },
       generatorFunctions: EMPTY_GENERATOR_FUNCTIONS,
-      dataTypes: {
-        entries: assembled.dataTypes,
-        lookup: postgresDataTypeLookup,
-        dataTypeOfCodec: () => undefined,
-      },
+      dataTypes: postgresDataTypeSupport,
       resolvedInputs: [],
-      capabilities: { sql: { scalarList: true } },
+      capabilities: postgresAdapterCapabilities,
     },
   });
   const result = withSeedDiagnostics(

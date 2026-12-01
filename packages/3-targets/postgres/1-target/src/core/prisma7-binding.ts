@@ -20,7 +20,7 @@ import { postgresYearText } from './postgres-year-text';
 import { prisma7TemporalStored, prisma7TemporalTagBody } from './prisma7-temporal-defaults';
 import { prisma7PostgresTypeMap } from './prisma7-type-map';
 import { junctionRelationFieldNames } from './psl-infer/junction-relation-field-names';
-import { inlineLiteral } from './sql-utils';
+import { inlineLiteral, quoteIdentifier } from './sql-utils';
 
 /** The date and time types a Prisma 7 `DateTime` default can be written on. */
 const DATE_TIME_TYPES: ReadonlySet<string> = new Set([
@@ -127,6 +127,8 @@ export const prisma7PostgresBinding = {
     SpGist: 'spgist',
     Brin: 'brin',
   },
+  renderIndexElement: (column: string, sort: 'Asc' | 'Desc' | undefined) =>
+    `${quoteIdentifier(column)}${sort === 'Desc' ? ' DESC' : ''}`,
   /** `NAMEDATALEN - 1`. */
   identifierMaxBytes: 63,
   defaultConstraintNames: { primaryKey: defaultPrimaryKeyName, foreignKey: defaultForeignKeyName },

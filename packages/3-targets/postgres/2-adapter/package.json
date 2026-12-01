@@ -35,6 +35,7 @@
   },
   "devDependencies": {
     "@internal/psl-parser": "workspace:8.0.0-rc.25",
+    "@internal/psl-printer": "workspace:8.0.0-rc.25",
     "@internal/cli": "workspace:8.0.0-rc.25",
     "@internal/driver-postgres": "workspace:8.0.0-rc.25",
     "@internal/migration-tools": "workspace:8.0.0-rc.25",

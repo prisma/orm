@@ -11,6 +11,7 @@ import type {
 } from '@internal/sql-contract/types';
 import { assertDefined } from '@internal/utils/assertions';
 import { blindCast } from '@internal/utils/casts';
+import { createUniqueFieldName } from '../psl-build/unique-name';
 
 /** One domain model paired with the storage table it is bridged to. */
 export interface ModelWithTable {
@@ -24,6 +25,10 @@ export interface ModelWithTable {
   readonly fieldNamesByColumn: ReadonlyMap<string, string>;
   /** The columns this model's own fields occupy. */
   readonly ownColumns: ReadonlySet<string>;
+  /** A model block that declares storage only, without a client model. */
+  readonly ignored?: boolean;
+  /** Physical columns that have no domain field, with their PSL-only field names. */
+  readonly ignoredFieldNamesByColumn?: ReadonlyMap<string, string>;
 }
 
 /** How a model relates to a polymorphic base, when it is a variant of one. */
@@ -71,7 +76,74 @@ export function indexContractModels(contract: Contract<SqlStorage>): readonly Mo
       });
     }
   }
+  const byCoordinate = modelsByCoordinate(entries);
+  const covered = new Map<StorageTable, Set<string>>();
+  for (const entry of entries) {
+    const columns = covered.get(entry.table) ?? new Set<string>();
+    for (const column of entry.ownColumns) columns.add(column);
+    for (const column of variantLinkColumns(entry, variantInfo(entry, byCoordinate)))
+      columns.add(column);
+    covered.set(entry.table, columns);
+  }
+  const usedModelNames = new Set([
+    ...entries.map((entry) => entry.name),
+    ...Object.values(contract.domain.namespaces).flatMap((namespace) =>
+      Object.keys(namespace.enum ?? {}),
+    ),
+    ...Object.values(contract.storage.namespaces).flatMap((namespace) =>
+      Object.values(namespace.entries).flatMap((kind) => Object.keys(kind ?? {})),
+    ),
+  ]);
+  for (const [namespaceId, namespace] of Object.entries(contract.storage.namespaces)) {
+    for (const [tableName, table] of Object.entries(namespace.entries.table ?? {})) {
+      let index = entries.findIndex(
+        (entry) => entry.table === table && entry.model.base === undefined,
+      );
+      if (index < 0) index = entries.findIndex((entry) => entry.table === table);
+      let entry = entries[index];
+      if (entry === undefined) {
+        const name = createUniqueFieldName(storageOnlyName(tableName), usedModelNames);
+        usedModelNames.add(name);
+        const storage: SqlModelStorage = { namespaceId, table: tableName, fields: {} };
+        entry = {
+          namespaceId,
+          name,
+          tableName,
+          table,
+          storage,
+          model: { fields: {}, relations: {}, storage },
+          fieldNamesByColumn: new Map(),
+          ownColumns: new Set(),
+          ignored: true,
+        };
+        index = entries.length;
+        entries.push(entry);
+      }
+      const usedFieldNames = new Set([
+        ...Object.keys(entry.model.fields),
+        ...Object.keys(entry.model.relations),
+      ]);
+      const ignoredFieldNamesByColumn = new Map<string, string>();
+      for (const column of Object.keys(table.columns)) {
+        if (covered.get(table)?.has(column)) continue;
+        const name = createUniqueFieldName(storageOnlyName(column), usedFieldNames);
+        usedFieldNames.add(name);
+        ignoredFieldNamesByColumn.set(column, name);
+      }
+      if (ignoredFieldNamesByColumn.size > 0)
+        entries[index] = {
+          ...entry,
+          ignoredFieldNamesByColumn,
+          fieldNamesByColumn: new Map([...entry.fieldNamesByColumn, ...ignoredFieldNamesByColumn]),
+          ownColumns: new Set([...entry.ownColumns, ...ignoredFieldNamesByColumn.keys()]),
+        };
+    }
+  }
   return entries;
+}
+
+function storageOnlyName(physicalName: string): string {
+  return `storage_${physicalName}`.replace(/[^\p{L}\p{N}_]+/gu, '_');
 }
 
 /** Models keyed by their `(namespace, model)` coordinate. */

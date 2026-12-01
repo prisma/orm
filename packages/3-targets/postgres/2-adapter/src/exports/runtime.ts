@@ -49,6 +49,7 @@ const postgresRuntimeAdapterDescriptor: SqlRuntimeAdapterDescriptor<'postgres', 
     codecs: () => Array.from(postgresCodecRegistry.values()),
     mutationDefaultGenerators: createPostgresMutationDefaultGenerators,
     rawCodecInferer: postgresRawCodecInferer,
+    maxBindParameters: 65_535,
     create(stack): SqlRuntimeAdapter {
       const components = [stack.target, stack.adapter, ...stack.extensions];
       const dataTypes = assembleDataTypes(components);

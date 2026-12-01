@@ -1,12 +1,22 @@
 import type { Expand, ScopeField } from './scope';
 
+type ResolveArray<T, F extends ScopeField> = (F['elementNullable'] extends false ? T : T | null)[];
+
+type ResolveCardinality<T, F extends ScopeField> = F extends {
+  readonly many: infer Many extends boolean;
+}
+  ? true extends Many
+    ? false extends Many
+      ? T | ResolveArray<T, F>
+      : ResolveArray<T, F>
+    : T
+  : T;
+
 type ResolveField<
   F extends ScopeField,
   CodecTypes extends Record<string, { readonly output: unknown }>,
 > = F['codecId'] extends keyof CodecTypes
-  ? F['nullable'] extends true
-    ? CodecTypes[F['codecId']]['output'] | null
-    : CodecTypes[F['codecId']]['output']
+  ? ApplyNullable<ResolveCardinality<CodecTypes[F['codecId']]['output'], F>, F>
   : unknown;
 
 type ApplyNullable<T, F extends ScopeField> = F['nullable'] extends true ? T | null : T;

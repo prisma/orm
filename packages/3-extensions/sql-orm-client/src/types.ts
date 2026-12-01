@@ -31,6 +31,7 @@ import type {
   CodecExpression,
   Expression,
   RawSqlInterpolation,
+  StorageColumnScopeField,
 } from '@internal/sql-relational-core/expression';
 import type { BooleanCodecType, BuiltinFunctions } from '@internal/sql-relational-core/functions';
 import type {
@@ -611,10 +612,12 @@ type ScalarModelAccessor<
   ModelName extends string,
   NsId extends string = never,
 > = {
-  [K in keyof FieldsOf<TContract, ModelName, NsId> & string]: Expression<{
-    codecId: FieldCodecId<TContract, ModelName, K, NsId>;
-    nullable: FieldNullable<TContract, ModelName, K, NsId>;
-  }> &
+  [K in keyof FieldsOf<TContract, ModelName, NsId> & string]: Expression<
+    {
+      codecId: FieldCodecId<TContract, ModelName, K, NsId>;
+      nullable: FieldNullable<TContract, ModelName, K, NsId>;
+    } & FieldMany<TContract, ModelName, K, NsId>
+  > &
     ComparisonMethods<
       FieldInputJsType<TContract, ModelName, K, NsId>,
       FieldTraits<TContract, ModelName, K, NsId>,
@@ -1619,6 +1622,33 @@ export type FieldNullable<
     ? N
     : false;
 
+type FieldMany<
+  TContract extends Contract<SqlStorage>,
+  ModelName extends string,
+  FieldName extends string,
+  NsId extends string = never,
+> =
+  FieldStorageColumn<TContract, ModelName, FieldName, NsId> extends infer Column extends {
+    readonly codecId: string;
+    readonly nullable: boolean;
+  }
+    ? StorageColumnScopeField<Column> extends {
+        many: true;
+        elementNullable: infer N extends boolean;
+      }
+      ? { readonly many: true; readonly elementNullable: N }
+      : { readonly many?: never }
+    : never;
+
+type AssignableElements<Multiplicity> = Multiplicity extends {
+  many: true;
+  elementNullable: infer N;
+}
+  ? true extends N
+    ? { readonly many: true; readonly elementNullable?: boolean }
+    : { readonly many: true; readonly elementNullable: false }
+  : Multiplicity;
+
 type FieldTraits<
   TContract extends Contract<SqlStorage>,
   ModelName extends string,
@@ -1808,6 +1838,36 @@ export type ScalarUpdateInput<
     WithoutDiscriminator<TContract, ModelName, NsId>
 >;
 
+/** Values and native SQL expressions returned by a model's update callback. */
+export type ScalarUpdateExpressionInput<
+  TContract extends Contract<SqlStorage>,
+  ModelName extends string,
+  NsId extends string = never,
+> = ClosedWhenEmpty<
+  {
+    [K in keyof DefaultModelInputRow<TContract, ModelName, NsId> & string]?:
+      | DefaultModelInputRow<TContract, ModelName, NsId>[K]
+      | Expression<
+          {
+            codecId: FieldCodecId<TContract, ModelName, K, NsId>;
+            nullable: true extends FieldNullable<TContract, ModelName, K, NsId> ? boolean : false;
+          } & AssignableElements<FieldMany<TContract, ModelName, K, NsId>>
+        >
+      | undefined;
+  } & WithoutDiscriminator<TContract, ModelName, NsId>
+>;
+
+export type ScalarUpdateArgument<
+  TContract extends Contract<SqlStorage>,
+  ModelName extends string,
+  NsId extends string = never,
+> =
+  | ScalarUpdateInput<TContract, ModelName, ConcreteNsId<NsId>>
+  | ((
+      fields: ModelAccessor<TContract, ModelName, ConcreteNsId<NsId>>,
+      tools: ModelCallbackTools<TContract, ModelName, ConcreteNsId<NsId>>,
+    ) => ScalarUpdateExpressionInput<TContract, ModelName, ConcreteNsId<NsId>>);
+
 export type ResolvedCreateInput<
   TContract extends Contract<SqlStorage>,
   ModelName extends string,
@@ -1897,6 +1957,27 @@ type FieldNameForColumn<
     : ColumnName
   : ColumnName;
 
+/** A partial or expression index does not identify a row by raw column values. */
+type UniqueIndexColumns<
+  TContract extends Contract<SqlStorage>,
+  ModelName extends string,
+  NsId extends string = never,
+> =
+  ModelStorageTableDef<TContract, ModelName, NsId> extends {
+    readonly indexes: ReadonlyArray<infer Index>;
+  }
+    ? Index extends {
+        readonly unique: true;
+        readonly columns: infer Columns extends readonly string[];
+      }
+      ? 'where' extends keyof Index
+        ? Index['where'] extends undefined
+          ? Columns
+          : never
+        : Columns
+      : never
+    : never;
+
 type RowValueForField<
   TContract extends Contract<SqlStorage>,
   ModelName extends string,
@@ -1906,6 +1987,17 @@ type RowValueForField<
   ? DefaultModelInputRow<TContract, ModelName, NsId>[FieldName]
   : unknown;
 
+type UnmappedConstraintColumns<
+  TContract extends Contract<SqlStorage>,
+  ModelName extends string,
+  Columns extends readonly string[],
+  NsId extends string,
+> = {
+  [C in Columns[number]]: [FieldNameForColumn<TContract, ModelName, C, NsId>] extends [never]
+    ? C
+    : never;
+}[Columns[number]];
+
 type CriterionFromConstraintColumns<
   TContract extends Contract<SqlStorage>,
   ModelName extends string,
@@ -1913,17 +2005,19 @@ type CriterionFromConstraintColumns<
   NsId extends string = never,
 > = string extends Columns[number]
   ? Record<string, unknown>
-  : {
-      [C in Columns[number] as FieldNameForColumn<TContract, ModelName, C, NsId>]: Exclude<
-        RowValueForField<
-          TContract,
-          ModelName,
-          FieldNameForColumn<TContract, ModelName, C, NsId>,
-          NsId
-        >,
-        null
-      >;
-    };
+  : [UnmappedConstraintColumns<TContract, ModelName, Columns, NsId>] extends [never]
+    ? {
+        [C in Columns[number] as FieldNameForColumn<TContract, ModelName, C, NsId>]: Exclude<
+          RowValueForField<
+            TContract,
+            ModelName,
+            FieldNameForColumn<TContract, ModelName, C, NsId>,
+            NsId
+          >,
+          null | undefined
+        >;
+      }
+    : never;
 
 type ConstraintColumnsUnion<
   TContract extends Contract<SqlStorage>,
@@ -1931,7 +2025,8 @@ type ConstraintColumnsUnion<
   NsId extends string = never,
 > =
   | PrimaryKeyConstraintColumns<TContract, ModelName, NsId>
-  | UniqueConstraintColumns<TContract, ModelName, NsId>;
+  | UniqueConstraintColumns<TContract, ModelName, NsId>
+  | UniqueIndexColumns<TContract, ModelName, NsId>;
 
 export type UniqueConstraintCriterion<
   TContract extends Contract<SqlStorage>,
@@ -2853,6 +2948,18 @@ export type MutationUpdateInput<
     WithoutDiscriminator<TContract, ModelName, NsId> &
     RelationMutationFields<TContract, ModelName, 'update', NsId>
 >;
+
+export type MutationUpdateArgument<
+  TContract extends Contract<SqlStorage>,
+  ModelName extends string,
+  NsId extends string = never,
+> =
+  | MutationUpdateInput<TContract, ModelName, ConcreteNsId<NsId>>
+  | ((
+      fields: ModelAccessor<TContract, ModelName, ConcreteNsId<NsId>>,
+      tools: ModelCallbackTools<TContract, ModelName, ConcreteNsId<NsId>>,
+    ) => ScalarUpdateExpressionInput<TContract, ModelName, ConcreteNsId<NsId>> &
+      RelationMutationFields<TContract, ModelName, 'update', ConcreteNsId<NsId>>);
 
 type ModelRelations<
   TContract extends Contract<SqlStorage>,

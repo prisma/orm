@@ -62,6 +62,7 @@ import {
   PostgresExtensionSchemaNode,
   searchPathFix,
 } from '../schema-ir/postgres-extension-schema-node';
+import { PostgresForeignKeySchemaNode } from '../schema-ir/postgres-foreign-key-schema-node';
 import type { PostgresNamespaceSchemaNode } from '../schema-ir/postgres-namespace-schema-node';
 import type { PostgresNativeEnumSchemaNode } from '../schema-ir/postgres-native-enum-schema-node';
 import type { PostgresTableSchemaNode } from '../schema-ir/postgres-table-schema-node';
@@ -517,6 +518,10 @@ export function fkSpecFromNode(fk: SqlForeignKeyIR, tableName: string): ForeignK
       columns: [...fk.referencedColumns],
     },
     ...ifDefined('onDelete', fk.onDelete),
+    ...ifDefined(
+      'onDeleteColumns',
+      fk instanceof PostgresForeignKeySchemaNode ? fk.onDeleteColumns : undefined,
+    ),
     ...ifDefined('onUpdate', fk.onUpdate),
   };
 }

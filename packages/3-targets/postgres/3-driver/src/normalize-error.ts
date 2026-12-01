@@ -192,6 +192,28 @@ export function normalizePgConnectFailure(error: unknown): SqlQueryError | SqlCo
 }
 
 /**
+ * Only the pool acquisition owner can identify pg-pool's uncoded queue timeout.
+ * The same text on a statement, an established connection, or a coded error
+ * must retain its ordinary classification and cannot prove failed admission.
+ */
+export function normalizePgPoolAcquireFailure(error: unknown): SqlQueryError | SqlConnectionError {
+  if (
+    error instanceof Error &&
+    !SqlQueryError.is(error) &&
+    !SqlConnectionError.is(error) &&
+    !('code' in error && error.code !== undefined) &&
+    error.message === 'timeout exceeded when trying to connect'
+  ) {
+    return new SqlConnectionError(error.message, {
+      cause: error,
+      transient: true,
+      reason: 'pool_acquire_timeout',
+    });
+  }
+  return normalizePgConnectFailure(error);
+}
+
+/**
  * Normalizes an error from a query on `client`. pg raises the failures of a dead connection
  * ("Connection terminated", "not queryable") with no code, so once the client has emitted
  * `error` or `end` its errors are connection errors.

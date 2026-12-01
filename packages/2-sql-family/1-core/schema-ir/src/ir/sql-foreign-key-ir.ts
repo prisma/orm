@@ -82,7 +82,8 @@ export class SqlForeignKeyIR extends SqlSchemaIRNode implements DiffableNode {
       this.resolvedReferencedNamespace = resolvedReferencedNamespace;
     }
     defineNonEnumerable(this, 'dependsOn', input.dependsOn);
-    freezeNode(this);
+    // A target may specialize this SQL node and freezes its completed instance.
+    if (new.target === SqlForeignKeyIR) freezeNode(this);
   }
 
   get id(): string {

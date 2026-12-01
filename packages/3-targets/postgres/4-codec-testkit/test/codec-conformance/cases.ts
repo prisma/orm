@@ -295,6 +295,22 @@ export const postgresConformanceCases: readonly PostgresCodecConformanceCase[] =
     projectionEquality: (left, right) =>
       left instanceof Date && right instanceof Date && left.getTime() === right.getTime(),
   },
+  {
+    codecId: 'pg/date-date@1',
+    label: 'calendar date at UTC midnight under a hostile time zone',
+    value: new Date('2024-02-29T00:00:00.000Z'),
+    setupSql: ["SET TimeZone = 'Pacific/Kiritimati'"],
+    valueEquality: datesEqual,
+    projectionEquality: datesEqual,
+  },
+  {
+    codecId: 'pg/date-date@1',
+    label: 'calendar date before Christ',
+    value: new Date('-000043-03-15T00:00:00.000Z'),
+    valueEquality: datesEqual,
+    projectionEquality: datesEqual,
+  },
+  { codecId: 'pg/date-date@1', label: 'null', value: undefined, nullValue: true },
   // A timestamp read as a Date or a Temporal.Instant names the stored date and time in UTC, so a
   // hostile session time zone must not move it.
   {

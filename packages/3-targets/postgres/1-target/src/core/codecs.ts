@@ -53,6 +53,7 @@ import {
 import { isDecimalText, printedDecimalText } from '@internal/type-implementations/decimal';
 import { blindCast } from '@internal/utils/casts';
 import type { StandardSchemaV1 } from '@standard-schema/spec';
+import { isJsonNull, type JsonInput, JsonNull } from '../exports/codec-types';
 import { definePostgresCodecs, PostgresCodecDescriptor, postgresCodec } from './codec-descriptor';
 import {
   type PrecisionParams,
@@ -143,7 +144,11 @@ import {
   pgVarchar,
   pgXml,
 } from './data-types';
-import { pgTimestampDateDescriptor, pgTimestamptzDateDescriptor } from './date-codecs';
+import {
+  pgDateDateDescriptor,
+  pgTimestampDateDescriptor,
+  pgTimestamptzDateDescriptor,
+} from './date-codecs';
 import { type DateTimeWireReading, storedTextFromWire } from './date-time-wire-text';
 import { errorLcMonetaryNotC, postgresError } from './errors';
 import { pgIntervalStringDescriptor } from './interval-string-codec';
@@ -1523,19 +1528,19 @@ export class PgJsonCodec extends CodecImpl<
   typeof PG_JSON_CODEC_ID,
   readonly [],
   string | JsonValue,
-  JsonValue
+  JsonInput | null
 > {
-  async toWire(value: JsonValue, _ctx: CodecCallContext): Promise<string> {
+  async toWire(value: JsonInput, _ctx: CodecCallContext): Promise<string> {
     return pgJsonEncode(value);
   }
   async fromWire(wire: string | JsonValue, _ctx: CodecCallContext): Promise<JsonValue> {
     return pgJsonDecode(wire);
   }
-  fromDataTypeValue(value: DataTypeValue<JsonValue>): JsonValue {
-    return value.value;
+  fromDataTypeValue(value: DataTypeValue<JsonValue>): JsonInput {
+    return value.value === null ? JsonNull : value.value;
   }
-  toDataTypeValue(input: JsonValue): DataTypeValue {
-    return this.dataTypeValueOf(input);
+  toDataTypeValue(input: JsonValue | typeof JsonNull): DataTypeValue {
+    return this.dataTypeValueOf(isJsonNull(input) ? null : input);
   }
 }
 
@@ -1567,19 +1572,19 @@ export class PgJsonbCodec extends CodecImpl<
   typeof PG_JSONB_CODEC_ID,
   readonly ['equality'],
   string | JsonValue,
-  JsonValue
+  JsonInput | null
 > {
-  async toWire(value: JsonValue, _ctx: CodecCallContext): Promise<string> {
+  async toWire(value: JsonInput, _ctx: CodecCallContext): Promise<string> {
     return pgJsonbEncode(value);
   }
   async fromWire(wire: string | JsonValue, _ctx: CodecCallContext): Promise<JsonValue> {
     return pgJsonbDecode(wire);
   }
-  fromDataTypeValue(value: DataTypeValue<JsonValue>): JsonValue {
-    return value.value;
+  fromDataTypeValue(value: DataTypeValue<JsonValue>): JsonInput {
+    return value.value === null ? JsonNull : value.value;
   }
-  toDataTypeValue(input: JsonValue): DataTypeValue {
-    return this.dataTypeValueOf(input);
+  toDataTypeValue(input: JsonValue | typeof JsonNull): DataTypeValue {
+    return this.dataTypeValueOf(isJsonNull(input) ? null : input);
   }
 }
 
@@ -1750,6 +1755,7 @@ export const codecDescriptors = definePostgresCodecs([
   pgTimestamptzTemporalDescriptor,
   pgTimeTemporalDescriptor,
   pgDateStringDescriptor,
+  pgDateDateDescriptor,
   pgTimestampStringDescriptor,
   pgTimestamptzStringDescriptor,
   pgTimestamptzDateDescriptor,

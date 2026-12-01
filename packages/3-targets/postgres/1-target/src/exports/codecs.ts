@@ -66,10 +66,14 @@ export {
 } from '../core/codecs';
 export type { PgInterval } from '../core/data-type-values';
 export {
+  PgDateDateCodec,
+  PgDateDateDescriptor,
   PgTimestampDateCodec,
   PgTimestampDateDescriptor,
   PgTimestamptzDateCodec,
   PgTimestamptzDateDescriptor,
+  pgDateDateColumn,
+  pgDateDateDescriptor,
   pgTimestampDateColumn,
   pgTimestampDateDescriptor,
   pgTimestamptzDateColumn,

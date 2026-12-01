@@ -14,6 +14,7 @@ import {
   columnOfContractField,
   modelOf as contractModelOf,
   getModelFields,
+  hasCompleteUniqueKey,
   hasContractCapability,
   isToOneCardinality,
   type ResolvedRelation,
@@ -21,6 +22,7 @@ import {
   resolvePolymorphismInfo,
   resolveRelationTargetColumns,
   resolveRowIdentityColumns,
+  resolveUniqueKeyColumnSets,
 } from '../collection-contract';
 import {
   type CollectionTables,
@@ -1243,6 +1245,13 @@ function requiredCriterion(
       { meta: { kind, relation: name, problem: 'empty-criterion' } },
     );
   }
+  if (!hasCompleteUniqueKey(context.contract, model.namespaceId, model.modelName, criterion)) {
+    throw ormError(
+      'ORM.ARGUMENT_INVALID',
+      `${kind}() nested mutation for relation "${name}" requires a complete non-null unique key`,
+      { meta: { kind, relation: name, problem: 'incomplete-unique-criterion' } },
+    );
+  }
   return variantWhere(context.contract, variant, where) ?? where;
 }
 
@@ -1291,11 +1300,7 @@ function linkKeyConflict(
 ): InsertConflictSkip | undefined {
   const { through } = relation;
   const linkColumns = new Set([...through.parentColumns, ...through.childColumns]);
-  const table = storageTableForContract(contract, through.namespaceId, through.table);
-  const keys = [
-    ...(table.primaryKey === undefined ? [] : [table.primaryKey.columns]),
-    ...table.uniques.map((unique) => unique.columns),
-  ];
+  const keys = resolveUniqueKeyColumnSets(contract, through.namespaceId, through.table);
   const key = keys.find(
     (columns) =>
       columns.length === linkColumns.size && columns.every((column) => linkColumns.has(column)),

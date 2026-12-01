@@ -2,14 +2,8 @@
   {
     "code": "PSL.PRISMA7_INDEX_ARGUMENT_UNSUPPORTED",
     "file": "schema.prisma",
-    "line": 10,
-    "message": "\"Post\": @index field arguments such as sort or length are not supported; Prisma 8 indexes carry none."
-  },
-  {
-    "code": "PSL.PRISMA7_INDEX_ARGUMENT_UNSUPPORTED",
-    "file": "schema.prisma",
     "line": 11,
-    "message": "\"Post\": @index field arguments such as sort or length are not supported; Prisma 8 indexes carry none."
+    "message": "\"Post\": @index an index field accepts only sort: Asc or sort: Desc; primary-key field arguments are not supported."
   },
   {
     "code": "PSL.PRISMA7_INDEX_ARGUMENT_UNSUPPORTED",

@@ -29,6 +29,7 @@ const generate: Readonly<Record<string, () => unknown>> = {
 const DATE_AND_TIME_CODEC_IDS = [
   'pg/date-temporal@1',
   'pg/date-string@1',
+  'pg/date-date@1',
   'pg/time-temporal@1',
   'pg/time-string@1',
   'pg/timetz@1',
@@ -86,6 +87,7 @@ describe('the "now" generator for each codec', () => {
 
   it('pairs each date and time codec with its generator', () => {
     expect(postgresNowGeneratorIds).toEqual({
+      'pg/date-date@1': 'timestampNow',
       'pg/date-temporal@1': 'plainDateNow',
       'pg/date-string@1': 'dateStringNow',
       'pg/time-temporal@1': 'plainTimeNow',

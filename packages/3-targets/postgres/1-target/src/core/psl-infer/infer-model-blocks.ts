@@ -426,7 +426,7 @@ function mappedAttribute(
 }
 
 export function buildRelationField(
-  rel: RelationField,
+  rel: RelationField & { readonly constraint?: boolean },
   hostTableName: string,
   fieldNamesByTable: ReadonlyMap<string, TableColumnFieldNameMap>,
   usedFieldNames: Set<string>,
@@ -458,6 +458,7 @@ export function buildRelationField(
           .join(', ')}]`,
       ),
     );
+    if (rel.constraint === false) args.push(namedArg('constraint', 'false'));
     if (rel.onDelete) {
       args.push(namedArg('onDelete', rel.onDelete));
     }

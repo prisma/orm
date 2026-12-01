@@ -135,6 +135,7 @@ import { compareStrings } from './compare-strings';
 import { contractError } from './contract-errors';
 import { defaultTableName } from './default-table-name';
 import { type DeprecatedTypeNameWarner, deprecatedTypeNameWarner } from './deprecated-type-names';
+import { ignoredField, ignoredModel, lowerIgnoredDeclarations } from './ignored-declarations';
 import {
   getAttribute,
   getNamedArgument,
@@ -643,6 +644,34 @@ function buildModelNodeFromPsl(input: BuildModelNodeInput): BuildModelNodeResult
   });
   const modelNamespaceId = input.namespaceId;
 
+  for (const attribute of model.attributes.filter((attribute) => attribute.name === 'ignore')) {
+    interpretModelAttribute({
+      node: attribute.node,
+      symbols: input.symbolTable,
+      spec: sqlAttributeSpecs.model.ignore(specContext),
+      model,
+      sources: input.sources,
+      binder: input.binder,
+      diagnostics,
+    });
+  }
+  for (const field of Object.values(model.fields)) {
+    for (const attribute of field.attributes.filter((attribute) => attribute.name === 'ignore')) {
+      interpretFieldAttribute({
+        node: attribute.node,
+        symbols: input.symbolTable,
+        spec: sqlAttributeSpecs.field.ignore(
+          fieldSpecContext({ ...specContext, field, binder: input.binder }),
+        ),
+        model,
+        field,
+        sources: input.sources,
+        binder: input.binder,
+        diagnostics,
+      });
+    }
+  }
+
   const resolvedFields = collectResolvedFields({
     model,
     physicalNames: input.physicalNames,
@@ -694,6 +723,14 @@ function buildModelNodeFromPsl(input: BuildModelNodeInput): BuildModelNodeResult
   for (const field of Object.values(model.fields)) {
     const backrelationTarget = backrelationTargetSymbol(field, input.binder);
     if (backrelationTarget === undefined) {
+      continue;
+    }
+    if (!ignoredField(model, field.name) && ignoredModel(backrelationTarget)) {
+      diagnostics.push({
+        code: 'PSL_INVALID_IGNORE',
+        message: `Client relation "${model.name}.${field.name}" cannot reference an ignored model. Mark the relation @ignore.`,
+        ...source.at(field.span),
+      });
       continue;
     }
     const relationAttribute = getAttribute(field.attributes, 'relation');
@@ -749,7 +786,7 @@ function buildModelNodeFromPsl(input: BuildModelNodeInput): BuildModelNodeResult
       }
       relationName = parsedRelation.name;
     }
-    if (!attributesValid) {
+    if (!attributesValid || ignoredField(model, field.name)) {
       continue;
     }
 
@@ -805,7 +842,7 @@ function buildModelNodeFromPsl(input: BuildModelNodeInput): BuildModelNodeResult
     ) {
       continue;
     }
-    if (modelAttribute.name === 'map') {
+    if (modelAttribute.name === 'map' || modelAttribute.name === 'ignore') {
       continue;
     }
     if (modelAttribute.name === 'discriminator' || modelAttribute.name === 'base') {
@@ -1284,6 +1321,7 @@ function buildModelNodeFromPsl(input: BuildModelNodeInput): BuildModelNodeResult
               spaceId: fieldTypeContractSpaceId,
             },
             ...ifDefined('name', parsedRelation.map),
+            ...ifDefined('constraint', parsedRelation.constraint),
             ...ifDefined('onDelete', onDelete),
             ...ifDefined('onUpdate', onUpdate),
             ...ifDefined('index', parsedRelation.index),
@@ -1304,21 +1342,22 @@ function buildModelNodeFromPsl(input: BuildModelNodeInput): BuildModelNodeResult
       // Build the cross-space RelationNode directly (no local back-relation candidate).
       // `buildSqlContractFromDefinition` recognises `spaceId` on a RelationNode and routes it
       // through the cross-space domain-relation path (produces a non-navigable CrossReference).
-      resultCrossSpaceRelations.push({
-        fieldName: relationAttribute.field.name,
-        toModel: fieldTypeName,
-        toTable: crossTargetTableName,
-        cardinality: 'N:1',
-        nullable: relationAttribute.field.optional,
-        spaceId: fieldTypeContractSpaceId,
-        namespaceId: crossTargetNamespaceId,
-        on: {
-          parentTable: tableName,
-          parentColumns: localColumns,
-          childTable: crossTargetTableName,
-          childColumns: referencedColumns,
-        },
-      });
+      if (!ignoredField(model, relationAttribute.field.name))
+        resultCrossSpaceRelations.push({
+          fieldName: relationAttribute.field.name,
+          toModel: fieldTypeName,
+          toTable: crossTargetTableName,
+          cardinality: 'N:1',
+          nullable: relationAttribute.field.optional,
+          spaceId: fieldTypeContractSpaceId,
+          namespaceId: crossTargetNamespaceId,
+          on: {
+            parentTable: tableName,
+            parentColumns: localColumns,
+            childTable: crossTargetTableName,
+            childColumns: referencedColumns,
+          },
+        });
 
       continue;
     }
@@ -1348,6 +1387,7 @@ function buildModelNodeFromPsl(input: BuildModelNodeInput): BuildModelNodeResult
     }
     const targetModel = targetResolution.symbol;
     const targetNamespaceId = targetResolution.namespace.id;
+    const relationIgnored = ignoredField(model, relationAttribute.field.name);
 
     const parsedRelation = interpretRelationAttribute({
       selfModel: model,
@@ -1374,6 +1414,20 @@ function buildModelNodeFromPsl(input: BuildModelNodeInput): BuildModelNodeResult
       continue;
     }
 
+    if (
+      !relationIgnored &&
+      (ignoredModel(targetModel) ||
+        parsedRelation.fields.some((name) => ignoredField(model, name)) ||
+        parsedRelation.references.some((name) => ignoredField(targetModel, name)))
+    ) {
+      diagnostics.push({
+        code: 'PSL_INVALID_IGNORE',
+        message: `Client relation "${model.name}.${relationAttribute.field.name}" cannot use an ignored model or field. Mark the relation @ignore to retain only its foreign key.`,
+        ...source.at(relationAttribute.field.span),
+      });
+      continue;
+    }
+
     const localColumns = mapFieldNamesToColumns({
       model,
       physicalNames: input.physicalNames,
@@ -1386,7 +1440,10 @@ function buildModelNodeFromPsl(input: BuildModelNodeInput): BuildModelNodeResult
     if (!localColumns) {
       continue;
     }
-    if (relationNullabilityMismatch(relationAttribute.field, localColumns, resolvedFields)) {
+    if (
+      !relationIgnored &&
+      relationNullabilityMismatch(relationAttribute.field, localColumns, resolvedFields)
+    ) {
       diagnostics.push(
         relationNullabilityMismatchDiagnostic(model.name, relationAttribute, source),
       );
@@ -1437,6 +1494,7 @@ function buildModelNodeFromPsl(input: BuildModelNodeInput): BuildModelNodeResult
             namespaceId: targetNamespaceId,
           },
           ...ifDefined('name', parsedRelation.map),
+          ...ifDefined('constraint', parsedRelation.constraint),
           ...ifDefined('onDelete', onDelete),
           ...ifDefined('onUpdate', onUpdate),
           ...ifDefined('index', parsedRelation.index),
@@ -1454,19 +1512,20 @@ function buildModelNodeFromPsl(input: BuildModelNodeInput): BuildModelNodeResult
       });
     }
 
-    resultFkRelationMetadata.push({
-      declaringModelName: model,
-      declaringFieldName: relationAttribute.field.name,
-      declaringTableName: tableName,
-      ...ifDefined('declaringNamespaceId', modelNamespaceId),
-      targetModelName: targetModel,
-      targetTableName,
-      ...ifDefined('targetNamespaceId', targetNamespaceId),
-      ...ifDefined('relationName', parsedRelation.name),
-      nullable: relationAttribute.field.optional,
-      localColumns,
-      referencedColumns,
-    });
+    if (!relationIgnored)
+      resultFkRelationMetadata.push({
+        declaringModelName: model,
+        declaringFieldName: relationAttribute.field.name,
+        declaringTableName: tableName,
+        ...ifDefined('declaringNamespaceId', modelNamespaceId),
+        targetModelName: targetModel,
+        targetTableName,
+        ...ifDefined('targetNamespaceId', targetNamespaceId),
+        ...ifDefined('relationName', parsedRelation.name),
+        nullable: relationAttribute.field.optional,
+        localColumns,
+        referencedColumns,
+      });
   }
 
   return {
@@ -3151,6 +3210,19 @@ export function interpretPslDocumentToSqlContract(
     return createNamespace(extended);
   };
 
+  const visible = lowerIgnoredDeclarations({
+    nodes: withPolymorphism(stiColumnModelNodes, polymorphism, defaultNamespaceId),
+    declarations: modelEntries,
+    defaultNamespaceId,
+    sources: input.sources,
+    diagnostics,
+  });
+  if (diagnostics.length > 0)
+    return notOk({
+      summary: 'PSL to SQL contract interpretation failed',
+      diagnostics: diagnostics.toExternal(),
+    });
+
   let contract: Contract;
   try {
     contract = buildSqlContractFromDefinition(
@@ -3176,7 +3248,8 @@ export function interpretPslDocumentToSqlContract(
           : {}),
         createNamespace: createNamespaceWithExtensions,
         ...ifDefined('valueObjects', valueObjects.length > 0 ? valueObjects : undefined),
-        models: withPolymorphism(stiColumnModelNodes, polymorphism, defaultNamespaceId),
+        models: visible.models,
+        tables: visible.tables,
       },
       input.codecLookup,
       input.dataTypes.lookup,

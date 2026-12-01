@@ -531,7 +531,7 @@ export function validateBackrelationFieldAttributes(input: {
   const source = diagnosticSource(input.sources, input.field.node.syntax);
   let valid = true;
   for (const attribute of input.field.attributes) {
-    if (attribute.name === 'relation') {
+    if (attribute.name === 'relation' || attribute.name === 'ignore') {
       continue;
     }
 

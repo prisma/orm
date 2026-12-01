@@ -6,6 +6,7 @@ import type {
   RawAffectedCountQuery,
   RawRowQuery,
   RawSqlBuilder,
+  RawSqlComposition,
   RawSqlInterpolation,
 } from '@internal/sql-relational-core/expression';
 import type { ResolveRow } from '../resolve';
@@ -51,7 +52,11 @@ export interface ContractColumnRef<
  */
 export type ContractRawSpecEntry<CT extends Record<string, { readonly output: unknown }>> =
   | (keyof CT & string)
-  | { readonly codecId: keyof CT & string; readonly nullable?: boolean }
+  | {
+      readonly codecId: keyof CT & string;
+      readonly nullable?: boolean;
+      readonly codec?: CodecRef;
+    }
   | ContractColumnRef;
 
 /**
@@ -64,10 +69,18 @@ export type ContractRawRowSpec<CT extends Record<string, { readonly output: unkn
 > &
   NoReservedRowColumn;
 
+type EntryMany<Entry> = Entry extends { readonly codec: { readonly many?: infer Many } }
+  ? true extends Many
+    ? [Many] extends [true]
+      ? true
+      : boolean
+    : false
+  : false;
+
 type EntryScopeField<Entry> = Entry extends string
   ? { codecId: Entry; nullable: false }
   : Entry extends { readonly codecId: infer Id extends string; readonly nullable?: infer N }
-    ? { codecId: Id; nullable: [N] extends [true] ? true : false }
+    ? { codecId: Id; nullable: [N] extends [true] ? true : false; many: EntryMany<Entry> }
     : never;
 
 type SpecScopeFields<
@@ -145,10 +158,10 @@ export interface ContractRawBuilder<CodecTypes extends Record<string, { readonly
 }
 
 /** The contract-bound raw tag, as `db.raw.sql` exposes it. */
-export type ContractRawTag<CodecTypes extends Record<string, { readonly output: unknown }>> = (
-  strings: TemplateStringsArray,
-  ...values: RawSqlInterpolation[]
-) => ContractRawBuilder<CodecTypes>;
+export interface ContractRawTag<CodecTypes extends Record<string, { readonly output: unknown }>>
+  extends RawSqlComposition {
+  (strings: TemplateStringsArray, ...values: RawSqlInterpolation[]): ContractRawBuilder<CodecTypes>;
+}
 
 /** The raw tag for a contract, with its codec-type map already applied. */
 export type RawTagFor<C extends TableProxyContract> = ContractRawTag<ExtractCodecTypes<C>>;

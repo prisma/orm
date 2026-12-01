@@ -94,6 +94,8 @@ export interface SqlRuntimeAdapterDescriptor<
    * Codec inferer used by `fns.raw` to look up the codec id for a bare-literal interpolation. Required on every SQL adapter descriptor — the facade reads it off the descriptor at client-construction time without instantiating the runtime adapter.
    */
   readonly rawCodecInferer: RawCodecInferer;
+  /** Maximum distinct bind parameters accepted by one statement. */
+  readonly maxBindParameters?: number;
 }
 
 export interface SqlRuntimeExtensionDescriptor<TTargetId extends string = string>
@@ -560,6 +562,9 @@ export function createExecutionContext<
     aggregateDescriptors,
     queryOperations: queryOperationRegistry,
     rawCodecInferer: stack.adapter.rawCodecInferer,
+    ...(stack.adapter.maxBindParameters === undefined
+      ? {}
+      : { maxBindParameters: stack.adapter.maxBindParameters }),
     collectionMethods: contributors.flatMap(
       (contributor) => contributor.collectionMethods?.() ?? [],
     ),

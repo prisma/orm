@@ -32,6 +32,7 @@ import {
   isPostgresError,
   normalizePgClientError,
   normalizePgConnectFailure,
+  normalizePgPoolAcquireFailure,
 } from './normalize-error';
 import {
   hasLostConnection,
@@ -711,8 +712,18 @@ class PostgresTransactionImpl extends PostgresQueryable implements SqlTransactio
     const releaseLock = await acquireClientQueryLock(this.#connection);
     try {
       assertClientUsable(this.#connection);
-      await this.#connection.query('COMMIT').catch(rethrowClientError(this.#connection));
+      const result = await this.#connection
+        .query('COMMIT')
+        .catch(rethrowClientError(this.#connection));
       this.#onEnded();
+      // PostgreSQL accepts COMMIT in an aborted transaction but answers ROLLBACK.
+      // A caught statement error must never turn that rollback into a success.
+      if (result.command === 'ROLLBACK') {
+        throw driverError(
+          'DRIVER.TRANSACTION_ROLLED_BACK',
+          'PostgreSQL rolled back the aborted transaction instead of committing it',
+        );
+      }
     } finally {
       releaseLock();
       this.#settle();
@@ -844,7 +855,7 @@ class PostgresPoolDriverImpl
     try {
       pooled = await this.pool.connect();
     } catch (error) {
-      throw normalizePgConnectFailure(error);
+      throw normalizePgPoolAcquireFailure(error);
     }
     const client = watchClientLoss(suppressIdleConnectionErrors(pooled));
     try {

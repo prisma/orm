@@ -42,3 +42,8 @@ test('a serverless connection gives its transactions the same members', () => {
 test('a transaction has no lifecycle members or runtime', () => {
   expectTypeOf<Extract<keyof Tx, 'close' | 'runtime' | typeof Symbol.asyncDispose>>().toBeNever();
 });
+
+test('a transaction-only shape cannot distinguish root ownership under structural typing', () => {
+  expectTypeOf<Tx>().toExtend<Pick<Client, 'transaction'>>();
+  expectTypeOf<Tx>().not.toExtend<Pick<Client, 'transaction' | 'runtime'>>();
+});

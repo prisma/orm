@@ -1,9 +1,10 @@
 import type { Contract } from '@internal/contract/types';
 import type { ExtractAggregateTypes, SqlStorage } from '@internal/sql-contract/types';
 import type { Collection } from './collection';
-import type { CollectionRowOf, HasRow, RowType } from './collection-types';
+import type { CollectionRowOf, HasRow, HasTypeState, RowType } from './collection-types';
 import type {
   CollectionContext,
+  CollectionState,
   CollectionTypeState,
   DefaultCollectionTypeState,
   DefaultModelRow,
@@ -50,6 +51,10 @@ export type IncludedRelationsForRow<
   NsId extends string = never,
 > = Omit<Row, keyof DefaultModelRow<TContract, ModelName, NsId>>;
 
+export type HasIncludedRelation<RelationName extends string> = {
+  [Name in RelationName]: HasRow<Record<Name, unknown>>;
+}[RelationName];
+
 export type IncludeRefinementTerminals =
   | 'all'
   | 'first'
@@ -60,9 +65,11 @@ export type IncludeRefinementTerminals =
   | 'createAll'
   | 'createAndCount'
   | 'update'
+  | 'updateOrThrow'
   | 'updateAll'
   | 'updateAndCount'
   | 'delete'
+  | 'deleteOrThrow'
   | 'deleteAll'
   | 'deleteAndCount'
   | 'upsert';
@@ -100,12 +107,26 @@ export type IsToManyRelation<
   NsId extends string = never,
 > = RelationCardinality<TContract, ModelName, RelName, NsId> extends '1:N' | 'N:M' ? true : false;
 
+export interface IncludeRefinementCollectionResult<
+  TContract extends Contract<SqlStorage>,
+  ModelName extends string,
+  Row = unknown,
+  NsId extends string = string,
+> extends HasRow<Row>,
+    HasTypeState {
+  readonly modelName: ModelName;
+  readonly namespaceId: NsId;
+  readonly ctx: { readonly context: { readonly contract: TContract } };
+  readonly state: CollectionState;
+}
+
 export type IncludeRefinementResult<
   TContract extends Contract<SqlStorage>,
   RelatedName extends string,
   IsToMany extends boolean,
+  NsId extends string = string,
 > =
-  | IncludeRefinementCollection<TContract, RelatedName, unknown, CollectionTypeState, IsToMany>
+  | IncludeRefinementCollectionResult<TContract, RelatedName, unknown, NsId>
   | (IsToMany extends true
       ? IncludeScalar<unknown> | IncludeCombine<Record<string, unknown>>
       : never);

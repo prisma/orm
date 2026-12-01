@@ -20,10 +20,8 @@ it('prints the widget the refusal tests start from', () => {
 });
 
 describe('columns and fields', () => {
-  it('refuses a column no field is stored in', () => {
-    expect(printingWidget({ columns: { legacy: TEXT_COLUMN } })).toThrow(
-      refusal({ namespaceId: 'public', table: 'Widget', column: 'legacy' }),
-    );
+  it('prints a column no field is stored in as an ignored field', () => {
+    expect(printingWidget({ columns: { legacy: TEXT_COLUMN } })).not.toThrow();
   });
 
   it('refuses a required field stored in a nullable column', () => {

@@ -1,11 +1,5 @@
-import type {
-  AnyExpression,
-  AnyFromSource,
-  AnyQueryAst,
-  ColumnRef,
-  SelectAst,
-} from '@internal/sql-relational-core/ast';
 import { structuredError } from '@internal/utils/structured-error';
+import type { AnyExpression, AnyFromSource, AnyQueryAst, ColumnRef, SelectAst } from './types';
 
 interface Reads {
   readonly columns: readonly ColumnRef[];

@@ -66,7 +66,7 @@ export function timetzNow(params?: GeneratorParams): string {
 }
 
 /**
- * The Postgres "now" generators, one per date and time codec except `pg/timestamptz-date@1` and `pg/timestamp-date@1`, which use the SQL family's `timestampNow`. All read the clock through `Date.now()` and write UTC. The time and timestamp generators round down to their `precision` param, so the column stores the value as written. The string generators are named after the codec they serve and write the codec's stored form (ADR 254, "Date and time types") in UTC, with milliseconds and no trailing zeros in the fraction.
+ * The Postgres "now" generators, one per date and time codec except the JavaScript Date codecs, which use the SQL family's `timestampNow`. All read the clock through `Date.now()` and write UTC. The time and timestamp generators round down to their `precision` param, so the column stores the value as written. The string generators are named after the codec they serve and write the codec's stored form (ADR 254, "Date and time types") in UTC, with milliseconds and no trailing zeros in the fraction.
  */
 export const postgresNowGenerators = [
   { id: INSTANT_NOW_GENERATOR_ID, generate: instantNow },

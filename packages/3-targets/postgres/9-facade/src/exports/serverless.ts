@@ -1,3 +1,4 @@
+export { type JsonInput, JsonNull, type JsonValue } from '@internal/target-postgres/codec-types';
 export type { PostgresFullTextMethods } from '@internal/target-postgres/full-text';
 export { postgresIsolationLevels as IsolationLevel } from '@internal/target-postgres/runtime';
 export type {

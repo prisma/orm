@@ -24,7 +24,6 @@ import {
   refuseManyToManyWithoutJunctionRelation,
   refuseRelationToOtherContractSpace,
   refuseRelationWithoutJoin,
-  refuseToOneRelationWithoutForeignKey,
   refuseUnnamedForeignKeyBacking,
   refuseUnwritableName,
 } from './refusals';
@@ -242,21 +241,22 @@ function buildRelationField(input: {
     args.push(namedArg('references', `[${relation.on.targetFields.join(', ')}]`));
   } else if (relation.cardinality === 'N:1') {
     const foreignKey = foreignKeyFor(entry, target);
-    if (foreignKey === undefined) {
-      refuseToOneRelationWithoutForeignKey(entry.owner.name, entry.fieldName);
-    }
     args.push(namedArg('fields', `[${relation.on.localFields.join(', ')}]`));
     args.push(namedArg('references', `[${relation.on.targetFields.join(', ')}]`));
-    if (foreignKey.onDelete !== undefined) {
+    if (foreignKey === undefined) {
+      args.push(namedArg('constraint', 'false'), namedArg('index', 'false'));
+    }
+    if (foreignKey?.onDelete !== undefined) {
       args.push(namedArg('onDelete', PSL_REFERENTIAL_ACTIONS[foreignKey.onDelete]));
     }
-    if (foreignKey.onUpdate !== undefined) {
+    if (foreignKey?.onUpdate !== undefined) {
       args.push(namedArg('onUpdate', PSL_REFERENTIAL_ACTIONS[foreignKey.onUpdate]));
     }
-    if (foreignKey.name !== undefined) {
+    if (foreignKey?.name !== undefined) {
       args.push(namedArg('map', `"${escapePslString(foreignKey.name)}"`));
     }
-    const indexArgument = relationIndexArgument(entry, foreignKey);
+    const indexArgument =
+      foreignKey === undefined ? undefined : relationIndexArgument(entry, foreignKey);
     if (indexArgument !== undefined) {
       args.push(namedArg('index', indexArgument));
     }

@@ -1,8 +1,8 @@
-import type { JsonValue } from '@internal/contract/types';
 import type { CreateInput, ScalarUpdateInput } from '@internal/sql-orm-client';
 import type { Temporal } from 'temporal-spec';
 import { expectTypeOf, test } from 'vitest';
 import { defineContract, field as importedField } from '../../src/exports/contract-builder';
+import type { JsonInput } from '../../src/exports/runtime';
 
 test('the field presets and field.generated are not on the field the callback receives', () => {
   defineContract({}, ({ field }) => {
@@ -45,7 +45,7 @@ type Scalars = {
   seenAt: Temporal.PlainTime;
   createdAt: Temporal.Instant;
   updatedAt: Temporal.Instant;
-  payload: JsonValue;
+  payload: JsonInput | null;
   slug: string;
   title: string;
 };
@@ -58,7 +58,7 @@ test('a replacement field takes the create input the preset it replaces took', (
     seenAt: Temporal.PlainTime;
     createdAt?: Temporal.Instant;
     updatedAt?: Temporal.Instant;
-    payload?: JsonValue;
+    payload?: JsonInput | null;
     slug?: string;
     title: string;
   }>();

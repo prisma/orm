@@ -27,8 +27,8 @@ export function delegatingRuntime(getRuntime: () => Runtime): DelegatingRuntime 
     async execute(plan, options) {
       return getRuntime().execute(plan, options);
     },
-    async connection() {
-      return getRuntime().connection();
+    async connection(options) {
+      return getRuntime().connection(options);
     },
     async prepare(declaration, callback) {
       return getRuntime().prepare(declaration, callback);

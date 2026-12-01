@@ -298,6 +298,7 @@ describe('postgresExplicitTypes', () => {
       Inet: { codecId: 'pg/inet@1' },
       DateTemporal: { codecId: 'pg/date-temporal@1' },
       DateString: { codecId: 'pg/date-string@1' },
+      DateJsDate: { codecId: 'pg/date-date@1' },
       TimestampString: { codecId: 'pg/timestamp-string@1' },
       TimestamptzString: { codecId: 'pg/timestamptz-string@1' },
       TimestamptzJsDate: { codecId: 'pg/timestamptz-date@1' },

@@ -31,6 +31,27 @@ This keeps core/CLI source-agnostic while giving PSL-first SQL users a one-line 
 - Return `notOk` with structured diagnostics for unsupported constructs
 - Keep interpretation deterministic for equivalent AST inputs
 
+## Storage-only declarations
+
+`@ignore` retains a scalar column, its database default, and any indexes or constraints that use it, while excluding the field from the client model. `@@ignore` retains the entire physical table and its constraints without creating a client model or root. An ignored relation retains its foreign key without adding a navigable client relation. Both relation fields must be ignored when neither should be navigable.
+
+```prisma
+model Account {
+  id Int @id
+  revision Int @default(0) @map("physical_revision") @ignore
+  @@index([revision])
+}
+
+model AuditLog {
+  id Int @id
+  @@ignore
+}
+```
+
+The interpreter lowers these declarations to the existing `ContractDefinition.tables` storage nodes. Ignored fields cannot own client `@onCreate`/`@onUpdate` defaults or participate in a visible model's primary key or relation. Ignored models cannot participate in client polymorphism. Use explicit physical scalar types for ignored value-object columns. These cases report `PSL_INVALID_IGNORE` with the declaration's source location.
+
+PostgreSQL `contract print` writes physical columns and tables that have no domain declaration using `@ignore` and `@@ignore`, with collision-safe PSL names and explicit storage mappings. Physical `foreign_key` blocks can reference these ignored model declarations.
+
 Determinism note:
 - Relation metadata emission is intentionally **sorted by storage table name, then model name, then relation field name** (not PSL declaration order) so `contract.json` snapshots and hashes are stable across environments.
 

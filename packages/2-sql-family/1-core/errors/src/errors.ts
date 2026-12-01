@@ -65,13 +65,16 @@ export function isUniqueConstraintViolation(error: unknown): boolean {
   return SqlQueryError.is(error) && error.sqlState === UNIQUE_VIOLATION_SQLSTATE;
 }
 
-/**
- * SQL connection error (timeouts, connection resets, etc.).
- */
+/** A connection failure classified at an owner that knows no client was granted. */
+export type SqlConnectionErrorReason = 'pool_acquire_timeout';
+
+/** SQL connection error (timeouts, connection resets, etc.). */
 export class SqlConnectionError extends Error implements SqlDriverError<'sql_connection'> {
   static readonly ERROR_NAME = 'SqlConnectionError' as const;
   readonly kind = 'sql_connection' as const;
   readonly transient: boolean | undefined;
+  /** A driver-confirmed reason, when more specific than the SQLSTATE or socket code. */
+  readonly reason: SqlConnectionErrorReason | undefined;
   /** The SQLSTATE the server sent when it ended the connection, when there was one. */
   readonly sqlState: string | undefined;
 
@@ -80,12 +83,14 @@ export class SqlConnectionError extends Error implements SqlDriverError<'sql_con
     options?: {
       readonly cause?: Error;
       readonly transient?: boolean;
+      readonly reason?: SqlConnectionErrorReason;
       readonly sqlState?: string;
     },
   ) {
     super(message, { cause: options?.cause });
     this.name = SqlConnectionError.ERROR_NAME;
     this.transient = options?.transient;
+    this.reason = options?.reason;
     this.sqlState = options?.sqlState;
   }
 
@@ -100,4 +105,12 @@ export class SqlConnectionError extends Error implements SqlDriverError<'sql_con
       (error as { kind: unknown }).kind === 'sql_connection'
     );
   }
+}
+
+/**
+ * The pool did not grant a connection before its acquisition deadline. This
+ * classifies that admission attempt only; it says nothing about earlier writes.
+ */
+export function isPoolAcquireTimeoutError(error: unknown): boolean {
+  return SqlConnectionError.is(error) && error.reason === 'pool_acquire_timeout';
 }

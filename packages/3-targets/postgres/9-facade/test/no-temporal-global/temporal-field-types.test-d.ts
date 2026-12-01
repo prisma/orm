@@ -104,8 +104,8 @@ test('a convenience type helper refuses a combination with no explicit type', ()
           id: field.column(type.Char(36)).id().onCreate(gen.uuid()),
           // @ts-expect-error Temporal.PlainTime cannot hold a timetz offset
           at: field.column(type.Time({ as: 'temporal', storage: 'timetz' })),
-          // @ts-expect-error a calendar date is never a JavaScript Date
-          day: field.column(type.Date({ as: 'jsDate' })),
+          // @ts-expect-error a calendar date is not stored as a timestamp
+          day: field.column(type.Date({ as: 'jsDate', storage: 'timestamp' })),
           // @ts-expect-error a calendar date has no precision
           dayAt: field.column(type.Date({ precision: 3 })),
           // @ts-expect-error the options are as and storage
@@ -152,6 +152,7 @@ test('each convenience type call has the type of the explicit type helper it cho
     expectTypeOf(type.Date()).toEqualTypeOf(type.DateString());
     expectTypeOf(type.Date({ as: 'string', storage: 'date' })).toEqualTypeOf(type.DateString());
     expectTypeOf(type.Date({ as: 'temporal' })).toEqualTypeOf(type.DateTemporal());
+    expectTypeOf(type.Date({ as: 'jsDate' })).toEqualTypeOf(type.DateJsDate());
     expectTypeOf(type.Time()).toEqualTypeOf(type.TimeString());
     expectTypeOf(type.Time({ precision: 0 })).toEqualTypeOf(type.TimeString(0));
     expectTypeOf(type.Time({ as: 'temporal' })).toEqualTypeOf(type.TimeTemporal());

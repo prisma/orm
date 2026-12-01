@@ -63,8 +63,10 @@ import {
 import type {
   CollectionConstructor,
   CollectionInit,
+  HasIncludedRelation,
   IncludedRelationsForRow,
   IncludeRefinementCollection,
+  IncludeRefinementCollectionResult,
   IncludeRefinementResult,
   IncludeRefinementValue,
   IsToManyRelation,
@@ -185,12 +187,13 @@ import {
   type ModelCallbackTools,
   type MutationCreateInput,
   type MutationCreateInputWithRelations,
+  type MutationUpdateArgument,
   type MutationUpdateInput,
   type RelatedModelName,
   type RelationTargetNamespace,
   type ResolvedCreateInput,
   type ResolvedScalarCreateInput,
-  type ScalarUpdateInput,
+  type ScalarUpdateArgument,
   type ShorthandWhereFilter,
   type UniqueConstraintCriterion,
   type VariantAwareIncludeRelationNames,
@@ -555,7 +558,7 @@ export class CollectionBase<
     if (!hasCompleteUniqueKey(this.contract, this.namespaceId, this.modelName, criterion)) {
       throw ormError(
         'ORM.ARGUMENT_INVALID',
-        `whereUnique() for model "${this.modelName}" needs a value for every field of the primary key or of one unique constraint`,
+        `whereUnique() for model "${this.modelName}" needs a value for every field of the primary key, a unique constraint, or a full unique index`,
         { meta: { method: 'whereUnique', argument: 'criterion', model: this.modelName } },
       );
     }
@@ -834,25 +837,27 @@ export class CollectionBase<
     RefinedResult extends IncludeRefinementResult<
       TContract,
       RelatedName,
-      IsToMany
-    > = IncludeRefinementCollection<
+      IsToMany,
+      TargetNs
+    > = IncludeRefinementCollectionResult<
       TContract,
       RelatedName,
       SimplifyDeep<InferRootRow<TContract, RelatedName, TargetNs>>,
-      CollectionTypeState,
-      IsToMany
+      TargetNs
     >,
     Self extends HasRow = never,
   >(
     this: Self,
     relationName: RelName,
     refineFn: (
-      collection: IncludeRefinementCollection<
-        TContract,
-        RelatedName,
-        SimplifyDeep<InferRootRow<TContract, RelatedName, TargetNs>>,
-        DefaultCollectionTypeState,
-        IsToMany
+      collection: NoInfer<
+        IncludeRefinementCollection<
+          TContract,
+          RelatedName,
+          SimplifyDeep<InferRootRow<TContract, RelatedName, TargetNs>>,
+          WithNsId<DefaultCollectionTypeState, TargetNs>,
+          IsToMany
+        >
       >,
     ) => RefinedResult,
   ): Including<
@@ -897,23 +902,25 @@ export class CollectionBase<
     RefinedResult extends IncludeRefinementResult<
       TContract,
       RelatedName,
-      IsToMany
-    > = IncludeRefinementCollection<
+      IsToMany,
+      TargetNs
+    > = IncludeRefinementCollectionResult<
       TContract,
       RelatedName,
       SimplifyDeep<InferRootRow<TContract, RelatedName, TargetNs>>,
-      CollectionTypeState,
-      IsToMany
+      TargetNs
     >,
   >(
     relationName: RelName,
     refineFn?: (
-      collection: IncludeRefinementCollection<
-        TContract,
-        RelatedName,
-        SimplifyDeep<InferRootRow<TContract, RelatedName, TargetNs>>,
-        DefaultCollectionTypeState,
-        IsToMany
+      collection: NoInfer<
+        IncludeRefinementCollection<
+          TContract,
+          RelatedName,
+          SimplifyDeep<InferRootRow<TContract, RelatedName, TargetNs>>,
+          WithNsId<DefaultCollectionTypeState, TargetNs>,
+          IsToMany
+        >
       >,
     ) => RefinedResult,
   ): Collection<
@@ -951,7 +958,7 @@ export class CollectionBase<
       const nestedCollection = this.#createCollection<
         RelatedName,
         SimplifyDeep<InferRootRow<TContract, RelatedName, TargetNs>>,
-        DefaultCollectionTypeState
+        WithNsId<DefaultCollectionTypeState, TargetNs>
       >(
         blindCast<RelatedName, 'resolved include target matches the type-level relation owner'>(
           relation.relatedModelName,
@@ -985,6 +992,24 @@ export class CollectionBase<
         }
         combineBranches = refined.branches;
       } else if (isCollectionStateCarrier(refined)) {
+        if (
+          !('modelName' in refined) ||
+          refined.modelName !== relation.relatedModelName ||
+          !('namespaceId' in refined) ||
+          refined.namespaceId !== relation.relatedNamespaceId
+        ) {
+          throw ormError(
+            'ORM.INCLUDE_INVALID',
+            `include('${relationName}') refinement must return the related model in its target namespace`,
+            {
+              meta: {
+                relation: relationName,
+                model: relation.relatedModelName,
+                namespace: relation.relatedNamespaceId,
+              },
+            },
+          );
+        }
         adoptedScope = refined.state.tables.scope;
         nestedState = refined.state;
       } else {
@@ -1035,7 +1060,8 @@ export class CollectionBase<
   /**
    * Project the row down to a subset of scalar fields. Previously
    * included relations are preserved on the resulting row shape; only
-   * scalar columns are narrowed.
+   * scalar columns are narrowed. After an include, `select()` with no
+   * fields returns only the included relations.
    *
    * ```typescript
    * const summaries = await db.orm.User.select('id', 'email').all();
@@ -1046,6 +1072,29 @@ export class CollectionBase<
    * }
    * ```
    */
+  select<S extends CollectionTypeState = State, R = Row>(
+    this: HasTypeState<S> &
+      HasRow<R> &
+      HasIncludedRelation<
+        VariantAwareIncludeRelationNames<TContract, ModelName, State['variantValue'], State['nsId']>
+      >,
+  ): Collection<
+    TContract,
+    ModelName,
+    SimplifyDeep<IncludedRelationsForRow<TContract, ModelName, R, State['nsId']>>,
+    S
+  >;
+  select<R = Row>(
+    this: HasRow<R> &
+      HasIncludedRelation<
+        VariantAwareIncludeRelationNames<TContract, ModelName, State['variantValue'], State['nsId']>
+      >,
+  ): Collection<
+    TContract,
+    ModelName,
+    SimplifyDeep<IncludedRelationsForRow<TContract, ModelName, R, State['nsId']>>,
+    State
+  >;
   select<
     Fields extends readonly [
       keyof DefaultModelRow<TContract, ModelName, State['nsId']> & string,
@@ -1082,10 +1131,7 @@ export class CollectionBase<
     State
   >;
   select<
-    Fields extends readonly [
-      keyof DefaultModelRow<TContract, ModelName, State['nsId']> & string,
-      ...(keyof DefaultModelRow<TContract, ModelName, State['nsId']> & string)[],
-    ],
+    Fields extends readonly (keyof DefaultModelRow<TContract, ModelName, State['nsId']> & string)[],
   >(
     ...fields: Fields
   ): Collection<
@@ -1097,6 +1143,12 @@ export class CollectionBase<
     >,
     State
   > {
+    if (fields.length === 0 && this.state.includes.length === 0) {
+      throw ormError(
+        'ORM.ARGUMENT_INVALID',
+        'select() without scalar fields requires at least one included relation.',
+      );
+    }
     const selectedFields = mapSelectedFieldsToColumns(
       this.contract,
       this.namespaceId,
@@ -1572,10 +1624,10 @@ export class CollectionBase<
    * await db.orm.User.all((meta) => meta.annotate(cacheAnnotation({ key: 'users' })));
    * ```
    */
-  all<Self extends this>(
-    this: Self & HasNoUniqueFilter,
+  all<R>(
+    this: HasRow<R> & HasNoUniqueFilter,
     configure?: (meta: MetaBuilder<'read'>) => void,
-  ): AsyncIterableResult<CollectionRowOf<Self>>;
+  ): AsyncIterableResult<CollectionRowOf<HasRow<R>>>;
   all<Self>(
     this: Self & HasNoUniqueFilter,
     configure?: (meta: MetaBuilder<'read'>) => void,
@@ -2281,19 +2333,19 @@ export class CollectionBase<
    *
    * Not supported on MTI variants.
    */
-  async upsert<Self extends this>(
-    this: Self,
+  async upsert<SelectedRow>(
+    this: HasRow<SelectedRow>,
     input: {
       create: ResolvedScalarCreateInput<TContract, ModelName, State['variantValue'], State['nsId']>;
-      update: ScalarUpdateInput<TContract, ModelName, State['nsId']>;
+      update: ScalarUpdateArgument<TContract, ModelName, State['nsId']>;
       conflictOn?: UniqueConstraintCriterion<TContract, ModelName, State['nsId']>;
     },
     configure?: (meta: MetaBuilder<'write'>) => void,
-  ): Promise<CollectionRowOf<Self>>;
+  ): Promise<CollectionRowOf<HasRow<SelectedRow>>>;
   async upsert(
     input: {
       create: ResolvedScalarCreateInput<TContract, ModelName, State['variantValue'], State['nsId']>;
-      update: ScalarUpdateInput<TContract, ModelName, State['nsId']>;
+      update: ScalarUpdateArgument<TContract, ModelName, State['nsId']>;
       conflictOn?: UniqueConstraintCriterion<TContract, ModelName, State['nsId']>;
     },
     configure?: (meta: MetaBuilder<'write'>) => void,
@@ -2301,7 +2353,7 @@ export class CollectionBase<
   async upsert(
     input: {
       create: ResolvedScalarCreateInput<TContract, ModelName, State['variantValue'], State['nsId']>;
-      update: ScalarUpdateInput<TContract, ModelName, State['nsId']>;
+      update: ScalarUpdateArgument<TContract, ModelName, State['nsId']>;
       conflictOn?: UniqueConstraintCriterion<TContract, ModelName, State['nsId']>;
     },
     configure?: (meta: MetaBuilder<'write'>) => void,
@@ -2333,7 +2385,7 @@ export class CollectionBase<
         Record<string, unknown>,
         'resolved upsert create input is a model-field record for storage mapping'
       >(input.create),
-      input.update,
+      this.#resolveUpdateData(input.update),
       conflictColumns,
     );
     return runOrmCall(
@@ -2391,11 +2443,11 @@ export class CollectionBase<
    */
   async update<Self extends HasWhere>(
     this: Self,
-    data: MutationUpdateInput<TContract, ModelName, State['nsId']>,
+    data: MutationUpdateArgument<TContract, ModelName, State['nsId']>,
     configure?: (meta: MetaBuilder<'write'>) => void,
   ): Promise<CollectionRowOf<Self & HasRow<CollectionRowOf<this>>> | null>;
   async update(
-    data: MutationUpdateInput<TContract, ModelName, State['nsId']>,
+    data: MutationUpdateArgument<TContract, ModelName, State['nsId']>,
     configure?: (meta: MetaBuilder<'write'>) => void,
   ): Promise<unknown> {
     assertLockCompatible(this.state, 'mutation');
@@ -2403,18 +2455,37 @@ export class CollectionBase<
     return runOrmCall(
       this.ctx.runtime,
       this.#writeCall('update', annotations, ormResults.rowOrNull<Row>),
-      (queryable) => this.#update(queryable, data),
+      (queryable) => consumeFirstRow(this.#updateRows(queryable, data)),
     );
   }
 
-  async #update(
+  /** Update the first matching row, or throw RUNTIME.NO_ROWS. Selection and guards are unchanged. */
+  async updateOrThrow<Self extends HasWhere>(
+    this: Self,
+    data: MutationUpdateArgument<TContract, ModelName, State['nsId']>,
+    configure?: (meta: MetaBuilder<'write'>) => void,
+  ): Promise<CollectionRowOf<Self & HasRow<CollectionRowOf<this>>>>;
+  async updateOrThrow(
+    data: MutationUpdateArgument<TContract, ModelName, State['nsId']>,
+    configure?: (meta: MetaBuilder<'write'>) => void,
+  ): Promise<unknown> {
+    assertLockCompatible(this.state, 'mutation');
+    const annotations = this.#collectAnnotationsFromMeta(configure, 'write', 'updateOrThrow');
+    return runOrmCall(
+      this.ctx.runtime,
+      this.#writeCall('updateOrThrow', annotations, ormResults.row<Row>),
+      (queryable) => this.#updateRows(queryable, data).firstOrThrow(),
+    );
+  }
+
+  #updateRows(
     queryable: CollectionQueryable,
-    data: MutationUpdateInput<TContract, ModelName, State['nsId']>,
-  ): Promise<Row | null> {
+    data: MutationUpdateArgument<TContract, ModelName, State['nsId']>,
+  ): AsyncIterableResult<Row> {
     const input = blindCast<
       MutationUpdateInput<Contract<SqlStorage>, string>,
       'update input is a model-field record whose relation fields are callbacks'
-    >(data);
+    >(this.#resolveUpdateData(data));
     const parsed = parseMutationInput(
       this.contract,
       this.namespaceId,
@@ -2431,7 +2502,37 @@ export class CollectionBase<
       parsed.scalarData,
       parsed.relationMutations,
     );
-    return consumeFirstRow(queryGraph<Row>(graph, this.#on(queryable), this.#descriptionOptions()));
+    return queryGraph<Row>(graph, this.#on(queryable), this.#descriptionOptions());
+  }
+
+  #resolveUpdateData(
+    data:
+      | ScalarUpdateArgument<TContract, ModelName, State['nsId']>
+      | MutationUpdateArgument<TContract, ModelName, State['nsId']>,
+  ): Readonly<Record<string, unknown>> {
+    if (typeof data !== 'function') return data;
+    const tables = this.state.tables;
+    const fields = createModelAccessor<TContract, ModelName, undefined, State['nsId']>(
+      this.ctx.context,
+      this.namespaceId,
+      this.modelName,
+      tables,
+      undefined,
+    );
+    const callback = blindCast<
+      (fields: object, tools: object) => Readonly<Record<string, unknown>>,
+      'the callback receives the accessor and tools for the collection model and namespace that typed its input'
+    >(data);
+    const result = callback(fields, this.#callbackTools(tables));
+    if (
+      result === null ||
+      typeof result !== 'object' ||
+      Array.isArray(result) ||
+      ('then' in result && typeof result['then'] === 'function')
+    ) {
+      throw ormError('ORM.ARGUMENT_INVALID', 'An update callback must return a field-value record');
+    }
+    return result;
   }
 
   /**
@@ -2459,13 +2560,18 @@ export class CollectionBase<
    * Accepts an optional `configure` callback that receives a
    * `MetaBuilder<'write'>` for attaching typed annotations.
    */
-  updateAll<Self extends HasWhere>(
-    this: Self & HasNoUniqueFilter,
-    data: ScalarUpdateInput<TContract, ModelName, State['nsId']>,
+  updateAll<SelectedRow>(
+    this: HasWhere & HasNoUniqueFilter & HasRow<SelectedRow>,
+    data: ScalarUpdateArgument<TContract, ModelName, State['nsId']>,
     configure?: (meta: MetaBuilder<'write'>) => void,
-  ): AsyncIterableResult<CollectionRowOf<Self & HasRow<CollectionRowOf<this>>>>;
+  ): AsyncIterableResult<CollectionRowOf<HasRow<SelectedRow>>>;
   updateAll(
-    data: ScalarUpdateInput<TContract, ModelName, State['nsId']>,
+    this: HasWhere & HasNoUniqueFilter,
+    data: ScalarUpdateArgument<TContract, ModelName, State['nsId']>,
+    configure?: (meta: MetaBuilder<'write'>) => void,
+  ): AsyncIterableResult<CollectionRowOf<this>>;
+  updateAll(
+    data: ScalarUpdateArgument<TContract, ModelName, State['nsId']>,
     configure?: (meta: MetaBuilder<'write'>) => void,
   ): AsyncIterableResult<unknown> {
     assertBulkWriteIgnoresNothing(this.state, this.modelName, 'updateAll');
@@ -2473,7 +2579,7 @@ export class CollectionBase<
     const annotations = this.#collectAnnotationsFromMeta(configure, 'write', 'updateAll');
     const graph = updateAllGraph(
       this.#descriptionOptions(),
-      updateValuesOf(this.#descriptionOptions(), data),
+      updateValuesOf(this.#descriptionOptions(), this.#resolveUpdateData(data)),
       'rows',
     );
     return this.#rowsCall('updateAll', annotations, graph);
@@ -2510,18 +2616,18 @@ export class CollectionBase<
    *   .updateAndCount({ published: true });
    * ```
    */
-  async updateAndCount<Self extends HasWhere>(
-    this: Self & HasNoUniqueFilter,
-    data: ScalarUpdateInput<TContract, ModelName, State['nsId']>,
+  async updateAndCount(
+    this: HasWhere & HasNoUniqueFilter,
+    data: ScalarUpdateArgument<TContract, ModelName, State['nsId']>,
     configure?: (meta: MetaBuilder<'write'>) => void,
   ): Promise<number>;
   async updateAndCount(
-    data: ScalarUpdateInput<TContract, ModelName, State['nsId']>,
+    data: ScalarUpdateArgument<TContract, ModelName, State['nsId']>,
     configure?: (meta: MetaBuilder<'write'>) => void,
   ): Promise<number> {
     assertBulkWriteIgnoresNothing(this.state, this.modelName, 'updateAndCount');
     assertLockCompatible(this.state, 'mutation');
-    const values = updateValuesOf(this.#descriptionOptions(), data);
+    const values = updateValuesOf(this.#descriptionOptions(), this.#resolveUpdateData(data));
     const graph =
       Object.keys(values).length === 0
         ? new Graph(this.contract)
@@ -2553,6 +2659,23 @@ export class CollectionBase<
     const annotations = this.#collectAnnotationsFromMeta(configure, 'write', 'delete');
     const graph = deleteFirstGraph(this.#descriptionOptions());
     return this.#firstRowCall('delete', annotations, graph);
+  }
+
+  /** Delete the first matching row, or throw RUNTIME.NO_ROWS. Selection and guards are unchanged. */
+  async deleteOrThrow<Self extends HasWhere>(
+    this: Self,
+    configure?: (meta: MetaBuilder<'write'>) => void,
+  ): Promise<CollectionRowOf<Self & HasRow<CollectionRowOf<this>>>>;
+  async deleteOrThrow(configure?: (meta: MetaBuilder<'write'>) => void): Promise<unknown> {
+    assertLockCompatible(this.state, 'mutation');
+    const annotations = this.#collectAnnotationsFromMeta(configure, 'write', 'deleteOrThrow');
+    const graph = deleteFirstGraph(this.#descriptionOptions());
+    return runOrmCall(
+      this.ctx.runtime,
+      this.#writeCall('deleteOrThrow', annotations, ormResults.row<Row>),
+      (queryable) =>
+        queryGraph<Row>(graph, this.#on(queryable), this.#descriptionOptions()).firstOrThrow(),
+    );
   }
 
   /**

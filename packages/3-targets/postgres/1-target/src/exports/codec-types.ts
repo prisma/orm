@@ -9,6 +9,43 @@
 import type { JsonValue, ParameterizedOutputTypesFunction } from '@internal/contract/types';
 import type { ExtractedCodecTypes, Resolve } from '../core/codec-type-map';
 
+const jsonNullTag: unique symbol = Symbol.for('@prisma/orm/JsonNull');
+
+/** The explicit JSON-null input value; its tag also works across package copies. */
+export interface JsonNullValue {
+  readonly [jsonNullTag]: true;
+  readonly toJSON: () => null;
+}
+
+/** Writes the JSON literal null. JavaScript null remains SQL NULL at the query boundary. */
+export const JsonNull: JsonNullValue = Object.freeze<JsonNullValue>({
+  [jsonNullTag]: true,
+  toJSON: () => null,
+});
+
+export function isJsonNull(value: unknown): value is JsonNullValue {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    jsonNullTag in value &&
+    value[jsonNullTag] === true
+  );
+}
+
+type JsonInputValue =
+  | string
+  | number
+  | boolean
+  | null
+  | readonly JsonInputValue[]
+  | { readonly [key: string]: JsonInputValue | undefined };
+
+/**
+ * A non-null SQL JSON input. Undefined object members are omitted during JSON
+ * serialization; array entries must be JSON values, and nested nulls stay ordinary nulls.
+ */
+export type JsonInput = Exclude<JsonInputValue, null> | typeof JsonNull;
+
 export type CodecTypes = Resolve<ExtractedCodecTypes>;
 
 /**

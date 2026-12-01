@@ -102,9 +102,15 @@ const twoNamespaceContext = buildTestContextFromContract(twoNamespaceContract);
 
 type RelationCollection = {
   create(values: Record<string, unknown>): Promise<Record<string, unknown>>;
-  include(relationName: string): { first(): Promise<Record<string, unknown> | null> };
+  include(
+    relationName: string,
+    refine?: (collection: RelationCollection) => RelationCollection,
+  ): { first(): Promise<Record<string, unknown> | null> };
 };
-type TwoNamespaceOrm = { public: { Profile: RelationCollection } };
+type TwoNamespaceOrm = {
+  public: { Profile: RelationCollection; User: RelationCollection };
+  auth: { User: RelationCollection };
+};
 
 function setup(): { db: TwoNamespaceOrm; runtime: MockRuntime } {
   const runtime = createMockRuntime();
@@ -152,5 +158,21 @@ describe('namespaced orm cross-namespace relation', () => {
       userId: 9,
       user: { id: '9', token: 'tok' },
     });
+  });
+
+  it('refuses a same-named collection from another namespace before SQL execution', () => {
+    const { db, runtime } = setup();
+    expect(() => db.public.Profile.include('user', () => db.public.User)).toThrow(
+      'refinement must return the related model in its target namespace',
+    );
+    expect(runtime.executions).toHaveLength(0);
+  });
+
+  it('refuses a different model returned by an untyped refinement', () => {
+    const { db, runtime } = setup();
+    expect(() => db.public.Profile.include('user', () => db.public.Profile)).toThrow(
+      'refinement must return the related model in its target namespace',
+    );
+    expect(runtime.executions).toHaveLength(0);
   });
 });

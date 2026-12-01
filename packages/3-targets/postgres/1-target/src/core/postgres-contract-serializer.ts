@@ -26,6 +26,7 @@ import { createPostgresBuiltinCodecLookup } from './codec-registry';
 import { createPostgresBuiltinDataTypeLookup, postgresTextDataTypes } from './data-types';
 import {
   extensionEntityKind,
+  foreignKeyEntityKind,
   nativeEnumEntityKind,
   policyEntityKind,
   rlsEnablementEntityKind,
@@ -133,6 +134,7 @@ export class PostgresContractSerializer extends SqlContractSerializerBase<Contra
       rlsEnablementEntityKind,
       nativeEnumEntityKind,
       extensionEntityKind,
+      foreignKeyEntityKind,
       ...extraPackEntityKinds,
     ];
     super(storageTypesHydrators, entityKinds);

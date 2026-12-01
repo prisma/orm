@@ -128,6 +128,7 @@ export function buildModelAttributes(input: {
 }): readonly PslModelAttribute[] {
   const { entry, variant, singleTableVariants, derivedChecksByName } = input;
   const attributes: PslModelAttribute[] = [];
+  if (entry.ignored === true) attributes.push(buildAttribute('model', 'ignore', []));
   const fieldNameOf = (column: string): string => entry.fieldNamesByColumn.get(column) ?? column;
   const owns = (columns: readonly string[] | undefined): boolean =>
     ownsTableObject(entry, variant, singleTableVariants, columns);

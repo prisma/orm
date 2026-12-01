@@ -69,9 +69,15 @@ export type RebindScope<S extends Scope, OldKey extends string, NewKey extends s
 };
 
 export type NullableScopeTable<S extends ScopeTable> = {
-  [K in keyof S]: { codecId: S[K]['codecId']; nullable: true } & ('input' extends keyof S[K]
-    ? { input?: Exclude<S[K]['input'], undefined> | null }
-    : Record<never, never>);
+  [K in keyof S]: {
+    [Field in keyof S[K]]: Field extends 'nullable'
+      ? true
+      : Field extends 'input'
+        ? Exclude<S[K][Field], undefined> | null
+        : Field extends 'many' | 'elementNullable' | 'codec'
+          ? Exclude<S[K][Field], undefined>
+          : S[K][Field];
+  };
 };
 
 export type NullableScope<S extends Scope> = {

@@ -11,6 +11,7 @@
  */
 
 import type { Expression, ScopeField } from '@internal/sql-relational-core/expression';
+import type { JsonInput } from '@internal/target-postgres/codec-types';
 import type { JsonValue } from '@internal/utils/json';
 import { expectTypeOf, test } from 'vitest';
 import type { Collection } from '../src/collection';
@@ -169,16 +170,18 @@ test('no ShorthandWhereFilter field position resolves to a Promise<T>', () => {
   expectTypeOf<IsPromiseLike<NonNullable<UserWhere['id']>>>().toEqualTypeOf<false>();
 });
 
-// Read and write surfaces resolve to the same plain field types here: `CreateInput` and `MutationUpdateInput` are derived from `DefaultModelInputRow` (the codec `input` map) and `DefaultModelRow` from the `output` map, which agree for these codecs. The assertions below pin the field types to a single shape so that any future drift (e.g. `Promise<T>` shapes on the write side) would break this test.
+// Text codecs have the same plain input and output. JSON inputs additionally
+// accept the explicit JsonNull value; a nullable column also accepts SQL null.
+// Neither input channel introduces Promise<T> values.
 
-test('CreateInput field types match DefaultModelRow field types for these codecs', () => {
+test('CreateInput preserves plain scalar and JSON input types', () => {
   expectTypeOf<NonNullable<UserCreate['name']>>().toEqualTypeOf<UserRow['name']>();
   expectTypeOf<NonNullable<UserCreate['email']>>().toEqualTypeOf<UserRow['email']>();
-  expectTypeOf<UserCreate['address']>().toEqualTypeOf<UserRow['address'] | undefined>();
+  expectTypeOf<UserCreate['address']>().toEqualTypeOf<JsonInput | null | undefined>();
 });
 
-test('MutationUpdateInput field types match DefaultModelRow field types for these codecs', () => {
+test('MutationUpdateInput preserves plain scalar and JSON input types', () => {
   expectTypeOf<NonNullable<UserUpdate['name']>>().toEqualTypeOf<UserRow['name']>();
   expectTypeOf<NonNullable<UserUpdate['email']>>().toEqualTypeOf<UserRow['email']>();
-  expectTypeOf<UserUpdate['address']>().toEqualTypeOf<UserRow['address'] | undefined>();
+  expectTypeOf<UserUpdate['address']>().toEqualTypeOf<JsonInput | null | undefined>();
 });

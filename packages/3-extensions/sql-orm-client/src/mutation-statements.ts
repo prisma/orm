@@ -2,6 +2,7 @@ import type { Contract } from '@internal/contract/types';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import {
   type AnyExpression,
+  assertColumnsInScope,
   BinaryExpr,
   CaseExpr,
   ColumnRef,
@@ -17,6 +18,7 @@ import {
   UpdateAst,
 } from '@internal/sql-relational-core/ast';
 import { codecRefForStorageColumn } from '@internal/sql-relational-core/codec-descriptor-registry';
+import { isExpression } from '@internal/sql-relational-core/expression';
 import { ifDefined } from '@internal/utils/defined';
 import { InternalError } from '@internal/utils/internal-error';
 import { getColumnsReadOnTable, resolvePrimaryKeyColumns } from './collection-contract';
@@ -325,9 +327,45 @@ export function updateAssignments(
   contract: Contract<SqlStorage>,
   target: AliasedTable,
   values: Readonly<Record<string, unknown>>,
-): Readonly<Record<string, ParamRef>> {
+): Readonly<Record<string, AnyExpression>> {
   const { namespaceId, tableName } = target.storage;
-  return toParamAssignments(contract, namespaceId, tableName, values).assignments;
+  const table = storageTableForContract(contract, namespaceId, tableName);
+  const assignments = Object.fromEntries(
+    Object.entries(values).map(([column, value]): readonly [string, AnyExpression] => {
+      const storageColumn = Object.hasOwn(table.columns, column)
+        ? table.columns[column]
+        : undefined;
+      if (storageColumn === undefined) {
+        throw ormError('ORM.COLUMN_UNKNOWN', `Unknown column "${column}" in table "${tableName}"`, {
+          meta: { namespaceId, tableName, column },
+        });
+      }
+      const codec = codecRefForStorageColumn(contract.storage, namespaceId, tableName, column);
+      if (!isExpression(value)) {
+        return [column, ParamRef.of(value, { name: column, ...ifDefined('codec', codec) })];
+      }
+      const source = value.returnType;
+      if (
+        source.codecId !== codec?.codecId ||
+        (source.nullable && !storageColumn.nullable) ||
+        (source.many ?? source.codec?.many ?? false) !== Boolean(storageColumn.many) ||
+        (storageColumn.many &&
+          !storageColumn.many.elementNullable &&
+          source.elementNullable !== false)
+      ) {
+        throw ormError(
+          'ORM.ARGUMENT_INVALID',
+          `Update expression is incompatible with column "${column}"`,
+          {
+            meta: { namespaceId, tableName, column, expected: codec, actual: source },
+          },
+        );
+      }
+      return [column, value.buildAst()];
+    }),
+  );
+  assertColumnsInScope(UpdateAst.table(target.tableSource(contract)).withSet(assignments));
+  return assignments;
 }
 
 export function updateAst(
@@ -337,8 +375,7 @@ export function updateAst(
   where: AnyExpression | undefined,
 ): UpdateAst {
   const { root } = tables;
-  const { namespaceId, tableName } = root.storage;
-  const { assignments } = toParamAssignments(contract, namespaceId, tableName, setValues);
+  const assignments = updateAssignments(contract, root, setValues);
   return UpdateAst.table(root.tableSource(contract)).withSet(assignments).withWhere(where);
 }
 

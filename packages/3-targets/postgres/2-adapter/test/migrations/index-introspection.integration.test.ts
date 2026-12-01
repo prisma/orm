@@ -184,6 +184,52 @@ describe('Postgres index introspection — type and options', { concurrent: fals
     expect(mixed?.columns).toBeUndefined();
   });
 
+  it('retains descending order and detects an out-of-band direction change', {
+    timeout: testTimeout,
+  }, async () => {
+    await driver!.query('CREATE TABLE doc (id int PRIMARY KEY, email text NOT NULL)');
+    await driver!.query('CREATE INDEX doc_ordered_idx ON doc (email DESC, id ASC)');
+    const before = await familyInstance.introspect({ driver: driver! });
+    PostgresDatabaseSchemaNode.assert(before);
+    const expected = before.namespaces['public']!.tables['doc']!.indexes[0]!;
+    expect(expected.expression).toBe('"email" DESC, "id"');
+    expect(expected.columns).toBeUndefined();
+
+    await driver!.query('DROP INDEX doc_ordered_idx');
+    await driver!.query('CREATE INDEX doc_ordered_idx ON doc (email ASC, id ASC)');
+    const after = await familyInstance.introspect({ driver: driver! });
+    PostgresDatabaseSchemaNode.assert(after);
+    expect(expected.isEqualTo(after.namespaces['public']!.tables['doc']!.indexes[0]!)).toBe(false);
+  });
+
+  it('retains explicit null ordering without confusing it with direction', {
+    timeout: testTimeout,
+  }, async () => {
+    await driver!.query('CREATE TABLE doc (id int PRIMARY KEY, email text)');
+    await driver!.query(
+      'CREATE INDEX doc_nulls_idx ON doc (email ASC NULLS FIRST, id DESC NULLS LAST)',
+    );
+    const schema = await familyInstance.introspect({ driver: driver! });
+    PostgresDatabaseSchemaNode.assert(schema);
+    expect(schema.namespaces['public']!.tables['doc']!.indexes[0]!.expression).toBe(
+      '"email" NULLS FIRST, "id" DESC NULLS LAST',
+    );
+  });
+
+  it('retains ordering on expression-index elements', {
+    timeout: testTimeout,
+  }, async () => {
+    await driver!.query('CREATE TABLE doc (id int PRIMARY KEY, email text)');
+    await driver!.query(
+      'CREATE INDEX doc_expression_order_idx ON doc (lower(email) DESC, id ASC NULLS FIRST)',
+    );
+    const schema = await familyInstance.introspect({ driver: driver! });
+    PostgresDatabaseSchemaNode.assert(schema);
+    expect(schema.namespaces['public']!.tables['doc']!.indexes[0]!.expression).toBe(
+      'lower(email) DESC, id NULLS FIRST',
+    );
+  });
+
   it('captures a partial index predicate as the Postgres reprint', {
     timeout: testTimeout,
   }, async () => {

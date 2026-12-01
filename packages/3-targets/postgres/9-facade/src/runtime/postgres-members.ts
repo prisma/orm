@@ -227,8 +227,11 @@ export function buildPostgresRuntimeBoundMembers<
           ? local.isolationLevel
           : transactionOptions?.isolationLevel;
       const timeout = local?.timeout !== undefined ? local.timeout : transactionOptions?.timeout;
+      const startTimeout =
+        local?.startTimeout !== undefined ? local.startTimeout : transactionOptions?.startTimeout;
       return withTransaction(workRuntime, (txCtx) => fn(buildTransactionContext(txCtx)), {
         isolationLevel,
+        startTimeout,
         timeout,
       });
     },

@@ -7,7 +7,7 @@
 
 import type { ResultType } from '@internal/framework-components/runtime';
 import type { SqlStatementStats } from '@internal/sql-relational-core/ast';
-import type { AffectedCount } from '@internal/sql-relational-core/expression';
+import type { AffectedCount, RawSqlFragment } from '@internal/sql-relational-core/expression';
 import { expectTypeOf, test } from 'vitest';
 import type { Db, RawLane } from '../../src/exports/types';
 import type { Contract } from '../fixtures/generated/contract';
@@ -16,6 +16,18 @@ declare const db: Db<Contract>;
 declare const raw: RawLane<Contract>;
 
 const users = db.public.users;
+
+test('fragment composition keeps the contract-bound result specification', () => {
+  const conditions: RawSqlFragment[] = [
+    raw.sql`id IN (${raw.sql.join([1, 2])})`,
+    raw.sql.fragment`email = ${'user@example.com'}`,
+  ];
+  const plan =
+    raw.sql`SELECT id FROM users WHERE ${raw.sql.join(conditions, ' OR ')}${raw.sql.empty} ${raw.sql.raw('ORDER BY id')}`
+      .returnsRow({ id: users.columns.id })
+      .build();
+  expectTypeOf<ResultType<typeof plan>>().toEqualTypeOf<{ id: number }>();
+});
 
 test('a contract column reference inherits its output type', () => {
   const plan = raw.sql`SELECT id, email FROM users`

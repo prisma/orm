@@ -43,6 +43,11 @@ export { defineContract } from '../contract/define-contract';
 export { enumType } from '../contract/enum-type';
 export { type ExtensionHandle, extension } from '../contract/extension';
 export { field, gen, type } from '../contract/field';
+export {
+  type ForeignKeyHandle,
+  type ForeignKeyTargetModel,
+  foreignKey,
+} from '../contract/foreign-key';
 export { fullTextIndex } from '../contract/full-text-index';
 export { type NativeEnumHandle, nativeEnum, pg } from '../contract/native-enum';
 export {

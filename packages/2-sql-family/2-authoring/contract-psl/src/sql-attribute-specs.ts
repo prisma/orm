@@ -227,6 +227,14 @@ const mapFieldSpec = fieldAttribute('map', {
   refine: validateMappedName,
 });
 
+const ignoreModelSpec = modelAttribute('ignore', {
+  documentation: 'Retains this table in storage without exposing a client model.',
+});
+const ignoreFieldSpec = fieldAttribute('ignore', {
+  documentation:
+    'Retains this column or foreign key in storage without exposing a client field or relation.',
+});
+
 export interface EnumMemberDefault {
   readonly kind: 'member';
   readonly name: string;
@@ -832,6 +840,11 @@ const relationFieldSpec = fieldAttribute('relation', {
         'The corresponding fields on the referenced model. Must be supplied together with `fields`.',
     },
     map: { type: optional(str()), documentation: 'The database foreign-key constraint name.' },
+    constraint: {
+      type: optional(bool()),
+      documentation:
+        'Whether this relation declares a physical foreign-key constraint. Defaults to true.',
+    },
     onDelete: {
       type: optional(referentialActionArgument()),
       documentation: 'The referential action when a referenced row is deleted.',
@@ -893,6 +906,7 @@ export function fieldSpecContext(input: {
 /** Every entry is a factory over the spec context, whether or not its spec reads it. ADR 249. */
 export const sqlAttributeSpecs = {
   model: {
+    ignore: (_ctx: AttributeSpecContext) => ignoreModelSpec,
     map: (_ctx: AttributeSpecContext) => mapModelSpec,
     id: (_ctx: AttributeSpecContext) => idModelSpec,
     unique: (_ctx: AttributeSpecContext) => uniqueModelSpec,
@@ -903,6 +917,7 @@ export const sqlAttributeSpecs = {
     base: (_ctx: AttributeSpecContext) => baseModelSpec(),
   },
   field: {
+    ignore: (_ctx: FieldAttributeSpecContext) => ignoreFieldSpec,
     map: (_ctx: FieldAttributeSpecContext) => mapFieldSpec,
     id: (_ctx: FieldAttributeSpecContext) => idFieldSpec,
     unique: (_ctx: FieldAttributeSpecContext) => uniqueFieldSpec,

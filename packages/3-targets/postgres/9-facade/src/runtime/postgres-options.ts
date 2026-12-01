@@ -47,11 +47,14 @@ export interface PostgresExecutionOptions extends SqlExecutionOptions<PostgresTa
 
 export interface PostgresTransactionOptions {
   readonly isolationLevel?: PostgresIsolationLevel | undefined;
+  /** Maximum time to acquire and begin the transaction, before its callback is admitted. */
+  readonly startTimeout?: number | null | undefined;
   readonly timeout?: number | null | undefined;
 }
 
 const transactionOptionsSchema = type({
   'isolationLevel?': postgresIsolationLevelSchema.or('undefined'),
+  'startTimeout?': '1 <= number.integer <= 2147483647 | null | undefined',
   'timeout?': '1 <= number.integer <= 2147483647 | null | undefined',
 }).onUndeclaredKey('reject');
 
@@ -63,7 +66,7 @@ export function validateTransactionOptions(
   if (result instanceof type.errors) {
     throw postgresError('RUNTIME.ARGUMENT_INVALID', 'Invalid transaction options', {
       why: result.summary,
-      fix: 'Pass an isolationLevel of ReadUncommitted, ReadCommitted, RepeatableRead, or Serializable, or leave it unset. Timeout must be an integer from 1 to 2147483647 milliseconds; null disables it.',
+      fix: 'Pass an isolationLevel of ReadUncommitted, ReadCommitted, RepeatableRead, or Serializable, or leave it unset. startTimeout and timeout must be integers from 1 to 2147483647 milliseconds; null disables the corresponding limit.',
       meta: { extension: 'postgres', argument: 'transactionOptions', received: options },
     });
   }

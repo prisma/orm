@@ -84,6 +84,8 @@ export interface ExecutionContext<TContract extends Contract<SqlStorage> = Contr
    */
   readonly aggregateDescriptors: SqlAggregateDescriptorRegistry;
   readonly queryOperations: SqlOperationRegistry;
+  /** The maximum number of distinct bind parameters in one statement, when the adapter has a limit. */
+  readonly maxBindParameters?: number;
   /**
    * The adapter's codec inferer, which `fns.raw` uses for a bare value interpolated into a template. An execution context built from an execution stack carries it.
    */

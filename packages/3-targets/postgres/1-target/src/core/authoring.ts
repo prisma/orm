@@ -63,6 +63,11 @@ import { ifDefined } from '@internal/utils/defined';
 import { PG_ENUM_CODEC_ID, PG_TIMESTAMPTZ_DATE_CODEC_ID } from './codec-ids';
 import { postgresError } from './errors';
 import {
+  lowerForeignKeyHandle,
+  postgresForeignKeyBlockDescriptor,
+  postgresForeignKeyEntityType,
+} from './foreign-key-authoring';
+import {
   describeFullTextIndexProblem,
   FULL_TEXT_INDEX_TYPE,
   type FullTextIndexProblem,
@@ -479,6 +484,7 @@ const extensionEntityTypeOutput = {
   SqlNameUniqueAcrossNamespacesOutput;
 
 export const postgresAuthoringEntityTypes = {
+  foreign_key: postgresForeignKeyEntityType,
   role: {
     kind: 'entity',
     discriminator: 'role',
@@ -545,6 +551,7 @@ const nativeEnumMapAttribute = blockAttribute('map', {
 });
 
 export const postgresAuthoringPslBlockDescriptors = {
+  foreign_key: postgresForeignKeyBlockDescriptor,
   [POLICY_BLOCK_KEYWORDS.select]: {
     kind: 'pslBlock',
     keyword: POLICY_BLOCK_KEYWORDS.select,
@@ -904,6 +911,7 @@ function requireLocalTarget(
 export function postgresLowerEntityHandles(
   input: EntityHandleLoweringInput,
 ): readonly LoweredPackEntity[] {
+  const foreignKeys: LoweredPackEntity[] = [];
   const enablements = new Map<
     string,
     { coordinate: RlsTargetCoordinate; entity: PostgresRlsEnablement }
@@ -919,6 +927,10 @@ export function postgresLowerEntityHandles(
 
   for (const { handle, refs } of input.handles) {
     switch (handle.entityKind) {
+      case 'foreign_key': {
+        foreignKeys.push(lowerForeignKeyHandle(handle, refs));
+        break;
+      }
       case 'rls': {
         const coordinate = requireLocalTarget(refs, 'an rlsEnabled entry');
         const key = coordinateKey(coordinate);
@@ -1004,7 +1016,7 @@ export function postgresLowerEntityHandles(
     }
   }
 
-  const rows: LoweredPackEntity[] = [];
+  const rows: LoweredPackEntity[] = [...foreignKeys];
   const seenPrefixes = new Set<string>();
 
   for (const { handle: policy, refs } of policies) {

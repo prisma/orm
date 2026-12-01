@@ -154,6 +154,7 @@ export const FIXTURES: readonly AggregateFixture[] = [
     samples: ["'10:00:00.123456'", "'11:00:00.654321'"],
   },
   { codecId: 'pg/date-string@1', samples: ["'2024-01-01'", "'2024-02-01'"] },
+  { codecId: 'pg/date-date@1', samples: ["'2024-01-01'", "'2024-02-01'"] },
   {
     codecId: 'pg/timestamp-string@1',
     typeParams: { precision: 6 },

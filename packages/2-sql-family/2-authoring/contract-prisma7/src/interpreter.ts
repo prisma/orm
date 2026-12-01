@@ -528,7 +528,7 @@ export function interpretPrisma7Documents(
       rejectedFields: build.rejectedFields,
       idFields: build.idFields,
       uniqueFieldSets: build.uniqueIndexes.flatMap((index) =>
-        index.fields === undefined ? [] : [index.fields],
+        index.fields === undefined || index.where !== undefined ? [] : [index.fields],
       ),
       relationFields: build.relationFields,
     });
@@ -577,7 +577,16 @@ export function interpretPrisma7Documents(
         );
         return [];
       }
-      return [indexNode(model.tableName, columns, attribute, unique, binding.identifierMaxBytes)];
+      return [
+        indexNode(
+          model.tableName,
+          columns,
+          attribute,
+          unique,
+          binding.identifierMaxBytes,
+          binding.renderIndexElement,
+        ),
+      ];
     });
     const foreignKeys = lowered.foreignKeys.get(modelName);
     const relations = lowered.relations.get(modelName);

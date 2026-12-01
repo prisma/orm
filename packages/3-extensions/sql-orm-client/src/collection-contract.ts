@@ -873,12 +873,22 @@ export function resolveRowIdentityColumns(
   if (table.primaryKey && table.primaryKey.columns.length > 0) {
     return table.primaryKey.columns;
   }
-  const identity = table.uniques.find(
-    (unique) =>
-      unique.columns.length > 0 &&
-      unique.columns.every((column) => table.columns?.[column]?.nullable !== true),
+  const identity = tableUniqueKeyColumnSets(table).find((columns) =>
+    columns.every((column) => table.columns[column]?.nullable === false),
   );
-  return identity?.columns ?? [];
+  return identity ?? [];
+}
+
+function tableUniqueKeyColumnSets(table: StorageTable): readonly (readonly string[])[] {
+  return [
+    table.primaryKey?.columns ?? [],
+    ...table.uniques.map((unique) => unique.columns),
+    ...table.indexes.flatMap((index) =>
+      index.unique === true && index.where === undefined && index.columns !== undefined
+        ? [index.columns]
+        : [],
+    ),
+  ].filter((columns) => columns.length > 0);
 }
 
 export function resolveUniqueKeyColumnSets(
@@ -887,9 +897,7 @@ export function resolveUniqueKeyColumnSets(
   tableName: string,
 ): readonly (readonly string[])[] {
   const table = storageTableForContract(contract, namespaceId, tableName);
-  return [table.primaryKey?.columns ?? [], ...table.uniques.map((unique) => unique.columns)].filter(
-    (columns) => columns.length > 0,
-  );
+  return tableUniqueKeyColumnSets(table);
 }
 
 export function hasCompleteUniqueKey(

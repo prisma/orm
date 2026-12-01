@@ -14,18 +14,26 @@ test('transaction options are target-specific and preserve inference on both tra
     'ReadUncommitted' | 'ReadCommitted' | 'RepeatableRead' | 'Serializable' | undefined
   >();
   expectTypeOf<PostgresTransactionOptions['timeout']>().toEqualTypeOf<number | null | undefined>();
+  expectTypeOf<PostgresTransactionOptions['startTimeout']>().toEqualTypeOf<
+    number | null | undefined
+  >();
   // @ts-expect-error
   expectTypeOf({ timeout: '1000' } satisfies PostgresTransactionOptions);
   expectTypeOf<null>().not.toExtend<PostgresTransactionOptions['isolationLevel']>();
   const pooled = {} as PostgresClient<TestContract>;
   const direct = {} as PostgresServerlessConnection<TestContract>;
   expectTypeOf(
-    pooled.transaction(async () => 42, { isolationLevel: 'Serializable', timeout: 1000 }),
+    pooled.transaction(async () => 42, {
+      isolationLevel: 'Serializable',
+      startTimeout: 100,
+      timeout: 1000,
+    }),
   ).toEqualTypeOf<Promise<number>>();
   expectTypeOf(
     direct.transaction(async () => 'value' as const, {
       isolationLevel: 'ReadUncommitted',
       timeout: null,
+      startTimeout: null,
     }),
   ).toEqualTypeOf<Promise<'value'>>();
   expectTypeOf(direct.transaction)

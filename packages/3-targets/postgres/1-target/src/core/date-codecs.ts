@@ -15,12 +15,16 @@ import type { StandardSchemaV1 } from '@standard-schema/spec';
 import { PostgresCodecDescriptor } from './codec-descriptor';
 import type { PrecisionParams } from './codec-helpers';
 import {
+  PG_DATE_DATE_CODEC_ID,
+  PG_DATE_STRING_CODEC_ID,
   PG_TIMESTAMP_DATE_CODEC_ID,
   PG_TIMESTAMP_STRING_CODEC_ID,
   PG_TIMESTAMPTZ_DATE_CODEC_ID,
   PG_TIMESTAMPTZ_STRING_CODEC_ID,
 } from './codec-ids';
 import {
+  pgDate,
+  pgDateStoredText,
   pgPrecisionParams,
   pgTimestamp,
   pgTimestampStoredText,
@@ -28,6 +32,7 @@ import {
   pgTimestamptzStoredText,
 } from './data-types';
 import { requireIsoDateStyle } from './date-time-wire-text';
+import { postgresYearText } from './postgres-year-text';
 import {
   EARLIEST_POSTGRES_TIMESTAMP_MILLISECONDS,
   utcTimestampText,
@@ -62,6 +67,15 @@ const TIMESTAMP_DATE: DateCodecIdentity = {
   finerTypes: 'TimestampString and TimestampInstant',
   textCodecId: PG_TIMESTAMP_STRING_CODEC_ID,
   instantText: (text) => pgTimestamptzStoredText(`${pgTimestampStoredText(text)}Z`),
+};
+
+const DATE_DATE: DateCodecIdentity = {
+  codecId: PG_DATE_DATE_CODEC_ID,
+  typeDescription: 'date, read as UTC midnight',
+  stringType: 'DateString',
+  finerTypes: 'DateString and DateTemporal',
+  textCodecId: PG_DATE_STRING_CODEC_ID,
+  instantText: (text) => pgTimestamptzStoredText(`${pgDateStoredText(text)}T00:00:00Z`),
 };
 
 function invalidDate(identity: DateCodecIdentity): RangeError {
@@ -207,3 +221,50 @@ export const pgTimestampDateColumn = (params: PrecisionParams = {}) =>
 
 pgTimestampDateColumn satisfies ColumnHelperFor<PgTimestampDateDescriptor>;
 pgTimestampDateColumn satisfies ColumnHelperForStrict<PgTimestampDateDescriptor>;
+
+/** A calendar date read at UTC midnight and written as the input Date's UTC calendar day. */
+export class PgDateDateCodec extends CodecImpl<
+  typeof PG_DATE_DATE_CODEC_ID,
+  readonly ['equality', 'order'],
+  string,
+  Date
+> {
+  async toWire(value: Date, _ctx: CodecCallContext): Promise<string> {
+    return postgresYearText(this.dayOf(value));
+  }
+  async fromWire(wire: string, _ctx: CodecCallContext): Promise<Date> {
+    return decodeDate(DATE_DATE, wire);
+  }
+  fromDataTypeValue(value: DataTypeValue<string>): Date {
+    return dateOfStoredText(DATE_DATE, value.value);
+  }
+  toDataTypeValue(input: Date): DataTypeValue {
+    return this.dataTypeValueOf(this.dayOf(input));
+  }
+  private dayOf(value: Date): string {
+    const iso = validateDate(DATE_DATE, value).toISOString();
+    return iso.slice(0, iso.indexOf('T'));
+  }
+}
+
+export class PgDateDateDescriptor extends PostgresCodecDescriptor<void> {
+  override readonly jsonType = 'string' as const;
+  protected override jsonProjection(expression: ProjectionExpr): ProjectionExpr {
+    return CastExpr.as(expression, 'text');
+  }
+  override readonly dataType = pgDate.id;
+  override readonly codecId = PG_DATE_DATE_CODEC_ID;
+  override readonly traits = ['equality', 'order'] as const;
+  override readonly paramsSchema = undefined;
+  override factory(): (ctx: CodecInstanceContext) => PgDateDateCodec {
+    return () => new PgDateDateCodec(this, pgDate);
+  }
+}
+
+export const pgDateDateDescriptor = new PgDateDateDescriptor();
+
+export const pgDateDateColumn = () =>
+  column(pgDateDateDescriptor.factory(), pgDateDateDescriptor.codecId, undefined);
+
+pgDateDateColumn satisfies ColumnHelperFor<PgDateDateDescriptor>;
+pgDateDateColumn satisfies ColumnHelperForStrict<PgDateDateDescriptor>;

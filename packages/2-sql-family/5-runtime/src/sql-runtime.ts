@@ -120,6 +120,12 @@ import type { ExecutionContext } from './sql-context';
 import { SqlFamilyAdapter } from './sql-family-adapter';
 import { validateTransactionTimeout } from './transaction-deadline';
 import {
+  createTransactionStartDeadline,
+  type TransactionStartDeadline,
+  transactionStartDeadline,
+  waitForTransactionStart,
+} from './transaction-start-deadline';
+import {
   createTransactionStart,
   settlementOf,
   type TransactionStartTarget,
@@ -156,7 +162,9 @@ export interface RuntimeOptions<TContract extends Contract<SqlStorage> = Contrac
  * to avoid a repo-wide rename; see ADR 230 (runtime target layer) for the recorded decision.
  */
 export interface Runtime extends RuntimeQueryable {
-  connection(): Promise<RuntimeConnection>;
+  connection(
+    options?: Pick<ActivityExecuteOptions, 'activityParent' | 'signal'>,
+  ): Promise<RuntimeConnection>;
   telemetry(): RuntimeTelemetryEvent | null;
   /**
    * Waits until the runtime has been idle for one turn of the event loop, with no database work in flight and none started since, then closes the driver, unless the runtime was built with `ownsDriver: false`. Runtime-scope work that starts after that, opening a connection included, is refused with `DRIVER.NOT_CONNECTED`. Work on a held connection or transaction is never refused. A statement in flight and a transaction from its start until its commit or rollback settles are work `close()` waits for; a connection held between statements is not, and the driver's close waits for its release. Every call returns the same promise.
@@ -175,7 +183,13 @@ export interface Runtime extends RuntimeQueryable {
 }
 
 export interface RuntimeTransactionOptions extends SqlTransactionOptions {
+  /** Bounds acquisition, marker verification, start hooks and BEGIN before callback admission. */
+  readonly startTimeout?: number | null | undefined;
   readonly timeout?: number | null | undefined;
+}
+
+interface TransactionStartOptions extends RuntimeTransactionOptions {
+  readonly [transactionStartDeadline]?: TransactionStartDeadline | undefined;
 }
 
 export interface RuntimeConnection extends RuntimeQueryable {
@@ -304,6 +318,15 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
   private readonly verifyMarkerOption: VerifyMarkerOption;
   // Memoises the first verifyMarker() call so concurrent first calls share one read and one log line, and is cleared when that read fails so the next call retries it. `null` until the first call; pre-resolved when `verifyMarkerOption === false`.
   private verifyMarkerPromise: Promise<void> | null;
+  // A marker first requested by a bounded admission owns a cancellable lease.
+  // Keep it alive while another caller still needs the same shared verification.
+  private pendingMarker:
+    | {
+        readonly controller: AbortController;
+        waiters: number;
+        pending: boolean;
+      }
+    | undefined;
   private closePromise: Promise<void> | null;
   private readonly ownsDriver: boolean;
   private readonly closeRefusal: CloseRefusal;
@@ -815,12 +838,16 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
    * Returns a raw driver connection, after the contract marker check has finished through the driver; it rejects with the marker read's error, such as `CONTRACT.MARKER_READ_FAILED`, and takes no connection when that read fails. Every connection the runtime or a subclass holds must come from here, so the check never waits for a connection its caller holds. SQL issued on it runs below the middleware/codec/telemetry pipeline. It carries its own lifecycle (`release`/`destroy`/`beginTransaction`); the caller owns disposal. It follows the runtime's close rule for connections: see {@link Runtime.close}. Pass the `activityParent` of the activity it is acquired for, so it is admitted after `close()` while that activity is open.
    */
   protected async acquireRawConnection(
-    options?: Pick<ActivityExecuteOptions, 'activityParent'>,
+    options?: Pick<ActivityExecuteOptions, 'activityParent' | 'signal'>,
   ): Promise<SqlConnection> {
     const endOperation = this.beginOperation(this.driver, options);
     let connection: SqlConnection;
     try {
-      await this.ensureMarkerChecked();
+      options?.signal?.throwIfAborted();
+      await this.ensureMarkerChecked(options?.signal);
+      // A shared marker read may outlive one transaction's admission budget.
+      // Do not acquire another connection for that expired caller when it finishes.
+      options?.signal?.throwIfAborted();
       connection = await this.driver.acquireConnection();
     } finally {
       endOperation();
@@ -866,12 +893,68 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
     await this.ensureMarkerChecked();
   }
 
-  private ensureMarkerChecked(): Promise<void> {
-    this.verifyMarkerPromise ??= this.verifyMarker().catch((error: unknown) => {
-      this.verifyMarkerPromise = null;
-      throw error;
+  private ensureMarkerChecked(signal?: AbortSignal): Promise<void> {
+    signal?.throwIfAborted();
+    if (this.verifyMarkerPromise === null) {
+      const marker =
+        signal === undefined
+          ? undefined
+          : { controller: new AbortController(), waiters: 0, pending: true };
+      this.pendingMarker = marker;
+      const pending = (
+        marker === undefined
+          ? this.verifyMarker()
+          : this.#inFlight.track(() => this.verifyMarkerOnConnection(marker.controller.signal))
+      )
+        .catch((error: unknown) => {
+          if (this.verifyMarkerPromise === pending) this.verifyMarkerPromise = null;
+          throw error;
+        })
+        .finally(() => {
+          if (marker !== undefined) marker.pending = false;
+          if (this.pendingMarker === marker) this.pendingMarker = undefined;
+        });
+      this.verifyMarkerPromise = pending;
+    }
+    const pending = this.verifyMarkerPromise;
+    const marker = this.pendingMarker;
+    if (marker !== undefined) marker.waiters++;
+    const waiting = signal === undefined ? pending : waitForTransactionStart(signal, () => pending);
+    if (marker === undefined) return waiting;
+    return waiting.finally(() => {
+      marker.waiters--;
+      if (!marker.pending || marker.waiters !== 0) return;
+      marker.controller.abort(signal?.reason);
+      // New work can verify with a fresh lease while the abandoned one closes.
+      // Its late rejection cannot clear a newer verification's cache.
+      if (this.pendingMarker === marker) {
+        this.pendingMarker = undefined;
+        this.verifyMarkerPromise = null;
+      }
     });
-    return this.verifyMarkerPromise;
+  }
+
+  private async verifyMarkerOnConnection(signal: AbortSignal): Promise<void> {
+    const acquiring = this.#inFlight.track(async () => {
+      const connection = await this.driver.acquireConnection();
+      if (signal.aborted) {
+        await connection.release().catch(() => undefined);
+        signal.throwIfAborted();
+      }
+      return connection;
+    });
+    const connection = await waitForTransactionStart(
+      signal,
+      () => acquiring,
+      (late) => this.#inFlight.track(() => late.release()),
+    );
+    try {
+      await waitForTransactionStart(signal, () => this.verifyMarker(connection, signal));
+    } catch (error) {
+      await connection.destroy(error).catch(() => undefined);
+      throw error;
+    }
+    await connection.release();
   }
 
   // An open activity handle on the runtime is runtime work in flight until its end().
@@ -1403,13 +1486,13 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
   }
 
   async connection(
-    options?: Pick<ActivityExecuteOptions, 'activityParent'>,
+    options?: Pick<ActivityExecuteOptions, 'activityParent' | 'signal'>,
   ): Promise<RuntimeConnection> {
     return this.openConnection(options);
   }
 
   private async openConnection(
-    options?: Pick<ActivityExecuteOptions, 'activityParent'>,
+    options?: Pick<ActivityExecuteOptions, 'activityParent' | 'signal'>,
   ): Promise<RuntimeConnection & TransactionStartTarget> {
     const parent = options?.activityParent;
     const driverConn = await this.acquireRawConnection(options);
@@ -1491,46 +1574,63 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
   ): Promise<RuntimeTransaction> {
     owner[transactionStart].refusedBeforeBegin = true;
     const timeout = validateTransactionTimeout(options?.timeout);
-    const { timeout: _timeout, ...driverOptions } = options ?? {};
-    owner[transactionStart].refusedBeforeBegin = false;
+    const startOptions: TransactionStartOptions = options ?? {};
+    const {
+      timeout: _timeout,
+      startTimeout,
+      [transactionStartDeadline]: inheritedDeadline,
+      ...driverOptions
+    } = startOptions;
+    const deadline = inheritedDeadline ?? createTransactionStartDeadline(startTimeout);
     const endTransactionWork = this.#openTransactionWork.begin();
     this.#transactionWorkOn.set(connection, endTransactionWork);
     this.#startingTransactions.add(connection);
-    let activity: TransactionActivityRun<SqlMiddlewareContext>;
     try {
-      activity = await startTransactionActivity<SqlMiddlewareContext>({
-        middleware: this.middleware,
-        context: { ...this.sqlCtx, scope: 'transaction' },
-        parent,
-        holdFinishedChildren: this.#holdFinishedChildren,
-      });
-    } catch (error) {
-      endTransactionWork();
-      this.#startingTransactions.delete(connection);
-      owner[transactionStart].refusedBeforeBegin = true;
-      throw error;
-    }
-    let driverTx: SqlTransaction;
-    try {
-      driverTx = await connection.beginTransaction(
-        options === undefined ? undefined : driverOptions,
+      let activity: TransactionActivityRun<SqlMiddlewareContext>;
+      const startActivity = () =>
+        startTransactionActivity<SqlMiddlewareContext>({
+          middleware: this.middleware,
+          context: { ...this.sqlCtx, scope: 'transaction' },
+          parent,
+          holdFinishedChildren: this.#holdFinishedChildren,
+        });
+      try {
+        activity =
+          deadline === undefined
+            ? await startActivity()
+            : await deadline.wait(startActivity, (late) =>
+                late.end({ by: 'rollback', outcome: 'failed', commitAttempted: false }),
+              );
+      } catch (error) {
+        endTransactionWork();
+        throw error;
+      }
+      let driverTx: SqlTransaction;
+      try {
+        const begin = () => {
+          owner[transactionStart].refusedBeforeBegin = false;
+          return connection.beginTransaction(options === undefined ? undefined : driverOptions);
+        };
+        driverTx = deadline === undefined ? await begin() : await deadline.wait(begin);
+      } catch (error) {
+        endTransactionWork();
+        const ending = activity.end({ by: 'rollback', outcome: 'failed', commitAttempted: false });
+        if (deadline?.signal.aborted) void ending.catch(() => undefined);
+        else await ending;
+        throw error;
+      }
+      return new OuterTransaction(
+        this.#transactionRuntime,
+        connection,
+        driverTx,
+        activity,
+        endTransactionWork,
+        timeout,
       );
-    } catch (error) {
-      endTransactionWork();
+    } finally {
       this.#startingTransactions.delete(connection);
-      await activity.end({ by: 'rollback', outcome: 'failed', commitAttempted: false });
-      throw error;
+      if (inheritedDeadline === undefined) deadline?.stop();
     }
-    const transaction = new OuterTransaction(
-      this.#transactionRuntime,
-      connection,
-      driverTx,
-      activity,
-      endTransactionWork,
-      timeout,
-    );
-    this.#startingTransactions.delete(connection);
-    return transaction;
   }
 
   telemetry(): RuntimeTelemetryEvent | null {
@@ -1593,8 +1693,12 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
     }
   }
 
-  private async verifyMarker(): Promise<void> {
-    const readResult = await this.familyAdapter.markerReader.readMarker(this.driver);
+  private async verifyMarker(
+    queryable: SqlQueryable = this.driver,
+    signal?: AbortSignal,
+  ): Promise<void> {
+    const readResult = await this.familyAdapter.markerReader.readMarker(queryable);
+    signal?.throwIfAborted();
 
     const expectedStorageHash = this.contract.storage.storageHash;
     const expectedProfileHash = this.contract.profileHash ?? null;
@@ -1743,7 +1847,7 @@ class RowsBeneath<Row> implements AsyncGenerator<Row, void, unknown> {
  */
 export interface ConnectionProvider {
   connection(
-    options?: Pick<ActivityExecuteOptions, 'activityParent'>,
+    options?: Pick<ActivityExecuteOptions, 'activityParent' | 'signal'>,
   ): Promise<
     Pick<RuntimeConnection, 'transaction' | 'release' | 'destroy'> & Partial<TransactionStartTarget>
   >;
@@ -1761,7 +1865,19 @@ export function withTransactionMembers<TMembers extends object>(
   txCtx: TransactionContext,
   members: TMembers,
 ): TransactionContext & TMembers {
-  return Object.assign(castAs<TransactionContext>(Object.create(txCtx)), members);
+  const extended = Object.assign(castAs<TransactionContext>(Object.create(txCtx)), members);
+  // A facade can replace transaction() to enrich its nested callback's members.
+  // Guard before that replacement can drop a structurally widened caller's options.
+  const context: TransactionContext = extended;
+  const transaction = context.transaction.bind(context);
+  context.transaction = async <R>(
+    fn: (tx: TransactionContext) => PromiseLike<R>,
+    options?: unknown,
+  ): Promise<R> => {
+    if (options !== undefined) throw savepointOptionsUnsupportedError(options);
+    return transaction(fn);
+  };
+  return extended;
 }
 
 export async function withTransaction<R>(
@@ -1771,13 +1887,28 @@ export async function withTransaction<R>(
   parent?: ActivityParent,
 ): Promise<R> {
   validateTransactionTimeout(options?.timeout);
-  const connection = await runtime.connection(
-    parent === undefined ? undefined : { activityParent: parent },
-  );
+  const deadline = createTransactionStartDeadline(options?.startTimeout);
+  const acquire = () =>
+    runtime.connection(
+      parent === undefined && deadline === undefined
+        ? undefined
+        : { ...ifDefined('activityParent', parent), ...ifDefined('signal', deadline?.signal) },
+    );
+  let connection: Awaited<ReturnType<ConnectionProvider['connection']>>;
+  try {
+    connection =
+      deadline === undefined
+        ? await acquire()
+        : await deadline.wait(acquire, (late) => late.release());
+  } catch (error) {
+    deadline?.stop();
+    throw error;
+  }
   const state: ConnectionState = { clean: true, reason: undefined };
   try {
-    return await runTransactionOn(connection, fn, options, state);
+    return await runTransactionOn(connection, fn, options, state, deadline);
   } finally {
+    deadline?.stop();
     if (!state.clean) {
       await connection.destroy(state.reason).catch(() => undefined);
     } else if (wasRefusedBeforeBegin(connection)) {
@@ -1793,11 +1924,19 @@ async function runTransactionOn<R>(
   fn: (tx: TransactionContext) => PromiseLike<R>,
   options: RuntimeTransactionOptions | undefined,
   state: ConnectionState,
+  deadline: TransactionStartDeadline | undefined = undefined,
 ): Promise<R> {
   validateTransactionTimeout(options?.timeout);
   let transaction: RuntimeTransaction;
   try {
-    transaction = await connection.transaction(options);
+    const startOptions: TransactionStartOptions | undefined =
+      deadline === undefined ? options : { ...options, [transactionStartDeadline]: deadline };
+    const begin = () => connection.transaction(startOptions);
+    transaction =
+      deadline === undefined
+        ? await begin()
+        : await deadline.wait(begin, (late) => settlementOf(late)?.abandon());
+    deadline?.stop();
   } catch (error) {
     if (!wasRefusedBeforeBegin(connection)) {
       state.clean = false;
@@ -1942,8 +2081,12 @@ function guardedTransactionContext(
       return isClosed();
     },
     [activitySource]: guardedSource(transaction),
-    async transaction<R>(fn: (tx: TransactionContext) => PromiseLike<R>): Promise<R> {
+    async transaction<R>(
+      fn: (tx: TransactionContext) => PromiseLike<R>,
+      options?: unknown,
+    ): Promise<R> {
       if (isClosed()) throw transactionClosedError();
+      if (options !== undefined) throw savepointOptionsUnsupportedError(options);
       return runInSavepoint(() => transaction.transaction(), fn);
     },
   };

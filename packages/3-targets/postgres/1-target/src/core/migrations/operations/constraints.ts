@@ -67,6 +67,9 @@ REFERENCES ${qualifyTableName(fk.references.schema, fk.references.table)} (${fk.
       throw new InternalError(`Unknown referential action for onDelete: ${String(fk.onDelete)}`);
     }
     sql += `\nON DELETE ${action}`;
+    if (fk.onDeleteColumns !== undefined) {
+      sql += ` (${fk.onDeleteColumns.map(quoteIdentifier).join(', ')})`;
+    }
   }
   if (fk.onUpdate !== undefined) {
     const action = REFERENTIAL_ACTION_SQL[fk.onUpdate];
@@ -187,6 +190,7 @@ export async function addForeignKey(
         referencedTable: fk.references.table,
         referencedColumns: fk.references.columns,
         onDelete: REFERENTIAL_ACTION_CODE[fk.onDelete ?? 'noAction'],
+        ...ifDefined('onDeleteColumns', fk.onDeleteColumns),
         onUpdate: REFERENTIAL_ACTION_CODE[fk.onUpdate ?? 'noAction'],
       },
     },

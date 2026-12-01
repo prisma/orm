@@ -41,6 +41,7 @@ describe('contract print writes a date or time column as the convenience type it
       'DateTime(as: temporal, storage: timestamp)',
     ],
     [column('pg/date', 'pg/date-string@1'), 'Date'],
+    [column('pg/date', 'pg/date-date@1'), 'Date(as: jsDate)'],
     [column('pg/date', 'pg/date-temporal@1'), 'Date(as: temporal)'],
     [column('pg/time', 'pg/time-string@1', 0), 'Time(precision: 0)'],
     [column('pg/timetz', 'pg/timetz@1'), 'Time(storage: timetz)'],

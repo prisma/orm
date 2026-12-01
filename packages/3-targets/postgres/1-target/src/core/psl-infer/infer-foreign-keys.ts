@@ -7,6 +7,7 @@ import type { SqlForeignKeyIR } from '@internal/sql-schema-ir/types';
 import { SqlTableIR } from '@internal/sql-schema-ir/types';
 import { blindCast } from '@internal/utils/casts';
 import { postgresError } from '../errors';
+import { PostgresForeignKeySchemaNode } from '../schema-ir/postgres-foreign-key-schema-node';
 import {
   type ResolvedColumnFieldName,
   resolveColumnFieldName,
@@ -145,6 +146,13 @@ export function resolveForeignKeys(
           }),
         );
         if (owner !== undefined) {
+          if (fk instanceof PostgresForeignKeySchemaNode && fk.onDeleteColumns !== undefined) {
+            throw postgresError(
+              'CONTRACT.PRINT_UNSUPPORTED',
+              `Foreign key "${fk.name ?? tableName}" has delete-action columns and targets contract space "${owner.spaceId}"; native foreign_key blocks currently require a target model in this contract.`,
+              { meta: { table: tableName, space: owner.spaceId } },
+            );
+          }
           const target = resolveCrossSpaceTarget(owner, fk.referencedSchema, fk.referencedTable);
           if (target === undefined) {
             throw postgresError(

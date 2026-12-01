@@ -3,6 +3,7 @@ const BASE_TIMEOUTS = {
   spinUpDbServer: 30000,
   spinUpMongoMemoryServer: 60000,
   typeScriptCompilation: 8000,
+  largeContractTypeScriptCompilation: 30000,
   coldTransformImport: 30000,
   databaseOperation: 5000,
   pslRoundTrip: 5000,
@@ -91,6 +92,11 @@ export const timeouts = {
    */
   get typeScriptCompilation(): number {
     return Math.round(BASE_TIMEOUTS.typeScriptCompilation * getMultiplier());
+  },
+
+  /** Type checking a contract with hundreds of models and their relation callbacks. */
+  get largeContractTypeScriptCompilation(): number {
+    return Math.round(BASE_TIMEOUTS.largeContractTypeScriptCompilation * getMultiplier());
   },
 
   /**

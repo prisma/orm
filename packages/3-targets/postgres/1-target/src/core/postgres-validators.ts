@@ -1,5 +1,22 @@
 import { type } from 'arktype';
 
+export const PostgresForeignKeySchema = type({
+  '+': 'reject',
+  kind: "'foreign_key'",
+  name: 'string',
+  namespaceId: 'string',
+  tableName: 'string',
+  columns: type.string.array().readonly(),
+  references: {
+    namespaceId: 'string',
+    tableName: 'string',
+    columns: type.string.array().readonly(),
+  },
+  'onDelete?': "'noAction' | 'restrict' | 'cascade' | 'setNull' | 'setDefault'",
+  'onDeleteColumns?': type.string.array().readonly(),
+  'onUpdate?': "'noAction' | 'restrict' | 'cascade' | 'setNull' | 'setDefault'",
+});
+
 export const PostgresRoleSchema = type({
   kind: "'role'",
   name: 'string',

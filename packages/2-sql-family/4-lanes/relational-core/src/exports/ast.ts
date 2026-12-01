@@ -1,5 +1,6 @@
 export * from '../ast/adapter-types';
 export * from '../ast/codec-types';
+export * from '../ast/column-scope';
 export * from '../ast/ddl-default';
 export * from '../ast/ddl-types';
 export * from '../ast/driver-types';

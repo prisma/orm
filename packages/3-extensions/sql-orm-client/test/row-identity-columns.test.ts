@@ -21,7 +21,7 @@ function contractWithTable(table: {
           id: '__unbound__',
           entries: {
             table: {
-              t: { columns, primaryKey: table.primaryKey, uniques: table.uniques },
+              t: { columns, primaryKey: table.primaryKey, uniques: table.uniques, indexes: [] },
             },
           },
         },

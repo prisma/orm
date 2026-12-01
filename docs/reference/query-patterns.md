@@ -42,6 +42,41 @@ const rows = await db.query(plan);
 
 Run a plan that returns rows with `db.query(plan)`, and a write without `RETURNING` with `db.execute(plan)`, which resolves `{ affectedRows }`. Values go into the query as they are: there is no `param(...)` placeholder for ad-hoc queries. For a statement built once and run many times, use `db.prepare(...)`.
 
+## Compose raw SQL fragments
+
+The native raw tag composes unfinished templates and explicit fragments. Values
+remain bound parameters; the outer statement declares its result once.
+
+```ts
+const sql = db.raw.sql;
+const condition = emailFilter === undefined
+  ? sql.empty
+  : sql.fragment`WHERE email = ${emailFilter}`;
+const plan = sql`SELECT id, email FROM "user" ${condition}`
+  .returnsRow({ id: db.sql.public.user.columns.id, email: db.sql.public.user.columns.email })
+  .build();
+const rows = await db.query(plan);
+```
+
+`sql.join(values, separator = ',', prefix = '', suffix = '')` accepts values,
+typed expressions, and fragments. It preserves their order and codec bindings.
+The list must be non-empty; use `sql.empty` for an intentionally omitted clause.
+`sql.raw(text)` inserts trusted SQL syntax verbatim, as do the separator, prefix,
+and suffix of `join`. Put user values in template interpolations.
+
+A `RawSqlFragment` has no result codec or executable plan. Both `sql.fragment`
+and unfinished `sql` templates can be embedded without a `.returns()` call.
+Declare a scalar expression with `.returns(codec)`, result rows with
+`.returnsRow(spec)`, or statement statistics with `.affectedCount()` only when
+that SQL actually has the stated role. All use the ordinary runtime pipeline.
+
+Raw row descriptors retain complete array codec bindings. For example,
+`{ codecId: 'pg/text@1', codec: { codecId: 'pg/text@1', many: true as const } }`
+declares a `(string | null)[]`; add `nullable: true` when the entire SQL column
+may be null. SQL array elements remain nullable unless a contract column
+reference supplies a more precise output type. Reusing a query's `.returns`
+references preserves its array and column nullability through nested queries.
+
 ## Type Inference with `ResultType`
 
 **Pattern**: Use `ResultType<typeof plan>` to name the row type of a plan.
@@ -87,6 +122,25 @@ const updated = await db.query(updatePlan);
 ```
 
 `insert` takes an array of rows.
+
+### Atomic ORM updates
+
+An ORM update can compute new values in SQL through a callback. It receives the model's fields and the same `{ fns, indexes }` tools as a filter. Literal values and expressions can be assigned together:
+
+```typescript
+const product = await db.orm.public.Product
+  .whereUnique({ id: productId })
+  .where({ tenantId })
+  .select('id', 'stock')
+  .updateOrThrow((fields, { fns }) => ({
+    stock: fns.raw`${fields.stock} - ${quantity}`.returns('pg/int4@1'),
+    description: nextDescription,
+  }));
+```
+
+The database evaluates the expression against the row it updates. Concurrent increments therefore do not overwrite each other's changes. The callback is evaluated once to construct the statement, not once per row, and the update retains its filter and selected result. `updateOrThrow` throws `RUNTIME.NO_ROWS` when its unique key or additional guards match no row.
+
+The same callback form is available on `update`, `updateAll`, `updateAndCount`, and the `update` member of `upsert`. Bulk updates still require a filter; `updateAndCount` returns the affected-row count. An expression's codec, nullability and array cardinality must fit its target field, and every referenced column must be in scope. A list expression whose elements can be null, or whose element nullability is unknown, cannot update a field that requires non-null elements. Column expressions carry this information from the contract. `undefined` omits an assignment, while a literal `null` retains its normal SQL-null meaning. JSON values, including the native JSON-null sentinel, remain codec inputs. `create` takes values and relation callbacks as before.
 
 ### Queries with Joins
 

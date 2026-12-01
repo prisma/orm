@@ -15,6 +15,7 @@ import {
   SAFE_INTEGER_BIGINT_RANGE,
 } from '@internal/framework-components/codec';
 import { ISO_DURATION } from '@internal/type-implementations/duration';
+import { isJsonNull, type JsonInput } from '../exports/codec-types';
 import {
   BYTEA_TEXT,
   formatIsoDuration,
@@ -361,10 +362,11 @@ export const pgByteaDecodeWire = (wire: Uint8Array | string): Uint8Array => {
 
 const parseJsonWire: (text: string) => JsonValue = JSON.parse;
 
-export const pgJsonEncode = (value: string | JsonValue): string => JSON.stringify(value);
+export const pgJsonEncode = (value: JsonInput | null): string =>
+  JSON.stringify(isJsonNull(value) ? null : value);
 export const pgJsonDecode = (wire: string | JsonValue): JsonValue =>
   typeof wire === 'string' ? parseJsonWire(wire) : wire;
 
-export const pgJsonbEncode = (value: string | JsonValue): string => JSON.stringify(value);
+export const pgJsonbEncode = pgJsonEncode;
 export const pgJsonbDecode = (wire: string | JsonValue): JsonValue =>
   typeof wire === 'string' ? parseJsonWire(wire) : wire;

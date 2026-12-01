@@ -22,6 +22,7 @@ import { PostgresTableSource } from './ast/table-source';
 import { PG_TEXT_CODEC_ID } from './codec-ids';
 import {
   extensionEntityKind,
+  foreignKeyEntityKind,
   nativeEnumEntityKind,
   policyEntityKind,
   rlsEnablementEntityKind,
@@ -29,6 +30,7 @@ import {
 } from './entity-kinds';
 import { assertFullTextIndexes } from './full-text-index-definition';
 import type { PostgresExtension } from './postgres-extension';
+import { PostgresForeignKey } from './postgres-foreign-key';
 import { PostgresNativeEnum } from './postgres-native-enum';
 import type { PostgresRlsEnablement } from './postgres-rls-enablement';
 import type { PostgresRlsPolicy } from './postgres-rls-policy';
@@ -43,6 +45,7 @@ export type PostgresNamespaceEntries = SqlNamespaceEntries & {
   readonly rls?: Readonly<Record<string, PostgresRlsEnablement>>;
   readonly native_enum?: Readonly<Record<string, PostgresNativeEnum>>;
   readonly extension?: Readonly<Record<string, PostgresExtension>>;
+  readonly foreign_key?: Readonly<Record<string, PostgresForeignKey>>;
 };
 
 export interface PostgresSchemaInput {
@@ -90,6 +93,7 @@ export class PostgresSchema extends SqlNamespaceBase {
         rlsEnablementEntityKind,
         nativeEnumEntityKind,
         extensionEntityKind,
+        foreignKeyEntityKind,
       ]),
       'carry',
     );
@@ -119,6 +123,24 @@ export class PostgresSchema extends SqlNamespaceBase {
       dispatched['native_enum'] = Object.freeze(rekeyed);
     }
 
+    const foreignKeySlot = dispatched['foreign_key'];
+    if (foreignKeySlot !== undefined) {
+      const rekeyed: Record<string, PostgresForeignKey> = {};
+      for (const entity of Object.values(foreignKeySlot)) {
+        invariant(
+          PostgresForeignKey.is(entity),
+          'foreign_key entities are hydrated by their descriptor',
+        );
+        const key = JSON.stringify([entity.tableName, entity.name]);
+        invariant(
+          !Object.hasOwn(rekeyed, key),
+          `Duplicate foreign_key "${entity.name}" on "${entity.tableName}"`,
+        );
+        rekeyed[key] = entity;
+      }
+      dispatched['foreign_key'] = Object.freeze(rekeyed);
+    }
+
     // Drop an empty valueSet so presence signals non-emptiness.
     const valueSetRaw = dispatched['valueSet'];
     const withPresence =
@@ -133,7 +155,7 @@ export class PostgresSchema extends SqlNamespaceBase {
     this.entries = Object.freeze(
       blindCast<
         PostgresNamespaceEntries,
-        'composeSqlEntityKinds([policyEntityKind, roleEntityKind, rlsEnablementEntityKind, nativeEnumEntityKind, extensionEntityKind]) supplies table→StorageTable, valueSet→StorageValueSet, policy→PostgresRlsPolicy, role→PostgresRole, rls→PostgresRlsEnablement, native_enum→PostgresNativeEnum, extension→PostgresExtension descriptors'
+        'composeSqlEntityKinds supplies table→StorageTable, valueSet→StorageValueSet, policy→PostgresRlsPolicy, role→PostgresRole, rls→PostgresRlsEnablement, native_enum→PostgresNativeEnum, extension→PostgresExtension and foreign_key→PostgresForeignKey descriptors'
       >(entriesInput),
     );
     for (const table of Object.values(this.entries.table ?? {})) assertFullTextIndexes(table);
@@ -168,6 +190,10 @@ export class PostgresSchema extends SqlNamespaceBase {
 
   get extension(): Readonly<Record<string, PostgresExtension>> {
     return this.entries.extension ?? Object.freeze({});
+  }
+
+  get foreign_key(): Readonly<Record<string, PostgresForeignKey>> {
+    return this.entries.foreign_key ?? Object.freeze({});
   }
 
   /**

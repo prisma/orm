@@ -22,7 +22,6 @@ import { canonicalizeJson } from '@internal/framework-components/utils';
 import { isPslIdentifier, NAME_THE_PSL_SOURCE_LOSES } from '@internal/psl-parser';
 import { sqlTextsReadBack } from '@internal/sql-contract/sql-expression';
 import {
-  type ForeignKey,
   type Index,
   nonEmptyTypeParams,
   type SqlStorage,
@@ -392,46 +391,6 @@ export function refuseColumnControl(column: StorageColumn, coordinate: string): 
   );
 }
 
-/** Refuses a storage table no model is stored in, and a column no field or variant link stores. */
-export function refuseUnmodelledTablesAndColumns(
-  contract: Contract<SqlStorage>,
-  models: readonly ModelWithTable[],
-  variants: ReadonlyMap<ModelWithTable, VariantInfo | undefined>,
-): void {
-  const tableKey = (namespaceId: string, tableName: string) =>
-    JSON.stringify([namespaceId, tableName]);
-  const coveredColumns = new Map<string, Set<string>>();
-  for (const entry of models) {
-    const key = tableKey(entry.namespaceId, entry.tableName);
-    const columns = coveredColumns.get(key) ?? new Set<string>();
-    for (const column of entry.ownColumns) columns.add(column);
-    for (const column of variantLinkColumns(entry, variants.get(entry))) columns.add(column);
-    coveredColumns.set(key, columns);
-  }
-  for (const [namespaceId, namespace] of Object.entries(contract.storage.namespaces)) {
-    for (const [tableName, table] of Object.entries(namespace.entries.table ?? {})) {
-      const covered = coveredColumns.get(tableKey(namespaceId, tableName));
-      if (covered === undefined) {
-        throw unsupported(
-          `table "${namespaceId}"."${tableName}" has no model stored in it, so it cannot be written in Prisma 8 PSL.`,
-          'PSL declares a table through the model stored in it.',
-          'Declare a model for the table, or keep authoring this contract in its current source.',
-          { namespaceId, table: tableName },
-        );
-      }
-      for (const column of Object.keys(table.columns)) {
-        if (covered.has(column)) continue;
-        throw unsupported(
-          `column "${namespaceId}"."${tableName}"."${column}" is not stored by any field, so it cannot be written in Prisma 8 PSL.`,
-          'PSL declares a column through the field stored in it; the only columns the PSL source adds are the primary key columns that link a multi-table variant to its base.',
-          'Add a field for the column, or keep authoring this contract in its current source.',
-          { namespaceId, table: tableName, column },
-        );
-      }
-    }
-  }
-}
-
 // Models
 
 export function refuseModelOwner(entry: ModelWithTable): void {
@@ -648,12 +607,17 @@ export function refuseSqlTextThatDoesNotReadBack(
 
 // Relations
 
-export function refuseToOneRelationWithoutForeignKey(modelName: string, fieldName: string): never {
+export function refuseStandaloneForeignKeyToOtherContractSpace(input: {
+  readonly namespaceId: string;
+  readonly table: string;
+  readonly space: string | undefined;
+}): void {
+  if (input.space === undefined) return;
   throw unsupported(
-    `relation "${modelName}.${fieldName}" has no foreign key in storage, which Prisma 8 PSL cannot express.`,
-    'A to-one relation is authored as `@relation(fields:…, references:…)`, which always lowers to a foreign key.',
-    'Declare a foreign key for the relation, or keep authoring this contract in its current source.',
-    { model: modelName, field: fieldName },
+    `A foreign key on "${input.namespaceId}.${input.table}" targets contract space "${input.space}", which a standalone foreign_key block cannot reference.`,
+    'Standalone foreign_key blocks currently require source and target models in this contract.',
+    KEEP_SOURCE,
+    { namespaceId: input.namespaceId, table: input.table, space: input.space },
   );
 }
 
@@ -667,29 +631,6 @@ export function refuseUnnamedForeignKeyBacking(modelName: string, fieldName: str
     'Give the key a name, or keep authoring this contract in its current source.',
     { model: modelName, field: fieldName },
   );
-}
-
-/**
- * A foreign key no relation travels has no PSL form: the PSL source derives every foreign key from
- * a `@relation`, so this one would be lost.
- */
-export function refuseUntravelledForeignKeys(
-  entry: ModelWithTable,
-  variant: VariantInfo | undefined,
-  travelled: ReadonlySet<ForeignKey>,
-): void {
-  for (const fk of entry.table.foreignKeys) {
-    if (travelled.has(fk) || isVariantLinkForeignKey(fk, variant)) continue;
-    if (variant?.singleTable === true && !fk.source.columns.every((c) => entry.ownColumns.has(c))) {
-      continue;
-    }
-    throw unsupported(
-      `table "${entry.namespaceId}"."${entry.tableName}" has a foreign key on (${fk.source.columns.join(', ')}) that no relation of model "${entry.name}" travels, which cannot be written in Prisma 8 PSL.`,
-      'The PSL source derives every foreign key from a `@relation` field; a foreign key without one has no PSL form.',
-      'Declare a relation over the foreign key, or keep authoring this contract in its current source.',
-      { namespaceId: entry.namespaceId, table: entry.tableName, columns: fk.source.columns },
-    );
-  }
 }
 
 export function refuseRelationToOtherContractSpace(input: {
@@ -831,7 +772,9 @@ export function refuseUnwrittenNamespaces(input: {
   const { contract } = input;
   const storageNamespaces = new Set([DEFAULT_NAMESPACE_ID, ...input.writtenStorageNamespaces]);
   const defaultDomain = contract.domain.namespaces[DEFAULT_NAMESPACE_ID];
-  const domainNamespaces = new Set(input.models.map((entry) => entry.namespaceId));
+  const domainNamespaces = new Set(
+    input.models.filter((entry) => entry.ignored !== true).map((entry) => entry.namespaceId),
+  );
   if (domainNamespaces.size === 0 || Object.keys(defaultDomain?.enum ?? {}).length > 0) {
     domainNamespaces.add(DEFAULT_NAMESPACE_ID);
   }
@@ -917,7 +860,9 @@ export function refuseUnderivedRoots(
   models: readonly ModelWithTable[],
   variants: ReadonlyMap<ModelWithTable, VariantInfo | undefined>,
 ): void {
-  const tableEntries = models.filter((entry) => variants.get(entry)?.singleTable !== true);
+  const tableEntries = models.filter(
+    (entry) => entry.ignored !== true && variants.get(entry)?.singleTable !== true,
+  );
   const tableNameCounts = new Map<string, number>();
   for (const entry of tableEntries) {
     tableNameCounts.set(entry.tableName, (tableNameCounts.get(entry.tableName) ?? 0) + 1);
@@ -1092,6 +1037,7 @@ const PRINTED_ENTRY_KINDS: ReadonlySet<string> = new Set([
   'policy',
   'role',
   'extension',
+  'foreign_key',
 ]);
 
 export function refuseUnprintedEntryKinds(

@@ -14,7 +14,8 @@ import {
  * observed from the database this suite runs against, not a hand-written guess.
  * Postgres reprints predicates in its own normalized form — adding casts,
  * re-parenthesizing — which is exactly why introspection stores the body
- * verbatim and never parses it.
+ * without rewriting its SQL tokens. Only surrounding whitespace is discarded,
+ * so a multiline CASE body can also round-trip through a PSL SQL literal.
  */
 describe('check-constraint introspection', { concurrent: false }, () => {
   let database: Awaited<ReturnType<typeof createTestDatabase>>;

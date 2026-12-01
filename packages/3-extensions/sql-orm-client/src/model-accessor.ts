@@ -13,7 +13,11 @@ import {
   SubqueryExpr,
 } from '@internal/sql-relational-core/ast';
 import { codecRefForStorageColumn } from '@internal/sql-relational-core/codec-descriptor-registry';
-import type { Expression, ScopeField } from '@internal/sql-relational-core/expression';
+import {
+  type Expression,
+  type ScopeField,
+  scopeFieldForStorageColumn,
+} from '@internal/sql-relational-core/expression';
 import {
   createIndexReferences,
   type IndexReference,
@@ -323,9 +327,7 @@ function createModelAccessorInScope<
         return createScalarFieldAccessor(
           fieldTable,
           columnName,
-          column.codecId,
-          column.nullable,
-          codec,
+          scopeFieldForStorageColumn(column, codec),
           traits,
           operations,
           context,
@@ -342,14 +344,13 @@ function createModelAccessorInScope<
 function createScalarFieldAccessor(
   table: AliasedTable,
   columnName: string,
-  codecId: string,
-  nullable: boolean,
-  codec: CodecRef | undefined,
+  field: ScopeField,
   traits: readonly string[],
   operations: readonly NamedOp[],
   context: ExecutionContext,
 ): Partial<ComparisonMethodFns<unknown>> {
   const column = table.column(columnName);
+  const codec = field.codec;
   const comparisonEntries: Array<[string, unknown]> = [];
   for (const [name, meta] of Object.entries(COMPARISON_METHODS_META)) {
     if (meta.traits.some((t) => !traits.includes(t))) continue;
@@ -360,7 +361,7 @@ function createScalarFieldAccessor(
     Expression<ScopeField> & Record<string, unknown>,
     'scalar field accessor combines the expression protocol with generated comparison methods'
   >({
-    returnType: { codecId, nullable, codec },
+    returnType: field,
     buildAst: () => column,
     ...Object.fromEntries(comparisonEntries),
   });

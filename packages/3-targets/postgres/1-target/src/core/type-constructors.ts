@@ -1,5 +1,6 @@
 import type { AuthoringTypeNamespace } from '@internal/framework-components/authoring';
 import {
+  PG_DATE_DATE_CODEC_ID,
   PG_INTERVAL_STRING_CODEC_ID,
   PG_TIMESTAMP_DATE_CODEC_ID,
   PG_TIMESTAMP_INSTANT_CODEC_ID,
@@ -214,6 +215,12 @@ export const postgresExplicitTypes = {
     documentation: 'A PostgreSQL date represented as ISO 8601 text rather than Temporal.PlainDate.',
     output: { codecId: 'pg/date-string@1' },
   },
+  DateJsDate: {
+    kind: 'typeConstructor',
+    documentation:
+      'A PostgreSQL date read as a JavaScript Date at UTC midnight and written as its UTC calendar day.',
+    output: { codecId: PG_DATE_DATE_CODEC_ID },
+  },
   TimestampString: {
     kind: 'typeConstructor',
     documentation: 'A timestamp without a time zone represented as ISO 8601 text.',
@@ -393,12 +400,12 @@ export const postgresConvenienceDateTimeTypes = {
   Date: {
     kind: 'typeChoice',
     documentation:
-      'A calendar date. `as` is what the application reads: string, such as "2024-02-29", or temporal (Temporal.PlainDate).',
+      'A calendar date. `as` is what the application reads: string, such as "2024-02-29", temporal (Temporal.PlainDate), or jsDate (a Date at UTC midnight).',
     args: [
       {
         kind: 'option',
         name: 'as',
-        values: ['string', 'temporal'],
+        values: ['string', 'temporal', 'jsDate'],
         default: 'string',
         optional: true,
       },
@@ -407,6 +414,7 @@ export const postgresConvenienceDateTimeTypes = {
     choices: [
       { when: { as: 'string', storage: 'date' }, type: 'DateString' },
       { when: { as: 'temporal', storage: 'date' }, type: 'DateTemporal' },
+      { when: { as: 'jsDate', storage: 'date' }, type: 'DateJsDate' },
     ],
   },
   Time: {

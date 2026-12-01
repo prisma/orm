@@ -15,14 +15,14 @@ import {
 } from './refusal-support';
 
 describe('parts of the contract no model carries', () => {
-  it('refuses a table no model is stored in', () => {
+  it('prints a table no model is stored in as an ignored model', () => {
     expect(
       printingWidget({
         tables: {
           audit_log: { columns: { id: INT_COLUMN }, uniques: [], indexes: [], foreignKeys: [] },
         },
       }),
-    ).toThrow(refusal({ namespaceId: 'public', table: 'audit_log' }));
+    ).not.toThrow();
   });
 
   it('refuses a value set no enum derives', () => {

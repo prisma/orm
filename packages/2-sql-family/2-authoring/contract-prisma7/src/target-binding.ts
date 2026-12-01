@@ -1,6 +1,7 @@
 import type { JsonValue } from '@internal/contract/types';
 import type { TargetPackRef } from '@internal/framework-components/components';
 import type { SqlNamespaceBase, SqlNamespaceInput } from '@internal/sql-contract/types';
+import type { Prisma7IndexSort } from './indexes';
 import type { Prisma7ExtensionPack, Prisma7TypeMap } from './native-types';
 
 export interface Prisma7ColumnType {
@@ -56,6 +57,8 @@ export interface Prisma7TargetBinding {
   readonly extensions: Prisma7DatabaseExtensions;
   /** Prisma 7 index `type` names to the target's index types. */
   readonly indexTypes: Readonly<Record<string, string>>;
+  /** An ordered secondary-index element, using the target's identifier quoting. */
+  readonly renderIndexElement: (column: string, sort: Prisma7IndexSort | undefined) => string;
   /** The longest identifier the database keeps, in bytes. Prisma 7 cuts the names it generates to fit. */
   readonly identifierMaxBytes: number;
   /** The names the target's migration planner gives a primary key or foreign key the contract leaves unnamed. */

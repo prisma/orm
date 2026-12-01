@@ -67,7 +67,6 @@ import type {
   PrimaryKeyInput,
   SqlCheckConstraintIRInput,
   SqlColumnIRInput,
-  SqlForeignKeyIRInput,
   SqlIndexIRInput,
   SqlReferentialAction,
   SqlUniqueIRInput,
@@ -120,6 +119,7 @@ import {
 import {
   PostgresDatabaseSchemaNode,
   PostgresExtensionSchemaNode,
+  type PostgresForeignKeySchemaNodeInput,
   PostgresNamespaceSchemaNode,
   PostgresNativeEnumSchemaNode,
   PostgresPolicySchemaNode,
@@ -132,6 +132,10 @@ import { ifDefined } from '@internal/utils/defined';
 import { adapterError } from './adapter-errors';
 import { postgresAdapterCapabilities } from './capabilities';
 import { encodeControlQueryParams } from './control-codecs';
+import {
+  type IntrospectedIndexElement,
+  introspectedIndexElements,
+} from './introspected-index-elements';
 import {
   execute,
   infoSchemaTables,
@@ -987,6 +991,7 @@ export class PostgresControlAdapter implements SqlControlAdapter<'postgres'> {
       referenced_column_name: string;
       delete_rule: string;
       update_rule: string;
+      delete_column: boolean | null;
     }>(
       `SELECT
            cl.relname AS table_name,
@@ -996,6 +1001,11 @@ export class PostgresControlAdapter implements SqlControlAdapter<'postgres'> {
            ref_ns.nspname AS referenced_table_schema,
            ref_cl.relname AS referenced_table_name,
            ref_att.attname AS referenced_column_name,
+           CASE
+             WHEN to_jsonb(con)->'confdelsetcols' IS NULL
+               OR to_jsonb(con)->'confdelsetcols' = 'null'::jsonb THEN NULL
+             ELSE (to_jsonb(con)->'confdelsetcols') @> to_jsonb(a.attnum)
+           END AS delete_column,
            CASE con.confdeltype
              WHEN 'a' THEN 'NO ACTION'
              WHEN 'r' THEN 'RESTRICT'
@@ -1065,6 +1075,7 @@ export class PostgresControlAdapter implements SqlControlAdapter<'postgres'> {
       where_predicate: string | null;
       attname: string | null;
       element_def: string | null;
+      sort_options: number;
       index_position: number;
       amname: string | null;
       // `pg_index.reloptions` is raw Postgres array text, not a JS array.
@@ -1097,6 +1108,8 @@ export class PostgresControlAdapter implements SqlControlAdapter<'postgres'> {
            pg_get_expr(ix.indpred, ix.indrelid) AS where_predicate,
            a.attname,
            CASE WHEN 0 = ANY(ix.indkey::int[]) THEN pg_get_indexdef(ix.indexrelid, k.ord::int, true) END AS element_def,
+           CASE WHEN pg_index_column_has_property(ix.indexrelid, k.ord::int, 'orderable')
+             THEN COALESCE(ix.indoption[k.ord::int - 1], 0) ELSE 0 END AS sort_options,
            k.ord AS index_position,
            am.amname,
            ic.reloptions
@@ -1123,8 +1136,11 @@ export class PostgresControlAdapter implements SqlControlAdapter<'postgres'> {
     //
     // `pg_get_expr(c.conbin, c.conrelid)` yields the bare predicate — no
     // `CHECK (…)` wrapper and no `NOT VALID` / `NO INHERIT` suffix, since those
-    // qualify the constraint rather than the expression. The body is stored
-    // verbatim and never parsed: Postgres reprints predicates in its own
+    // qualify the constraint rather than the expression. Only surrounding
+    // whitespace is trimmed; the body is never parsed or rewritten. Postgres
+    // prefixes a CASE expression with a newline, which a PSL SQL literal
+    // cannot retain. Whitespace inside SQL string literals stays verbatim.
+    // Postgres reprints predicates in its own
     // normalized form (a `varchar` membership test comes back as
     // `((col)::text = ANY ((ARRAY[…])::text[]))`), so any structured reading of
     // it would drift against the authored text.
@@ -1179,7 +1195,7 @@ export class PostgresControlAdapter implements SqlControlAdapter<'postgres'> {
         name: string;
         columns: Record<string, SqlColumnIRInput>;
         primaryKey?: PrimaryKeyInput;
-        foreignKeys: readonly SqlForeignKeyIRInput[];
+        foreignKeys: readonly PostgresForeignKeySchemaNodeInput[];
         uniques: readonly SqlUniqueIRInput[];
         indexes: readonly SqlIndexIRInput[];
         checks?: SqlCheckConstraintIRInput[];
@@ -1270,6 +1286,7 @@ export class PostgresControlAdapter implements SqlControlAdapter<'postgres'> {
           name: string;
           deleteRule: string;
           updateRule: string;
+          onDeleteColumns: string[] | undefined;
         }
       >();
       for (const fkRow of fksByTable.get(tableName) ?? []) {
@@ -1277,6 +1294,7 @@ export class PostgresControlAdapter implements SqlControlAdapter<'postgres'> {
         if (existing) {
           existing.columns.push(fkRow.column_name);
           existing.referencedColumns.push(fkRow.referenced_column_name);
+          if (fkRow.delete_column === true) existing.onDeleteColumns?.push(fkRow.column_name);
         } else {
           foreignKeysMap.set(fkRow.constraint_name, {
             columns: [fkRow.column_name],
@@ -1286,24 +1304,31 @@ export class PostgresControlAdapter implements SqlControlAdapter<'postgres'> {
             name: fkRow.constraint_name,
             deleteRule: fkRow.delete_rule,
             updateRule: fkRow.update_rule,
+            onDeleteColumns:
+              typeof fkRow.delete_column !== 'boolean'
+                ? undefined
+                : fkRow.delete_column
+                  ? [fkRow.column_name]
+                  : [],
           });
         }
       }
-      const foreignKeys: readonly SqlForeignKeyIRInput[] = Array.from(foreignKeysMap.values()).map(
-        (fk) => ({
-          columns: freezeStringArray(fk.columns),
-          referencedTable: fk.referencedTable,
-          referencedSchema: fk.referencedSchema,
-          referencedColumns: freezeStringArray(fk.referencedColumns),
-          name: fk.name,
-          ...ifDefined('onDelete', mapReferentialAction(fk.deleteRule)),
-          ...ifDefined('onUpdate', mapReferentialAction(fk.updateRule)),
-          dependsOn: [
-            postgresTableDependsOn(fk.referencedSchema, fk.referencedTable),
-            ...postgresColumnDependsOn(schema, tableName, fk.columns),
-          ],
-        }),
-      );
+      const foreignKeys: readonly PostgresForeignKeySchemaNodeInput[] = Array.from(
+        foreignKeysMap.values(),
+      ).map((fk) => ({
+        columns: freezeStringArray(fk.columns),
+        referencedTable: fk.referencedTable,
+        referencedSchema: fk.referencedSchema,
+        referencedColumns: freezeStringArray(fk.referencedColumns),
+        name: fk.name,
+        ...ifDefined('onDelete', mapReferentialAction(fk.deleteRule)),
+        ...ifDefined('onUpdate', mapReferentialAction(fk.updateRule)),
+        ...ifDefined('onDeleteColumns', fk.onDeleteColumns),
+        dependsOn: [
+          postgresTableDependsOn(fk.referencedSchema, fk.referencedTable),
+          ...postgresColumnDependsOn(schema, tableName, fk.columns),
+        ],
+      }));
 
       // Process unique constraints (excluding those that are also PKs)
       const pkConstraints = pkConstraintsByTable.get(tableName) ?? new Set();
@@ -1336,7 +1361,7 @@ export class PostgresControlAdapter implements SqlControlAdapter<'postgres'> {
         string,
         {
           name: string;
-          elements: { attname: string | null; elementDef: string | null }[];
+          elements: IntrospectedIndexElement[];
           unique: boolean;
           where: string | null;
           type: string | undefined;
@@ -1346,7 +1371,11 @@ export class PostgresControlAdapter implements SqlControlAdapter<'postgres'> {
       for (const idxRow of indexesByTable.get(tableName) ?? []) {
         const existing = indexesMap.get(idxRow.indexname);
         if (existing) {
-          existing.elements.push({ attname: idxRow.attname, elementDef: idxRow.element_def });
+          existing.elements.push({
+            attname: idxRow.attname,
+            elementDef: idxRow.element_def,
+            sortOptions: idxRow.sort_options ?? 0,
+          });
         } else {
           // SqlIndexIR's constructor normalizes the btree default to absent
           // for both derivation paths.
@@ -1354,7 +1383,13 @@ export class PostgresControlAdapter implements SqlControlAdapter<'postgres'> {
           const indexOptions = parsePgReloptions(idxRow.reloptions, idxRow.indexname);
           indexesMap.set(idxRow.indexname, {
             name: idxRow.indexname,
-            elements: [{ attname: idxRow.attname, elementDef: idxRow.element_def }],
+            elements: [
+              {
+                attname: idxRow.attname,
+                elementDef: idxRow.element_def,
+                sortOptions: idxRow.sort_options ?? 0,
+              },
+            ],
             unique: idxRow.indisunique,
             where: idxRow.where_predicate,
             type: indexType,
@@ -1367,7 +1402,8 @@ export class PostgresControlAdapter implements SqlControlAdapter<'postgres'> {
         // cannot resolve — its attname is null. Any such element makes the
         // whole index an expression node: the entire element list (real
         // columns included) is carried as one opaque reprinted string.
-        const isExpression = idx.elements.some((el) => el.attname === null);
+        const elements = introspectedIndexElements(idx.elements);
+        const isExpression = elements.expression !== undefined;
         const columnNames = idx.elements.flatMap((el) => (el.attname !== null ? [el.attname] : []));
         const base = {
           naming: namingOfLiveName(idx.name),
@@ -1386,9 +1422,7 @@ export class PostgresControlAdapter implements SqlControlAdapter<'postgres'> {
             isExpression ? Object.keys(columns) : columnNames,
           ),
         };
-        return isExpression
-          ? { ...base, expression: idx.elements.map((el) => el.elementDef ?? '').join(', ') }
-          : { ...base, columns: Object.freeze([...columnNames]) };
+        return { ...base, ...elements };
       });
 
       // Every check row becomes a node — nothing is skipped. `namingOfLiveName`
@@ -1399,7 +1433,7 @@ export class PostgresControlAdapter implements SqlControlAdapter<'postgres'> {
       const checksForTable: SqlCheckConstraintIRInput[] = (checksByTable.get(tableName) ?? []).map(
         (checkRow) => ({
           naming: namingOfLiveName(checkRow.constraint_name),
-          expression: checkRow.check_expression,
+          expression: checkRow.check_expression.trim(),
           // Every column of the table — the predicate is opaque, so which
           // columns it constrains is unknowable here. Postgres drops a check
           // along with any column it covers, so the check must be torn down

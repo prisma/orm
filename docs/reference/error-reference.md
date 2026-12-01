@@ -342,7 +342,6 @@ A model declares an empty unique constraint (a unique with no fields), raised du
   - a value-object member uses a codec that names a native type only from type parameters the member does not carry (meta: `coordinate`, `codecId`);
   - a model stores a column under a field name the model does not declare (meta: `namespaceId`, `modelName`, `field`);
   - a column has its own control policy (meta: `coordinate`, `control`);
-  - a table has no model stored in it (meta: `namespaceId`, `table`), or a column is stored by no field, other than the primary key columns that link a multi-table variant to its base (meta: `namespaceId`, `table`, `column`).
 - Models:
   - a model has an owner (meta: `namespaceId`, `modelName`, `owner`);
   - a multi-table variant is linked to its base other than through the base's primary key columns as its unnamed primary key and an unnamed foreign key that cascades on delete (meta: `namespaceId`, `modelName`);
@@ -356,9 +355,8 @@ A model declares an empty unique constraint (a unique with no fields), raised du
   - an index has options but no type (meta: `namespaceId`, `table`, `index`), or an option whose value is not a string (meta: `namespaceId`, `table`, `index`, `key`);
   - an index's `expression` or `where`, a check's `expression` other than a derived check's, a policy's `using` or `withCheck`, or a column's function default holds SQL that a `sql` literal cannot write back unchanged, because reading the literal removes indentation shared by every line, blank lines at the start or end, a carriage return or a whitespace-only line. Write the SQL in that canonical form in the contract's source (meta: `namespaceId`, `table`, `name`; for a policy `namespaceId`, `table`, `policy`; for a default `coordinate`). `contract infer` prints such a default with a note instead; [ADR 268](../architecture%20docs/adrs/ADR%20268%20-%20Raw%20SQL%20is%20a%20value%20of%20the%20data%20type%20sql-expression.md#column-defaults-that-do-not-read-back) explains why the two commands differ.
 - Relations:
-  - a to-one relation has no foreign key behind it (meta: `model`, `field`);
   - a relation's foreign key is backed by a primary key or unique constraint that has more columns than the foreign key and no name, so its `@relation` cannot name it with `index:` (meta: `model`, `field`);
-  - a foreign key has no relation that travels it (meta: `namespaceId`, `table`, `columns`);
+  - a standalone physical foreign key targets a model in another contract space, or inference encounters such a foreign key with delete-action columns (meta: `table`, `space`);
   - a relation targets a model in another contract space, which the printer does not write yet (meta: `model`, `field`, `space`);
   - a many-to-many relation goes through a table whose model has no relation back to the relation's model (meta: `model`, `field`);
   - a one-to-many or one-to-one relation has no foreign key of its own, and the model it targets has no relation back that holds the foreign key (meta: `model`, `field`);
@@ -1149,7 +1147,7 @@ A `groupBy().having()` expression uses a kind the grouped-having compiler does n
 
 ### ORM.INCLUDE_INVALID
 
-An `include()` usage is structurally invalid: the refinement callback returned something that is not a collection, include-scalar selector, or `combine()` descriptor; a `combine()` branch is invalid or empty; or an include-only action was called outside an `include()` refinement callback. Payload: `relation`, `branch`, `action`.
+An `include()` usage is structurally invalid: the refinement callback returned something that is not a collection, include-scalar selector, or `combine()` descriptor; a result or branch has incomplete table state; a `combine()` branch is invalid or empty; or an include-only action was called outside an `include()` refinement callback. Missing table scopes, root tables and variant maps are refused before planning or execution. Payload: `relation`, `branch`, `action`.
 
 ### ORM.INCLUDE_UNSUPPORTED
 
@@ -1470,13 +1468,17 @@ On MongoDB, `prepare(declaration, callback)` found a placeholder in the plan who
 
 A whole-query raw statement returned a result that omits a column its row spec declares. The runtime never parses the SQL, so the spec is its only description of the result: a column the spec names and the statement does not return is a mismatch the caller has to resolve, by correcting the spec or the statement. Distinct from `RUNTIME.DECODE_FAILED`, which means a codec rejected a value the runtime did expect. Surplus result columns the spec does not declare are dropped silently and never raise this. See [ADR 247](../architecture%20docs/adrs/ADR%20247%20-%20Whole-query%20raw%20SQL%20is%20the%20fragment%20mechanism%20at%20statement%20position.md). Payload: `column`, `declaredColumns`, `resultColumns`.
 
+### RUNTIME.RAW_SQL_EMPTY_JOIN
+
+The native raw tag's `join()` received an empty list. A join must contain at least one value or fragment. Use the tag's `empty` fragment when a clause is intentionally omitted; an empty list does not invent a SQL predicate or value. Raised during authoring, before a plan can execute. Payload: none.
+
 ### RUNTIME.RAW_SQL_UNSUPPORTED_INTERPOLATION
 
 A raw-SQL tagged template interpolated a JS value whose type cannot be auto-inferred to a codec (anything other than number, bigint, string, boolean, or Uint8Array). Wrap the value in `param(...)` with an explicit codec.
 
 ### RUNTIME.SAVEPOINT_OPTIONS_UNSUPPORTED
 
-`transaction(fn, options)` was called with options on an activity handle opened inside a transaction: on a transaction or savepoint, through a `withTransaction` context, nested in such a handle, or on a held connection whose transaction was open when the handle started. Such a handle runs `fn` in a savepoint, which has the isolation level and timeout of the transaction it is in. No savepoint is opened, nothing is sent, and `fn` is not called. Call `transaction(fn)` without options. Payload: `options`, the options that were passed.
+Options were supplied to a savepoint entrypoint: `tx.transaction(fn, options)`, a low-level transaction's `transaction(options)`, or `transaction(fn, options)` on an activity handle opened inside a transaction. A savepoint inherits its surrounding transaction's isolation and timeout. No savepoint is opened, nothing is sent, and the callback is not called. This also applies when JavaScript or structural TypeScript assignment hides the original method's lack of an options parameter. Call without options; explicit `undefined` is omission. Payload: `options`, the options that were passed.
 
 ### RUNTIME.SQL_MODE_UNSUPPORTED
 
@@ -1496,6 +1498,10 @@ It is raised on **reads**: selecting the column is enough. A Temporal codec chec
 This error never occurs in the control plane. The CLI commands, `node migration.ts`, the Vite plugin, the language server and the programmatic control client all load `prisma.config.ts` or the control descriptors, and so load the target's control entry. The target's control entry (`@internal/target-postgres/control`, `@internal/target-sqlite/control`, `@internal/target-mysql/control`, `@internal/target-mongo/control`) sets the fallback `Temporal`, from `temporal-polyfill`, when it is loaded. It does not set `globalThis.Temporal`. `temporal-polyfill` is a required peer dependency of `@prisma/orm-postgres`, `@prisma/orm-target-postgres`, `@prisma/orm-sqlite`, `@prisma/orm-target-sqlite`, `@prisma/orm-mysql`, `@prisma/orm-target-mysql`, `@prisma/orm-mariadb`, `@prisma/orm-target-mariadb`, `@prisma/orm-mongo` and `@prisma/orm-target-mongo`. npm, pnpm and bun install it automatically; a project that uses Yarn adds it to its own dependencies. When it is not installed, loading the control entry fails because Node.js cannot find the package `temporal-polyfill`, not with this error. The fallback is held once per process, and every codec in the process uses it. An application process that loads no control-plane code and has no global `Temporal` gets `RUNTIME.TEMPORAL_UNAVAILABLE`. An application that loads control-plane code in its own process, such as server code under `vite dev` with the Prisma Vite plugin or a script that calls the control client, decodes dates without its own `Temporal`, and then fails in production. An application that uses the Temporal codecs must load its own `Temporal`.
 
 In the application, install a global implementation before any query runs (`import 'temporal-polyfill/full/global'`), or write the column as a convenience type at its default, which needs no Temporal at all: `DateTime` reads a JavaScript `Date`, and `Date`, `Time` and `Duration` read ISO 8601 strings. `temporal.CreatedAt` and `temporal.UpdatedAt` are `DateTime` and need none either.
+
+### RUNTIME.INVALID_TRANSACTION_START_TIMEOUT
+
+The SQL runtime callback helper received a `startTimeout` outside integer milliseconds 1..2147483647. Rejected before acquisition; omission, undefined and null disable this admission deadline. Public PostgreSQL facades validate their options earlier with `RUNTIME.ARGUMENT_INVALID`. Payload: `startTimeout`.
 
 ### RUNTIME.INVALID_TRANSACTION_TIMEOUT
 
@@ -1522,6 +1528,10 @@ Rolling back after callback failure itself failed; the connection is destroyed r
 ### RUNTIME.TRANSACTION_SUSPENDED
 
 A statement, `commit()`, `rollback()` or `transaction()` was sent on a transaction or savepoint while a savepoint opened above it is still open, or a statement was sent on the connection while its transaction has an open savepoint. Work sent below an open savepoint would be undone by its `ROLLBACK TO SAVEPOINT`, and a second savepoint opened beside it would be undone the same way. The message names the top of the stack, the innermost open savepoint. Nothing is sent to the database, and the transaction or savepoint can be used again once the savepoints above it commit or roll back. The outer transaction's `rollback()` after its timeout is the exception: it sends `ROLLBACK` while savepoints are open, and those savepoints then refuse work with `RUNTIME.TRANSACTION_CLOSED`. Payload: `savepointId`, the activity ID of the innermost open savepoint; `undefined` while that savepoint's `activityStarted` hooks run.
+
+### RUNTIME.TRANSACTION_START_TIMEOUT
+
+The transaction's startup deadline expired during marker verification, connection acquisition, start middleware or BEGIN. Its callback is never admitted. A late acquired connection is released without BEGIN; a connection whose BEGIN was already sent is destroyed. Late promise completion cannot start deferred work. This deadline is independent of the callback's execution timeout. Payload: `startTimeout` in milliseconds. See [PostgreSQL startup timeouts](transaction-options.md#postgresql-startup-timeout).
 
 ### RUNTIME.TRANSACTION_TIMEOUT
 
@@ -1552,6 +1562,10 @@ Using a driver, a client, or the CLI control client before `connect(...)` has be
 ### DRIVER.PREPARE_FAILED
 
 A prepared statement failed again after the PostgreSQL driver discarded a stale handle and retried with a fresh handle. The normalized PostgreSQL error is attached as `cause`. Payload: `handle`.
+
+### DRIVER.TRANSACTION_ROLLED_BACK
+
+PostgreSQL answered COMMIT with a ROLLBACK command tag because the transaction was already aborted. The callback's earlier writes did not commit, even if it caught the original SQL error. The native callback helper reports `RUNTIME.TRANSACTION_COMMIT_FAILED` with this error as its cause. Use an explicit savepoint around recoverable SQL work. Payload: none.
 
 ## MIGRATION
 

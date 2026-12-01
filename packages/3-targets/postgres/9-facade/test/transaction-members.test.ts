@@ -221,6 +221,39 @@ describe.each(['pooled', 'serverless'] as const)('%s transaction isolation', (tr
     await db.close();
   });
 
+  it.each([
+    [{ startTimeout: 10, timeout: 100 }, undefined, true],
+    [{ startTimeout: 10, timeout: 100 }, { startTimeout: undefined }, true],
+    [{ startTimeout: 10, timeout: 100 }, { startTimeout: null }, false],
+    [{ startTimeout: null, timeout: 100 }, { startTimeout: 1 }, true],
+  ] as const)(
+    'resolves startup independently: global %j local %j',
+    async (global, local, expires) => {
+      const db = await client(global);
+      const runtime = db.runtime();
+      const acquire = runtime.connection.bind(runtime);
+      const resume = deferred();
+      vi.spyOn(runtime, 'connection').mockImplementation(async (...args) => {
+        await resume.promise;
+        return acquire(...args);
+      });
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
+      const callback = vi.fn(async () => 42);
+      const run = db.transaction(callback, local);
+      const outcome = expires
+        ? expect(run).rejects.toMatchObject({ code: 'RUNTIME.TRANSACTION_START_TIMEOUT' })
+        : expect(run).resolves.toBe(42);
+      await vi.advanceTimersByTimeAsync(20);
+      expect(callback).not.toHaveBeenCalled();
+      if (expires) await outcome;
+      resume.resolve();
+      await outcome;
+      expect(callback).toHaveBeenCalledTimes(expires ? 0 : 1);
+      expect(vi.getTimerCount()).toBe(0);
+      await db.close();
+    },
+  );
+
   it('destroys an uncertain failed isolation start without invoking the callback', async () => {
     const db = await client({ isolationLevel: 'Serializable', timeout: 10 });
     recorded.statements.length = 0;
@@ -240,6 +273,9 @@ describe.each(['pooled', 'serverless'] as const)('%s transaction isolation', (tr
     ...[0, -1, 0.5, Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY, 2147483648].map(
       (timeout) => ({ timeout }),
     ),
+    ...[0, -1, 0.5, Number.NaN, Number.POSITIVE_INFINITY, 2147483648].map((startTimeout) => ({
+      startTimeout,
+    })),
     null,
     1,
     'Serializable',

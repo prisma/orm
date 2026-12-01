@@ -27,10 +27,12 @@ export function conflictKeysOf(
     const primaryKey = table.primaryKey?.columns;
     return primaryKey === undefined || primaryKey.length === 0 ? [] : [primaryKey];
   }
-  const uniqueIndexes = table.indexes.flatMap((index) =>
-    index.unique && index.columns !== undefined ? [index.columns] : [],
+  // Full unique indexes are already unconditional row keys. A partial index
+  // can still cause an insert conflict without identifying an arbitrary row.
+  const partialUniqueIndexes = table.indexes.flatMap((index) =>
+    index.unique && index.where !== undefined && index.columns !== undefined ? [index.columns] : [],
   );
-  return [...resolveUniqueKeyColumnSets(contract, namespaceId, tableName), ...uniqueIndexes];
+  return [...resolveUniqueKeyColumnSets(contract, namespaceId, tableName), ...partialUniqueIndexes];
 }
 
 export function rowThatCannotConflict(

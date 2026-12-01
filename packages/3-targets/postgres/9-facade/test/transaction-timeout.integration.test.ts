@@ -12,7 +12,107 @@ const contract = contractFromJson<Contract>(contractJson);
 const connectionString = process.env['POSTGRES_TIMEOUT_TEST_URL'] ?? '';
 afterEach(() => vi.restoreAllMocks());
 
-describe.skipIf(connectionString === '')('native PostgreSQL callback deadlines', () => {
+describe.skipIf(connectionString === '')('native PostgreSQL transaction boundaries', () => {
+  it(
+    'rejects a COMMIT that PostgreSQL settles as ROLLBACK after a caught SQL error',
+    async () => {
+      const pool = new Pool({ connectionString, max: 1 });
+      const db = postgres({ contract, pg: pool, verifyMarker: false });
+      try {
+        await expect(
+          db.transaction(async (tx) => {
+            await expect(
+              tx
+                .query(tx.raw.sql`SELECT 1 / 0 AS value`.returnsRow({ value: 'pg/int4@1' }).build())
+                .toArray(),
+            ).rejects.toMatchObject({ sqlState: '22012' });
+            return { committed: true };
+          }),
+        ).rejects.toMatchObject({
+          code: 'RUNTIME.TRANSACTION_COMMIT_FAILED',
+          cause: { code: 'DRIVER.TRANSACTION_ROLLED_BACK' },
+        });
+        await expect(db.transaction(async () => 42)).resolves.toBe(42);
+      } finally {
+        await db.close();
+        await pool.end();
+      }
+    },
+    timeouts.databaseOperation,
+  );
+
+  it.each(['marker', 'begin'] as const)(
+    'closes a physical connection with a hung %s during startup and retries on a fresh lease',
+    async (phase) => {
+      const pool = new Pool({ connectionString, max: 1 });
+      const closed: Promise<void>[] = [];
+      let armed = true;
+      let intercepted = false;
+      pool.on('connect', (client) => {
+        closed.push(new Promise<void>((resolve) => client.once('end', resolve)));
+        const query = client.query.bind(client);
+        Object.defineProperty(client, 'query', {
+          configurable: true,
+          value(...args: unknown[]) {
+            const request = args[0];
+            const text =
+              typeof request === 'string'
+                ? request
+                : typeof request === 'object' && request !== null && 'text' in request
+                  ? request.text
+                  : undefined;
+            if (
+              armed &&
+              typeof text === 'string' &&
+              ((phase === 'marker' && text.includes('information_schema')) ||
+                (phase === 'begin' && text.startsWith('BEGIN')))
+            ) {
+              intercepted = true;
+              const delayed =
+                phase === 'marker'
+                  ? `SELECT marker_probe.* FROM (SELECT pg_sleep(30)) AS delay LEFT JOIN LATERAL (${text}) AS marker_probe ON TRUE`
+                  : `${text}; SELECT pg_sleep(30)`;
+              const replacement =
+                typeof request === 'string'
+                  ? delayed
+                  : {
+                      ...(typeof request === 'object' && request !== null ? request : {}),
+                      text: delayed,
+                    };
+              return Reflect.apply(query, client, [replacement, ...args.slice(1)]);
+            }
+            return Reflect.apply(query, client, args);
+          },
+        });
+      });
+      const db = postgres({
+        contract,
+        pg: pool,
+        verifyMarker: phase === 'marker' ? 'onFirstUse' : false,
+      });
+      try {
+        await pool.query('SELECT 1');
+        const expiredSocket = closed[0];
+        const callback = vi.fn(async () => 42);
+        await expect(db.transaction(callback, { startTimeout: 100 })).rejects.toMatchObject({
+          code: 'RUNTIME.TRANSACTION_START_TIMEOUT',
+        });
+        expect(intercepted).toBe(true);
+        expect(callback).not.toHaveBeenCalled();
+        expect(expiredSocket).toBeDefined();
+        await expiredSocket;
+        expect(pool.totalCount).toBe(0);
+        armed = false;
+        await expect(db.transaction(async () => 42, { startTimeout: 1000 })).resolves.toBe(42);
+        expect(closed).toHaveLength(2);
+      } finally {
+        await db.close();
+        await pool.end();
+      }
+    },
+    timeouts.databaseOperation,
+  );
+
   it.each(['pooled', 'owned', 'supplied'] as const)(
     'discards a %s connection with a parked cursor and accepts a fresh binding',
     async (transport) => {

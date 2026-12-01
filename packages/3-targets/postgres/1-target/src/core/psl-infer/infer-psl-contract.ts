@@ -22,11 +22,15 @@ import {
 import { isPslIdentifier, NAME_THE_PSL_SOURCE_LOSES } from '@internal/psl-parser';
 import { type SqlColumnIR, SqlSchemaIR, SqlTableIR } from '@internal/sql-schema-ir/types';
 import { invariant } from '@internal/utils/assertions';
+import { ifDefined } from '@internal/utils/defined';
 import { postgresError } from '../errors';
 import { DEFAULT_NAMESPACE_ID } from '../namespace-ids';
+import { PostgresForeignKey } from '../postgres-foreign-key';
 import { buildExtensionBlock } from '../psl-build/extension-block';
+import { buildForeignKeyBlock, foreignKeyBlockHead } from '../psl-build/foreign-key-block';
 import { SYNTHETIC_SPAN } from '../psl-build/psl-literals';
 import type { PostgresDatabaseSchemaNode } from '../schema-ir/postgres-database-schema-node';
+import { PostgresForeignKeySchemaNode } from '../schema-ir/postgres-foreign-key-schema-node';
 import type { PostgresPolicySchemaNode } from '../schema-ir/postgres-policy-schema-node';
 import { type InferredColumnDefaults, inferredColumnDefaults } from './infer-default-codec';
 import {
@@ -201,7 +205,12 @@ export async function inferPostgresPslContract(
   // wrap for the same reason. Block-free output stays flat and byte-identical
   // to the prior inference.
   let wrapNamespaceName: string | undefined;
-  if (enumDefinitions.size > 0 || policiesByTable.size > 0) {
+  const hasColumnActions = Object.values(tables).some((table) =>
+    table.foreignKeys.some(
+      (fk) => fk instanceof PostgresForeignKeySchemaNode && fk.onDeleteColumns !== undefined,
+    ),
+  );
+  if (enumDefinitions.size > 0 || policiesByTable.size > 0 || hasColumnActions) {
     const contentNamespaces = new Set([...enumNamespaceNames, ...tableNamespaceNames]);
     if (contentNamespaces.size > 1) {
       // Hard failure is the stated choice for BOTH triggers (enums and RLS
@@ -423,7 +432,68 @@ export function buildPslDocumentAst(
   }
 
   const models: PslModel[] = [];
+  const foreignKeyBlocks: PslExtensionBlock[] = [];
+  const usedForeignKeyHeads = new Set([
+    ...claimedTopLevelNames,
+    ...policyEmission.blocks.map((block) => block.name),
+  ]);
   for (const table of Object.values(schemaIR.tables)) {
+    const columnActions = table.foreignKeys.filter(
+      (fk): fk is PostgresForeignKeySchemaNode =>
+        fk instanceof PostgresForeignKeySchemaNode && fk.onDeleteColumns !== undefined,
+    );
+    for (const fk of columnActions) {
+      const source = modelNameMap.get(table.name);
+      const target = modelNameMap.get(fk.referencedTable);
+      invariant(
+        source !== undefined && target !== undefined,
+        'A foreign_key delete action requires its source and target models',
+      );
+      invariant(
+        fk.onDelete === 'setNull' || fk.onDelete === 'setDefault',
+        'Column-specific actions are setNull or setDefault',
+      );
+      invariant(
+        fk.name !== undefined && fk.onDeleteColumns !== undefined,
+        'Introspected foreign_key actions have a constraint name and columns',
+      );
+      const entity = new PostgresForeignKey({
+        name: fk.name,
+        namespaceId: namespaceName ?? DEFAULT_NAMESPACE_ID,
+        tableName: table.name,
+        columns: fk.columns,
+        references: {
+          namespaceId: fk.referencedSchema ?? namespaceName ?? DEFAULT_NAMESPACE_ID,
+          tableName: fk.referencedTable,
+          columns: fk.referencedColumns,
+        },
+        onDelete: fk.onDelete,
+        onDeleteColumns: fk.onDeleteColumns,
+        ...ifDefined('onUpdate', fk.onUpdate),
+      });
+      foreignKeyBlocks.push(
+        buildForeignKeyBlock(
+          foreignKeyBlockHead(table.name, fk.name, usedForeignKeyHeads),
+          entity,
+          source,
+          target,
+        ),
+      );
+    }
+    const relations = [
+      ...(relationsByTable.get(table.name) ?? []),
+      ...(extraRelationsByTable.get(table.name) ?? []),
+    ].map((relation) => {
+      const fk = columnActions.find(
+        (candidate) =>
+          candidate.referencedTable === relation.referencedTableName &&
+          candidate.columns.length === relation.fields?.length &&
+          candidate.columns.every((column, index) => column === relation.fields?.[index]),
+      );
+      if (fk === undefined) return relation;
+      const { onDelete: _onDelete, onUpdate: _onUpdate, fkName: _fkName, ...domain } = relation;
+      return { ...domain, constraint: false, index: false as const };
+    });
     models.push(
       buildModel(
         table,
@@ -433,10 +503,7 @@ export function buildPslDocumentAst(
         defaultMapping,
         defaultOf,
         options.columnDefaults,
-        [
-          ...(relationsByTable.get(table.name) ?? []),
-          ...(extraRelationsByTable.get(table.name) ?? []),
-        ],
+        relations,
         danglingForeignKeysByTable.get(table.name) ?? [],
         rlsExtras?.rlsEnabledTables.has(table.name) ?? false,
         policyEmission.skipNotesByTable.get(table.name) ?? [],
@@ -498,6 +565,7 @@ export function buildPslDocumentAst(
           ...(extensionBlocksBySchema.get(mainSchema) ?? []),
           ...enumBlocks,
           ...policyEmission.blocks,
+          ...foreignKeyBlocks,
         ],
       ),
       span: SYNTHETIC_SPAN,

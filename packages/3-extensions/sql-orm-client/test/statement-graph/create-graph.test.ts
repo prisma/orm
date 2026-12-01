@@ -172,6 +172,61 @@ describe('createGraph', () => {
       );
     });
 
+    it.each([
+      ['full unique index', true, undefined, true],
+      ['partial unique index', true, 'user_id > 0', false],
+      ['nonunique index', false, undefined, false],
+    ] as const)(
+      'keeps repeated connect semantics for a junction with a %s',
+      (_, unique, where, skipsExisting) => {
+        const target = targetOf('User');
+        const original = target.context.contract;
+        const namespace = original.storage.namespaces.public;
+        const { primaryKey, ...junction } = namespace.entries.table.user_tags;
+        expect(primaryKey).toBeDefined();
+        const contract: Contract<SqlStorage> = {
+          ...original,
+          storage: {
+            ...original.storage,
+            namespaces: {
+              ...original.storage.namespaces,
+              public: {
+                ...namespace,
+                entries: {
+                  ...namespace.entries,
+                  table: {
+                    ...namespace.entries.table,
+                    user_tags: {
+                      ...junction,
+                      uniques: [],
+                      indexes: [
+                        {
+                          name: 'user_tags_connection',
+                          columns: ['user_id', 'tag_id'],
+                          unique,
+                          ...(where === undefined ? {} : { where }),
+                        },
+                      ],
+                    },
+                  },
+                },
+              },
+            },
+          },
+        };
+        const graph = graphOf(
+          { ...target, context: { ...target.context, contract } },
+          {
+            ...ada,
+            tags: (tags: Mutator) => tags.connect({ name: 'SQL' }),
+          },
+        );
+        expect(
+          printGraph(graph).includes('Insert user_tags on conflict (user_id, tag_id) do nothing'),
+        ).toBe(skipsExisting);
+      },
+    );
+
     it('copies every column of a composite key into the junction row', () => {
       expect(
         printCreate('Project', {
@@ -272,6 +327,47 @@ describe('createGraph', () => {
   });
 
   describe('rejections while the graph is built', () => {
+    it.each([
+      ['child-held key', 'User', ada, 'posts', { id: undefined, title: 'Shared' }],
+      ['parent-held key', 'Post', hello, 'author', { email: undefined, name: 'Ada' }],
+      [
+        'partial composite key',
+        'Project',
+        { id: 1, tenantId: 7, name: 'Core' },
+        'related',
+        { tenantId: 7 },
+      ],
+      [
+        'undefined composite member',
+        'Project',
+        { id: 1, tenantId: 7, name: 'Core' },
+        'related',
+        { tenantId: 7, id: undefined },
+      ],
+      [
+        'null composite member',
+        'Project',
+        { id: 1, tenantId: 7, name: 'Core' },
+        'related',
+        { tenantId: 7, id: null },
+      ],
+    ] as const)(
+      'rejects an incomplete unique connect criterion for %s before any write',
+      (_, modelName, row, relation, criterion) => {
+        expect(() =>
+          graphOf(targetOf(modelName), {
+            ...row,
+            [relation]: (mutator: Mutator) => mutator.connect(criterion),
+          }),
+        ).toThrow(
+          expect.objectContaining({
+            code: 'ORM.ARGUMENT_INVALID',
+            meta: { kind: 'connect', relation, problem: 'incomplete-unique-criterion' },
+          }),
+        );
+      },
+    );
+
     it('rejects a relation field that is not a callback', () => {
       expect(() => graphOf(targetOf('User'), { ...ada, posts: [hello], tags: createPost })).toThrow(
         expect.objectContaining({

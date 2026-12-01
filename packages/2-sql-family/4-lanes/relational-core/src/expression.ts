@@ -1,7 +1,7 @@
 import type { Contract } from '@internal/contract/types';
 import { runtimeError } from '@internal/framework-components/runtime';
 import type { ParamSpec } from '@internal/operations';
-import type { QueryOperationReturn, SqlStorage } from '@internal/sql-contract/types';
+import type { QueryOperationReturn, SqlStorage, StorageColumn } from '@internal/sql-contract/types';
 import type { SqlLoweringSpec } from '@internal/sql-operations';
 import { invariant } from '@internal/utils/assertions';
 import { ifDefined } from '@internal/utils/defined';
@@ -31,6 +31,8 @@ export type ScopeField = {
    * assignable to a scalar `CodecExpression` slot).
    */
   many?: boolean;
+  /** Whether list elements can be SQL NULL; absence leaves this unknown. */
+  elementNullable?: boolean;
   /**
    * Optional {@link CodecRef} derived from contract storage at scope construction time. Builder paths that mint column-bound `ParamRef` / `ProjectionItem` nodes stamp this slot onto the AST so encode/decode dispatch resolves through `contractCodecs.forCodecRef`. Leave `undefined` when the scope was built without contract storage (rare — tests, ad-hoc scopes).
    */
@@ -48,8 +50,22 @@ export type StorageColumnScopeField<
 > = {
   codecId: Column['codecId'];
   nullable: Column['nullable'];
-} & (Column extends { many: true } ? { many: true } : Record<never, never>) &
+} & (Column extends { readonly many: { readonly elementNullable: infer N extends boolean } }
+  ? { many: true; elementNullable: N }
+  : Record<never, never>) &
   ([Input] extends [never] ? Record<never, never> : { input?: Input });
+
+export function scopeFieldForStorageColumn(
+  column: Pick<StorageColumn, 'codecId' | 'nullable' | 'many'>,
+  codec?: CodecRef,
+): ScopeField {
+  return {
+    codecId: column.codecId,
+    nullable: column.nullable,
+    ...(column.many ? { many: true, elementNullable: column.many.elementNullable } : {}),
+    ...ifDefined('codec', codec),
+  };
+}
 
 export type CodecTypesBase = Record<string, { readonly input: unknown; readonly output: unknown }>;
 
@@ -237,8 +253,19 @@ export interface RawCodecInferer {
   inferCodec(value: RawSqlLiteral): string;
 }
 
-/** The one-method builder returned by a `RawSqlTag` template call before `.returns()` is called. */
-export interface RawSqlBuilder {
+const rawSqlFragmentParts: unique symbol = Symbol.for('@prisma/orm/RawSqlFragment/parts');
+
+/**
+ * SQL syntax with native parameter and expression nodes. A fragment has no
+ * result codec or executable plan; interpolate it into a raw template before
+ * declaring that template's result.
+ */
+export interface RawSqlFragment {
+  readonly [rawSqlFragmentParts]: readonly RawPart[];
+}
+
+/** A composable template before its result is declared with `.returns()`. */
+export interface RawSqlBuilder extends RawSqlFragment {
   returns<S extends string>(spec: S): Expression<{ codecId: S; nullable: false }>;
   returns<S extends string, N extends boolean = false>(spec: {
     readonly codecId: S;
@@ -350,17 +377,35 @@ export interface RawSqlStatementBuilder extends RawSqlBuilder {
   affectedCount(): RawAffectedCountQuery;
 }
 
+/** Fragment helpers shared by expression and statement tags. */
+export interface RawSqlComposition {
+  /** An omitted SQL clause, with no text or bound parameters. */
+  readonly empty: RawSqlFragment;
+  /** A template used only as SQL syntax, with ordinary interpolations still bound. */
+  fragment(strings: TemplateStringsArray, ...values: RawSqlInterpolation[]): RawSqlFragment;
+  /**
+   * Join non-empty values or fragments. Separator, prefix and suffix are trusted
+   * SQL syntax; values use the same parameter encoding as a tagged template.
+   */
+  join(
+    values: readonly RawSqlInterpolation[],
+    separator?: string,
+    prefix?: string,
+    suffix?: string,
+  ): RawSqlFragment;
+  /** Insert trusted SQL syntax verbatim. Interpolate user values into a template instead. */
+  raw(text: string): RawSqlFragment;
+}
+
 /** Tagged-template function returned by {@link createRawSql}. */
-export type RawSqlTag = (
-  strings: TemplateStringsArray,
-  ...values: RawSqlInterpolation[]
-) => RawSqlBuilder;
+export interface RawSqlTag extends RawSqlComposition {
+  (strings: TemplateStringsArray, ...values: RawSqlInterpolation[]): RawSqlBuilder;
+}
 
 /** Tagged-template function returned by {@link createRawSql} when given a {@link RawPlanContext}. */
-export type RawSqlStatementTag = (
-  strings: TemplateStringsArray,
-  ...values: RawSqlInterpolation[]
-) => RawSqlStatementBuilder;
+export interface RawSqlStatementTag extends RawSqlComposition {
+  (strings: TemplateStringsArray, ...values: RawSqlInterpolation[]): RawSqlStatementBuilder;
+}
 
 /** Interpolations that occupy a single position in the parts list. */
 type RawExprInterpolation = Expression<ScopeField> | ParamRef | RawSqlLiteral;
@@ -373,17 +418,25 @@ export type RowReturningStatement<RowType extends Record<string, ScopeField>> = 
 };
 
 /**
- * Interpolations a raw template accepts. A {@link RawRowQuery} splices its own
- * parts in; a builder query or a row-returning builder mutation lands as one
- * statement AST part.
+ * Interpolations a raw template accepts. A {@link RawSqlFragment}, unfinished
+ * template, or {@link RawRowQuery} splices its parts in; a builder query or a
+ * row-returning builder mutation lands as one statement AST part.
  */
 export type RawSqlInterpolation =
   | RawExprInterpolation
+  | RawSqlFragment
   | RawRowQuery
   | Subquery<Record<string, ScopeField>>
   | RowReturningStatement<Record<string, ScopeField>>;
 
-type BuildableInterpolation = Exclude<RawSqlInterpolation, ParamRef | RawSqlLiteral>;
+type BuildableInterpolation = Exclude<
+  RawSqlInterpolation,
+  ParamRef | RawSqlLiteral | RawSqlFragment
+>;
+
+function isRawSqlFragment(value: RawSqlInterpolation): value is RawSqlFragment {
+  return typeof value === 'object' && value !== null && rawSqlFragmentParts in value;
+}
 
 function isBuildable(value: RawSqlInterpolation): value is BuildableInterpolation {
   return isExpression(value);
@@ -411,6 +464,9 @@ function resolveInterpolation(adapter: RawCodecInferer, value: ParamRef | RawSql
 }
 
 function templatePart(adapter: RawCodecInferer, value: RawSqlInterpolation): RawPart[] {
+  if (isRawSqlFragment(value)) {
+    return [...value[rawSqlFragmentParts]];
+  }
   if (!isBuildable(value)) {
     return [resolveInterpolation(adapter, value)];
   }
@@ -438,9 +494,10 @@ function templateParts(
   values: readonly RawSqlInterpolation[],
 ): RawPart[] {
   const parts: RawPart[] = [strings[0] ?? ''];
-  values.forEach((value, i) => {
-    parts.push(...templatePart(adapter, value), strings[i + 1] ?? '');
-  });
+  for (const [index, value] of values.entries()) {
+    for (const part of templatePart(adapter, value)) parts.push(part);
+    parts.push(strings[index + 1] ?? '');
+  }
   return parts;
 }
 
@@ -479,17 +536,55 @@ export function createRawSql(
 ): RawSqlStatementTag;
 export function createRawSql(adapter: RawCodecInferer): RawSqlTag;
 export function createRawSql(adapter: RawCodecInferer, planContext?: RawPlanContext): RawSqlTag {
+  const composition = createRawSqlComposition(adapter);
   if (planContext === undefined) {
-    return (strings, ...values) => new RawSqlBuilderImpl(templateParts(adapter, strings, values));
+    const tag = (strings: TemplateStringsArray, ...values: RawSqlInterpolation[]) =>
+      new RawSqlBuilderImpl(templateParts(adapter, strings, values));
+    return Object.freeze(Object.assign(tag, composition));
   }
   const context = planContext;
-  return (strings, ...values) =>
+  const tag = (strings: TemplateStringsArray, ...values: RawSqlInterpolation[]) =>
     new RawSqlStatementBuilderImpl(templateParts(adapter, strings, values), context);
+  return Object.freeze(Object.assign(tag, composition));
 }
 
-class RawSqlBuilderImpl implements RawSqlBuilder {
-  constructor(protected readonly parts: readonly RawPart[]) {}
+function createRawSqlComposition(adapter: RawCodecInferer): RawSqlComposition {
+  return {
+    empty: new RawSqlFragmentImpl([]),
+    fragment: (strings, ...values) =>
+      new RawSqlFragmentImpl(templateParts(adapter, strings, values)),
+    join: (values, separator = ',', prefix = '', suffix = '') => {
+      if (values.length === 0) {
+        throw runtimeError(
+          'RUNTIME.RAW_SQL_EMPTY_JOIN',
+          'A raw SQL join requires at least one interpolation; use the empty fragment to omit a clause',
+        );
+      }
+      const parts: RawPart[] = [prefix];
+      for (const [index, value] of values.entries()) {
+        if (index > 0) parts.push(separator);
+        for (const part of templatePart(adapter, value)) parts.push(part);
+      }
+      parts.push(suffix);
+      return new RawSqlFragmentImpl(parts);
+    },
+    raw: (text) => new RawSqlFragmentImpl([text]),
+  };
+}
 
+class RawSqlFragmentImpl implements RawSqlFragment {
+  readonly [rawSqlFragmentParts]: readonly RawPart[];
+
+  constructor(parts: readonly RawPart[]) {
+    this[rawSqlFragmentParts] = Object.freeze([...parts]);
+  }
+
+  protected get parts(): readonly RawPart[] {
+    return this[rawSqlFragmentParts];
+  }
+}
+
+class RawSqlBuilderImpl extends RawSqlFragmentImpl implements RawSqlBuilder {
   returns<S extends string>(spec: S): Expression<{ codecId: S; nullable: false }>;
   returns<S extends string, N extends boolean = false>(spec: {
     readonly codecId: S;

@@ -24,6 +24,7 @@ import { FindByKeys } from './find-by-keys';
 import type { Graph } from './graph';
 import { addIncludeNodes } from './include-nodes';
 import { Insert } from './insert';
+import { batchInsertStatements } from './insert-batches';
 import { JunctionFilterData } from './junction-filter-data';
 import type { JunctionWrite } from './junction-write';
 import { PayloadData } from './payload-data';
@@ -87,8 +88,17 @@ export function addInsert(
 ): NodeId {
   const { contract } = context;
   const groups = supportsDefaultInInsert(contract) ? [rows] : groupRowsByColumnSignature(rows);
+  const payloadColumns = new Set(
+    keys.flatMap(({ columns }) => columns.map(([, target]) => target.alias)),
+  );
   const inserted = new Insert(
-    groups.map((group) => insertAst(contract, table, group, conflict)),
+    groups.flatMap((group) =>
+      batchInsertStatements(
+        insertAst(contract, table, group, conflict),
+        context.maxBindParameters,
+        payloadColumns,
+      ),
+    ),
     owner,
     junction,
   );

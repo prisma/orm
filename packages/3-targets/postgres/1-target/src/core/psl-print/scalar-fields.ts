@@ -191,6 +191,53 @@ export function buildScalarFields(input: {
     });
   }
 
+  for (const [columnName, fieldName] of entry.ignoredFieldNamesByColumn ?? []) {
+    const coordinate = `"${entry.namespaceId}"."${entry.tableName}"."${columnName}"`;
+    const column = entry.table.columns[columnName];
+    assertDefined(column, `column ${coordinate} is declared by the table`);
+    refuseUnwritableMappedName('column', columnName);
+    refuseColumnControl(column, coordinate);
+    const columnType = buildColumnType({
+      column,
+      inferredConstructors,
+      authoringTypes: context.authoringContributions.type,
+      dataTypes: context.dataTypes,
+      enumBlockNames: enums.blockNamesByTypeName,
+      coordinate,
+      namespaceId: entry.namespaceId,
+    });
+    fields.push({
+      kind: 'field',
+      name: fieldName,
+      typeName: columnType.typeName,
+      ...ifDefined('typeConstructor', columnType.typeConstructor),
+      optional: column.nullable,
+      list: !!column.many,
+      elementOptional: !!column.many && column.many.elementNullable,
+      attributes: [
+        ...scalarFieldAttributes({
+          column,
+          fieldName,
+          namespaceId: entry.namespaceId,
+          tableName: entry.tableName,
+          columnName,
+          isSingleColumnId: primaryKeyColumns.length === 1 && primaryKeyColumns[0] === columnName,
+          primaryKeyName: entry.table.primaryKey?.name,
+          pslTypeName: columnType.typeName,
+          isEnum: column.codecId === PG_ENUM_CODEC_ID,
+          domainEnum:
+            column.codecId === PG_ENUM_CODEC_ID || column.valueSet === undefined
+              ? undefined
+              : domainEnums[column.valueSet.entityName],
+          generatorAttributes: [],
+          context,
+        }),
+        ...(entry.ignored === true ? [] : [buildAttribute('field', 'ignore', [])]),
+      ],
+      span: SYNTHETIC_SPAN,
+    });
+  }
+
   return fields;
 }
 

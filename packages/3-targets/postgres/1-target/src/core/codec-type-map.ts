@@ -44,7 +44,11 @@ import {
   postgresSqlTextDescriptor,
   postgresSqlVarcharDescriptor,
 } from './codecs';
-import { pgTimestampDateDescriptor, pgTimestamptzDateDescriptor } from './date-codecs';
+import {
+  pgDateDateDescriptor,
+  pgTimestampDateDescriptor,
+  pgTimestamptzDateDescriptor,
+} from './date-codecs';
 import { pgIntervalStringDescriptor } from './interval-string-codec';
 import {
   pgDateTemporalDescriptor,
@@ -85,6 +89,7 @@ export const codecDescriptorMap = {
   'timestamptz-temporal': pgTimestamptzTemporalDescriptor,
   'time-temporal': pgTimeTemporalDescriptor,
   'date-string': pgDateStringDescriptor,
+  'date-date': pgDateDateDescriptor,
   'timestamp-string': pgTimestampStringDescriptor,
   'timestamptz-string': pgTimestamptzStringDescriptor,
   'timestamptz-date': pgTimestamptzDateDescriptor,

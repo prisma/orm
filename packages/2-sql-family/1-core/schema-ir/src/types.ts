@@ -42,6 +42,7 @@ export {
   type SqlReferentialAction,
 } from './ir/sql-foreign-key-ir';
 export {
+  type SqlIndexElements,
   SqlIndexIR,
   type SqlIndexIRInput,
 } from './ir/sql-index-ir';

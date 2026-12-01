@@ -42,6 +42,7 @@ model User {
   id     Int    @id @default(autoincrement())
   email  String @unique @map("email_address")
   tags   String[]
+  revision Int @ignore
   posts  Post[]
 
   @@map("users")
@@ -59,6 +60,11 @@ model Post {
   @@unique([slug])
   @@index([authorId])
   @@check(expression: sql\`post_id > 0\`, name: "post_id_positive")
+}
+
+model Archived {
+  id Int @id
+  @@ignore
 }
 `;
 

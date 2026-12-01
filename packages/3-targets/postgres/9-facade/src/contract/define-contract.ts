@@ -23,6 +23,7 @@ import { assemblePostgresCodecRegistryWithBuiltins } from '@internal/target-post
 import postgresPack from '@internal/target-postgres/pack';
 import { postgresCreateNamespace } from '@internal/target-postgres/types';
 import type { ExtensionHandle } from './extension';
+import type { ForeignKeyHandle } from './foreign-key';
 import type { RlsEntityHandle } from './rls';
 
 type SqlFamily = typeof sqlFamilyPack;
@@ -98,7 +99,7 @@ type PostgresBaseScaffold<
    * wire-name-for-wire-name. This wrapper only narrows the element type;
    * it contains no entity-kind logic.
    */
-  readonly entities?: readonly (RlsEntityHandle | ExtensionHandle)[];
+  readonly entities?: readonly (RlsEntityHandle | ExtensionHandle | ForeignKeyHandle)[];
 };
 
 type PostgresDefinition<

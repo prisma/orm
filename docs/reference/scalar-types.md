@@ -131,13 +131,16 @@ Positional arguments fill the arguments in the order the table shows, options fi
 | | `string` | `timestamp` | `TimestampString` |
 | `Date(as?, storage?)` | `string` (default) | `date` (default) | `DateString` |
 | | `temporal` | `date` | `DateTemporal` |
+| | `jsDate` | `date` | `DateJsDate`, at UTC midnight |
 | `Time(as?, storage?, precision?)` | `string` (default) | `time` (default) | `TimeString` |
 | | `temporal` | `time` | `TimeTemporal` |
 | | `string` | `timetz` | `Timetz` |
 | `Duration(as?, storage?, precision?)` | `string` (default) | `interval` (default) | `IntervalString` |
 | | `parts` | `interval` | `IntervalParts` |
 
-The arguments are written as bare names, by name or in this order: `DateTime(as: string, precision: 6)`, `DateTime(temporal, timestamp)`. A combination the table does not list, such as `Time(as: temporal, storage: timetz)` or `Date(as: jsDate)`, is refused at the argument that makes it invalid, naming the values it accepts; so is a `precision` the chosen type does not take. No default needs a global `Temporal`. In a TypeScript contract the helpers take the same arguments as one object, `type.DateTime({ as: 'string', precision: 6 })`, and are typed as the explicit type they choose; a combination the table does not list, or an argument the chosen type does not take, does not compile. An options object kept in a variable needs `as const`, so each option keeps its literal value: `const options = { as: 'string' } as const; type.DateTime(options)`.
+The arguments are written as bare names, by name or in this order: `DateTime(as: string, precision: 6)`, `DateTime(temporal, timestamp)`. A combination the table does not list, such as `Time(as: temporal, storage: timetz)` or `Date(storage: timestamp)`, is refused at the argument that makes it invalid, naming the values it accepts; so is a `precision` the chosen type does not take. No default needs a global `Temporal`. In a TypeScript contract the helpers take the same arguments as one object, `type.DateTime({ as: 'string', precision: 6 })`, and are typed as the explicit type they choose; a combination the table does not list, or an argument the chosen type does not take, does not compile. An options object kept in a variable needs `as const`, so each option keeps its literal value: `const options = { as: 'string' } as const; type.DateTime(options)`.
+
+`Date(as: jsDate)` writes the input `Date`'s UTC calendar day and reads it at UTC midnight. Its time of day is not stored. This is independent of the process and PostgreSQL session time zones, and works for scalar, array and nested relation results. It rejects invalid dates and values outside the JavaScript `Date` range, including PostgreSQL infinity. `DateString` remains the default for an inferred `date` column and for Prisma 7 schema import; select the JavaScript representation explicitly when an application requires it.
 
 The names `SmallInt`, `BigIntNumber`, `Numeric`, `UnboundedInt`, `Real`, `VarChar` and `VarBit` are deprecated aliases of `Int2`, `Int8Number`, `NumericString`, `NumericBigInt`, `Float4`, `Varchar` and `Varbit`; they give the same codec, report `PSL_DEPRECATED_SCALAR_NAME` as a warning, and will be removed. The date and time types' old names `Timestamptz`, `Timestamp` and `Interval` were removed with no deprecated alias. `sql.String(n)` is a deprecated alias of `sql.Varchar(n)`; it reports `PSL_DEPRECATED_SCALAR_NAME` as a warning and will be removed.
 
@@ -164,6 +167,7 @@ The names `SmallInt`, `BigIntNumber`, `Numeric`, `UnboundedInt`, `Real`, `VarCha
 | `TimestampInstant(p?)` | — | `pg/timestamp-instant@1` | `timestamp` | `Temporal.Instant`, the stored date and time read as UTC |
 | `DateTemporal` | — | `pg/date-temporal@1` | `date` | `Temporal.PlainDate` |
 | `DateString` | — | `pg/date-string@1` | `date` | `string` (ISO 8601) |
+| `DateJsDate` | `field.column(type.DateJsDate())` | `pg/date-date@1` | `date` | `Date`, at UTC midnight |
 | `TimeTemporal(p?)` | — | `pg/time-temporal@1` | `time` | `Temporal.PlainTime` |
 | `TimeString(p?)` | — | `pg/time-string@1` | `time` | `string` (ISO 8601) |
 | `Timetz(p?)` | — | `pg/timetz@1` | `timetz` | `string` (ISO 8601) |
@@ -180,6 +184,21 @@ The names `SmallInt`, `BigIntNumber`, `Numeric`, `UnboundedInt`, `Real`, `VarCha
 | `Jsonb` | `field.column(type.Jsonb())` | `pg/jsonb@1` | `jsonb` | `JsonValue` |
 | `Bytea` | `field.column(type.Bytea())` | `pg/bytea@1` | `bytea` | `Uint8Array` |
 | `pg.enum(Name)` | — | `pg/enum@1` | the native enum type | `string` |
+
+For PostgreSQL JSON writes, import `JsonNull` from `@prisma/orm-postgres/runtime` (or `/serverless`) to store the JSON literal `null`. JavaScript `null` stores SQL `NULL`, so it is accepted only for a nullable column. A non-null JSON column accepts `JsonInput`: a JSON value other than top-level `null`, or `JsonNull`. An object such as `{ value: null }` and a JSON array such as `[null]` keep their ordinary JSON values; the sentinel is needed only for the whole column value. In a PostgreSQL array of JSON values, each `JsonNull` is a JSON-null element and each permitted JavaScript `null` is a SQL-null element.
+
+`JsonInput` also accepts optional object members whose value is `undefined`. JSON serialization omits these members recursively, including in objects inside arrays: `{ label: undefined, nested: { value: null } }` writes `{"nested":{"value":null}}`. The input type does not admit `undefined` as a whole JSON value or as an array element, nor does it admit `bigint` or function values. Decoded `JsonValue` remains strict JSON and never contains `undefined`.
+
+```typescript
+import { JsonNull } from '@prisma/orm-postgres/runtime';
+
+await db.orm.public.Document.where({ id }).update({ metadata: JsonNull }); // JSON null
+await db.orm.public.Document.where({ id }).update({ metadata: null }); // SQL NULL, if nullable
+const jsonNullRows = await db.orm.public.Document.where({ metadata: JsonNull }).all(); // jsonb
+const sqlNullRows = await db.orm.public.Document.where({ metadata: null }).all();
+```
+
+Both forms decode to JavaScript `null`; output remains `JsonValue` and never contains the sentinel. Use a null predicate or PostgreSQL's `json_typeof`/`jsonb_typeof` when the distinction matters on reads. Before writing a decoded `null` back, choose `JsonNull` for JSON null or `null` for SQL NULL explicitly. The string `'null'` remains a JSON string. Prepared parameters, bulk writes and JSON literal defaults use the same encoding.
 
 `TimestampJsDate` and `TimestampInstant` read the date and time a `timestamp` column stores as UTC, and write a value's UTC date and time with no offset, so a value the application writes reads back as the same instant whatever the time zone of the server, the session or the application. A database default is different: PostgreSQL fills a `timestamp` column's `@default(now())` in the session's time zone, so on a server whose `TimeZone` is not UTC that value reads back shifted by the zone's offset. `@onCreate(now())` writes the client's time in UTC and reads back unshifted. On a column read as a `Date` with a precision below 3, `now()` is rounded down to that precision, so the client holds the value the column stores. A `Date` holds milliseconds, so on a `TimestampJsDate` column with a precision above 3 a read drops the extra digits, and an equality filter with a value read back misses a row stored with microseconds. Use `TimestampInstant` or `TimestampString` to keep them. They refuse `infinity`, `-infinity` and a value after `+275760-09-13T00:00:00`, which no `Date` or `Temporal.Instant` holds, and name `TimestampString`, which holds them. `IntervalString` reads every `IntervalStyle` and writes an ISO 8601 duration; it refuses any other text on write.
 

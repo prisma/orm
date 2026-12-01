@@ -34,7 +34,7 @@ import {
 } from './prepared/prepared-query';
 import type { PreparedExecutionImpl, PreparedStatementImpl } from './prepared/prepared-statement';
 import type { PreparedExecution, PreparedStatement } from './prepared/types';
-import type { ActivityRoute, RuntimeTransaction, RuntimeTransactionOptions } from './sql-runtime';
+import type { ActivityRoute, RuntimeTransaction } from './sql-runtime';
 import { type StackEntry, TransactionStack } from './transaction-stack';
 import {
   type SettledTransactionTarget,
@@ -178,7 +178,8 @@ abstract class TransactionBase
     );
   }
 
-  transaction(): Promise<RuntimeTransaction> {
+  transaction(options?: unknown): Promise<RuntimeTransaction> {
+    if (options !== undefined) return Promise.reject(savepointOptionsUnsupportedError(options));
     return this.transactionBeneath(this.activity);
   }
 
@@ -472,7 +473,7 @@ export function transactionClosedError(): Error {
   );
 }
 
-export function savepointOptionsUnsupportedError(options: RuntimeTransactionOptions): Error {
+export function savepointOptionsUnsupportedError(options: unknown): Error {
   return runtimeError(
     'RUNTIME.SAVEPOINT_OPTIONS_UNSUPPORTED',
     'A transaction started inside a transaction is a savepoint, which has the isolation level and timeout of the transaction it is in; it takes no options.',

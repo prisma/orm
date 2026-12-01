@@ -4884,6 +4884,9 @@ importers:
       '@internal/psl-parser':
         specifier: workspace:8.0.0-rc.25
         version: link:../../../1-framework/2-authoring/psl-parser
+      '@internal/psl-printer':
+        specifier: workspace:8.0.0-rc.25
+        version: link:../../../1-framework/2-authoring/psl-printer
       '@internal/sql-errors':
         specifier: workspace:8.0.0-rc.25
         version: link:../../../2-sql-family/1-core/errors

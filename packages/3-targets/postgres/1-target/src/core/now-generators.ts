@@ -10,6 +10,7 @@ import {
   TIME_STRING_NOW_GENERATOR_ID,
 } from '@internal/type-implementations/now';
 import {
+  PG_DATE_DATE_CODEC_ID,
   PG_DATE_STRING_CODEC_ID,
   PG_DATE_TEMPORAL_CODEC_ID,
   PG_TIME_STRING_CODEC_ID,
@@ -31,6 +32,7 @@ import {
 
 /** The "now" generator for each codec that has one. The `now` generator function binds it. */
 export const postgresNowGeneratorIds = {
+  [PG_DATE_DATE_CODEC_ID]: TIMESTAMP_NOW_GENERATOR_ID,
   [PG_DATE_TEMPORAL_CODEC_ID]: PLAIN_DATE_NOW_GENERATOR_ID,
   [PG_DATE_STRING_CODEC_ID]: DATE_STRING_NOW_GENERATOR_ID,
   [PG_TIME_TEMPORAL_CODEC_ID]: PLAIN_TIME_NOW_GENERATOR_ID,

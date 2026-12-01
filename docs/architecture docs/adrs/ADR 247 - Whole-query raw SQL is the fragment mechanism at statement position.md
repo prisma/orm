@@ -4,6 +4,8 @@ Status: **Accepted**
 
 Amended: 2026-11-10 — a builder query, or a builder INSERT, UPDATE or DELETE after `.returning()`, embeds in a raw template as one statement part (see "Amendment 2026-11-10").
 
+Amended: 2026-12-01 — an unfinished template and explicit `RawSqlFragment` compose SQL syntax without declaring a result (see "Syntax fragments").
+
 Related: [ADR 012 — Raw SQL escape hatch with required annotations](<./ADR 012 - Raw SQL Escape Hatch.md>) introduced raw plans as AST-less envelopes carrying `meta.annotations`. This ADR supersedes that plan-construction model: a whole-query raw statement is an AST node like any other. ADR 012's minimal annotation schema is unaffected.
 
 ## The surface
@@ -54,7 +56,7 @@ const plan = db.raw.sql`
 
 A bare template builds nothing. The node's `result` field is the discriminator the rest of the system reads: `{ kind: 'rows', columns }` or `{ kind: 'affected-count' }`.
 
-**3. `returns*` names what is usable where expressions go.** `.returns(codecId)` yields an expression; `.returnsRow(spec)` yields a statement that produces rows and therefore embeds in another template. `.affectedCount()` carries no prefix because it yields a plan handle and nothing else. The prefix is the reader's cue, and the type system enforces it: of the raw queries, only a row-returning one is in the interpolation union. A builder query, and a builder mutation after `.returning()`, are in it too (see "Amendment 2026-11-10").
+**3. `returns*` names what is usable where expressions go.** `.returns(codecId)` yields an expression; `.returnsRow(spec)` yields a statement that produces rows and therefore embeds in another template. `.affectedCount()` carries no prefix because it yields a plan handle and nothing else. The prefix is the reader's cue, and the type system enforces it: of the terminated raw queries, only a row-returning one is in the interpolation union. A builder query, and a builder mutation after `.returning()`, are in it too (see "Amendment 2026-11-10"). Syntax fragments declare no result and follow the separate composition rule below.
 
 **4. A row spec is hybrid.** Each entry is either a contract column reference — `user.columns.email`, which carries the column's codec id, its nullability, and the TypeScript type the contract resolves it to — or an explicit codec id (`'pg/int8@1'`) or `{ codecId, nullable }` descriptor for a column the contract has no name for, such as a `count(*)`. Both forms resolve through the same codec-type map the query builders read, so a mixed spec types each entry by its own form. The explicit form is structurally the contract-free lane's `ColumnDescriptor`, so a spec written against one lane reads as a spec for the other.
 
@@ -66,7 +68,29 @@ The fragment tag already solves the hard parts: interleaving SQL text with typed
 
 It also settles composition for free, which a separate surface would have had to invent.
 
-## Composition: embeddable iff row-returning
+## Syntax fragments
+
+An unfinished raw template is also a `RawSqlFragment`. `sql.fragment` creates a
+fragment explicitly, `sql.join` joins values or fragments with trusted syntax,
+`sql.empty` represents an omitted clause, and `sql.raw` inserts trusted text.
+Fragments have neither `buildAst()` nor `build()` and are not scalar expressions.
+They can occupy an interpolation slot as syntax, where their existing native
+parts splice into the outer template. The final template still needs an honest
+result terminator before it can execute.
+
+This avoids claiming that `ORDER BY`, a list of values, or a conditional `WHERE`
+clause returns a boolean just to reuse it. There is no SQL parser or second
+parameter compiler. A fragment snapshots its parts, retains every parameter's
+codec, and preserves authored order, including when the same fragment is reused.
+Values remain parameters; only `raw` and the join separator/prefix/suffix are
+verbatim SQL. An empty join is refused; omission is explicit through `empty`.
+
+Terminated affected-count queries remain non-embeddable. Typed builder mutations
+still require `RETURNING` before they embed. A fragment itself makes no statement
+classification claim: the author supplies surrounding SQL and the database
+validates its grammar, as for every raw template.
+
+## Composition of terminated statements: embeddable iff row-returning
 
 Interpolating a row-spec'd raw query into another raw template splices the inner parts into the outer parts list. Parameters keep their template order because the flattened list is the order:
 

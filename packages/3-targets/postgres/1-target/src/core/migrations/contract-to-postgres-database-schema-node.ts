@@ -6,7 +6,6 @@ import { namingOf } from '@internal/sql-schema-ir/naming';
 import {
   PrimaryKey,
   RelationalSchemaNodeKind,
-  SqlForeignKeyIR,
   SqlIndexIR,
   SqlUniqueIR,
 } from '@internal/sql-schema-ir/types';
@@ -21,6 +20,7 @@ import type { PostgresContract } from '../postgres-schema';
 import { isPostgresSchema } from '../postgres-schema';
 import { PostgresDatabaseSchemaNode } from '../schema-ir/postgres-database-schema-node';
 import { PostgresExtensionSchemaNode } from '../schema-ir/postgres-extension-schema-node';
+import { PostgresForeignKeySchemaNode } from '../schema-ir/postgres-foreign-key-schema-node';
 import { PostgresNamespaceSchemaNode } from '../schema-ir/postgres-namespace-schema-node';
 import { PostgresNativeEnumSchemaNode } from '../schema-ir/postgres-native-enum-schema-node';
 import { PostgresPolicySchemaNode } from '../schema-ir/postgres-policy-schema-node';
@@ -187,7 +187,7 @@ export function contractToPostgresDatabaseSchemaNode(
           contract.storage,
           fk.referencedSchema ?? UNBOUND_NAMESPACE_ID,
         );
-        return new SqlForeignKeyIR({
+        return new PostgresForeignKeySchemaNode({
           columns: fk.columns,
           referencedTable: fk.referencedTable,
           referencedColumns: fk.referencedColumns,
@@ -203,6 +203,51 @@ export function contractToPostgresDatabaseSchemaNode(
           ],
         });
       });
+      for (const fk of Object.values(ns.foreign_key)) {
+        if (fk.tableName !== tableName) continue;
+        const target =
+          contract.storage.namespaces[fk.references.namespaceId]?.entries.table?.[
+            fk.references.tableName
+          ];
+        if (
+          target === undefined ||
+          fk.columns.some((column) => sqlTable.columns[column] === undefined) ||
+          fk.references.columns.some((column) => target.columns[column] === undefined)
+        ) {
+          throw postgresError(
+            'CONTRACT.ARGUMENT_INVALID',
+            `foreign_key "${fk.name}" references a missing table or column`,
+          );
+        }
+        const resolvedReferencedNamespace = resolveDdlSchemaForNamespaceStorage(
+          contract.storage,
+          fk.references.namespaceId,
+        );
+        const node = new PostgresForeignKeySchemaNode({
+          name: fk.name,
+          columns: fk.columns,
+          referencedTable: fk.references.tableName,
+          referencedColumns: fk.references.columns,
+          referencedSchema: fk.references.namespaceId,
+          resolvedReferencedNamespace,
+          ...ifDefined('onDelete', fk.onDelete),
+          ...ifDefined('onDeleteColumns', fk.onDeleteColumns),
+          ...ifDefined('onUpdate', fk.onUpdate),
+          dependsOn: [
+            tableDependsOn(resolvedReferencedNamespace, fk.references.tableName),
+            ...columnDependsOn(ddlSchema, tableName, fk.columns),
+          ],
+        });
+        if (
+          foreignKeys.some((existing) => existing.id === node.id || existing.name === node.name)
+        ) {
+          throw postgresError(
+            'CONTRACT.NAME_DUPLICATE',
+            `foreign_key "${fk.name}" duplicates a relation constraint; declare its relation with constraint: false`,
+          );
+        }
+        foreignKeys.push(node);
+      }
       // The family stamped these children's own-column `dependsOn` with the
       // flat (single-schema) chain; the Postgres tree nests them under a
       // namespace, so re-stamp with the multi-schema chain that matches this
@@ -279,6 +324,15 @@ export function contractToPostgresDatabaseSchemaNode(
           rlsEnabled: Object.hasOwn(ns.rls, tableName),
         }),
       );
+    }
+
+    for (const fk of Object.values(ns.foreign_key)) {
+      if (tables[fk.tableName] === undefined) {
+        throw postgresError(
+          'CONTRACT.MODEL_UNKNOWN',
+          `foreign_key "${fk.name}" source table "${fk.tableName}" is missing`,
+        );
+      }
     }
 
     for (const [tableName, tablePolicies] of policiesByTable) {

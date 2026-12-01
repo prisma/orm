@@ -72,7 +72,7 @@ describe('tx.transaction on postgres', () => {
     await db.close();
     await pool.end();
     await database.close();
-  });
+  }, timeouts.databaseOperation);
 
   beforeEach(async () => {
     await db.execute(db.raw.sql`DELETE FROM nested_rows`.affectedCount().build());
@@ -116,6 +116,35 @@ describe('tx.transaction on postgres', () => {
 
     expect(await names(db)).toEqual(['C']);
   });
+
+  it.each(['pooled', 'serverless'] as const)(
+    'never reports a successful commit after the %s callback caught an aborted SQL transaction',
+    async (transport) => {
+      const client =
+        transport === 'pooled'
+          ? db
+          : await postgresServerless(options).connect({ url: database.connectionString });
+      try {
+        const outcome = await client
+          .transaction(async (tx) => {
+            await insert(tx, 'must roll back');
+            await failingStatement(tx).catch(() => undefined);
+            return { committed: true };
+          })
+          .catch((error: unknown) => error);
+        // PostgreSQL answers COMMIT with a ROLLBACK command tag in this state.
+        expect(await names(db)).toEqual([]);
+        expect(outcome).toMatchObject({
+          code: 'RUNTIME.TRANSACTION_COMMIT_FAILED',
+          cause: { code: 'DRIVER.TRANSACTION_ROLLED_BACK' },
+        });
+        await client.transaction((tx) => insert(tx, 'after rollback'));
+        expect(await names(db)).toEqual(['after rollback']);
+      } finally {
+        if (client !== db) await client.close();
+      }
+    },
+  );
 
   it('rejects with RUNTIME.TRANSACTION_COMMIT_FAILED when the callback caught a failed statement, and lets the outer transaction commit', async () => {
     await db.transaction(async (tx) => {

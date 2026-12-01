@@ -29,11 +29,29 @@ type ExecutionDefaultEntryOf<C> = C extends {
   readonly execution?: infer Execution;
 }
   ? Execution extends {
-      readonly mutations: { readonly defaults: ReadonlyArray<infer Entry> };
+      readonly mutations: { readonly defaults: infer Defaults extends readonly unknown[] };
     }
-    ? Entry
+    ? Defaults[number]
     : never
   : never;
+
+// Index once per contract, instead of comparing every default with every create field.
+type ExecutionCreateDefaultTableIndex<C> = {
+  [Entry in ExecutionDefaultEntryOf<C> as Entry extends {
+    readonly ref: { readonly entry: infer TableName extends string };
+    readonly onCreate: unknown;
+  }
+    ? TableName
+    : never]: Entry;
+};
+
+type ExecutionCreateDefaultTableEntry<C, TableName extends string> =
+  // Broad names (including template patterns) must retain the original matching semantics.
+  Record<never, never> extends Record<TableName, unknown>
+    ? ExecutionDefaultEntryOf<C>
+    : TableName extends keyof ExecutionCreateDefaultTableIndex<C>
+      ? ExecutionCreateDefaultTableIndex<C>[TableName]
+      : never;
 
 /**
  * Whether the contract's execution defaults generate a value for the column on create. An entry with only `onUpdate` does not. With `NsId` `never`, the entry may be in any namespace.
@@ -45,7 +63,7 @@ export type HasExecutionCreateDefault<
   ColumnName extends string,
 > = [
   Extract<
-    ExecutionDefaultEntryOf<C>,
+    ExecutionCreateDefaultTableEntry<C, TableName>,
     {
       readonly ref: {
         readonly entry: TableName;

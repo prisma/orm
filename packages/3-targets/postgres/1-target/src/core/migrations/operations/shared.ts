@@ -20,6 +20,7 @@ export interface ForeignKeySpec {
     readonly columns: readonly string[];
   };
   readonly onDelete?: ReferentialAction;
+  readonly onDeleteColumns?: readonly string[];
   readonly onUpdate?: ReferentialAction;
 }
 

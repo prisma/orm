@@ -90,14 +90,14 @@ describe('whereUnique with a criterion that does not hold a complete key', () =>
   const incompleteKey = {
     code: 'ORM.ARGUMENT_INVALID',
     message:
-      'whereUnique() for model "Post" needs a value for every field of the primary key or of one unique constraint',
+      'whereUnique() for model "Post" needs a value for every field of the primary key, a unique constraint, or a full unique index',
     meta: { method: 'whereUnique', argument: 'criterion', model: 'Post' },
   };
 
   function projectError(model: string) {
     return expect.objectContaining({
       code: 'ORM.ARGUMENT_INVALID',
-      message: `whereUnique() for model "${model}" needs a value for every field of the primary key or of one unique constraint`,
+      message: `whereUnique() for model "${model}" needs a value for every field of the primary key, a unique constraint, or a full unique index`,
       meta: { method: 'whereUnique', argument: 'criterion', model },
     });
   }
@@ -193,7 +193,7 @@ describe('whereUnique with a criterion that is not an object', () => {
   const incompleteKey = expect.objectContaining({
     code: 'ORM.ARGUMENT_INVALID',
     message:
-      'whereUnique() for model "Post" needs a value for every field of the primary key or of one unique constraint',
+      'whereUnique() for model "Post" needs a value for every field of the primary key, a unique constraint, or a full unique index',
     meta: { method: 'whereUnique', argument: 'criterion', model: 'Post' },
   });
 
@@ -257,7 +257,7 @@ describe('whereUnique with a query expression as a key value', () => {
   function incompleteKey(model: string) {
     return expect.objectContaining({
       code: 'ORM.ARGUMENT_INVALID',
-      message: `whereUnique() for model "${model}" needs a value for every field of the primary key or of one unique constraint`,
+      message: `whereUnique() for model "${model}" needs a value for every field of the primary key, a unique constraint, or a full unique index`,
       meta: { method: 'whereUnique', argument: 'criterion', model },
     });
   }

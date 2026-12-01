@@ -15,6 +15,7 @@ import type { SqlAggregateLowering } from '@internal/sql-relational-core/aggrega
 import type { AggregateFn } from '@internal/sql-relational-core/ast';
 import { AggregateExpr, CastExpr } from '@internal/sql-relational-core/ast';
 import {
+  PG_DATE_DATE_CODEC_ID,
   PG_DATE_STRING_CODEC_ID,
   PG_DATE_TEMPORAL_CODEC_ID,
   PG_ENUM_CODEC_ID,
@@ -148,6 +149,7 @@ const MIN_MAX_PRESERVING_CODECS = [
   PG_MONEY_CODEC_ID,
   PG_TEXT_ARRAY_CODEC_ID,
   PG_DATE_STRING_CODEC_ID,
+  PG_DATE_DATE_CODEC_ID,
   PG_TIMESTAMP_STRING_CODEC_ID,
   PG_TIMESTAMPTZ_STRING_CODEC_ID,
   PG_TIMESTAMPTZ_DATE_CODEC_ID,

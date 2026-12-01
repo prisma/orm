@@ -64,6 +64,21 @@ Recommended handling:
 
 **Bugs throw `InternalError`**, never a structured envelope. Use `InternalError` and `assertNever` from `@internal/utils/internal-error`; `assertNever` also gives a compile-time exhaustiveness check for switches over discriminated unions. A `throw new Error(...)` is neither a structured failure nor a labeled bug, so it's banned by the `no-bare-throw` lint ratchet — convert bare throws to one of the two paths above.
 
+## SQL pool acquisition failures
+
+SQL drivers expose normalized `SqlConnectionError` and `SqlQueryError` classes
+through `@prisma/orm-family-sql/errors`. A PostgreSQL pool acquisition that times
+out in its queue has `SqlConnectionError.reason === 'pool_acquire_timeout'` and
+`transient === true`, with the original pg-pool error retained as `cause`.
+Use the native `isPoolAcquireTimeoutError(error)` predicate to recognize it.
+
+The reason is assigned only at the driver boundary that requested the lease.
+A matching message from a statement, a coded connection error, or a direct
+connection timeout does not acquire that reason. Omission means the driver did
+not make this specific classification. The reason proves only that this
+acquisition attempt received no client; retry policy for a larger operation must
+still account for any earlier work or external effects.
+
 ## Representation in this codebase
 
 ### Generic Result type: Ok / NotOk envelopes

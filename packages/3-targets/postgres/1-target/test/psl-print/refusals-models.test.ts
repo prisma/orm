@@ -121,7 +121,7 @@ describe('models and relations', () => {
     });
   }
 
-  it('refuses a foreign key no relation travels', () => {
+  it('prints a physical foreign key without adding a model relation', () => {
     expect(
       postAndWidget({
         foreignKeys: [
@@ -131,10 +131,10 @@ describe('models and relations', () => {
           },
         ],
       }),
-    ).toThrow(refusal({ namespaceId: 'public', table: 'Widget', columns: ['postId'] }));
+    ).not.toThrow();
   });
 
-  it('refuses a to-one relation with no foreign key behind it', () => {
+  it('prints a to-one relation with constraint disabled when it has no physical foreign key', () => {
     expect(
       postAndWidget({
         relations: {
@@ -146,7 +146,7 @@ describe('models and relations', () => {
           },
         },
       }),
-    ).toThrow(refusal({ model: 'Widget', field: 'post' }));
+    ).not.toThrow();
   });
 
   it('refuses a relation into another contract space, with or without a foreign key', () => {

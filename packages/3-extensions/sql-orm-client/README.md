@@ -105,6 +105,22 @@ const posts = await db.Post
   .all();
 ```
 
+## Scalar projections and included relations
+
+`select('id', 'title')` narrows scalar fields and preserves included relations.
+After an `include`, `select()` with no arguments removes every scalar field:
+`db.User.include('posts', posts => posts.select('title')).select()` returns rows
+of `{ posts: { title: string }[] }`. This also works inside nested includes and
+on writes that return rows. Join identities stay internal, and filters and
+ordering can still use unselected columns. An empty selection without an
+included relation is rejected by the types and at runtime.
+
+An include refinement result retains the related model, namespace, contract,
+row type and complete collection state. A helper may narrow away collection
+methods while preserving these members. A result with missing table state,
+including a scalar selector or a `combine()` branch, is rejected with
+`ORM.INCLUDE_INVALID` before planning or execution.
+
 ## Functions and indexes in callbacks
 
 A `where` or `orderBy` callback receives a second argument, `{ fns, indexes }`. So do the filter of `first` and `firstOrThrow`, and these callbacks inside an include refinement, a fragment body and a relation filter (`some`, `every`, `none`, `count`).
@@ -250,7 +266,7 @@ db.Post.orderBy(orderByField(db.Post, input.orderBy, input.direction, ['title', 
 
 ## Reading or writing one record by its key
 
-`whereUnique(criterion)` filters a collection to at most one record. The criterion is an object that gives a value for every field of the model's primary key, or for every field of one of its unique constraints:
+`whereUnique(criterion)` filters a collection to at most one record. The criterion is an object that gives a value for every field of the model's primary key, one of its unique constraints, or a full unique column index. Partial and expression indexes do not provide an unconditional key over raw field values:
 
 ```ts
 const post = await db.Post.whereUnique({ id }).first();
@@ -260,16 +276,16 @@ const renamed = await db.Post.whereUnique({ id }).where({ userId }).update({ tit
 const removed = await db.User.whereUnique({ email }).delete();
 ```
 
-It applies the same filter as `where` with the same object, and returns the collection it was called on, so a custom collection class keeps its methods. `first()`, `update()` and `delete()` return the record or `null`; `firstOrThrow()` returns the record, or rejects with `RUNTIME.NO_ROWS` when no record has the key. A following `where` narrows further: `whereUnique({ id }).where({ userId })` is the record with that `id` if it also has that `userId`.
+It applies the same filter as `where` with the same object, and returns the collection it was called on, so a custom collection class keeps its methods. `first()`, `update()` and `delete()` return the record or `null`; `firstOrThrow()`, `updateOrThrow()` and `deleteOrThrow()` return the record, or reject with `RUNTIME.NO_ROWS` when no record matches. A following `where` narrows further: `whereUnique({ id }).where({ userId })` is the record with that `id` if it also has that `userId`. The required mutation terminals keep `select`, `include`, and row guards, and perform the mutation directly without a preceding existence query. Like `update()` and `delete()`, they require a `where` or `whereUnique` filter.
 
 The argument is checked at compile time. These are refused:
 
-- a field that is not a primary key or a unique constraint: `whereUnique({ title })`;
+- a field that is not a primary or unique key: `whereUnique({ title })`;
 - part of a compound key: `whereUnique({ tenantId })` when the key is `(tenantId, userId)`;
 - `null`, or a value whose type includes `null`, for a nullable unique column, because any number of rows can have no value there; use `where({ handle: null })` for those rows;
 - a callback. Only the object form exists.
 
-The same rule is checked again when the call runs, for code that gets past the types, such as plain JavaScript or a value cast to the key's type. A criterion that does not give a value for every field of the primary key or of one unique constraint throws `ORM.ARGUMENT_INVALID`. A field whose value is `undefined` or `null` counts as not given, so `whereUnique({ id: undefined })` throws instead of reading or writing some other row. A query expression is not accepted as a key value either: a key field given as an expression, such as another column, counts as not given.
+The same rule is checked again when the call runs, for code that gets past the types, such as plain JavaScript or a value cast to the key's type. A criterion that does not give a value for every field of an unconditional primary or unique key throws `ORM.ARGUMENT_INVALID`. A field whose value is `undefined` or `null` counts as not given, so `whereUnique({ id: undefined })` throws instead of reading or writing some other row. A query expression is not accepted as a key value either: a key field given as an expression, such as another column, counts as not given. A full unique index whose columns are all nonnullable also supplies row identity for included reads on a table without a primary key.
 
 On a polymorphic model, the accepted keys are those of the model's own table. `conflictOn` in `upsert` and the criteria of a relation `connect` or `disconnect` take the same object and follow the same rules.
 
@@ -277,7 +293,7 @@ After `whereUnique`:
 
 | Calls | |
 | --- | --- |
-| `where`, `variant`, `include`, `select`, `with`, `first`, `firstOrThrow`, `update`, `delete`, `prepared.first`, `prepared.firstOrThrow`, `forUpdate`, `forNoKeyUpdate`, `forShare`, `forKeyShare` | available |
+| `where`, `variant`, `include`, `select`, `with`, `first`, `firstOrThrow`, `update`, `updateOrThrow`, `delete`, `deleteOrThrow`, `prepared.first`, `prepared.firstOrThrow`, `forUpdate`, `forNoKeyUpdate`, `forShare`, `forKeyShare` | available |
 | `create`, `createAll`, `createAndCount`, `upsert` | unchanged; they do not use the filter |
 | `orderBy`, `limit`, `offset`, `cursor`, `distinct`, `distinctOn`, `all`, `aggregate`, `groupBy`, `updateAll`, `updateAndCount`, `deleteAll`, `deleteAndCount`, `prepared.all`, `prepared.aggregate` | compile error |
 

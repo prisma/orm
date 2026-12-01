@@ -141,8 +141,14 @@ type DescriptorResolvedCodec<D> =
 export type DescriptorCodecId<D> = D extends AnyCodecDescriptor ? D['codecId'] : never;
 
 export type DescriptorCodecInput<D> =
-  DescriptorResolvedCodec<D> extends BaseCodec<string, readonly CodecTrait[], unknown, infer In>
-    ? In
+  DescriptorResolvedCodec<D> extends BaseCodec<string, readonly CodecTrait[], unknown, unknown>
+    ? Parameters<DescriptorResolvedCodec<D>['toWire']>[0]
+    : never;
+
+/** Values accepted for writes can differ from decoded values, such as a JSON-null sentinel. */
+export type DescriptorCodecOutput<D> =
+  DescriptorResolvedCodec<D> extends BaseCodec<string, readonly CodecTrait[], unknown, unknown>
+    ? Awaited<ReturnType<DescriptorResolvedCodec<D>['fromWire']>>
     : never;
 
 /**
@@ -181,7 +187,7 @@ export type ExtractCodecTypes<
 > = {
   readonly [K in keyof ScalarNames as DescriptorCodecId<ScalarNames[K]>]: {
     readonly input: DescriptorCodecInput<ScalarNames[K]>;
-    readonly output: DescriptorCodecInput<ScalarNames[K]>;
+    readonly output: DescriptorCodecOutput<ScalarNames[K]>;
     readonly json: DescriptorCodecJson<ScalarNames[K]>;
     readonly traits: DescriptorCodecTraits<ScalarNames[K]>;
   } & DescriptorKeepsWrittenFormFlag<ScalarNames[K]>;

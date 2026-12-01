@@ -11,6 +11,7 @@ import type { SqlOperationEntry } from '@internal/sql-operations';
 import {
   AndExpr,
   type AnyExpression as AstExpression,
+  assertColumnsInScope,
   collectOrderedParamRefs,
   IdentifierRef,
   isAggregateProjection,
@@ -27,7 +28,10 @@ import {
   type TableSource,
 } from '@internal/sql-relational-core/ast';
 import { codecRefForStorageColumn } from '@internal/sql-relational-core/codec-descriptor-registry';
-import type { RawCodecInferer } from '@internal/sql-relational-core/expression';
+import {
+  type RawCodecInferer,
+  scopeFieldForStorageColumn,
+} from '@internal/sql-relational-core/expression';
 import { createFunctions } from '@internal/sql-relational-core/functions';
 import type { SqlQueryPlan } from '@internal/sql-relational-core/plan';
 import type { SqlAggregateDescriptorRegistry } from '@internal/sql-relational-core/query-lane-context';
@@ -49,7 +53,6 @@ import type {
   ScopeField,
   ScopeTable,
 } from '../scope';
-import { assertColumnsInScope } from './column-scope';
 import { projectionAstOf } from './expression-impl';
 import { createFieldProxy } from './field-proxy';
 import { createAggregateFunctions } from './functions';
@@ -279,12 +282,7 @@ export function tableToScope(
       storage && lookupName && namespaceId !== undefined
         ? codecRefForStorageColumn(storage, namespaceId, lookupName, colName)
         : undefined;
-    fields[colName] = {
-      codecId: col.codecId,
-      nullable: col.nullable,
-      ...(col.many ? { many: true as const } : {}),
-      ...(codec !== undefined ? { codec } : {}),
-    };
+    fields[colName] = scopeFieldForStorageColumn(col, codec);
   }
   return { topLevel: { ...fields }, namespaces: { [alias]: fields } };
 }
@@ -313,11 +311,7 @@ export function nullableScope<S extends Scope>(scope: S): NullableScope<S> {
   const toNullable = (field: ScopeField): ScopeField => {
     const existing = nullableFields.get(field);
     if (existing) return existing;
-    const nullable: ScopeField = {
-      codecId: field.codecId,
-      nullable: true,
-      ...(field.codec !== undefined ? { codec: field.codec } : {}),
-    };
+    const nullable: ScopeField = { ...field, nullable: true };
     nullableFields.set(field, nullable);
     return nullable;
   };

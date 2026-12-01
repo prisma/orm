@@ -8,6 +8,7 @@ export type {
   SqlDefaultValue,
   SqlExpressionLiteralFor,
   SqlForeignKeyIRInput,
+  SqlIndexElements,
   SqlIndexIRInput,
   SqlReferentialAction,
   SqlSchemaIRInput,
