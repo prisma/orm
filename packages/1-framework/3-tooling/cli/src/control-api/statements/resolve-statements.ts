@@ -567,7 +567,7 @@ function oneReading(
             .map(readingText)
             .join(
               ' and as ',
-            )}. To name the ${ENTITY_WORDS[unnameable.entity]}, rename ${readings.map(readingContainer).join(' or ')} in the contract source so that only one reading resolves; then run ${emit}; then run the command again.`,
+            )}. To refer to the ${ENTITY_WORDS[unnameable.entity]}, rename ${readings.map(readingContainer).join(' or ')} in the contract source so that only one reading resolves; then run ${emit}; then run the command again.`,
   });
 }
 
@@ -1248,7 +1248,7 @@ function swapRefusal(
   return errorStatementInvalid(
     statement,
     `"${first}" and "${second}" swap names: each is both an old name and a new name, and statements cannot swap names in one plan.`,
-    `Make the swap in three plans. First, in the contract source, give "${first}" a temporary name; then run ${emit}; then plan it with --${verb} ${oldName}:${temporary}. Second, give "${second}" the name "${first}"; then run ${emit}; then plan it with --${verb} ${newName}:${oldName}. Third, rename the temporary name to "${second}"; then run ${emit}; then plan it with --${verb} ${temporary}:${newName}.${keptNames}`,
+    `Make the swap in three plans. First, in the contract source, give "${first}" a temporary name; then run ${emit}; then plan it with --${verb} ${oldName}:${temporary}. Second, give "${second}" the name "${first}"; then run ${emit}; then plan it with --${verb} ${newName}:${oldName}. Third, rename the ${ENTITY_WORDS[entity]} with the temporary name to "${second}"; then run ${emit}; then plan it with --${verb} ${temporary}:${newName}.${keptNames}`,
   );
 }
 

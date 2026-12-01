@@ -87,7 +87,7 @@ describe('the advice for a failed migration no plan can replace once it is delet
     expect(labels.join('\n')).not.toMatch(/plan (it|the migration) again/);
     expect(labels).toContainEqual(
       expect.stringMatching(
-        /`migrations\/app\/20261012T1041_lossy\/migration\.ts`.*; then run `node migrations\/app\/20261012T1041_lossy\/migration\.ts`; then re-run `\{bin\} db migrate`$/,
+        /`migrations\/app\/20261012T1041_lossy\/migration\.ts`.*; then run `node migrations\/app\/20261012T1041_lossy\/migration\.ts`; then run `\{bin\} db migrate`$/,
       ),
     );
   });

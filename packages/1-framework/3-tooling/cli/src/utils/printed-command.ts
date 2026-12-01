@@ -155,8 +155,8 @@ export function afterRunToEmitted(
   if (named === undefined) return [];
   const dryRun = invocation.dryRun === true;
   const goes = dryRun
-    ? `Without --dry-run, this run would go to the emitted contract, not to the one ${named} names`
-    : `This run goes to the emitted contract, not to the one ${named} names`;
+    ? `Without --dry-run, that run would go to the emitted contract, not to the one ${named} names`
+    : `That run goes to the emitted contract, not to the one ${named} names`;
   if (ref === undefined) return [goes];
   const refSet = cliCommand(invocation, 'migration ref set', [
     shellQuoted(ref),
@@ -166,17 +166,21 @@ export function afterRunToEmitted(
     invocation.refToAdvance === ref
       ? [
           dryRun
-            ? `It would also move \`${ref}\` to the emitted contract`
-            : `It then moves \`${ref}\` to the emitted contract`,
+            ? `Once it succeeded, it would also move \`${ref}\` to the emitted contract`
+            : `Once it succeeds, it moves \`${ref}\` to the emitted contract`,
         ]
       : [
-          `\`${ref}\` still names the contract ${stoppedRun} was going to`,
+          dryRun
+            ? `\`${ref}\` would still name the contract ${stoppedRun} was going to`
+            : `\`${ref}\` still names the contract ${stoppedRun} was going to`,
           `To point it at the emitted contract, run \`${refSet}\` with the emitted contract's hash`,
         ];
   const policies =
     recordPolicies !== undefined && (invocation.rerunArgs ?? []).includes('--permit-policy-change')
       ? [
-          `This run records none of \`${ref}\`'s policies`,
+          dryRun
+            ? `That run would record none of \`${ref}\`'s policies`
+            : `That run records none of \`${ref}\`'s policies`,
           `Once \`${ref}\` names the emitted contract, run \`${recordPolicies}\` to record them`,
         ]
       : [];
@@ -380,7 +384,7 @@ export function printedWayToTarget(
     case 'at-target-missing-invariants': {
       const { missingInvariants, newMigration } = migrations;
       const finish = (migrationTs: string) =>
-        `add to ${migrationTs} ${transformsText(missingInvariants)}, run \`${writtenMigrationRunCommand(invocation)}\` for its directory, and apply it with \`${apply}\``;
+        `add to ${migrationTs} ${transformsText(missingInvariants)}, run \`${writtenMigrationRunCommand(invocation)}\` for its directory; then run \`${apply}\``;
       return {
         kind: 'none',
         reason: `The database is at ${target}, but no migration on disk provides ${invariantsText(missingInvariants)} it requires and the database does not record, and a plan from a contract to itself is empty. ${selfMigrationText(invocation, target, newMigration, finish)}`,
@@ -406,12 +410,12 @@ export function printedWayToTarget(
       const { missingInvariants } = migrations;
       const provide =
         missingInvariants.length === 0 ? '' : `add to it ${transformsText(missingInvariants)}, `;
-      const run = `${provide}run \`${writtenMigrationRunCommand(invocation)}\` for the directory it writes`;
+      const run = `${provide}run \`${writtenMigrationRunCommand(invocation)}\` for the directory that plan writes`;
       return {
         ...printed,
         afterPlan:
           adoptFirst === undefined
-            ? `${run}, and apply it with \`${apply}\``
+            ? `${run}; then run \`${apply}\``
             : `${run}. ${adoptFirst}. ${onlyWhenEmpty(adoptFirst, plan) ? 'Then, on an empty database, apply' : 'Then apply'} it with \`${apply}\``,
       };
     }

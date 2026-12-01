@@ -33,7 +33,7 @@ describe('errorDataProtectionForbids advice', () => {
       {
         kind: 'user-choice',
         label:
-          "This database's data protection policy forbids losing data, so these operations cannot run on it. If a model or field was only renamed, state the rename with --rename <old>:<new>. For a type change, write the conversion with `{bin} migration plan --from db --convert <field> --config app.config.ts`, run `node <migration directory>/migration.ts --config app.config.ts` for the directory it writes, and apply it with `{bin} db migrate --config app.config.ts --db <url>`. Otherwise put back in the contract source what these operations remove; then run `{bin} contract emit --config app.config.ts`; then run `{bin} db update --config app.config.ts --db <url>`.",
+          "This database's data protection policy forbids losing data, so these operations cannot run on it. If a model or field was only renamed, state the rename with --rename <old>:<new>. For a type change, write the conversion with `{bin} migration plan --from db --convert <field> --config app.config.ts`, run `node <migration directory>/migration.ts --config app.config.ts` for the directory that plan writes; then run `{bin} db migrate --config app.config.ts --db <url>`. Otherwise put back in the contract source what these operations remove; then run `{bin} contract emit --config app.config.ts`; then run `{bin} db update --config app.config.ts --db <url>`.",
       },
     ]);
   });
@@ -62,7 +62,7 @@ describe('errorDataProtectionForbids advice', () => {
     });
 
     expect(fix).toContain(
-      'For a type change, write the conversion with `{bin} migration plan --from db --to production --convert <field>`, run `node <migration directory>/migration.ts` for the directory it writes, and apply it with `{bin} db migrate --to production --db <url>`.',
+      'For a type change, write the conversion with `{bin} migration plan --from db --to production --convert <field>`, run `node <migration directory>/migration.ts` for the directory that plan writes; then run `{bin} db migrate --to production --db <url>`.',
     );
   });
 
@@ -95,7 +95,7 @@ describe('errorDataProtectionForbids advice', () => {
 
     expect(fix).not.toContain('{bin} migration plan');
     expect(fix).toContain(
-      'Migrations on disk already lead from the database to `production`, so a migration planned now would be a second path between the same two contracts, and `db migrate` applies only one of them. For a type change, write the conversion in the migration.ts of the one that changes the field, run that migration.ts with `node`, and apply them with `{bin} db migrate --to production --permit-policy-change --db <url>`.',
+      'production declares a data protection policy that forbids losing data, so these operations cannot run on the database it describes. If a model or field was only renamed, state the rename with --rename <old>:<new>. Migrations on disk already lead from the database to `production`, so a migration planned now would be a second path between the same two contracts, and `db migrate` applies only one of them. For a type change, write the conversion in the migration.ts of the migration that changes the field; then run that migration.ts with `node`; then apply the migrations with `{bin} db migrate --to production --permit-policy-change --db <url>`. Otherwise put back in the contract source what these operations remove; then run `{bin} contract emit`; then run `{bin} db update --db <url>`.',
     );
   });
 

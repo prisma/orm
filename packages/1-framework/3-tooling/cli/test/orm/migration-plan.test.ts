@@ -602,7 +602,7 @@ describe('migration plan', () => {
       expect(!result.ok && result.failure.toEnvelope().nextActions).toEqual([
         {
           kind: 'user-choice',
-          label: `To write the rewrites by hand, plan the change without --rename Legacy:Archive with \`{bin} migration plan --from ${HASH_FROM} --delete audit_log\`, add the rewrites the message describes to the migration.ts it writes, run \`node <migration directory>/migration.ts\` for the directory it writes, and apply it with \`{bin} db migrate --db <url>\``,
+          label: `To write the rewrites by hand, plan the change without --rename Legacy:Archive with \`{bin} migration plan --from ${HASH_FROM} --delete audit_log\`, add the rewrites the message describes to the migration.ts it writes, run \`node <migration directory>/migration.ts\` for the directory that plan writes; then run \`{bin} db migrate --db <url>\``,
         },
       ]);
     });
@@ -635,7 +635,7 @@ describe('migration plan', () => {
         {
           kind: 'user-choice',
           label:
-            'To write the rewrites by hand, plan the change without --rename Legacy:Archive with `{bin} migration plan --from db --delete audit_log`, add the rewrites the message describes to the migration.ts it writes, run `node <migration directory>/migration.ts` for the directory it writes, and apply it with `{bin} db migrate --db <url>`',
+            'To write the rewrites by hand, plan the change without --rename Legacy:Archive with `{bin} migration plan --from db --delete audit_log`, add the rewrites the message describes to the migration.ts it writes, run `node <migration directory>/migration.ts` for the directory that plan writes; then run `{bin} db migrate --db <url>`',
         },
       ]);
     });

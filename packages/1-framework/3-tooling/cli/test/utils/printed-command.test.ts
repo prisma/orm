@@ -237,7 +237,7 @@ describe('printedWayToTarget', () => {
     'Migrations on disk that the database has not applied come before where a plan for this change would start, and one of them may already make the change, so the plan could not carry it';
   const APPLY_FIRST = `Apply them first with \`{bin} db migrate --to ${B} --db <url>\`, which names the migration.ts to change if one of them fails, then run the command again`;
   const AFTER_PLAN =
-    'run `node <migration directory>/migration.ts` for the directory it writes, and apply it with `{bin} db migrate --db <url>`';
+    'run `node <migration directory>/migration.ts` for the directory that plan writes; then run `{bin} db migrate --db <url>`';
 
   it('says a database with no signature replays the migrations on disk from the first, and how to adopt one that is not empty', () => {
     expect(
@@ -321,7 +321,7 @@ describe('printedWayToTarget', () => {
   });
 
   it('plans a statement from the database when it has applied every migration, and a plan with none past them as before', () => {
-    const RUN = 'run `node <migration directory>/migration.ts` for the directory it writes';
+    const RUN = 'run `node <migration directory>/migration.ts` for the directory that plan writes';
     expect([
       printedWayToTarget(PROJECT, toEmitted(C, at(B)), ['--convert', 'User.age']),
       printedWayToTarget(PROJECT, toEmitted(C, at(A)), []),

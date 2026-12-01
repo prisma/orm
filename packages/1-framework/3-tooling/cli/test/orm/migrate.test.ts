@@ -1039,7 +1039,7 @@ describe('migrate', () => {
         nextActions: [
           {
             kind: 'edit-file',
-            label: `If the contract source does not describe the schema you want, change it to resolve the issues listed; then run \`prisma-test contract emit\`; then delete \`migrations/app/20261015T1200_initial\`, after copying any code you wrote in its migration.ts; then plan it again with \`prisma-test migration plan --from ${C1} --name initial\`; then put back any code you copied into the migration.ts it writes; then run that migration.ts with the \`node\` command \`migration plan\` prints; then run \`prisma-test db migrate\``,
+            label: `If the contract source does not describe the schema you want, change it to resolve the issues listed; then run \`prisma-test contract emit\`; then copy any code you wrote in the migration.ts of \`migrations/app/20261015T1200_initial\`; then delete \`migrations/app/20261015T1200_initial\`; then plan the migration again with \`prisma-test migration plan --from ${C1} --name initial\`; then add the code you copied to the migration.ts that plan writes; then run the migration.ts that \`migration plan\` writes, with the \`node\` command it prints; then run \`prisma-test db migrate\``,
           },
           {
             kind: 'edit-file',

@@ -200,6 +200,7 @@ function keepAppProtected(
   alongsideExtensions: boolean,
   invocation: CliInvocation | undefined,
   migrationPlan: MigrationPlanArguments | undefined,
+  sharedRerun: boolean,
 ): readonly string[] {
   if (command === 'db migrate') {
     const unapplied = alongsideExtensions
@@ -208,15 +209,14 @@ function keepAppProtected(
     return [
       KEEP_APPLIED_MIGRATION,
       setting === 'accessWidening'
-        ? `${unapplied}, delete the migration and any later ones no database has applied, put the access rules back in the contract source as they were, run \`${cliCommand(invocation, 'contract emit')}\`, and plan again.`
-        : `${unapplied}, delete the migration and any later ones no database has applied, and plan again: with --rename if a model or field was only renamed, with --convert if its type changed, or after putting back in the contract source what the migration removes and running \`${cliCommand(invocation, 'contract emit')}\`.`,
+        ? `${unapplied}, delete the migration and any later ones no database has applied; then put the access rules back in the contract source as they were; then run \`${cliCommand(invocation, 'contract emit')}\`; then plan again.`
+        : `${unapplied}, delete the migration and any later ones no database has applied; then plan again: with --rename if a model or field was only renamed, with --convert if its type changed, or after putting back in the contract source what the migration removes and running \`${cliCommand(invocation, 'contract emit')}\`.`,
     ];
   }
-  const emit = `\`${cliCommand(invocation, 'contract emit')}\``;
-  const rerun = rerunToEmitted(command, invocation, refused);
+  const steps = sharedRerun ? '.' : `; then ${emitAndRerun(command, invocation, refused)}.`;
   if (setting === 'accessWidening') {
     return [
-      `${alongsideExtensions ? "For the application's operations, put" : 'Put'} the access rules back in the contract source as they were; then run ${emit}; then ${rerun}.`,
+      `${alongsideExtensions ? "For the application's operations, put" : 'Put'} the access rules back in the contract source as they were${steps}`,
     ];
   }
   const changesType = operations.some(({ loss }) => loss === 'typeChange');
@@ -225,7 +225,7 @@ function keepAppProtected(
       ? "For the application's operations: if a model or field was only renamed, state the rename with --rename <old>:<new>."
       : 'If a model or field was only renamed, state the rename with --rename <old>:<new>.',
     ...(changesType ? [typeChangeSentence(invocation, migrationPlan)] : []),
-    `Otherwise put back in the contract source what these operations remove; then run ${emit}; then ${rerun}.`,
+    `Otherwise put back in the contract source what these operations remove${steps}`,
   ];
 }
 
@@ -236,6 +236,14 @@ function keepAppProtected(
  * the data or the access rules are kept; a consent of a setting that did not refuse still answers a
  * question the run asks. It says what becomes of the `--to`, and of the ref that `--to` named.
  */
+function emitAndRerun(
+  command: Exclude<DataProtectionCheckedCommand, 'db migrate'>,
+  invocation: CliInvocation | undefined,
+  refused: readonly DataProtectionKey[],
+): string {
+  return `run \`${cliCommand(invocation, 'contract emit')}\`; then ${rerunToEmitted(command, invocation, refused)}`;
+}
+
 function rerunToEmitted(
   command: Exclude<DataProtectionCheckedCommand, 'db migrate'>,
   invocation: CliInvocation | undefined,
@@ -278,7 +286,7 @@ function typeChangeSentence(
   const plan = printedWayToTarget(invocation, migrationPlan, ['--convert', '<field>']);
   switch (plan.kind) {
     case 'on-disk':
-      return `${plan.reason}. For a type change, write the conversion in the migration.ts of the one that changes the field, run that migration.ts with \`node\`, and apply them with \`${plan.apply}\`.`;
+      return `${plan.reason}. For a type change, write the conversion in the migration.ts of the migration that changes the field; then run that migration.ts with \`node\`; then apply the migrations with \`${plan.apply}\`.`;
     case 'none':
     case 'at-target':
       return `A type change cannot be written as a migration here. ${plan.reason}.`;
@@ -295,6 +303,7 @@ function keepProtected(
   appSpaceId: string,
   invocation: CliInvocation | undefined,
   migrationPlan: MigrationPlanArguments | undefined,
+  sharedRerun: boolean,
 ): string {
   const inApp = refusal.operations.filter(({ spaceId }) => spaceId === appSpaceId);
   const extensionSpaces = [
@@ -317,6 +326,7 @@ function keepProtected(
           extensionSpaces.length > 0,
           invocation,
           migrationPlan,
+          sharedRerun,
         )),
     ...(extensionSpaces.length === 0 ? [] : [extensionsOwnMigrations(extensionSpaces)]),
   ].join(' ');
@@ -357,7 +367,13 @@ export function errorDataProtectionForbids(args: {
       ...operations.map(refusedOperationText),
     ])
     .join(' ');
-  const recoveries = refusals.map((refusal) =>
+  const bothInApp =
+    command !== 'db migrate' &&
+    refusals.length > 1 &&
+    refusals.every(({ operations }) =>
+      operations.some((operation) => operation.spaceId === spaceId),
+    );
+  const recoveries: string[] = refusals.map((refusal) =>
     keepProtected(
       refusal,
       refusals.map(({ setting }) => setting),
@@ -365,8 +381,18 @@ export function errorDataProtectionForbids(args: {
       spaceId,
       args.invocation,
       args.migrationPlan,
+      bothInApp,
     ),
   );
+  if (command !== 'db migrate' && bothInApp) {
+    recoveries.push(
+      `Once the contract source keeps both, ${emitAndRerun(
+        command,
+        args.invocation,
+        refusals.map(({ setting }) => setting),
+      )}.`,
+    );
+  }
   return new ActionableCliError(
     'MIGRATION.DATA_PROTECTION_FORBIDS',
     `${policyHolder} forbids ${forbidden}`,

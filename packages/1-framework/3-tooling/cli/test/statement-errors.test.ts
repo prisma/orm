@@ -94,7 +94,7 @@ describe('errorStatementOriginUnknown', () => {
         'Store the snapshot of the contract the database is at, then run the rename:',
         '1. Put the contract source back to the version the database is at, and run `{bin} contract emit`.',
         '2. Replace any `<url>` with the URL of the database, run `{bin} db update --advance-ref db --dry-run` (`db` is the ref for your development database; if `--db` names any other database, such as staging or production, give another ref name here and in step 3), and check that it plans no operations. Then run it again without `--dry-run`: the database matches that contract, so this changes nothing in it, and it stores the contract snapshot. If the dry run plans operations, the database has drifted from that contract; settle that before you go on.',
-        '3. Put the new contract source back, run `{bin} contract emit`, and run this command again with `--advance-ref db`, or with the ref name you gave in step 2.',
+        '3. Put the new contract source back, run `{bin} contract emit`, and run the command again with `--advance-ref db`, or with the ref name you gave in step 2.',
         'Adding --advance-ref to this command alone does not help: it would store the new contract, not the one the database is at. `migration plan --from` does not apply to `db update`.',
       ].join('\n'),
     );
@@ -117,7 +117,7 @@ describe('errorStatementOriginUnknown', () => {
         '{bin} db update --advance-ref db',
       ],
       [
-        'Put the new contract source back, emit it, and run this command again with --advance-ref db, or the ref name you used above',
+        'Put the new contract source back, emit it, and run the command again with --advance-ref db, or the ref name you used above',
       ],
     ]);
   });
@@ -141,7 +141,9 @@ describe('errorStatementNeedsMigrationFile', () => {
     expect(envelope.fix).toContain(
       '`{bin} migration plan --from db --to production --backfill User.email`',
     );
-    expect(envelope.fix).toContain('apply it with `{bin} db migrate --to production`');
+    expect(envelope.fix).toContain(
+      'Plan the change with `{bin} migration plan --from db --to production --backfill User.email`, fill in the migration.ts it writes, run `node <migration directory>/migration.ts` for the directory that plan writes; then run `{bin} db migrate --to production`. Or leave out these statements: db update then asks before it loses any data.',
+    );
   });
 
   it('lists the edit of the migration on disk before the command that applies it', () => {
@@ -248,7 +250,7 @@ describe('errorStatementNeedsMigrationFile', () => {
       code: 'MIGRATION.STATEMENT_NEEDS_MIGRATION_FILE',
       summary: 'db update cannot carry out "--convert User.years" and "--backfill User.email"',
       why: expect.stringContaining('db update has no migration file to fill'),
-      fix: 'Plan the change with `{bin} migration plan --from db --rename User.age:User.years --convert User.years --delete Legacy --backfill User.email`, fill in the migration.ts it writes, run `node <migration directory>/migration.ts` for the directory it writes, and apply it with `{bin} db migrate`. Or leave out these statements: db update then asks before it loses any data.',
+      fix: 'Plan the change with `{bin} migration plan --from db --rename User.age:User.years --convert User.years --delete Legacy --backfill User.email`, fill in the migration.ts it writes, run `node <migration directory>/migration.ts` for the directory that plan writes; then run `{bin} db migrate`. Or leave out these statements: db update then asks before it loses any data.',
       meta: {
         statements: [
           { verb: 'convert', text: 'User.years' },
@@ -329,7 +331,7 @@ describe('errorStatementNeedsMigrationFile', () => {
         ),
       ),
     }).toEqual({
-      fix: 'Plan the change with `{bin} migration plan --from db --convert User.years --config app/prisma.config.ts`, fill in the migration.ts it writes, run `node <migration directory>/migration.ts --config app/prisma.config.ts` for the directory it writes, and apply it with `{bin} db migrate --config app/prisma.config.ts`. Or leave out these statements: db update then asks before it loses any data.',
+      fix: 'Plan the change with `{bin} migration plan --from db --convert User.years --config app/prisma.config.ts`, fill in the migration.ts it writes, run `node <migration directory>/migration.ts --config app/prisma.config.ts` for the directory that plan writes; then run `{bin} db migrate --config app/prisma.config.ts`. Or leave out these statements: db update then asks before it loses any data.',
       commands: [
         '{bin} migration plan --from db --convert User.years --config app/prisma.config.ts',
       ],

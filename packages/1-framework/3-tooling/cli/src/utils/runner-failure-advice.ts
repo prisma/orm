@@ -110,14 +110,23 @@ function applyToEmitted(invocation: CliInvocation): string {
  * change of the contract source: run it, which writes its operations, and apply it.
  */
 export function runWrittenFile(invocation: CliInvocation): string {
-  return `run ${quoted(writtenMigrationRunCommand(invocation))} for the directory it writes, and apply it with ${applyToEmitted(invocation)}`;
+  return `run ${quoted(writtenMigrationRunCommand(invocation))} for the directory that plan writes; then run ${applyToEmitted(invocation)}`;
 }
 
 /** The step between filling a planned migration.ts and applying it, which writes its operations. */
-const RUN_PLANNED_FILE = 'run that migration.ts with the `node` command `migration plan` prints';
+const RUN_PLANNED_FILE =
+  'run the migration.ts that `migration plan` writes, with the `node` command it prints';
+
+/** The step that puts back the code copied out of a migration before its directory was deleted. */
+const ADD_COPIED_CODE = 'add the code you copied to the migration.ts that plan writes';
+
+/** The step before deleting a migration's directory, so the code written in its migration.ts survives. */
+function copyCode(directory: string): string {
+  return `copy any code you wrote in the migration.ts of \`${directory}\``;
+}
 
 /** What advice that plans a migration again says of the statements it was planned with, which the CLI does not store. */
-const OTHER_STATEMENTS = 'adding any other statements you planned it with';
+const OTHER_STATEMENTS = 'adding any other statements you planned the migration with';
 
 function backfillFlags(reports: readonly RowsWithoutValueReport[]): readonly string[] {
   return [
@@ -134,7 +143,7 @@ function changeValueAdvice(change: FailedTypeChangeReport, rerun: string): Runne
   return change.by === 'cast' && change.reason === 'value'
     ? [
         chooseAction(
-          `Change the value the failure names so the database's cast accepts it, then re-run ${rerun}`,
+          `Change the value the failure names so the database's cast accepts it, then run ${rerun}`,
         ),
       ]
     : [];
@@ -322,7 +331,7 @@ export function dbUpdateRowsHoldingValueAdvice(
     return [
       rename,
       chooseAction(
-        `No migration can be planned to keep that data. ${plan.reason}. To keep that data under another stored value, change ${storedValuesText(reports)} in the database yourself, then re-run ${quoted(dbUpdateRerun(invocation, [...others, ...deletes]))}`,
+        `No migration can be planned to keep that data. ${plan.reason}. To keep that data under another stored value, change ${storedValuesText(reports)} in the database yourself, then run ${quoted(dbUpdateRerun(invocation, [...others, ...deletes]))}`,
       ),
     ];
   }
@@ -348,7 +357,7 @@ function migrateRowsHoldingValueAdvice(
       ? []
       : [
           editFileAction(
-            `To keep that data by hand, make the edits below in ${file}, ${KEPT_VALUE}, ${run}, and re-run ${dbMigrateAgain(invocation)}.\n${swaps}`,
+            `To keep that data by hand, make the edits below in ${file}, ${KEPT_VALUE}; then ${run}; then run ${dbMigrateAgain(invocation)}.\n${swaps}`,
           ),
         ];
   if (failedMigration === undefined) return byHand;
@@ -356,19 +365,19 @@ function migrateRowsHoldingValueAdvice(
     swaps === undefined && replacingPlan(failedMigration, renameFlags(reports)).kind === 'none'
       ? [
           editFileAction(
-            `To keep that data, add an operation to ${file} that updates the rows holding ${storedValuesList(reports)} to a stored value the enum keeps, before the operation that removes it; then ${run}; then re-run ${dbMigrateAgain(invocation)}`,
+            `To keep that data, add an operation to ${file} that updates the rows holding ${storedValuesList(reports)} to a stored value the enum keeps, before the operation that removes it; then ${run}; then run ${dbMigrateAgain(invocation)}`,
           ),
         ]
       : [];
   return [
     replan(
-      `${newMember(reports, invocation)}; then delete`,
+      `${newMember(reports, invocation)}; then `,
       renameFlags(reports),
       failedMigration,
       deleteFlags(reports)
         .map((flag) => `\`${flag}\``)
         .join(' or '),
-      `put any code you copied into the migration.ts it writes; then ${runWrittenFile(invocation)}`,
+      `${ADD_COPIED_CODE}; then ${runWrittenFile(invocation)}`,
     ),
     ...byHand,
     ...inPlace,
@@ -390,7 +399,7 @@ function updateOperation(report: RowsFailingCheckReport): string {
 
 function fixRowsFirst(report: RowsFailingCheckReport, rerun: string): NextAction {
   return chooseAction(
-    `Update or delete those rows so they fit check "${report.check}", then re-run ${quoted(rerun)}`,
+    `Update or delete those rows so they fit check "${report.check}"; then run ${quoted(rerun)}`,
   );
 }
 
@@ -409,7 +418,7 @@ export function dbUpdateRowsFailingCheckAdvice(
   if (plan.kind === 'none' || plan.kind === 'at-target') {
     return [
       chooseAction(
-        `${cannotKeep}, and no migration can be planned for it. ${plan.reason}. Drop check "${replacedCheck}" in the database yourself, update those rows to fit check "${report.check}", then re-run ${quoted(update)}`,
+        `${cannotKeep}, and no migration can be planned for it. ${plan.reason}. Drop check "${replacedCheck}" in the database yourself; then update those rows to fit check "${report.check}"; then run ${quoted(update)}`,
       ),
     ];
   }
@@ -432,7 +441,7 @@ function migrateRowsFailingCheckAdvice(
   const { file, run } = failedMigrationFile(failedMigration);
   return [
     editFileAction(
-      `To keep the data, add ${updateOperation(report)} to ${file}, ${betweenTheChecks(report, replacedCheck)}, ${run}, and re-run ${dbMigrateAgain(invocation)}`,
+      `To keep the data, add ${updateOperation(report)} to ${file}, ${betweenTheChecks(report, replacedCheck)}; then ${run}; then run ${dbMigrateAgain(invocation)}`,
     ),
   ];
 }
@@ -492,6 +501,14 @@ function replacingPlan(failed: FailedMigrationText, flags: readonly string[]): P
   ]);
 }
 
+function startsSentence(lead: string): boolean {
+  return lead === '' || lead.endsWith('. ');
+}
+
+function capitalized(text: string): string {
+  return `${text.charAt(0).toUpperCase()}${text.slice(1)}`;
+}
+
 function keepFailedMigration(failed: FailedMigrationText, reason: string): NextAction {
   return chooseAction(
     `Keep \`${failed.directory}\`: no migration plan can replace it once it is deleted. ${reason}`,
@@ -499,23 +516,23 @@ function keepFailedMigration(failed: FailedMigrationText, reason: string): NextA
 }
 
 /**
- * Planning the failed migration again with `flags`. `opening` is the words before the directory,
- * so the sentence can start the advice or follow why it is needed. When no plan can replace the
- * migration, the advice is to keep it.
+ * Planning the failed migration again with `flags`. `lead` is the words before its first step: empty
+ * or a full sentence when the advice starts with that step, so the step starts in upper case. When
+ * no plan can replace the migration, the advice is to keep it.
  */
 function replan(
-  opening: string,
+  lead: string,
   flags: readonly string[],
   failed: FailedMigrationText,
   except: string | undefined = undefined,
-  afterPlan = `fill in the migration.ts it writes; then ${RUN_PLANNED_FILE}; then run ${dbMigrateAgain(failed.invocation)}`,
+  afterPlan = `fill in the migration.ts that plan writes; then ${RUN_PLANNED_FILE}; then run ${dbMigrateAgain(failed.invocation)}`,
 ): NextAction {
   const plan = replacingPlan(failed, flags);
   if (plan.kind === 'none') return keepFailedMigration(failed, plan.reason);
   const others =
     except === undefined ? OTHER_STATEMENTS : `${OTHER_STATEMENTS} except any ${except}`;
   return chooseAction(
-    `${opening} \`${failed.directory}\`, after copying any code you wrote in its migration.ts; then plan it again with ${quotedPlan(plan)}, ${others}; then ${afterPlan}`,
+    `${lead}${startsSentence(lead) ? capitalized(copyCode(failed.directory)) : copyCode(failed.directory)}; then delete \`${failed.directory}\`; then plan the migration again with ${quotedPlan(plan)}, ${others}; then ${afterPlan}`,
   );
 }
 
@@ -547,7 +564,7 @@ function migrateFailedTypeChangeAdvice(
     case 'conversion':
       return [
         editFileAction(
-          `${changeText} Fix the conversion in ${file}, ${run}, and re-run ${dbMigrateAgain(invocation)}`,
+          `${changeText} Fix the conversion in ${file}; then ${run}; then run ${dbMigrateAgain(invocation)}`,
         ),
       ];
     case 'cast':
@@ -557,10 +574,10 @@ function migrateFailedTypeChangeAdvice(
       return [
         failedMigration === undefined
           ? chooseAction(
-              `${changeText} Find the migration that changes field "${change.field}" with ${quoted(cliCommand(invocation, 'migration list'))}, check how it converts the values of the field, and re-run ${dbMigrateAgain(invocation)}`,
+              `${changeText} Find the migration that changes field "${change.field}" with ${quoted(cliCommand(invocation, 'migration list'))}; then check how it converts the values of the field; then run ${dbMigrateAgain(invocation)}`,
             )
           : editFileAction(
-              `${changeText} Check how ${file} converts the values of field "${change.field}", ${run}, and re-run ${dbMigrateAgain(invocation)}`,
+              `${changeText} Check how ${file} converts the values of field "${change.field}"; then ${run}; then run ${dbMigrateAgain(invocation)}`,
             ),
       ];
   }
@@ -577,7 +594,7 @@ function migrateFailedCastAdvice(
   if (failedMigration === undefined) {
     return [
       chooseAction(
-        `${changeText} Find the migration that changes field "${change.field}" with ${quoted(cliCommand(invocation, 'migration list'))}; then delete its directory, after copying any code you wrote in its migration.ts; then plan it again from the contract it starts from with \`${convert}\`; then write the conversion in the migration.ts it writes; then ${RUN_PLANNED_FILE}; then run ${dbMigrateAgain(invocation)}`,
+        `${changeText} Find the migration that changes field "${change.field}" with ${quoted(cliCommand(invocation, 'migration list'))}; then copy any code you wrote in its migration.ts; then delete its directory; then plan the migration again from the contract it starts from with \`${convert}\`; then write the conversion in the migration.ts that plan writes; then ${RUN_PLANNED_FILE}; then run ${dbMigrateAgain(invocation)}`,
       ),
       ...changeValueAdvice(change, dbMigrateAgain(invocation)),
     ];
@@ -585,10 +602,10 @@ function migrateFailedCastAdvice(
   const deleted = `\`${statementFlag({ verb: 'delete', text: change.field })}\``;
   return [
     editFileAction(
-      `${changeText} ${file} changes field "${change.field}" ${castReplacement(change.reason)} with your own conversion of the values; then ${run}; then re-run ${dbMigrateAgain(invocation)}`,
+      `${changeText} ${file} changes field "${change.field}" ${castReplacement(change.reason)} with your own conversion of the values; then ${run}; then run ${dbMigrateAgain(invocation)}`,
     ),
     ...changeValueAdvice(change, dbMigrateAgain(invocation)),
-    replan('Delete', [convert], failedMigration, deleted),
+    replan('', [convert], failedMigration, deleted),
   ];
 }
 
@@ -617,7 +634,7 @@ function migrateRowsWithoutValueAdvice(
         : `The backfill step of field "${first.field}"`;
     return [
       editFileAction(
-        `${step} left those rows without a value. Make its run fill every row in ${file}; then ${run}; then re-run ${dbMigrateAgain(invocation)}`,
+        `${step} left those rows without a value. Make its run fill every row in ${file}; then ${run}; then run ${dbMigrateAgain(invocation)}`,
       ),
     ];
   }
@@ -632,10 +649,10 @@ function migrateRowsWithoutValueAdvice(
   if (reports.every(({ reason }) => reason === 'nullValues')) {
     const rerun = chooseAction(
       one
-        ? `Set a value in ${theRows(first?.rows ?? 0)}; then re-run ${dbMigrateAgain(invocation)}`
-        : `Set a value in the rows that hold NULL in each of ${fieldList(reports)}; then re-run ${dbMigrateAgain(invocation)}`,
+        ? `Set a value in ${theRows(first?.rows ?? 0)}; then run ${dbMigrateAgain(invocation)}`
+        : `Set a value in the rows that hold NULL in each of ${fieldList(reports)}; then run ${dbMigrateAgain(invocation)}`,
     );
-    const backfill = again('Delete');
+    const backfill = again('');
     const fields = optionalFields(reports, one ? 'the field' : 'those fields');
     const keep =
       fields === undefined
@@ -643,7 +660,7 @@ function migrateRowsWithoutValueAdvice(
         : [
             failedMigration === undefined
               ? editFileAction(
-                  `To keep ${fields.text} optional, make ${fields.one ? 'it' : 'them'} optional again in the contract source; then ${emitStep(invocation)}; then plan the migration again`,
+                  `To keep ${fields.text} optional, make ${fields.one ? 'it' : 'them'} optional again in the contract source; then ${emitStep(invocation)}; then plan the failed migration again`,
                 )
               : keepOptional(fields.text, fields.one ? 'it' : 'them', failedMigration, invocation),
           ].filter((action) => action !== undefined);
@@ -653,7 +670,7 @@ function migrateRowsWithoutValueAdvice(
   if (first?.reason === 'nullValues') {
     const notEnough =
       'The migration also adds a required field the existing rows have no value for, so setting values is not enough.';
-    const backfill = again(`${notEnough} Delete`);
+    const backfill = again(`${notEnough} `);
     if (backfill !== undefined && replaceable) {
       return [backfill];
     }
@@ -675,12 +692,12 @@ function migrateRowsWithoutValueAdvice(
       newFields === undefined
         ? resolveTheCause(invocation)
         : editFileAction(
-            `${notEnough} Make ${newFields.text} optional in the contract source; then ${emitStep(invocation)}; then plan the migration again`,
+            `${notEnough} Make ${newFields.text} optional in the contract source; then ${emitStep(invocation)}; then plan the failed migration again`,
           ),
     ];
   }
   const fields = theFields(reports);
-  const required = again(`To keep ${fields} required, delete`);
+  const required = again(`To keep ${fields} required, `);
   if (unreplaceable && required !== undefined) {
     return [
       required,
@@ -695,7 +712,7 @@ function migrateRowsWithoutValueAdvice(
       optional === undefined
         ? resolveTheCause(invocation)
         : editFileAction(
-            `Make ${optional.text} optional in the contract source; then ${emitStep(invocation)}; then plan the migration again`,
+            `Make ${optional.text} optional in the contract source; then ${emitStep(invocation)}; then plan the failed migration again`,
           ),
     ];
   }
@@ -705,7 +722,7 @@ function migrateRowsWithoutValueAdvice(
       ? []
       : [
           editFileAction(
-            `Make ${optional.text} optional in the contract source; then ${emitStep(invocation)}; then plan it again`,
+            `Make ${optional.text} optional in the contract source; then ${emitStep(invocation)}; then plan the failed migration again`,
           ),
         ]),
   ];
@@ -726,7 +743,7 @@ function fillInPlace(
     .join(' ');
   const shape = flags === '' ? '`migration plan --backfill`' : `\`migration plan\` with ${flags}`;
   const field = reports.length === 1 ? 'the field' : 'each field';
-  return `give the existing rows a value for ${fieldList(reports)} in the migration itself, in the shape ${shape} writes: add ${field} as optional, fill it with a data transform, and only then make it required. Make that change in ${file}; then ${run}; then re-run ${dbMigrateAgain(invocation)}`;
+  return `give the existing rows a value for ${fieldList(reports)} in the migration itself, in the shape ${shape} writes: add ${field} as optional, fill it with a data transform, and only then make it required. Make that change in ${file}; then ${run}; then run ${dbMigrateAgain(invocation)}`;
 }
 
 /**
@@ -744,7 +761,7 @@ function extensionMigrationAdvice(spaceId: string, invocation: CliInvocation): R
 
 function resolveTheCause(invocation: CliInvocation): NextAction {
   return chooseAction(
-    `Resolve the cause the failure names, then re-run ${dbMigrateAgain(invocation)}`,
+    `Resolve the cause the failure names, then run ${dbMigrateAgain(invocation)}`,
   );
 }
 
@@ -760,7 +777,7 @@ function keepOptional(
   const apply = quoted(dbMigrateToEmitted(invocation));
   return editFileAction(
     withSentences(
-      `To keep ${fields} optional, make ${pronoun} optional again in the contract source; then ${emitStep(invocation)}; then delete \`${failedMigration.directory}\`, after copying any code you wrote in its migration.ts; then plan the migration again with ${quotedPlan(plan)}, ${OTHER_STATEMENTS}. If \`migration plan\` writes no migration (it prints \`No changes detected\` or \`No changes to plan\`), run ${apply}, which applies any migration the failed run left unapplied. If it writes a migration, put back any code you copied into its migration.ts; then ${RUN_PLANNED_FILE}; then run ${apply}`,
+      `To keep ${fields} optional, make ${pronoun} optional again in the contract source; then ${emitStep(invocation)}; then ${copyCode(failedMigration.directory)}; then delete \`${failedMigration.directory}\`; then plan the migration again with ${quotedPlan(plan)}, ${OTHER_STATEMENTS}. If that plan writes a migration, ${ADD_COPIED_CODE}; then ${RUN_PLANNED_FILE}. Then run ${apply}, which also applies any migration the failed run left unapplied`,
       afterFailedRun(invocation),
     ),
   );
@@ -789,7 +806,7 @@ function migrateSchemaCheckAdvice(
     if (invocation.rerunArgs?.includes('--to') === true) return [editedByHand];
     return [
       editFileAction(
-        `If the contract source does not describe the schema you want, change it to resolve the issues listed; then run ${emit}; then run ${quoted(cliCommand(invocation, 'migration status'))}. If it prints a \`migration plan\`, run it; then ${RUN_PLANNED_FILE}; then run ${dbMigrateAgain(invocation)}. Otherwise run the command it prints`,
+        `If the contract source does not describe the schema you want, change it to resolve the issues listed; then run ${emit}; then run ${quoted(cliCommand(invocation, 'migration status'))}. If it prints a \`migration plan\`, run that; then ${RUN_PLANNED_FILE}; then run ${dbMigrateAgain(invocation)}. Otherwise run the command it prints`,
       ),
       editedByHand,
     ];
@@ -803,7 +820,7 @@ function migrateSchemaCheckAdvice(
     return [keepFailedMigration(failedMigration, plan.reason), fixMigration];
   return [
     editFileAction(
-      `If the contract source does not describe the schema you want, change it to resolve the issues listed; then run ${emit}; then delete \`${failedMigration.directory}\`, after copying any code you wrote in its migration.ts; then plan it again with ${quotedPlan(plan)}; then put back any code you copied into the migration.ts it writes; then ${RUN_PLANNED_FILE}; then run ${applyToEmitted(invocation)}`,
+      `If the contract source does not describe the schema you want, change it to resolve the issues listed; then run ${emit}; then ${copyCode(failedMigration.directory)}; then delete \`${failedMigration.directory}\`; then plan the migration again with ${quotedPlan(plan)}; then ${ADD_COPIED_CODE}; then ${RUN_PLANNED_FILE}; then run ${applyToEmitted(invocation)}`,
     ),
     fixMigration,
   ];
@@ -824,7 +841,7 @@ export function blockingObjectsAdvice(
 ): RunnerAdvice {
   return [
     chooseAction(
-      `Drop or change ${listedBlockingObjects(objects)} in the database yourself, then re-run \`${rerun}\``,
+      `Drop or change ${listedBlockingObjects(objects)} in the database yourself; then run \`${rerun}\``,
     ),
   ];
 }

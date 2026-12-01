@@ -21,12 +21,16 @@ describe('errorDataProtectionForbids', () => {
   };
   const lossForbidden =
     "This database's data protection policy forbids losing data, so these operations cannot run on it.";
-  const keepData = `${lossForbidden} If another database has already applied a migration listed here, keep it as it is: this database cannot run it, so report that to whoever owns the database. For a migration no database has applied, delete the migration and any later ones no database has applied, and plan again: with --rename if a model or field was only renamed, with --convert if its type changed, or after putting back in the contract source what the migration removes and running \`{bin} contract emit\`.`;
+  const keepData = `${lossForbidden} If another database has already applied a migration listed here, keep it as it is: this database cannot run it, so report that to whoever owns the database. For a migration no database has applied, delete the migration and any later ones no database has applied; then plan again: with --rename if a model or field was only renamed, with --convert if its type changed, or after putting back in the contract source what the migration removes and running \`{bin} contract emit\`.`;
   const keepAccessBy = (rerun: string) =>
     `production declares a data protection policy that forbids changing who can read or write data, so these operations cannot run on the database it describes. Put the access rules back in the contract source as they were; then run \`{bin} contract emit\`; then ${rerun}.`;
   const keepAccessPlanned = keepAccessBy('run the command again');
-  const keepAccessUpdated = keepAccessBy('run `{bin} db update --db <url>`');
-  const keepDataPlanned = `${lossForbidden} If a model or field was only renamed, state the rename with --rename <old>:<new>. Otherwise put back in the contract source what these operations remove; then run \`{bin} contract emit\`; then run \`{bin} db update --db <url>\`.`;
+  const bothChanged =
+    "This database's data protection policy forbids losing data, so these operations cannot run on it. If a model or field was only renamed, state the rename with --rename <old>:<new>. Otherwise put back in the contract source what these operations remove.";
+  const accessChanged =
+    'production declares a data protection policy that forbids changing who can read or write data, so these operations cannot run on the database it describes. Put the access rules back in the contract source as they were.';
+  const bothRun =
+    'Once the contract source keeps both, run `{bin} contract emit`; then run `{bin} db update --db <url>`.';
 
   it('refuses a migration that loses data under data-loss-forbidden the signature records', () => {
     expect(
@@ -98,12 +102,12 @@ describe('errorDataProtectionForbids', () => {
       [
         'db migrate',
         'dataLoss',
-        `${refusesLoss} ${keepApplied} For a migration no database has applied, delete the migration and any later ones no database has applied, and plan again: with --rename if a model or field was only renamed, with --convert if its type changed, or after putting back in the contract source what the migration removes and running \`{bin} contract emit\`.`,
+        `${refusesLoss} ${keepApplied} For a migration no database has applied, delete the migration and any later ones no database has applied; then plan again: with --rename if a model or field was only renamed, with --convert if its type changed, or after putting back in the contract source what the migration removes and running \`{bin} contract emit\`.`,
       ],
       [
         'db migrate',
         'accessWidening',
-        `${refusesAccess} ${keepApplied} For a migration no database has applied, delete the migration and any later ones no database has applied, put the access rules back in the contract source as they were, run \`{bin} contract emit\`, and plan again.`,
+        `${refusesAccess} ${keepApplied} For a migration no database has applied, delete the migration and any later ones no database has applied; then put the access rules back in the contract source as they were; then run \`{bin} contract emit\`; then plan again.`,
       ],
       [
         'db update',
@@ -157,7 +161,7 @@ describe('errorDataProtectionForbids', () => {
         invocation,
       }).toEnvelope().fix,
     ).toBe(
-      `This database's data protection policy forbids changing who can read or write data, so these operations cannot run on it. If another database has already applied a migration listed here, keep it as it is: this database cannot run it, so report that to whoever owns the database. For a migration no database has applied, delete the migration and any later ones no database has applied, put the access rules back in the contract source as they were, run \`{bin} contract emit\`, and plan again.`,
+      `This database's data protection policy forbids changing who can read or write data, so these operations cannot run on it. If another database has already applied a migration listed here, keep it as it is: this database cannot run it, so report that to whoever owns the database. For a migration no database has applied, delete the migration and any later ones no database has applied; then put the access rules back in the contract source as they were; then run \`{bin} contract emit\`; then plan again.`,
     );
   });
 
@@ -165,12 +169,12 @@ describe('errorDataProtectionForbids', () => {
     [
       'dataLoss',
       dropColumn,
-      'production declares a data protection policy that forbids losing data, so these operations cannot run on the database it describes. If another database has already applied a migration listed here, keep it as it is: this database cannot run it, so report that to whoever owns the database. For a migration no database has applied, delete the migration and any later ones no database has applied, and plan again: with --rename if a model or field was only renamed, with --convert if its type changed, or after putting back in the contract source what the migration removes and running `{bin} contract emit`.',
+      'production declares a data protection policy that forbids losing data, so these operations cannot run on the database it describes. If another database has already applied a migration listed here, keep it as it is: this database cannot run it, so report that to whoever owns the database. For a migration no database has applied, delete the migration and any later ones no database has applied; then plan again: with --rename if a model or field was only renamed, with --convert if its type changed, or after putting back in the contract source what the migration removes and running `{bin} contract emit`.',
     ],
     [
       'accessWidening',
       disableRls,
-      'production declares a data protection policy that forbids changing who can read or write data, so these operations cannot run on the database it describes. If another database has already applied a migration listed here, keep it as it is: this database cannot run it, so report that to whoever owns the database. For a migration no database has applied, delete the migration and any later ones no database has applied, put the access rules back in the contract source as they were, run `{bin} contract emit`, and plan again.',
+      'production declares a data protection policy that forbids changing who can read or write data, so these operations cannot run on the database it describes. If another database has already applied a migration listed here, keep it as it is: this database cannot run it, so report that to whoever owns the database. For a migration no database has applied, delete the migration and any later ones no database has applied; then put the access rules back in the contract source as they were; then run `{bin} contract emit`; then plan again.',
     ],
   ] as const)(
     'tells a db migrate user what to do when a ref forbids %s',
@@ -239,14 +243,14 @@ describe('errorDataProtectionForbids', () => {
         'dataLoss',
         dropColumn,
         dropAuditColumn,
-        `${lossForbidden} ${keptApplied} For an application migration no database has applied, delete the migration and any later ones no database has applied, and plan again: with --rename if a model or field was only renamed, with --convert if its type changed, or after putting back in the contract source what the migration removes and running \`{bin} contract emit\`. ${extensionOwns}`,
+        `${lossForbidden} ${keptApplied} For an application migration no database has applied, delete the migration and any later ones no database has applied; then plan again: with --rename if a model or field was only renamed, with --convert if its type changed, or after putting back in the contract source what the migration removes and running \`{bin} contract emit\`. ${extensionOwns}`,
       ],
       [
         'db migrate',
         'accessWidening',
         disableRls,
         disableAuditRls,
-        `${accessForbidden} ${keptApplied} For an application migration no database has applied, delete the migration and any later ones no database has applied, put the access rules back in the contract source as they were, run \`{bin} contract emit\`, and plan again. ${extensionOwns}`,
+        `${accessForbidden} ${keptApplied} For an application migration no database has applied, delete the migration and any later ones no database has applied; then put the access rules back in the contract source as they were; then run \`{bin} contract emit\`; then plan again. ${extensionOwns}`,
       ],
       [
         'db update',
@@ -323,10 +327,11 @@ describe('errorDataProtectionForbids', () => {
       summary:
         "This database's data protection policy forbids data loss and changing who can read or write data",
       why: 'The database records dataLoss: data-loss-forbidden. Drop column "legacy_name" from "user" (user.legacy_name), in migration 20261118T0900_drop_legacy of contract space "app". production declares accessWidening: access-widening-forbidden. Disable row-level security on "post" (post), in migration 20261118T0900_drop_legacy of contract space "app".',
-      fix: `${keepDataPlanned} ${keepAccessUpdated}`,
+      fix: `${bothChanged} ${accessChanged} ${bothRun}`,
       nextActions: [
-        { kind: 'user-choice', label: keepDataPlanned },
-        { kind: 'user-choice', label: keepAccessUpdated },
+        { kind: 'user-choice', label: bothChanged },
+        { kind: 'user-choice', label: accessChanged },
+        { kind: 'user-choice', label: bothRun },
       ],
       meta: {
         spaceId: 'app',

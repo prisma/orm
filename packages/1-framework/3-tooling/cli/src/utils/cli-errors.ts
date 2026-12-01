@@ -997,7 +997,7 @@ export function storeOriginSnapshotSteps(invocation: CliInvocation | undefined):
   return [
     `1. Put the contract source back to the version the database is at, and run \`${emit}\`.`,
     `2. Replace any \`<url>\` with the URL of the database, run \`${dryRun}\` (\`db\` is the ref for your development database; if \`--db\` names any other database, such as staging or production, give another ref name here and in step 3), and check that it plans no operations. Then run it again without \`--dry-run\`: the database matches that contract, so this changes nothing in it, and it stores the contract snapshot. If the dry run plans operations, the database has drifted from that contract; settle that before you go on.`,
-    `3. Put the new contract source back, run \`${emit}\`, and run this command again with \`--advance-ref db\`, or with the ref name you gave in step 2.`,
+    `3. Put the new contract source back, run \`${emit}\`, and run the command again with \`--advance-ref db\`, or with the ref name you gave in step 2.`,
   ];
 }
 
@@ -1073,7 +1073,7 @@ export function errorStatementOriginUnknown(
           cliCommand(invocation, 'db update', ['--advance-ref', 'db']),
         ),
         chooseAction(
-          'Put the new contract source back, emit it, and run this command again with --advance-ref db, or the ref name you used above',
+          'Put the new contract source back, emit it, and run the command again with --advance-ref db, or the ref name you used above',
         ),
       ],
       meta,

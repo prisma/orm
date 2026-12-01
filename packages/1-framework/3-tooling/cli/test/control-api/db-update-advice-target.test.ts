@@ -314,7 +314,7 @@ describe('db update --to <ref> with no migration on disk that leads there', () =
     });
 
     expect(adviceOf(result)).toContain(
-      `For a type change, write the conversion with \`{bin} migration plan --from db --to production --convert <field>\`, run \`node <migration directory>/migration.ts\` for the directory it writes, and apply it with ${APPLY}.`,
+      `For a type change, write the conversion with \`{bin} migration plan --from db --to production --convert <field>\`, run \`node <migration directory>/migration.ts\` for the directory that plan writes; then run ${APPLY}.`,
     );
   });
 
@@ -404,7 +404,7 @@ describe('db update --to <ref> when migrations on disk already lead there', () =
     const advice = adviceOf(result);
     expect(advice).not.toContain('{bin} migration plan');
     expect(advice).toContain(
-      `For a type change, write the conversion in the migration.ts of the one that changes the field, run that migration.ts with \`node\`, and apply them with ${APPLY}.`,
+      `For a type change, write the conversion in the migration.ts of the migration that changes the field; then run that migration.ts with \`node\`; then apply the migrations with ${APPLY}.`,
     );
   });
 
