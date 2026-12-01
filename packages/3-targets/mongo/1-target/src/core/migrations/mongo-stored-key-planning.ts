@@ -32,7 +32,7 @@ import { notOk, ok, type Result } from '@internal/utils/result';
 import { unrewritableKeyReason } from './migration-factories';
 import { collectionControlOf, collectionControlPolicy } from './mongo-control-policy';
 import { modelCoordinates, sameModel } from './mongo-model-coordinates';
-import { changeInContractSource } from './mongo-plan-text';
+import { capitalized, changeInContractSource } from './mongo-plan-text';
 import { fieldRenamesConflict } from './mongo-rename-conflicts';
 import {
   type ArrivalOf,
@@ -300,7 +300,7 @@ function unrewritableKeyRefusal(
       contracts,
       `the stored name "${key}" cannot be rewritten`,
       (advice) =>
-        `${reason}, so the plan cannot rewrite the key. Rewrite it in the database yourself, or ${advice}.`,
+        `${reason}, so the plan cannot rewrite the key. ${capitalized(advice)}${change.statement === undefined ? '' : ' and run the command again'}.`,
     );
   }
   if (change.to === undefined) return undefined;

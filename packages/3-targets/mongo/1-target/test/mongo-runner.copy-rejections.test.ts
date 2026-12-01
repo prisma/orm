@@ -10,7 +10,20 @@ import {
   renameCollection,
   setValidation,
 } from '../src/core/migrations/migration-factories';
-import { execute, failureFields, makeHarness } from './mongo-runner-harness';
+import {
+  execute as executeFromContract,
+  executeFromMigrationDirectory,
+  failureFields,
+  makeHarness,
+} from './mongo-runner-harness';
+
+/** Runs `ops` as an application migration on disk, whose migration.ts the advice can name. */
+const execute = (
+  harness: Parameters<typeof executeFromMigrationDirectory>[0],
+  ops: Parameters<typeof executeFromMigrationDirectory>[1],
+  executionChecks?: Parameters<typeof executeFromMigrationDirectory>[3],
+) =>
+  executeFromMigrationDirectory(harness, ops, { dirName: '20261201T0000_change' }, executionChecks);
 
 describe('MongoMigrationRunner, a copy in a data transform that the target collection rejects', () => {
   const rejected = () =>
@@ -159,7 +172,7 @@ describe('MongoMigrationRunner, a copy in a data transform that the target colle
     ]);
 
     expect(failureFields(result.assertNotOk()).why).toContain(
-      "MongoDB error 121 (DocumentValidationFailure): Document failed validation. Documents the copy wrote before the error stay in collection members, and the copy runs again on a re-run. A later operation of this migration removes the validator of collection members: in the migration's migration.ts, add { bypassDocumentValidation: true } as the last argument of the copy's rawAggregate call, so the copy does not have to fit the validator that is then removed. Run the file with node, then run the command again. The operations that ran before the failure stay applied.",
+      "MongoDB error 121 (DocumentValidationFailure): Document failed validation. Documents the copy wrote before the error stay in collection members, and the copy runs again on a re-run. A later operation of this migration removes the validator of collection members: in the migration's migration.ts, add { bypassDocumentValidation: true } as the last argument of the copy's rawAggregate call, so the copy does not have to fit the validator that is then removed. Then run that migration.ts with node; then run the command again. The operations that ran before the failure stay applied.",
     );
   });
 
@@ -373,5 +386,41 @@ describe('MongoMigrationRunner, a copy in a data transform that the target colle
         'Operation data_transform.move User to members failed: MongoDB error 11000 (DuplicateKey): E11000 duplicate key error',
       why: expect.not.stringContaining('bypassDocumentValidation'),
     });
+  });
+});
+
+describe('MongoMigrationRunner, a copy the target rejects where no project migration.ts holds it', () => {
+  const rejected = () =>
+    new MongoServerError({
+      ok: 0,
+      code: 121,
+      codeName: 'DocumentValidationFailure',
+      errmsg: 'PlanExecutor error during aggregation :: caused by :: Document failed validation',
+    });
+  const copy = dataTransform('move User to members', {
+    run: () =>
+      rawAggregate('users', [{ $match: { kind: 'user' } }, { $merge: { into: 'members' } }]),
+  });
+
+  it('names no migration.ts for an operation planned from the contract, or one an extension ships', async () => {
+    const fromContract = makeHarness();
+    fromContract.driver.failAggregateWith(rejected());
+    const fromExtension = makeHarness();
+    fromExtension.driver.failAggregateWith(rejected());
+
+    expect([
+      failureFields((await executeFromContract(fromContract, [copy])).assertNotOk()).why,
+      failureFields(
+        (
+          await executeFromMigrationDirectory(fromExtension, [copy], {
+            dirName: '20261201T0000_audit',
+            spaceId: 'audit',
+          })
+        ).assertNotOk(),
+      ).why,
+    ]).toEqual([
+      'MongoDB error 121 (DocumentValidationFailure): Document failed validation. Documents the copy wrote before the error stay in collection members, and the copy runs again on a re-run. The command planned this operation from the contract, so no migration.ts holds it. Fix the documents the copy reads so they fit the validator; then run the command again. The operations that ran before the failure stay applied.',
+      'MongoDB error 121 (DocumentValidationFailure): Document failed validation. Documents the copy wrote before the error stay in collection members, and the copy runs again on a re-run. This migration belongs to an extension, so only a new version of the extension can change its operations. Fix the documents the copy reads so they fit the validator; then run the command again. The operations that ran before the failure stay applied.',
+    ]);
   });
 });

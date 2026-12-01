@@ -868,7 +868,7 @@ function placeRefusals(
             enums,
             change,
             `the stored name "${unrewritable}" cannot be rewritten`,
-            `${unrewritableKeyReason(unrewritable)}, so the plan cannot rewrite the value there. Rewrite it in the database yourself, or ${change.statement !== undefined ? 'leave out this statement and run the command again' : keepAdvice(enums, change)}.`,
+            `${unrewritableKeyReason(unrewritable)}, so the plan cannot rewrite the value there. ${capitalized(keepAdvice(enums, change))}.`,
           ),
         );
         continue;

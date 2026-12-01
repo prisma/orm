@@ -609,7 +609,7 @@ describe('MongoMigrationPlanner, keys inside fields: order, policies, names and 
         kind: 'statementRefused',
         summary:
           'Cannot rename value object field "Address.street" to "Address.line1": the stored name "home.address" cannot be rewritten',
-        why: 'MongoDB reads a name containing "." as a path into embedded documents, so the plan cannot rewrite the key. Rewrite it in the database yourself, or leave out this statement.',
+        why: 'MongoDB reads a name containing "." as a path into embedded documents, so the plan cannot rewrite the key. Leave out this statement and run the command again.',
       },
     ]);
   });

@@ -11,6 +11,7 @@ import {
 } from '../src/core/migrations/migration-factories';
 import {
   execute,
+  executeFromMigrationDirectory,
   failureFields,
   type Harness,
   makeHarness,
@@ -858,12 +859,14 @@ describe('MongoMigrationRunner, a stop after a copy that ends in $out', () => {
     const harness = makeHarness();
     harness.driver.failAggregateWith(badValue, COPY_COUNTS.length);
 
-    const result = await execute(harness, [unionCopy, deletion]);
+    const result = await executeFromMigrationDirectory(harness, [unionCopy, deletion], {
+      dirName: '20261201T0000_measurements',
+    });
 
     expect(failureFields(result.assertNotOk())).toMatchObject({
       message:
         'Operation data_transform.move Measurement to measurements failed: MongoDB error 2 (BadValue): bad value',
-      why: "Collection measurements is as it was: an $out stage replaces it only when the whole pipeline succeeds. Fix what MongoDB names; when it comes from the copy, change its pipeline in the migration's migration.ts and run the file with node. Then run the command again. An operation whose check shows it already ran is skipped; an operation with no check, such as a copy in a dataTransform, runs again. The operations that ran before the failure stay applied.",
+      why: "Collection measurements is as it was: an $out stage replaces it only when the whole pipeline succeeds. Fix what MongoDB names; when it comes from the copy, change its pipeline in the migration's migration.ts; then run that migration.ts with node. Then run the command again. An operation whose check shows it already ran is skipped; an operation with no check, such as a copy in a dataTransform, runs again. The operations that ran before the failure stay applied.",
     });
   });
 });

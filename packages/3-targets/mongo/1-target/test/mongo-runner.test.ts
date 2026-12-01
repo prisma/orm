@@ -788,9 +788,11 @@ describe('MongoMigrationRunner, a document rewrite without the privilege to skip
     const harness = makeHarness();
     harness.driver.failUpdateManyWith(unauthorized());
 
-    const result = await execute(harness, [
-      dataTransform('backfill-status', { run: () => makeRunPlan() }),
-    ]);
+    const result = await executeFromMigrationDirectory(
+      harness,
+      [dataTransform('backfill-status', { run: () => makeRunPlan() })],
+      { dirName: '20261201T0000_backfill' },
+    );
 
     expect(failureFields(result.assertNotOk())).toMatchObject({
       code: 'MIGRATION.EXECUTION_FAILED',

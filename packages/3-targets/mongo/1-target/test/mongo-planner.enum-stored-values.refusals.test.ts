@@ -316,7 +316,7 @@ describe('MongoMigrationPlanner, a boolean enum swap the plan cannot give a hand
         kind: 'unsupportedOperation',
         summary:
           'Cannot change the stored value of enum value "Status.ARCHIVED" from "archived" to "old": the stored name "st.atus" cannot be rewritten',
-        why: 'MongoDB reads a name containing "." as a path into embedded documents, so the plan cannot rewrite the value there. Rewrite it in the database yourself, or give the enum value its stored value "archived" again in the contract source; then run `prisma contract emit`; then run the command again.',
+        why: 'MongoDB reads a name containing "." as a path into embedded documents, so the plan cannot rewrite the value there. Give the enum value its stored value "archived" again in the contract source; then run `prisma contract emit`; then run the command again.',
       },
     ]);
   });

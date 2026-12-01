@@ -623,6 +623,13 @@ const EXTENSION_MIGRATION_TEXT =
   'This migration belongs to an extension, so only a new version of the extension can change its operations';
 
 /** The contract change that frees a temporary collection name a refused rename suggested and the database already has. */
+/** For an operation with no migration.ts in the project, why the advice names none, as a sentence lead. */
+function noMigrationTs(source: OperationSource): string {
+  return source === 'extensionMigration'
+    ? `${EXTENSION_MIGRATION_TEXT}. `
+    : 'The command planned this operation from the contract, so no migration.ts holds it. ';
+}
+
 function newTemporaryName(collection: string): string {
   return `give the model that uses collection ${collection} another temporary name in the contract source, one the database does not have`;
 }
@@ -1543,6 +1550,8 @@ const MONGO_DOCUMENT_VALIDATION = 121;
 /** Where a data operation runs: its index in the migration's operations, the destination contract, and those operations. */
 interface DmlPosition {
   readonly operationIndex: number;
+  /** Where the operation comes from, which decides whether the advice can name a migration.ts. */
+  readonly source: OperationSource;
   readonly contract: MongoContract;
   readonly plan: readonly AnyMongoMigrationOperation[];
   /** See {@link Ran.skips}. */
@@ -1714,6 +1723,7 @@ function copyRejectedWhy(
     readonly document: { readonly text: string; readonly findable: boolean };
   },
   later: LaterValidator,
+  source: OperationSource,
 ): string {
   const name =
     target.database === undefined ? target.collection : `${target.database}.${target.collection}`;
@@ -1730,6 +1740,12 @@ function copyRejectedWhy(
     ? pipeline
     : `fix that document in its source and run the command again, or ${pipeline}`;
   const advice = (() => {
+    if (source !== 'appMigration') {
+      const fix = failure.document.findable
+        ? 'Fix that document in its source so it fits the validator'
+        : 'Fix the documents the copy reads so they fit the validator';
+      return `${noMigrationTs(source)}${fix}; then run the command again.`;
+    }
     switch (later.kind) {
       case 'replaced':
         return `A later operation of this migration updates the validator of collection ${name}${renamed(later.collection)}: ${bypass}, so that update checks the moved documents. Then ${node}.`;
@@ -1741,7 +1757,7 @@ function copyRejectedWhy(
         return `A later operation of this migration updates the validator of collection ${updated} without checking the documents already in it. In the migration's migration.ts, set checkDocuments to true on that update and ${bypass}, so the copy writes under the old validator and that update checks every document, the moved ones too: ${node}. Or ${orPipeline}.`;
       }
       case 'removed':
-        return `A later operation of this migration removes the validator of collection ${name}${renamed(later.collection)}: ${bypass}, so the copy does not have to fit the validator that is then removed. Run the file with node, then run the command again.`;
+        return `A later operation of this migration removes the validator of collection ${name}${renamed(later.collection)}: ${bypass}, so the copy does not have to fit the validator that is then removed. Then ${node}.`;
       case 'none':
         return `No later operation of this migration updates the validator of collection ${name}, so ${orPipeline}.`;
       case 'unknown':
@@ -1807,6 +1823,7 @@ function rewriteFailure(
                   : { text: '', findable: false },
             },
             laterValidator(target, position.plan.slice(position.operationIndex + 1)),
+            position.source,
           ),
           meta: {
             operationId: op.id,
@@ -1830,7 +1847,7 @@ function rewriteFailure(
         'MIGRATION.EXECUTION_FAILED',
         `Operation ${op.id} failed: MongoDB error ${mongoError}: ${reason}`,
         {
-          why: `${written} Fix what MongoDB names; when it comes from the copy, change its pipeline in the migration's migration.ts and run the file with node. ${rerunText('Then run the command again', ranBefore(position, position.operationIndex + 1))}`,
+          why: `${written} ${position.source === 'appMigration' ? "Fix what MongoDB names; when it comes from the copy, change its pipeline in the migration's migration.ts; then run that migration.ts with node." : `${noMigrationTs(position.source)}Fix what MongoDB names in the database.`} ${rerunText('Then run the command again', ranBefore(position, position.operationIndex + 1))}`,
           meta: {
             operationId: op.id,
             mongoCode,
@@ -1845,7 +1862,7 @@ function rewriteFailure(
           'MIGRATION.EXECUTION_FAILED',
           `Operation ${op.id} failed: its update met a value MongoDB cannot convert`,
           {
-            why: `MongoDB stopped the data transform's update: ${reason}. Documents it updated before that value stay updated. Until a re-run finishes, a document the update already changed may no longer fit the collection's current validator, so updates to it fail. ${updateRerunText(op, plan)} ${rerunText("Fix the update in the migration's migration.ts; then run the file with node; then run the command again", ranBefore(position, position.operationIndex + 1))}`,
+            why: `MongoDB stopped the data transform's update: ${reason}. Documents it updated before that value stay updated. Until a re-run finishes, a document the update already changed may no longer fit the collection's current validator, so updates to it fail. ${updateRerunText(op, plan)} ${position.source === 'appMigration' ? rerunText("Fix the update in the migration's migration.ts; then run that migration.ts with node; then run the command again", ranBefore(position, position.operationIndex + 1)) : `${noMigrationTs(position.source)}${rerunText('Fix the value MongoDB names in the database; then run the command again', ranBefore(position, position.operationIndex + 1))}`}`,
             meta: { operationId: op.id, mongoCode },
           },
         )
@@ -1853,7 +1870,7 @@ function rewriteFailure(
           'MIGRATION.EXECUTION_FAILED',
           `Operation ${op.id} failed: MongoDB error ${mongoError}: ${reason}`,
           {
-            why: `Documents the update changed before the error stay changed. Until a re-run finishes, a document the update already changed may no longer fit the collection's current validator, so updates to it fail. ${updateRerunText(op, plan)} Fix what MongoDB names; when it comes from the update, change it in the migration's migration.ts and run the file with node. ${rerunText('Then run the command again', ranBefore(position, position.operationIndex + 1))}`,
+            why: `Documents the update changed before the error stay changed. Until a re-run finishes, a document the update already changed may no longer fit the collection's current validator, so updates to it fail. ${updateRerunText(op, plan)} ${position.source === 'appMigration' ? "Fix what MongoDB names; when it comes from the update, change it in the migration's migration.ts; then run that migration.ts with node." : `${noMigrationTs(position.source)}Fix what MongoDB names in the database.`} ${rerunText('Then run the command again', ranBefore(position, position.operationIndex + 1))}`,
             meta: {
               operationId: op.id,
               mongoCode,
@@ -2067,7 +2084,16 @@ export class MongoMigrationRunner {
             runPrechecks,
             runPostchecks,
             wrote,
-            { operationIndex, contract: options.destinationContract, plan: operations, skips },
+            {
+              operationIndex,
+              contract: options.destinationContract,
+              plan: operations,
+              skips,
+              source: sourceOf({
+                space,
+                dirName: migrationDirNameAt(options.migrationEdges, operationIndex),
+              }),
+            },
           );
           if (result.failure) return result.failure;
           if (result.executed) operationsExecuted += 1;
@@ -2380,7 +2406,7 @@ export class MongoMigrationRunner {
         return {
           executed: false,
           failure:
-            (await this.documentsStillMatchingFailure(op, before)) ??
+            (await this.documentsStillMatchingFailure(op, before, position.source)) ??
             runnerFailure(
               'MIGRATION.POSTCHECK_FAILED',
               `Operation ${op.id} failed during postcheck`,
@@ -2591,7 +2617,7 @@ export class MongoMigrationRunner {
       ...advice,
       ...{
         appMigration: [
-          "You can instead apply the validator over them: set checkDocuments to false on this operation in the migration's migration.ts; then run the file with node; then run the command again.",
+          "You can instead apply the validator over them: set checkDocuments to false on this operation in the migration's migration.ts; then run that migration.ts with node; then run the command again.",
         ],
         extensionMigration: [`${EXTENSION_MIGRATION_TEXT}.`],
         contract: [],
@@ -2634,6 +2660,7 @@ export class MongoMigrationRunner {
   private async documentsStillMatchingFailure(
     op: MongoDmlOperation,
     before: Ran,
+    source: OperationSource,
   ): Promise<MongoMigrationRunnerResult | undefined> {
     const [check] = op.postcheck;
     const command = check?.source.command;
@@ -2660,10 +2687,12 @@ export class MongoMigrationRunner {
         why: [
           `${one ? 'It has' : 'One of them has'} _id ${documentId}. Find them all with ${query} in mongosh.`,
           op.operationClass === 'data'
-            ? rerunText(
-                "Change the update in the migration's migration.ts so it changes them too; then run the file with node; then run the command again",
-                before,
-              )
+            ? source === 'appMigration'
+              ? rerunText(
+                  "Change the update in the migration's migration.ts so it changes them too; then run that migration.ts with node; then run the command again",
+                  before,
+                )
+              : `${noMigrationTs(source)}${rerunText('Change them in mongosh so the check no longer finds them; then run the command again', before)}`
             : `The update this operation runs did not change them: another client may have written them during the apply, or the value it writes does not pass its own check. ${rerunText('Run the command again', before)} If they are still found, change them by hand.`,
         ].join(' '),
         meta: {
