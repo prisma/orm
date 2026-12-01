@@ -155,7 +155,7 @@ override readonly paramsSchema = acmeText.params.and(type({ 'collation?': 'strin
 override readonly paramsSchema = acmeTextParams.and(type({ 'collation?': 'string' }));
 ```
 
-When the data type's schema is not exported, or is built by another library or another copy of arktype than the codec's, write one arktype object schema that holds both the data type's parameters, with the same bounds, and the codec's own keys. The codec's own keys stay in its `paramsSchema` only; they never go into the data type's `params` or `paramKeys`.
+If the data type is in the same package as the codec, export its schema constant and join that. Only when the data type belongs to another package that does not export its schema, or builds it with another library or another copy of arktype than the codec's, write one arktype object schema that holds both the data type's parameters, with the same bounds, and the codec's own keys. That is the one place a bound is written twice; the framework still checks the data type's own `params` when a column gives type parameters, so a copy that drifts can only refuse more. The codec's own keys stay in its `paramsSchema` only; they never go into the data type's `params` or `paramKeys`.
 
 Replace other arktype members read from a data type's `params` with the same members of the exported schema constant, or with the Standard Schema interface:
 
