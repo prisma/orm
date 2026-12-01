@@ -228,7 +228,7 @@ export function describeOrmReads(server: LiveServer): void {
 
     it('reads a projected fns.eq as a boolean', async () => {
       await withSeededDatabase(server, exampleDatabase, async (url) => {
-        await using db = server.client({ url, verifyMarker: false });
+        await using db = server.client({ url, verifyContractSignature: false });
         const rows = await db.query(
           db.sql.User.select('id')
             .select('isAdmin', (f, fns) => fns.eq(f.role, 'ADMIN'))
