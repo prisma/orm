@@ -53,6 +53,7 @@ In #31014 and #31096, counted file by file, tests are two thirds of the diff (65
 - **Slice 2, `field-conditions`** — `projects/orm-update-expressions/slices/field-conditions/`
    - **Outcome:** A comparison on an ORM field (`eq` … `isNotNull`) returns a typed condition, and the exported `and`, `or` and `not` return one when their operands are typed.
    - **Builds on:** Slice 1's condition type.
+   - **Carried over from slice 1:** Slice 1 left the ORM's `Condition`, `WhereCallbackResult` and the operands of the exported `and`, `or` and `not` accepting an expression of any codec, so `where((p) => p.title)` compiles in the ORM. This slice narrows them to an expression of the contract's boolean codec. Node operands stay accepted (decision 17). A callback annotated as returning `Condition` must still be accepted by `where`, `some`, `every` and `none`.
    - **Hands to:** Field conditions that carry a codec and a nullability, which a value position can accept.
    - **Focus:** `ComparisonMethodFns` and `COMPARISON_METHODS_META` in the ORM client, `filters.ts`, the existing tests that compare a comparison with a node (`model-accessor.test.ts` uses the accessor 59 times), and upgrade instructions for the changed return types. Operations on fields are slice 3; relation conditions are slice 8. Spec decisions 16 and 17.
    - **Estimate:** 750 — source 230, new tests 200, rewritten tests 200, upgrade instructions, README and public API record 120.
