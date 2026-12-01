@@ -3,6 +3,7 @@ import type {
   ControlFamilyInstance,
   TargetMigrationsCapability,
 } from '@internal/framework-components/control';
+import type { FutureCase } from '@internal/utils/types';
 import { createSqlContract } from '@repo/test-utils';
 import { describe, expect, it, vi } from 'vitest';
 import { createContractSpaceAggregate } from '../../src/aggregate/aggregate';
@@ -10,8 +11,10 @@ import { planMigration } from '../../src/aggregate/planner';
 import { EMPTY_CONTRACT_HASH } from '../../src/constants';
 import { createAttestedPackage, makeAggregateContractSpace } from '../fixtures';
 
+const LATER = 'later' as unknown as FutureCase;
+
 vi.mock('../../src/aggregate/strategies/resolve-recorded-path', () => ({
-  resolveRecordedPath: () => ({ kind: '%future added value' }),
+  resolveRecordedPath: () => ({ kind: LATER }),
 }));
 
 describe('planMigration for a recorded-path outcome a later release adds', () => {
@@ -65,6 +68,6 @@ describe('planMigration for a recorded-path outcome a later release adds', () =>
         storageNameOf: (operation) => operation.id,
         accessChangesOf: () => [],
       }),
-    ).rejects.toThrow('Resolving a recorded path gave an outcome of kind "%future added value".');
+    ).rejects.toThrow('Resolving a recorded path gave an outcome of kind "later".');
   });
 });

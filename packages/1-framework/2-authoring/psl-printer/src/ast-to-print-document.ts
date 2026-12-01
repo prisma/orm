@@ -15,6 +15,7 @@ import {
   UNSPECIFIED_PSL_NAMESPACE_ID,
 } from '@internal/framework-components/psl-ast';
 import { InvariantError } from '@internal/utils/invariant-error';
+import type { FutureCase } from '@internal/utils/types';
 import type { PrintDocument, PrintNamespaceSection } from './print-document';
 import { escapePslString } from './serialize-print-document';
 import type { PrinterField, PrinterModel, PrinterNamedType } from './types';
@@ -131,7 +132,7 @@ function renderAttributeArgument(arg: PslAttributeArgument): string {
     case 'named':
       return `${arg.name}: ${arg.value}`;
     default: {
-      const later: '%future added value' = arg.kind;
+      const later: FutureCase = arg.kind;
       throw new InvariantError(`An attribute argument has the kind "${later}".`);
     }
   }

@@ -3965,6 +3965,9 @@ importers:
 
   packages/3-targets/0-shared/type-implementations:
     dependencies:
+      '@internal/utils':
+        specifier: workspace:8.0.0-rc.25
+        version: link:../../../1-framework/0-foundation/utils
       temporal-spec:
         specifier: 1.0.1
         version: 1.0.1

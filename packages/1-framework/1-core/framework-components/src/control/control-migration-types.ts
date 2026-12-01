@@ -14,6 +14,7 @@ import type { ImportRequirement } from '@internal/ts-render';
 import { ifDefined } from '@internal/utils/defined';
 import type { Result } from '@internal/utils/result';
 import { type StructuredError, structuredError } from '@internal/utils/structured-error';
+import type { NonExhaustive } from '@internal/utils/types';
 import type { TargetBoundComponentDescriptor } from '../shared/framework-components';
 import type {
   ControlAdapterInstance,
@@ -93,12 +94,9 @@ export interface MigrationMetadata {
  *   change that can change values.
  * - 'data': reads and writes rows, such as a backfill or a type conversion, as its author wrote.
  */
-export type MigrationOperationClass =
-  | 'additive'
-  | 'widening'
-  | 'destructive'
-  | 'data'
-  | (string & {});
+export type MigrationOperationClass = NonExhaustive<
+  'additive' | 'widening' | 'destructive' | 'data'
+>;
 
 /**
  * The state a plan asserts it starts from: the storage hash, and optionally the profile hash, the
@@ -382,7 +380,7 @@ export interface CheckExpectation {
 /** A check of an operation that did not hold: before the operation ran (`precheck`), or after it (`postcheck`). */
 export interface FailedCheck {
   readonly operationId: string;
-  readonly phase: 'precheck' | 'postcheck' | (string & {});
+  readonly phase: NonExhaustive<'precheck' | 'postcheck'>;
   /** The check, as the operation describes it. */
   readonly description: string;
   /** What the check states of the database, when it states an object's absence or presence. */
@@ -530,7 +528,7 @@ export interface RowsWithoutValue {
    * `nullValues`: rows hold no value for the field. `newField`: the field is new, and can be added only where there are no
    * rows. `backfillMissedRows`: the migration's backfill step for the field left rows without a value.
    */
-  readonly reason: 'nullValues' | 'newField' | 'backfillMissedRows' | (string & {});
+  readonly reason: NonExhaustive<'nullValues' | 'newField' | 'backfillMissedRows'>;
   /** How many rows have no value. */
   readonly rows: number;
   /** The position of the operation in the operations of the failing space's plan. */
@@ -550,7 +548,7 @@ interface FailedTypeChangeOf {
  */
 export interface FailedCast extends FailedTypeChangeOf {
   readonly by: 'cast';
-  readonly reason: 'value' | 'noCast' | (string & {});
+  readonly reason: NonExhaustive<'value' | 'noCast'>;
 }
 
 /**
@@ -561,11 +559,11 @@ export interface FailedCast extends FailedTypeChangeOf {
  */
 export interface FailedConversion extends FailedTypeChangeOf {
   readonly by: 'conversion';
-  readonly reason: 'value' | 'invalidResult' | 'expressionError' | (string & {});
+  readonly reason: NonExhaustive<'value' | 'invalidResult' | 'expressionError'>;
 }
 
 /** A type change that failed: who converted the values, and why it failed. */
-export type FailedTypeChange = FailedCast | FailedConversion;
+export type FailedTypeChange = NonExhaustive<FailedCast | FailedConversion, 'by'>;
 
 /**
  * Result type for migration runner execution.

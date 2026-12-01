@@ -44,6 +44,12 @@
     },
     {
       "package": "@prisma/orm-family-mongo",
+      "type": "AnyMongoSchemaNode.nodeKind",
+      "status": "closed",
+      "reason": "Each node kind has a required method on MongoSchemaVisitor, an interface users implement, so a new kind is already a break for every visitor; the set changes only in a major version."
+    },
+    {
+      "package": "@prisma/orm-family-mongo",
       "type": "AnyMongoWireCommand",
       "status": "closed",
       "reason": "MongoDB commands we send; renderers and visitors are exhaustive over them, and any other command goes as a raw command, so in 8.x no new command kind is added and the set changes only in a major version."
@@ -374,6 +380,18 @@
     },
     {
       "package": "@prisma/orm-family-mongo",
+      "type": "TypedUpdateOp.$pop.direction",
+      "status": "input",
+      "reason": "A user builds an update operator with the query builder and passes it to an update; only our own code reads it, and a catch-all member would remove the check of its spelling."
+    },
+    {
+      "package": "@prisma/orm-family-mongo",
+      "type": "TypedUpdateOp.op",
+      "status": "input",
+      "reason": "A user builds an update operator with the query builder and passes it to an update; only our own code reads it, and a catch-all member would remove the check of its spelling."
+    },
+    {
+      "package": "@prisma/orm-family-mongo",
       "type": "UpdateEnabled",
       "status": "type-parameter",
       "reason": "A type-level marker of the query builder's state; no value of it exists at run time."
@@ -467,6 +485,12 @@
       "type": "CheckKind",
       "status": "input",
       "reason": "Implementers of CheckExpressionRenderer produce it and our naming code reads it; adding a value never breaks them, and a catch-all member would remove their spelling check."
+    },
+    {
+      "package": "@prisma/orm-family-sql",
+      "type": "ColumnDependent.effect",
+      "status": "input",
+      "reason": "Implementers of columnDependents produce it and the family's planner reads it; adding a value never breaks them, and a catch-all member would remove their spelling check."
     },
     {
       "package": "@prisma/orm-family-sql",
@@ -776,6 +800,12 @@
     },
     {
       "package": "@prisma/orm-framework",
+      "type": "BlockSpec.mode",
+      "status": "input",
+      "reason": "An extension returns a block's spec from its block descriptor, and only the PSL parser and the language server read it; a catch-all member would remove the check of its spelling."
+    },
+    {
+      "package": "@prisma/orm-framework",
       "type": "BuiltinGeneratorId",
       "status": "input",
       "reason": "Users name a generator by this id in a contract source; our code reads it. A new generator breaks no one, and a catch-all member would remove the check of the id's spelling."
@@ -821,6 +851,18 @@
       "type": "ContractEmbedRelation.cardinality",
       "status": "closed",
       "reason": "An embedded relation holds one document or many. The set is complete by its nature."
+    },
+    {
+      "package": "@prisma/orm-framework",
+      "type": "ContractNonJunctionRelation.cardinality",
+      "status": "closed",
+      "reason": "A relation without a junction holds one row or many on each side: one-to-one, one-to-many or many-to-one. The set is complete by its nature."
+    },
+    {
+      "package": "@prisma/orm-framework",
+      "type": "ContractReferenceRelation.cardinality",
+      "status": "closed",
+      "reason": "A relation by reference is one-to-one, one-to-many, many-to-one or many-to-many. The set is complete by its nature."
     },
     {
       "package": "@prisma/orm-framework",
@@ -1028,6 +1070,12 @@
     },
     {
       "package": "@prisma/orm-framework",
+      "type": "SpaceSigned.status",
+      "status": "closed",
+      "reason": "Complete by its nature: a signature write that succeeded found no signature, the same hashes, or other hashes."
+    },
+    {
+      "package": "@prisma/orm-framework",
       "type": "StoredFileKind",
       "status": "input",
       "reason": "A stored format names it in the StoredFormat it declares, which readFormatVersion() reads. Callers only pass it in, and a new kind only widens what they may pass."
@@ -1064,6 +1112,30 @@
     },
     {
       "package": "@prisma/orm-framework",
+      "type": "TransactionSettlement.by",
+      "status": "input",
+      "reason": "A family's runtime passes how a transaction ended to the transaction's activity run; only our own code reads it, and middleware receives a different object."
+    },
+    {
+      "package": "@prisma/orm-framework",
+      "type": "TransactionSettlement.commit.outcome",
+      "status": "input",
+      "reason": "A family's runtime passes how a transaction ended to the transaction's activity run; only our own code reads it, and middleware receives a different object."
+    },
+    {
+      "package": "@prisma/orm-framework",
+      "type": "TransactionSettlement.release.outcome",
+      "status": "input",
+      "reason": "A family's runtime passes how a transaction ended to the transaction's activity run; only our own code reads it, and middleware receives a different object."
+    },
+    {
+      "package": "@prisma/orm-framework",
+      "type": "TransactionSettlement.rollback.outcome",
+      "status": "input",
+      "reason": "A family's runtime passes how a transaction ended to the transaction's activity run; only our own code reads it, and middleware receives a different object."
+    },
+    {
+      "package": "@prisma/orm-framework",
       "type": "ValueTypeSide",
       "status": "closed",
       "reason": "A field's type as the client returns it or as the client accepts it. There is no third direction, so the set is complete by its nature."
@@ -1079,6 +1151,12 @@
       "type": "PostgresBinding",
       "status": "input",
       "reason": "Built from what users pass to the client (a client, a pool or a URL) and read only by the driver; adding a value never breaks them, and a catch-all member would remove their spelling check."
+    },
+    {
+      "package": "@prisma/orm-postgres",
+      "type": "RlsEntityHandle.entityKind",
+      "status": "input",
+      "reason": "A user builds these handles with the contract builder's helpers and passes them into the contract; only our own code reads the kind, and a catch-all member would remove the check of its spelling."
     },
     {
       "package": "@prisma/orm-target-mongo",
@@ -1161,8 +1239,8 @@
     {
       "package": "@prisma/orm-target-postgres",
       "type": "AnyAlterTableAction",
-      "status": "closed",
-      "reason": "A union of classes: a catch-all member could not carry the methods its classes share, such as accept(), so the set changes only in a major version."
+      "status": "input",
+      "reason": "Users only pass these actions in, inside the DDL nodes they give PostgresControlAdapter.lower() and lowerToExecuteRequest(); nothing published hands one to them, and only our own DDL renderer, the one implementation of its visitor, reads them."
     },
     {
       "package": "@prisma/orm-target-postgres",

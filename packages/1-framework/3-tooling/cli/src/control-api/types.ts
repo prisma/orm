@@ -42,6 +42,7 @@ import type { AggregateMigrationEdgeRef } from '@internal/migration-tools/aggreg
 import type { NamedRef } from '@internal/migration-tools/refs';
 import type { InstalledContractSpaceApplied } from '@internal/migration-tools/spaces';
 import type { Result } from '@internal/utils/result';
+import type { NonExhaustive } from '@internal/utils/types';
 import type { CliStructuredError } from '../utils/cli-errors';
 import type { DataProtectionKey } from '../utils/policy-settings';
 import type { CliInvocation } from '../utils/printed-command';
@@ -103,7 +104,7 @@ export type CreateControlClient = (options: ControlClientOptions) => ControlClie
 /**
  * Action names for control-api operations that can emit progress events.
  */
-export type ControlActionName =
+export type ControlActionName = NonExhaustive<
   | 'dbInit'
   | 'dbUpdate'
   | 'dbVerify'
@@ -113,7 +114,7 @@ export type ControlActionName =
   | 'schemaVerify'
   | 'introspect'
   | 'emit'
-  | (string & {});
+>;
 
 /**
  * Progress event emitted during control-api operation execution.
@@ -128,7 +129,7 @@ export type ControlActionName =
  * Events are delivered via an optional `onProgress` callback to avoid polluting
  * return types. If the callback is absent, operations emit no events (zero overhead).
  */
-export type ControlProgressEvent =
+export type ControlProgressEvent = NonExhaustive<
   | {
       readonly action: ControlActionName;
       readonly kind: 'spanStart';
@@ -140,13 +141,10 @@ export type ControlProgressEvent =
       readonly action: ControlActionName;
       readonly kind: 'spanEnd';
       readonly spanId: string;
-      readonly outcome: 'ok' | 'skipped' | 'error' | (string & {});
-    }
-  | {
-      readonly action: ControlActionName;
-      readonly kind: '%future added value';
-      readonly spanId: string;
-    };
+      readonly outcome: NonExhaustive<'ok' | 'skipped' | 'error'>;
+    },
+  'kind'
+>;
 
 /**
  * Callback function for receiving progress events during control-api operations.
@@ -446,7 +444,7 @@ export interface EmitOptions {
 export interface PerSpaceExecutionEntry {
   readonly spaceId: string;
   /** `'app'` for the application's contract space; `'extension'` for any extension space. */
-  readonly kind: 'app' | 'extension' | (string & {});
+  readonly kind: NonExhaustive<'app' | 'extension'>;
   /**
    * Operations attributed to this space (display ops). In `mode: 'plan'`
    * this is the planned set; in `mode: 'apply'` it is the same set
@@ -471,7 +469,7 @@ export interface PerSpaceExecutionEntry {
  * Successful dbInit result.
  */
 export interface DbInitSuccess {
-  readonly mode: 'plan' | 'apply' | (string & {});
+  readonly mode: NonExhaustive<'plan' | 'apply'>;
   readonly plan: {
     readonly operations: ReadonlyArray<{
       readonly id: string;
@@ -531,7 +529,7 @@ export interface AskedAccessChange extends AskedSubject, MigrationAccessChange {
  */
 export interface DbUpdateSuccess
   extends MigrationPlanSubjects<AskedDataLoss, AskedAccessChange, TemporaryValueReport> {
-  readonly mode: 'plan' | 'apply' | (string & {});
+  readonly mode: NonExhaustive<'plan' | 'apply'>;
   /** The namespaces the application space's plan removes and adds, when its planner reports them. */
   readonly namespaces?: MigrationPlanNamespaces;
   readonly plan: {
@@ -600,9 +598,11 @@ export interface DbUpdateSuccess
  * A type change that failed, as the advice for it names it: the field as a `convert` statement
  * names it, who converted its values, and why it failed (see {@link FailedTypeChange}).
  */
-export type FailedTypeChangeReport =
+export type FailedTypeChangeReport = NonExhaustive<
   | (Pick<FailedCast, 'by' | 'reason'> & { readonly field: string })
-  | (Pick<FailedConversion, 'by' | 'reason'> & { readonly field: string });
+  | (Pick<FailedConversion, 'by' | 'reason'> & { readonly field: string }),
+  'by'
+>;
 
 /** A check that failed before its operation ran. */
 export interface FailedPrecheckReport {
@@ -660,7 +660,7 @@ export interface RowsWithoutValueReport {
    * `nullValues`: rows hold no value for the field. `newField`: the field is new, and can be added only where there are no
    * rows. `backfillMissedRows`: the migration's backfill step for the field left rows without a value.
    */
-  readonly reason: 'nullValues' | 'newField' | 'backfillMissedRows' | (string & {});
+  readonly reason: NonExhaustive<'nullValues' | 'newField' | 'backfillMissedRows'>;
   /** How many rows have no value. */
   readonly rows: number;
   /** Whether the field is its model's discriminator, which the contract cannot make optional. */
@@ -692,11 +692,9 @@ export interface EmitSuccess {
 /**
  * Failure codes for emit operation.
  */
-export type EmitFailureCode =
-  | 'CONTRACT_SOURCE_INVALID'
-  | 'CONTRACT_VALIDATION_FAILED'
-  | 'EMIT_FAILED'
-  | (string & {});
+export type EmitFailureCode = NonExhaustive<
+  'CONTRACT_SOURCE_INVALID' | 'CONTRACT_VALIDATION_FAILED' | 'EMIT_FAILED'
+>;
 
 /**
  * Failure details for emit operation.

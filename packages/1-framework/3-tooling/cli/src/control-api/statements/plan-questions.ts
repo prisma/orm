@@ -25,6 +25,7 @@ import { canonicalizeJson } from '@internal/framework-components/utils';
 import { ifDefined } from '@internal/utils/defined';
 import { InvariantError } from '@internal/utils/invariant-error';
 import { notOk, ok, type Result } from '@internal/utils/result';
+import type { FutureCase, NonExhaustive } from '@internal/utils/types';
 import {
   errorConsentUnused,
   errorPlanAnswerInvalid,
@@ -57,7 +58,7 @@ function domainEnum(contract: ContractWithDomain | undefined, namespaceId: strin
 }
 
 /** A verb a plan question accepts. */
-export type PlanQuestionVerb = 'rename' | 'convert' | 'delete' | 'allow' | (string & {});
+export type PlanQuestionVerb = NonExhaustive<'rename' | 'convert' | 'delete' | 'allow'>;
 
 /** What an answer's verb does: plan again with a statement, or consent to the plan. */
 export type AnswerVerb =
@@ -105,7 +106,7 @@ export interface PlanQuestion {
 }
 
 /** How an answer answers a removed namespace as a whole. */
-export type NamespaceAnswer = 'delete' | 'rename' | (string & {});
+export type NamespaceAnswer = NonExhaustive<'delete' | 'rename'>;
 
 export interface PlanAnswer {
   readonly verb: PlanQuestionVerb;
@@ -129,7 +130,7 @@ export type AnswerPlanQuestions = (
  * the user gave for it anyway is used, not unused.
  */
 export interface AnsweredWithoutAsking {
-  readonly verb: 'delete' | 'allow' | (string & {});
+  readonly verb: NonExhaustive<'delete' | 'allow'>;
   readonly subject: string;
   readonly removedNamespace?: string;
 }
@@ -342,8 +343,22 @@ export function subjectText(subject: MigrationSubject, contracts: StatementContr
   }
 }
 
-function laterSubject(subject: { readonly kind: '%future added value' }): InvariantError {
+function laterSubject(subject: { readonly kind: FutureCase }): InvariantError {
   return new InvariantError(`The planner gave a subject of the kind "${subject.kind}".`);
+}
+
+/** A subject that names a model, a field, an enum value or a value object field of a contract. */
+type ContractSubject = Exclude<MigrationSubject, { readonly kind: 'storage' | FutureCase }>;
+
+const CONTRACT_SUBJECT_KINDS = {
+  model: true,
+  field: true,
+  enumValue: true,
+  valueObjectField: true,
+} as const satisfies Record<ContractSubject['kind'], true>;
+
+function isContractSubject(subject: MigrationSubject): subject is ContractSubject {
+  return Object.hasOwn(CONTRACT_SUBJECT_KINDS, subject.kind);
 }
 
 /**
@@ -357,7 +372,7 @@ export function consentDescription(
   text: string,
   loss: MigrationDataLossKind | undefined,
 ): string {
-  if (subject.kind === '%future added value') throw laterSubject(subject);
+  if (!isContractSubject(subject) && subject.kind !== 'storage') throw laterSubject(subject);
   const kind = ENTITY_WORDS[subject.kind];
   return verb === 'delete' && loss === 'typeChange'
     ? `accept lossy type change of ${kind} "${text}"`
@@ -446,14 +461,19 @@ export function originSnapshotRecovery(invocation: CliInvocation | undefined): s
 }
 
 function sameCoordinate(statement: ResolvedMigrationStatement, subject: MigrationSubject): boolean {
-  if (
-    statement.kind !== 'rename' ||
-    statement.entity === 'namespace' ||
-    statement.entity === '%future added value' ||
-    subject.kind === 'storage' ||
-    subject.kind === '%future added value'
-  )
-    return false;
+  if (statement.kind !== 'rename' || !isContractSubject(subject)) return false;
+  switch (statement.entity) {
+    case 'model':
+    case 'field':
+    case 'enumValue':
+    case 'valueObjectField':
+      break;
+    case 'namespace':
+      return false;
+    default:
+      statement.entity satisfies FutureCase;
+      return false;
+  }
   if (statement.entity === 'valueObjectField' || subject.kind === 'valueObjectField') {
     return (
       statement.entity === 'valueObjectField' &&
@@ -752,7 +772,7 @@ function renameForm(
   contracts: StatementContracts & { readonly destination: ContractWithDomain },
 ): string {
   if (subject.kind === 'storage') return `${text}:<new name>`;
-  if (subject.kind === '%future added value') throw laterSubject(subject);
+  if (!isContractSubject(subject)) throw laterSubject(subject);
   if (subject.kind === 'model') {
     const renamedTo = modelsRenamedTo(contracts);
     const added =
@@ -782,7 +802,7 @@ export function labelsText(labels: readonly string[]): string {
 
 /** Whether a rename statement of the plan already gives the subject a new name. */
 function renamedByPlan(subject: MigrationSubject, contracts: StatementContracts): boolean {
-  if (subject.kind === 'storage' || subject.kind === '%future added value') return false;
+  if (!isContractSubject(subject)) return false;
   return resolvedRenames(contracts).some((statement) => sameCoordinate(statement, subject));
 }
 
@@ -791,7 +811,7 @@ function inDestination(
   subject: MigrationSubject,
   contracts: StatementContracts & { readonly destination: ContractWithDomain },
 ): boolean {
-  if (subject.kind === 'storage' || subject.kind === '%future added value') return false;
+  if (!isContractSubject(subject)) return false;
   if (subject.kind === 'enumValue') {
     const value = renamedEnumValue(subject, contracts) ?? subject;
     const destinationEnum = domainEnum(contracts.destination, value.namespaceId, value.enum);
@@ -1179,7 +1199,9 @@ export function dataLossQuestion(
       },
     };
   }
-  if (loss.subject.kind === '%future added value') throw laterSubject(loss.subject);
+  if (!isContractSubject(loss.subject) && loss.subject.kind !== 'storage') {
+    throw laterSubject(loss.subject);
+  }
   const renamable =
     missingModel === undefined &&
     loss.subject.kind !== 'storage' &&
@@ -1259,7 +1281,7 @@ export function removedNamespaceOf(
   subject: MigrationSubject,
   namespaces: MigrationPlanNamespaces | undefined,
 ): string | undefined {
-  if (subject.kind === 'storage' || subject.kind === '%future added value') return undefined;
+  if (!isContractSubject(subject)) return undefined;
   return namespaces?.removed.includes(subject.namespaceId) === true
     ? subject.namespaceId
     : undefined;

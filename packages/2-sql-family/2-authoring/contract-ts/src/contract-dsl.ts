@@ -29,6 +29,7 @@ import { checkSqlDefaultText, reservedSqlDefaultText } from '@internal/sql-contr
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
 import { InvariantError } from '@internal/utils/invariant-error';
+import type { FutureCase, NonExhaustive } from '@internal/utils/types';
 import type { NamedConstraintSpec } from './authoring-type-utils';
 import type { AuthoredColumnDefault, CapabilityContributor } from './contract-definition';
 import { contractError } from './contract-errors';
@@ -798,8 +799,7 @@ const namedTypeField: NamedTypeFieldHelper = (handle) =>
     handle,
   );
 
-type RelationModelRefSource = 'string' | 'token' | 'lazyToken' | (string & {});
-type TargetFieldRefSource = 'string' | 'token' | (string & {});
+type TargetFieldRefSource = NonExhaustive<'string' | 'token'>;
 
 type EagerRelationModelName<
   ModelName extends string = string,
@@ -816,10 +816,11 @@ type LazyRelationModelName<ModelName extends string = string> = {
   readonly resolve: () => ModelName;
 };
 
-type RelationModelSource<ModelName extends string = string> =
-  | EagerRelationModelName<ModelName>
-  | LazyRelationModelName<ModelName>
-  | { readonly kind: '%future added value'; readonly source: RelationModelRefSource };
+type RelationModelSource<ModelName extends string = string> = NonExhaustive<
+  EagerRelationModelName<ModelName> | LazyRelationModelName<ModelName>,
+  'kind',
+  never
+>;
 
 type BelongsToRelation<
   ToModel extends string = string,
@@ -889,7 +890,7 @@ type ManyToManyRelation<
   readonly to: ToField;
 };
 
-export type RelationState =
+export type RelationState = NonExhaustive<
   | BelongsToRelation<
       string,
       string | readonly string[],
@@ -898,8 +899,9 @@ export type RelationState =
     >
   | HasManyRelation
   | HasOneRelation
-  | ManyToManyRelation
-  | { readonly kind: '%future added value'; readonly toModel: RelationModelSource };
+  | ManyToManyRelation,
+  'kind'
+>;
 
 export type AnyRelationBuilder = RelationBuilder<RelationState>;
 
@@ -2640,7 +2642,7 @@ export function resolveRelationModelName(value: RelationModelSource<string>): st
     case 'relationModelName':
       return value.modelName;
     default: {
-      const later: '%future added value' = value.kind;
+      const later: FutureCase = value.kind;
       throw new InvariantError(`A relation names its model in a form of kind "${later}".`);
     }
   }

@@ -17,6 +17,7 @@ import {
 } from '@internal/sql-relational-core/ast';
 import { ifDefined } from '@internal/utils/defined';
 import { InvariantError } from '@internal/utils/invariant-error';
+import type { FutureCase } from '@internal/utils/types';
 import { quoteIdentifier } from '../../sql-utils';
 import type { SqlitePlanTargetDetails } from '../planner-target-details';
 
@@ -78,7 +79,7 @@ export function sqliteDefaultToDdlColumnDefault(
       if (columnDefault.expression === 'autoincrement()') return undefined;
       return new FunctionColumnDefault(opaqueSql(columnDefault.expression));
     default: {
-      const later: '%future added value' = columnDefault.kind;
+      const later: FutureCase = columnDefault.kind;
       throw new InvariantError(`A column default has the kind "${later}".`);
     }
   }

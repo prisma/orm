@@ -2,6 +2,7 @@ import { copyFile, mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs
 import { isFormatVersionError } from '@internal/contract/format-version';
 import type { MigrationMetadata, MigrationPackage } from '@internal/framework-components/control';
 import { ifDefined } from '@internal/utils/defined';
+import type { NonExhaustive } from '@internal/utils/types';
 import { type } from 'arktype';
 import { basename, dirname, join, resolve } from 'pathe';
 import type { SnapshotContentVerifier } from './contract-snapshot-store';
@@ -354,7 +355,7 @@ function validateOps(ops: unknown, filePath: string): asserts ops is MigrationOp
  * Callers that need the `spaceId` context (e.g. the aggregate loader) attach
  * it when converting to {@link import('./integrity-violation').IntegrityViolation}.
  */
-export type PackageLoadProblem =
+export type PackageLoadProblem = NonExhaustive<
   | {
       readonly kind: 'hashMismatch';
       readonly dirName: string;
@@ -362,8 +363,9 @@ export type PackageLoadProblem =
       readonly computed: string;
     }
   | { readonly kind: 'providedInvariantsMismatch'; readonly dirName: string }
-  | { readonly kind: 'packageUnloadable'; readonly dirName: string; readonly detail: string }
-  | { readonly kind: '%future added value'; readonly dirName: string };
+  | { readonly kind: 'packageUnloadable'; readonly dirName: string; readonly detail: string },
+  'kind'
+>;
 
 /**
  * Result returned by {@link readMigrationsDir}.

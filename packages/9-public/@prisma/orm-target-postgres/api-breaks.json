@@ -32,7 +32,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "35891796271b8ad4",
+    "fingerprint": "7d0177b45939b1f0",
     "reason": "The PostgreSQL schema tree holds the server's version as the number `serverVersionNumber`, read from `server_version_num`, in place of the text `pgVersion` (prisma/orm#31218). `markerLocation` is now typed `string`, no longer the literal `\"prisma_contract.marker\"`, and the class gains the method `readSignatureDiscriminated`, which reads a space's row of `prisma.signatures` (prisma/orm#31234). The class gains `databaseConfigLocation`, `readDatabaseConfig`, which reads the policies from `prisma.config` whatever `prisma.signatures` holds, and a public `recordDatabasePolicies`; `readMarker` and `readAllMarkers` no longer read `prisma.config`, and `readSignatureDiscriminated`, which had become the same read as `readMarkerDiscriminated`, is gone. It also uses PostgresExtensionLocation, which now carries a catch-all member. `markerLocation` is now typed `string`, no longer the literal `\"prisma_contract.marker\"` (prisma/orm#31234). The class gains `databaseConfigLocation`, `readDatabaseConfig`, which reads the policies from `prisma.config` whatever `prisma.signatures` holds, and a public `recordDatabasePolicies`; reading a space's signature no longer reads `prisma.config`. The contract marker is now called the contract signature, after the command that writes it, `db sign`: `bootstrapSignMarkerQueries` is `bootstrapSignQueries`, `ContractMarkerRecord` is `ContractSignatureRecord`, `initMarker` is `initSignature`, `insertMarker` is `insertSignature`, `lockMarker` is `lockSignature`, `MarkerDestination` is `ContractSignatureDestination`, `MarkerInsert` is `ContractSignatureInsert`, `markerLocation` is `signatureLocation`, `MarkerReadResult` is `ContractSignatureReadResult`, `readAllMarkers` is `readAllSignatures`, `readMarker` is `readSignature`, `readMarkerDiscriminated` is `readSignatureDiscriminated` and `updateMarker` is `updateSignature`. Its introspection now reads each column's dependents from `pg_depend`, which the schema tree carries as `columnDependents` (prisma/orm#31295)."
   },
   {
@@ -41,7 +41,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "35891796271b8ad4",
+    "fingerprint": "7d0177b45939b1f0",
     "reason": "The PostgreSQL schema tree holds the server's version as the number `serverVersionNumber`, read from `server_version_num`, in place of the text `pgVersion` (prisma/orm#31218). `markerLocation` is now typed `string`, no longer the literal `\"prisma_contract.marker\"`, and the class gains the method `readSignatureDiscriminated`, which reads a space's row of `prisma.signatures` (prisma/orm#31234). The class gains `databaseConfigLocation`, `readDatabaseConfig`, which reads the policies from `prisma.config` whatever `prisma.signatures` holds, and a public `recordDatabasePolicies`; `readMarker` and `readAllMarkers` no longer read `prisma.config`, and `readSignatureDiscriminated`, which had become the same read as `readMarkerDiscriminated`, is gone. It also uses PostgresExtensionLocation, which now carries a catch-all member. `markerLocation` is now typed `string`, no longer the literal `\"prisma_contract.marker\"` (prisma/orm#31234). The class gains `databaseConfigLocation`, `readDatabaseConfig`, which reads the policies from `prisma.config` whatever `prisma.signatures` holds, and a public `recordDatabasePolicies`; reading a space's signature no longer reads `prisma.config`. The contract marker is now called the contract signature, after the command that writes it, `db sign`: `bootstrapSignMarkerQueries` is `bootstrapSignQueries`, `ContractMarkerRecord` is `ContractSignatureRecord`, `initMarker` is `initSignature`, `insertMarker` is `insertSignature`, `lockMarker` is `lockSignature`, `MarkerDestination` is `ContractSignatureDestination`, `MarkerInsert` is `ContractSignatureInsert`, `markerLocation` is `signatureLocation`, `MarkerReadResult` is `ContractSignatureReadResult`, `readAllMarkers` is `readAllSignatures`, `readMarker` is `readSignature`, `readMarkerDiscriminated` is `readSignatureDiscriminated` and `updateMarker` is `updateSignature`. Its introspection now reads each column's dependents from `pg_depend`, which the schema tree carries as `columnDependents` (prisma/orm#31295)."
   },
   {
@@ -95,7 +95,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "3eb9c6c97bded9da",
+    "fingerprint": "676f4602ce88fafc",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). The runner can now refuse because Prisma's own tables do not exist yet (prisma/orm#31234). It also uses OperationClass, which now carries a catch-all member."
   },
   {
@@ -104,7 +104,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "0aad571907be66f5",
+    "fingerprint": "69236782d8921dfe",
     "reason": "The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -113,7 +113,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "82be200d10be2007",
+    "fingerprint": "b8dba6a33123f13d",
     "reason": "The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -122,7 +122,7 @@
     "test": "constructor",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "35ca2c287ca69f0c",
+    "fingerprint": "0735f5eb98d8f5b5",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). It also uses OperationClass, which now carries a catch-all member. It gains `deleteEveryRow({ table })`, which deletes every row of a table a new model reuses (prisma/orm#31295)."
   },
   {
@@ -131,7 +131,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "35ca2c287ca69f0c",
+    "fingerprint": "0735f5eb98d8f5b5",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). It also uses OperationClass, which now carries a catch-all member. It gains `deleteEveryRow({ table })`, which deletes every row of a table a new model reuses (prisma/orm#31295)."
   },
   {
@@ -140,7 +140,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "35ca2c287ca69f0c",
+    "fingerprint": "0735f5eb98d8f5b5",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). It also uses OperationClass, which now carries a catch-all member. It gains `deleteEveryRow({ table })`, which deletes every row of a table a new model reuses (prisma/orm#31295)."
   },
   {
@@ -149,7 +149,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "f96ee9ca032a0599",
+    "fingerprint": "c13cc135b10aa013",
     "reason": "It uses MigrationOperationClass and OperationClass, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -203,7 +203,7 @@
     "test": "constructor",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "f64c992e8123cb23",
+    "fingerprint": "29c377a15e4adf3a",
     "reason": "The PostgreSQL schema tree holds the server's version as the number `serverVersionNumber`, read from `server_version_num`, in place of the text `pgVersion` (prisma/orm#31218). It also uses PostgresExtensionLocation, which now carries a catch-all member. Each table now carries `columnDependents`, the objects in the database that use each column, read from `pg_depend` (prisma/orm#31295)."
   },
   {
@@ -212,7 +212,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "f64c992e8123cb23",
+    "fingerprint": "29c377a15e4adf3a",
     "reason": "The PostgreSQL schema tree holds the server's version as the number `serverVersionNumber`, read from `server_version_num`, in place of the text `pgVersion` (prisma/orm#31218). It also uses PostgresExtensionLocation, which now carries a catch-all member. Each table now carries `columnDependents`, the objects in the database that use each column, read from `pg_depend` (prisma/orm#31295)."
   },
   {
@@ -221,7 +221,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "f64c992e8123cb23",
+    "fingerprint": "29c377a15e4adf3a",
     "reason": "The PostgreSQL schema tree holds the server's version as the number `serverVersionNumber`, read from `server_version_num`, in place of the text `pgVersion` (prisma/orm#31218). It also uses PostgresExtensionLocation, which now carries a catch-all member. Each table now carries `columnDependents`, the objects in the database that use each column, read from `pg_depend` (prisma/orm#31295)."
   },
   {
@@ -230,7 +230,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "270788b6edc91dac",
+    "fingerprint": "9bfdd4d40f24ade7",
     "reason": "The PostgreSQL schema tree holds the server's version as the number `serverVersionNumber`, read from `server_version_num`, in place of the text `pgVersion` (prisma/orm#31218). It also uses PostgresExtensionLocation, which now carries a catch-all member. Each table now carries `columnDependents`, the objects in the database that use each column, read from `pg_depend` (prisma/orm#31295)."
   },
   {
@@ -266,7 +266,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "390add5a15e3689e",
+    "fingerprint": "a507266b10beb73c",
     "reason": "The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -608,7 +608,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "3a79d04394d6cd51",
+    "fingerprint": "17f4c9ecacd8ede6",
     "reason": "It uses OperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -617,7 +617,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "54ae9b066a778a64",
+    "fingerprint": "b0d98fba8a967375",
     "reason": "It uses PostgresExtensionLocation, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -626,7 +626,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "54ae9b066a778a64",
+    "fingerprint": "b0d98fba8a967375",
     "reason": "It uses PostgresExtensionLocation, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -635,7 +635,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "df026f0c695e9ff5",
+    "fingerprint": "56ea7701cb169870",
     "reason": "It uses PostgresExtensionLocation, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {

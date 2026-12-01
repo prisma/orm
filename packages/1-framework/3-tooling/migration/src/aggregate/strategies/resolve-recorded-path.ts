@@ -11,6 +11,7 @@ import {
   type StructuredError,
   structuredError,
 } from '@internal/utils/structured-error';
+import type { NonExhaustive } from '@internal/utils/types';
 import { EMPTY_CONTRACT_HASH } from '../../constants';
 import { findPathWithDecision } from '../../migration-graph';
 import type { MigrationOps } from '../../package';
@@ -28,11 +29,12 @@ import type { AggregateContractSpace } from '../types';
  * these into {@link import('../planner-types').PlannerError}
  * variants.
  */
-export type ResolveRecordedPathOutcome =
+export type ResolveRecordedPathOutcome = NonExhaustive<
   | { readonly kind: 'ok'; readonly result: PerSpacePlan }
   | { readonly kind: 'unreachable' }
-  | { readonly kind: 'unsatisfiable'; readonly missing: readonly string[] }
-  | { readonly kind: '%future added value' };
+  | { readonly kind: 'unsatisfiable'; readonly missing: readonly string[] },
+  'kind'
+>;
 
 /** What a path is resolved over: a space's migration packages, held in memory or read from disk, with its head ref, graph and contract. */
 export interface ContractSpaceWithGraph

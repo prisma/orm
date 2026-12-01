@@ -1,3 +1,4 @@
+import type { FutureCase } from '@internal/utils/types';
 import { ormError } from './orm-errors';
 import type { IncludeCombineBranch, IncludeRowsBranch, IncludeScalarBranch } from './types';
 
@@ -7,7 +8,7 @@ export function combineBranchEntries(
 ): readonly (readonly [string, IncludeRowsBranch | IncludeScalarBranch])[] {
   return Object.entries(branches).map(([name, branch]) => {
     if (branch.kind === 'rows' || branch.kind === 'scalar') return [name, branch] as const;
-    const later: '%future added value' = branch.kind;
+    const later: FutureCase = branch.kind;
     throw ormError(
       'ORM.INCLUDE_INVALID',
       `include().combine() branch "${name}" is of kind "${later}", which this version does not read`,

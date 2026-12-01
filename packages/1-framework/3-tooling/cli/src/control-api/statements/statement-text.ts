@@ -57,3 +57,8 @@ export const ENTITY_WORDS: Readonly<
   valueObjectField: 'value object field',
   storage: 'storage',
 };
+
+/** Whether a kind is one this release names, and not one a later 8.x release adds. */
+export function isKnownKind(kind: string): kind is keyof typeof ENTITY_WORDS {
+  return Object.hasOwn(ENTITY_WORDS, kind);
+}

@@ -16,6 +16,7 @@
     "clean": "rm -rf dist dist-tsc dist-tsc-prod coverage .tmp-output"
   },
   "dependencies": {
+    "@internal/utils": "workspace:8.0.0-rc.25",
     "temporal-spec": "1.0.1"
   },
   "devDependencies": {

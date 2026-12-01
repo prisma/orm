@@ -9,6 +9,8 @@
  * silently dropping data.
  */
 
+import { InvariantError } from '@internal/utils/invariant-error';
+import type { FutureCase } from '@internal/utils/types';
 import { postgisError } from './errors';
 import type {
   Geometry,
@@ -358,7 +360,13 @@ function writeGeometry(writer: Writer, value: Geometry): void {
         writePolygonBody(writer, polygon);
       }
       break;
+    default:
+      throw unknownGeometryType(value.type);
   }
+}
+
+function unknownGeometryType(type: FutureCase): InvariantError {
+  return new InvariantError(`A geometry of type "${type}" reached the encoder.`);
 }
 
 function readGeometryBody(reader: Reader, header: Header): Geometry {
@@ -407,6 +415,8 @@ export function encodeEWKT(value: Geometry): string {
       return `${sridPrefix}MULTIPOLYGON(${value.coordinates
         .map((poly) => `(${formatRings(poly)})`)
         .join(',')})`;
+    default:
+      throw unknownGeometryType(value.type);
   }
 }
 

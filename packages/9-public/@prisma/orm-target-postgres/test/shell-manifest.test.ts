@@ -11,7 +11,11 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { ShellConfigError, validateShellManifest } from '@repo/tsdown/shell-build';
+import {
+  entryTypeReexportLines,
+  ShellConfigError,
+  validateShellManifest,
+} from '@repo/tsdown/shell-build';
 import { describe, expect, it } from 'vitest';
 
 const repoRoot = resolve(import.meta.dirname, '../../../../..');
@@ -71,6 +75,25 @@ function copyPublishedManifests(scratch: string): string {
 function validate(manifest: Manifest): () => void {
   return () => validateShellManifest('@prisma/orm-postgres', manifest, repoRoot);
 }
+
+describe('the type re-exports every entry of a shell carries', () => {
+  const openSetTypes =
+    "export type { FutureCase, NonExhaustive } from '@prisma/orm-framework/utils/types';";
+
+  it('gives every facade and extension entry the open-set types', () => {
+    expect({
+      facade: entryTypeReexportLines('@prisma/orm-postgres'),
+      extension: entryTypeReexportLines('@prisma/orm-extension-postgis'),
+    }).toEqual({ facade: [openSetTypes], extension: [openSetTypes] });
+  });
+
+  it('gives a platform entry none', () => {
+    expect({
+      framework: entryTypeReexportLines('@prisma/orm-framework'),
+      family: entryTypeReexportLines('@prisma/orm-family-sql'),
+    }).toEqual({ framework: [], family: [] });
+  });
+});
 
 describe('the shell build checks a shell manifest against its bundle', () => {
   it('accepts a manifest that names every sibling it reaches as an exact peer', () => {

@@ -54,6 +54,7 @@ import {
 } from '@internal/ts-render';
 import { ifDefined } from '@internal/utils/defined';
 import { InvariantError } from '@internal/utils/invariant-error';
+import type { FutureCase } from '@internal/utils/types';
 import {
   columnExistsAst,
   indexExistsAst,
@@ -435,7 +436,7 @@ export class RenameTableCall extends SqliteOpFactoryCallNode {
    * The replacements' drops, then their creates. They run after the table rename and are never
    * rendered on their own.
    */
-  readonly companions: readonly RenameCompanionCall[];
+  readonly companions: readonly FrameworkOpFactoryCall[];
 
   constructor(
     oldTableName: string,
@@ -457,7 +458,10 @@ export class RenameTableCall extends SqliteOpFactoryCallNode {
   }
 
   override toOps(lowerer?: ExecuteRequestLowerer): readonly Promise<Op>[] {
-    return [this.toOp(lowerer), ...this.companions.map((companion) => companion.toOp(lowerer))];
+    return [
+      this.toOp(lowerer),
+      ...indexReplacementCalls(this.indexReplacements).map((companion) => companion.toOp(lowerer)),
+    ];
   }
 
   async toOp(lowerer?: ExecuteRequestLowerer): Promise<Op> {
@@ -562,7 +566,7 @@ export class RenameColumnCall extends SqliteOpFactoryCallNode {
    * The replacements' drops, then their creates. They run after the column rename and are never
    * rendered on their own.
    */
-  readonly companions: readonly RenameCompanionCall[];
+  readonly companions: readonly FrameworkOpFactoryCall[];
 
   constructor(
     tableName: string,
@@ -581,7 +585,10 @@ export class RenameColumnCall extends SqliteOpFactoryCallNode {
   }
 
   override toOps(lowerer?: ExecuteRequestLowerer): readonly Promise<Op>[] {
-    return [this.toOp(lowerer), ...this.companions.map((companion) => companion.toOp(lowerer))];
+    return [
+      this.toOp(lowerer),
+      ...indexReplacementCalls(this.indexReplacements).map((companion) => companion.toOp(lowerer)),
+    ];
   }
 
   async toOp(lowerer?: ExecuteRequestLowerer): Promise<Op> {
@@ -1890,7 +1897,7 @@ function renderTableSpec(table: SqliteTableSpec, sql: SqlTextSources): string {
 function renderSpecDefault(columnDefault: ColumnDefault, sql: SqlTextSources): string {
   if (columnDefault.kind === 'literal') return jsonToTsSource(columnDefault);
   if (columnDefault.kind !== 'function') {
-    const later: '%future added value' = columnDefault.kind;
+    const later: FutureCase = columnDefault.kind;
     throw new InvariantError(`A column default has the kind "${later}".`);
   }
   const sources: RenderedSources<typeof columnDefault> = {

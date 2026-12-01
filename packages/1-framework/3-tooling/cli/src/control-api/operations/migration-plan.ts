@@ -29,6 +29,7 @@ import { castAs } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
 import { InvariantError } from '@internal/utils/invariant-error';
 import { notOk, ok, type Result } from '@internal/utils/result';
+import type { FutureCase } from '@internal/utils/types';
 import { type } from 'arktype';
 import { join, relative } from 'pathe';
 import { andList } from '../../utils/and-list';
@@ -81,7 +82,12 @@ import {
 } from '../statements/report-applied-statements';
 import { resolveStatements } from '../statements/resolve-statements';
 import { statementFlag } from '../statements/statement-flag';
-import { ENTITY_WORDS, isPlannedStatement, type StatementText } from '../statements/statement-text';
+import {
+  ENTITY_WORDS,
+  isKnownKind,
+  isPlannedStatement,
+  type StatementText,
+} from '../statements/statement-text';
 import { reportTemporaryValues, type TemporaryValueReport } from '../statements/temporary-values';
 import type { ControlClient } from '../types';
 import { errorFromCaught, readFailureReportedAsItself } from './caught-errors';
@@ -222,7 +228,7 @@ export function planOrigin(resolution: FromResolution): {
     case 'auto-baseline':
       return { ...start, fromContractInStore: true, isAutoBaseline: true };
     default: {
-      const later: '%future added value' = resolution.kind;
+      const later: FutureCase = resolution.kind;
       throw new InvariantError(`The plan's origin resolved to a resolution of kind "${later}".`);
     }
   }
@@ -1403,7 +1409,7 @@ function sameStorageDelete(invocation: CliInvocation): DeleteUnavailable {
           `Unreachable: data no model stores is never renamed, so its question has no answer to route: ${described}`,
         );
       default: {
-        const later: '%future added value' = kind;
+        const later: FutureCase = kind;
         throw new InvariantError(`The planner gave a subject of the kind "${later}".`);
       }
     }
@@ -1427,11 +1433,12 @@ function sameStorageRefusal(
   const names = [
     ...new Map(
       leg.dataLoss.map(({ subject }) => {
-        if (subject.kind === '%future added value') {
-          throw new InvariantError(`The planner gave a subject of the kind "${subject.kind}".`);
+        const { kind } = subject;
+        if (!isKnownKind(kind)) {
+          throw new InvariantError(`The planner gave a subject of the kind "${kind}".`);
         }
         const text = subjectText(subject, { origin, destination, statements });
-        return [text, { kind: subject.kind, text }] as const;
+        return [text, { kind, text }] as const;
       }),
     ).values(),
   ];

@@ -35,6 +35,7 @@ import type {
 import type { SqlOperationDescriptors } from '@internal/sql-operations';
 import type { SqlSchemaIRNode } from '@internal/sql-schema-ir/types';
 import type { Result } from '@internal/utils/result';
+import type { NonExhaustive } from '@internal/utils/types';
 import type { SqlControlAdapter } from '../control-adapter';
 
 export type AnyRecord = Readonly<Record<string, unknown>>;
@@ -71,7 +72,7 @@ export interface ResolveIdentityValueInput {
  *                   `codecId` differs. Codec-id changes are a v1 non-goal:
  *                   when only `codecId` differs, no `'altered'` event fires.
  */
-export type FieldEvent = 'added' | 'dropped' | 'altered' | (string & {});
+export type FieldEvent = NonExhaustive<'added' | 'dropped' | 'altered'>;
 
 /**
  * Context passed to {@link CodecControlHooks.onFieldEvent}.
@@ -260,7 +261,7 @@ export interface SqlMigrationPlan<TTargetDetails> extends MigrationPlan {
   readonly meta?: AnyRecord;
 }
 
-export type SqlPlannerConflictKind =
+export type SqlPlannerConflictKind = NonExhaustive<
   | 'typeMismatch'
   | 'nullabilityConflict'
   | 'indexIncompatible'
@@ -271,7 +272,7 @@ export type SqlPlannerConflictKind =
   | 'controlPolicySuppressedCall'
   | 'tableNameCaseChanged'
   | 'statementRefused'
-  | (string & {});
+>;
 
 export interface SqlPlannerConflictLocation {
   readonly namespaceId?: string;

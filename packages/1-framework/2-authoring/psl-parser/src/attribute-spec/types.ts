@@ -7,7 +7,7 @@ import type {
 } from '@internal/framework-components/components';
 import type { PslSpan } from '@internal/framework-components/psl-ast';
 import type { Result } from '@internal/utils/result';
-import type { Simplify, UnionToIntersection } from '@internal/utils/types';
+import type { NonExhaustive, Simplify, UnionToIntersection } from '@internal/utils/types';
 import type { Binder } from '../binder';
 import type { PslDiagnostic } from '../diagnostic';
 import type {
@@ -40,7 +40,7 @@ export interface FieldAttributeCtx extends ModelAttributeCtx {
   readonly field: FieldSymbol;
 }
 
-export type ArgTypeKind =
+export type ArgTypeKind = NonExhaustive<
   | 'bool'
   | 'dataTypeValue'
   | 'entityRef'
@@ -58,7 +58,7 @@ export type ArgTypeKind =
   | 'rejecting'
   | 'str'
   | 'taggedLiteral'
-  | (string & {});
+>;
 
 export type ArgTypeContext = 'attribute' | 'field' | 'model';
 
@@ -312,7 +312,7 @@ export type ContextForRequirement<Req extends ArgTypeContext> = Req extends 'fie
 
 export type InspectableArgType<Ctx extends AttributeCtx> = ArgType<unknown, Ctx>;
 
-type ArgTypeVariant<Ctx extends AttributeCtx> =
+type ArgTypeVariant<Ctx extends AttributeCtx> = NonExhaustive<
   | BoolArgType<Ctx>
   | DataTypeValueArgType<Ctx>
   | EntityRefArgType<EntityDeclaration, Ctx>
@@ -332,8 +332,9 @@ type ArgTypeVariant<Ctx extends AttributeCtx> =
   | RejectingArgType<never, Ctx>
   | FixedStrArgType<string, Ctx>
   | UnrestrictedStrArgType<Ctx>
-  | TaggedLiteralArgType<Ctx>
-  | { readonly kind: '%future added value' };
+  | TaggedLiteralArgType<Ctx>,
+  'kind'
+>;
 
 export type OptionalArgType<
   T,

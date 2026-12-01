@@ -1,5 +1,6 @@
 import { ifDefined } from '@internal/utils/defined';
 import { InvariantError } from '@internal/utils/invariant-error';
+import type { NonExhaustive } from '@internal/utils/types';
 import type { DatabaseCapabilitiesNotProvided } from './database-capabilities-not-provided';
 
 /**
@@ -54,10 +55,11 @@ export interface DatabaseCapabilitiesNotProvidedExplanation {
   readonly notProvided: DatabaseCapabilitiesNotProvided;
 }
 
-export type MismatchExplanation =
-  | NodeMismatchExplanation
-  | DatabaseCapabilitiesNotProvidedExplanation
-  | { readonly text: string; readonly cause: '%future added value' };
+export type MismatchExplanation = NonExhaustive<
+  NodeMismatchExplanation | DatabaseCapabilitiesNotProvidedExplanation,
+  'cause',
+  'text'
+>;
 
 /**
  * The three ways an actual state can fail an expectation: it lacks a node that

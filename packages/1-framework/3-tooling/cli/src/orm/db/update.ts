@@ -47,6 +47,7 @@ import { renamedAndDeleted } from '../../control-api/statements/resolve-statemen
 import { statementFlag } from '../../control-api/statements/statement-flag';
 import {
   ENTITY_WORDS,
+  isKnownKind,
   isStatementVerb,
   type StatementText,
 } from '../../control-api/statements/statement-text';
@@ -118,7 +119,7 @@ function unchangedStorageDeleteWarning(
     if (report.verb !== 'delete' || !('subject' in report.statement)) return [];
     const { statement, description } = report;
     const { kind } = statement.subject;
-    if (kind === '%future added value') {
+    if (!isKnownKind(kind)) {
       throw new InvariantError(`db update applied a statement of the subject kind "${kind}".`);
     }
     const named = description.startsWith('delete ')
