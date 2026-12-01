@@ -9,19 +9,17 @@ Maintained by the reviewer. The orchestrator writes only "Subagent IDs" and "Orc
 
 ## Scoreboard
 
-| Done condition (slice spec) | State |
-|---|---|
-Final state, after the rebase onto `origin/main` (head `03b8958aca88c`):
+State after the operator's walkthrough (head `79f381e36e97b`), against the slice spec's done conditions as they now read:
 
 | Done condition (slice spec) | State |
 |---|---|
-| Callback form runs on Postgres, SQLite, MySQL and MariaDB with one `UPDATE` | met: `update-callback.test.ts`, `unique-key-writes-sqlite.test.ts`, `orm-writes.ts`. Unchanged by the rebase; gates green on the rebased branch (implementer). |
-| Negative type test for each rejection | met: the eight listed rejections, the spec's edge cases, and now a field comparison as a value (`f7b3de7d52832`) |
-| Object-form value with `buildAst` is bound as a parameter | met (`update-all-callback.test.ts`, "binds a value that has a buildAst method as a parameter"); reviewer probe confirmed it for every write entry point |
-| Assignments sent in the returned order | met (`update-all-callback.test.ts`, "sets the values in the order the callback returned them …") |
-| No existing type test changes | met: the slice's three test files in the ORM package are new, and the two existing test files it changes (`orm-writes.ts`, `unique-key-writes-sqlite.test.ts`) only gain lines |
-| "API changes" text and upgrade instructions | met in the branch: both upgrade-instruction fragments are still pending (no release on `main`, which is still `8.0.0-rc.25`). The proposed "API changes" text names the four labels CI computes; it goes into the pull request description when the PR opens. |
-| At most 1,000 changed hand-written lines | met: 945 (`git diff --shortstat origin/main HEAD -- . ':!projects' ':!**/api.txt'`: 927 insertions, 18 deletions) |
+| Callback form runs on Postgres, SQLite, MySQL and MariaDB with one `UPDATE` | met: `update-callback.test.ts`, `unique-key-writes-sqlite.test.ts`, `orm-writes.ts` (the order tests were removed by the operator's item 6; the tests of this condition remain) |
+| Negative type test for each rejection | met for the seven listed rejections. The relation `count()` was dropped from the list (item 3/5). |
+| ~~Object-form value with `buildAst` is bound as a parameter~~ | removed from the slice spec by the operator (item 1); its unit test is removed |
+| Assignments sent in the returned order | met (`update-all-callback.test.ts`, "sets the values in the order the callback returned them, with update defaults after them") |
+| No existing type test changes | met: the slice's test files in the ORM package are new, and the two existing test files it changes only gain lines |
+| "API changes" text and upgrade instructions | met in the branch; `api:check` shows no change in this round (the removed class was not exported) |
+| At most 1,000 changed hand-written lines | met: 821 (`git diff --shortstat $(git merge-base origin/main HEAD) HEAD -- . ':!projects' ':!**/api.txt'`: 803 insertions, 18 deletions) |
 
 ## Findings log
 
@@ -111,7 +109,127 @@ Final state, after the rebase onto `origin/main` (head `03b8958aca88c`):
   The second is the statement `fns.raw`${u.label}`` wrapped in `ARRAY[…]` with `.returns('pg/text@1')` would send. The edge-case type test "takes raw SQL for a list column …" shows the types accept it.
 - **Change:** say what is and is not checked, without claiming the result is one value. For example: "an `fns.raw` for a list field is typed by the element codec, such as `.returns('pg/text@1')` for a `String[]` field. The types do not check that the SQL returns a list: Postgres, the only target with list fields, accepts `ARRAY[…]` and refuses a single value." Put the same correction in the slice spec's edge-case row if it carries the "one value" wording.
 
+### F8 — should-fix — the README and the skill still document refusals whose tests item 5 removed
+
+- **Where:**
+  - `packages/3-extensions/sql-orm-client/README.md`, section "Updating with expressions", list "These are type errors": the bullets "a relation's `count()`, such as `{ views: p.comments.count() }`, which is [an ordering value for `orderBy`](#ordering-by-a-relation), not an expression;" and "an operation called as a method on a field, such as `{ title: p.title.fullTextHeadline(q) }`; as a value, call the operation through `fns`;".
+  - `skills/prisma-8/references/queries-postgres.md:368`, the sentence "A field comparison such as `p.views.gt(100)` is not a value."
+- **What is wrong:** the operator's decision, as the slice spec records it (line 198), is "no test or README text for limits a later slice removes, since no release happens between the slices". `9a5ae4ab4c64a` removed the three type tests: the relation count, the field comparison and the method form. The README still states two of those refusals and the skill states the third. Each later slice of the project removes one of these limits: `relation-count-value` (slice 11), `field-conditions` and the method-operation slice 3. Without the tests, nothing in the branch shows the statements are true, so they are the README and skill text the decision excludes.
+- **Change:** remove the two README bullets and the skill sentence.
+- **Same class, for the coordinator to rule on.** These sentences also describe limits a later slice of this project removes. If the operator's rule covers them too, remove them in the same round; if it does not, say so in the orchestrator notes:
+  - README: "`update`, `upsert` and the nested writes of a relation take the object form only." (slices 5 and 6)
+  - README: "The ORM has no arithmetic functions, so an increment is written with `fns.raw`, as in the example." (slices 9 and 10)
+  - README: "A value that reads a field stored in the variant's own table is not supported yet: it compiles, and the database refuses the statement." (slice 7)
+  - The skill's "there are no arithmetic functions, so an increment uses `fns.raw`" and "`update`, `upsert` and nested writes take the object form only".
+
+### F9 — low — three spec sentences still say the object form does not change
+
+- **Where:**
+  - `projects/orm-update-expressions/spec.md`, decision 1: "The update functions gain a callback overload; the object form does not change. … only the ORM's input path turns every value into a bound parameter."
+  - `projects/orm-update-expressions/slices/update-all-callback/spec.md:20`: "The object form, `updateAll({ title: 'Draft' })`, compiles and behaves as before."
+  - `projects/orm-update-expressions/slices/update-all-callback/spec.md:147` (Scope, Out): "`upsert`, and any change to the object form's types or behaviour."
+- **What is wrong:** decision 10 and the slice spec's "Run time" section now say that a value with a `buildAst` method is rendered as SQL in the object form as well. The project spec's non-goal line was qualified ("except as decision 10 states"). These three were not.
+- **Change:** qualify each one the way the non-goal line is: for example, "the object form does not change, except as decision 10 states for a value with a `buildAst` method". Optional: the historical dispatch plan, `slices/update-all-callback/plan.md`, still names "a bound parameter for an object-form value that has a `buildAst` method" in dispatch 2's outcome and "the `buildAst` unit test" in its hand-off check. A one-line note that the operator removed them would keep it from misleading.
+
 ## Round notes
+
+### After the operator's walkthrough
+
+Reviewed `bf9e1ca069eb3..79f381e36e97b`: the implementer's `7933501781b85`, `9a5ae4ab4c64a` and `8158929c1511b`, and the orchestrator's `79f381e36e97b`. I checked them against the six items in "Orchestrator notes" (2026-12-01). The operator's decisions were not reopened.
+
+**Gates and probe.**
+- I ran one temporary type probe, now deleted (`wip/r5-probe-types.txt`).
+- After deleting it, I ran `pnpm --filter @internal/sql-orm-client test`, which includes both type-test files: 211 files, 2,417 tests, no type errors (`wip/r5-orm-tests.txt`).
+- I trusted the implementer's other gates.
+
+**1. Scope.**
+- `7933501781b85` is item 1. It removes `src/update-expression.ts` and its imports, makes `updateAst` test `isExpression(value)` and call `value.buildAst()`, removes the unit test of the old rule, and changes the one README sentence.
+- `9a5ae4ab4c64a` is items 2, 4 and 5. Its one replacement in `accessor-field-input.types.test-d.ts` is in scope: the negative test "refuse a string that is not one of the values in a comparison method" becomes the exact parameter assertion "take exactly the values in a comparison method", which covers both the accepted and the refused value. That is item 2's intent.
+- `8158929c1511b` is item 6. Inlining `notesTable` into `notes` follows from removing its second user.
+- `79f381e36e97b` changes only `projects/` files.
+- I found no out-of-scope edit.
+
+**2. Which calls render a value with `buildAst` as SQL.** The implementer's list is correct.
+- `updateAst` has one caller, `updateRows` (`statement-graph/model-statements.ts:151`). `updateRows` is reached from:
+  - `addUpdateAll` (`collection-graphs.ts:129`), used by `updateAll` and `updateAndCount` (`collection-graphs.ts:117`) and by a nested `updateAll` of a relation (`nested-mutations.ts:992`);
+  - `addUpdateFirst` (`collection-graphs.ts:182`), used by a nested `update` (`nested-mutations.ts:592`, `:989`);
+  - single-row `update` (`collection-graphs.ts:274`);
+  - the foreign-key writes of nested `connect`, `disconnect` and `delete` in `nested-mutations.ts`, at `:447`, `:559`, `:788` and `:820`.
+- `upsert` builds its `DO UPDATE SET` with `updateAssignments`, and `create`/`createAll` build their values with `normalizeInsertRows`. Both use `ParamRef.of` for every value, so they still bind.
+- The slice spec's "Run time" section and the project spec's decision 10 state this correctly for values a user can supply:
+  - the spec lists `update`, `updateAll`, `updateAndCount` and the nested `update` and `updateAll`;
+  - the foreign-key writes it leaves out carry only ORM-built values.
+
+  Decision 10's "where it builds the `SET` clause" could be read as covering `upsert`'s `SET`, but its next sentences say `upsert` binds, so I file nothing.
+- **ORM-internal values on those paths.**
+  - The foreign-key writes set `null` (`nested-mutations.ts:438`, `:558`, `:813`) or nothing (`connect`, `{}` at `:791`).
+  - Update defaults come from `applyMutationDefaults` (`framework-components/src/execution/mutation-defaults.ts:152-200`): a generator's `generate(params)` result, or a value from the contract. The built-in generators return strings and `Date`s, and a contract value is JSON. None has a method, so none changes behaviour.
+  - The one way an ORM-side value could now become SQL is a generator an extension contributes whose `generate` returns an object with a `buildAst` method. No generator in the repository does. Before this change such a value was bound, because only the callback path marked values.
+  - The payload of a nested write (`PayloadData`) is merged into the statement's `set` after `updateAst` (`statement-graph/update.ts:57`), as syntax-tree nodes, so it is not affected.
+
+**3. The changed type assertions can fail** (`wip/r5-probe-types.txt`).
+- **The comparison-method assertion.** `parameter(0).extract<string>().toEqualTypeOf<'bug' | 'epic' | 'feature'>()` fails for a method whose parameter is `string` ("Expected: literal string: bug, Actual: string") and for one whose parameter is `any` (constraint `never`).
+- **The same-type-as-the-object-form assertions.** `expectTypeOf(x).toEqualTypeOf(objectForm)` fails when `x` is `any`. It also fails when `x` is the result of an `updateAll` after `select('id')`, a different row type. A callback form that returned another type, or `any`, would fail every such assertion.
+- **Guards against `any`, one per fixture.**
+  - `update-all-callback.types.test-d.ts`:
+    - `TestContract`: `expectTypeOf(objectForm).not.toBeAny()`.
+    - `PolyContract`: the variant test's `toEqualTypeOf<'pg/int4@1'>` on `t.priority.returnType.codecId`, and the discriminator and variant-field `@ts-expect-error` lines.
+    - The three `UserValuesContract` instances: `twoEnums` and `lists` have `@ts-expect-error` lines, which an `any` would leave unused. `subset` is built by the same type function, so the `twoEnums` lines guard it too.
+  - `accessor-field-input.types.test-d.ts`: `PolyContract` and `PolyContractWithoutFieldInputTypes` keep their exact `.branded.toEqualTypeOf` on the accessor's return type.
+
+  The bare calls that replaced `not.toBeAny()`, such as `tasks.where({ type: 'bug' })`, assert only that they compile. They are not vacuous, because these fixture guards would fail first.
+
+**4. Nothing removed is still referenced, except F8.**
+- No test name, import or helper is left unused:
+  - `update-callback.test.ts` dropped `createReturningUsersCollection` and `seedUsers`;
+  - `everyUser` in `unique-key-writes-sqlite.test.ts` still has a user;
+  - `websearchToTsquery` and `ModelAccessor` are still used;
+  - `baseContract` is still used by the `ORM.CAPABILITY_MISSING` test.
+- The slice spec's done conditions no longer list the `buildAst` unit test or the relation `count()`, and the project spec's done condition on binding is removed.
+- The README section has no "next two paragraphs" left, and `#ordering-by-a-relation` is still a valid anchor.
+- What remains is F8: the README and the skill state the three refusals whose tests were removed.
+
+**5. Fact check of the changed README text** (earlier version `bf9e1ca069eb3`).
+
+*Rules and facts the new text dropped:*
+1. "`slug` receives the title the row had before the update" (about the example).
+2. On MySQL and MariaDB the example's result depends on `slug` being assigned before `title`.
+3. "Each database evaluates the assignments by its own rules."
+4. `({ title: p.slug, slug: p.title })` swaps the two columns on Postgres and SQLite, which read the values the row had before the update.
+5. MySQL and MariaDB, with their default settings, evaluate `SET` from left to right, so `slug` receives the value just written to `title`, and both columns end with the old value of `slug`.
+6. The advice for MySQL and MariaDB: put an assignment that reads a column before the assignment that changes it. Two columns cannot be swapped there with two column copies.
+7. "only" in "Pass an expression through the callback form only".
+8. "the object form never renders a value as SQL". This had to go: after item 1 it is false for a value with a `buildAst` method that a cast gets into the object form.
+
+*Remaining claims in those passages, checked:*
+- **"The example is written for Postgres; on another database only the codec id passed to `.returns(...)` changes."** The dispatch 3 tests use the same shape with `sqlite/integer@1` and `mysql/int@1`. `+ 1` and the column copy are the same SQL on all four. Because `slug` is assigned before `title`, the result is the same on every database as well. The README no longer says that, which is the operator's decision.
+- **"(codec ids are explained below)"**: the paragraph "A field's codec id is …" follows.
+- **"The assignments are sent in the order the callback returns them, followed by the model's update defaults."** The unit test "sets the values in the order the callback returned them, with update defaults after them" still exists and asserts the SQL.
+- **`@onUpdate(now())` in PSL and `.onUpdate(gen.now())` in TypeScript.** Both spellings are used in the repository, for example in `packages/3-targets/postgres/9-facade/test/contract-builder/define-contract.test.ts:51` and `test/native-type-parity.test.ts`.
+- **"It is generated only for the fields the update does not set."** `mutation-defaults.ts:189` skips a field the values carry.
+- **"How the assignments are evaluated is up to the database."** True: the ORM sends the assignments in order and does not reorder them.
+- **"A returned expression becomes SQL; every other value is bound as a parameter."** `mutation-statements.ts:346`.
+- **"Pass an expression through the callback form: the object form's type refuses one."** True on every contract whose types resolve; probes in investigation A, case A2. It is not true on a contract whose codec types are `any`, such as the ORM package's own `collection-methods` fixture. That is the fixture fault recorded earlier, not a README matter.
+
+*Contradictions elsewhere in the section:* none from the removed paragraph. No sentence refers to it any more. The example still assigns `slug` before `title` without saying why, which is harmless; the slice spec records the reason (line 18).
+
+*Sentences I could not follow:* none.
+
+**6. Slice 11 and the changed spec passages.**
+- The plan's slice 11 entry agrees with the rest of the plan and the spec:
+  - the table row is `11 | relation-count-value | update | 4 | 400`;
+  - the total rises from 5,550 to 5,950 lines, and the plan says "Eleven slices" in both places;
+  - Thread B is "slice 4, then 5, 6, 7 and 11 in parallel", repeated in "Slices 5, 6, 7 and 11 in parallel after 4";
+  - the project spec's decision 3 names the slice, and the rejection table in "At a glance" no longer has the `count()` row.
+- Slice 11's three open points are real:
+  - `COUNT(*)` is `bigint` on Postgres, so an exact-codec check refuses it for an `int4` field;
+  - to-one relation fields;
+  - MySQL's refusal of a subquery on the table being updated (error 1093), which applies to a self-relation.
+- Searching `spec.md` and `plan.md` (project and slice) for "count()", "always bound", "binds" and "object form" leaves only the three sentences in F9 and the historical dispatch plan.
+
+**Line budget.** 821 changed lines against the merge base with `origin/main` (`7703944428dcf`), `projects/` and `api.txt` excluded. `origin/main` itself has moved since the rebase, so a diff against it now counts `main`'s own commits.
+
+**Worktree.** The untracked `packages/9-public/@prisma/orm-extension-paradedb/` from the last round is still there. Do not stage it.
 
 ### After the rebase
 
