@@ -332,6 +332,15 @@ describe("applying the SQLite target's _prisma contract space", {
     );
   });
 
+  it('runs on a database with a trigger named prisma_config, since SQLite keeps trigger names apart from table names', async () => {
+    const driver = await emptyDatabase();
+    driver.db.exec(
+      'CREATE TABLE "notes" ("x" TEXT); CREATE TRIGGER "prisma_config" AFTER INSERT ON "notes" BEGIN SELECT 1; END',
+    );
+
+    expect((await apply(driver)).ok).toBe(true);
+  });
+
   it("leaves Prisma 7's _prisma_migrations alone", async () => {
     const driver = await emptyDatabase();
     driver.db.exec('CREATE TABLE "_prisma_migrations" ("id" TEXT PRIMARY KEY, "checksum" TEXT)');
@@ -521,7 +530,7 @@ describe("applying the SQLite target's _prisma contract space", {
 
       await expectStoppedNaming(driver, {
         message,
-        why: 'must not be the name of an index, view or trigger',
+        why: 'must not be the name of an index or a view',
         blockingObjects: [blockingObject],
       });
     });
@@ -539,6 +548,18 @@ describe("applying the SQLite target's _prisma contract space", {
         why: 'Table "_prisma_marker", which the release candidates of Prisma 8 created, must have no columns but theirs',
         blockingObjects: [{ kind: 'table column', name: '_prisma_marker.label' }],
       });
+    });
+
+    it('on a _prisma_ledger whose primary key is id with another column', async () => {
+      const driver = await emptyDatabase();
+      driver.db.exec(
+        `CREATE TABLE "_prisma_ledger" ("id" INTEGER, "created_at" TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')), "space" TEXT NOT NULL, "migration_name" TEXT NOT NULL, "migration_hash" TEXT NOT NULL, "origin_core_hash" TEXT, "origin_profile_hash" TEXT, "destination_core_hash" TEXT NOT NULL, "destination_profile_hash" TEXT, "contract_json_before" TEXT, "contract_json_after" TEXT, "operations" TEXT NOT NULL, PRIMARY KEY ("id", "space"))`,
+      );
+
+      await expectStopped(
+        driver,
+        'Table "_prisma_ledger", which the release candidates of Prisma 8 created, must have column "id" as its primary key',
+      );
     });
 
     it('on a _prisma_ledger whose id is not its primary key, whose ids the copy would not keep', async () => {

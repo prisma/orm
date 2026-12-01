@@ -12,7 +12,7 @@ export const TableHoldsOnlyColumnsJson = type({
   columns: 'string[]',
 });
 
-/** What a step's `meta.tableNameTaken` holds in an `ops.json`: the name of one of Prisma's tables, whose index, view or trigger of that name the runner names when the step fails. */
+/** What a step's `meta.tableNameTaken` holds in an `ops.json`: the name of one of Prisma's tables, whose index or view of that name the runner names when the step fails. */
 export const TableNameTakenJson = type({ '+': 'reject', table: 'string' });
 
 const TableDependentsMeta = type({ tableDependents: TableDependentsJson });
@@ -48,9 +48,9 @@ WHERE type IN ('view', 'trigger')
   AND (tbl_name = ?1 COLLATE NOCASE OR ' ' || lower(sql) || ' ' GLOB '*[^a-z0-9_$]' || lower(?1) || '[^a-z0-9_$]*')
 ORDER BY type, name`;
 
-/** The indexes, views and triggers named `?1`, compared as SQLite compares names. */
+/** The indexes and views named `?1`, compared as SQLite compares names. A trigger has names of its own, so it does not count. */
 export const NAME_TAKEN_SQL = `SELECT type AS "kind", name AS "name" FROM sqlite_master
-WHERE type <> 'table' AND name = ?1 COLLATE NOCASE
+WHERE type IN ('index', 'view') AND name = ?1 COLLATE NOCASE
 ORDER BY type, name`;
 
 /** The columns of table `?1`, under the name the database gives it, other than those the JSON array `?2` names. Generated columns count, which `pragma_table_info` leaves out. */

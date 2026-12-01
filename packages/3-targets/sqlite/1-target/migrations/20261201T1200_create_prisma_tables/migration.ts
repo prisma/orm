@@ -210,9 +210,12 @@ export default class M extends Migration {
         precheck: [
           {
             description:
-              'Table "_prisma_ledger", which the release candidates of Prisma 8 created, must have column "id" as its primary key, because Prisma copies its rows into "prisma_ledger" with their ids, and a row without an id would be given a new one. Prisma brings up to date only the tables the release candidates of Prisma 8 created, and leaves a table in another form as it is.',
+              'Table "_prisma_ledger", which the release candidates of Prisma 8 created, must have column "id" as its primary key, and no other key column, because Prisma copies its rows into "prisma_ledger" with their ids, and a row without an id would be given a new one. Prisma brings up to date only the tables the release candidates of Prisma 8 created, and leaves a table in another form as it is.',
             sql: `SELECT NOT EXISTS (SELECT 1 FROM sqlite_master WHERE ${isTable})
-  OR EXISTS (SELECT 1 FROM pragma_table_info(?1) WHERE name = 'id' COLLATE NOCASE AND pk = 1) AS "result"`,
+  OR (
+    EXISTS (SELECT 1 FROM pragma_table_info(?1) WHERE name = 'id' COLLATE NOCASE AND pk = 1)
+    AND (SELECT count(*) FROM pragma_table_info(?1) WHERE pk > 0) = 1
+  ) AS "result"`,
             params: ['_prisma_ledger'],
           },
           ...releaseCandidateTables.flatMap((table) => [
@@ -240,8 +243,8 @@ export default class M extends Migration {
         target: { id: 'sqlite' },
         precheck: tables.flatMap((table) => [
           {
-            description: `Table "${table.name}" must not be the name of an index, view or trigger, because Prisma keeps its own records in a table of this name, and SQLite gives tables, indexes, views and triggers names from one set. Rename the object, change every place that names it to the new name, then run the command again.`,
-            sql: `SELECT NOT EXISTS (SELECT 1 FROM sqlite_master WHERE type <> 'table' AND name = ?1 COLLATE NOCASE) AS "result"`,
+            description: `Table "${table.name}" must not be the name of an index or a view, because Prisma keeps its own records in a table of this name, and SQLite gives tables, indexes and views names from one set. SQLite cannot rename an index or a view: drop it, create it again under another name, change every place that names it, then run the command again.`,
+            sql: `SELECT NOT EXISTS (SELECT 1 FROM sqlite_master WHERE type IN ('index', 'view') AND name = ?1 COLLATE NOCASE) AS "result"`,
             params: [table.name],
             meta: { tableNameTaken: { table: table.name } },
           },
