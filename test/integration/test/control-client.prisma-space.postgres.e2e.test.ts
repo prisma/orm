@@ -1,0 +1,37 @@
+import { createPostgresControlClient } from '@internal/postgres/control';
+import { timeouts, withDevDatabase } from '@repo/test-utils';
+import { describe, expect, it } from 'vitest';
+import { withTempDir } from './utils/cli-test-helpers';
+import {
+  planMigrationAndSelfEmit,
+  runContractEmit,
+  runMigrate,
+  setupJourney,
+} from './utils/journey-test-helpers';
+
+withTempDir(({ createTempDir }) => {
+  describe('the control client on a migrated PostgreSQL database', () => {
+    it(
+      "lists the project's spaces only, without the Prisma space",
+      async () => {
+        await withDevDatabase(async ({ connectionString }) => {
+          const ctx = setupJourney({ connectionString, createTempDir });
+          expect((await runContractEmit(ctx)).exitCode).toBe(0);
+          expect((await planMigrationAndSelfEmit(ctx, ['--name', 'initial'])).exitCode).toBe(0);
+          expect((await runMigrate(ctx)).exitCode).toBe(0);
+
+          const client = createPostgresControlClient({ connection: connectionString });
+          const read = await Promise.all([client.readAllSignatures(), client.readLedger()]).finally(
+            () => client.close(),
+          );
+
+          expect({
+            signatures: [...read[0].keys()],
+            ledger: read[1].map((entry) => entry.space),
+          }).toEqual({ signatures: ['app'], ledger: ['app'] });
+        });
+      },
+      timeouts.spinUpPpgDev,
+    );
+  });
+});

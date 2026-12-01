@@ -1043,9 +1043,7 @@ export interface ControlClient {
   readSignature(): Promise<ContractSignatureRecord | null>;
 
   /**
-   * Reads every signature row (one per contract space). Used by the
-   * per-space verifier to detect orphan signature rows and signature-vs-on-disk
-   * drift after a database connection has been established.
+   * Reads the signature of every contract space of the project: the application's and each extension's. The Prisma space, which holds Prisma's own tables, is not one of them, so its row is left out.
    */
   readAllSignatures(): Promise<ReadonlyMap<string, ContractSignatureRecord>>;
 
@@ -1055,9 +1053,7 @@ export interface ControlClient {
   readDatabaseConfig(): Promise<DatabaseConfigRecord>;
 
   /**
-   * Reads the per-migration ledger journal for `space` in apply order.
-   * Returns an empty array when the ledger store does not yet exist or
-   * has no rows for that space.
+   * Reads the per-migration ledger journal for `space` in apply order, or, without `space`, for every contract space of the project, leaving out the Prisma space's own entries. Returns an empty array when the ledger store does not yet exist or has no rows for that space.
    */
   readLedger(space?: string): Promise<readonly LedgerEntryRecord[]>;
 
