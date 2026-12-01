@@ -2373,7 +2373,7 @@
 ./family/control: function detectDestructiveChanges(from: SqlStorage | null, to: SqlStorage): readonly MigrationPlannerConflict[]
 ./family/control: function detectTableNameCaseChanges(input: { readonly issues: readonly SchemaDiffIssue[]; readonly tableOf: (issue: SchemaDiffIssue) => TableNameCaseGuardTable | undefined; readonly namespaceIdOf: (issue: SchemaDiffIssue) => string; readonly renameByHandStatements: (rename: TableRename) => readonly string[]; readonly renameTableCall: (rename: TableRenameRequest) => string; readonly contract: Contract<SqlStorage>; readonly defaultNamespaceId: string; }): SqlPlannerConflict[]
 ./family/control: function encodeStoredValue(value: StoredEnumValue, codec: StoredValueCodec | undefined): Promise<StoredEnumValue>
-./family/control: function errorPrismaTablesFromEarlierRelease(locations: PrismaTablesLocations): CliStructuredError
+./family/control: function errorPrismaTablesFromEarlierRelease(locations: PrismaTablesLocations, options?: { readonly stoppedPartWay?: boolean; }): CliStructuredError
 ./family/control: function errorPrismaTablesMissing(options: { readonly missing: readonly string[]; readonly locations: PrismaTablesLocations; readonly signatureLocation: string; }): CliStructuredError
 ./family/control: function extractCodecControlHooks(descriptors: ReadonlyArray<TargetBoundComponentDescriptor<'sql', string>>): Map<string, CodecControlHooks>
 ./family/control: function fieldEventStorage(field: { readonly namespaceId: string; readonly tableName: string; readonly columnName: string; }): SubjectStorage
@@ -2404,6 +2404,7 @@
 ./family/control: function prismaTablesFromEarlierRelease(space: string | undefined, releaseCandidateTablesExist: () => Promise<boolean>): Promise<boolean>
 ./family/control: function prismaTablesMissingSummary(missing: readonly string[]): string
 ./family/control: function prismaTablesMissingWhy(locations: PrismaTablesLocations): string
+./family/control: function prismaTablesMoveUnfinishedWhy(locations: PrismaTablesLocations): string
 ./family/control: function probeUnknownKeys(document: unknown, read: (document: unknown) => unknown, openPlaces: readonly DocumentPlace[]): UnknownKeyProbe
 ./family/control: function readColumnDefault(codec: @prisma/orm-framework.Codec, reported: { readonly literal: ReportedLiteralDefault; readonly raw: string; }, written: undefined | { readonly literal: ReportedLiteralDefault; readonly expression: string; }): Promise<ReadColumnDefault>
 ./family/control: function readReportedDefault(codec: @prisma/orm-framework.Codec, literal: ReportedLiteralDefault, raw: string): Promise<ReadReportedDefault>

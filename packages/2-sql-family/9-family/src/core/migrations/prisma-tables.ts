@@ -22,7 +22,7 @@ export function prismaTablesMissingSummary(missing: readonly string[]): string {
 }
 
 /**
- * Whether Prisma's own tables are in the form an earlier release left them, as `releaseCandidateTablesExist` answers. Asked only once a table this release reads was not found.
+ * Whether Prisma's own tables are in the form an earlier release left them, as `releaseCandidateTablesExist` answers. Each target decides what that means for it, and when to ask.
  *
  * Never for a read of the `_prisma` space's own row or ledger: no earlier release wrote either, and the space's first migration reads them to find it has not run yet.
  */
@@ -34,11 +34,21 @@ export async function prismaTablesFromEarlierRelease(
   return releaseCandidateTablesExist();
 }
 
+/** Why a space cannot be applied or signed while a run of the `_prisma` space's first migration that stopped part way has left a release candidate's tables, as a SQL target whose statements commit one by one says it. */
+export function prismaTablesMoveUnfinishedWhy(locations: PrismaTablesLocations): string {
+  return `The first migration of the target's _prisma contract space moves Prisma's own records from ${locations.releaseCandidateLocation}, where the release candidates of Prisma 8 kept them, into ${locations.location}, and a run of it stopped part way. \`prisma db init\`, \`prisma db update\`, \`prisma db migrate\` and \`prisma db sign\` finish it before anything else; code that runs the migration runner or signs a database directly must apply the space first: call bringPrismaSpaceUpToDate on the control client, or, without the control client, applyInstalledContractSpace from @prisma/orm-toolchain/migration-tools/spaces.`;
+}
+
+/** The records are in a release candidate's tables, or, when `stoppedPartWay`, a run that moved them into this release's tables stopped part way, and `locations.releaseCandidateLocation` names the release candidate's tables still there. */
 export function errorPrismaTablesFromEarlierRelease(
   locations: PrismaTablesLocations,
+  options: { readonly stoppedPartWay?: boolean } = {},
 ): CliStructuredError {
   return errorPrismaSpaceBehind({
-    why: `They are in ${locations.releaseCandidateLocation}, where the release candidates of Prisma 8 kept them. This release keeps them in ${locations.location}, so it cannot read which contract the database matches until they are brought up to date.`,
+    why:
+      options.stoppedPartWay === true
+        ? `They were being moved from ${locations.releaseCandidateLocation}, where the release candidates of Prisma 8 kept them, into ${locations.location}, and the move stopped part way, so this release cannot read which contract the database matches until it has finished.`
+        : `They are in ${locations.releaseCandidateLocation}, where the release candidates of Prisma 8 kept them. This release keeps them in ${locations.location}, so it cannot read which contract the database matches until they are brought up to date.`,
     meta: { spaceId: PRISMA_SPACE_ID, situation: 'releaseCandidateSchema' },
   });
 }

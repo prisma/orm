@@ -4,6 +4,7 @@ import {
   type MigrationOperationPolicy,
   prismaTablesMissingSummary,
   prismaTablesMissingWhy,
+  prismaTablesMoveUnfinishedWhy,
   runnerFailure,
   runnerSuccess,
   type SqlControlFamilyInstance,
@@ -24,6 +25,7 @@ import {
   type MigrationRunnerFailure,
   type MigrationRunnerResult,
   migrationRunnerFailure,
+  PRISMA_SPACE_ID,
   schemaCheckWhy,
   withDatabaseUnchanged,
   withFailingSpace,
@@ -40,6 +42,7 @@ import {
   RELEASE_CANDIDATE_TABLE_NAMES,
 } from '../prisma-tables';
 import { withSignatureLock } from '../signature-lock';
+import { quoteIdentifier } from '../sql-utils';
 import {
   blockingObjects,
   CONSTRAINT_NAME_TAKEN_SQL,
@@ -109,6 +112,29 @@ function ensureNoSpaceDeclaresReservedTable(perSpaceOptions: ReadonlyArray<Optio
       meta: { space, table },
     });
   }
+}
+
+/** Whether `prisma_signatures` has the `_prisma` space's row, which the space's first migration has written once the move from the release candidates' tables has finished. A release candidate's table seen after that was created again by a release candidate's tool. */
+async function prismaSpaceRowExists(driver: Driver): Promise<boolean> {
+  const { rows } = await driver.query(
+    "SELECT EXISTS (SELECT 1 FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'prisma_signatures' AND LOWER(COLUMN_NAME) = 'space') AS result",
+  );
+  if (!stepHolds(rows)) return false;
+  return stepHolds(
+    (
+      await driver.query(
+        `SELECT EXISTS (SELECT 1 FROM ${quoteIdentifier(PRISMA_TABLE_NAMES.signatures)} WHERE ${quoteIdentifier('space')} = ?) AS result`,
+        [PRISMA_SPACE_ID],
+      )
+    ).rows,
+  );
+}
+
+function releaseCandidateTablesNamed(tables: readonly string[]): string {
+  const quoted = tables.map((table) => `\`${table}\``);
+  return quoted.length === 1
+    ? `the table ${quoted[0]}`
+    : `the tables ${quoted.slice(0, -1).join(', ')} and ${quoted.at(-1)}`;
 }
 
 function releaseCandidateTablesLeftSummary(left: readonly string[]): string {
@@ -310,16 +336,31 @@ class MysqlMigrationRunner implements SqlMigrationRunner<MysqlPlanTargetDetails>
       names,
     );
     const found = new Set(rows.map((row) => String(row.name)));
-    const left = releaseCandidateTables.filter((table) => found.has(table));
     const missing = tables.filter((table) => !found.has(table));
+    const present = releaseCandidateTables.filter((table) => found.has(table));
+    const moved =
+      present.length > 0 &&
+      found.has(PRISMA_TABLE_NAMES.signatures) &&
+      (await prismaSpaceRowExists(driver));
+    const left = moved ? [] : present;
     if (left.length === 0 && missing.length === 0) return okVoid();
-    const summary =
-      left.length > 0
-        ? releaseCandidateTablesLeftSummary(left)
-        : prismaTablesMissingSummary(missing);
-    return runnerFailure('MIGRATION.PRISMA_TABLES_MISSING', summary, {
+    const meta = { signatureLocation: this.family.signatureLocation };
+    if (left.length > 0 && missing.length < tables.length) {
+      return runnerFailure(
+        'MIGRATION.PRISMA_TABLES_MISSING',
+        releaseCandidateTablesLeftSummary(left),
+        {
+          why: prismaTablesMoveUnfinishedWhy({
+            ...PRISMA_TABLES_LOCATIONS,
+            releaseCandidateLocation: releaseCandidateTablesNamed(left),
+          }),
+          meta,
+        },
+      );
+    }
+    return runnerFailure('MIGRATION.PRISMA_TABLES_MISSING', prismaTablesMissingSummary(missing), {
       why: prismaTablesMissingWhy(PRISMA_TABLES_LOCATIONS),
-      meta: { signatureLocation: this.family.signatureLocation },
+      meta,
     });
   }
 
@@ -387,7 +428,9 @@ class MysqlMigrationRunner implements SqlMigrationRunner<MysqlPlanTargetDetails>
         ...ifDefined('expectation', step.expectation),
       };
       const blocking =
-        phase === 'precheck' ? await this.#blockingObjectsFailure(driver, step) : undefined;
+        phase === 'precheck'
+          ? await this.#blockingObjectsFailure(driver, step, operation)
+          : undefined;
       if (blocking !== undefined) {
         return runnerFailure('MIGRATION.PRECHECK_FAILED', blocking.summary, {
           why: `Operation ${operation.id} failed during ${phase}: ${step.description}`,
@@ -411,19 +454,16 @@ class MysqlMigrationRunner implements SqlMigrationRunner<MysqlPlanTargetDetails>
   async #blockingObjectsFailure(
     driver: Driver,
     step: SqlMigrationPlanOperationStep,
+    operation: Op,
   ): Promise<
     { readonly summary: string; readonly objects: readonly BlockingObject[] } | undefined
   > {
-    const dependedOn = tableDependentsOf(step);
-    if (dependedOn !== undefined) {
-      const { rows } = await driver.query<BlockingObject>(
-        TABLE_DEPENDENTS_SQL,
-        tableDependentsParams(dependedOn.table),
-      );
-      if (rows.length > 0) {
+    if (tableDependentsOf(step) !== undefined) {
+      const dependents = await this.#dependentsOfEveryTable(driver, operation);
+      if (dependents.length > 0) {
         return {
-          summary: dependentsSummary(dependedOn.table, rows),
-          objects: blockingObjects(rows),
+          summary: dependentsSummary(dependents),
+          objects: dependents.flatMap(({ objects }) => blockingObjects(objects)),
         };
       }
     }
@@ -462,6 +502,24 @@ class MysqlMigrationRunner implements SqlMigrationRunner<MysqlPlanTargetDetails>
       }
     }
     return undefined;
+  }
+
+  /** What depends on each table a check of `operation` guards against dropping, so one failed run names them all. */
+  async #dependentsOfEveryTable(
+    driver: Driver,
+    operation: Op,
+  ): Promise<readonly { readonly table: string; readonly objects: readonly BlockingObject[] }[]> {
+    const found: { readonly table: string; readonly objects: readonly BlockingObject[] }[] = [];
+    for (const check of operation.precheck) {
+      const dependedOn = tableDependentsOf(check);
+      if (dependedOn === undefined) continue;
+      const { rows } = await driver.query<BlockingObject>(
+        TABLE_DEPENDENTS_SQL,
+        tableDependentsParams(dependedOn.table),
+      );
+      if (rows.length > 0) found.push({ table: dependedOn.table, objects: rows });
+    }
+    return found;
   }
 
   /** Runs an operation's steps, and records in `progress` each one that reached the database, which a DDL statement changes for good. */

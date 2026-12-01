@@ -31,9 +31,9 @@ export function constraintNameTakenOf(
   return meta instanceof type.errors ? undefined : meta.constraintNameTaken;
 }
 
-/** The tables of this database other than `?2` that have a constraint named `?1`. */
+/** The tables of this database other than `?2` that have a check constraint named `?1`. MySQL keeps check constraint names apart from the names of other constraints. */
 export const CONSTRAINT_NAME_TAKEN_SQL = `SELECT 'table' AS kind, TABLE_NAME AS name FROM information_schema.TABLE_CONSTRAINTS
-WHERE CONSTRAINT_SCHEMA = DATABASE() AND CONSTRAINT_NAME = ? AND TABLE_NAME <> ?
+WHERE CONSTRAINT_SCHEMA = DATABASE() AND CONSTRAINT_TYPE = 'CHECK' AND CONSTRAINT_NAME = ? AND TABLE_NAME <> ?
 ORDER BY name`;
 
 export function constraintNameTakenSummary(
@@ -42,7 +42,7 @@ export function constraintNameTakenSummary(
   holders: readonly BlockingObject[],
 ): string {
   const named = listed(blockingObjects(holders).map(({ kind, name }) => `${kind} ${name}`));
-  return `Table "${table}" cannot be created while ${named} ${holders.length === 1 ? 'has' : 'have'} a constraint named ${identifier(constraint)}.`;
+  return `Table "${table}" cannot be created while ${named} ${holders.length === 1 ? 'has' : 'have'} a check constraint named ${identifier(constraint)}.`;
 }
 
 const TableDependentsMeta = type({ tableDependents: TableDependentsJson });
@@ -135,9 +135,15 @@ export function blockingObjects(objects: readonly BlockingObject[]): readonly Bl
   return objects.map(({ kind, name }) => ({ kind, name: identifier(name) }));
 }
 
-export function dependentsSummary(table: string, dependents: readonly BlockingObject[]): string {
-  const named = listed(blockingObjects(dependents).map(({ kind, name }) => `${kind} ${name}`));
-  return `Table "${table}" cannot be dropped while ${named} ${dependents.length === 1 ? 'depends' : 'depend'} on it.`;
+/** Each table that cannot be dropped, with what depends on it, in one sentence. */
+export function dependentsSummary(
+  dependents: readonly { readonly table: string; readonly objects: readonly BlockingObject[] }[],
+): string {
+  const clauses = dependents.map(({ table, objects }, index) => {
+    const named = listed(blockingObjects(objects).map(({ kind, name }) => `${kind} ${name}`));
+    return `${index === 0 ? 'Table' : 'table'} "${table}" cannot be dropped while ${named} ${objects.length === 1 ? 'depends' : 'depend'} on it`;
+  });
+  return `${clauses.join(', and ')}.`;
 }
 
 export function nameTakenSummary(table: string, objects: readonly BlockingObject[]): string {

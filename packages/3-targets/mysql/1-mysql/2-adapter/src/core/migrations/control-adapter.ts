@@ -8,7 +8,6 @@ import {
   contractColumns,
   errorPrismaTablesFromEarlierRelease,
   errorPrismaTablesMissing,
-  prismaTablesFromEarlierRelease,
   readColumnDefault,
 } from '@internal/family-sql/control';
 import type { SqlControlAdapter } from '@internal/family-sql/control-adapter';
@@ -20,6 +19,7 @@ import {
   type ControlStack,
   type DatabaseConfigRecord,
   type DatabasePolicies,
+  isPrismaSpace,
 } from '@internal/framework-components/control';
 import type { SqlControlDriverInstance } from '@internal/sql-contract/types';
 import {
@@ -39,10 +39,11 @@ import { withSignatureLock } from '@internal/target-mysql/signature-lock';
 import { isStructuredError, structuredError } from '@internal/utils/structured-error';
 import {
   decodeMysqlSignatureRow,
+  errorUnfinishedMove,
   readSignatureResult,
   readSignatureRows,
-  releaseCandidateTablesExist,
   tableExists,
+  unfinishedMove,
 } from '../signature-read';
 import { renderMysqlColumnDefault, renderMysqlCreateTable } from './ddl-renderer';
 import { declaredIndexes } from './declared-indexes';
@@ -142,7 +143,10 @@ export class MysqlControlAdapter<TargetId extends string> implements SqlControlA
   ): Promise<ContractSignatureRecord | null> {
     const result = await readSignatureResult(driver, space);
     if (result.kind === 'earlier-release') {
-      throw errorPrismaTablesFromEarlierRelease(PRISMA_TABLES_LOCATIONS);
+      const move = await unfinishedMove(driver);
+      throw move === undefined
+        ? errorPrismaTablesFromEarlierRelease(PRISMA_TABLES_LOCATIONS)
+        : errorUnfinishedMove(move);
     }
     return result.kind === 'present' ? result.record : null;
   }
@@ -154,9 +158,8 @@ export class MysqlControlAdapter<TargetId extends string> implements SqlControlA
     driver: SqlControlDriverInstance<TargetId>,
   ): Promise<DatabaseConfigRecord> {
     try {
-      if (await releaseCandidateTablesExist(driver)()) {
-        throw errorPrismaTablesFromEarlierRelease(PRISMA_TABLES_LOCATIONS);
-      }
+      const move = await unfinishedMove(driver);
+      if (move !== undefined) throw errorUnfinishedMove(move);
       if (!(await tableExists(driver, PRISMA_TABLE_NAMES.config))) return { policies: undefined };
       return { policies: await readStoredPolicies(driver) };
     } catch (error) {
@@ -174,9 +177,8 @@ export class MysqlControlAdapter<TargetId extends string> implements SqlControlA
   ): Promise<ReadonlyMap<string, ContractSignatureRecord>> {
     return withSignatureReadErrorHandling(
       async () => {
-        if (await releaseCandidateTablesExist(driver)()) {
-          throw errorPrismaTablesFromEarlierRelease(PRISMA_TABLES_LOCATIONS);
-        }
+        const move = await unfinishedMove(driver);
+        if (move !== undefined) throw errorUnfinishedMove(move);
         const signatures = new Map<string, ContractSignatureRecord>();
         const rows = await readSignatureRows(driver, undefined);
         for (const row of rows ?? []) {
@@ -201,9 +203,9 @@ export class MysqlControlAdapter<TargetId extends string> implements SqlControlA
   ): Promise<readonly LedgerEntryRecord[]> {
     return withSignatureReadErrorHandling(
       async () => {
-        if (await prismaTablesFromEarlierRelease(space, releaseCandidateTablesExist(driver))) {
-          throw errorPrismaTablesFromEarlierRelease(PRISMA_TABLES_LOCATIONS);
-        }
+        const move =
+          space !== undefined && isPrismaSpace(space) ? undefined : await unfinishedMove(driver);
+        if (move !== undefined) throw errorUnfinishedMove(move);
         return (await readLedgerEntries(driver, space)) ?? [];
       },
       { space: space ?? '*', signatureLocation: LEDGER_TABLE },

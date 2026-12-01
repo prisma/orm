@@ -239,20 +239,30 @@ export function describePrismaTablesSpace(server: LiveServer): void {
 
     describe('on a release candidate database whose first run stopped part way', () => {
       it.each([
-        ['after creating the new tables', CREATE_TABLES],
-        ['after copying the ledger', [...CREATE_TABLES, ['_prisma.move-ledger', 1]]],
-        ['after dropping _prisma_ledger', [...CREATE_TABLES, ['_prisma.move-ledger', 2]]],
+        ['after creating the new tables', CREATE_TABLES, ['_prisma_marker', '_prisma_ledger']],
+        [
+          'after copying the ledger',
+          [...CREATE_TABLES, ['_prisma.move-ledger', 1]],
+          ['_prisma_marker', '_prisma_ledger'],
+        ],
+        [
+          'after dropping _prisma_ledger',
+          [...CREATE_TABLES, ['_prisma.move-ledger', 2]],
+          ['_prisma_marker'],
+        ],
         [
           'after copying the signatures and the policies',
           [...CREATE_TABLES, ['_prisma.move-ledger', 2], ['_prisma.move-marker', 2]],
+          ['_prisma_marker'],
         ],
         [
           'with _prisma_ledger left after _prisma_marker is gone',
           [...CREATE_TABLES, ['_prisma.move-marker', 3]],
+          ['_prisma_ledger'],
         ],
       ] as const)(
-        '%s, says the records are behind on every read but those of the _prisma space, and the next run finishes the move, copying no row twice',
-        async (_name, stops) => {
+        '%s, says the records are behind on every read but those of the _prisma space, naming the tables left, and the next run finishes the move, copying no row twice',
+        async (_name, stops, left) => {
           await withDatabase(async (driver) => {
             await createReleaseCandidateTables(driver);
             await runFirstMigrationUntil(driver, stops);
@@ -263,7 +273,14 @@ export function describePrismaTablesSpace(server: LiveServer): void {
                 (error: { code?: string }) => error.code,
               );
 
+            const why = await adapter.readSignature(driver, 'app').then(
+              () => '',
+              (error: { why?: string }) => error.why ?? '',
+            );
             const reads = {
+              named: ['_prisma_marker', '_prisma_ledger'].filter((table) =>
+                why.includes(`\`${table}\``),
+              ),
               signature: await behind(() => adapter.readSignature(driver, 'app')),
               signatures: await behind(() => adapter.readAllSignatures(driver)),
               ledger: await behind(() => adapter.readLedger(driver, 'app')),
@@ -283,6 +300,7 @@ export function describePrismaTablesSpace(server: LiveServer): void {
               ledger: after.ledger?.map((row) => [row['id'], row['space']]),
             }).toEqual({
               reads: {
+                named: left,
                 signature: 'CONTRACT.PRISMA_SPACE_BEHIND',
                 signatures: 'CONTRACT.PRISMA_SPACE_BEHIND',
                 ledger: 'CONTRACT.PRISMA_SPACE_BEHIND',
@@ -304,6 +322,87 @@ export function describePrismaTablesSpace(server: LiveServer): void {
         },
       );
     });
+
+    /** The application's records as the adapter reads them, whatever else the database holds. */
+    async function applicationRecords(driver: Driver) {
+      const adapter = server.controlAdapter();
+      return {
+        signature: (await adapter.readSignature(driver, 'app'))?.storageHash,
+        spaces: [...(await adapter.readAllSignatures(driver)).keys()].sort(),
+        ledger: (await adapter.readLedger(driver, 'app')).map((entry) => entry.migrationName),
+        policies: (await adapter.readDatabaseConfig(driver)).policies,
+      };
+    }
+
+    it('after dropping _prisma_marker and before writing its own row, reads the moved records, and the next run writes its row', async () => {
+      await withDatabase(async (driver) => {
+        await createReleaseCandidateTables(driver);
+        await runFirstMigrationUntil(driver, [
+          ...CREATE_TABLES,
+          ['_prisma.move-ledger', 2],
+          ['_prisma.move-marker', 3],
+        ]);
+
+        const records = await applicationRecords(driver);
+        const result = await server.applyPrismaSpace(driver);
+        const after = await contents(driver);
+
+        expect({
+          records,
+          outcome: result.ok && result.value.outcome,
+          spaces: after.signatures?.map((row) => row['space']),
+          ledger: after.ledger?.map((row) => [row['id'], row['space']]),
+        }).toEqual({
+          records: {
+            signature: 'app-core',
+            spaces: ['app', 'ext'],
+            ledger: ['001_app'],
+            policies: MIGRATE_ONLY,
+          },
+          outcome: 'applied',
+          spaces: ['_prisma', 'app', 'ext'],
+          ledger: [
+            ['3', 'ext'],
+            ['7', 'app'],
+            ['8', '_prisma'],
+          ],
+        });
+      });
+    });
+
+    it.each([
+      ['empty', []],
+      [
+        'with a row it wrote',
+        [
+          "INSERT INTO `_prisma_marker` (space, core_hash, profile_hash) VALUES ('app', 'rc-core', 'rc-profile')",
+        ],
+      ],
+    ] as const)(
+      "reads Prisma's tables on an upgraded database where a release candidate's tool created its tables again, %s, and the _prisma space stays at its head",
+      async (_name, statements) => {
+        await withDatabase(async (driver) => {
+          await createReleaseCandidateTables(driver);
+          (await server.applyPrismaSpace(driver)).assertOk();
+          for (const statement of [...RELEASE_CANDIDATE_TABLES, ...statements]) {
+            await driver.query(statement);
+          }
+
+          const records = await applicationRecords(driver);
+          const again = await server.applyPrismaSpace(driver);
+
+          expect({ records, outcome: again.ok && again.value.outcome }).toEqual({
+            records: {
+              signature: 'app-core',
+              spaces: ['_prisma', 'app', 'ext'],
+              ledger: ['001_app'],
+              policies: MIGRATE_ONLY,
+            },
+            outcome: 'atHead',
+          });
+        });
+      },
+    );
 
     it.each([
       ['records none', JSON.stringify({ note: 'kept nowhere' }), []],
@@ -413,7 +512,31 @@ export function describePrismaTablesSpace(server: LiveServer): void {
         });
       });
 
-      it("on another table's constraint named prisma_config_single_row on MySQL, which keeps constraint names for the whole database, naming the table, and runs on MariaDB, which keeps them per table", async () => {
+      it.each([
+        [
+          'foreign key',
+          'CREATE TABLE parent (id int PRIMARY KEY)',
+          'CREATE TABLE child (parent_id int, CONSTRAINT prisma_config_single_row FOREIGN KEY (parent_id) REFERENCES parent (id))',
+        ],
+        [
+          'unique key',
+          'CREATE TABLE parent (id int PRIMARY KEY)',
+          'CREATE TABLE child (code int, CONSTRAINT prisma_config_single_row UNIQUE (code))',
+        ],
+      ])(
+        "does not stop on another table's %s named prisma_config_single_row, whose name a check constraint may share",
+        async (_kind, ...statements) => {
+          await withDatabase(async (driver) => {
+            for (const statement of statements) await driver.query(statement);
+
+            const result = await server.applyPrismaSpace(driver);
+
+            expect(result.ok && result.value.outcome).toBe('applied');
+          });
+        },
+      );
+
+      it("on another table's check constraint named prisma_config_single_row on MySQL, which keeps constraint names for the whole database, naming the table, and runs on MariaDB, which keeps them per table", async () => {
         await withDatabase(async (driver) => {
           await driver.query(
             'CREATE TABLE settings (id int, CONSTRAINT prisma_config_single_row CHECK (id = 1))',
@@ -440,7 +563,7 @@ export function describePrismaTablesSpace(server: LiveServer): void {
               : {
                   code: 'MIGRATION.PRECHECK_FAILED',
                   message:
-                    'Table "prisma_config" cannot be created while table `settings` has a constraint named `prisma_config_single_row`.',
+                    'Table "prisma_config" cannot be created while table `settings` has a check constraint named `prisma_config_single_row`.',
                   blockingObjects: [{ kind: 'table', name: '`settings`' }],
                   unchanged: true,
                 },
@@ -514,6 +637,32 @@ export function describePrismaTablesSpace(server: LiveServer): void {
           expect({ code: failure?.code, message: failure?.message, unchanged }).toEqual({
             code: 'MIGRATION.PRECHECK_FAILED',
             message,
+            unchanged: true,
+          });
+        });
+      });
+
+      it("names what depends on each of the release candidates' tables in one run", async () => {
+        await withDatabase(async (driver) => {
+          await createReleaseCandidateTables(driver);
+          await driver.query('CREATE VIEW marker_view AS SELECT space FROM _prisma_marker');
+          await driver.query(
+            'CREATE TRIGGER ledger_audit BEFORE INSERT ON _prisma_ledger FOR EACH ROW SET NEW.space = NEW.space',
+          );
+
+          const { failure, unchanged } = await stopsChangingNothing(driver);
+
+          expect({
+            message: failure?.message,
+            blockingObjects: failure?.meta['blockingObjects'],
+            unchanged,
+          }).toEqual({
+            message:
+              'Table "_prisma_marker" cannot be dropped while view `marker_view` depends on it, and table "_prisma_ledger" cannot be dropped while trigger `ledger_audit` depends on it.',
+            blockingObjects: [
+              { kind: 'view', name: '`marker_view`' },
+              { kind: 'trigger', name: '`ledger_audit`' },
+            ],
             unchanged: true,
           });
         });

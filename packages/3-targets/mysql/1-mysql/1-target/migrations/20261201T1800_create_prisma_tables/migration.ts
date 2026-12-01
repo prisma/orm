@@ -308,10 +308,10 @@ export default class M extends Migration {
             },
           ]),
           {
-            description: `No table but "prisma_config" may have a constraint named "${CONFIG_CHECK}", because Prisma gives "prisma_config" a check constraint of this name, and MySQL keeps constraint names for the whole database, so creating the table would fail. MariaDB keeps them per table, so it passes there. Rename the constraint by dropping it with ALTER TABLE <table> DROP CONSTRAINT ${CONFIG_CHECK} and adding it again under another name, then run the command again.`,
+            description: `No table but "prisma_config" may have a check constraint named "${CONFIG_CHECK}", because Prisma gives "prisma_config" a check constraint of this name, and MySQL keeps check constraint names for the whole database, so creating the table would fail. Drop the constraint with ALTER TABLE <table> DROP CHECK ${CONFIG_CHECK}, add it again under another name, then run the command again.`,
             sql: `SELECT VERSION() LIKE '%MariaDB%' OR NOT EXISTS (
   SELECT 1 FROM information_schema.TABLE_CONSTRAINTS
-  WHERE CONSTRAINT_SCHEMA = DATABASE() AND CONSTRAINT_NAME = ? AND TABLE_NAME <> 'prisma_config'
+  WHERE CONSTRAINT_SCHEMA = DATABASE() AND CONSTRAINT_TYPE = 'CHECK' AND CONSTRAINT_NAME = ? AND TABLE_NAME <> 'prisma_config'
 ) AS result`,
             params: [CONFIG_CHECK],
             meta: { constraintNameTaken: { constraint: CONFIG_CHECK, table: 'prisma_config' } },

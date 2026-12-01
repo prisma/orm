@@ -21,6 +21,8 @@ interface Scenario {
   readonly verifies?: boolean;
   /** Prisma's own tables the database has; all three unless given. */
   readonly prismaTables?: readonly string[];
+  /** Whether `prisma_signatures` has the `_prisma` space's row, which the space's first migration writes last. */
+  readonly prismaRow?: boolean;
 }
 
 const PRISMA_TABLES = ['prisma_signatures', 'prisma_config', 'prisma_ledger'];
@@ -48,6 +50,9 @@ function setup(scenario: Scenario) {
       if (sql.startsWith('SELECT GET_LOCK')) return { rows: [{ acquired: '1' }] };
       if (sql.includes('information_schema.TABLES')) {
         return { rows: (scenario.prismaTables ?? PRISMA_TABLES).map((name) => ({ name })) };
+      }
+      if (sql.includes('FROM `prisma_signatures`')) {
+        return { rows: [{ result: scenario.prismaRow === true ? '1' : '0' }] };
       }
       return { rows: [{ result: scenario.holds?.(sql) === false ? '0' : '1' }] };
     },
@@ -273,8 +278,28 @@ describe('the MySQL migration runner, refusing an apply', () => {
       expect({
         code: result.ok ? undefined : result.failure.code,
         names: result.ok ? undefined : result.failure.message.includes(left),
+        why: result.ok ? undefined : result.failure.why,
         ran: applied.events.includes('EXEC'),
-      }).toEqual({ code: 'MIGRATION.PRISMA_TABLES_MISSING', names: true, ran: false });
+      }).toEqual({
+        code: 'MIGRATION.PRISMA_TABLES_MISSING',
+        names: true,
+        why: expect.stringContaining(
+          `from the table \`${left}\`, where the release candidates of Prisma 8 kept them, into \`prisma_signatures\`, \`prisma_config\` and \`prisma_ledger\`, and a run of it stopped part way.`,
+        ),
+        ran: false,
+      });
+    },
+  );
+
+  it.each(['_prisma_marker', '_prisma_ledger'])(
+    "applies the application's space when a release candidate's tool created its %s again after the move had finished",
+    async (left) => {
+      const applied = run({ prismaTables: [...PRISMA_TABLES, left], prismaRow: true });
+      const result = await applied.execute();
+      expect({ ok: result.ok, signed: applied.events.includes('initSignature') }).toEqual({
+        ok: true,
+        signed: true,
+      });
     },
   );
 
