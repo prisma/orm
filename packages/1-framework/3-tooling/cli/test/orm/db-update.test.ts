@@ -194,6 +194,35 @@ const PROFILE_TO_USER = {
   description: 'rename model "Profile" to "User"',
 };
 
+const STRUCTURE_UNCHANGED =
+  'Your contract changes nothing in the structure of the databases that match it, so this answer counts for all of them, and db update will not ask about it on the others.';
+const deletedAccount = {
+  subject: { kind: 'model', model: 'Account' },
+  described: 'model "Account"',
+};
+const deletedCancelled = {
+  subject: { kind: 'enumValue', enum: 'Status', member: 'CANCELLED' },
+  described: 'enum value "Status.CANCELLED"',
+  enumValue: {
+    value: '"cancelled"',
+    alsoStoredBy: 'Status.VOIDED',
+    enumText: 'Status',
+    fields: [{ text: 'Task.status', list: false, optional: false }],
+  },
+};
+const deletedStatement = ({
+  subject,
+  described,
+}: {
+  readonly subject: Record<string, string>;
+  readonly described: string;
+}) => ({
+  verb: 'delete',
+  statement: { kind: 'delete', subject },
+  operationIndexes: [0],
+  description: `delete ${described}`,
+});
+
 describe('db update --rename', () => {
   it('hands every --rename to the control API in the order given', async () => {
     await harness().run(['db', 'update', '--rename', 'Profile:User', '--rename', 'User.a:User.b'], {
@@ -216,55 +245,55 @@ describe('db update --rename', () => {
 
   it.each([
     {
-      subject: { kind: 'model', model: 'Account' },
-      flag: 'Account',
-      described: 'model "Account"',
-      held: 'the rows of model "Account"',
-      edit: 'delete those rows',
+      name: 'model',
+      deleted: [deletedAccount],
+      flags: ['--delete', 'Account'],
+      byHand:
+        'Any of those databases that still holds the rows of model "Account" needs the same change by hand: delete those rows.',
     },
     {
-      subject: { kind: 'enumValue', enum: 'Status', member: 'CANCELLED' },
-      flag: 'Status.CANCELLED',
-      described: 'enum value "Status.CANCELLED"',
-      deletedEnumValues: [
+      name: 'enum value',
+      deleted: [deletedCancelled],
+      flags: ['--delete', 'Status.CANCELLED'],
+      byHand:
+        'Any of those databases that still holds the stored value "cancelled" needs the same change by hand: change each row whose "Task.status" holds "cancelled" to the stored value of another enum value of "Status", or to no value if "Task.status" is optional. "Status.VOIDED" will not do: it is stored as "cancelled" too.',
+    },
+    {
+      name: 'field',
+      deleted: [
         {
-          subject: { kind: 'enumValue', enum: 'Status', member: 'CANCELLED' },
-          value: '"cancelled"',
-          alsoStoredBy: 'Status.VOIDED',
+          subject: { kind: 'field', model: 'User', field: 'nick' },
+          described: 'field "User.nick"',
+          storedInItsPlaceBy: 'User.alias',
         },
       ],
-      held: 'the stored value "cancelled"',
-      edit: 'give each row that holds "cancelled" the stored value of another enum value of "Status", or no value if the field is optional. "Status.VOIDED" will not do: it is stored as "cancelled" too',
+      flags: ['--delete', 'User.nick'],
+      byHand:
+        'Any of those databases that still holds the values of field "User.nick" needs the same change by hand: change them to what "User.alias" should hold.',
     },
     {
-      subject: { kind: 'field', model: 'User', field: 'nick' },
-      flag: 'User.nick',
-      described: 'field "User.nick"',
-      held: 'the values of field "User.nick"',
-      edit: 'change them to what the new field should hold',
+      name: 'several',
+      deleted: [deletedCancelled, deletedAccount],
+      flags: ['--delete', 'Status.CANCELLED', '--delete', 'Account'],
+      byHand:
+        'Any of those databases that still holds the data this run deleted needs the same changes by hand. Change each row whose "Task.status" holds "cancelled" to the stored value of another enum value of "Status", or to no value if "Task.status" is optional. "Status.VOIDED" will not do: it is stored as "cancelled" too. Delete the rows of model "Account".',
     },
   ])(
-    'says another database at an unchanged storage is not asked again, and what to change in it: $subject.kind',
-    async ({ subject, flag, described, held, edit, ...enumValues }) => {
-      const deleted = {
-        verb: 'delete',
-        statement: { kind: 'delete', subject },
-        operationIndexes: [0],
-        description: `delete ${described}`,
-      };
+    'says another database at an unchanged storage is not asked again, and what to change in it: $name',
+    async ({ deleted, flags, byHand }) => {
       mocks.dbUpdate.mockResolvedValue(
         ok({
           ...applySuccess(),
           originStorageHash: SIGNATURE_HASH,
-          appliedStatements: [deleted],
-          ...enumValues,
+          appliedStatements: deleted.map(deletedStatement),
+          deletedSubjects: deleted,
         }),
       );
-      const run = await harness().run(['db', 'update', '--delete', flag], { cwd: projectDir });
+      const run = await harness().run(['db', 'update', ...flags], { cwd: projectDir });
       expect(run.events).toContainEqual({
         kind: 'message',
         severity: 'warn',
-        text: `Your contract needs no change to the database's structure, so this answer counts for every database whose structure matches your contract, and db update will not ask about it on the others. Any of those databases that still holds ${held} needs the same change by hand: ${edit}. A database you already changed needs nothing more.`,
+        text: `${STRUCTURE_UNCHANGED} ${byHand} A database you already changed needs nothing more.`,
       });
     },
   );
@@ -275,14 +304,8 @@ describe('db update --rename', () => {
         ok({
           ...applySuccess(),
           originStorageHash: SIGNATURE_HASH,
-          appliedStatements: [
-            {
-              verb: 'delete',
-              statement: { kind: 'delete', subject: { kind: 'model', model: 'Account' } },
-              operationIndexes: [0],
-              description: 'delete model "Account"',
-            },
-          ],
+          appliedStatements: [deletedStatement(deletedAccount)],
+          deletedSubjects: [deletedAccount],
         }),
       ),
     );
@@ -301,9 +324,7 @@ describe('db update --rename', () => {
     expect(readFileSync(join(projectDir, 'migrations', 'app', 'refs', 'db.json'), 'utf-8')).toBe(
       '{ not json',
     );
-    expect(JSON.stringify(run.events)).toContain(
-      'so this answer counts for every database whose structure matches your contract',
-    );
+    expect(JSON.stringify(run.events)).toContain(STRUCTURE_UNCHANGED);
   });
 
   it('lists the applied statements after the operations, and in the JSON document', async () => {
@@ -1487,7 +1508,7 @@ describe('db update', () => {
         expect([
           stored.includes('"Account"'),
           JSON.stringify(run.events).includes(
-            'db update compares your contract with it, and that raises questions this run did not answer.',
+            'The comparison raises questions this run did not answer.',
           ),
         ]).toEqual([kept, kept]);
       },
@@ -1504,14 +1525,8 @@ describe('db update', () => {
         ok({
           ...applySuccess(),
           originStorageHash: SIGNATURE_HASH,
-          appliedStatements: [
-            {
-              verb: 'delete',
-              statement: { kind: 'delete', subject: { kind: 'model', model: 'Account' } },
-              operationIndexes: [0],
-              description: 'delete model "Account"',
-            },
-          ],
+          appliedStatements: [deletedStatement(deletedAccount)],
+          deletedSubjects: [deletedAccount],
         }),
       );
 
@@ -1526,9 +1541,7 @@ describe('db update', () => {
       const texts = JSON.stringify(run.events);
       expect([
         texts.includes('Kept the contract snapshot'),
-        texts.includes(
-          'so this answer counts for every database whose structure matches your contract',
-        ),
+        texts.includes('so this answer counts for all of them'),
       ]).toEqual([true, false]);
     });
 

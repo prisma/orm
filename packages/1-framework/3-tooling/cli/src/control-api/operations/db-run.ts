@@ -64,10 +64,12 @@ import {
   type AnswerPlanQuestions,
   askPlanQuestions,
   type ConsentedSubject,
+  describedSubject,
   givenConsents,
   type PlannedQuestions,
   refuseUnusedConsents,
   removedNamespaceOf,
+  reusedFieldText,
   type StatementContracts,
   storedEnumValue,
   subjectText,
@@ -91,7 +93,7 @@ import type {
   DbInitSuccess,
   DbUpdateResult,
   DbUpdateSuccess,
-  DeletedEnumValue,
+  DeletedSubject,
   OnControlProgress,
   PerSpaceExecutionEntry,
   PlannerWarningsListener,
@@ -598,10 +600,18 @@ export async function executeRun<TFamilyId extends string, TTargetId extends str
     action === 'dbUpdate' ? recordedDatabaseContract(aggregate, signatureRows) : undefined;
   const originStorageHash =
     action === 'dbUpdate' ? signatureRows.get(aggregate.app.spaceId)?.storageHash : undefined;
-  const deletedEnumValues: readonly DeletedEnumValue[] = consented.flatMap(({ verb, subject }) => {
-    const stored = verb === 'delete' ? storedEnumValue(subject, contractsAsked) : undefined;
-    return stored === undefined ? [] : [{ subject: migrationSubjectJson(subject), ...stored }];
-  });
+  const deletedSubjects: readonly DeletedSubject[] = consented.flatMap(({ verb, subject, text }) =>
+    verb === 'delete'
+      ? [
+          {
+            subject: migrationSubjectJson(subject),
+            described: describedSubject(subject, text),
+            ...ifDefined('storedInItsPlaceBy', reusedFieldText(subject, contractsAsked)),
+            ...ifDefined('enumValue', storedEnumValue(subject, contractsAsked)),
+          },
+        ]
+      : [],
+  );
   const subjects =
     action === 'dbUpdate'
       ? {
@@ -710,7 +720,7 @@ export async function executeRun<TFamilyId extends string, TTargetId extends str
     subjects,
     databaseStorageHash,
     originStorageHash,
-    deletedEnumValues,
+    deletedSubjects,
     migrationPlan: action === 'dbUpdate' ? migrationPlan : undefined,
     changedStorageEntities: signedWithoutOperations
       ? changedStorageEntities(fromContract, contract)
@@ -969,7 +979,7 @@ function wrapApplyResult(args: {
   readonly databaseStorageHash: string | undefined;
   /** `undefined` for `db init`, and for a database with no signature. */
   readonly originStorageHash: string | undefined;
-  readonly deletedEnumValues: readonly DeletedEnumValue[];
+  readonly deletedSubjects: readonly DeletedSubject[];
   /** `undefined` for `db init`. */
   readonly migrationPlan: MigrationPlanArguments | undefined;
   /** Set when `db update` signed the database with a changed contract and ran no operation. */
@@ -983,7 +993,7 @@ function wrapApplyResult(args: {
     ...ifDefined('databasePoliciesUpdated', args.databasePoliciesUpdated),
     ...ifDefined('databaseStorageHash', args.databaseStorageHash),
     ...ifDefined('originStorageHash', args.originStorageHash),
-    ...(args.deletedEnumValues.length > 0 ? { deletedEnumValues: args.deletedEnumValues } : {}),
+    ...(args.deletedSubjects.length > 0 ? { deletedSubjects: args.deletedSubjects } : {}),
     ...ifDefined('migrationPlan', args.migrationPlan),
     ...ifDefined('changedStorageEntities', args.changedStorageEntities),
     ...ifDefined('appliedStatements', args.appliedStatements),

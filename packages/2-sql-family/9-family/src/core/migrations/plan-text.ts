@@ -4,8 +4,11 @@ import {
   modelDisplayName,
 } from '@internal/framework-components/control';
 
-/** Every database a contract snapshot is shared by, in words the user can check. */
-export const MATCHING_DATABASE = 'database whose structure matches your contract';
+/** The databases a refusal's by-hand change is for: the change being planned may alter their structure, so no snapshot is shared yet. */
+export const APPLIED_DATABASES = 'each database you apply this change to';
+
+/** The commands a refusal for a narrower command points to, written as the user types them. */
+export const COMMANDS_ALLOWING_EVERY_CHANGE = '`prisma db update` or `prisma migration plan`';
 
 /** Joins items into text: "a", "a and b", "a, b and c". */
 export function joinedList(items: readonly string[]): string {

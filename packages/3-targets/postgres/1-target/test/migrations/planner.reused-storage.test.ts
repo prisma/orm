@@ -1043,9 +1043,13 @@ describe('Postgres planner, a new field stored in the column of a field the chan
         ),
         origin: null,
       };
+      const result = planResult(from, to, [], start);
       expectRefused(
-        planResult(from, to, [], start),
-        'Cannot drop column "users"."n": row-level security policy "posts_read" of table "posts" uses it, and the database does not show that table to the role this plan connects as, so it would stop the drop',
+        result,
+        'Cannot drop column "users"."n": row-level security policy "posts_read" of table "posts" uses it, and the database does not show that table to the role db update connects as, so it would stop the drop',
+      );
+      expect(result.kind === 'failure' ? result.conflicts[0]?.why : undefined).toBe(
+        'Your contract removes field "User.nick" and adds field "User.alias", stored in the same column, "n". Deleting the values of "User.nick" would drop column "n". Row-level security policy "posts_read" of table "posts" uses it, and the database does not show that table to the role db update connects as, so dropping the column would fail. Drop or change "posts_read" first. To keep the values of column "n" for "User.alias", pass `--rename User.nick:User.alias`. To give "User.alias" its own values, pass that rename, then change the values of column "n" yourself in each database you apply this change to.',
       );
     });
 

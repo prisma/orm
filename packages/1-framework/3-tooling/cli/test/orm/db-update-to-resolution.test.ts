@@ -480,7 +480,7 @@ describe('db update --to bundle resolution', () => {
             description: 'delete model "Account"',
           },
           repeat:
-            ' The command below gives the same answer. Its --delete also deletes whatever the app has written there since, so run it before the app writes more data.',
+            ' The command below gives the same answer. Its --delete also deletes any data the app has written in that place since this run, so run it before the app writes more.',
           prompted,
         })),
         {
@@ -495,7 +495,7 @@ describe('db update --to bundle resolution', () => {
             description: 'delete model "billing.Invoice"',
           },
           repeat:
-            ' The command below gives the same answer. Its --delete also deletes whatever the app has written there since, so run it before the app writes more data.',
+            ' The command below gives the same answer. Its --delete also deletes any data the app has written in that place since this run, so run it before the app writes more.',
           prompted: false,
         },
       ].map((testCase) => ({ ...testCase, mode })),

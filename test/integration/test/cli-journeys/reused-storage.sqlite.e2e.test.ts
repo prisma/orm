@@ -10,6 +10,7 @@ import { timeouts } from '../utils/journey-test-helpers';
 import {
   identicalSwapJourney,
   removedVariantTableJourney,
+  requiredReusedColumnJourney,
   requiredReusedStoredValueJourney,
   reusedColumnJourney,
   reusedIndexedColumnJourney,
@@ -118,6 +119,20 @@ withTempDir(({ createTempDir }) => {
       async () => {
         await requiredReusedStoredValueJourney(
           sqliteJourney(createTempDir, 'db update'),
+          TEXT_TYPE,
+        );
+      },
+      timeouts.spinUpPpgDev,
+    );
+  });
+
+  describe('Reused storage (SQLite) with db update, a required field', () => {
+    it.each(['no default', 'default', 'enum', 'unique'] as const)(
+      'says what --delete does to the new field with %s, and does it',
+      async (variant) => {
+        await requiredReusedColumnJourney(
+          sqliteJourney(createTempDir, 'db update'),
+          variant,
           TEXT_TYPE,
         );
       },

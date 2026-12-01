@@ -658,7 +658,6 @@ describe('ControlClient progress emission', () => {
         readSignature: async () => ({ storageHash: 'origin' }),
         readAllSignatures: async () => new Map(),
         readDatabaseConfig: async () => ({ policies: undefined }),
-        storageNameOf: (operation: { readonly id: string }) => operation.id,
       } as unknown as ControlFamilyInstance<string, unknown>;
 
       const mockFamilyWithSignature = {
@@ -851,7 +850,6 @@ describe('ControlClient progress emission', () => {
         readSignature: async () => null,
         readAllSignatures: async () => new Map(),
         readDatabaseConfig: async () => ({ policies: undefined }),
-        storageNameOf: (operation: { readonly id: string }) => operation.id,
       } as unknown as ControlFamilyInstance<string, unknown>;
 
       const noSignatureFamily = {

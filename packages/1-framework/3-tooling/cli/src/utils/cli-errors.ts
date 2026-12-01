@@ -1012,13 +1012,17 @@ export interface UnreadableSnapshot {
 
 /** What `db update` cannot do without the snapshot of the contract the database was last updated to. */
 export const WITHOUT_SNAPSHOT =
-  'Without it, db update cannot tell when your contract removes a model, field or enum value and adds a new one in the same place. It would not ask what to do with the data already there, and the app would read that data as belonging to the new one.';
+  'Without a readable snapshot, db update cannot tell when your contract removes a model, field or enum value and adds a new one in the same place. It would not ask what to do with the data already there, and the app would read that data as belonging to the new one.';
 
-const REF_COST =
-  'A ref, or migration plan --from, that names the contract in this snapshot would also find nothing.';
+const LOSES_SNAPSHOT =
+  'loses the snapshot: a ref, or migration plan --from, that names the contract in it would then find nothing.';
 
 function deletingTheFolder(snapshot: UnreadableSnapshot): string {
-  return `Deleting the folder ${snapshot.directory}, by that fix or by hand, loses the snapshot. ${REF_COST}`;
+  return `Deleting the folder ${snapshot.directory}, by that fix or by hand, ${LOSES_SNAPSHOT}`;
+}
+
+function ifNoGoodCopy(snapshot: UnreadableSnapshot): string {
+  return `If no good copy exists, delete the folder ${snapshot.directory}. That ${LOSES_SNAPSHOT}`;
 }
 
 /**
@@ -1031,7 +1035,7 @@ export function unreadableSnapshotAdvice(snapshot: UnreadableSnapshot): string {
   if (snapshot.remedy !== undefined) {
     return `${snapshot.remedy.fix} ${deletingTheFolder(snapshot)}`;
   }
-  return `Restore it from version control, then run the command again. If no good copy exists, delete the folder ${snapshot.directory}. ${REF_COST}`;
+  return `Restore it from version control, then run the command again. ${ifNoGoodCopy(snapshot)}`;
 }
 
 /**
@@ -1042,7 +1046,7 @@ export function unreadableSnapshotAdvice(snapshot: UnreadableSnapshot): string {
 export function errorContractSnapshotUnreadable(snapshot: UnreadableSnapshot): ActionableCliError {
   return new ActionableCliError(
     'MIGRATION.CONTRACT_SNAPSHOT_UNREADABLE',
-    'Cannot plan: the contract snapshot cannot be read',
+    'Cannot update the database: its contract snapshot cannot be read',
     {
       why: `The contract snapshot ${snapshot.path}, the copy of the contract the database was last updated to, cannot be read: ${snapshot.reason}. ${WITHOUT_SNAPSHOT}`,
       fix: unreadableSnapshotAdvice(snapshot),
@@ -1050,9 +1054,7 @@ export function errorContractSnapshotUnreadable(snapshot: UnreadableSnapshot): A
         snapshot.remedy === undefined
           ? [
               chooseAction(`Restore ${snapshot.path} from version control`),
-              chooseAction(
-                `If no good copy exists, delete the folder ${snapshot.directory}. ${REF_COST}`,
-              ),
+              chooseAction(ifNoGoodCopy(snapshot)),
             ]
           : [...snapshot.remedy.nextActions, chooseAction(deletingTheFolder(snapshot))],
       meta: { path: snapshot.path, reason: snapshot.reason },

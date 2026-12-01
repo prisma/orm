@@ -2869,7 +2869,7 @@
 ./family/control: interface WorkingSchemaOrigins
 ./family/control: interface WorkingSchemaOrigins, required method originColumn(origin: ModelTable, column: string): string
 ./family/control: interface WorkingSchemaOrigins, required method originTable(current: ModelTable): ModelTable
-./family/control: type ColumnDependent = { readonly object: string; readonly effect: 'blocking' | 'broken'; readonly reason?: string; } | { readonly object: string; readonly effect: 'dropped' | 'lost'; readonly table: ModelTable; }
+./family/control: type ColumnDependent = { readonly object: string; readonly effect: 'dropped' | 'lost'; readonly table: ModelTable; } | { readonly object: string; readonly name: string; readonly effect: 'blocking' | 'broken'; readonly reason?: string; }
 ./family/control: type DefaultResolver = (def: ColumnDefault, column: DefaultResolverColumn) => ColumnDefault
 ./family/control: type DocumentPlace = readonly string[]
 ./family/control: type FieldEvent = NonExhaustive<'added' | 'altered' | 'dropped'>

@@ -773,7 +773,7 @@ describe('db init', () => {
       expect(run.events).toContainEqual({
         kind: 'message',
         severity: 'warn',
-        text: `Kept the contract snapshot ${contractSnapshotFolder(migrationsDir, SIGNATURE_HASH)}, the copy of the contract that every database whose structure matches your contract was last updated to. db update compares your contract with it, and that raises questions this run did not answer. The next db update against one of those databases asks them, and its answers count for all of those databases. Run it against one that still holds the data the questions are about.`,
+        text: `Kept the contract snapshot ${contractSnapshotFolder(migrationsDir, SIGNATURE_HASH)}. It is the copy of the contract that db update compares your contract with, for every database whose structure matches your contract. The comparison raises questions this run did not answer. The next db update against one of those databases asks them, and the answers count for all of those databases, so run it against a database that still holds the data the questions are about.`,
       });
     });
 
@@ -803,7 +803,7 @@ describe('db init', () => {
       expect(run.events).toContainEqual({
         kind: 'message',
         severity: 'warn',
-        text: `Kept the contract snapshot ${contractSnapshotFolder(migrationsDir, SIGNATURE_HASH)}, the copy of the contract that every database whose structure matches your contract was last updated to. This run could not tell whether comparing your contract with it raises questions: the planner fell over. If it does, the next db update against one of those databases asks them, and its answers count for all of those databases.`,
+        text: `Kept the contract snapshot ${contractSnapshotFolder(migrationsDir, SIGNATURE_HASH)}. It is the copy of the contract that db update compares your contract with, for every database whose structure matches your contract. This run could not tell whether the comparison raises questions: the planner fell over. If it does, the next db update against one of those databases asks them, and the answers count for all of those databases, so run it against a database that still holds the data the questions are about.`,
       });
     });
 

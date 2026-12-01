@@ -35,9 +35,10 @@ export function sqliteColumnDependents(
         }
         return [
           usesColumn
-            ? { object, effect: 'blocking' }
+            ? { object, name: dependent.name, effect: 'blocking' }
             : {
                 object,
+                name: dependent.name,
                 effect: 'blocking',
                 reason: `names table "${table.name}", which SQLite rebuilds to drop the column`,
               },
@@ -47,12 +48,13 @@ export function sqliteColumnDependents(
         return [
           {
             object,
+            name: dependent.name,
             effect: dependent.kind === 'view' || dependent.onTable ? 'blocking' : 'broken',
           },
         ];
       }
       return dependent.updateOf.includes(column)
-        ? [{ object, effect: 'broken', reason: 'fires on updates of it' }]
+        ? [{ object, name: dependent.name, effect: 'broken', reason: 'fires on updates of it' }]
         : [];
     },
   );

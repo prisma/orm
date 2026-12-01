@@ -17,13 +17,13 @@ model Account {                    model Person {
 
 ```text
 $ prisma db update
+Your contract removes model "Account" and adds model "Person", stored in the same place as "Account", so the rows of "Account" are still there. Renaming keeps them as rows of "Person". Deleting deletes them, so "Person" starts empty. Your answer counts for every database whose structure matches your contract: db update records it once and will not ask this question on the others. So give it while connected to a database that still holds the data this question is about.
 ✘ [CLI.CONSENT_REQUIRED] This command requires explicit consent, but it was not provided.
-  why: <operation label> would lose the data of model "Account". New model "Person" is stored in table "accounts".
 → Run the command again with --rename Account:Person
 → Run the command again with --delete Account
 ```
 
-`--rename Account:Person` keeps the rows and plans no operation. `--delete Account` empties the table and `Person` starts with no rows. Today the command plans nothing and asks nothing, and the rows of `Account` become rows of `Person`. The same applies to enum members: `CANCELLED = "cancelled"` replaced by `VOIDED = "cancelled"` asks about `Status.CANCELLED`.
+`--rename Account:Person` keeps the rows and plans no operation. `--delete Account` empties the table and `Person` starts with no rows. Today the command plans nothing and asks nothing, and the rows of `Account` become rows of `Person`. The same applies to fields (`nick @map("n")` replaced by `alias @map("n")` asks about `User.nick`) and to enum values: `CANCELLED = "cancelled"` replaced by `VOIDED = "cancelled"` asks about `Status.CANCELLED`.
 
 ## Terms
 

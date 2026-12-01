@@ -14,6 +14,7 @@ import {
 import {
   identicalSwapJourney,
   removedVariantTableJourney,
+  requiredReusedColumnJourney,
   requiredReusedStoredValueJourney,
   reusedColumnBesideCheckJourney,
   reusedColumnJourney,
@@ -173,4 +174,23 @@ withTempDir(({ createTempDir }) => {
       timeouts.spinUpPpgDev,
     );
   });
+
+  describe.each(['no default', 'default', 'enum', 'unique'] as const)(
+    'Reused storage (Postgres) with db update, a required field with %s',
+    (variant) => {
+      const db = useDevDatabase();
+
+      it(
+        'says what --delete does to the new field, and does it',
+        async () => {
+          await requiredReusedColumnJourney(
+            postgresJourney(db.connectionString, createTempDir, 'db update'),
+            variant,
+            TEXT_TYPE,
+          );
+        },
+        timeouts.spinUpPpgDev,
+      );
+    },
+  );
 });

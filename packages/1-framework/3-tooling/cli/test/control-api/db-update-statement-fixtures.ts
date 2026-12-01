@@ -88,7 +88,6 @@ export function familyWithSignature(
       return json as Contract;
     },
     toOperationPreview: () => ({ statements: [] }),
-    storageNameOf: (operation: { readonly id: string }) => operation.id,
   } as unknown as ControlFamilyInstance<'sql', unknown>;
 }
 

@@ -18,14 +18,14 @@ import {
 } from './db-update-statement-fixtures';
 
 const REF_COST =
-  'A ref, or migration plan --from, that names the contract in this snapshot would also find nothing.';
+  'loses the snapshot: a ref, or migration plan --from, that names the contract in it would then find nothing.';
 
 const DELETING_COSTS = new RegExp(
-  `^Deleting the folder \\S+, by that fix or by hand, loses the snapshot\\. ${escaped(REF_COST)}$`,
+  `^Deleting the folder \\S+, by that fix or by hand, ${escaped(REF_COST)}$`,
 );
 
 const WITHOUT_SNAPSHOT =
-  'Without it, db update cannot tell when your contract removes a model, field or enum value and adds a new one in the same place. It would not ask what to do with the data already there, and the app would read that data as belonging to the new one.';
+  'Without a readable snapshot, db update cannot tell when your contract removes a model, field or enum value and adds a new one in the same place. It would not ask what to do with the data already there, and the app would read that data as belonging to the new one.';
 
 function escaped(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -144,7 +144,7 @@ describe('executeDbUpdate with statements', () => {
           ),
           fix: expect.stringMatching(
             new RegExp(
-              `^${escaped(advice)}.* ${remedied ? 'Deleting the folder \\S+, by that fix or by hand, loses the snapshot\\.' : 'If no good copy exists, delete the folder \\S+\\.'} ${escaped(REF_COST)}$`,
+              `^${escaped(advice)}.* ${remedied ? 'Deleting the folder \\S+, by that fix or by hand,' : 'If no good copy exists, delete the folder \\S+\\. That'} ${escaped(REF_COST)}$`,
             ),
           ),
           nextActions: remedied
@@ -155,7 +155,11 @@ describe('executeDbUpdate with statements', () => {
             : [
                 expect.objectContaining({ label: expect.stringMatching(/^Restore /) }),
                 expect.objectContaining({
-                  label: expect.stringMatching(/^If no good copy exists, delete the folder /),
+                  label: expect.stringMatching(
+                    new RegExp(
+                      `^If no good copy exists, delete the folder \\S+\\. That ${escaped(REF_COST)}$`,
+                    ),
+                  ),
                 }),
               ],
           meta: {
@@ -186,7 +190,7 @@ describe('executeDbUpdate with statements', () => {
       code: 'MIGRATION.CONTRACT_SNAPSHOT_UNREADABLE',
       why: expect.stringContaining('its content recomputes to'),
       fix: expect.stringMatching(
-        /^If the project was upgraded from an earlier release of Prisma 8, follow the app upgrade instructions .* Deleting the folder \S+, by that fix or by hand, loses the snapshot\. A ref, or migration plan --from, that names the contract in this snapshot would also find nothing\.$/,
+        /^If the project was upgraded from an earlier release of Prisma 8, follow the app upgrade instructions .* Deleting the folder \S+, by that fix or by hand, loses the snapshot: a ref, or migration plan --from, that names the contract in it would then find nothing\.$/,
       ),
     });
     expect(failure?.nextActions?.[0]).toMatchObject({

@@ -1007,13 +1007,15 @@ export class PostgresMigrationPlanner implements MigrationPlanner<'sql', 'postgr
             on: { readonly schemaName: string; readonly table: string },
           ): ColumnDependent => ({
             object: `row-level security policy "${name}"`,
+            name,
             effect: 'blocking',
-            reason: `of table "${on.schemaName === ddlSchemaOf(namespaceId) ? on.table : `${on.schemaName}.${on.table}`}" uses it, and the database does not show that table to the role this plan connects as`,
+            reason: `of table "${on.schemaName === ddlSchemaOf(namespaceId) ? on.table : `${on.schemaName}.${on.table}`}" uses it, and the database does not show that table to the role db update connects as`,
           });
           const unshown = first.unshown.map((dependent) => {
             if (dependent.policyOn === undefined) {
               return {
                 object: `${dependent.kind} "${dependent.name}"`,
+                name: dependent.name,
                 effect: 'blocking' as const,
               };
             }

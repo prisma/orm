@@ -65,7 +65,6 @@ function createMockFamilyInstance(overrides?: {
     // Stub `OperationPreviewCapable` so the plan path produces an empty
     // preview when no operations carry SQL execute steps.
     toOperationPreview: () => ({ statements: [] }),
-    storageNameOf: (operation: { readonly id: string }) => operation.id,
   } as unknown as ControlFamilyInstance<'sql', unknown>;
 }
 

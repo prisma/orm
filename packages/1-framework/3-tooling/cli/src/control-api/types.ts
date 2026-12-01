@@ -51,7 +51,7 @@ import type { ExecuteDbSignResult } from './operations/db-sign';
 import type { ExecuteDbVerifyResult } from './operations/db-verify';
 import type { MigrationPlanArguments } from './operations/plan-arguments';
 import type { RenderContractDtsOptions, RenderContractDtsResult } from './render-contract-dts';
-import type { AnswerPlanQuestions } from './statements/plan-questions';
+import type { AnswerPlanQuestions, StoredEnumValue } from './statements/plan-questions';
 import type { AppliedStatementReport } from './statements/report-applied-statements';
 import type { StatementText } from './statements/statement-text';
 import type { TemporaryValueReport } from './statements/temporary-values';
@@ -256,13 +256,17 @@ export interface DbInitOptions
 }
 
 /**
- * An enum value a `db update --delete` removed: its subject as the applied statement names it, the
- * value it stored, as JSON, and the new member that stores that value too, if any.
+ * A subject whose data a `db update --delete` deleted: as the applied statement names it, as its
+ * question named it, the new field stored in a removed field's place, and for an enum value, the
+ * value it stored, the new enum value that stores it too, its enum and the fields that use it.
  */
-export interface DeletedEnumValue {
+export interface DeletedSubject {
   readonly subject: MigrationSubjectJson;
-  readonly value: string;
-  readonly alsoStoredBy: string | undefined;
+  /** As its question named it, such as `model "Account"`. */
+  readonly described: string;
+  /** For a field whose place a new field takes: that field, as a statement names it. */
+  readonly storedInItsPlaceBy?: string;
+  readonly enumValue?: StoredEnumValue;
 }
 
 /**
@@ -576,8 +580,8 @@ export interface DbUpdateSuccess
   readonly databaseStorageHash?: string;
   /** The storage hash the database's signature held before the run; absent when it had no signature. */
   readonly originStorageHash?: string;
-  /** The enum values the run's `--delete` answers removed, with the values they stored; absent when there are none. */
-  readonly deletedEnumValues?: readonly DeletedEnumValue[];
+  /** The subjects whose data the run's `--delete` answers deleted; absent when there are none. */
+  readonly deletedSubjects?: readonly DeletedSubject[];
   /**
    * The `--from` and `--to` of a `migration plan` that takes this database, as it was before the
    * run, where the run went. Each is a contract reference, the default, or why no `migration plan`

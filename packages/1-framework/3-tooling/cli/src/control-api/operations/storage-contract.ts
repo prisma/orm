@@ -178,14 +178,15 @@ async function holdsFiles(directory: string): Promise<boolean> {
 export const MATCHING_DATABASE = 'database whose structure matches your contract';
 
 /** Why the databases at the contract's storage share one answer: the contract needs no change to their structure. */
-export const STRUCTURE_UNCHANGED = "Your contract needs no change to the database's structure";
+export const STRUCTURE_UNCHANGED =
+  'Your contract changes nothing in the structure of the databases that match it';
 
 /**
  * Why one answer at a storage settles every database there, and which database to give it on:
  * added to the first question `db update` asks when the database is already at the contract's
  * storage.
  */
-export const SHARED_SNAPSHOT_ANSWER = `The first answer counts for every ${MATCHING_DATABASE}: db update records it once and does not ask it on the others. So answer on a database that still holds the data this question is about.`;
+export const SHARED_SNAPSHOT_ANSWER = `Your answer counts for every ${MATCHING_DATABASE}: db update records it once and will not ask this question on the others. So give it while connected to a database that still holds the data this question is about.`;
 
 /** The folder of the snapshot of a storage, as the user sees its path. */
 export function contractSnapshotFolder(migrationsDir: string, hash: string): string {
@@ -193,17 +194,18 @@ export function contractSnapshotFolder(migrationsDir: string, hash: string): str
 }
 
 function keptSnapshot(folder: string): string {
-  return `Kept the contract snapshot ${folder}, the copy of the contract that every ${MATCHING_DATABASE} was last updated to.`;
+  return `Kept the contract snapshot ${folder}. It is the copy of the contract that db update compares your contract with, for every ${MATCHING_DATABASE}.`;
 }
 
-const ANSWERS_COUNT = 'and its answers count for all of those databases';
+const NEXT_RUN_ASKS =
+  'db update against one of those databases asks them, and the answers count for all of those databases, so run it against a database that still holds the data the questions are about.';
 
 export function keptSnapshotWarning(folder: string): string {
-  return `${keptSnapshot(folder)} db update compares your contract with it, and that raises questions this run did not answer. The next db update against one of those databases asks them, ${ANSWERS_COUNT}. Run it against one that still holds the data the questions are about.`;
+  return `${keptSnapshot(folder)} The comparison raises questions this run did not answer. The next ${NEXT_RUN_ASKS}`;
 }
 
 function cannotTellWarning(folder: string, reason: string): string {
-  return `${keptSnapshot(folder)} This run could not tell whether comparing your contract with it raises questions: ${reason}. If it does, the next db update against one of those databases asks them, ${ANSWERS_COUNT}.`;
+  return `${keptSnapshot(folder)} This run could not tell whether the comparison raises questions: ${reason}. If it does, the next ${NEXT_RUN_ASKS}`;
 }
 
 type Judgement =

@@ -68,6 +68,7 @@ import {
   askPlanQuestions,
   type DeleteUnavailable,
   dataLossQuestion,
+  enumValueByHand,
   labelsText,
   type PlannedAccessChange,
   type PlannedDataLoss,
@@ -1382,25 +1383,30 @@ function sameStorageDelete(invocation: CliInvocation): DeleteUnavailable {
   const dbUpdate = (verb: 'rename' | 'delete', text: string) =>
     `\`${cliCommand(invocation, 'db update', [statementFlag({ verb, text })])}\``;
   const answer = (rename: string, command: string) =>
-    `answer with ${statementFlag({ verb: 'rename', text: rename })}, which needs no database, or run ${command} against one of those databases where db update may make changes`;
+    `either answer with \`${statementFlag({ verb: 'rename', text: rename })}\`, which migration plan records without connecting to a database, or run ${command} against one of those databases, if db update is allowed to change it.`;
   const counts = 'Either way, the answer counts for all of those databases.';
-  const reason = `${STRUCTURE_UNCHANGED}, so db migrate would not run a migration on a database that already matches it.`;
-  return ({ kind, described, text, rename, stored }) => {
+  const reason = `${STRUCTURE_UNCHANGED}, so db migrate would run no migration on them.`;
+  return ({ kind, described, text, rename, added, stored }) => {
     switch (kind) {
       case 'field':
-      case 'valueObjectField':
-        return `migration plan cannot offer to delete these values. ${reason} To give "${newName(rename)}" its own values, first change the values "${text}" stored to what "${newName(rename)}" should hold. Do this by hand in every ${MATCHING_DATABASE}. Then ${answer(rename, dbUpdate('rename', rename))}; it changes nothing there. ${counts}`;
+      case 'valueObjectField': {
+        const newField = added === undefined ? 'the new field' : `"${added}"`;
+        return `migration plan cannot offer to delete the values of "${text}". ${reason} To give ${newField} values of its own, set them by hand in every ${MATCHING_DATABASE}; until then it holds the values of "${text}". Then ${answer(rename, dbUpdate('rename', rename))} That command changes nothing in the database. ${counts}`;
+      }
       case 'enumValue': {
-        const value = stored?.value ?? `the stored value of ${described}`;
-        const enumName = text.slice(0, text.lastIndexOf('.'));
+        if (stored === undefined) {
+          throw new InvariantError(
+            `An enum value whose stored value a new one takes has a stored value: ${described}`,
+          );
+        }
         const notTheNewOne =
-          stored?.alsoStoredBy === undefined
+          stored.alsoStoredBy === undefined
             ? ''
-            : ` "${stored.alsoStoredBy}" will not do: it is stored as ${value} too.`;
-        return `migration plan cannot offer to delete this stored value. ${reason} To delete it, change every row that holds ${value} by hand, in every ${MATCHING_DATABASE}, to the stored value of another enum value of "${enumName}", or to no value if the field is optional.${notTheNewOne} With no row holding ${value}, ${answer(rename, dbUpdate('delete', text))}. ${counts}`;
+            : ` "${stored.alsoStoredBy}" will not do: it is stored as ${stored.value} too.`;
+        return `migration plan cannot offer to delete the stored value ${stored.value}. ${reason} Instead, in every ${MATCHING_DATABASE}, change ${enumValueByHand(stored, true)}.${notTheNewOne} Once no row holds ${stored.value}, ${answer(rename, dbUpdate('delete', text))} ${counts}`;
       }
       case 'model':
-        return `migration plan cannot offer to delete these rows. ${reason} To delete the rows, delete them by hand in every ${MATCHING_DATABASE}. With the rows gone, a rename and a delete have the same result, so ${answer(rename, dbUpdate('delete', text))}. ${counts}`;
+        return `migration plan cannot offer to delete the rows of "${text}". ${reason} Instead, delete the rows by hand in every ${MATCHING_DATABASE}. With the rows gone, a rename and a delete have the same result, so then ${answer(rename, dbUpdate('delete', text))} ${counts}`;
       case 'storage':
         throw new InvariantError(
           `Unreachable: data no model stores is never renamed, so its question has no answer to route: ${described}`,
@@ -1411,11 +1417,6 @@ function sameStorageDelete(invocation: CliInvocation): DeleteUnavailable {
       }
     }
   };
-}
-
-/** The new name a `--rename` text gives, after its colon. */
-function newName(rename: string): string {
-  return rename.slice(rename.indexOf(':') + 1);
 }
 
 function lowerFirst(text: string): string {
@@ -1445,13 +1446,14 @@ function sameStorageRefusal(
     ...statements.map(statementFlag),
     ...deleted.map((text) => statementFlag({ verb: 'delete', text })),
   ];
-  const change = lowerFirst(labelsText(leg.plannedOps.map(({ label }) => label)));
+  const labels = labelsText(leg.plannedOps.map(({ label }) => label));
+  const change = lowerFirst(labels);
   return errorMigrationPlanningFailed({
     conflicts: [
       {
         kind: 'unsupportedOperation',
-        summary: `Cannot write a migration to ${change}: ${lowerFirst(STRUCTURE_UNCHANGED)}`,
-        why: `db migrate would not run a migration on a database that already matches your contract, so none of those databases would run this one. Make the change by hand instead, in every ${MATCHING_DATABASE}: ${change}. Then run \`${cliCommand(invocation, 'db update', flags)}\` against one of those databases. It makes the same change there and records it for all of them, so db update does not ask about it again.`,
+        summary: `Cannot write a migration to ${change}: ${lowerFirst(STRUCTURE_UNCHANGED)}, so db migrate would not run that migration on them`,
+        why: `${labels} by hand instead, in every ${MATCHING_DATABASE}. Then run \`${cliCommand(invocation, 'db update', flags)}\` against one of those databases, so that db update records the answer for all of them and does not ask about it again.`,
       },
     ],
   });

@@ -262,7 +262,7 @@ describe('dataLossQuestion for storage a new object takes', () => {
       sharedSnapshotAnswer: SHARED_SNAPSHOT_ANSWER,
     });
     expect(question.question).toBe(
-      'Your contract removes model "Account" and adds model "Person", stored in the same place as "Account", so the rows of "Account" are still there. Renaming keeps them as rows of "Person". Deleting deletes them, so "Person" starts empty. The first answer counts for every database whose structure matches your contract: db update records it once and does not ask it on the others. So answer on a database that still holds the data this question is about.',
+      'Your contract removes model "Account" and adds model "Person", stored in the same place as "Account", so the rows of "Account" are still there. Renaming keeps them as rows of "Person". Deleting deletes them, so "Person" starts empty. Your answer counts for every database whose structure matches your contract: db update records it once and will not ask this question on the others. So give it while connected to a database that still holds the data this question is about.',
     );
   });
 
@@ -300,47 +300,121 @@ describe('dataLossQuestion for storage a new object takes', () => {
     );
     expect(question.question).toBe(
       [
-        'Your contract removes model "Account" and adds model "Person", stored in the same place as "Account", so the rows of "Account" are still there. Renaming keeps them as rows of "Person". Deleting runs these operations:',
+        'Your contract removes model "Account" and adds model "Person", stored in the same place as "Account", so the rows of "Account" are still there. Renaming keeps them as rows of "Person". Deleting deletes them, so "Person" starts empty. It runs these operations:',
         '- Delete every row of "accounts"',
         '- Drop column "nick" from "accounts"',
       ].join('\n'),
     );
   });
 
-  it('offers the field stored in the reused column, though the model has another new field', () => {
+  describe('for a field whose column a new field takes', () => {
     const storage = (fields: Record<string, string>) => ({
       table: 'users',
       fields: Object.fromEntries(
         Object.entries(fields).map(([field, column]) => [field, { column }]),
       ),
     });
-    const question = dataLossQuestion(
-      {
-        ...loss({ kind: 'field', namespaceId: app, model: 'User', field: 'nick' }),
-        label: 'Drop column "n" from "users"',
-      },
-      contractsOf(
-        contractOf({
-          app: { models: { User: { fields: ['nick'], storage: storage({ nick: 'n' }) } } },
-        }),
-        contractOf({
-          app: {
-            models: {
-              User: { fields: ['alias', 'age'], storage: storage({ alias: 'n', age: 'age' }) },
+    const nick = contractOf({
+      app: { models: { User: { fields: ['nick'], storage: storage({ nick: 'n' }) } } },
+    });
+    const alias = (nullable: boolean) =>
+      contractOf({
+        app: {
+          models: {
+            User: {
+              fields: ['alias', 'age'],
+              fieldTypes: { alias: { nullable } },
+              storage: storage({ alias: 'n', age: 'age' }),
             },
           },
-        }),
-      ),
-    );
-    expect([question.forms, question.question]).toEqual([
-      { rename: 'User.nick:User.alias' },
-      'Your contract removes field "User.nick" and adds field "User.alias", stored in the same place as "User.nick", so the values of "User.nick" are still there. Renaming keeps them as values of "User.alias". Deleting deletes them, so "User.alias" starts empty, or with its default if it has one.',
-    ]);
+        },
+      });
+    const aliasSubject = {
+      kind: 'field',
+      namespaceId: app,
+      model: 'User',
+      field: 'alias',
+    } as const;
+    const lead =
+      'Your contract removes field "User.nick" and adds field "User.alias", stored in the same place as "User.nick", so the values of "User.nick" are still there. Renaming keeps them as values of "User.alias".';
+    const asked = (
+      destination: ReturnType<typeof contractOf>,
+      more: {
+        readonly temporaryValues?: readonly { readonly subject: MigrationSubject }[];
+        readonly statements?: readonly { readonly verb: 'backfill'; readonly text: string }[];
+      } = {},
+      labels: readonly string[] = ['Drop column "n" from "users"'],
+    ) =>
+      dataLossQuestion(
+        {
+          ...loss({ kind: 'field', namespaceId: app, model: 'User', field: 'nick' }),
+          label: labels[0] ?? '',
+        },
+        { ...contractsOf(nick, destination), ...more },
+        [],
+        labels,
+      );
+
+    it('offers the field stored in the reused column, though the model has another new field, and says an optional one starts empty', () => {
+      const question = asked(alias(true));
+      expect([question.forms, question.question]).toEqual([
+        { rename: 'User.nick:User.alias' },
+        `${lead} Deleting deletes them, so "User.alias" starts empty, or with its default if it has one.`,
+      ]);
+    });
+
+    it('says a required field gets a temporary value in every existing row when the plan gives one', () => {
+      expect(asked(alias(false), { temporaryValues: [{ subject: aliasSubject }] }).question).toBe(
+        `${lead} Deleting deletes them and gives "User.alias" a temporary value in every existing row of "User".`,
+      );
+    });
+
+    it('says a required field with no temporary value takes its default, or stops the migration while the model has rows', () => {
+      expect(asked(alias(false)).question).toBe(
+        `${lead} Deleting deletes them, and "User.alias" takes its default; if it has none, the migration stops before changing anything while "User" has rows.`,
+      );
+    });
+
+    it('says a required field takes the values of its backfill', () => {
+      expect(
+        asked(alias(false), { statements: [{ verb: 'backfill', text: 'User.alias' }] }).question,
+      ).toBe(
+        `${lead} Deleting deletes them, and "User.alias" gets the values you write for its backfill in migration.ts.`,
+      );
+    });
+
+    it('says what deleting does before the operations it runs', () => {
+      expect(
+        asked(alias(true), {}, ['Drop index "users_n_idx"', 'Drop column "n" from "users"'])
+          .question,
+      ).toBe(
+        [
+          `${lead} Deleting deletes them, so "User.alias" starts empty, or with its default if it has one. It runs these operations:`,
+          '- Drop index "users_n_idx"',
+          '- Drop column "n" from "users"',
+        ].join('\n'),
+      );
+    });
   });
 
-  it('says which enum value takes over the stored value of a removed one, and what each answer does', () => {
-    const withStatus = (members: readonly (readonly [string, string])[]) => {
-      const contract = contractOf({ app: { enums: { Status: [] } } });
+  describe('for an enum value whose stored value a new one takes', () => {
+    type TaskFields = Readonly<
+      Record<string, { readonly nullable?: boolean; readonly list?: boolean }>
+    >;
+    const withStatus = (members: readonly (readonly [string, string])[], fields: TaskFields) => {
+      const contract = contractOf({
+        app: {
+          enums: { Status: [] },
+          models: {
+            Task: {
+              fields: Object.keys(fields),
+              fieldTypes: Object.fromEntries(
+                Object.entries(fields).map(([name, type]) => [name, { ...type, enum: 'Status' }]),
+              ),
+            },
+          },
+        },
+      });
       const namespace = contract.domain.namespaces['app'];
       return {
         ...contract,
@@ -360,26 +434,57 @@ describe('dataLossQuestion for storage a new object takes', () => {
         },
       };
     };
-    const question = dataLossQuestion(
-      {
-        ...loss({ kind: 'enumValue', namespaceId: app, enum: 'Status', member: 'CANCELLED' }),
-        label: 'Remove value "cancelled" from column "status" of "task"',
-      },
-      contractsOf(
-        withStatus([
-          ['OPEN', 'open'],
-          ['CANCELLED', 'cancelled'],
-        ]),
-        withStatus([
-          ['OPEN', 'open'],
-          ['VOIDED', 'cancelled'],
-        ]),
-      ),
-    );
-    expect([question.forms, question.question]).toEqual([
-      { rename: 'Status.CANCELLED:Status.VOIDED' },
-      'Your contract removes enum value "Status.CANCELLED" and adds enum value "Status.VOIDED" with the same stored value, "cancelled". Renaming keeps the rows that hold "cancelled" as "Status.VOIDED". Deleting clears the stored value from those rows, which a required field does not allow.',
-    ]);
+    const asked = (fields: TaskFields) =>
+      dataLossQuestion(
+        {
+          ...loss({ kind: 'enumValue', namespaceId: app, enum: 'Status', member: 'CANCELLED' }),
+          label: 'Remove value "cancelled" from column "status" of "task"',
+        },
+        contractsOf(
+          withStatus(
+            [
+              ['OPEN', 'open'],
+              ['CANCELLED', 'cancelled'],
+            ],
+            fields,
+          ),
+          withStatus(
+            [
+              ['OPEN', 'open'],
+              ['VOIDED', 'cancelled'],
+            ],
+            fields,
+          ),
+        ),
+      );
+    const lead =
+      'Your contract removes enum value "Status.CANCELLED" and adds enum value "Status.VOIDED" with the same stored value, "cancelled". Renaming makes the rows that hold "cancelled" read as "Status.VOIDED".';
+
+    it('says what each answer does to a required field that uses the enum', () => {
+      const question = asked({ status: {} });
+      expect([question.forms, question.question]).toEqual([
+        { rename: 'Status.CANCELLED:Status.VOIDED' },
+        `${lead} Deleting clears "cancelled" from "Task.status" in those rows; where "Task.status" is required, the migration stops before changing anything while any row still holds "cancelled".`,
+      ]);
+    });
+
+    it('says deleting clears an optional field', () => {
+      expect(asked({ status: { nullable: true } }).question).toBe(
+        `${lead} Deleting clears "cancelled" from "Task.status" in those rows.`,
+      );
+    });
+
+    it('says deleting removes the value from a list', () => {
+      expect(asked({ tags: { list: true } }).question).toBe(
+        `${lead} Deleting removes "cancelled" from the list in "Task.tags" in those rows.`,
+      );
+    });
+
+    it('names the enum when several fields use it', () => {
+      expect(asked({ status: {}, previous: { nullable: true } }).question).toBe(
+        `${lead} Deleting clears "cancelled" from the fields that use "Status" in those rows; where such a field is required, the migration stops before changing anything while any row still holds "cancelled".`,
+      );
+    });
   });
 
   it('offers no rename for a removed variant whose base has no new variant', () => {

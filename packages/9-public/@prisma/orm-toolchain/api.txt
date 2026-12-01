@@ -40,10 +40,11 @@
 (not exported) interface DefaultOriginForks, readonly required property outgoingTo: readonly string[]
 (not exported) interface DefaultOriginForks, readonly required property refHash: string
 (not exported) interface DefaultOriginForks, readonly required property refName: string
-(not exported) interface DeletedEnumValue
-(not exported) interface DeletedEnumValue, readonly required property alsoStoredBy: string | undefined
-(not exported) interface DeletedEnumValue, readonly required property subject: MigrationSubjectJson
-(not exported) interface DeletedEnumValue, readonly required property value: string
+(not exported) interface DeletedSubject
+(not exported) interface DeletedSubject, readonly optional property enumValue?: StoredEnumValue
+(not exported) interface DeletedSubject, readonly optional property storedInItsPlaceBy?: string
+(not exported) interface DeletedSubject, readonly required property described: string
+(not exported) interface DeletedSubject, readonly required property subject: MigrationSubjectJson
 (not exported) interface DeriveStatusEdgeAnnotationsInput
 (not exported) interface DeriveStatusEdgeAnnotationsInput, readonly required property appliedMigrationHashes: ReadonlySet<string>
 (not exported) interface DeriveStatusEdgeAnnotationsInput, readonly required property graph: MigrationGraph
@@ -75,6 +76,10 @@
 (not exported) interface EmitStackInput, readonly optional property extensionIds?: ReadonlyArray<string>
 (not exported) interface EmitStackInput, readonly optional property parameterizedOutputTypeImports?: ReadonlyArray<TypesImportSpec>
 (not exported) interface EmitStackInput, readonly optional property queryOperationTypeImports?: ReadonlyArray<TypesImportSpec>
+(not exported) interface EnumField
+(not exported) interface EnumField, readonly required property list: boolean
+(not exported) interface EnumField, readonly required property optional: boolean
+(not exported) interface EnumField, readonly required property text: string
 (not exported) interface ExecuteDbSignSuccess
 (not exported) interface ExecuteDbSignSuccess, readonly required property changePolicy: readonly ChangeStrategy[]
 (not exported) interface ExecuteDbSignSuccess, readonly required property spaces: readonly DbSignSpaceOutcome[]
@@ -250,6 +255,11 @@
 (not exported) interface SnapshotRewrite, readonly required property command: string
 (not exported) interface SnapshotRewrite, readonly required property effect: string
 (not exported) interface SnapshotRewrite, readonly required property snapshotDirectory: string
+(not exported) interface StoredEnumValue
+(not exported) interface StoredEnumValue, readonly required property alsoStoredBy: string | undefined
+(not exported) interface StoredEnumValue, readonly required property enumText: string
+(not exported) interface StoredEnumValue, readonly required property fields: readonly EnumField[]
+(not exported) interface StoredEnumValue, readonly required property value: string
 (not exported) interface StoredSnapshotSource
 (not exported) interface StoredSnapshotSource, readonly required property rewrittenBy: SnapshotRewrite | undefined
 (not exported) interface TemporaryValueReport
@@ -490,7 +500,7 @@
 ./cli/control-api: interface DbUpdateSuccess, readonly optional property changedStorageEntities?: readonly ChangedStorageEntity[]
 ./cli/control-api: interface DbUpdateSuccess, readonly optional property databasePoliciesUpdated?: readonly DatabasePolicyDifference[]
 ./cli/control-api: interface DbUpdateSuccess, readonly optional property databaseStorageHash?: string
-./cli/control-api: interface DbUpdateSuccess, readonly optional property deletedEnumValues?: readonly DeletedEnumValue[]
+./cli/control-api: interface DbUpdateSuccess, readonly optional property deletedSubjects?: readonly DeletedSubject[]
 ./cli/control-api: interface DbUpdateSuccess, readonly optional property execution?: { readonly operationsPlanned: number; readonly operationsExecuted: number; }
 ./cli/control-api: interface DbUpdateSuccess, readonly optional property migrationPlan?: MigrationPlanArguments
 ./cli/control-api: interface DbUpdateSuccess, readonly optional property namespaces?: MigrationPlanNamespaces

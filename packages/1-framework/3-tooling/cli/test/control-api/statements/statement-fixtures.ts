@@ -21,11 +21,17 @@ interface ModelSpec {
   /** The discriminator field of a base model, and each variant by its discriminator value. */
   readonly discriminator?: string;
   readonly variants?: Readonly<Record<string, string>>;
-  /** The field's codec or the value object of its namespace it holds, and whether it is optional, for a field `fields` lists; text and required otherwise. */
+  /** The field's codec or the value object of its namespace it holds, the enum of its namespace it uses, and whether it is optional or a list, for a field `fields` lists; text and required otherwise. */
   readonly fieldTypes?: Readonly<
     Record<
       string,
-      { readonly codecId?: string; readonly valueObject?: string; readonly nullable?: boolean }
+      {
+        readonly codecId?: string;
+        readonly valueObject?: string;
+        readonly nullable?: boolean;
+        readonly enum?: string;
+        readonly list?: boolean;
+      }
     >
   >;
 }
@@ -67,6 +73,17 @@ function fieldsOf(
                       entityKind: 'valueObject',
                       entityName: type.valueObject,
                     },
+              ...(type.enum === undefined
+                ? {}
+                : {
+                    valueSet: {
+                      plane: 'domain',
+                      namespaceId,
+                      entityKind: 'enum',
+                      entityName: type.enum,
+                    },
+                  }),
+              ...(type.list === true ? { many: { elementNullable: false } } : {}),
             },
       ];
     }),

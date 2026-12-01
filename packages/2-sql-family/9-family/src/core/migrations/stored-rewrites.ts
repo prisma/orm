@@ -11,7 +11,7 @@ import {
 import type { SqlStorage } from '@internal/sql-contract/types';
 import { notOk, ok, type Result } from '@internal/utils/result';
 import { planEnumValueRewrites, type StoredValueRewrite } from './enum-value-planning';
-import { joinedList } from './plan-text';
+import { COMMANDS_ALLOWING_EVERY_CHANGE, joinedList } from './plan-text';
 import type { SchemaTables } from './schema-tables';
 import type { ReusedTable, StorageRenames } from './storage-renames';
 import {
@@ -107,11 +107,11 @@ function reusedTableRefused(
   const instead =
     rename === undefined
       ? 'Make'
-      : `To keep them as rows of ${joinedList(addedNames)}, pass ${rename}, which needs no "${call.operationClass}" operation. To let them go, make`;
+      : `To keep them as rows of ${joinedList(addedNames)}, pass \`${rename}\`, which needs no "${call.operationClass}" change. To let them go, make`;
   return {
     kind: 'unsupportedOperation',
     summary: `Cannot delete the rows of model ${removedName}: this command allows only ${allowed} changes`,
-    why: `Your contract removes model ${removedName} and adds ${stored.length === 1 ? 'model' : 'models'} ${joinedList(addedNames)}, stored in the same table, "${reused.table}", so the rows of ${removedName} are still there. Deleting those rows is a "${call.operationClass}" change. ${instead} the change with a command that allows "${call.operationClass}" operations, such as db update or migration plan.`,
+    why: `Your contract removes model ${removedName} and adds ${stored.length === 1 ? 'model' : 'models'} ${joinedList(addedNames)}, stored in the same table, "${reused.table}". The rows of ${removedName} are still there. Deleting those rows is a "${call.operationClass}" change. ${instead} the change with a command that allows "${call.operationClass}" changes, such as ${COMMANDS_ALLOWING_EVERY_CHANGE}.`,
     refusedOperationClass: call.operationClass,
     location: { namespaceId: reused.namespaceId, entityKind: 'table', entityName: reused.table },
   };

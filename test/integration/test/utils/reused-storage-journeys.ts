@@ -68,7 +68,7 @@ async function expectSameStorageRefusal(
     `${label}: ${JSON.stringify(error)}`,
   ).toEqual(['CLI.CONSENT_REQUIRED', false]);
   expect(error.why, label).toContain(
-    "Your contract needs no change to the database's structure, so db migrate would not run a migration on a database that already matches it.",
+    'Your contract changes nothing in the structure of the databases that match it, so db migrate would run no migration on them.',
   );
 }
 
@@ -97,7 +97,7 @@ const ACCOUNT_TO_PERSON =
   'Your contract removes model "Account" and adds model "Person", stored in the same place as "Account", so the rows of "Account" are still there. Renaming keeps them as rows of "Person".';
 
 const SHARED_ANSWER =
-  'The first answer counts for every database whose structure matches your contract: db update records it once and does not ask it on the others. So answer on a database that still holds the data this question is about.';
+  'Your answer counts for every database whose structure matches your contract: db update records it once and will not ask this question on the others. So give it while connected to a database that still holds the data this question is about.';
 
 const NICK_TO_ALIAS =
   'Your contract removes field "User.nick" and adds field "User.alias", stored in the same place as "User.nick", so the values of "User.nick" are still there. Renaming keeps them as values of "User.alias".';
@@ -394,6 +394,84 @@ export async function reusedColumnJourney(
   await expectSettled(journey, 'F1.06');
 }
 
+/** How the required field `User.nick`, and `User.alias` in its column, are written. */
+export type RequiredReusedColumn = 'no default' | 'default' | 'enum' | 'unique';
+
+const requiredFieldContract = (field: string, variant: RequiredReusedColumn, typeLine: string) => {
+  const type = variant === 'enum' ? 'Kind' : 'String';
+  const attributes = [
+    ...(variant === 'unique' ? ['@unique'] : []),
+    ...(variant === 'default' && field === 'alias' ? ['@default("none")'] : []),
+    '@map("n")',
+  ].join(' ');
+  const kind =
+    variant === 'enum' ? `enum Kind {\n${typeLine}  ADA = "ada"\n  BOB = "bob"\n}\n\n` : '';
+  return `// use prisma-8
+
+${kind}model User {
+  id  Int     @id
+  ${field} ${type} ${attributes}
+  @@map("users")
+}
+`;
+};
+
+/**
+ * Required field `User.nick` removed and required `User.alias` added in its column, on a table
+ * with rows. `--delete` drops the column and adds it again: a text column gets a temporary value
+ * in every row, one with a default gets the default, and an enum or unique column, which no one
+ * value fits, is added only to an empty table, so the migration stops before changing anything.
+ */
+export async function requiredReusedColumnJourney(
+  journey: StoredNameJourney,
+  variant: RequiredReusedColumn,
+  typeLine: string,
+): Promise<void> {
+  await start(
+    journey,
+    requiredFieldContract('nick', variant, typeLine),
+    `INSERT INTO "users" (id, n) VALUES (1, 'ada'), (2, 'bob')`,
+    'F4.01',
+  );
+  await emit(journey, requiredFieldContract('alias', variant, typeLine), 'F4.02');
+  const deleting = {
+    'no default':
+      'Deleting deletes them and gives "User.alias" a temporary value in every existing row of "User".',
+    default:
+      'Deleting deletes them, and "User.alias" takes its default; if it has none, the migration stops before changing anything while "User" has rows.',
+    enum: 'Deleting deletes them, and "User.alias" takes its default; if it has none, the migration stops before changing anything while "User" has rows.',
+    unique:
+      'Deleting deletes them, and "User.alias" takes its default; if it has none, the migration stops before changing anything while "User" has rows.',
+  }[variant];
+  const question = await refusal(journey, [], 'F4.03');
+  expect(question.why, 'F4.03: what deleting does to the required field').toBe(
+    [`${NICK_TO_ALIAS} ${deleting}`, ...(variant === 'default' ? [] : [SHARED_ANSWER])].join(' '),
+  );
+  const values = () => rows(journey, 'SELECT id, n FROM "users" ORDER BY id');
+  if (variant === 'enum' || variant === 'unique') {
+    const error = engineError(await run(journey, ['--delete', 'User.nick']));
+    expect(
+      error?.code,
+      `F4.04: the migration stops, at its check on Postgres and at the copy SQLite rolls back: ${JSON.stringify(error)}`,
+    ).toBe(
+      journey.database.kind === 'sqlite'
+        ? 'MIGRATION.EXECUTION_FAILED'
+        : 'MIGRATION.PRECHECK_FAILED',
+    );
+    expect(await values(), 'F4.05: before changing anything').toEqual([
+      { id: 1, n: 'ada' },
+      { id: 2, n: 'bob' },
+    ]);
+    return;
+  }
+  await planAndApply(journey, ['--delete', 'User.nick'], 'F4.04');
+  const value = variant === 'default' ? 'none' : '';
+  expect(await values(), 'F4.05: what "User.alias" starts with').toEqual([
+    { id: 1, n: value },
+    { id: 2, n: value },
+  ]);
+}
+
 const indexedFieldContract = (field: string) => `// use prisma-8
 
 model User {
@@ -469,7 +547,7 @@ export async function reusedStoredValueJourney(
     await refusedFlags(
       journey,
       'E1.03',
-      'Your contract removes enum value "Status.CANCELLED" and adds enum value "Status.VOIDED" with the same stored value, "cancelled". Renaming keeps the rows that hold "cancelled" as "Status.VOIDED".',
+      'Your contract removes enum value "Status.CANCELLED" and adds enum value "Status.VOIDED" with the same stored value, "cancelled". Renaming makes the rows that hold "cancelled" read as "Status.VOIDED".',
     ),
     'E1.03: asked about Status.CANCELLED',
   ).toEqual(
@@ -750,7 +828,7 @@ export async function reusedKeyColumnJourney(journey: StoredNameJourney): Promis
     'MIGRATION.PLANNING_FAILED',
     'Cannot drop column "users"."id": it is the primary key of table "users", and the foreign key of table "posts" references it',
     [
-      'Your contract removes field "User.id" and adds field "User.userId", stored in the same column, "id". Deleting the values of "User.id" would drop the column and add it again empty. "id" is the primary key of table "users", and table "posts" references its values, so they cannot be dropped. To keep the values for "User.userId", pass --rename User.id:User.userId. To give "User.userId" its own values, pass that rename, then change the values yourself in every database whose structure matches your contract: those of the column, and those of the columns of table "posts" that refer to them.',
+      'Your contract removes field "User.id" and adds field "User.userId", stored in the same column, "id". Deleting the values of "User.id" would drop the column and add it again empty. "id" is the primary key of table "users", and column "author_id" of table "posts" refers to it, so the column cannot be dropped. To keep the values for "User.userId", pass `--rename User.id:User.userId`. To give "User.userId" its own values, pass that rename, then change the values in column "id" and the values in table "posts" that refer to them yourself, in each database you apply this change to.',
     ],
   ]);
   expect(await applySameStorage(journey, ['--rename', 'User.id:User.userId'], 'K1.04')).toEqual([]);
