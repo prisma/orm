@@ -12,7 +12,7 @@ type CT = {
 
 type Ops = SqlFamilyQueryOperationTypes<CT>;
 
-test("the family's map names the four operations, each with a field method", () => {
+test("the family's map names the three operations, each with a field method", () => {
   expectTypeOf<Ops['add']>().toHaveProperty('fieldMethod');
   expectTypeOf<keyof Ops>().toEqualTypeOf<'add' | 'subtract' | 'multiply'>();
 });

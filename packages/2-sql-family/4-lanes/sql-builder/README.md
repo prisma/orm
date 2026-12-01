@@ -105,7 +105,7 @@ An index's columns are bound to the alias of the proxy it was read from, so read
 
 ### Numeric functions
 
-`fns.add`, `fns.subtract`, `fns.multiply` and `fns.divide` exist on every SQL contract, and `fns.integerDivide` on SQLite, MySQL and MariaDB. In the examples, `db` is a Prisma 8 client and `db.sql` its query builder. A column's codec is the type that identifies its values, such as `pg/int4@1`.
+On every SQL contract emitted with this release, the SQL family adds `fns.add`, `fns.subtract` and `fns.multiply`. The Postgres, SQLite and MySQL targets add `fns.divide`, and the SQLite and MySQL targets add `fns.integerDivide`; MariaDB uses MySQL's. A contract emitted before this release lacks them until it is re-emitted. In the examples, `db` is a Prisma 8 client and `db.sql` its query builder. A column's codec is the type that identifies its values, such as `pg/int4@1`.
 
 - The first argument is a numeric column or expression: an integer, decimal or floating-point column, or a `BigInt` field, which is a 64-bit integer column.
 - The second argument is an expression of the same codec, or a plain value of the type that codec takes in a write: a `number` for an integer column, a decimal string for a decimal column.

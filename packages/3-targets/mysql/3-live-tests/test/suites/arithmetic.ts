@@ -10,7 +10,7 @@ const database = [
   "INSERT INTO `Ledger` VALUES (1, 10, '10.00')",
 ] as const;
 
-export function describeDivision(server: LiveServer): void {
+export function describeArithmetic(server: LiveServer): void {
   describe(`${server.displayName} arithmetic`, { timeout: timeouts.databaseOperation }, () => {
     it('adds, subtracts and multiplies', async () => {
       await withSeededDatabase(server, database, async (url) => {
