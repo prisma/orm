@@ -10,13 +10,18 @@ import type { MigrationPlanArguments } from '../control-api/operations/plan-argu
 import { shellQuoted } from '../control-api/statements/statement-flag';
 import { ActionableCliError } from './cli-errors';
 import { chooseAction, runCommandAction } from './next-actions';
-import { type DataProtectionKey, FORBIDDEN_LEVEL, settingsText } from './policy-settings';
+import {
+  CONSENT_VERB,
+  type DataProtectionKey,
+  FORBIDDEN_LEVEL,
+  settingsText,
+} from './policy-settings';
 import {
   type CliInvocation,
   cliCommand,
   dbUpdateToEmitted,
   EMITTED_CONTRACT,
-  givesConsents,
+  givesStatement,
   printedWayToTarget,
   quotedPlan,
   targetAfterRunToEmitted,
@@ -188,6 +193,7 @@ function extensionsOwnMigrations(spaceIds: readonly string[]): string {
 /** What a user can do about refused operations in the application's contract space, for the command that refused them. */
 function keepAppProtected(
   setting: DataProtectionKey,
+  refused: readonly DataProtectionKey[],
   command: DataProtectionCheckedCommand,
   operations: readonly DataProtectionRefusedOperation[],
   alongsideExtensions: boolean,
@@ -206,7 +212,7 @@ function keepAppProtected(
     ];
   }
   const emit = `\`${cliCommand(invocation, 'contract emit')}\``;
-  const rerun = rerunToEmitted(command, invocation);
+  const rerun = rerunToEmitted(command, invocation, refused);
   if (setting === 'accessWidening') {
     return [
       `${alongsideExtensions ? "For the application's operations, keep" : 'Keep'} the contract's access rules as they are: put back any change to them in the contract source, run ${emit}, and ${rerun}.`,
@@ -225,26 +231,31 @@ function keepAppProtected(
 /**
  * The run after the user keeps the data, or the access rules, in the contract source: it goes to the
  * emitted contract, since a run's `--to` reads a stored contract the source change does not reach,
- * and it leaves out the `--delete` and `--allow` that answered the refused questions, which nothing
- * asks once the data is kept. It says what becomes of the `--to`, and of the ref that `--to` named.
+ * and it leaves out the consents of the `refused` settings, which answered questions nothing asks once
+ * the data or the access rules are kept; a consent of a setting that did not refuse still answers a
+ * question the run asks. It says what becomes of the `--to`, and of the ref that `--to` named.
  */
 function rerunToEmitted(
   command: Exclude<DataProtectionCheckedCommand, 'db migrate'>,
   invocation: CliInvocation | undefined,
+  refused: readonly DataProtectionKey[],
 ): string {
   const target =
     invocation === undefined ? undefined : targetAfterRunToEmitted(invocation, EMITTED_CONTRACT);
   const which = target === undefined ? '' : `, which ${target}`;
+  const verbs = refused.map((setting) => CONSENT_VERB[setting]);
   if (command === 'db update') {
     const update =
       invocation === undefined
         ? cliCommand(undefined, 'db update')
-        : dbUpdateToEmitted(invocation, { withoutConsents: true });
+        : dbUpdateToEmitted(invocation, { withoutVerbs: verbs });
     return `run \`${update}\`${which}`;
   }
+  const deletes =
+    refused.includes('dataLoss') && givesStatement(invocation, [CONSENT_VERB.dataLoss]);
   const leftOut = [
     ...(invocation?.targetArgument === undefined ? [] : ['--to']),
-    ...(givesConsents(invocation) ? ['the --delete and --allow statements'] : []),
+    ...(deletes ? ['the --delete statements'] : []),
   ];
   return `run the command again${leftOut.map((left) => ` without ${left}`).join(' and')}${which}`;
 }
@@ -270,6 +281,7 @@ function typeChangeSentence(
 /** What a user can do instead of a refused change, for the command that refused it and the contract spaces that hold it. */
 function keepProtected(
   refusal: DataProtectionRefusal,
+  refused: readonly DataProtectionKey[],
   command: DataProtectionCheckedCommand,
   appSpaceId: string,
   invocation: CliInvocation | undefined,
@@ -290,6 +302,7 @@ function keepProtected(
       ? []
       : keepAppProtected(
           refusal.setting,
+          refused,
           command,
           inApp,
           extensionSpaces.length > 0,
@@ -336,7 +349,14 @@ export function errorDataProtectionForbids(args: {
     ])
     .join(' ');
   const recoveries = refusals.map((refusal) =>
-    keepProtected(refusal, command, spaceId, args.invocation, args.migrationPlan),
+    keepProtected(
+      refusal,
+      refusals.map(({ setting }) => setting),
+      command,
+      spaceId,
+      args.invocation,
+      args.migrationPlan,
+    ),
   );
   return new ActionableCliError(
     'MIGRATION.DATA_PROTECTION_FORBIDS',

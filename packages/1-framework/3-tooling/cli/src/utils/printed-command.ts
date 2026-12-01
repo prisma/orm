@@ -104,25 +104,29 @@ export function dbMigrateToEmitted(invocation: CliInvocation): string {
  */
 export function dbUpdateToEmitted(
   invocation: CliInvocation,
-  options: { readonly withoutConsents?: boolean } = {},
+  options: { readonly withoutVerbs?: readonly string[] } = {},
 ): string {
   return cliCommand(invocation, 'db update', [
     ...(invocation.dryRun === true ? ['--dry-run'] : []),
     ...flagsToEmitted(invocation),
-    ...(options.withoutConsents === true
-      ? statementsWithoutConsents(invocation)
-      : (invocation.statementArgs ?? [])),
+    ...statementsWithout(invocation, options.withoutVerbs ?? []),
   ]);
 }
 
-/** Whether the run gave a `--delete` or `--allow`, which answer the questions a change that loses data or widens access asks. */
-export function givesConsents(invocation: CliInvocation | undefined): boolean {
-  return (invocation?.statementArgs ?? []).length !== statementsWithoutConsents(invocation).length;
+/** Whether the run gave a statement with one of `verbs`, such as the `--delete` that answers a data loss question. */
+export function givesStatement(
+  invocation: CliInvocation | undefined,
+  verbs: readonly string[],
+): boolean {
+  return (invocation?.statementArgs ?? []).length !== statementsWithout(invocation, verbs).length;
 }
 
-function statementsWithoutConsents(invocation: CliInvocation | undefined): readonly string[] {
+function statementsWithout(
+  invocation: CliInvocation | undefined,
+  verbs: readonly string[],
+): readonly string[] {
   return (invocation?.statementArgs ?? []).filter(
-    (flag) => !flag.startsWith('--delete') && !flag.startsWith('--allow'),
+    (flag) => !verbs.some((verb) => flag.split(/[\s=]/)[0] === `--${verb}`),
   );
 }
 

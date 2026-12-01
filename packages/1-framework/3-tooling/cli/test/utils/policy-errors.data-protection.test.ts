@@ -84,14 +84,36 @@ describe('errorDataProtectionForbids', () => {
       );
     });
 
-    it('on migration plan --to a ref whose policy refuses, says to run without --to and without the consents, and what becomes of the ref', () => {
+    it('on migration plan --to a ref whose policy refuses, says to run without --to and without the --delete statements, and what becomes of the ref', () => {
       expect(
         fix('migration plan', 'dataLoss', 'ref', {
           ...toProduction,
           statementArgs: ['--delete user.legacy_name'],
         }),
       ).toBe(
-        `production declares a data protection policy that forbids losing data, so these operations cannot run on the database it describes. If a model or field was only renamed, state the rename with --rename <old>:<new>. Otherwise keep it in the contract source, run \`{bin} contract emit\`, and run the command again without --to and without the --delete and --allow statements, which goes to the emitted contract and not to the one \`production\` names; ${keptRef}`,
+        `production declares a data protection policy that forbids losing data, so these operations cannot run on the database it describes. If a model or field was only renamed, state the rename with --rename <old>:<new>. Otherwise keep it in the contract source, run \`{bin} contract emit\`, and run the command again without --to and without the --delete statements, which goes to the emitted contract and not to the one \`production\` names; ${keptRef}`,
+      );
+    });
+
+    it('drops only the consents of the setting that refused: a --delete for data loss, not an --allow', () => {
+      expect(
+        fix('db update', 'dataLoss', 'database', {
+          ...invocation,
+          statementArgs: ['--delete user.legacy_name', '--allow post'],
+        }),
+      ).toBe(
+        `${lossForbidden} If a model or field was only renamed, state the rename with --rename <old>:<new>. Otherwise keep it in the contract source, run \`{bin} contract emit\`, and run \`{bin} db update --allow post --db <url>\`.`,
+      );
+    });
+
+    it('on migration plan, says nothing of a --delete when only the access setting refused', () => {
+      expect(
+        fix('migration plan', 'accessWidening', 'ref', {
+          ...toProduction,
+          statementArgs: ['--delete user.legacy_name'],
+        }),
+      ).toBe(
+        `production declares a data protection policy that forbids changing who can read or write data, so these operations cannot run on the database it describes. Keep the contract's access rules as they are: put back any change to them in the contract source, run \`{bin} contract emit\`, and run the command again without --to, which goes to the emitted contract and not to the one \`production\` names; ${keptRef}`,
       );
     });
 
