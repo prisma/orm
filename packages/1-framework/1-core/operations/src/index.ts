@@ -56,7 +56,7 @@ export interface SettledOperations<T extends OperationEntry = OperationEntry> {
 /**
  * Collects the operations each component contributes and keys them by name and codec.
  *
- * Two components may each have an operation with one name when the two apply to different codecs. `settle` refuses, with `CONTRACT.PACK_CONTRIBUTION_INVALID`, two from different components that reach one codec.
+ * Operations with one name may apply to different codecs, from one component or several, such as a target and its adapter registered under one id. `settle` refuses, with `CONTRACT.PACK_CONTRIBUTION_INVALID`, two that reach one codec.
  */
 export interface OperationRegistry<T extends OperationEntry = OperationEntry> {
   register(name: string, descriptor: OperationDescriptor<T>, contributedBy: string): void;
@@ -104,13 +104,6 @@ export function createOperationRegistry<
     register(name, descriptor, contributedBy) {
       assertSelfShape(name, descriptor.self);
       const registered = byName.get(name) ?? [];
-      if (registered.some((existing) => existing.contributedBy === contributedBy)) {
-        throw contractError(
-          'CONTRACT.PACK_CONTRIBUTION_INVALID',
-          `Package "${contributedBy}" provides the operation "${name}" twice.`,
-          { meta: { operation: name, packIds: [contributedBy] } },
-        );
-      }
       registered.push({ entry: descriptor, contributedBy });
       byName.set(name, registered);
     },
@@ -126,8 +119,10 @@ export function createOperationRegistry<
         if (owner !== undefined) {
           throw contractError(
             'CONTRACT.PACK_CONTRIBUTION_INVALID',
-            `Packages "${owner}" and "${contributedBy}" both provide the operation "${name}" for codec "${codecId}". A codec can have only one operation with a name. Compose only one of these packages, or rename the operation in one of them; an extension avoids this by giving its operations a prefix of its own.`,
-            { meta: { operation: name, codecId, packIds: [owner, contributedBy] } },
+            owner === contributedBy
+              ? `Package "${owner}" provides the operation "${name}" twice for codec "${codecId}". A codec can have only one operation with a name.`
+              : `Packages "${owner}" and "${contributedBy}" both provide the operation "${name}" for codec "${codecId}". A codec can have only one operation with a name. Compose only one of these packages, or rename the operation in one of them; an extension avoids this by giving its operations a prefix of its own.`,
+            { meta: { operation: name, codecId, packIds: [...new Set([owner, contributedBy])] } },
           );
         }
         ownerByCodecAndName.set(key, contributedBy);

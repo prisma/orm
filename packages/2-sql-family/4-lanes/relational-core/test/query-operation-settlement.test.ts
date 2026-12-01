@@ -63,6 +63,30 @@ describe('settleSqlQueryOperations', () => {
     expect(settled.fromExtensions.get('distance')?.[0]?.self).toEqual({ codecId: 'acme/vec@1' });
   });
 
+  it('keeps a target and its adapter giving one name for different codecs, and refuses one codec', () => {
+    const stack = (adapterCodecId: string) => ({
+      target: component('postgres', {
+        queryOperations: () => ({ size: { self: { codecId: 'pg/int4@1' }, impl } }),
+      }),
+      adapter: component('postgres-adapter', {
+        queryOperations: () => ({ size: { self: { codecId: adapterCodecId }, impl } }),
+      }),
+      extensions: [],
+    });
+
+    const settled = settleSqlQueryOperations(stack('acme/vec@1'), codecs);
+    expect({
+      byName: settled.byName.get('size')?.length,
+      fromExtensions: settled.fromExtensions.get('size'),
+    }).toEqual({ byName: 2, fromExtensions: undefined });
+    expect(() => settleSqlQueryOperations(stack('pg/int4@1'), codecs)).toThrow(
+      expect.objectContaining({
+        code: 'CONTRACT.PACK_CONTRIBUTION_INVALID',
+        meta: { operation: 'size', codecId: 'pg/int4@1', packIds: ['postgres'] },
+      }),
+    );
+  });
+
   it("refuses an extension's aggregate beside a query operation of its name from the same extension", () => {
     expect(() =>
       settleSqlQueryOperations(

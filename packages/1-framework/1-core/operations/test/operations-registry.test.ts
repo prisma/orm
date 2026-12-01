@@ -155,18 +155,22 @@ describe('OperationRegistry', () => {
     ]);
   });
 
-  it('refuses one package registering one name twice', () => {
-    const registry = createOperationRegistry();
-    registry.register('cosineDistance', descriptor(), 'pgvector');
+  it('keeps one package giving one name for two codecs, and refuses it for one codec', () => {
+    const forTwo = createOperationRegistry();
+    forTwo.register('size', descriptor({ self: { codecId: 'pg/text@1' } }), 'postgres');
+    forTwo.register('size', descriptor({ self: { codecId: 'pg/vector@1' } }), 'postgres');
+    expect(forTwo.settle(codecs).byName.get('size')).toHaveLength(2);
 
-    const thrown = thrownBy(() =>
-      registry.register('cosineDistance', descriptor({ self: { codecId: 'x@1' } }), 'pgvector'),
-    );
+    const forOne = createOperationRegistry();
+    forOne.register('size', descriptor(), 'postgres');
+    forOne.register('size', descriptor(), 'postgres');
+    const thrown = thrownBy(() => forOne.settle(codecs));
     expect(isStructuredError(thrown)).toBe(true);
     expect(thrown).toMatchObject({
       code: 'CONTRACT.PACK_CONTRIBUTION_INVALID',
-      message: 'Package "pgvector" provides the operation "cosineDistance" twice.',
-      meta: { operation: 'cosineDistance', packIds: ['pgvector'] },
+      message:
+        'Package "postgres" provides the operation "size" twice for codec "pg/vector@1". A codec can have only one operation with a name.',
+      meta: { operation: 'size', codecId: 'pg/vector@1', packIds: ['postgres'] },
     });
   });
 
