@@ -1175,7 +1175,7 @@ export function planThenApply(
       printed.kind === 'runs'
         ? runCommandAction(emptyOnly ? 'On an empty database, apply it' : 'Apply it', applyCommand)
         : chooseAction(
-            `${emptyOnly ? 'Then, on an empty database, apply' : 'Then apply'} it with \`${applyCommand}\``,
+            `${emptyOnly ? 'Then, on an empty database, run' : 'Then run'} \`${applyCommand}\``,
           ),
       chooseAction(ROLLBACK_IS_DESTRUCTIVE),
       chooseAction(RENAMES_AND_DATA_NEED_MORE),
