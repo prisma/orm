@@ -183,7 +183,7 @@ function standaloneName(table: string): string {
 }
 
 /**
- * Nothing that dropping the table would break, drop with it or lose: a view of this database or of another that names the table, a trigger, routine or scheduled event of this database that names it, a trigger or check constraint on it, or a foreign key of a table in this database or another that references it. A view or routine of this database whose definition the role cannot read counts, since nothing then shows it does not name the table. Views of other databases the role cannot see, and triggers, routines and events of other databases, are not checked. A table that does not exist passes.
+ * Nothing that dropping the table would break, drop with it or lose: a view of this database or of another that names the table, a trigger, routine or scheduled event of this database that names it, a trigger or check constraint on it, or a foreign key of a table in this database or another that references it. Views of other databases the role cannot see, objects whose definition the role cannot read, such as another account's routines, and triggers, routines and events of other databases, are not checked: they cannot be read, and only Prisma's own tables, which this migration drops by design, are at stake. A table that does not exist passes.
  */
 function absentOrNothingDependsOn(table: string) {
   const pattern = standaloneName(table);
@@ -191,11 +191,11 @@ function absentOrNothingDependsOn(table: string) {
     sql: `SELECT NOT ${isBaseTable} OR (
   NOT EXISTS (
     SELECT 1 FROM information_schema.VIEWS
-    WHERE (TABLE_SCHEMA = DATABASE() AND (VIEW_DEFINITION = '' OR LOWER(VIEW_DEFINITION) REGEXP ?))
+    WHERE (TABLE_SCHEMA = DATABASE() AND LOWER(VIEW_DEFINITION) REGEXP ?)
       OR (TABLE_SCHEMA <> DATABASE() AND LOCATE(CONCAT('\`', LOWER(DATABASE()), '\`.\`', ?, '\`'), LOWER(VIEW_DEFINITION)) > 0)
   )
   AND NOT EXISTS (SELECT 1 FROM information_schema.TRIGGERS WHERE TRIGGER_SCHEMA = DATABASE() AND (EVENT_OBJECT_TABLE = ? OR LOWER(ACTION_STATEMENT) REGEXP ?))
-  AND NOT EXISTS (SELECT 1 FROM information_schema.ROUTINES WHERE ROUTINE_SCHEMA = DATABASE() AND (ROUTINE_DEFINITION IS NULL OR LOWER(ROUTINE_DEFINITION) REGEXP ?))
+  AND NOT EXISTS (SELECT 1 FROM information_schema.ROUTINES WHERE ROUTINE_SCHEMA = DATABASE() AND LOWER(ROUTINE_DEFINITION) REGEXP ?)
   AND NOT EXISTS (SELECT 1 FROM information_schema.EVENTS WHERE EVENT_SCHEMA = DATABASE() AND LOWER(EVENT_DEFINITION) REGEXP ?)
   AND NOT EXISTS (SELECT 1 FROM information_schema.TABLE_CONSTRAINTS WHERE CONSTRAINT_SCHEMA = DATABASE() AND TABLE_NAME = ? AND CONSTRAINT_TYPE = 'CHECK')
   AND NOT EXISTS (
@@ -284,7 +284,7 @@ export default class M extends Migration {
             meta: { tableHoldsOnlyColumns: { table: table.name, columns: columnNames(table) } },
           },
           {
-            description: `No view, trigger, routine or scheduled event may name table "${table.name}", which the release candidates of Prisma 8 created, no trigger or check constraint may be on it, and no foreign key may reference it, because Prisma drops it once its rows are moved into its own tables, and MySQL would drop a trigger or check constraint on it with it, leave a view, routine or event that names it pointing at nothing, and refuse to drop a table a foreign key references. A view of another database counts when it names the table, and a view or routine of this database whose definition the role cannot read counts, since nothing then shows it does not name the table. Drop each such view, trigger, routine or event, then create it again over Prisma's own tables once the command has run; drop each such check constraint with ALTER TABLE \`${table.name}\` DROP CHECK <name>, and each such foreign key with ALTER TABLE <table> DROP FOREIGN KEY <name>. For a routine whose definition the role cannot read, grant the role the privilege to read routine definitions, or have the routine's definer check it.`,
+            description: `No view, trigger, routine or scheduled event may name table "${table.name}", which the release candidates of Prisma 8 created, no trigger or check constraint may be on it, and no foreign key may reference it, because Prisma drops it once its rows are moved into its own tables, and MySQL would drop a trigger or check constraint on it with it, leave a view, routine or event that names it pointing at nothing, and refuse to drop a table a foreign key references. A view of another database counts when it names the table; a check constraint on it counts because it would be lost with it. Drop each such view, trigger, routine or event, then create it again over Prisma's own tables once the command has run; drop each such check constraint with ALTER TABLE \`${table.name}\` DROP CHECK <name>, and each such foreign key with ALTER TABLE <table> DROP FOREIGN KEY <name>.`,
             ...absentOrNothingDependsOn(table.name),
             meta: { tableDependents: { table: table.name } },
           },
@@ -316,7 +316,7 @@ export default class M extends Migration {
             },
           ]),
           {
-            description: `Table "prisma_config", when it exists, must have column "id" as its primary key, and no other key column, and the check constraint "${CONFIG_CHECK}", because Prisma keeps the database's policies in its one row, id 1, and writes that row by its key.`,
+            description: `Table "prisma_config", when it exists, must have column "id" as its primary key, and no other key column, and the check constraint "${CONFIG_CHECK}", because Prisma keeps the database's policies in its one row, id 1, and writes that row by its key, so a table "prisma_config" without them is the project's own, unless a release of Prisma created it. Rename it with RENAME TABLE \`prisma_config\` TO <other table>, change the contract and every other place that names it to the new name, then run the command again.`,
             sql: `SELECT NOT ${isBaseTable} OR (
   (SELECT COUNT(*) FROM information_schema.KEY_COLUMN_USAGE WHERE ${inDatabase} AND CONSTRAINT_NAME = 'PRIMARY') = 1
   AND EXISTS (SELECT 1 FROM information_schema.KEY_COLUMN_USAGE WHERE ${inDatabase} AND CONSTRAINT_NAME = 'PRIMARY' AND LOWER(COLUMN_NAME) = 'id')

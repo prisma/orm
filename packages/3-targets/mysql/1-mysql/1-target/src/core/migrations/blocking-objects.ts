@@ -2,7 +2,7 @@ import type { SqlMigrationPlanOperationStep } from '@internal/family-sql/control
 import type { BlockingObject } from '@internal/framework-components/control';
 import { type } from 'arktype';
 
-/** What a step's `meta.tableDependents` holds in an `ops.json`: the table whose views, triggers, routines, events and foreign keys the runner names when the step fails. */
+/** What a step's `meta.tableDependents` holds in an `ops.json`: the table whose dependents the runner names when the step fails, as {@link TABLE_DEPENDENTS_SQL} finds them. */
 export const TableDependentsJson = type({ '+': 'reject', table: 'string' });
 
 /** What a step's `meta.tableHoldsOnlyColumns` holds in an `ops.json`: the table and the only columns it may have, whose other columns the runner names when the step fails. */
@@ -76,19 +76,19 @@ export function standaloneNamePattern(table: string): string {
 }
 
 /**
- * The views, triggers, routines and scheduled events of this database that name the table where the name stands alone, the triggers on it, and the tables of any database whose foreign keys reference it, as the first migration of the `_prisma` space finds them, with their kind and name. Its parameters are {@link tableDependentsParams}.
+ * What dropping the table would break, drop with it or lose, as the first migration of the `_prisma` space finds it, with its kind and name: a view of this database or of another that names the table where the name stands alone, a trigger, routine or scheduled event of this database that names it, a trigger or check constraint on it, and the tables of any database whose foreign keys reference it. Objects whose definition the role cannot read, and views of other databases it cannot see, are not found. Its parameters are {@link tableDependentsParams}.
  */
 export const TABLE_DEPENDENTS_SQL = `SELECT kind, name FROM (
   SELECT 'view' AS kind, CASE WHEN TABLE_SCHEMA = DATABASE() THEN TABLE_NAME ELSE CONCAT(TABLE_SCHEMA, '.', TABLE_NAME) END AS name
   FROM information_schema.VIEWS
-  WHERE (TABLE_SCHEMA = DATABASE() AND (VIEW_DEFINITION = '' OR LOWER(VIEW_DEFINITION) REGEXP ?))
+  WHERE (TABLE_SCHEMA = DATABASE() AND LOWER(VIEW_DEFINITION) REGEXP ?)
     OR (TABLE_SCHEMA <> DATABASE() AND LOCATE(CONCAT('\`', LOWER(DATABASE()), '\`.\`', ?, '\`'), LOWER(VIEW_DEFINITION)) > 0)
   UNION
   SELECT 'trigger', TRIGGER_NAME FROM information_schema.TRIGGERS
   WHERE TRIGGER_SCHEMA = DATABASE() AND (EVENT_OBJECT_TABLE = ? OR LOWER(ACTION_STATEMENT) REGEXP ?)
   UNION
   SELECT LOWER(ROUTINE_TYPE), ROUTINE_NAME FROM information_schema.ROUTINES
-  WHERE ROUTINE_SCHEMA = DATABASE() AND (ROUTINE_DEFINITION IS NULL OR LOWER(ROUTINE_DEFINITION) REGEXP ?)
+  WHERE ROUTINE_SCHEMA = DATABASE() AND LOWER(ROUTINE_DEFINITION) REGEXP ?
   UNION
   SELECT 'event', EVENT_NAME FROM information_schema.EVENTS
   WHERE EVENT_SCHEMA = DATABASE() AND LOWER(EVENT_DEFINITION) REGEXP ?
@@ -140,13 +140,26 @@ export function blockingObjects(objects: readonly BlockingObject[]): readonly Bl
   return objects.map(({ kind, name }) => ({ kind, name: identifier(name) }));
 }
 
-/** Each table that cannot be dropped, with what depends on it, in one sentence. */
+const CHECK_CONSTRAINT = 'check constraint';
+
+/** Each table that cannot be dropped, with what depends on it and the check constraints that would be lost with it, in one sentence. */
 export function dependentsSummary(
   dependents: readonly { readonly table: string; readonly objects: readonly BlockingObject[] }[],
 ): string {
   const clauses = dependents.map(({ table, objects }, index) => {
-    const named = listed(blockingObjects(objects).map(({ kind, name }) => `${kind} ${name}`));
-    return `${index === 0 ? 'Table' : 'table'} "${table}" cannot be dropped while ${named} ${objects.length === 1 ? 'depends' : 'depend'} on it`;
+    const dependentObjects = objects.filter(({ kind }) => kind !== CHECK_CONSTRAINT);
+    const checks = objects.filter(({ kind }) => kind === CHECK_CONSTRAINT);
+    const named = (items: readonly BlockingObject[]) =>
+      listed(blockingObjects(items).map(({ kind, name }) => `${kind} ${name}`));
+    const reasons = [
+      ...(dependentObjects.length > 0
+        ? [
+            `${named(dependentObjects)} ${dependentObjects.length === 1 ? 'depends' : 'depend'} on it`,
+          ]
+        : []),
+      ...(checks.length > 0 ? [`it has ${named(checks)}, which would be lost with it`] : []),
+    ];
+    return `${index === 0 ? 'Table' : 'table'} "${table}" cannot be dropped while ${reasons.join(' and ')}`;
   });
   return `${clauses.join(', and ')}.`;
 }

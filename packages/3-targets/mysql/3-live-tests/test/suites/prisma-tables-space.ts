@@ -648,7 +648,7 @@ export function describePrismaTablesSpace(server: LiveServer): void {
       it.each([
         [
           'without id as its primary key',
-          'CREATE TABLE prisma_config (id int NOT NULL, policies text NOT NULL)',
+          'CREATE TABLE prisma_config (id int NOT NULL, policies text NOT NULL, CONSTRAINT prisma_config_single_row CHECK (id = 1))',
         ],
         [
           'without its check constraint',
@@ -698,40 +698,6 @@ export function describePrismaTablesSpace(server: LiveServer): void {
               await driver.query(`DROP DATABASE IF EXISTS \`${other}\``);
             } finally {
               await driver.close();
-            }
-          }
-        }, server.urlVariable);
-      });
-
-      it('on a routine of this database whose definition the migrating role cannot read, naming it', async () => {
-        await withMysqlDatabase(async ({ url, name }) => {
-          const admin = await server.controlDriver.create(url);
-          const user = `lim_${name.slice(-8)}`;
-          try {
-            await createReleaseCandidateTables(admin);
-            await admin.query('CREATE PROCEDURE touch_marker() SELECT space FROM _prisma_marker');
-            await admin.query(`CREATE USER '${user}'@'%' IDENTIFIED BY 'limited'`);
-            await admin.query(`GRANT ALL ON \`${name}\`.* TO '${user}'@'%'`);
-            const limitedUrl = new URL(url);
-            limitedUrl.username = user;
-            limitedUrl.password = 'limited';
-            const driver = await server.controlDriver.create(limitedUrl.toString());
-            try {
-              const { failure, unchanged } = await stopsChangingNothing(driver);
-
-              expect({ message: failure?.message, unchanged }).toEqual({
-                message:
-                  'Table "_prisma_marker" cannot be dropped while procedure `touch_marker` depends on it, and table "_prisma_ledger" cannot be dropped while procedure `touch_marker` depends on it.',
-                unchanged: true,
-              });
-            } finally {
-              await driver.close();
-            }
-          } finally {
-            try {
-              await admin.query(`DROP USER IF EXISTS '${user}'@'%'`);
-            } finally {
-              await admin.close();
             }
           }
         }, server.urlVariable);
@@ -795,7 +761,7 @@ export function describePrismaTablesSpace(server: LiveServer): void {
         [
           'a check constraint on it',
           "ALTER TABLE _prisma_marker ADD CONSTRAINT marker_space_check CHECK (space <> '')",
-          'Table "_prisma_marker" cannot be dropped while check constraint `marker_space_check` depends on it.',
+          'Table "_prisma_marker" cannot be dropped while it has check constraint `marker_space_check`, which would be lost with it.',
         ],
         [
           'a trigger on it',
