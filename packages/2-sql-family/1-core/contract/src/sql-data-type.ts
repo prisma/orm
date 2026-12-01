@@ -665,7 +665,9 @@ export function resolveReportedSqlType(
     for (const candidate of type.sql.texts) {
       if (!claims(candidate)) continue;
       const params = paramsMatching(candidate, text);
-      if (params !== undefined) return resolvedWith(type, params);
+      if (params === undefined) continue;
+      const resolved = resolvedWith(type, params);
+      if (resolved !== undefined) return resolved;
     }
   }
   return undefined;

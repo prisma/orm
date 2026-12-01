@@ -138,6 +138,19 @@ describe('resolveReportedSqlType', () => {
     expect(resolveReportedSqlType(reported('numeric(-10,2)'), [signedNumeric])).toBeUndefined();
   });
 
+  it('tries the next text when an earlier text matches with parameters the schema refuses', () => {
+    const swapped = sqlDataType('t/swapped', {
+      read: (json) => json,
+      params: type({ x: 'number.integer', y: 'number.integer >= 0' }),
+      paramKeys: { x: 'required', y: 'required' },
+      texts: [{ text: 'f({x},{y})', written: true, catalog: true }, { text: 'f({y},{x})' }],
+    });
+    expect(resolveReportedSqlType(reported('f(1,-2)'), [swapped])).toEqual({
+      dataType: 't/swapped',
+      typeParams: { x: -2, y: 1 },
+    });
+  });
+
   it('reads no type from a negative parameter its schema refuses', () => {
     expect(resolveReportedSqlType(reported('numeric(10,-2)'), allTypes)).toBeUndefined();
   });
