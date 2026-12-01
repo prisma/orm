@@ -848,7 +848,7 @@
 (not exported) type OrderBySelector<TContract extends Contract<SqlStorage>, ModelName extends string, VariantName extends string | undefined, NsId extends string> = (model: VariantAwareModelAccessor<TContract, ModelName, VariantName, NsId>, tools: ModelCallbackTools<TContract, ModelName, NsId>) => OrderByItem
 (not exported) type OrderSelector<Row, TContract extends Contract<SqlStorage>> = (row: Row, tools: DeclaredFieldsFragmentCallbackTools<TContract>) => OrderByItem
 (not exported) type OrderableFields<TContract extends Contract<SqlStorage>, ModelName extends string, NsId extends string> = { [K in keyof FieldsOf<TContract, ModelName, NsId> & string as IsOrderable<FieldTraits<TContract, ModelName, K, NsId>> extends true ? K : never]: Orderable; }
-(not exported) type OrmClient<TContract extends Contract<SqlStorage>, TCollections extends CollectionClasses> = NamespacedClientMap<TContract, TCollections> & ('fragment' extends keyof TContract['domain']['namespaces'] ? unknown : OrmClientRootMembers<TContract>)
+(not exported) type OrmClient<TContract extends Contract<SqlStorage>, TCollections extends CollectionClasses> = NamespacedClientMap<TContract, TCollections>
 (not exported) type OrmFunctionResult<R, TCodecTypes extends Record<string, unknown>> = R extends Expression<infer Field> ? IsBooleanCodec<Field['codecId'], TCodecTypes> extends true ? R : R & Orderable : R
 (not exported) type OrmLogicalFunction<CT extends Record<string, { readonly input: unknown; }>> = (...conditions: (AnyExpression | CodecExpression<'pg/bool@1', boolean, CT>)[]) => FunctionCondition
 (not exported) type OrmNamespace<TContract extends Contract<SqlStorage>, TCollections extends CollectionClasses, NsId extends keyof TContract['domain']['namespaces']> = { [K in NamespaceModelNames<TContract, NsId>]: ModelCollection_2<TContract, TCollections, NsId & string, K>; }
@@ -3060,6 +3060,7 @@
 ./orm-client: function createModelAccessor<TContract extends Contract<SqlStorage>, ModelName extends string, VariantValue extends string | undefined = undefined, NsId extends string = string>(context: ExecutionContext<TContract>, namespaceId: NsId, modelName: ModelName, tables: CollectionTables, variantValue?: VariantValue): VariantAwareModelAccessor<TContract, ModelName, VariantValue, NsId>
 ./orm-client: function createPreparedRowQuery<Params, DbRow, Result>(description: Preparable<DbRow, Result>, statement: PreparedStatement<Params, DbRow>): PreparedRowQuery<Params, Result>
 ./orm-client: function emptyState(tables: CollectionTables): CollectionState
+./orm-client: function fragmentMember<TContract extends Contract<SqlStorage>>(): FragmentMember<TContract>
 ./orm-client: function not(expr: Condition): AnyExpression
 ./orm-client: function or(...exprs: Condition[]): OrExpr
 ./orm-client: function orderByField<TContract extends Contract<SqlStorage>, ModelName extends string, const Allowed extends OrderableFieldNames<TContract, ModelName, NsId>, NsId extends string = never>(collection: ModelCollection<TContract, ModelName, NsId>, name: string, direction: string | undefined, allowed: readonly [Allowed, ...Allowed[]]): (row: { readonly [K in Allowed]: Orderable; }) => OrderByItem
@@ -3117,6 +3118,8 @@
 ./orm-client: interface FragmentFacts
 ./orm-client: interface FragmentFacts, readonly required property hasOrderBy: boolean
 ./orm-client: interface FragmentFacts, readonly required property hasWhere: boolean
+./orm-client: interface FragmentMember, required method fragment<const Declarations extends DeclaredFieldsFragmentFieldDeclarations<keyof ExtractCodecTypes<TContract> & string>, Facts extends FragmentFacts>(fields: Declarations, body: (rows: DeclaredFieldsFragmentCollection<DeclaredFieldsFragmentModelAccessor<TContract, DeclaredFields<Declarations>>, FragmentFacts, TContract>) => DeclaredFieldsFragmentCollection<DeclaredFieldsFragmentModelAccessor<TContract, DeclaredFields<Declarations>>, Facts, TContract>): DeclaredFieldsFragment<TContract, DeclaredFields<Declarations>, Facts>
+./orm-client: interface FragmentMember<TContract extends Contract<SqlStorage>>
 ./orm-client: interface HasNoVariant extends HasTypeState<{ readonly variantValue: undefined; }>
 ./orm-client: interface HasNoVariant, readonly required property variantValue: undefined
 ./orm-client: interface HasOrderBy extends HasTypeState<{ readonly hasOrderBy: true; }>
@@ -3152,8 +3155,6 @@
 ./orm-client: interface ModelCallbackTools, readonly required property fns: OrmFunctions<TContract>
 ./orm-client: interface ModelCallbackTools, readonly required property indexes: ModelIndexReferences<TContract, ModelName, NsId>
 ./orm-client: interface ModelCallbackTools<TContract extends Contract<SqlStorage>, ModelName extends string, NsId extends string = never>
-./orm-client: interface OrmClientRootMembers, required method fragment<const Declarations extends DeclaredFieldsFragmentFieldDeclarations<keyof ExtractCodecTypes<TContract> & string>, Facts extends FragmentFacts>(fields: Declarations, body: (rows: DeclaredFieldsFragmentCollection<DeclaredFieldsFragmentModelAccessor<TContract, DeclaredFields<Declarations>>, FragmentFacts, TContract>) => DeclaredFieldsFragmentCollection<DeclaredFieldsFragmentModelAccessor<TContract, DeclaredFields<Declarations>>, Facts, TContract>): DeclaredFieldsFragment<TContract, DeclaredFields<Declarations>, Facts>
-./orm-client: interface OrmClientRootMembers<TContract extends Contract<SqlStorage>>
 ./orm-client: interface OrmOptions, readonly optional property collections?: TCollections
 ./orm-client: interface OrmOptions, readonly optional property implicitTransactionOptions?: CollectionContext<TContract>['implicitTransactionOptions']
 ./orm-client: interface OrmOptions, readonly required property context: ExecutionContext<TContract>

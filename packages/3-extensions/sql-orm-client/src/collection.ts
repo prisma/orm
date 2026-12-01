@@ -383,26 +383,18 @@ export class CollectionBase<
   }
 
   /**
-   * Install one include-scalar reducer per operation the composed registry
-   * contributes — the runtime mirror of the contract's emitted aggregate map,
-   * which is what types the reducers as {@link AggregateIncludeReducers} on
-   * the public {@link Collection} surface. The reducers live on the instance
-   * because their names are the registry's, not the class declaration's.
+   * Install one include-scalar reducer per operation the composed registry contributes — the runtime mirror of the contract's emitted aggregate map, which types the reducers as {@link AggregateIncludeReducers} on the public {@link Collection} surface. The reducers live on the instance because their names are the registry's, not the class declaration's.
    *
-   * A name the collection already carries is skipped, and which member holds
-   * it decides what the skip means. A `CollectionBase` member is rejected at
-   * ORM composition with `ORM.AGGREGATE_OPERATION_RESERVED`, since
-   * {@link reservedCollectionMemberNames} scans this class. A member declared
-   * by a custom collection class registered through `orm({ collections })`
-   * falls outside that set, so it keeps the name and the operation gets no
-   * reducer. The type level is what guards that case: {@link Collection}
-   * intersects the class with {@link AggregateIncludeReducers}, so for any
-   * contract whose emitted map carries the operation, a subclass member that
-   * does not match the reducer's signature is a type error.
+   * A name in {@link reservedCollectionMemberNames} gets no reducer; ORM composition refuses it with `ORM.AGGREGATE_OPERATION_RESERVED`. So does a name in {@link objectMemberNames}, which ORM composition refuses too. A member a custom collection class declares, at any depth, keeps its name, and the operation gets no reducer there. A method of this class that is not reserved, which a later 8.x release may add, is shadowed by the reducer, so an extension that already used the name keeps working; such a member must be a method, because an instance field is already the instance's own property here and keeps its name.
    */
   #installAggregateReducers(): void {
     for (const operation of aggregateOperationNames(this.ctx.context.aggregateDescriptors)) {
-      if (operation in this) {
+      if (
+        reservedCollectionMemberNames.has(operation) ||
+        objectMemberNames.has(operation) ||
+        Object.hasOwn(this, operation) ||
+        this.#declaredByCustomClass(operation)
+      ) {
         continue;
       }
       Object.defineProperty(this, operation, {
@@ -412,6 +404,17 @@ export class CollectionBase<
         configurable: true,
       });
     }
+  }
+
+  #declaredByCustomClass(name: string): boolean {
+    for (
+      let prototype: unknown = Object.getPrototypeOf(this);
+      typeof prototype === 'object' && prototype !== null && prototype !== CollectionBase.prototype;
+      prototype = Object.getPrototypeOf(prototype)
+    ) {
+      if (Object.hasOwn(prototype, name)) return true;
+    }
+    return false;
   }
 
   /**
@@ -2745,7 +2748,43 @@ export class CollectionBase<
   }
 }
 
-const collectionInstanceMemberNames = [
+const reservedCollectionMembers = [
+  'aggregate',
+  'all',
+  'combine',
+  'constructor',
+  'create',
+  'createAll',
+  'createAndCount',
+  'cursor',
+  'delete',
+  'deleteAll',
+  'deleteAndCount',
+  'distinct',
+  'distinctOn',
+  'first',
+  'firstOrThrow',
+  'forKeyShare',
+  'forNoKeyUpdate',
+  'forShare',
+  'forUpdate',
+  'fragment',
+  'groupBy',
+  'include',
+  'limit',
+  'offset',
+  'orderBy',
+  'prepared',
+  'select',
+  'update',
+  'updateAll',
+  'updateAndCount',
+  'upsert',
+  'using',
+  'variant',
+  'where',
+  'whereUnique',
+  'with',
   'ctx',
   'contract',
   'modelName',
@@ -2754,20 +2793,24 @@ const collectionInstanceMemberNames = [
   'state',
   'registry',
   'includeRefinementMode',
+  '_row',
 ] as const;
 
+export type ReservedCollectionMemberName = (typeof reservedCollectionMembers)[number];
+
 /**
- * Every member name the collection surface owns: the prototype's methods plus
- * the declared instance fields. A contributed aggregate operation may not
- * take one of these names — reducers install into the same flat namespace —
- * so ORM composition rejects any operation this set contains.
+ * The members every collection has in Prisma 8.0. A contributed aggregate operation may not take one of these names. The list never grows: a name on it refuses every extension that uses it.
  */
-export function reservedCollectionMemberNames(): ReadonlySet<string> {
-  return new Set([
-    ...Object.getOwnPropertyNames(CollectionBase.prototype),
-    ...collectionInstanceMemberNames,
-  ]);
-}
+export const reservedCollectionMemberNames: ReadonlySet<string> = new Set(
+  reservedCollectionMembers,
+);
+
+/**
+ * The members every object inherits from `Object.prototype`, such as `valueOf` and `toString`. A contributed aggregate operation may not take one of these names either: a reducer of that name would replace the member for any code that reads it from the collection.
+ */
+export const objectMemberNames: ReadonlySet<string> = new Set(
+  Object.getOwnPropertyNames(Object.prototype),
+);
 
 /**
  * The public collection surface: the chainable builder and terminal methods
