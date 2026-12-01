@@ -397,6 +397,19 @@ describe('MySQL lowering of expressions', () => {
     ]);
   });
 
+  it.each([
+    ['in', BinaryExpr.in],
+    ['notIn', BinaryExpr.notIn],
+  ])('refuses %s with a list expression, since MySQL has no arrays', (_op, build) => {
+    const ids = PreparedParamRef.of('ids', { codecId: 'mysql/int@1', many: true });
+    expect(() => renderer.render(selectId.withWhere(build(id, ids)), undefined)).toThrow(
+      expect.objectContaining({
+        code: 'RUNTIME.AST_UNSUPPORTED',
+        meta: { target: 'mysql', feature: 'membership-in-list-expression' },
+      }),
+    );
+  });
+
   it('renders AND, OR, NOT, null checks and EXISTS, and empty AND and OR as constants', () => {
     expect([
       whereOf(

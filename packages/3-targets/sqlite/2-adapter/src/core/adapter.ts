@@ -578,6 +578,17 @@ function renderBinary(expr: BinaryExpr, ctx: SqliteRenderContext): string {
       return 'TRUE';
     }
   }
+  if (
+    (expr.op === 'in' || expr.op === 'notIn') &&
+    expr.right.kind !== 'list' &&
+    expr.right.kind !== 'subquery'
+  ) {
+    throw structuredError(
+      'RUNTIME.AST_UNSUPPORTED',
+      'SQLite has no arrays, so `in` and `notIn` take a fixed list of values or a subquery, not a list expression such as a list parameter',
+      { meta: { target: 'sqlite', feature: 'membership-in-list-expression' } },
+    );
+  }
 
   const leftExpr = expr.left;
   const left = renderExpr(leftExpr, ctx);

@@ -32,4 +32,14 @@ describe('PreparedParamRef declaration metadata', () => {
     expect(clone).toEqual(nullable);
     expect(clone).not.toBe(nullable);
   });
+
+  it("carries whether a list parameter's elements may be null", () => {
+    const codec = { codecId: 'test/value@1', many: true };
+    expect(PreparedParamRef.of('values', codec, false, true)).toMatchObject({
+      codec: { codecId: 'test/value@1', many: true },
+      nullable: false,
+      elementNullable: true,
+    });
+    expect(PreparedParamRef.of('value', { codecId: 'test/value@1' }).elementNullable).toBe(false);
+  });
 });

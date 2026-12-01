@@ -684,17 +684,24 @@ export class PreparedParamRef extends Expression {
   readonly name: string;
   readonly codec: CodecRef;
   readonly nullable: boolean;
+  readonly elementNullable: boolean;
 
-  constructor(name: string, codec: CodecRef, nullable = false) {
+  constructor(name: string, codec: CodecRef, nullable = false, elementNullable = false) {
     super();
     this.name = name;
     this.codec = frozenCodecRef(codec);
     this.nullable = nullable;
+    this.elementNullable = elementNullable;
     this.freeze();
   }
 
-  static of(name: string, codec: CodecRef, nullable = false): PreparedParamRef {
-    return new PreparedParamRef(name, codec, nullable);
+  static of(
+    name: string,
+    codec: CodecRef,
+    nullable = false,
+    elementNullable = false,
+  ): PreparedParamRef {
+    return new PreparedParamRef(name, codec, nullable, elementNullable);
   }
 
   override accept<R>(visitor: ExprVisitor<R>): R {

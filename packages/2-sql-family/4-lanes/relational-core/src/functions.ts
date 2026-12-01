@@ -76,6 +76,10 @@ type MembershipTest<CT extends Record<string, { readonly input: unknown }>> = {
       Expression<{ codecId: CodecId; nullable: boolean; many?: never }> | NoInfer<Input> | null
     >,
   ): Expression<BooleanCodecType>;
+  <CodecId extends string>(
+    expr: Expression<{ codecId: CodecId; nullable: boolean; many?: never }>,
+    list: Expression<{ codecId: NoInfer<CodecId>; nullable: boolean; many: true }>,
+  ): Expression<BooleanCodecType>;
 };
 
 export type BuiltinFunctions<CT extends Record<string, { readonly input: unknown }>> = {
@@ -171,20 +175,26 @@ function comparison(a: ExprOrVal, b: ExprOrVal, op: BinaryOp): ExpressionImpl<Bo
   return boolExpr(binaryWithSharedCodec(a, b, (l, r) => new BinaryExpr(op, l, r)));
 }
 
+type MembershipOperand =
+  | Subquery<Record<string, ScopeField>>
+  | Expression<ScopeField>
+  | ExprOrVal[];
+
 function inOrNotIn(
   expr: Expression<ScopeField>,
-  valuesOrSubquery: Subquery<Record<string, ScopeField>> | ExprOrVal[],
+  operand: MembershipOperand,
   op: 'in' | 'notIn',
 ): ExpressionImpl<BooleanCodecType> {
   const left = expr.buildAst();
-  const leftCodec = codecOf(expr);
   const binaryFn = op === 'in' ? BinaryExpr.in : BinaryExpr.notIn;
 
-  if (Array.isArray(valuesOrSubquery)) {
-    const refs = valuesOrSubquery.map((v) => resolveOperand(v, leftCodec));
+  if (Array.isArray(operand)) {
+    const leftCodec = codecOf(expr);
+    const refs = operand.map((v) => resolveOperand(v, leftCodec));
     return boolExpr(binaryFn(left, ListExpression.of(refs)));
   }
-  return boolExpr(binaryFn(left, SubqueryExpr.of(valuesOrSubquery.buildAst())));
+  const right = operand.buildAst();
+  return boolExpr(binaryFn(left, right.kind === 'select' ? SubqueryExpr.of(right) : right));
 }
 
 function createBuiltinFunctions(rawCodecInferer: RawCodecInferer) {
@@ -203,14 +213,10 @@ function createBuiltinFunctions(rawCodecInferer: RawCodecInferer) {
       boolExpr(ExistsExpr.exists(subquery.buildAst())),
     notExists: (subquery: Subquery<Record<string, ScopeField>>) =>
       boolExpr(ExistsExpr.notExists(subquery.buildAst())),
-    in: (
-      expr: Expression<ScopeField>,
-      valuesOrSubquery: Subquery<Record<string, ScopeField>> | ExprOrVal[],
-    ) => inOrNotIn(expr, valuesOrSubquery, 'in'),
-    notIn: (
-      expr: Expression<ScopeField>,
-      valuesOrSubquery: Subquery<Record<string, ScopeField>> | ExprOrVal[],
-    ) => inOrNotIn(expr, valuesOrSubquery, 'notIn'),
+    in: (expr: Expression<ScopeField>, operand: MembershipOperand) =>
+      inOrNotIn(expr, operand, 'in'),
+    notIn: (expr: Expression<ScopeField>, operand: MembershipOperand) =>
+      inOrNotIn(expr, operand, 'notIn'),
     raw: createRawSql(rawCodecInferer),
   } satisfies BuiltinFunctions<CodecTypes>;
 }

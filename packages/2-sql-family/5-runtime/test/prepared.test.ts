@@ -64,6 +64,7 @@ function createMockDriver(rows: ReadonlyArray<Record<string, unknown>>): SqlDriv
 function createSetup(options?: {
   rows?: ReadonlyArray<Record<string, unknown>>;
   middleware?: readonly SqlMiddleware[];
+  contract?: typeof testContract;
 }) {
   const adapter = createStubAdapter();
   const lowerSpy = vi.spyOn(adapter, 'lower');
@@ -76,7 +77,7 @@ function createSetup(options?: {
     extensions: [],
   });
   const stackInstance = instantiateExecutionStack(stack);
-  const context = createTestContext(testContract, adapter);
+  const context = createTestContext(options?.contract ?? testContract, adapter);
   const runtime = createRuntime({
     stackInstance,
     context,
@@ -187,6 +188,50 @@ describe('runtime.prepare', () => {
     expect(preparedRef.codec).toEqual({
       codecId: 'pg/int4@1',
       typeParams: { item: 'pg/int4@1' },
+    });
+  });
+
+  describe('a list parameter', () => {
+    const ids = { ids: { codecId: 'pg/int4@1' as const, many: { elementNullable: true } } };
+    const buildInIdsPlan = (params: unknown) => {
+      const ast = SelectAst.from(TableSource.named('users'))
+        .withProjection([
+          ProjectionItem.of('id', ColumnRef.of('id', 'users'), { codecId: 'pg/int4@1' }),
+        ])
+        .withWhere(
+          BinaryExpr.in(
+            ColumnRef.of('id', 'users'),
+            (params as Params<{ ids: unknown }>).ids.buildAst(),
+          ),
+        );
+      return Object.freeze({ ast, params: [], meta });
+    };
+
+    it('is one slot whose reference carries the element codec as a list', async () => {
+      const { runtime } = createSetup({
+        contract: createTestContract({ requiredCapabilities: { db: { scalarList: true } } }),
+      });
+      const ps = await runtime.prepare(ids, buildInIdsPlan);
+      expect(ps.slots).toEqual([{ kind: 'bind', name: 'ids' }]);
+      expect(ps.ast.collectParamRefs()).toMatchObject([
+        {
+          kind: 'prepared-param-ref',
+          codec: { codecId: 'pg/int4@1', many: true },
+          nullable: false,
+          elementNullable: true,
+        },
+      ]);
+    });
+
+    it('is refused before the callback runs when the contract does not require db.scalarList', async () => {
+      const { runtime, adapter } = createSetup();
+      const callback = vi.fn(buildInIdsPlan);
+      await expect(runtime.prepare(ids, callback)).rejects.toMatchObject({
+        code: 'ORM.CAPABILITY_MISSING',
+        meta: { capability: 'db.scalarList' },
+      });
+      expect(callback).not.toHaveBeenCalled();
+      expect(adapter.lower).not.toHaveBeenCalled();
     });
   });
 

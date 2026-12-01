@@ -1,0 +1,268 @@
+import {
+  defineContract,
+  field,
+  model,
+  postgres18,
+  postgresDriver,
+} from '@internal/postgres/contract-builder';
+import postgres from '@internal/postgres/runtime';
+import { Client } from 'pg';
+import { describe, expect, it } from 'vitest';
+import { timeouts, withPushedContractRuntime } from './sql-orm-client/integration-helpers';
+
+const contract = defineContract({
+  requiredCapabilities: [...postgres18, ...postgresDriver],
+  models: {
+    Company: model('Company', {
+      fields: {
+        id: field.column({ codecId: 'pg/int8@1' }).id(),
+        name: field.column({ codecId: 'pg/text@1' }),
+        code: field.column({ codecId: 'pg/char@1', typeParams: { length: 3 } } as const),
+        flags: field.column({ codecId: 'pg/bit@1', typeParams: { length: 3 } } as const),
+        codes: field
+          .column({ codecId: 'pg/char@1', typeParams: { length: 3 } } as const)
+          .many()
+          .optional(),
+        tags: field.column({ codecId: 'pg/text@1' }).many().optional(),
+      },
+    }).sql({ table: 'company' }),
+  },
+});
+
+const beyondDoublePrecision = 9007199254740993n;
+
+async function withCompanies(
+  fn: (db: ReturnType<typeof postgres<typeof contract>>, statements: string[]) => Promise<void>,
+): Promise<void> {
+  await withPushedContractRuntime(contract, async (_runtime, connectionString) => {
+    const client = new Client({ connectionString });
+    await client.connect();
+    try {
+      await client.query(
+        `insert into company (id, name, code, flags, tags) values
+          (1, 'Acme', 'abc', B'101', '{red,blue}'),
+          (2, 'Globex', 'de', B'011', '{green}'),
+          ($1, 'Initech', 'xyz', B'110', '{}')`,
+        [beyondDoublePrecision.toString()],
+      );
+    } finally {
+      await client.end();
+    }
+    const statements: string[] = [];
+    const db = postgres({
+      contract,
+      url: connectionString,
+      verifyContractSignature: false,
+      middleware: [
+        {
+          name: 'record',
+          beforeEncode(plan) {
+            statements.push(plan.sql);
+          },
+        },
+      ],
+    });
+    try {
+      await fn(db, statements);
+    } finally {
+      await db.close();
+    }
+  });
+}
+
+const intList = { codecId: 'pg/int8@1', many: { elementNullable: false } } as const;
+
+describe('a prepared list parameter on PostgreSQL', () => {
+  it(
+    'returns the rows in the list for every length, from one statement',
+    async () => {
+      await withCompanies(async (db, statements) => {
+        const runtime = await db.connect();
+        const byIds = await db.prepare({ ids: intList }, (p) =>
+          db.sql.public.company
+            .select('id', 'name')
+            .where((f, fns) => fns.in(f.id, p.ids))
+            .orderBy('id')
+            .build(),
+        );
+
+        expect(byIds.sql).toBe(
+          'SELECT "id" AS "id", "name" AS "name" FROM "public"."company" WHERE "company"."id" = ANY($1::int8[]) ORDER BY "id" ASC',
+        );
+        expect(await byIds.query(runtime, { ids: [] })).toEqual([]);
+        expect(await byIds.query(runtime, { ids: [2n] })).toEqual([{ id: 2n, name: 'Globex' }]);
+        expect(await byIds.query(runtime, { ids: [1n, 2n, beyondDoublePrecision, 4n] })).toEqual([
+          { id: 1n, name: 'Acme' },
+          { id: 2n, name: 'Globex' },
+          { id: beyondDoublePrecision, name: 'Initech' },
+        ]);
+        expect(new Set(statements)).toEqual(new Set([byIds.sql]));
+      });
+    },
+    timeouts.spinUpPpgDev,
+  );
+
+  it(
+    'returns the rows not in the list with notIn, and every row for an empty list',
+    async () => {
+      await withCompanies(async (db) => {
+        const runtime = await db.connect();
+        const notIds = await db.prepare({ ids: intList }, (p) =>
+          db.sql.public.company
+            .select('id')
+            .where((f, fns) => fns.notIn(f.id, p.ids))
+            .orderBy('id')
+            .build(),
+        );
+
+        expect(notIds.sql).toContain('WHERE "company"."id" <> ALL($1::int8[])');
+        expect(await notIds.query(runtime, { ids: [] })).toEqual([
+          { id: 1n },
+          { id: 2n },
+          { id: beyondDoublePrecision },
+        ]);
+        expect(await notIds.query(runtime, { ids: [1n, beyondDoublePrecision] })).toEqual([
+          { id: 2n },
+        ]);
+      });
+    },
+    timeouts.spinUpPpgDev,
+  );
+
+  it(
+    'matches whole char(n) and bit(n) values',
+    async () => {
+      await withCompanies(async (db) => {
+        const runtime = await db.connect();
+        const byCode = await db.prepare(
+          {
+            codes: {
+              codecId: 'pg/char@1',
+              typeParams: { length: 3 },
+              many: { elementNullable: false },
+            },
+          },
+          (p) =>
+            db.sql.public.company
+              .select('id')
+              .where((f, fns) => fns.in(f.code, p.codes))
+              .orderBy('id')
+              .build(),
+        );
+        const byFlags = await db.prepare(
+          {
+            flags: {
+              codecId: 'pg/bit@1',
+              typeParams: { length: 3 },
+              many: { elementNullable: false },
+            },
+          },
+          (p) =>
+            db.sql.public.company
+              .select('id')
+              .where((f, fns) => fns.in(f.flags, p.flags))
+              .orderBy('id')
+              .build(),
+        );
+
+        expect(byCode.sql).toContain('= ANY($1::bpchar[])');
+        expect(byFlags.sql).toContain('= ANY($1::varbit[])');
+        expect(await byCode.query(runtime, { codes: ['abc', 'de'] })).toEqual([
+          { id: 1n },
+          { id: 2n },
+        ]);
+        expect(await byCode.query(runtime, { codes: ['a'] })).toEqual([]);
+        expect(await byFlags.query(runtime, { flags: ['101', '110'] })).toEqual([
+          { id: 1n },
+          { id: beyondDoublePrecision },
+        ]);
+      });
+    },
+    timeouts.spinUpPpgDev,
+  );
+
+  it(
+    'tests a value for membership in a list column',
+    async () => {
+      await withCompanies(async (db) => {
+        const runtime = await db.connect();
+        const tagged = await db.prepare({ tag: 'pg/text@1' }, (p) =>
+          db.sql.public.company
+            .select('id')
+            .where((f, fns) => fns.in(p.tag, f.tags))
+            .orderBy('id')
+            .build(),
+        );
+
+        expect(tagged.sql).toContain('WHERE $1 = ANY("company"."tags")');
+        expect(await tagged.query(runtime, { tag: 'blue' })).toEqual([{ id: 1n }]);
+        expect(await tagged.query(runtime, { tag: 'purple' })).toEqual([]);
+      });
+    },
+    timeouts.spinUpPpgDev,
+  );
+
+  it(
+    'binds a list parameter interpolated into raw SQL as one array',
+    async () => {
+      await withCompanies(async (db) => {
+        const runtime = await db.connect();
+        const raw = await db.prepare({ ids: intList }, (p) =>
+          db.raw.sql`SELECT name FROM company WHERE id = ANY(${p.ids}) ORDER BY id`
+            .returnsRow({ name: 'pg/text@1' })
+            .build(),
+        );
+
+        expect(raw.sql).toBe('SELECT name FROM company WHERE id = ANY($1::int8[]) ORDER BY id');
+        expect(await raw.query(runtime, { ids: [2n, beyondDoublePrecision] })).toEqual([
+          { name: 'Globex' },
+          { name: 'Initech' },
+        ]);
+      });
+    },
+    timeouts.spinUpPpgDev,
+  );
+
+  it(
+    'refuses a value that is not an array when the statement runs',
+    async () => {
+      await withCompanies(async (db) => {
+        const runtime = await db.connect();
+        const byIds = await db.prepare({ ids: intList }, (p) =>
+          db.sql.public.company
+            .select('id')
+            .where((f, fns) => fns.in(f.id, p.ids))
+            .build(),
+        );
+
+        await expect(
+          byIds.query(runtime, { ids: 1n as unknown as readonly bigint[] }).toArray(),
+        ).rejects.toMatchObject({ code: 'RUNTIME.ENCODE_FAILED' });
+      });
+    },
+    timeouts.spinUpPpgDev,
+  );
+
+  it(
+    'writes whole char(n) values to a char(n) list column',
+    async () => {
+      await withCompanies(async (db) => {
+        const runtime = await db.connect();
+        await runtime.execute(
+          db.sql.public.company
+            .update({ codes: ['abc', 'de'] })
+            .where((f, fns) => fns.eq(f.id, 1n))
+            .build(),
+        );
+
+        const stored = await runtime.query(
+          db.raw.sql`SELECT codes::text AS codes FROM company WHERE id = 1`
+            .returnsRow({ codes: 'pg/text@1' })
+            .build(),
+        );
+        expect(stored).toEqual([{ codes: '{abc,"de "}' }]);
+      });
+    },
+    timeouts.spinUpPpgDev,
+  );
+});

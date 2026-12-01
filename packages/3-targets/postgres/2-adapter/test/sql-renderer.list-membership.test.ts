@@ -1,0 +1,189 @@
+import { createDataTypeLookup } from '@internal/framework-components/codec';
+import {
+  type AnyExpression,
+  BinaryExpr,
+  ColumnRef,
+  InsertAst,
+  ListExpression,
+  OperationExpr,
+  ParamRef,
+  PreparedParamRef,
+  ProjectionItem,
+  SelectAst,
+  TableSource,
+} from '@internal/sql-relational-core/ast';
+import { postgresCodecDescriptorRegistry } from '@internal/target-postgres/codecs';
+import { postgresDataTypes } from '@internal/target-postgres/data-types';
+import { applicationDomainOf } from '@repo/test-utils';
+import { describe, expect, it } from 'vitest';
+import { TestSqlContractSerializer as SqlContractSerializer } from '../../../../2-sql-family/9-family/test/test-sql-contract-serializer';
+import { renderLoweredSql } from '../src/core/sql-renderer';
+import type { PostgresContract } from '../src/core/types';
+
+const dataTypes = createDataTypeLookup(postgresDataTypes);
+
+const contract = new SqlContractSerializer().deserializeContract({
+  formatVersion: 1,
+  target: 'postgres',
+  targetFamily: 'sql',
+  profileHash: 'sha256:list-membership-test',
+  roots: {},
+  requiredCapabilities: {},
+  extensions: {},
+  meta: {},
+  storage: {
+    storageHash: 'sha256:list-membership',
+    namespaces: {
+      __unbound__: {
+        id: '__unbound__',
+        entries: {
+          table: {
+            item: {
+              columns: {
+                id: { codecId: 'pg/int8@1', dataType: 'pg/int8', nullable: false },
+                code: {
+                  codecId: 'pg/char@1',
+                  dataType: 'pg/char',
+                  nullable: false,
+                  typeParams: { length: 3 },
+                },
+                codes: {
+                  codecId: 'pg/char@1',
+                  dataType: 'pg/char',
+                  nullable: false,
+                  typeParams: { length: 3 },
+                  many: { elementNullable: false },
+                },
+                tags: {
+                  codecId: 'pg/text@1',
+                  dataType: 'pg/text',
+                  nullable: false,
+                  many: { elementNullable: false },
+                },
+              },
+              uniques: [],
+              indexes: [],
+              foreignKeys: [],
+            },
+          },
+        },
+      },
+    },
+  },
+  domain: applicationDomainOf({ models: {} }),
+}) as PostgresContract;
+
+const render = (ast: SelectAst | InsertAst) =>
+  renderLoweredSql(ast, contract, postgresCodecDescriptorRegistry, dataTypes).sql;
+
+const list = (codecId: string, typeParams?: { length: number }) =>
+  PreparedParamRef.of('values', {
+    codecId,
+    ...(typeParams === undefined ? {} : { typeParams }),
+    many: true,
+  });
+
+const selectWhere = (where: AnyExpression) =>
+  SelectAst.from(TableSource.named('item'))
+    .withProjection([ProjectionItem.of('id', ColumnRef.of('item', 'id'))])
+    .withWhere(where);
+
+const id = ColumnRef.of('item', 'id');
+
+describe('in and notIn with a list expression', () => {
+  it('renders in as = ANY and notIn as <> ALL', () => {
+    expect([
+      render(selectWhere(BinaryExpr.in(id, list('pg/int8@1')))),
+      render(selectWhere(BinaryExpr.notIn(id, list('pg/int8@1')))),
+    ]).toEqual([
+      'SELECT "item"."id" AS "id" FROM "item" WHERE "item"."id" = ANY($1::int8[])',
+      'SELECT "item"."id" AS "id" FROM "item" WHERE "item"."id" <> ALL($1::int8[])',
+    ]);
+  });
+
+  it('renders a list column as the right operand', () => {
+    const ast = selectWhere(
+      BinaryExpr.in(ColumnRef.of('item', 'code'), ColumnRef.of('item', 'codes')),
+    );
+
+    expect(render(ast)).toBe(
+      'SELECT "item"."id" AS "id" FROM "item" WHERE "item"."code" = ANY("item"."codes")',
+    );
+  });
+
+  it('wraps an operation on the left in parentheses', () => {
+    const lower = new OperationExpr({
+      method: 'lower',
+      self: ColumnRef.of('item', 'code'),
+      args: [],
+      returns: { codecId: 'pg/text@1', nullable: false },
+      lowering: { targetFamily: 'sql', template: 'lower({{self}})' },
+    });
+
+    expect(render(selectWhere(BinaryExpr.in(lower, list('pg/text@1'))))).toBe(
+      'SELECT "item"."id" AS "id" FROM "item" WHERE (lower("item"."code")) = ANY($1::text[])',
+    );
+  });
+
+  it('keeps the fixed list and subquery forms', () => {
+    const fixed = selectWhere(
+      BinaryExpr.in(id, ListExpression.of([ParamRef.of(1n, { codec: { codecId: 'pg/int8@1' } })])),
+    );
+
+    expect(render(fixed)).toBe('SELECT "item"."id" AS "id" FROM "item" WHERE "item"."id" IN ($1)');
+  });
+
+  it('refuses a row value on the left with RUNTIME.AST_UNSUPPORTED', () => {
+    const row = ListExpression.of([id, ColumnRef.of('item', 'code')]);
+
+    expect(() => render(selectWhere(BinaryExpr.in(row, list('pg/int8@1'))))).toThrow(
+      expect.objectContaining({ code: 'RUNTIME.AST_UNSUPPORTED' }),
+    );
+  });
+});
+
+describe('the cast of a list parameter names its element type without a length', () => {
+  it('casts a char list to bpchar[] and a bit list to varbit[]', () => {
+    expect([
+      render(
+        selectWhere(BinaryExpr.in(ColumnRef.of('item', 'code'), list('pg/char@1', { length: 3 }))),
+      ),
+      render(
+        selectWhere(BinaryExpr.in(ColumnRef.of('item', 'code'), list('pg/bit@1', { length: 3 }))),
+      ),
+    ]).toEqual([
+      'SELECT "item"."id" AS "id" FROM "item" WHERE "item"."code" = ANY($1::bpchar[])',
+      'SELECT "item"."id" AS "id" FROM "item" WHERE "item"."code" = ANY($1::varbit[])',
+    ]);
+  });
+
+  it('casts a char list written to a list column to bpchar[]', () => {
+    const ast = InsertAst.into(TableSource.named('item')).withRows([
+      {
+        codes: ParamRef.of(['abc', 'de'], {
+          name: 'codes',
+          codec: { codecId: 'pg/char@1', typeParams: { length: 3 }, many: true },
+        }),
+      },
+    ]);
+
+    expect(render(ast)).toBe('INSERT INTO "item" ("codes") VALUES ($1::bpchar[])');
+  });
+
+  it('keeps the read-as cast of a money list', () => {
+    expect(render(selectWhere(BinaryExpr.in(id, list('pg/money@1'))))).toBe(
+      'SELECT "item"."id" AS "id" FROM "item" WHERE "item"."id" = ANY($1::numeric[]::money[])',
+    );
+  });
+
+  it('keeps a scalar char parameter uncast', () => {
+    const ast = selectWhere(
+      BinaryExpr.eq(
+        ColumnRef.of('item', 'code'),
+        ParamRef.of('abc', { codec: { codecId: 'pg/char@1', typeParams: { length: 3 } } }),
+      ),
+    );
+
+    expect(render(ast)).toBe('SELECT "item"."id" AS "id" FROM "item" WHERE "item"."code" = $1');
+  });
+});

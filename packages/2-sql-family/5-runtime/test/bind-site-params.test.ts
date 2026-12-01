@@ -19,3 +19,26 @@ it('carries declaration nullability and codec metadata into prepared references'
     ['explicit', false, false, { codecId: 'pg/text@1' }],
   ]);
 });
+
+it('declares a list parameter as a list expression of its element codec', () => {
+  const params = buildBindSiteParams({
+    ids: { codecId: 'pg/int8@1', many: { elementNullable: false } },
+    tags: { codecId: 'pg/text@1', nullable: true, many: { elementNullable: true } },
+  });
+  expect(params.ids.returnType).toEqual({
+    codecId: 'pg/int8@1',
+    nullable: false,
+    many: true,
+    elementNullable: false,
+  });
+  expect(params.ids.buildAst()).toMatchObject({
+    codec: { codecId: 'pg/int8@1', many: true },
+    nullable: false,
+    elementNullable: false,
+  });
+  expect(params.tags.buildAst()).toMatchObject({
+    codec: { codecId: 'pg/text@1', many: true },
+    nullable: true,
+    elementNullable: true,
+  });
+});

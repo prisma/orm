@@ -12,6 +12,7 @@ import {
   NativeJsonValueProjection,
   OrderByItem,
   ParamRef,
+  PreparedParamRef,
   ProjectionItem,
   SelectAst,
   SubqueryExpr,
@@ -236,6 +237,25 @@ describe('MariaDB lowering of a decimal param', () => {
       .withWhere(BinaryExpr.in(amount, ListExpression.of([decimal('0.1'), decimal('99')])));
     expect(sqlOf(ast)).toBe(
       'SELECT `t`.`amount` AS `amount` FROM `t` WHERE `t`.`amount` IN (CAST(?1 AS DECIMAL(65,30)), CAST(?2 AS DECIMAL(65,30)))',
+    );
+  });
+});
+
+describe('MariaDB lowering of membership in a list expression', () => {
+  it('refuses it, since MariaDB has no arrays', () => {
+    const ast = SelectAst.from(TableSource.named('t'))
+      .withProjection([ProjectionItem.of('id', ColumnRef.of('t', 'id'))])
+      .withWhere(
+        BinaryExpr.in(
+          ColumnRef.of('t', 'id'),
+          PreparedParamRef.of('ids', { codecId: 'mysql/int@1', many: true }),
+        ),
+      );
+    expect(() => sqlOf(ast)).toThrow(
+      expect.objectContaining({
+        code: 'RUNTIME.AST_UNSUPPORTED',
+        meta: { target: 'mariadb', feature: 'membership-in-list-expression' },
+      }),
     );
   });
 });

@@ -115,6 +115,14 @@ const POSTGRES_PARAMETER_READ_AS: ReadonlyMap<string, string> = new Map([
 ]);
 
 /**
+ * Element type names for a list parameter whose data type's base name means a length of one: `character` is `character(1)` and `bit` is `bit(1)`, so `$1::character[]` would truncate every element. These names carry no length.
+ */
+const POSTGRES_LIST_ELEMENT_NAMES: ReadonlyMap<string, string> = new Map([
+  [pgChar.id, 'bpchar'],
+  [pgBit.id, 'varbit'],
+]);
+
+/**
  * A parameter's cast names its data type's base name, which leaves out its parameters: an explicit
  * cast to `varchar(n)` truncates and to `numeric(p,s)` rounds. A data type whose name is its catalog
  * text has no base name, so its parameter is never cast, in any position, and the column's own input
@@ -152,7 +160,9 @@ function renderTypedParam(
   const arraySuffix = many ? '[]' : '';
   if (forceCast || !POSTGRES_INFERRABLE_DATA_TYPES.has(dataType.id) || many) {
     const params = isPlainRecord(typeParams) ? typeParams : undefined;
-    const baseName = sqlBaseName(dataType, dataTypeParams(dataType, params));
+    const baseName =
+      (many ? POSTGRES_LIST_ELEMENT_NAMES.get(dataType.id) : undefined) ??
+      sqlBaseName(dataType, dataTypeParams(dataType, params));
     const readAs = POSTGRES_PARAMETER_READ_AS.get(dataType.id);
     const readAsCast = readAs === undefined ? '' : `::${readAs}${arraySuffix}`;
     return `$${index}${readAsCast}::${baseName}${arraySuffix}`;
@@ -545,6 +555,33 @@ function isAtomicExpressionKind(kind: AnyExpression['kind']): boolean {
   }
 }
 
+function isListOperandMembership(expr: BinaryExpr): boolean {
+  return (
+    (expr.op === 'in' || expr.op === 'notIn') &&
+    expr.right.kind !== 'list' &&
+    expr.right.kind !== 'subquery'
+  );
+}
+
+function renderListOperandMembership(
+  expr: BinaryExpr,
+  contract: PostgresContract,
+  pim: ParamIndexMap,
+): string {
+  if (expr.left.kind === 'list') {
+    throw adapterError(
+      'RUNTIME.AST_UNSUPPORTED',
+      'A row value cannot be tested for membership in a list expression: `in` and `notIn` take a list expression only with a single value on the left.',
+      { meta: { target: 'postgres', feature: 'row-membership-in-list-expression' } },
+    );
+  }
+  const left = renderExpr(expr.left, contract, pim);
+  const leftRendered =
+    expr.left.kind === 'operation' || expr.left.kind === 'subquery' ? `(${left})` : left;
+  const right = renderExpr(expr.right, contract, pim);
+  return expr.op === 'in' ? `${leftRendered} = ANY(${right})` : `${leftRendered} <> ALL(${right})`;
+}
+
 function renderBinary(expr: BinaryExpr, contract: PostgresContract, pim: ParamIndexMap): string {
   if (expr.right.kind === 'list' && expr.right.values.length === 0) {
     if (expr.op === 'in') {
@@ -553,6 +590,9 @@ function renderBinary(expr: BinaryExpr, contract: PostgresContract, pim: ParamIn
     if (expr.op === 'notIn') {
       return 'TRUE';
     }
+  }
+  if (isListOperandMembership(expr)) {
+    return renderListOperandMembership(expr, contract, pim);
   }
 
   const leftExpr = expr.left;
