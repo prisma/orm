@@ -423,10 +423,10 @@ function withSocketDatabase(connectionString: string, database: string): string 
   const queryStart = beforeFragment.search(/\?|$/)
   const base = beforeFragment.slice(0, queryStart)
   const query = beforeFragment.slice(queryStart + 1)
-  const isDbParam = (param: string) => param === 'db' || param.startsWith('db=')
-  const params = query === '' ? [] : query.split('&').filter((param) => !isDbParam(param))
-  params.push(`db=${encodeURIComponent(database)}`)
-  return `${base}?${params.join('&')}${fragment}`
+  const params = new URLSearchParams(query)
+  params.delete('db')
+  params.append('db', database)
+  return `${base}?${params.toString()}${fragment}`
 }
 
 export class PrismaPgAdapterFactory implements SqlMigrationAwareDriverAdapterFactory {
@@ -451,14 +451,20 @@ export class PrismaPgAdapterFactory implements SqlMigrationAwareDriverAdapterFac
     }
   }
 
-  async connect(): Promise<PrismaPgAdapter> {
-    const client = this.externalPool ?? new pg.Pool(this.config)
-
+  private attachIdleClientErrorListener(client: pg.Pool): () => void {
     const onIdleClientError = (err: Error) => {
       debug(`Error from idle pool client: ${err.message} %O`, err)
       this.options?.onPoolError?.(err)
     }
     client.on('error', onIdleClientError)
+    return () => {
+      client.removeListener('error', onIdleClientError)
+    }
+  }
+
+  async connect(): Promise<PrismaPgAdapter> {
+    const client = this.externalPool ?? new pg.Pool(this.config)
+    const removeIdleClientErrorListener = this.attachIdleClientErrorListener(client)
 
     return new PrismaPgAdapter(client, this.options, async () => {
       if (this.externalPool) {
@@ -466,7 +472,7 @@ export class PrismaPgAdapterFactory implements SqlMigrationAwareDriverAdapterFac
           await this.externalPool.end()
           this.externalPool = null
         } else {
-          this.externalPool.removeListener('error', onIdleClientError)
+          removeIdleClientErrorListener()
         }
       } else {
         await client.end()
@@ -478,7 +484,16 @@ export class PrismaPgAdapterFactory implements SqlMigrationAwareDriverAdapterFac
     const database = `prisma_migrate_shadow_db_${globalThis.crypto.randomUUID()}`
     const shadowConfig = withDatabase(this.config, database)
 
-    const conn = this.externalPool ? new PrismaPgAdapter(this.externalPool, this.options) : await this.connect()
+    const externalPool = this.externalPool
+    let conn: PrismaPgAdapter
+    if (externalPool) {
+      const removeIdleClientErrorListener = this.attachIdleClientErrorListener(externalPool)
+      conn = new PrismaPgAdapter(externalPool, this.options, async () => {
+        removeIdleClientErrorListener()
+      })
+    } else {
+      conn = await this.connect()
+    }
     try {
       await conn.executeScript(`CREATE DATABASE "${database}"`)
     } catch (error) {

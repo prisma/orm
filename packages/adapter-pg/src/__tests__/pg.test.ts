@@ -617,6 +617,13 @@ describe('withDatabase', () => {
     expect(params.database).toBe('shadow_db')
   })
 
+  it('replaces a percent-encoded db key in a socket query', () => {
+    const config = withDatabase({ connectionString: 'socket:/var/run/postgresql?%64b=maindb' }, 'shadow_db')
+    const params = new pg.Client(config).connectionParameters
+    expect(params.host).toBe('/var/run/postgresql')
+    expect(params.database).toBe('shadow_db')
+  })
+
   it('keeps a URL with an empty host and the socket path in the query', () => {
     const config = withDatabase(
       { connectionString: 'postgresql://user:pass@/maindb?host=/var/run/postgresql' },
@@ -773,6 +780,33 @@ describe('connectToShadowDb', () => {
       await shadow.dispose()
       expect(executeScript).toHaveBeenCalledWith(expect.stringMatching(/^DROP DATABASE /))
       expect(userPoolEnd).not.toHaveBeenCalled()
+    } finally {
+      executeScript.mockRestore()
+      userPoolEnd.mockRestore()
+      await userPool.end()
+    }
+  })
+
+  it('forwards an idle client error from an external pool and removes the listener without ending the pool', async () => {
+    const userPool = new pg.Pool({ user: 'user', host: 'host', database: 'maindb', port: 5432 })
+    const userPoolEnd = vi.spyOn(userPool, 'end')
+    const onPoolError = vi.fn()
+    const factory = new PrismaPgAdapterFactory(userPool, { disposeExternalPool: true, onPoolError })
+    const executeScript = vi.spyOn(PrismaPgAdapter.prototype, 'executeScript').mockResolvedValue()
+
+    try {
+      const shadow = await factory.connectToShadowDb()
+      const idleError = new Error('idle client failed')
+      expect(() => userPool.emit('error', idleError)).not.toThrow()
+      expect(onPoolError).toHaveBeenCalledTimes(1)
+      expect(onPoolError).toHaveBeenCalledWith(idleError)
+
+      await shadow.dispose()
+
+      expect(userPoolEnd).not.toHaveBeenCalled()
+      expect(userPool.listenerCount('error')).toBe(0)
+      expect(() => userPool.emit('error', new Error('after cleanup'))).toThrow('after cleanup')
+      expect(onPoolError).toHaveBeenCalledTimes(1)
     } finally {
       executeScript.mockRestore()
       userPoolEnd.mockRestore()
