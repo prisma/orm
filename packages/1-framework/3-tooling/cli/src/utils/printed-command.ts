@@ -90,12 +90,34 @@ export function dbMigrateRerun(invocation: CliInvocation): string {
  * that goes with it, and keeps the other flags.
  */
 export function dbMigrateToEmitted(invocation: CliInvocation): string {
+  return cliCommand(invocation, 'db migrate', flagsToEmitted(invocation));
+}
+
+/**
+ * The `db update` that follows a change of the contract source: like {@link dbMigrateToEmitted}, it
+ * goes to the new emitted contract, so it leaves out the user's `--to` and `--permit-policy-change`,
+ * and repeats the run's statements.
+ */
+export function dbUpdateToEmitted(invocation: CliInvocation): string {
+  return cliCommand(invocation, 'db update', [
+    ...flagsToEmitted(invocation),
+    ...(invocation.statementArgs ?? []),
+  ]);
+}
+
+/** The `--to` the run was given, as it was written, when it was given one. */
+export function givenTo(invocation: CliInvocation): string | undefined {
   const given = invocation.rerunArgs ?? [];
-  const kept = given.filter(
+  const at = given.indexOf('--to');
+  return at === -1 ? undefined : given[at + 1];
+}
+
+function flagsToEmitted(invocation: CliInvocation): readonly string[] {
+  const given = invocation.rerunArgs ?? [];
+  return given.filter(
     (word, index) =>
       word !== '--to' && given[index - 1] !== '--to' && word !== '--permit-policy-change',
   );
-  return cliCommand(invocation, 'db migrate', kept);
 }
 
 /**

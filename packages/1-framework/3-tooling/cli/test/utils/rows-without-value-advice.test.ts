@@ -32,6 +32,23 @@ describe('the advice for rows a required field has no value for', () => {
     );
   });
 
+  it('on db update --to, re-runs db update to the emitted contract after the contract source change, and says so', () => {
+    const fix = (reason: 'nullValues' | 'newField') =>
+      dbUpdateError(
+        {
+          ...runnerFailed,
+          conflicts: undefined,
+          rowsWithoutValue: [{ field: 'Item.note', reason, rows: 3, discriminator: false }],
+          planFrom: DATABASE,
+        },
+        { ...FROM_PROJECT, rerunArgs: ['--to', 'production', '--advance-ref', 'production'] },
+      ).nextActions?.find(({ kind }) => kind === 'edit-file')?.label;
+    expect([fix('nullValues'), fix('newField')]).toEqual([
+      'Keep the field optional: make it optional in the contract source again, run `{bin} contract emit`, and run `{bin} db update --advance-ref production` again, which goes to the emitted contract and not to the one `--to production` names',
+      'Make the field optional in the contract source, run `{bin} contract emit`, and run `{bin} db update --advance-ref production` again, which goes to the emitted contract and not to the one `--to production` names',
+    ]);
+  });
+
   it('on db update, names a backfill for every field of the plan that needs one, each once', () => {
     expect(
       dbUpdateError(

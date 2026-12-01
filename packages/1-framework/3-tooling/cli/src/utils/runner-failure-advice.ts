@@ -25,6 +25,8 @@ import {
   dbMigrateRerun,
   dbMigrateToEmitted,
   dbUpdateRerun,
+  dbUpdateToEmitted,
+  givenTo,
   type PrintedPlan,
   printedPath,
   printedPlan,
@@ -220,7 +222,8 @@ export function dbUpdateRowsWithoutValueAdvice(
               ),
             ];
   const [first] = reports;
-  const updateAgain = `${emitStep(invocation)}, and run ${quoted(dbUpdateRerun(invocation))} again`;
+  const to = givenTo(invocation);
+  const updateAgain = `${emitStep(invocation)}, and run ${quoted(dbUpdateToEmitted(invocation))} again${to === undefined ? '' : `, which goes to the emitted contract and not to the one \`--to ${to}\` names`}`;
   if (first?.reason === 'nullValues') {
     const keep = optionalFields([first], 'the field');
     return [

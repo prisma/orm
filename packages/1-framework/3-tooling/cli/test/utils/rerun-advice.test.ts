@@ -86,7 +86,7 @@ const MIGRATE_CASES: readonly AdviceCase[] = [
       ],
     },
     failed: FAILED,
-    reruns: [true, true, false],
+    reruns: [true, true, false, false],
   },
   {
     kind: 'rows that hold a removed enum value',
@@ -191,6 +191,24 @@ const UPDATE_CASES: readonly (AdviceCase & { readonly planFrom?: string })[] = [
       rowsHoldingValue: [{ enumValue: 'Status.OLD', enumName: 'Status', value: 'old', rows: 1 }],
     },
     reruns: [false, true],
+  },
+  {
+    kind: 'rows that hold NULL, kept optional after a contract source change',
+    facts: {
+      rowsWithoutValue: [
+        { field: 'User.age', reason: 'nullValues', rows: 2, discriminator: false },
+      ],
+    },
+    planFrom: FROM,
+    reruns: [false],
+  },
+  {
+    kind: 'a new required field, made optional after a contract source change',
+    facts: {
+      rowsWithoutValue: [{ field: 'User.age', reason: 'newField', rows: 2, discriminator: false }],
+    },
+    planFrom: FROM,
+    reruns: [false],
   },
   { kind: 'any other failure', facts: {}, reruns: [true] },
 ];
