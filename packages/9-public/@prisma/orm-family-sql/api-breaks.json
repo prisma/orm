@@ -2571,7 +2571,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "4daba7fbaa09635a",
-    "reason": "A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
+    "reason": "It uses the set GeneratorFunctionResolution.false.reason, which is now open: a failed resolution may carry a reason a later 8.x release adds, and that member has no `boundCodecIds`, so code that reads `boundCodecIds` after checking `ok` must check `reason` first. A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
   },
   {
     "path": "./family/control",
