@@ -542,7 +542,7 @@ describe('migration plan', () => {
       };
       expect([run.exitCode, envelope.error.code]).toEqual([2, 'MIGRATION.PLANNING_FAILED']);
       expect(envelope.error.nextActions[0]?.label).toContain(
-        'First delete or change the data of storage "task" by hand in each database with this schema, so none of it is left. Then run `prisma-test db update --delete task --db <url>` against one of them: it runs these operations there and records the change for every database with this schema, so db update asks none of them again.',
+        'First make this change by hand in every database whose structure matches this contract: delete the rows of "task" that hold value "epic". Then run `prisma-test db update --delete task --db <url>` against one of those databases: it runs the same operations there and records the change for all of them, so db update asks none of them again.',
       );
     });
 
@@ -562,7 +562,7 @@ describe('migration plan', () => {
       expect([run.exitCode, envelope.error.code]).toEqual([2, 'MIGRATION.PLANNING_FAILED']);
       const route = envelope.error.nextActions[0]?.label ?? '';
       expect(route).toContain(
-        'First make the change these operations make by hand in each database with this schema. Then run `prisma-test db update --db <url>` against one of them: it runs these operations there and records the change for every database with this schema, so db update asks none of them again.',
+        'First make this change by hand in every database whose structure matches this contract: create index "legacy_name_idx". Then run `prisma-test db update --db <url>` against one of those databases: it runs the same operations there and records the change for all of them, so db update asks none of them again.',
       );
       expect(route).not.toContain('plan again');
     });
@@ -580,7 +580,7 @@ describe('migration plan', () => {
       };
       expect([run.exitCode, envelope.error.code]).toEqual([2, 'CLI.CONSENT_REQUIRED']);
       expect(envelope.error.why).toContain(
-        'Deleting is not offered here: the database schema does not change, so no migration runs on a database that already has it, and none can delete the data. To let the data go, first delete the rows of model "Legacy" by hand in each database with this schema. Once the rows are gone, renaming and deleting leave the same result, so answer this question with the rename, which needs no database, or run `prisma-test db update --delete Legacy --db <url>` against any one of them whose change policy lets db update change it. Either way the answer is recorded for every database with this schema, and db update asks none of them again.',
+        'Renaming keeps them as rows of "Archive". Deleting is not offered here: your change leaves the database\'s structure as it is, so db migrate runs no migration on a database that already matches this contract, and the data would stay. To delete the data, first delete the rows of model "Legacy" by hand in every database whose structure matches this contract. Once the rows are gone, renaming and deleting leave the same result, so answer this question with the rename, which needs no database, or run `prisma-test db update --delete Legacy --db <url>` against one of those databases where db update is allowed to make changes. Either way, the answer is recorded for all of those databases, and db update does not ask it on any of them again.',
       );
       expect(await plannedDirs(project)).toEqual(['20260101T0000_initial']);
     });
@@ -844,7 +844,7 @@ describe('migration plan', () => {
       expect(actions).toContain('--delete audit_log');
       expect(actions).not.toContain('--rename audit_log');
       expect(JSON.stringify(envelope)).toContain(
-        'Renaming keeps that data as the data of \\"Archive\\". Deleting the data instead would drop table \\"legacy\\".',
+        'Renaming keeps them as rows of \\"Archive\\"; deleting would drop table \\"legacy\\".',
       );
       expect(await plannedDirs(project)).toEqual(['20260101T0000_initial']);
     });
@@ -1193,7 +1193,7 @@ describe('migration plan', () => {
       }).run(['migration', 'plan', '--json'], { cwd: project.dir });
 
       expect(JSON.stringify(envelopeOf(refused))).toContain(
-        'Deleting the data instead would drop table \\"legacy\\".',
+        'deleting would drop table \\"legacy\\".',
       );
     });
 

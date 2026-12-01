@@ -11,7 +11,7 @@ import {
 import type { SqlStorage } from '@internal/sql-contract/types';
 import { notOk, ok, type Result } from '@internal/utils/result';
 import { planEnumValueRewrites, type StoredValueRewrite } from './enum-value-planning';
-import { modelsText } from './plan-text';
+import { joinedList } from './plan-text';
 import type { SchemaTables } from './schema-tables';
 import type { ReusedTable, StorageRenames } from './storage-renames';
 import {
@@ -106,10 +106,12 @@ function reusedTableRefused(
     rename === undefined
       ? 'Make'
       : `To keep those rows under the new model, pass ${rename}, which needs no "${call.operationClass}" operation. To let them go, make`;
+  const removed = `model "${modelStatementText(contracts.fromContract, reused.model)}"`;
+  const added = `${stored.length === 1 ? 'model' : 'models'} ${joinedList(stored.map((model) => `"${modelStatementText(contracts.contract, model)}"`))}`;
   return {
     kind: 'unsupportedOperation',
-    summary: `Cannot delete the rows of ${modelsText([reused.model])}: the plan does not allow "${call.operationClass}" operations`,
-    why: `The contract removes ${modelsText([reused.model])} and stores new ${modelsText(stored)} in its table "${reused.table}", so the plan first deletes the rows of ${modelsText([reused.model])}, which is a "${call.operationClass}" operation, and this command plans only ${allowed} operations. ${instead} the change with a command that allows "${call.operationClass}" operations, such as db update or migration plan.`,
+    summary: `Cannot delete the rows of ${removed}: the plan does not allow "${call.operationClass}" operations`,
+    why: `Your change removes ${removed} and stores new ${added} in its table "${reused.table}", so the rows of ${removed} must be deleted first, which is a "${call.operationClass}" operation, and this command plans only ${allowed} operations. ${instead} the change with a command that allows "${call.operationClass}" operations, such as db update or migration plan.`,
     refusedOperationClass: call.operationClass,
     location: { namespaceId: reused.namespaceId, entityKind: 'table', entityName: reused.table },
   };

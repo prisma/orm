@@ -67,6 +67,7 @@ const family = {
   introspect: async () => ({ tables: {} }),
   deserializeContract: (json: unknown) => json as Contract,
   toOperationPreview: () => ({ statements: [] }),
+  storageNameOf: (operation: { readonly id: string }) => operation.id,
 } as unknown as ControlFamilyInstance<'sql', unknown>;
 
 const app = asNamespaceId('app');

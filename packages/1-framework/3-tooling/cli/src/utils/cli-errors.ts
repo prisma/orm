@@ -1011,7 +1011,11 @@ export interface UnreadableSnapshot {
 }
 
 const DELETE_FOLDER_COST =
-  "db update then cannot tell when a new model, field or enum value takes the place of a removed one in the database, so it does not ask before the new one reads the removed one's data, and a ref or migration plan --from that names this contract no longer finds it";
+  'db update then cannot tell when your change removes a model, field or enum value and adds a new one stored in the same place, so it does not ask what to do with the data already stored there; and a ref, or a migration plan --from, that names the contract this snapshot holds can no longer find that contract';
+
+function deletingTheFolder(snapshot: UnreadableSnapshot): string {
+  return `Deleting the folder ${snapshot.directory}, by that fix or by hand, means that ${DELETE_FOLDER_COST}`;
+}
 
 /**
  * How an unreadable contract snapshot is put right, said by every command that finds one: the fix
@@ -1021,7 +1025,7 @@ const DELETE_FOLDER_COST =
  */
 export function unreadableSnapshotAdvice(snapshot: UnreadableSnapshot): string {
   if (snapshot.remedy !== undefined) {
-    return `${snapshot.remedy.fix} Deleting the folder ${snapshot.directory}, by that fix or by hand, means that ${DELETE_FOLDER_COST}.`;
+    return `${snapshot.remedy.fix} ${deletingTheFolder(snapshot)}.`;
   }
   return `Restore it from version control, then run the command again. If no good copy exists, delete the folder ${snapshot.directory}: ${DELETE_FOLDER_COST}.`;
 }
@@ -1036,7 +1040,7 @@ export function errorContractSnapshotUnreadable(snapshot: UnreadableSnapshot): A
     'MIGRATION.CONTRACT_SNAPSHOT_UNREADABLE',
     'Cannot plan: the contract snapshot of the contract the database is at cannot be read',
     {
-      why: `The contract snapshot ${snapshot.path} holds the contract the database is at, and it cannot be read: ${snapshot.reason}. Without it db update cannot tell when a new model, field or enum value of this contract takes the place of one the earlier contract had, so it would not ask before the new one reads the earlier one's data.`,
+      why: `The contract snapshot ${snapshot.path} holds the contract the database is at, and it cannot be read: ${snapshot.reason}. Without this file, db update cannot tell when your change removes a model, field or enum value and adds a new one stored in the same place. It would then not ask what to do with the data already stored there, and the app would read that data as the new model's, field's or enum value's.`,
       fix: unreadableSnapshotAdvice(snapshot),
       nextActions:
         snapshot.remedy === undefined
@@ -1046,12 +1050,7 @@ export function errorContractSnapshotUnreadable(snapshot: UnreadableSnapshot): A
                 `If no good copy exists, delete the folder ${snapshot.directory}, knowing that ${DELETE_FOLDER_COST}`,
               ),
             ]
-          : [
-              ...snapshot.remedy.nextActions,
-              chooseAction(
-                `Deleting the folder ${snapshot.directory}, however it is done, means that ${DELETE_FOLDER_COST}`,
-              ),
-            ],
+          : [...snapshot.remedy.nextActions, chooseAction(deletingTheFolder(snapshot))],
       meta: { path: snapshot.path, reason: snapshot.reason },
     },
   );

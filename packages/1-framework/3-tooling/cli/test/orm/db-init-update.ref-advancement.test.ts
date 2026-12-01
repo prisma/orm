@@ -404,9 +404,13 @@ describe.each([
         {
           code: 'MIGRATION.CONTRACT_SNAPSHOT_NOT_WRITTEN',
           severity: 'warn',
-          summary: `${changed}, but the contract snapshot of storage ${SIGNATURE_HASH} was not written`,
+          summary: expect.stringMatching(
+            new RegExp(
+              `^${changed}, but the contract snapshot \\S*migrations/snapshots/${SIGNATURE_HASH}/contract\\.json was not written$`,
+            ),
+          ),
           why: expect.stringMatching(
-            /EACCES.*\. The next db update plans from this snapshot as the contract the database is at, for example to resolve --rename\.$/,
+            /EACCES.*\. The next db update needs this snapshot as the contract the database is at, for example to know what a --rename renames\.$/,
           ),
           nextActions: [
             {

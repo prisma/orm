@@ -2,6 +2,7 @@ import { ormConfigSection } from '@internal/config-loader';
 import {
   APP_SPACE_ID,
   type MigrationPlannerConflict,
+  type MigrationSubjectJson,
   migrationSubjectJson,
 } from '@internal/framework-components/control';
 import { canonicalizeJson } from '@internal/framework-components/utils';
@@ -13,6 +14,7 @@ import { spaceMigrationDirectory, spaceRefsDirectory } from '@internal/migration
 import { ifDefined } from '@internal/utils/defined';
 import { InvariantError } from '@internal/utils/invariant-error';
 import { isStructuredError } from '@internal/utils/structured-error';
+import type { FutureCase } from '@internal/utils/types';
 import type { Block, Presentations } from '@prisma/cli-engine';
 import { flag, noDataLines } from '@prisma/cli-engine';
 import {
@@ -40,14 +42,17 @@ import {
 } from '../../control-api/operations/plan-arguments';
 import type { RefPointerWriter } from '../../control-api/operations/ref-advancement';
 import { retryCommandFor } from '../../control-api/operations/ref-resolution';
-import { prepareAppliedSnapshot } from '../../control-api/operations/storage-contract';
+import {
+  MATCHING_DATABASE,
+  prepareAppliedSnapshot,
+  STRUCTURE_UNCHANGED,
+} from '../../control-api/operations/storage-contract';
 import { matchConsents } from '../../control-api/statements/plan-questions';
 import type { AppliedStatementReport } from '../../control-api/statements/report-applied-statements';
 import { renamedAndDeleted } from '../../control-api/statements/resolve-statements';
 import { statementFlag } from '../../control-api/statements/statement-flag';
 import {
   ENTITY_WORDS,
-  isKnownKind,
   isStatementVerb,
   type StatementText,
 } from '../../control-api/statements/statement-text';
@@ -118,42 +123,42 @@ function unchangedStorageDeleteWarning(
   const edits = applied.flatMap((report) => {
     if (report.verb !== 'delete' || !('subject' in report.statement)) return [];
     const { statement, description } = report;
-    const { kind } = statement.subject;
-    if (!isKnownKind(kind)) {
-      throw new InvariantError(`db update applied a statement of the subject kind "${kind}".`);
-    }
-    const named = description.startsWith('delete ')
-      ? description.slice('delete '.length)
-      : ENTITY_WORDS[kind];
     const stored = deletedEnumValues.find(
       ({ subject }) => canonicalizeJson(subject) === canonicalizeJson(statement.subject),
     );
-    return [byHandEdit(kind, named, stored)];
+    return [byHandEdit(statement.subject.kind, description, stored)];
   });
-  return `The database schema did not change, so db update recorded this answer for every database with this schema and does not ask the others. In each other database that still holds the deleted data, do by hand what this run did: ${edits.join('; ')}. A database you already changed needs nothing more.`;
+  return `${STRUCTURE_UNCHANGED}, so db update recorded this answer for every ${MATCHING_DATABASE}, and will not ask it on the others. Any of those databases that still holds the data this run deleted needs the same change by hand: ${edits.join('; ')}. A database you already changed needs nothing more.`;
 }
 
 function byHandEdit(
-  kind: keyof typeof ENTITY_WORDS,
-  named: string,
+  kind: MigrationSubjectJson['kind'],
+  description: string,
   stored: DeletedEnumValue | undefined,
 ): string {
+  const named = (word: string) =>
+    description.startsWith('delete ') ? description.slice('delete '.length) : word;
   switch (kind) {
     case 'model':
-      return `delete the rows of ${named}`;
+      return `delete the rows of ${named(ENTITY_WORDS.model)}`;
     case 'enumValue': {
-      const value = stored?.value ?? `value of ${named}`;
-      const notTheNewMember =
+      const value = stored?.value ?? `the stored value of ${named(ENTITY_WORDS.enumValue)}`;
+      const notTheNewOne =
         stored?.alsoStoredBy === undefined
           ? ''
-          : ` (not "${stored.alsoStoredBy}", which stores ${value} too)`;
-      return `change each stored ${value} to the value of another member of the enum${notTheNewMember}, or to no value where the field is optional`;
+          : ` (not "${stored.alsoStoredBy}", which is stored as ${value} too)`;
+      return `give each row that holds ${value} the stored value of another enum value of the same enum${notTheNewOne}, or no value where the field is optional`;
     }
     case 'field':
+      return `change the values of ${named(ENTITY_WORDS.field)} to what the new field should hold`;
     case 'valueObjectField':
-      return `change the values of ${named} to what the new field should hold`;
+      return `change the values of ${named(ENTITY_WORDS.valueObjectField)} to what the new field should hold`;
     case 'storage':
-      return `delete the data of ${named}`;
+      return `delete the data of ${named(ENTITY_WORDS.storage)}`;
+    default: {
+      const later: FutureCase = kind;
+      throw new InvariantError(`db update applied a statement of the subject kind "${later}".`);
+    }
   }
 }
 

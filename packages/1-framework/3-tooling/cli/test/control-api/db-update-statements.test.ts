@@ -18,7 +18,7 @@ import {
 } from './db-update-statement-fixtures';
 
 const DELETING_COSTS =
-  /^Deleting the folder \S+, however it is done, means that db update then cannot tell when a new model, field or enum value takes the place of a removed one/;
+  /^Deleting the folder \S+, by that fix or by hand, means that db update then cannot tell when your change removes a model, field or enum value and adds a new one stored in the same place/;
 
 function escaped(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -187,7 +187,7 @@ describe('executeDbUpdate with statements', () => {
     expect(failure?.fix).not.toMatch(/If you delete the folder .* instead/);
     expect(
       failure?.fix?.split(
-        'db update then cannot tell when a new model, field or enum value takes the place',
+        'db update then cannot tell when your change removes a model, field or enum value and adds a new one stored in the same place',
       ),
     ).toHaveLength(2);
     expect(calls).toEqual([]);

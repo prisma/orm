@@ -232,7 +232,7 @@ describe('db update --rename', () => {
           alsoStoredBy: 'Status.VOIDED',
         },
       ],
-      edit: 'change each stored "cancelled" to the value of another member of the enum (not "Status.VOIDED", which stores "cancelled" too), or to no value where the field is optional',
+      edit: 'give each row that holds "cancelled" the stored value of another enum value of the same enum (not "Status.VOIDED", which is stored as "cancelled" too), or no value where the field is optional',
     },
     {
       subject: { kind: 'field', model: 'User', field: 'nick' },
@@ -261,7 +261,7 @@ describe('db update --rename', () => {
       expect(run.events).toContainEqual({
         kind: 'message',
         severity: 'warn',
-        text: `The database schema did not change, so db update recorded this answer for every database with this schema and does not ask the others. In each other database that still holds the deleted data, do by hand what this run did: ${edit}. A database you already changed needs nothing more.`,
+        text: `Your change leaves the database's structure as it is, so db update recorded this answer for every database whose structure matches this contract, and will not ask it on the others. Any of those databases that still holds the data this run deleted needs the same change by hand: ${edit}. A database you already changed needs nothing more.`,
       });
     },
   );
@@ -299,7 +299,7 @@ describe('db update --rename', () => {
       '{ not json',
     );
     expect(JSON.stringify(run.events)).toContain(
-      'db update recorded this answer for every database with this schema',
+      'db update recorded this answer for every database whose structure matches this contract',
     );
   });
 
@@ -1484,7 +1484,7 @@ describe('db update', () => {
         expect([
           stored.includes('"Account"'),
           JSON.stringify(run.events).includes(
-            'Kept the existing contract snapshot of this database schema',
+            'This run kept the existing contract snapshot, the earlier contract that db update plans from',
           ),
         ]).toEqual([kept, kept]);
       },
@@ -1523,7 +1523,9 @@ describe('db update', () => {
       const texts = JSON.stringify(run.events);
       expect([
         texts.includes('Kept the contract snapshot'),
-        texts.includes('db update recorded this answer for every database with this schema'),
+        texts.includes(
+          'db update recorded this answer for every database whose structure matches this contract',
+        ),
       ]).toEqual([true, false]);
     });
 

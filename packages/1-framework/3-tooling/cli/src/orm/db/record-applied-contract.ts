@@ -2,6 +2,8 @@ import { ifDefined } from '@internal/utils/defined';
 import { isInvariantError } from '@internal/utils/invariant-error';
 import type { Diagnostic } from '@prisma/cli-engine/protocol';
 import {
+  contractSnapshotFile,
+  MATCHING_DATABASE,
   type RecordedStorageContract,
   recordStorageContract,
 } from '../../control-api/operations/storage-contract';
@@ -40,28 +42,32 @@ export async function recordAppliedContract(
 ): Promise<RecordedAppliedContract> {
   try {
     const recorded = await recordStorageContract(args);
-    return recorded.ok ? recorded.value : notWritten(args.hash, recorded.failure, run);
+    return recorded.ok ? recorded.value : notWritten(args, recorded.failure, run);
   } catch (error) {
     if (isInvariantError(error)) throw error;
-    return notWritten(args.hash, error, run);
+    return notWritten(args, error, run);
   }
 }
 
-function notWritten(hash: string, error: unknown, run: AppliedRun): RecordedAppliedContract {
+function notWritten(
+  { migrationsDir, hash }: { readonly migrationsDir: string; readonly hash: string },
+  error: unknown,
+  run: AppliedRun,
+): RecordedAppliedContract {
   const reason = error instanceof Error ? error.message : String(error);
   const causeCode = Reflect.get(Object(error), 'code');
   const { answer } = run;
   const deletes = answer?.applied.some(({ verb }) => verb === 'delete') === true;
   const why =
     answer === undefined
-      ? `Could not write it: ${reason}. The next db update plans from this snapshot as the contract the database is at, for example to resolve --rename.`
-      : `Could not write it: ${reason}. So this run's answer (${andList(answer.applied.map(({ description }) => description))}) is not recorded, and the next db update against any database with this schema asks it again.${deletes ? ' The command below repeats the --delete, which deletes whatever new data the app has written in place of the deleted data by then, so run it before the app writes any.' : ''}`;
+      ? `Could not write it: ${reason}. The next db update needs this snapshot as the contract the database is at, for example to know what a --rename renames.`
+      : `Could not write it: ${reason}. This run's answer (${andList(answer.applied.map(({ description }) => description))}) is therefore not recorded, and the next db update against any ${MATCHING_DATABASE} asks again.${deletes ? ' The command below answers with --delete again, which deletes any data the app has written in the meantime, so run it before the app writes new data.' : ''}`;
   return {
     kind: 'not-written',
     diagnostic: {
       code: 'MIGRATION.CONTRACT_SNAPSHOT_NOT_WRITTEN',
       severity: 'warn',
-      summary: `${run.changed}, but the contract snapshot of storage ${hash} was not written`,
+      summary: `${run.changed}, but the contract snapshot ${contractSnapshotFile(migrationsDir, hash)} was not written`,
       why,
       nextActions: [
         answer === undefined

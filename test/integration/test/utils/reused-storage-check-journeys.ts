@@ -106,7 +106,7 @@ export async function reusedKeyColumnRouteJourney(journey: StoredNameJourney): P
     (error.nextActions ?? []).map(({ label }) => label).join('\n'),
     'K2.03: the route',
   ).toContain(
-    'To give the new field values of its own instead, pass that rename, then, in each database, change the values yourself: those of the column, and those of the columns of table "posts" that refer to them.',
+    'To give the new field its own values instead, pass that rename, then, in each database, change the values yourself: those of the column, and those of the columns of table "posts" that refer to them.',
   );
   if (journey.command === 'db update') {
     await planAndApply(journey, ['--rename', 'User.id:User.userId'], 'K2.04');

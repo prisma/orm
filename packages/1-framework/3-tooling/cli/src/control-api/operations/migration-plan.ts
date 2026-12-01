@@ -32,7 +32,6 @@ import { notOk, ok, type Result } from '@internal/utils/result';
 import type { FutureCase } from '@internal/utils/types';
 import { type } from 'arktype';
 import { join, relative } from 'pathe';
-import { andList } from '../../utils/and-list';
 import {
   type CliErrorConflict,
   CliStructuredError,
@@ -82,12 +81,7 @@ import {
 } from '../statements/report-applied-statements';
 import { resolveStatements } from '../statements/resolve-statements';
 import { statementFlag } from '../statements/statement-flag';
-import {
-  ENTITY_WORDS,
-  isKnownKind,
-  isPlannedStatement,
-  type StatementText,
-} from '../statements/statement-text';
+import { isPlannedStatement, type StatementText } from '../statements/statement-text';
 import { reportTemporaryValues, type TemporaryValueReport } from '../statements/temporary-values';
 import type { ControlClient } from '../types';
 import { errorFromCaught, readFailureReportedAsItself } from './caught-errors';
@@ -114,7 +108,13 @@ import {
   resolveToForPlan,
 } from './plan-resolution';
 import { renderSnapshotDeclarations } from './snapshot-declarations';
-import { type ContractIR, type PendingContractIR, recordStorageContract } from './storage-contract';
+import {
+  type ContractIR,
+  MATCHING_DATABASE,
+  type PendingContractIR,
+  recordStorageContract,
+  STRUCTURE_UNCHANGED,
+} from './storage-contract';
 
 function isEnoent(error: unknown): boolean {
   return error instanceof Error && 'code' in error && error.code === 'ENOENT';
@@ -246,6 +246,7 @@ async function runPlannerLeg(
   ownership: SchemaOwnership,
   snapshotsImportPath: string,
   migrationModule: string,
+  storageNameOf: (operation: MigrationPlanOperation) => string,
   refused: (conflicts: readonly MigrationPlannerConflict[]) => CliStructuredError = (conflicts) =>
     errorMigrationPlanningFailed({ conflicts: castAs<readonly CliErrorConflict[]>(conflicts) }),
 ): Promise<Result<PlannerSuccess, CliStructuredError>> {
@@ -304,6 +305,8 @@ async function runPlannerLeg(
       : { id: op.id, label: op.label, operationClass: op.operationClass },
   );
   const position = resolvedPositions(listed);
+  const storedAs = (operation: MigrationPlanOperation | undefined) =>
+    operation === undefined ? undefined : storageNameOf(operation);
   return ok({
     plannedOps,
     listedOps: listed.filter((op): op is OperationSummary => op !== undefined),
@@ -317,6 +320,7 @@ async function runPlannerLeg(
         label,
         ...ifDefined('keepDataAdvice', keepDataAdvice),
         ...ifDefined('keepDataEdit', keepDataEdit),
+        ...ifDefined('storedAs', storedAs(resolved[operationIndex])),
       }),
     ),
     accessChanges: plannerResult.accessChanges.map(({ operationIndex, subject, widens }) => {
@@ -933,6 +937,8 @@ async function executeMigrationPlanCommandInner(
       return refused === undefined ? leg : notOk(refused);
     };
     const planner = migrations.createPlanner(controlAdapter);
+    const storageNameOf = (operation: MigrationPlanOperation) =>
+      familyInstance.storageNameOf(operation);
     const planDestination: PlanDestination = {
       hash: toStorageHash,
       isEmitted: options.to === undefined,
@@ -1017,6 +1023,7 @@ async function executeMigrationPlanCommandInner(
         aggregate,
         snapshotsImportPathFrom(baselinePackageDir, migrationsDir),
         migrationModule.value,
+        storageNameOf,
       );
       if (!baselineLeg.ok) {
         return baselineLeg;
@@ -1039,6 +1046,7 @@ async function executeMigrationPlanCommandInner(
           aggregate,
           snapshotsImportPathFrom(deltaPackageDir, migrationsDir),
           migrationModule.value,
+          storageNameOf,
           refusedWith(texts, resolved),
         );
       const plannedDelta = await planBaselineDelta(statementTexts, statements);
@@ -1251,6 +1259,7 @@ async function executeMigrationPlanCommandInner(
         aggregate,
         snapshotsImportPathFrom(packageDir, migrationsDir),
         migrationModule.value,
+        storageNameOf,
         refusedWith(texts, resolved),
       );
     const plannedDelta = await planDelta(statementTexts, statements);
@@ -1381,29 +1390,33 @@ async function executeMigrationPlanCommandInner(
 function sameStorageDelete(invocation: CliInvocation): DeleteUnavailable {
   const dbUpdate = (verb: 'rename' | 'delete', text: string) =>
     `\`${cliCommand(invocation, 'db update', [statementFlag({ verb, text })])}\``;
-  const anyDatabase = (flag: string) =>
-    `run ${flag} against any one of them whose change policy lets db update change it`;
+  const anyDatabase = (command: string) =>
+    `run ${command} against one of those databases where db update is allowed to make changes`;
   const records =
-    'Either way the answer is recorded for every database with this schema, and db update asks none of them again.';
-  return ({ kind, described, text, rename, stored }) => {
-    const unavailable =
-      'Deleting is not offered here: the database schema does not change, so no migration runs on a database that already has it, and none can delete the data.';
+    'Either way, the answer is recorded for all of those databases, and db update does not ask it on any of them again.';
+  const unavailable = `Deleting is not offered here: ${lowerFirst(STRUCTURE_UNCHANGED)}, so db migrate runs no migration on a database that already matches this contract, and the data would stay.`;
+  return ({ kind, described, text, rename, stored, storedAs }) => {
     const recordGone = (once: string) =>
       `${once}, renaming and deleting leave the same result, so answer this question with the rename, which needs no database, or ${anyDatabase(dbUpdate('delete', text))}. ${records}`;
     switch (kind) {
       case 'field':
-      case 'valueObjectField':
-        return `${unavailable} To give the new field values of its own, first change the values of ${described}, by hand in each database with this schema, to what the new field should hold. Then answer this question with the rename, which needs no database, or ${anyDatabase(dbUpdate('rename', rename))}: it changes nothing there. ${records}`;
+      case 'valueObjectField': {
+        const values =
+          storedAs === undefined
+            ? `the values of ${described}`
+            : `the values stored under "${storedAs}"`;
+        return `${unavailable} To give the new field its own values, first change ${values}, by hand in every ${MATCHING_DATABASE}, to what the new field should hold. Then answer this question with the rename, which needs no database, or ${anyDatabase(dbUpdate('rename', rename))}: it changes nothing there. ${records}`;
+      }
       case 'enumValue': {
-        const value = stored?.value ?? `the value of ${described}`;
-        const notTheNewMember =
+        const value = stored?.value ?? `the stored value of ${described}`;
+        const notTheNewOne =
           stored?.alsoStoredBy === undefined
             ? ''
-            : ` (not "${stored.alsoStoredBy}", which stores ${value} too)`;
-        return `${unavailable} To let the data go, first change each stored ${value}, by hand in each database with this schema, to the value of another member of the enum${notTheNewMember}, or to no value where the field is optional. ${recordGone(`Once no row holds ${value}`)}`;
+            : ` "${stored.alsoStoredBy}" will not do, because it is stored as ${value} too.`;
+        return `${unavailable} To delete the data, first find the rows that hold ${value} in every ${MATCHING_DATABASE}, and by hand give each one the stored value of another enum value of the same enum, or no value where the field is optional.${notTheNewOne} ${recordGone(`Once no row holds ${value}`)}`;
       }
       case 'model':
-        return `${unavailable} To let the data go, first delete the rows of ${described} by hand in each database with this schema. ${recordGone('Once the rows are gone')}`;
+        return `${unavailable} To delete the data, first delete the rows of ${described} by hand in every ${MATCHING_DATABASE}. ${recordGone('Once the rows are gone')}`;
       case 'storage':
         throw new InvariantError(
           `Unreachable: data no model stores is never renamed, so its question has no answer to route: ${described}`,
@@ -1414,6 +1427,10 @@ function sameStorageDelete(invocation: CliInvocation): DeleteUnavailable {
       }
     }
   };
+}
+
+function lowerFirst(text: string): string {
+  return `${text.charAt(0).toLowerCase()}${text.slice(1)}`;
 }
 
 /**
@@ -1430,34 +1447,22 @@ function sameStorageRefusal(
   statements: readonly StatementText[],
   invocation: CliInvocation,
 ): CliStructuredError {
-  const names = [
-    ...new Map(
-      leg.dataLoss.map(({ subject }) => {
-        const { kind } = subject;
-        if (!isKnownKind(kind)) {
-          throw new InvariantError(`The planner gave a subject of the kind "${kind}".`);
-        }
-        const text = subjectText(subject, { origin, destination, statements });
-        return [text, { kind, text }] as const;
-      }),
-    ).values(),
+  const deleted = [
+    ...new Set(
+      leg.dataLoss.map(({ subject }) => subjectText(subject, { origin, destination, statements })),
+    ),
   ];
-  const removed = names.map(({ kind, text }) => `${ENTITY_WORDS[kind]} "${text}"`);
   const flags = [
     ...statements.map(statementFlag),
-    ...names.map(({ text }) => statementFlag({ verb: 'delete', text })),
+    ...deleted.map((text) => statementFlag({ verb: 'delete', text })),
   ];
-  const labels = labelsText(leg.plannedOps.map(({ label }) => label));
-  const byHand =
-    removed.length === 0
-      ? 'First make the change these operations make by hand in each database with this schema.'
-      : `First delete or change the data of ${andList(removed)} by hand in each database with this schema, so none of it is left.`;
+  const change = lowerFirst(labelsText(leg.plannedOps.map(({ label }) => label)));
   return errorMigrationPlanningFailed({
     conflicts: [
       {
         kind: 'unsupportedOperation',
-        summary: `Cannot write a migration to ${labels.charAt(0).toLowerCase()}${labels.slice(1)}: the database schema does not change`,
-        why: `A migration changes the database schema, and db migrate refuses one that leaves the schema as it was, so no database that already has this schema would run it. ${byHand} Then run \`${cliCommand(invocation, 'db update', flags)}\` against one of them: it runs these operations there and records the change for every database with this schema, so db update asks none of them again.`,
+        summary: `Cannot write a migration to ${change}: ${lowerFirst(STRUCTURE_UNCHANGED)}`,
+        why: `A migration changes the database's structure, and db migrate refuses one that does not, because a database that already matches this contract would never run it. First make this change by hand in every ${MATCHING_DATABASE}: ${change}. Then run \`${cliCommand(invocation, 'db update', flags)}\` against one of those databases: it runs the same operations there and records the change for all of them, so db update asks none of them again.`,
       },
     ],
   });

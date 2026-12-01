@@ -1270,6 +1270,15 @@
 ./target/op-factory-call: class DataTransformCall, required method importRequirements(): readonly ImportRequirement[]
 ./target/op-factory-call: class DataTransformCall, required method renderTypeScript(): string
 ./target/op-factory-call: class DataTransformCall, required method toOp(_lowerer?: Lowerer): Promise<Op>
+./target/op-factory-call: class DeleteEveryRowCall extends SqliteOpFactoryCallNode
+./target/op-factory-call: class DeleteEveryRowCall, constructor(tableName: string)
+./target/op-factory-call: class DeleteEveryRowCall, readonly required property factoryName: "deleteEveryRow"
+./target/op-factory-call: class DeleteEveryRowCall, readonly required property label: string
+./target/op-factory-call: class DeleteEveryRowCall, readonly required property operationClass: "destructive"
+./target/op-factory-call: class DeleteEveryRowCall, readonly required property tableName: string
+./target/op-factory-call: class DeleteEveryRowCall, required method importRequirements(): readonly ImportRequirement[]
+./target/op-factory-call: class DeleteEveryRowCall, required method renderTypeScript(): string
+./target/op-factory-call: class DeleteEveryRowCall, required method toOp(): Op
 ./target/op-factory-call: class DeleteRowsCall extends SqliteOpFactoryCallNode
 ./target/op-factory-call: class DeleteRowsCall, constructor(tableName: string, columnName: string, value: number | string, codec?: StoredValueCodec, cascade?: readonly CascadingForeignKey[])
 ./target/op-factory-call: class DeleteRowsCall, readonly required property cascade: readonly CascadingForeignKey[]
@@ -1525,6 +1534,15 @@
 ./target: class DataTransformCall, required method importRequirements(): readonly ImportRequirement[]
 ./target: class DataTransformCall, required method renderTypeScript(): string
 ./target: class DataTransformCall, required method toOp(_lowerer?: Lowerer): Promise<Op>
+./target: class DeleteEveryRowCall extends SqliteOpFactoryCallNode
+./target: class DeleteEveryRowCall, constructor(tableName: string)
+./target: class DeleteEveryRowCall, readonly required property factoryName: "deleteEveryRow"
+./target: class DeleteEveryRowCall, readonly required property label: string
+./target: class DeleteEveryRowCall, readonly required property operationClass: "destructive"
+./target: class DeleteEveryRowCall, readonly required property tableName: string
+./target: class DeleteEveryRowCall, required method importRequirements(): readonly ImportRequirement[]
+./target: class DeleteEveryRowCall, required method renderTypeScript(): string
+./target: class DeleteEveryRowCall, required method toOp(): Op
 ./target: class DeleteRowsCall extends SqliteOpFactoryCallNode
 ./target: class DeleteRowsCall, constructor(tableName: string, columnName: string, value: number | string, codec?: StoredValueCodec, cascade?: readonly CascadingForeignKey[])
 ./target: class DeleteRowsCall, readonly required property cascade: readonly CascadingForeignKey[]

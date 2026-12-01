@@ -480,7 +480,7 @@ describe('db update --to bundle resolution', () => {
             description: 'delete model "Account"',
           },
           repeat:
-            ' The command below repeats the --delete, which deletes whatever new data the app has written in place of the deleted data by then, so run it before the app writes any.',
+            ' The command below answers with --delete again, which deletes any data the app has written in the meantime, so run it before the app writes new data.',
           prompted,
         })),
         {
@@ -495,7 +495,7 @@ describe('db update --to bundle resolution', () => {
             description: 'delete model "billing.Invoice"',
           },
           repeat:
-            ' The command below repeats the --delete, which deletes whatever new data the app has written in place of the deleted data by then, so run it before the app writes any.',
+            ' The command below answers with --delete again, which deletes any data the app has written in the meantime, so run it before the app writes new data.',
           prompted: false,
         },
       ].map((testCase) => ({ ...testCase, mode })),
@@ -546,10 +546,14 @@ describe('db update --to bundle resolution', () => {
             {
               code: 'MIGRATION.CONTRACT_SNAPSHOT_NOT_WRITTEN',
               severity: 'warn',
-              summary: `Database updated, but the contract snapshot of storage ${HASH_A} was not written`,
+              summary: expect.stringMatching(
+                new RegExp(
+                  `^Database updated, but the contract snapshot \\S*migrations/snapshots/${HASH_A}/contract\\.json was not written$`,
+                ),
+              ),
               why: expect.stringMatching(
                 new RegExp(
-                  `^Could not write it: .*EACCES.*\\. So this run's answer \\(${escapeRegExp(applied.description)}\\) is not recorded, and the next db update against any database with this schema asks it again\\.${escapeRegExp(repeat)}$`,
+                  `^Could not write it: .*EACCES.*\\. This run's answer \\(${escapeRegExp(applied.description)}\\) is therefore not recorded, and the next db update against any database whose structure matches this contract asks again\\.${escapeRegExp(repeat)}$`,
                 ),
               ),
               nextActions: [

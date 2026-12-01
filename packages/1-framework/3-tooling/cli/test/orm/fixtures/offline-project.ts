@@ -408,6 +408,7 @@ export function offlineConfig(options: {
         deserializeContract: options.storageAsClassInstance
           ? deserializeIntoStorageInstance
           : (json: unknown) => json,
+        storageNameOf: (operation: { readonly id: string }) => operation.id,
       }),
     },
     target: {

@@ -456,7 +456,17 @@ export async function executeRun<TFamilyId extends string, TTargetId extends str
       planned: planned.value,
       orderedResolutions,
       subjects,
-      dataLoss: labelled(subjects.dataLoss).map((entry) => ({ ...entry, loss: entry.loss })),
+      dataLoss: labelled(subjects.dataLoss).map((entry) => {
+        const operation = operations[entry.operationIndex];
+        return {
+          ...entry,
+          loss: entry.loss,
+          ...ifDefined(
+            'storedAs',
+            operation === undefined ? undefined : familyInstance.storageNameOf(operation),
+          ),
+        };
+      }),
       accessChanges: labelled(subjects.accessChanges),
       temporaryValues: subjects.temporaryValues,
       ...ifDefined(

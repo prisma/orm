@@ -267,7 +267,7 @@ describe('SQLite planner, variants', () => {
         subject: { kind: 'model', ...bug },
         loss: 'drop',
         keepDataAdvice:
-          'Rows of "features" may reference the deleted rows of "tasks". SQLite migrations run with foreign keys off, so the migration leaves those rows in place and then fails at PRAGMA foreign_key_check: delete or change them first. A delete you run by hand with foreign keys on acts on them as each foreign key\'s ON DELETE says.',
+          'Rows of "features" may reference rows of "tasks". SQLite migrations run with foreign keys off, so a migration that deletes the rows of "tasks" leaves those rows of "features" in place, and then fails at PRAGMA foreign_key_check. So before the migration runs, delete or change those rows of "features". If you delete the rows of "tasks" by hand with foreign keys on, SQLite acts on the rows of "features" as each foreign key\'s ON DELETE says.',
       }),
     ]);
   });

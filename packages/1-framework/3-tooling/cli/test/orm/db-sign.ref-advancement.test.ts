@@ -37,7 +37,8 @@ import {
   targetedContractJson,
 } from './fixtures/snapshot-planner';
 
-const KEPT = 'Kept the existing contract snapshot of this database schema';
+const KEPT =
+  'This run kept the existing contract snapshot, the earlier contract that db update plans from for every database whose structure matches this contract. Moving from that earlier contract';
 
 const HASH_B = `55bada2${'0'.repeat(57)}`;
 const SNAPSHOT_B_DTS = 'export type Contract = { b: true };\n';

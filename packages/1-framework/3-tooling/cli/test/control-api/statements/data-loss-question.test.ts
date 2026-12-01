@@ -230,6 +230,7 @@ describe('dataLossQuestion for storage a new object takes', () => {
       label: 'Delete every row of "accounts"',
       subject,
       loss: 'drop',
+      storedAs: 'public.accounts',
     }) as const;
   const contractsOf = (origin: typeof destination, target: typeof destination) => ({
     origin,
@@ -240,7 +241,7 @@ describe('dataLossQuestion for storage a new object takes', () => {
     temporaryValues: [],
   });
 
-  it('says the new model is stored where the removed one was', () => {
+  it('says what the change does to the rows of the removed model, and what each answer does', () => {
     const question = dataLossQuestion(
       loss({ kind: 'model', namespaceId: app, model: 'Account' }),
       contractsOf(
@@ -249,7 +250,25 @@ describe('dataLossQuestion for storage a new object takes', () => {
       ),
     );
     expect(question.question).toBe(
-      'The contract removes model "Account" and adds model "Person" in its place in the database, where the data of "Account" still is. Renaming keeps that data as the data of "Person". Deleting the data instead would delete every row of "accounts".',
+      'Your change removes model "Account" and adds model "Person", stored under the same name, "public.accounts". The rows of "Account" are still there, so they would become rows of "Person". Renaming keeps them as rows of "Person"; deleting would delete every row of "accounts".',
+    );
+  });
+
+  it('says the place is the same without naming it when the operation names no stored object', () => {
+    const { storedAs: _storedAs, ...unnamed } = loss({
+      kind: 'model',
+      namespaceId: app,
+      model: 'Account',
+    });
+    const question = dataLossQuestion(
+      unnamed,
+      contractsOf(
+        contractOf({ app: { models: { Account: { storage: { table: 'accounts' } } } } }),
+        contractOf({ app: { models: { Person: { storage: { table: 'accounts' } } } } }),
+      ),
+    );
+    expect(question.question).toBe(
+      'Your change removes model "Account" and adds model "Person", stored in the same place in the database. The rows of "Account" are still there, so they would become rows of "Person". Renaming keeps them as rows of "Person"; deleting would delete every row of "accounts".',
     );
   });
 
@@ -262,7 +281,7 @@ describe('dataLossQuestion for storage a new object takes', () => {
       sharedSnapshotAnswer: SHARED_SNAPSHOT_ANSWER,
     });
     expect(question.question).toMatch(
-      /would delete every row of "accounts"\. The database schema does not change, so db update records the first answer for every database with this schema and does not ask the others\. Give it on a database that still holds the data this question is about\.$/,
+      /would delete every row of "accounts"\. Your change leaves the database's structure as it is, so db update records the first answer to each question for every database whose structure matches this contract, and does not ask it on the others\. Answer on a database that still holds the data in question\.$/,
     );
   });
 
@@ -283,7 +302,7 @@ describe('dataLossQuestion for storage a new object takes', () => {
       },
     );
     expect({ question: question.question, verbs: question.verbs }).toEqual({
-      question: `The contract removes model "Account" and adds model "Person" in its place in the database, where the data of "Account" still is. Renaming keeps that data as the data of "Person". ${cascade} Route with --rename Account:Person.`,
+      question: `Your change removes model "Account" and adds model "Person", stored under the same name, "public.accounts". The rows of "Account" are still there, so they would become rows of "Person". Renaming keeps them as rows of "Person". ${cascade} Route with --rename Account:Person.`,
       verbs: ['rename'],
     });
   });
@@ -300,7 +319,7 @@ describe('dataLossQuestion for storage a new object takes', () => {
     );
     expect(question.question).toBe(
       [
-        'The contract removes model "Account" and adds model "Person" in its place in the database, where the data of "Account" still is. Renaming keeps that data as the data of "Person". Deleting the data instead would run these operations:',
+        'Your change removes model "Account" and adds model "Person", stored under the same name, "public.accounts". The rows of "Account" are still there, so they would become rows of "Person". Renaming keeps them as rows of "Person". Deleting would run these operations:',
         '- Delete every row of "accounts"',
         '- Drop column "nick" from "accounts"',
       ].join('\n'),
@@ -315,7 +334,11 @@ describe('dataLossQuestion for storage a new object takes', () => {
       ),
     });
     const question = dataLossQuestion(
-      loss({ kind: 'field', namespaceId: app, model: 'User', field: 'nick' }),
+      {
+        ...loss({ kind: 'field', namespaceId: app, model: 'User', field: 'nick' }),
+        label: 'Drop column "n" from "users"',
+        storedAs: 'public.users.n',
+      },
       contractsOf(
         contractOf({
           app: { models: { User: { fields: ['nick'], storage: storage({ nick: 'n' }) } } },
@@ -331,9 +354,52 @@ describe('dataLossQuestion for storage a new object takes', () => {
     );
     expect([question.forms, question.question]).toEqual([
       { rename: 'User.nick:User.alias' },
-      expect.stringContaining(
-        'The contract removes field "User.nick" and adds field "User.alias" in its place in the database, where the values of "User.nick" still are.',
+      'Your change removes field "User.nick" and adds field "User.alias", stored under the same name, "public.users.n". The values of "User.nick" are still there, so they would become values of "User.alias". Renaming keeps them as values of "User.alias"; deleting would drop column "n" from "users".',
+    ]);
+  });
+
+  it('says which enum value takes over the stored value of a removed one, and what each answer does', () => {
+    const withStatus = (members: readonly (readonly [string, string])[]) => {
+      const contract = contractOf({ app: { enums: { Status: [] } } });
+      const namespace = contract.domain.namespaces['app'];
+      return {
+        ...contract,
+        domain: {
+          namespaces: {
+            app: {
+              ...namespace,
+              models: namespace?.models ?? {},
+              enum: {
+                Status: {
+                  codecId: 'test/text@1',
+                  members: members.map(([name, value]) => ({ name, value })),
+                },
+              },
+            },
+          },
+        },
+      };
+    };
+    const question = dataLossQuestion(
+      {
+        ...loss({ kind: 'enumValue', namespaceId: app, enum: 'Status', member: 'CANCELLED' }),
+        label: 'Remove value "cancelled" from column "status" of "task"',
+        storedAs: 'public.status',
+      },
+      contractsOf(
+        withStatus([
+          ['OPEN', 'open'],
+          ['CANCELLED', 'cancelled'],
+        ]),
+        withStatus([
+          ['OPEN', 'open'],
+          ['VOIDED', 'cancelled'],
+        ]),
       ),
+    );
+    expect([question.forms, question.question]).toEqual([
+      { rename: 'Status.CANCELLED:Status.VOIDED' },
+      'Your change removes enum value "Status.CANCELLED" and adds enum value "Status.VOIDED" with the same stored value, "cancelled". The rows that hold "cancelled" are still there, so they would read as "Status.VOIDED". Renaming keeps them as "Status.VOIDED"; deleting would remove value "cancelled" from column "status" of "task".',
     ]);
   });
 

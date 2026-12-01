@@ -43,7 +43,8 @@ model Post {
 }
 `;
 
-const KEPT = 'Kept the existing contract snapshot of this database schema';
+const KEPT =
+  'This run kept the existing contract snapshot, the earlier contract that db update plans from for every database whose structure matches this contract.';
 
 const emittedContract = (journey: StoredNameJourney): unknown =>
   JSON.parse(readFileSync(join(journey.testDir, 'contract.json'), 'utf-8'));

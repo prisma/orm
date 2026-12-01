@@ -68,7 +68,7 @@ async function expectSameStorageRefusal(
     `${label}: ${JSON.stringify(error)}`,
   ).toEqual(['CLI.CONSENT_REQUIRED', false]);
   expect(error.why, label).toContain(
-    'Deleting is not offered here: the database schema does not change, so no migration runs on a database that already has it, and none can delete the data.',
+    "Deleting is not offered here: your change leaves the database's structure as it is, so db migrate runs no migration on a database that already matches this contract, and the data would stay.",
   );
 }
 
@@ -93,6 +93,13 @@ const MODEL_FLAGS = [
   'Run the command again with --delete Account',
 ];
 
+/** The name the database knows a table or column by: PostgreSQL's carries its schema. */
+const storedName = (journey: StoredNameJourney, name: string) =>
+  journey.database.kind === 'postgres' ? `public.${name}` : name;
+
+const ACCOUNT_TO_PERSON = (journey: StoredNameJourney) =>
+  `Your change removes model "Account" and adds model "Person", stored under the same name, "${storedName(journey, 'accounts')}". The rows of "Account" are still there, so they would become rows of "Person". Renaming keeps them as rows of "Person"`;
+
 const accounts = (journey: StoredNameJourney) =>
   rows(journey, 'SELECT id, name FROM "accounts" ORDER BY id');
 
@@ -104,11 +111,7 @@ export async function reusedTableJourney(
   await start(journey, ACCOUNT, ACCOUNT_SEED, 'M1.01');
   await emit(journey, PERSON, 'M1.02');
   expect(
-    await refusedFlags(
-      journey,
-      'M1.03',
-      'The contract removes model "Account" and adds model "Person" in its place in the database, where the data of "Account" still is. Renaming keeps that data as the data of "Person".',
-    ),
+    await refusedFlags(journey, 'M1.03', ACCOUNT_TO_PERSON(journey)),
     'M1.03: asked about Account',
   ).toEqual(sameStorageFlags(journey, MODEL_FLAGS));
 
@@ -179,7 +182,7 @@ model Order {
 `;
 
 const CASCADE_ADVICE =
-  'Deleting rows of "accounts" also deletes the rows of "orders" that reference them, as the foreign keys\' ON DELETE says. To keep those rows, first change their references so that they no longer point at the deleted rows of "accounts".';
+  'Deleting rows of "accounts" also deletes the rows of "orders" that reference them, as the foreign keys\' ON DELETE says. To keep those rows, first change their references so that they no longer point at rows of "accounts".';
 
 /**
  * `Account` removed and `Person` added in its table, where `Order` references the table with `ON DELETE CASCADE`: the question says that deleting the rows deletes the orders that reference them too, and `--delete` does. `migration plan` does not offer `--delete`, and its route deletes the rows by hand, so its question says it too.
@@ -207,7 +210,7 @@ export async function reusedReferencedTableJourney(journey: StoredNameJourney): 
   expect([error.code, flagsOf(error), error.why], 'M3.03: asked about Account').toEqual([
     'CLI.CONSENT_REQUIRED',
     MODEL_FLAGS,
-    `The contract removes model "Account" and adds model "Person" in its place in the database, where the data of "Account" still is. Renaming keeps that data as the data of "Person". Deleting the data instead would delete every row of "accounts". ${CASCADE_ADVICE} The database schema does not change, so db update records the first answer for every database with this schema and does not ask the others. Give it on a database that still holds the data this question is about.`,
+    `${ACCOUNT_TO_PERSON(journey)}; deleting would delete every row of "accounts". ${CASCADE_ADVICE} Your change leaves the database's structure as it is, so db update records the first answer to each question for every database whose structure matches this contract, and does not ask it on the others. Answer on a database that still holds the data in question.`,
   ]);
   expect(await planAndApply(journey, ['--delete', 'Account'], 'M3.04')).toEqual([
     { label: 'Delete every row of "accounts"', operationClass: 'destructive' },
@@ -418,7 +421,7 @@ export async function reusedStoredValueJourney(
     await refusedFlags(
       journey,
       'E1.03',
-      'The contract removes enum value "Status.CANCELLED" and adds enum value "Status.VOIDED", which stores the same value, "cancelled". Renaming keeps the data that holds "cancelled" as "Status.VOIDED".',
+      'Your change removes enum value "Status.CANCELLED" and adds enum value "Status.VOIDED" with the same stored value, "cancelled". The rows that hold "cancelled" are still there, so they would read as "Status.VOIDED". Renaming keeps them as "Status.VOIDED"',
     ),
     'E1.03: asked about Status.CANCELLED',
   ).toEqual(
@@ -521,7 +524,7 @@ export async function requiredReusedStoredValueJourney(
   ).toEqual([
     'MIGRATION.PRECHECK_FAILED',
     [
-      'To keep that data, rename the removed enum value to the one that stores the same value: run `prisma-test db update --rename Status.CANCELLED:Status.VOIDED`',
+      'To keep that data, rename the removed enum value to the new one with the same stored value: run `prisma-test db update --rename Status.CANCELLED:Status.VOIDED`',
     ],
   ]);
   expect(
@@ -699,7 +702,7 @@ export async function reusedKeyColumnJourney(journey: StoredNameJourney): Promis
     'MIGRATION.PLANNING_FAILED',
     'Cannot drop column "users"."id": it is the primary key of table "users", and the foreign key of table "posts" references it',
     [
-      'The contract removes field "User.id" and stores new field "User.userId" in its column "id", so answering with --delete would drop the column and add it again for the new field. The rows already in the table would then have no value in their primary key. The rows of table "posts" would then refer to values that are gone. To keep the values of the column under the new field, pass --rename User.id:User.userId. To give the new field values of its own instead, pass that rename, then, in each database, change the values yourself: those of the column, and those of the columns of table "posts" that refer to them.',
+      'Your change removes field "User.id" and stores new field "User.userId" in its column "id", so answering with --delete would drop the column and add it again for the new field. The rows already in table "users" would then have no value in their primary key. Table "posts" would then hold references to values that are gone. To keep the values of the column under the new field, pass --rename User.id:User.userId. To give the new field its own values instead, pass that rename, then, in each database, change the values yourself: those of the column, and those of the columns of table "posts" that refer to them.',
     ],
   ]);
   expect(await applySameStorage(journey, ['--rename', 'User.id:User.userId'], 'K1.04')).toEqual([]);

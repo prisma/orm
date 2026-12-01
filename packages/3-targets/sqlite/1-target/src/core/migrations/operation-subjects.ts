@@ -83,8 +83,8 @@ function temporaryValuesOf(call: RecreateTableCall): CallSubjects['temporaryValu
 
 /** What to do about the rows of `tables` that reference deleted rows, true of any delete of them, by a plan or by hand. */
 function referencedRowsAdvice(deletedFrom: string, tables: readonly string[]): string {
-  const referencing = tables.map((table) => `"${table}"`).join(', ');
-  return `Rows of ${referencing} may reference the deleted rows of "${deletedFrom}". SQLite migrations run with foreign keys off, so the migration leaves those rows in place and then fails at PRAGMA foreign_key_check: delete or change them first. A delete you run by hand with foreign keys on acts on them as each foreign key's ON DELETE says.`;
+  const referencing = `rows of ${tables.map((table) => `"${table}"`).join(', ')}`;
+  return `${referencing.charAt(0).toUpperCase()}${referencing.slice(1)} may reference rows of "${deletedFrom}". SQLite migrations run with foreign keys off, so a migration that deletes the rows of "${deletedFrom}" leaves those ${referencing} in place, and then fails at PRAGMA foreign_key_check. So before the migration runs, delete or change those ${referencing}. If you delete the rows of "${deletedFrom}" by hand with foreign keys on, SQLite acts on the ${referencing} as each foreign key's ON DELETE says.`;
 }
 
 /**

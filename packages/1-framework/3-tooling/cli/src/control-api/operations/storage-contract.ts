@@ -108,6 +108,14 @@ const UNREADABLE_READ_CODES: ReadonlyMap<string, { readonly keepsFix: boolean }>
   ['CONTRACT.FORMAT_VERSION_MISSING', { keepsFix: true }],
 ]);
 
+/** The `contract.json` of the snapshot of a storage, as the user sees its path. */
+export function contractSnapshotFile(migrationsDir: string, hash: string): string {
+  return relative(
+    process.cwd(),
+    join(contractSnapshotDir(migrationsDir, hash), CONTRACT_JSON_FILE),
+  );
+}
+
 export async function readStoredContract(input: {
   readonly migrationsDir: string;
   readonly hash: string;
@@ -117,7 +125,7 @@ export async function readStoredContract(input: {
   const directory = contractSnapshotDir(input.migrationsDir, input.hash);
   const unreadable = (reason: string, remedy?: UnreadableSnapshot['remedy']): StoredContract => ({
     kind: 'unreadable',
-    path: relative(process.cwd(), join(directory, CONTRACT_JSON_FILE)),
+    path: contractSnapshotFile(input.migrationsDir, input.hash),
     directory: relative(process.cwd(), directory),
     reason: reason.replace(/\.+$/, ''),
     ...ifDefined('remedy', remedy),
@@ -165,24 +173,28 @@ async function holdsFiles(directory: string): Promise<boolean> {
   return entries.length > 0;
 }
 
-/**
- * Why one answer at a storage settles every database there, and which database to give it on: added
- * to each question `db update` asks when the database is already at the contract's storage, and to
- * the warning when this step keeps a snapshot whose plan asks.
- */
-export const SHARED_SNAPSHOT_ANSWER =
-  'The database schema does not change, so db update records the first answer for every database with this schema and does not ask the others. Give it on a database that still holds the data this question is about.';
+/** A database at the contract's storage, in words the user can check: one answer settles them all. */
+export const MATCHING_DATABASE = 'database whose structure matches this contract';
 
-const KEPT_SNAPSHOT =
-  'Kept the existing contract snapshot of this database schema, the earlier contract that db update plans from';
+/** Why the databases at the contract's storage share one answer: the user's change needs no change to their structure. */
+export const STRUCTURE_UNCHANGED = "Your change leaves the database's structure as it is";
+
+/**
+ * Why one answer at a storage settles every database there, and which database to give it on:
+ * added to the first question `db update` asks when the database is already at the contract's
+ * storage.
+ */
+export const SHARED_SNAPSHOT_ANSWER = `${STRUCTURE_UNCHANGED}, so db update records the first answer to each question for every ${MATCHING_DATABASE}, and does not ask it on the others. Answer on a database that still holds the data in question.`;
+
+const KEPT_SNAPSHOT = `This run kept the existing contract snapshot, the earlier contract that db update plans from for every ${MATCHING_DATABASE}`;
 
 const KEPT_SNAPSHOT_ANSWER =
-  'db update asks those questions on the next database with this schema it runs against, and records the first answer for all of them, so run it on a database that still holds the data they are about.';
+  'the next db update against one of those databases asks them and records the first answers for all of them, so run it on a database that still holds the data in question.';
 
-export const KEPT_SNAPSHOT_WARNING = `${KEPT_SNAPSHOT}: changing from that contract to this one asks questions this run did not answer. ${KEPT_SNAPSHOT_ANSWER}`;
+export const KEPT_SNAPSHOT_WARNING = `${KEPT_SNAPSHOT}. Moving from that earlier contract to the current one raises questions this run did not answer, and ${KEPT_SNAPSHOT_ANSWER}`;
 
 function cannotTellWarning(reason: string): string {
-  return `${KEPT_SNAPSHOT}: this run could not tell whether changing from that contract to this one asks questions (${reason}). If it does, ${KEPT_SNAPSHOT_ANSWER}`;
+  return `${KEPT_SNAPSHOT}. This run could not tell whether moving from that earlier contract to the current one raises questions: ${reason}. If it does, ${KEPT_SNAPSHOT_ANSWER}`;
 }
 
 type Judgement =

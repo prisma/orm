@@ -147,14 +147,14 @@ describe('planStatements, a new field stored in the column of a field the change
       ),
     ).toMatchObject({
       summary: 'Cannot drop column "users"."n": the plan does not allow "destructive" operations',
-      why: 'The contract removes field "app.User.nick" and stores a new field in its column "n", and dropping the column produces a "destructive" operation, which this command does not plan: it plans only "additive", "widening" operations. To keep the values of the column under the new field, pass --rename User.nick:User.alias, which needs no "destructive" operation. To let them go, make the change with a command that allows "destructive" operations, such as db update or migration plan.',
+      why: 'Your change removes field "User.nick" and stores new field "User.alias" in its column "n", and dropping the column produces a "destructive" operation, which this command does not plan: it plans only "additive", "widening" operations. To keep the values of the column under the new field, pass --rename User.nick:User.alias, which needs no "destructive" operation. To let them go, make the change with a command that allows "destructive" operations, such as db update or migration plan.',
     });
   });
 });
 
 describe('planStatements, a new field stored in a key column of a field the change removes', () => {
   const route = (change: string) =>
-    `To give the new field values of its own instead, pass that rename, then, in each database, ${change}.`;
+    `To give the new field its own values instead, pass that rename, then, in each database, ${change}.`;
 
   it('refuses the drop of a primary key column, and names the rename that keeps its values', () => {
     expect(
@@ -167,7 +167,7 @@ describe('planStatements, a new field stored in a key column of a field the chan
       ),
     ).toMatchObject({
       summary: 'Cannot drop column "users"."id": it is the primary key of table "users"',
-      why: `The contract removes field "User.id" and stores new field "User.userId" in its column "id", so answering with --delete would drop the column and add it again for the new field. The rows already in the table would then have no value in their primary key. To keep the values of the column under the new field, pass --rename User.id:User.userId. ${route('change the values of the column yourself')}`,
+      why: `Your change removes field "User.id" and stores new field "User.userId" in its column "id", so answering with --delete would drop the column and add it again for the new field. The rows already in table "users" would then have no value in their primary key. To keep the values of the column under the new field, pass --rename User.id:User.userId. ${route('change the values of the column yourself')}`,
       location: { namespaceId: 'app', entityKind: 'table', entityName: 'users', column: 'id' },
     });
   });
@@ -200,7 +200,7 @@ describe('planStatements, a new field stored in a key column of a field the chan
       ),
     ).toMatchObject({
       summary: 'Cannot drop column "users"."id": the foreign key of table "posts" references it',
-      why: `The contract removes field "User.id" and stores new field "User.userId" in its column "id", so answering with --delete would drop the column and add it again for the new field. The rows of table "posts" would then refer to values that are gone. To keep the values of the column under the new field, pass --rename User.id:User.userId. ${route('change the values yourself: those of the column, and those of the columns of table "posts" that refer to them')}`,
+      why: `Your change removes field "User.id" and stores new field "User.userId" in its column "id", so answering with --delete would drop the column and add it again for the new field. Table "posts" would then hold references to values that are gone. To keep the values of the column under the new field, pass --rename User.id:User.userId. ${route('change the values yourself: those of the column, and those of the columns of table "posts" that refer to them')}`,
     });
   });
 
@@ -295,7 +295,7 @@ describe('planStatements, a new field stored in a column that objects of the dat
       ...(ownership === undefined ? {} : { ownership }),
     });
   const routes =
-    'To keep the values of the column under the new field, pass --rename User.nick:User.alias. To give the new field values of its own instead, pass that rename, then change the values of the column yourself in each database.';
+    'To keep the values of the column under the new field, pass --rename User.nick:User.alias. To give the new field its own values instead, pass that rename, then change the values of the column yourself in each database.';
 
   it.each([
     [
@@ -305,7 +305,7 @@ describe('planStatements, a new field stored in a column that objects of the dat
       true,
       undefined,
       'row-level security policy "audit_read" of table "audit" uses it, and table "audit" is set to @@control(observed)',
-      'row-level security policy "audit_read" gone first. This plan would not create row-level security policy "audit_read" again.',
+      'row-level security policy "audit_read" gone first. Nothing would create row-level security policy "audit_read" again.',
     ],
     [
       'on a table no contract declares',
@@ -314,7 +314,7 @@ describe('planStatements, a new field stored in a column that objects of the dat
       true,
       undefined,
       'row-level security policy "audit_read" of table "audit" uses it, and the contract does not declare table "audit"',
-      'row-level security policy "audit_read" gone first. This plan would not create row-level security policy "audit_read" again.',
+      'row-level security policy "audit_read" gone first. Nothing would create row-level security policy "audit_read" again.',
     ],
     [
       'on a table another contract space declares',
@@ -323,7 +323,7 @@ describe('planStatements, a new field stored in a column that objects of the dat
       true,
       otherSpace(true),
       'row-level security policy "audit_read" of table "audit" uses it, and another contract space declares table "audit"',
-      'row-level security policy "audit_read" gone first. This plan would not create row-level security policy "audit_read" again.',
+      'row-level security policy "audit_read" gone first. Nothing would create row-level security policy "audit_read" again.',
     ],
     [
       'in another namespace',
@@ -332,7 +332,7 @@ describe('planStatements, a new field stored in a column that objects of the dat
       true,
       undefined,
       'row-level security policy "audit_read" of table "ext.audit" uses it, and the contract does not declare table "ext.audit"',
-      'row-level security policy "audit_read" gone first. This plan would not create row-level security policy "audit_read" again.',
+      'row-level security policy "audit_read" gone first. Nothing would create row-level security policy "audit_read" again.',
     ],
     [
       'that belongs to no table',
@@ -340,8 +340,8 @@ describe('planStatements, a new field stored in a column that objects of the dat
       [{ object: 'view "app.user_names"', effect: 'blocking' as const }],
       true,
       undefined,
-      'view "app.user_names" uses it, which this plan does not drop first',
-      'view "app.user_names" gone first. This plan does not drop view "app.user_names", so dropping the column would fail.',
+      'view "app.user_names" uses it, and nothing drops it first',
+      'view "app.user_names" gone first. Nothing drops view "app.user_names" first, so dropping the column would fail.',
     ],
     [
       'that belongs to no table, beside one of a table no contract declares',
@@ -355,15 +355,15 @@ describe('planStatements, a new field stored in a column that objects of the dat
       ],
       true,
       undefined,
-      'row-level security policy "audit_read" of table "audit" uses it, and the contract does not declare table "audit"; table constraint "posts_author_n_fkey on app.posts" uses it, which this plan does not drop first',
-      'row-level security policy "audit_read" and table constraint "posts_author_n_fkey on app.posts" gone first. This plan would not create row-level security policy "audit_read" again. This plan does not drop table constraint "posts_author_n_fkey on app.posts", so dropping the column would fail.',
+      'row-level security policy "audit_read" of table "audit" uses it, and the contract does not declare table "audit"; table constraint "posts_author_n_fkey on app.posts" uses it, and nothing drops it first',
+      'row-level security policy "audit_read" and table constraint "posts_author_n_fkey on app.posts" gone first. Nothing would create row-level security policy "audit_read" again. Nothing drops table constraint "posts_author_n_fkey on app.posts" first, so dropping the column would fail.',
     ],
   ])(
     'refuses the drop when an object %s uses the column, and plans the rename it offers',
     (_, audit, objects, complete, ownership, reason, consequence) => {
       expect(rejection(planWith(audit, { objects, complete }, ownership))).toMatchObject({
         summary: `Cannot drop column "users"."n": ${reason}`,
-        why: `The contract removes field "User.nick" and stores a new field in its column "n", so answering with --delete would drop the column, which needs ${consequence} ${routes}`,
+        why: `Your change removes field "User.nick" and stores new field "User.alias" in its column "n", so answering with --delete would drop the column, which needs ${consequence} ${routes}`,
       });
       expect(
         planned(
@@ -385,14 +385,14 @@ describe('planStatements, a new field stored in a column that objects of the dat
     ).toMatchObject({
       summary:
         'Cannot drop column "users"."n": trigger "users_audit" of table "users" would be dropped with it, and nothing creates it again',
-      why: `The contract removes field "User.nick" and stores a new field in its column "n", so answering with --delete would drop the column. This plan would not create trigger "users_audit" again. ${routes}`,
+      why: `Your change removes field "User.nick" and stores new field "User.alias" in its column "n", so answering with --delete would drop the column. Nothing would create trigger "users_audit" again. ${routes}`,
     });
     expect(
       rejection(planWith(undefined, { objects: [trigger, blocking], complete: true }, undefined)),
     ).toMatchObject({
       summary:
-        'Cannot drop column "users"."n": trigger "users_audit" of table "users" would be dropped with it, and nothing creates it again; view "user_names" uses it, which this plan does not drop first',
-      why: `The contract removes field "User.nick" and stores a new field in its column "n", so answering with --delete would drop the column, which needs view "user_names" gone first. This plan would not create trigger "users_audit" again. This plan does not drop view "user_names", so dropping the column would fail. ${routes}`,
+        'Cannot drop column "users"."n": trigger "users_audit" of table "users" would be dropped with it, and nothing creates it again; view "user_names" uses it, and nothing drops it first',
+      why: `Your change removes field "User.nick" and stores new field "User.alias" in its column "n", so answering with --delete would drop the column, which needs view "user_names" gone first. Nothing would create trigger "users_audit" again. Nothing drops view "user_names" first, so dropping the column would fail. ${routes}`,
     });
     expect(
       planned(
@@ -413,8 +413,8 @@ describe('planStatements, a new field stored in a column that objects of the dat
       rejection(planWith(undefined, { objects: [view], complete: true }, undefined)),
     ).toMatchObject({
       summary:
-        'Cannot drop column "users"."n": view "user_emails" names table "users", which SQLite rebuilds to drop the column; this plan does not drop it first',
-      why: `The contract removes field "User.nick" and stores a new field in its column "n", so answering with --delete would drop the column, which needs view "user_emails" gone first. This plan does not drop view "user_emails", so dropping the column would fail. ${routes}`,
+        'Cannot drop column "users"."n": view "user_emails" names table "users", which SQLite rebuilds to drop the column, and nothing drops it first',
+      why: `Your change removes field "User.nick" and stores new field "User.alias" in its column "n", so answering with --delete would drop the column, which needs view "user_emails" gone first. Nothing drops view "user_emails" first, so dropping the column would fail. ${routes}`,
     });
   });
 
@@ -425,7 +425,7 @@ describe('planStatements, a new field stored in a column that objects of the dat
     ).toMatchObject({
       summary:
         'Cannot drop column "users"."n": trigger "logs_touch" uses it, and would no longer work after the drop',
-      why: `The contract removes field "User.nick" and stores a new field in its column "n", so answering with --delete would drop the column. Dropping the column would succeed and leave trigger "logs_touch" not working. ${routes}`,
+      why: `Your change removes field "User.nick" and stores new field "User.alias" in its column "n", so answering with --delete would drop the column. Dropping the column would succeed and leave trigger "logs_touch" not working. ${routes}`,
     });
     expect(
       planned(
@@ -453,7 +453,7 @@ describe('planStatements, a new field stored in a column that objects of the dat
     expect(rejection(planWith(undefined, dependents, otherSpace(false)))).toMatchObject({
       summary:
         'Cannot drop column "users"."n": contract space "ext" may declare objects that use it',
-      why: `The contract removes field "User.nick" and stores a new field in its column "n", so answering with --delete would drop the column. This plan is made from the contracts, which do not show the objects contract space "ext" declares; if one of them uses the column, dropping the column fails in each database. ${routes} To let the values go, run db update --delete User.nick against each database instead, which reads the objects that use the column from the database.`,
+      why: `Your change removes field "User.nick" and stores new field "User.alias" in its column "n", so answering with --delete would drop the column. The contracts do not show the objects contract space "ext" declares; if one of them uses the column, dropping the column fails in each database. ${routes} To let the values go, run db update --delete User.nick against each database instead, which reads the objects that use the column from the database.`,
     });
     expect(
       planned(
@@ -601,8 +601,8 @@ describe('planStoredRewrites, a removed model whose table a new model keeps', ()
     expect(rewrites(['additive', 'widening']).assertNotOk()).toEqual({
       kind: 'unsupportedOperation',
       summary:
-        'Cannot delete the rows of model "app.Account": the plan does not allow "destructive" operations',
-      why: 'The contract removes model "app.Account" and stores new model "app.Person" in its table "accounts", so the plan first deletes the rows of model "app.Account", which is a "destructive" operation, and this command plans only "additive", "widening" operations. To keep those rows under the new model, pass --rename Account:Person, which needs no "destructive" operation. To let them go, make the change with a command that allows "destructive" operations, such as db update or migration plan.',
+        'Cannot delete the rows of model "Account": the plan does not allow "destructive" operations',
+      why: 'Your change removes model "Account" and stores new model "Person" in its table "accounts", so the rows of model "Account" must be deleted first, which is a "destructive" operation, and this command plans only "additive", "widening" operations. To keep those rows under the new model, pass --rename Account:Person, which needs no "destructive" operation. To let them go, make the change with a command that allows "destructive" operations, such as db update or migration plan.',
       refusedOperationClass: 'destructive',
       location: { namespaceId: 'app', entityKind: 'table', entityName: 'accounts' },
     });

@@ -92,7 +92,7 @@ function referencedRowsAdvice(
   if (effects.length === 0) return undefined;
   const listed =
     effects.length === 1 ? effects[0] : `${effects.slice(0, -1).join(', ')} and ${effects.at(-1)}`;
-  return `Deleting rows of "${deletedFrom}" also ${listed}, as the foreign keys' ON DELETE says. To keep those rows, first change their references so that they no longer point at the deleted rows of "${deletedFrom}".`;
+  return `Deleting rows of "${deletedFrom}" also ${listed}, as the foreign keys' ON DELETE says. To keep those rows, first change their references so that they no longer point at rows of "${deletedFrom}".`;
 }
 
 /**

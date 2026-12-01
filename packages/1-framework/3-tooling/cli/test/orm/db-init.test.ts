@@ -801,7 +801,7 @@ describe('db init', () => {
       const storeDir = contractSnapshotDir(migrationsDir, SIGNATURE_HASH);
       expect(await readFile(join(storeDir, 'contract.json'), 'utf-8')).toContain('"Account"');
       expect(JSON.stringify(run.events)).toContain(
-        'this run could not tell whether changing from that contract to this one asks questions (the planner fell over)',
+        'This run could not tell whether moving from that earlier contract to the current one raises questions: the planner fell over. If it does,',
       );
     });
 
