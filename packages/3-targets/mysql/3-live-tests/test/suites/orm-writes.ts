@@ -441,6 +441,41 @@ export function describeOrmWrites(server: LiveServer): void {
         });
       });
     });
+
+    it('updateAll refuses a callback that sets the key column by an expression, before any statement', async () => {
+      await withSeededDatabase(server, notes, async (url) => {
+        const statements: string[] = [];
+        await using db = server.client({
+          url,
+          verifyContractSignature: false,
+          middleware: [recorder(statements)],
+        });
+        const refusal = await db.orm.Note.where({ authorId: 1 })
+          .updateAll((note, { fns }) => ({
+            id: fns.raw`${note.id} + 10`.returns('mysql/int@1'),
+          }))
+          .then(
+            () => undefined,
+            (error: unknown) => error,
+          );
+        const sent = statements.splice(0);
+        expect({
+          refusal,
+          sent,
+          stored: await db.orm.Note.select('id', 'body', 'summary', 'authorId')
+            .orderBy((note) => note.id.asc())
+            .all(),
+        }).toEqual({
+          refusal: expect.objectContaining({ code: 'ORM.CAPABILITY_MISSING' }),
+          sent: [],
+          stored: [
+            { id: 1, body: 'a', summary: null, authorId: 1 },
+            { id: 2, body: 'b', summary: 's', authorId: 1 },
+            { id: 3, body: 'c', summary: null, authorId: 2 },
+          ],
+        });
+      });
+    });
   });
 }
 
