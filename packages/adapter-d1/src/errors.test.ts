@@ -12,6 +12,15 @@ describe('D1 error handling', () => {
     })
   })
 
+  test('check constraint violation keeps an expression that contains a colon', () => {
+    const message = "D1_ERROR: CHECK constraint failed: status IN ('a: b', 'c')"
+    expect(convertDriverError({ message })).toEqual({
+      kind: 'CheckConstraintViolation',
+      constraint: { index: "status IN ('a: b', 'c')" },
+      originalMessage: message,
+    })
+  })
+
   test('foreign key constraint violation is still a foreign key violation', () => {
     const message = 'D1_ERROR: FOREIGN KEY constraint failed'
     expect(convertDriverError({ message })).toEqual({

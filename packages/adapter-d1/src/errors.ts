@@ -47,7 +47,7 @@ export function mapDriverError(error: DriverError): DriverAdapterErrorObject {
       constraint: { foreignKey: {} },
     }
   } else if (stripped.startsWith('CHECK constraint failed')) {
-    const index = stripped.split(': ').at(1)
+    const index = stripped.split('CHECK constraint failed: ').at(1)
     return {
       kind: 'CheckConstraintViolation',
       constraint: index !== undefined ? { index } : undefined,

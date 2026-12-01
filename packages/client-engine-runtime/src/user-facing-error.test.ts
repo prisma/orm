@@ -220,13 +220,11 @@ test('rethrowAsUserFacing maps a check constraint violation to P2004', () => {
   })
 
   expect(() => rethrowAsUserFacing(error)).toThrow(UserFacingError)
-
-  try {
-    rethrowAsUserFacing(error)
-  } catch (e) {
-    const userFacing = e as UserFacingError
-    expect(userFacing.code).toBe('P2004')
-    expect(userFacing.message).toBe('Check constraint failed on the constraint: `t_sum_check`')
-    expect(userFacing.meta).toMatchObject({ driverAdapterError: error })
-  }
+  expect(() => rethrowAsUserFacing(error)).toThrow(
+    expect.objectContaining({
+      code: 'P2004',
+      message: 'Check constraint failed on the constraint: `t_sum_check`',
+      meta: expect.objectContaining({ driverAdapterError: error }),
+    }),
+  )
 })
