@@ -585,7 +585,8 @@ const rows = await postsByUser.query(db.runtime(), { ids: userIds });
 - The SQL builder's `fns.eq` / `fns.ne` compare a list column with a list parameter, another list of the same element type, or an array: `fns.eq(f.tags, p.tags)`.
 - The ORM takes a list parameter only on a scalar field, and only when neither the list nor its elements may be null (`nullable` absent or `false`, `elementNullable: false`); anything else is a compile error. At run time a nullable or element-nullable list parameter, one on a list field and one in a comparison other than `in` / `notIn` fail with `ORM.FILTER_UNSUPPORTED`; the codec match is checked by the types only.
 - A list parameter needs `db.scalarList` in the contract's required capabilities (`postgres15` to `postgres18` all include it); without it `prepare` throws `ORM.CAPABILITY_MISSING`. SQLite, MySQL and MariaDB have no list parameters.
-- Passing a value that is not an array fails when the statement runs, with `RUNTIME.ENCODE_FAILED`.
+- Passing a value that is neither an array nor `null` fails when the statement runs, with `RUNTIME.ENCODE_FAILED`. `null` is not checked at run time, as for a single-value parameter: it binds SQL `NULL` and matches no row.
+- A list of enum values names the enum's database type in `typeParams`, as the column does: `{ codecId: 'pg/enum@1', typeParams: { typeName: 'post_status' }, many: { elementNullable: false } }` renders `= ANY($1::"post_status"[])`.
 - A list of `char(n)` values is cast to `bpchar[]`, PostgreSQL's `character` with no length, so no element is cut short.
 
 ### `INSERT` / `UPDATE` / `DELETE` with `RETURNING`
