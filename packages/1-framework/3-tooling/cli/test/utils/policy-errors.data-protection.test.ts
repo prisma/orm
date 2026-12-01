@@ -26,11 +26,9 @@ describe('errorDataProtectionForbids', () => {
     `production declares a data protection policy that forbids changing who can read or write data, so these operations cannot run on the database it describes. Put the access rules back in the contract source as they were; then run \`{bin} contract emit\`; then ${rerun}.`;
   const keepAccessPlanned = keepAccessBy('run the command again');
   const bothChanged =
-    "This database's data protection policy forbids losing data, so these operations cannot run on it. If a model or field was only renamed, state the rename with --rename <old>:<new>. Otherwise put back in the contract source what these operations remove.";
+    "This database's data protection policy forbids losing data, so these operations cannot run on it. If a model or field was only renamed, state the rename with --rename <old>:<new>. Otherwise put back in the contract source what these operations remove. Once you have also put the access rules back, run `{bin} contract emit`; then run `{bin} db update --db <url>`.";
   const accessChanged =
-    'production declares a data protection policy that forbids changing who can read or write data, so these operations cannot run on the database it describes. Put the access rules back in the contract source as they were.';
-  const bothRun =
-    'Once the contract source keeps both, run `{bin} contract emit`; then run `{bin} db update --db <url>`.';
+    'production declares a data protection policy that forbids changing who can read or write data, so these operations cannot run on the database it describes. Put the access rules back in the contract source as they were. Once you have also put back what the data loss operations remove, run `{bin} contract emit`; then run `{bin} db update --db <url>`.';
 
   it('refuses a migration that loses data under data-loss-forbidden the signature records', () => {
     expect(
@@ -327,11 +325,10 @@ describe('errorDataProtectionForbids', () => {
       summary:
         "This database's data protection policy forbids data loss and changing who can read or write data",
       why: 'The database records dataLoss: data-loss-forbidden. Drop column "legacy_name" from "user" (user.legacy_name), in migration 20261118T0900_drop_legacy of contract space "app". production declares accessWidening: access-widening-forbidden. Disable row-level security on "post" (post), in migration 20261118T0900_drop_legacy of contract space "app".',
-      fix: `${bothChanged} ${accessChanged} ${bothRun}`,
+      fix: `${bothChanged} ${accessChanged}`,
       nextActions: [
         { kind: 'user-choice', label: bothChanged },
         { kind: 'user-choice', label: accessChanged },
-        { kind: 'user-choice', label: bothRun },
       ],
       meta: {
         spaceId: 'app',

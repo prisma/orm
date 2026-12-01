@@ -395,7 +395,7 @@ function backfillPlanText(
     case 'at-target':
       return `no migration can be planned to write ${values} either. ${plan.reason}`;
     default:
-      return `plan the change with ${quotedPlan(plan)} to write ${values} in migration.ts, ${plan.afterPlan}`;
+      return `plan the change with ${quotedPlan(plan)}; then write ${values} in the migration.ts that plan writes; then ${plan.afterPlan}`;
   }
 }
 

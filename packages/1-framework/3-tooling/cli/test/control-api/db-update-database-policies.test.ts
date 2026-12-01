@@ -253,7 +253,7 @@ describe('executeDbUpdate, database policies', () => {
     });
 
     expect(result.ok ? undefined : result.failure.toEnvelope().fix).toBe(
-      'Author a migration with `{bin} migration plan --from @empty --to dev`, run `node <migration directory>/migration.ts` for the directory that plan writes; then run `{bin} db migrate --to dev`.',
+      'Author a migration with `{bin} migration plan --from @empty --to dev`; then run the migration.ts that plan writes with `node <migration directory>/migration.ts`; then run `{bin} db migrate --to dev`.',
     );
   });
 

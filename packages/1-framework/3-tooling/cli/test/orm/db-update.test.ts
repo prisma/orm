@@ -250,7 +250,7 @@ describe('db update --rename', () => {
     expect(dryRun.presented?.presentation.human).toContainEqual({
       kind: 'summary',
       status: 'warn',
-      text: `Field "User.email" would get the temporary value '' where existing data has none. To choose the value instead, plan a migration with \`prisma-test migration plan --from db --backfill User.email\`, run \`node <migration directory>/migration.ts\` for the directory that plan writes; then run \`prisma-test db migrate\`.`,
+      text: `Field "User.email" would get the temporary value '' where existing data has none. To choose the value instead, plan a migration with \`prisma-test migration plan --from db --backfill User.email\`; then run the migration.ts that plan writes with \`node <migration directory>/migration.ts\`; then run \`prisma-test db migrate\`.`,
     });
     expect(applied.presented?.presentation.human).toContainEqual({
       kind: 'summary',
@@ -362,7 +362,7 @@ describe('db update --rename', () => {
     expect(run.presented?.presentation.human).toContainEqual({
       kind: 'summary',
       status: 'warn',
-      text: `Field "User.email" would get the temporary value '' where existing data has none. To choose the value instead, plan a migration with \`prisma-test migration plan --from ${SIGNATURE_HASH} --backfill User.email\`, run \`node <migration directory>/migration.ts\` for the directory that plan writes; then run \`prisma-test db migrate\`.`,
+      text: `Field "User.email" would get the temporary value '' where existing data has none. To choose the value instead, plan a migration with \`prisma-test migration plan --from ${SIGNATURE_HASH} --backfill User.email\`; then run the migration.ts that plan writes with \`node <migration directory>/migration.ts\`; then run \`prisma-test db migrate\`.`,
     });
     expect(run.presented?.data).not.toHaveProperty('databaseStorageHash');
     expect(run.presented?.data).not.toHaveProperty('migrationPlan');
@@ -690,7 +690,7 @@ describe('db update --rename', () => {
       temporaryValue: {
         kind: 'summary',
         status: 'warn',
-        text: `Field "User.email" would get the temporary value '' where existing data has none. To choose the value instead, plan a migration with \`prisma-test migration plan --from db --backfill User.email --config 'my app/prisma.config.ts'\`, run \`node <migration directory>/migration.ts --config 'my app/prisma.config.ts'\` for the directory that plan writes; then run \`prisma-test db migrate --advance-ref qa --config 'my app/prisma.config.ts' --db <url>\`.`,
+        text: `Field "User.email" would get the temporary value '' where existing data has none. To choose the value instead, plan a migration with \`prisma-test migration plan --from db --backfill User.email --config 'my app/prisma.config.ts'\`; then run the migration.ts that plan writes with \`node <migration directory>/migration.ts --config 'my app/prisma.config.ts'\`; then run \`prisma-test db migrate --advance-ref qa --config 'my app/prisma.config.ts' --db <url>\`.`,
       },
     });
   });

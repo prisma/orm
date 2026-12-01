@@ -314,7 +314,7 @@ describe('db update --to <ref> with no migration on disk that leads there', () =
     });
 
     expect(adviceOf(result)).toContain(
-      `For a type change, write the conversion with \`{bin} migration plan --from db --to production --convert <field>\`, run \`node <migration directory>/migration.ts\` for the directory that plan writes; then run ${APPLY}.`,
+      `For a type change, plan the conversion with \`{bin} migration plan --from db --to production --convert <field>\`; then write it in the migration.ts that plan writes; then run the migration.ts that plan writes with \`node <migration directory>/migration.ts\`; then run ${APPLY}.`,
     );
   });
 
@@ -452,7 +452,7 @@ describe('db update --to <ref> refused on a database at the ref contract that la
 
   it('names migration new from the ref contract when that contract is the emitted one', async () => {
     expect(await refused(DESTINATION_HASH)).toContain(
-      `Write a migration from that contract to itself with \`{bin} migration new --from ${DESTINATION_HASH}\`, add to its migration.ts a \`dataTransform\` with \`invariantId\` "seeded",`,
+      `Write a migration from that contract to itself with \`{bin} migration new --from ${DESTINATION_HASH}\`; then add to its migration.ts a \`dataTransform\` with \`invariantId\` "seeded";`,
     );
   });
 
@@ -463,7 +463,7 @@ describe('db update --to <ref> refused on a database at the ref contract that la
     'says to emit the ref contract before migration new when the emitted contract is %s',
     async (_, emittedContractHash) => {
       expect(await refused(emittedContractHash)).toContain(
-        `Change your contract source so it describes \`production\` and run \`{bin} contract emit\`, then write a migration from that contract to itself with \`{bin} migration new --from ${DESTINATION_HASH}\`. Then change your contract source back and run \`{bin} contract emit\` again, because \`db update\` and \`migration plan\` target the emitted contract. Then add to the new migration's migration.ts`,
+        `Change your contract source so it describes \`production\`; then run \`{bin} contract emit\`; then write a migration from that contract to itself with \`{bin} migration new --from ${DESTINATION_HASH}\`. Then change your contract source back; then run \`{bin} contract emit\` again, because \`db update\` and \`migration plan\` target the emitted contract. Then add to the new migration's migration.ts`,
       );
     },
   );

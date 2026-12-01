@@ -166,7 +166,7 @@ export function afterRunToEmitted(
     invocation.refToAdvance === ref
       ? [
           dryRun
-            ? `Once it succeeded, it would also move \`${ref}\` to the emitted contract`
+            ? `Once it succeeds, it would also move \`${ref}\` to the emitted contract`
             : `Once it succeeds, it moves \`${ref}\` to the emitted contract`,
         ]
       : [
@@ -384,7 +384,7 @@ export function printedWayToTarget(
     case 'at-target-missing-invariants': {
       const { missingInvariants, newMigration } = migrations;
       const finish = (migrationTs: string) =>
-        `add to ${migrationTs} ${transformsText(missingInvariants)}, run \`${writtenMigrationRunCommand(invocation)}\` for its directory; then run \`${apply}\``;
+        `add to ${migrationTs} ${transformsText(missingInvariants)}; then run that migration.ts with \`${writtenMigrationRunCommand(invocation)}\`; then run \`${apply}\``;
       return {
         kind: 'none',
         reason: `The database is at ${target}, but no migration on disk provides ${invariantsText(missingInvariants)} it requires and the database does not record, and a plan from a contract to itself is empty. ${selfMigrationText(invocation, target, newMigration, finish)}`,
@@ -409,14 +409,16 @@ export function printedWayToTarget(
       if (printed.kind === 'none') return printed;
       const { missingInvariants } = migrations;
       const provide =
-        missingInvariants.length === 0 ? '' : `add to it ${transformsText(missingInvariants)}, `;
-      const run = `${provide}run \`${writtenMigrationRunCommand(invocation)}\` for the directory that plan writes`;
+        missingInvariants.length === 0
+          ? ''
+          : `add to it ${transformsText(missingInvariants)}; then `;
+      const run = `${provide}run the migration.ts that plan writes with \`${writtenMigrationRunCommand(invocation)}\``;
       return {
         ...printed,
         afterPlan:
           adoptFirst === undefined
             ? `${run}; then run \`${apply}\``
-            : `${run}. ${adoptFirst}. ${onlyWhenEmpty(adoptFirst, plan) ? 'Then, on an empty database, apply' : 'Then apply'} it with \`${apply}\``,
+            : `${run}. ${adoptFirst}. ${onlyWhenEmpty(adoptFirst, plan) ? 'Then, on an empty database, run' : 'Then run'} \`${apply}\``,
       };
     }
     default: {
@@ -506,14 +508,14 @@ function selfMigrationText(
   finish: (migrationTs: string) => string,
 ): string {
   if (newMigration === undefined) {
-    return `Write a migration from that contract to itself, ${finish('its migration.ts')}`;
+    return `Write a migration from that contract to itself; then ${finish('its migration.ts')}`;
   }
   const command = `\`${cliCommand(invocation, 'migration new', ['--from', newMigration.from])}\``;
   if (!newMigration.emitFirst) {
-    return `Write a migration from that contract to itself with ${command}, ${finish('its migration.ts')}`;
+    return `Write a migration from that contract to itself with ${command}; then ${finish('its migration.ts')}`;
   }
   const emit = `\`${cliCommand(invocation, 'contract emit')}\``;
-  return `Change your contract source so it describes ${target} and run ${emit}, then write a migration from that contract to itself with ${command}. Then change your contract source back and run ${emit} again, because \`db update\` and \`migration plan\` target the emitted contract. Then ${finish("the new migration's migration.ts")}`;
+  return `Change your contract source so it describes ${target}; then run ${emit}; then write a migration from that contract to itself with ${command}. Then change your contract source back; then run ${emit} again, because \`db update\` and \`migration plan\` target the emitted contract. Then ${finish("the new migration's migration.ts")}`;
 }
 
 function targetText(to: MigrationPlanTargetArgument): string {

@@ -33,7 +33,7 @@ describe('errorDataProtectionForbids advice', () => {
       {
         kind: 'user-choice',
         label:
-          "This database's data protection policy forbids losing data, so these operations cannot run on it. If a model or field was only renamed, state the rename with --rename <old>:<new>. For a type change, write the conversion with `{bin} migration plan --from db --convert <field> --config app.config.ts`, run `node <migration directory>/migration.ts --config app.config.ts` for the directory that plan writes; then run `{bin} db migrate --config app.config.ts --db <url>`. Otherwise put back in the contract source what these operations remove; then run `{bin} contract emit --config app.config.ts`; then run `{bin} db update --config app.config.ts --db <url>`.",
+          "This database's data protection policy forbids losing data, so these operations cannot run on it. If a model or field was only renamed, state the rename with --rename <old>:<new>. For a type change, plan the conversion with `{bin} migration plan --from db --convert <field> --config app.config.ts`; then write it in the migration.ts that plan writes; then run the migration.ts that plan writes with `node <migration directory>/migration.ts --config app.config.ts`; then run `{bin} db migrate --config app.config.ts --db <url>`. Otherwise put back in the contract source what these operations remove; then run `{bin} contract emit --config app.config.ts`; then run `{bin} db update --config app.config.ts --db <url>`.",
       },
     ]);
   });
@@ -62,7 +62,7 @@ describe('errorDataProtectionForbids advice', () => {
     });
 
     expect(fix).toContain(
-      'For a type change, write the conversion with `{bin} migration plan --from db --to production --convert <field>`, run `node <migration directory>/migration.ts` for the directory that plan writes; then run `{bin} db migrate --to production --db <url>`.',
+      'production declares a data protection policy that forbids losing data, so these operations cannot run on the database it describes. If a model or field was only renamed, state the rename with --rename <old>:<new>. For a type change, plan the conversion with `{bin} migration plan --from db --to production --convert <field>`; then write it in the migration.ts that plan writes; then run the migration.ts that plan writes with `node <migration directory>/migration.ts`; then run `{bin} db migrate --to production --db <url>`. Otherwise put back in the contract source what these operations remove; then run `{bin} contract emit`; then run `{bin} db update --db <url>`.',
     );
   });
 

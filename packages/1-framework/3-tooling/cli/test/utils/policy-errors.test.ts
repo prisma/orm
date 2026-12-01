@@ -55,7 +55,7 @@ describe('errorChangePolicyForbids', () => {
   });
 
   it('refuses db update on a database that changes only through migrations', () => {
-    const recovery = `Author a migration with \`{bin} migration plan --from ${TARGET}\`, run \`node <migration directory>/migration.ts\` for the directory that plan writes; then run \`{bin} db migrate --db <url>\`.`;
+    const recovery = `Author a migration with \`{bin} migration plan --from ${TARGET}\`; then run the migration.ts that plan writes with \`node <migration directory>/migration.ts\`; then run \`{bin} db migrate --db <url>\`.`;
 
     expect(
       errorChangePolicyForbids({
@@ -123,7 +123,7 @@ describe('errorChangePolicyForbids', () => {
   });
 
   it("names the ref when db update is refused by the ref's declaration, and applies the migration to the ref with the flag the user gave", () => {
-    const recovery = `Author a migration with \`{bin} migration plan --from ${TARGET} --config app.config.ts\`, run \`node <migration directory>/migration.ts --config app.config.ts\` for the directory that plan writes; then run \`{bin} db migrate --to production --permit-policy-change --config app.config.ts --db <url>\`.`;
+    const recovery = `Author a migration with \`{bin} migration plan --from ${TARGET} --config app.config.ts\`; then run the migration.ts that plan writes with \`node <migration directory>/migration.ts --config app.config.ts\`; then run \`{bin} db migrate --to production --permit-policy-change --config app.config.ts --db <url>\`.`;
 
     expect(
       errorChangePolicyForbids({
@@ -203,7 +203,7 @@ describe('errorChangePolicyForbids', () => {
   );
 
   it("names the ref the user gave when the signature's policy refuses db update", () => {
-    const recovery = `Author a migration with \`{bin} migration plan --from ${TARGET}\`, run \`node <migration directory>/migration.ts\` for the directory that plan writes; then run \`{bin} db migrate --to production --db <url>\`.`;
+    const recovery = `Author a migration with \`{bin} migration plan --from ${TARGET}\`; then run the migration.ts that plan writes with \`node <migration directory>/migration.ts\`; then run \`{bin} db migrate --to production --db <url>\`.`;
 
     expect(
       errorChangePolicyForbids({

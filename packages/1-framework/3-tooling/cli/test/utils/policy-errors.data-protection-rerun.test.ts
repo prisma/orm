@@ -121,7 +121,7 @@ describe('errorDataProtectionForbids, the re-run to the emitted contract', () =>
       );
     });
 
-    it('prints the run once, without the consents of either refusing setting, when both settings refuse', () => {
+    it('drops the consents of every refusing setting from each action when both settings refuse', () => {
       const { nextActions } = errorDataProtectionForbids({
         spaceId: 'app',
         command: 'db update',
@@ -138,7 +138,10 @@ describe('errorDataProtectionForbids, the re-run to the emitted contract', () =>
         nextActions?.map(({ label }) =>
           [...label.matchAll(/`\{bin\} db update[^`]*`/g)].map(([run]) => run),
         ),
-      ).toEqual([[], [], ['`{bin} db update --rename a:b --db <url>`']]);
+      ).toEqual([
+        ['`{bin} db update --rename a:b --db <url>`'],
+        ['`{bin} db update --rename a:b --db <url>`'],
+      ]);
     });
 
     it('after a refused dry run, says what an apply would do to the ref and its policies', () => {
@@ -156,7 +159,7 @@ describe('errorDataProtectionForbids, the re-run to the emitted contract', () =>
           dryRun: true,
         }),
       ).toBe(
-        "production declares a data protection policy that forbids losing data, so these operations cannot run on the database it describes. If a model or field was only renamed, state the rename with --rename <old>:<new>. Otherwise put back in the contract source what these operations remove; then run `{bin} contract emit`; then run `{bin} db update --dry-run --advance-ref production --db <url>`. Without --dry-run, that run would go to the emitted contract, not to the one `production` names. Once it succeeded, it would also move `production` to the emitted contract. That run would record none of `production`'s policies. Once `production` names the emitted contract, run `{bin} db update --to production --advance-ref production --permit-policy-change --db <url>` to record them.",
+        "production declares a data protection policy that forbids losing data, so these operations cannot run on the database it describes. If a model or field was only renamed, state the rename with --rename <old>:<new>. Otherwise put back in the contract source what these operations remove; then run `{bin} contract emit`; then run `{bin} db update --dry-run --advance-ref production --db <url>`. Without --dry-run, that run would go to the emitted contract, not to the one `production` names. Once it succeeds, it would also move `production` to the emitted contract. That run would record none of `production`'s policies. Once `production` names the emitted contract, run `{bin} db update --to production --advance-ref production --permit-policy-change --db <url>` to record them.",
       );
     });
 

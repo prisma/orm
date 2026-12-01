@@ -64,7 +64,7 @@ describe('the advice when existing rows fail a check the apply adds', () => {
     );
 
     expect(labels(error)).toEqual([
-      '`{bin} db update` cannot keep this data. Plan the change with `{bin} migration plan --from sha256:0123`, add an operation that updates those rows to fit check "user_address_shape_5c02601b" to the migration.ts it writes, after the operation that drops check "user_address_shape_9a7e984c" and before the operation that adds check "user_address_shape_5c02601b", run `node <migration directory>/migration.ts` for the directory that plan writes; then run `{bin} db migrate`',
+      '`{bin} db update` cannot keep this data. Plan the change with `{bin} migration plan --from sha256:0123`; then add an operation that updates those rows to fit check "user_address_shape_5c02601b" to the migration.ts that plan writes, after the operation that drops check "user_address_shape_9a7e984c" and before the operation that adds check "user_address_shape_5c02601b"; then run the migration.ts that plan writes with `node <migration directory>/migration.ts`; then run `{bin} db migrate`',
     ]);
     expect(JSON.stringify(error.nextActions)).not.toContain('drift');
   });

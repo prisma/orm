@@ -58,7 +58,7 @@ function schemaCheckFailure(
 }
 
 const CONTRACT_CAUSE = (directory: string, plan: string) =>
-  `If the contract source does not describe the schema you want, change it to resolve the issues listed; then run \`{bin} contract emit\`; then copy any code you wrote in the migration.ts of ${directory}; then delete ${directory}; then plan the migration again with \`${plan}\`; then add the code you copied to the migration.ts that plan writes; then run the migration.ts that \`migration plan\` writes, with the \`node\` command it prints; then run \`{bin} db migrate\``;
+  `If the contract source does not describe the schema you want, change it to resolve the issues listed; then run \`{bin} contract emit\`; then copy any code you wrote in the migration.ts of ${directory}; then delete ${directory}; then plan the migration again with \`${plan}\`; then add the code you copied to the migration.ts that plan writes; then run that migration.ts with the \`node\` command \`migration plan\` prints; then run \`{bin} db migrate\``;
 const MIGRATION_CAUSE = (file: string, run: string) =>
   `If ${file} does not reach its destination contract, for example after a hand edit, change its operations to resolve the issues listed; then ${run}; then run \`{bin} db migrate\``;
 const INITIAL = 'migrations/app/20261015T1200_initial';
@@ -130,7 +130,7 @@ describe('a failed schema check after apply', () => {
           from: EMPTY_CONTRACT_HASH,
         }).fix,
       ).toContain(
-        'If the contract source does not describe the schema you want, change it to resolve the issues listed; then run `{bin} contract emit`; then copy any code you wrote in the migration.ts of `migrations/app/20261015T1200_initial`; then delete `migrations/app/20261015T1200_initial`; then plan the migration again with `{bin} migration plan --from @empty --name initial`; then add the code you copied to the migration.ts that plan writes; then run the migration.ts that `migration plan` writes, with the `node` command it prints; then run `{bin} db migrate`. Or: If `migrations/app/20261015T1200_initial/migration.ts` does not reach its destination contract, for example after a hand edit, change its operations to resolve the issues listed; then run `node migrations/app/20261015T1200_initial/migration.ts`; then run `{bin} db migrate`.',
+        'If the contract source does not describe the schema you want, change it to resolve the issues listed; then run `{bin} contract emit`; then copy any code you wrote in the migration.ts of `migrations/app/20261015T1200_initial`; then delete `migrations/app/20261015T1200_initial`; then plan the migration again with `{bin} migration plan --from @empty --name initial`; then add the code you copied to the migration.ts that plan writes; then run that migration.ts with the `node` command `migration plan` prints; then run `{bin} db migrate`. Or: If `migrations/app/20261015T1200_initial/migration.ts` does not reach its destination contract, for example after a hand edit, change its operations to resolve the issues listed; then run `node migrations/app/20261015T1200_initial/migration.ts`; then run `{bin} db migrate`.',
       );
     });
 
@@ -138,7 +138,7 @@ describe('a failed schema check after apply', () => {
       expect(
         (migrateError(schemaCheckFailure([explained])).nextActions ?? []).map(({ label }) => label),
       ).toEqual([
-        'If the contract source does not describe the schema you want, change it to resolve the issues listed; then run `{bin} contract emit`; then run `{bin} migration status`. If it prints a `migration plan`, run that; then run the migration.ts that `migration plan` writes, with the `node` command it prints; then run `{bin} db migrate`. Otherwise run the command it prints',
+        'If the contract source does not describe the schema you want, change it to resolve the issues listed; then run `{bin} contract emit`; then run `{bin} migration status`. If it prints a `migration plan`, run that; then run the migration.ts it writes with the `node` command it prints; then run `{bin} db migrate`. Otherwise run the command it prints',
         'If a migration you edited by hand does not reach its destination contract, find it with `{bin} migration list`; then change its operations to resolve the issues listed; then run its migration.ts with `node`; then run `{bin} db migrate`',
       ]);
     });

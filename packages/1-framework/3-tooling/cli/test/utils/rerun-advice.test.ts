@@ -309,7 +309,7 @@ describe('advice after a failed db update --to a ref whose invariant no migratio
       const advice = adviceOf(GIVEN);
       expect(advice).not.toContain('{bin} migration plan');
       expect(advice).toContain(
-        `Write a migration from that contract to itself with \`{bin} migration new --from ${FROM}\`, add to its migration.ts a \`dataTransform\` with \`invariantId\` "seeded"`,
+        `Write a migration from that contract to itself with \`{bin} migration new --from ${FROM}\`; then add to its migration.ts a \`dataTransform\` with \`invariantId\` "seeded"`,
       );
       expect(new Set(commandsIn(advice, 'db migrate'))).toEqual(
         new Set(['{bin} db migrate --to production --permit-policy-change']),

@@ -134,7 +134,7 @@ export function errorChangePolicyForbids(args: {
       ? `${way.text}.`
       : way.kind === 'none' || way.kind === 'at-target'
         ? `${atTarget ? '' : 'No migration can be planned to move it. '}${way.reason}.`
-        : `Author a migration with ${quotedPlan(way)}, ${way.afterPlan}.`;
+        : `Author a migration with ${quotedPlan(way)}; then ${way.afterPlan}.`;
   return new ActionableCliError(
     'MIGRATION.CHANGE_POLICY_FORBIDS',
     `${policyHolder} permits only migrations`,
@@ -213,10 +213,12 @@ function keepAppProtected(
         : `${unapplied}, delete the migration and any later ones no database has applied; then plan again: with --rename if a model or field was only renamed, with --convert if its type changed, or after putting back in the contract source what the migration removes and running \`${cliCommand(invocation, 'contract emit')}\`.`,
     ];
   }
-  const steps = sharedRerun ? '.' : `; then ${emitAndRerun(command, invocation, refused)}.`;
+  const rerun = emitAndRerun(command, invocation, refused);
+  const steps = (alsoDone: string) =>
+    sharedRerun ? `. Once you have also ${alsoDone}, ${rerun}.` : `; then ${rerun}.`;
   if (setting === 'accessWidening') {
     return [
-      `${alongsideExtensions ? "For the application's operations, put" : 'Put'} the access rules back in the contract source as they were${steps}`,
+      `${alongsideExtensions ? "For the application's operations, put" : 'Put'} the access rules back in the contract source as they were${steps('put back what the data loss operations remove')}`,
     ];
   }
   const changesType = operations.some(({ loss }) => loss === 'typeChange');
@@ -225,7 +227,7 @@ function keepAppProtected(
       ? "For the application's operations: if a model or field was only renamed, state the rename with --rename <old>:<new>."
       : 'If a model or field was only renamed, state the rename with --rename <old>:<new>.',
     ...(changesType ? [typeChangeSentence(invocation, migrationPlan)] : []),
-    `Otherwise put back in the contract source what these operations remove${steps}`,
+    `Otherwise put back in the contract source what these operations remove${steps('put the access rules back')}`,
   ];
 }
 
@@ -291,7 +293,7 @@ function typeChangeSentence(
     case 'at-target':
       return `A type change cannot be written as a migration here. ${plan.reason}.`;
     default:
-      return `For a type change, write the conversion with ${quotedPlan(plan)}, ${plan.afterPlan}.`;
+      return `For a type change, plan the conversion with ${quotedPlan(plan)}; then write it in the migration.ts that plan writes; then ${plan.afterPlan}.`;
   }
 }
 
@@ -373,7 +375,7 @@ export function errorDataProtectionForbids(args: {
     refusals.every(({ operations }) =>
       operations.some((operation) => operation.spaceId === spaceId),
     );
-  const recoveries: string[] = refusals.map((refusal) =>
+  const recoveries = refusals.map((refusal) =>
     keepProtected(
       refusal,
       refusals.map(({ setting }) => setting),
@@ -384,15 +386,6 @@ export function errorDataProtectionForbids(args: {
       bothInApp,
     ),
   );
-  if (command !== 'db migrate' && bothInApp) {
-    recoveries.push(
-      `Once the contract source keeps both, ${emitAndRerun(
-        command,
-        args.invocation,
-        refusals.map(({ setting }) => setting),
-      )}.`,
-    );
-  }
   return new ActionableCliError(
     'MIGRATION.DATA_PROTECTION_FORBIDS',
     `${policyHolder} forbids ${forbidden}`,
