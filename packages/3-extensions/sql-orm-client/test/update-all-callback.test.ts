@@ -131,6 +131,30 @@ describe('updateAll and updateAndCount with a callback', () => {
     ).rejects.toMatchObject({ code: 'ORM.CAPABILITY_MISSING' });
   });
 
+  it('updateAll throws the error its callback throws, and sends no statement', () => {
+    const { collection, runtime } = createReturningCollectionFor('Post');
+    const failure = new Error('callback failed');
+
+    expect(() =>
+      collection.where({ id: 1 }).updateAll(() => {
+        throw failure;
+      }),
+    ).toThrow(failure);
+    expect(runtime.executions).toEqual([]);
+  });
+
+  it('updateAndCount rejects with the error its callback throws, and sends no statement', async () => {
+    const { collection, runtime } = createReturningCollectionFor('Post');
+    const failure = new Error('callback failed');
+
+    await expect(
+      collection.where({ id: 1 }).updateAndCount(() => {
+        throw failure;
+      }),
+    ).rejects.toBe(failure);
+    expect(runtime.executions).toEqual([]);
+  });
+
   it('refuses the discriminator as the object form does', () => {
     const poly = new PostgresContractSerializer().deserializeContract<PolyContract>(
       polyContractJson,

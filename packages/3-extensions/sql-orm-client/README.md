@@ -128,7 +128,7 @@ Naming the index makes the query search the document the index was built over, s
 
 ## Updating with expressions
 
-`updateAll` and `updateAndCount` take either an object of values or a callback that returns one. The callback receives the same two arguments as a `where` callback, the model's fields and `{ fns, indexes }`. It runs once per call, not once per row, and the values it returns go into one `UPDATE`; the other statements the call sends are the same as for the object form. When it returns no values, no `UPDATE` is sent: `updateAll` returns the matching rows unchanged and `updateAndCount` returns 0. `update`, `upsert` and the nested writes of a relation take the object form only.
+`updateAll` and `updateAndCount` take either an object of values or a callback that returns one. The callback receives the same two arguments as a `where` callback, the model's fields and `{ fns, indexes }`. It runs once per call, not once per row, and the values it returns go into one `UPDATE`; the other statements the call sends are the same as for the object form. The callback runs when the method is called, before any statement is sent, so an error thrown inside it is thrown by the `updateAll` call itself and rejects the promise `updateAndCount` returns. When it returns no values, no `UPDATE` is sent: `updateAll` returns the matching rows unchanged and `updateAndCount` returns 0. `update`, `upsert` and the nested writes of a relation take the object form only.
 
 ```ts
 await db.Post.where({ published: false }).updateAll((p, { fns }) => ({
