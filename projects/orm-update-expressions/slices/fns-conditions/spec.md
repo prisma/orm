@@ -91,7 +91,7 @@ On Postgres the decoded value does not change. The row type of a projected condi
 All in `@prisma/orm-family-sql`. Each is named in the pull request's `## API changes` section. Every break that the compatibility check reports is recorded in `api-breaks.json`:
 
 - `@prisma/orm-family-sql`: 14 new records for changed types, 2 new records for the two functions that are no longer published, and 24 existing records whose fingerprint changed.
-- `@prisma/orm-postgres`, `-mysql`, `-mariadb`, `-sqlite`: 2 new records each, for the forwarded names `BooleanCodecType` and `FunctionCondition`.
+- `@prisma/orm-postgres`, `-mysql`, `-mariadb`, `-sqlite`: 4 new records each: for the forwarded names `BooleanCodecType` and `FunctionCondition`, and for `createFunctions` and `createAggregateFunctions`, which they no longer forward.
 
 | Export | Change |
 |---|---|
@@ -155,7 +155,7 @@ One statement, applied where `fns` is typed and where it is built: a condition i
 
 The plan estimates 450 changed lines. This spec's estimate is about 600: source 230, tests 300, README, upgrade instructions and records 70. The difference is the third parameter of `createFunctions` (14 call sites in source, 26 in tests) and the ORM acceptance types, which the plan entry did not count. After dispatch 1 (442 changed lines outside `projects/`) the estimate for the slice is about 700.
 
-Measured against `origin/main` (`13ac47d1ea53d`) on 2026-12-01 after the walkthrough changes, outside `projects/` and the generated `api.txt`: 1,151 changed lines without the five `api-breaks.json` files, 1,425 with them. Before those changes the counts were 875 and 1,147. The records are copied from the output of the compatibility check; only their one-line reasons are written by hand.
+Measured against `origin/main` (`13ac47d1ea53d`) on 2026-12-01 after the walkthrough changes, outside `projects/` and the generated `api.txt`: 1,166 changed lines without the five `api-breaks.json` files, 1,512 with them. Before those changes the counts were 875 and 1,147. The records are copied from the output of the compatibility check; only their one-line reasons are written by hand.
 
 ## Open questions
 
