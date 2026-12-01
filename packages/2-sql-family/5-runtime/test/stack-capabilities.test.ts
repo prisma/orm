@@ -91,6 +91,22 @@ describe('capabilitiesNotProvided', () => {
     ]);
   });
 
+  it('refuses a driver that declares its capabilities grouped by provider, as a development build did, naming it', () => {
+    const contract = contractRequiring(['conn.interactiveTransactions']);
+    const stack = stackDeclaring({
+      driver: { conn: { interactiveTransactions: true } } as unknown as Capabilities,
+    });
+
+    expect(() => capabilitiesNotProvided(contract, stack)).toThrow(
+      expect.objectContaining({
+        name: 'InvariantError',
+        message: expect.stringContaining(
+          'The component "driver" declares capabilities that are not a list of capability keys',
+        ),
+      }),
+    );
+  });
+
   it("checks no database capability, known or not, which are the target's to check", () => {
     const contract = contractRequiring(['db.distinctOn', 'db.someNewThing']);
 

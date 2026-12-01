@@ -526,7 +526,7 @@ const contract: Contract = {
   roots: {},
   models: {},
   storage: { tables: {} } as Contract['storage'],
-  requiredCapabilities: {},
+  requiredCapabilities: [],
   extensions: {},
   profileHash: 'stub' as Contract['profileHash'],
   meta: {},

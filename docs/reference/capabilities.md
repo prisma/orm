@@ -23,7 +23,7 @@ On PostgreSQL, each capability is declared by the component that knows the fact:
 
 No PostgreSQL capability is declared by the adapter, and extension packs declare none. On MySQL, MariaDB and SQLite, the adapter declares a fixed list that emit writes into every contract, the target and the driver declare none, and no client check runs yet. MongoDB's components declare none (see [MySQL, MariaDB, SQLite and MongoDB](#mysql-mariadb-sqlite-and-mongodb)).
 
-A key's prefix says who must provide it: `db.` the database, `conn.` the connection. Signing checks the `db.` keys and the client checks the `conn.` keys. Every SQL target uses the same two prefixes. A key with any other prefix is refused where the list is written, and a stored contract with another namespace is refused when it is read.
+A key's prefix says who must provide it: `db.` the database, `conn.` the connection. Signing checks the `db.` keys and the client checks the `conn.` keys. Every SQL target uses the same two prefixes. They only select what each check compares: any string is a capability key, and a key with another prefix is stored like any other and no check selects it.
 
 ## PostgreSQL
 
@@ -68,7 +68,7 @@ The author writes the list of every capability the contract requires, where the 
 - A Prisma 7 schema lists them in `prisma7Schema('prisma/schema.prisma', { requiredCapabilities: [...postgres18, ...postgresDriver] })`.
 - A config that builds its contract source itself, with `prismaContract` or `prisma7Contract`, passes `requiredCapabilities: [...postgres18, ...postgresDriver]` to the source.
 
-The list must be a list, not empty, and each entry a capability key, `db.` or `conn.` followed by a flag; otherwise `CONTRACT.ARGUMENT_INVALID` says which of the three it is.
+The list must be a list, not empty, and each entry a string; otherwise `CONTRACT.ARGUMENT_INVALID` says which of the three it is.
 
 Until Prisma 8.0, the list may be left out, as a contract written for a release candidate leaves it out: in `defineContract`, in the config's contract entry (or a bare `.prisma` path), in `prisma7Schema`, and in a contract source the config builds itself and passes to the PostgreSQL `defineConfig`, such as `prismaContract(...)` without `requiredCapabilities` or `typescriptContract(contract)`. Such a contract requires the newest version's list and the driver's, `[...postgres18, ...postgresDriver]`, the list `prisma orm init` writes, and its type knows those keys. The commands that load the contract source, `prisma contract emit` and `prisma contract print` among them, report the warning `CONTRACT.REQUIRED_CAPABILITIES_NOT_LISTED` with what to write and its import, and emit's exit code does not change. A Prisma schema source given no `requiredCapabilities` is read with the default, so a scalar list (`String[]`) or `@@check` works. Building a TypeScript contract anywhere else prints nothing. Prisma 8.0 removes the default and requires the list.
 

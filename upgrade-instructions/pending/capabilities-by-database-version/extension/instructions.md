@@ -89,9 +89,9 @@ A capability set, such as `{ db: { returning: true } }`, is refused as not a lis
 
 > requiredCapabilities in defineContract is not a list. State the capabilities your contract requires as a list of capability keys.
 
-An entry that is not a capability key is refused by name. A key starts with `db.` or `conn.`, so a key in the form a release candidate's `contract.json` used, such as `sql.returning` or your extension's old `postgres.` flag, is refused too. For example:
+An entry that is not a string is refused by name. Any string is accepted as a key, but only a `db.` key is checked against the database and only a `conn.` key against the connection, so a key in the form a release candidate's `contract.json` used, such as `sql.returning`, is required by nothing that checks it. Write it with its provider's prefix, `db.returning`. An entry that is not a string is refused, for example:
 
-> requiredCapabilities in defineContract lists "returning", which is not a capability key. A key is `db.` for a capability of the database or `conn.` for one of the connection, followed by its flag, such as `db.returning`.
+> requiredCapabilities in defineContract lists 42, which is not a capability key. A capability key is a string, such as `db.returning`.
 
 The config and `prisma7Schema` refuse the same cases, naming where they take the list. These refusals have the code `CONTRACT.ARGUMENT_INVALID`.
 

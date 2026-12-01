@@ -126,7 +126,7 @@ describe('interpretPslDocumentToSqlContract', () => {
 
     expect(result.ok).toBe(true);
     if (!result.ok) return;
-    expect(result.value.requiredCapabilities).toEqual(['db.distinctOn', 'db.scalarList']);
+    expect(result.value.requiredCapabilities).toEqual(['db.scalarList', 'db.distinctOn']);
   });
 
   it('flows capabilities declared on the target pack through to the contract', () => {
@@ -154,9 +154,9 @@ describe('interpretPslDocumentToSqlContract', () => {
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     expect(result.value.requiredCapabilities).toEqual([
+      'db.scalarList',
       'db.lateral',
       'db.returning',
-      'db.scalarList',
     ]);
   });
 

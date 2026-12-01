@@ -158,7 +158,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "cf9b150e3583327e",
+    "fingerprint": "76dae1e497adbfe8",
     "reason": "It uses ColumnDefault, ContractFieldType, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. Its required capabilities, and the capabilities components declare, are now a sorted list of keys such as `db.returning`."
   },
   {
@@ -176,7 +176,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "21ac30363d40dd22",
+    "fingerprint": "f33cf313cb8dd1f5",
     "reason": "It uses ColumnDefault, ContractFieldType, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. Its required capabilities, and the capabilities components declare, are now a sorted list of keys such as `db.returning`."
   },
   {
@@ -257,7 +257,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "21e2e90b95370fd7",
+    "fingerprint": "c07832b01c7beb52",
     "reason": "It uses ColumnDefault, ContractFieldType, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. Its required capabilities, and the capabilities components declare, are now a sorted list of keys such as `db.returning`."
   },
   {
@@ -1886,7 +1886,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "d9f2d838e1ba50b1",
+    "fingerprint": "540f5d792b99c3ff",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. The option or input that gives that list is named `requiredCapabilities` too. Its required capabilities, and the capabilities components declare, are now a sorted list of keys such as `db.returning`."
   },
   {
@@ -1895,7 +1895,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "7a6dd0489f1fb36c",
+    "fingerprint": "d12b1ad2ab76e830",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. The option or input that gives that list is named `requiredCapabilities` too. Its required capabilities, and the capabilities components declare, are now a sorted list of keys such as `db.returning`."
   },
   {
@@ -1904,7 +1904,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "92915bc050360972",
+    "fingerprint": "dfe4973a88a411a7",
     "reason": "The SQL contract builder takes the capabilities a contract requires as its own `requiredCapabilities`, and an adapter's contribution no longer has to declare capabilities. It uses AccessWideningLevel, ChangeStrategy, ColumnDefault, ContractFieldType, DataLossLevel, RelationModelRefSource, RelationModelSource, RelationState, SyntaxKind, TargetFieldRefSource and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. Its required capabilities, and the capabilities components declare, are now a sorted list of keys such as `db.returning`."
   },
   {
@@ -1913,7 +1913,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "442ef9eedda930ea",
+    "fingerprint": "f81c3daedf531636",
     "reason": "An extension declares no capabilities: an extension descriptor or pack ref that declares `capabilities` no longer type-checks, and emit no longer adds an extension’s capabilities to the contract. It also uses RelationModelRefSource, RelationModelSource, RelationState and TargetFieldRefSource, which now carry a catch-all member. Its required capabilities, and the capabilities components declare, are now a sorted list of keys such as `db.returning`."
   },
   {
@@ -1922,7 +1922,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "d38ac6018e399f07",
+    "fingerprint": "35e7c0207cf4cdb1",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. The option or input that gives that list is named `requiredCapabilities` too. Its required capabilities, and the capabilities components declare, are now a sorted list of keys such as `db.returning`."
   },
   {
@@ -2624,7 +2624,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "f1a13ec8a978a3bc",
+    "fingerprint": "f380f162dfe523a4",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. The option or input that gives that list is named `requiredCapabilities` too. An index type's options validator, which these types carry, is now typed as a Standard Schema (`StandardSchemaV1`) of the options an author writes; a registration written with arktype's `type(...)` still compiles, and code that calls a registered entry's `options` directly calls `options['~standard'].validate(value)` instead. It also uses RelationModelRefSource, RelationModelSource, RelationState and TargetFieldRefSource, which now carry a catch-all member. It uses `AdapterProfile`, which changed because the contract marker is now called the contract signature, after the command that writes it, `db sign`: `MarkerReadResult` is `ContractSignatureReadResult` and `readMarker` is `readSignature`. Its required capabilities, and the capabilities components declare, are now a sorted list of keys such as `db.returning`."
   },
   {
@@ -3407,7 +3407,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "5cd47851944f9de2",
+    "fingerprint": "7a8003f69222bde8",
     "reason": "A contract's required capabilities, and the capabilities a target, adapter or driver declares, are now a sorted list of keys such as `db.returning`, not flags grouped by provider; `lockStrengthCapabilities` and `lockOptionCapabilities` give a key, and the helpers that converted between the two forms (`capabilitiesFromKeys`, `capabilityKeysOf`, `mergeCapabilityMatrices`, `missingCapability`, `postgresRequiredCapabilities`) are removed."
   },
   {

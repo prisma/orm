@@ -60,27 +60,6 @@ function withMongoToOneRelationNullability(contract: MongoContract): MongoContra
 
 const WRITTEN_BY_EARLIER_RELEASE = `This contract was written by an earlier release of Prisma, in a format this release no longer reads. Prisma includes a tool that brings your stored contracts up to date. How to run it: ${docsUrlFor('CONTRACT.VALIDATION_FAILED')}`;
 
-const CAPABILITY_PROVIDERS: readonly string[] = ['db', 'conn'];
-
-function namesAProvider(key: string): boolean {
-  const dot = key.indexOf('.');
-  return dot > 0 && dot < key.length - 1 && CAPABILITY_PROVIDERS.includes(key.slice(0, dot));
-}
-
-function keysNamingNoProvider(json: object): readonly string[] {
-  const required: unknown = Reflect.get(json, 'requiredCapabilities');
-  if (!Array.isArray(required)) return [];
-  return required.filter((key): key is string => typeof key === 'string' && !namesAProvider(key));
-}
-
-function keysNamingNoProviderMessage(keys: readonly string[]): string {
-  const listed = keys.map((key) => `\`${key}\``);
-  const text =
-    listed.length <= 1 ? listed.join('') : `${listed.slice(0, -1).join(', ')} and ${listed.at(-1)}`;
-  const name = keys.length === 1 ? 'names' : 'name';
-  return `This contract's required capabilities list ${text}, which ${name} no provider. A capability key starts with \`db.\` for a capability the database provides, or \`conn.\` for one the connection provides.`;
-}
-
 /** Whether `json` stores its required capabilities as an earlier release or a development build wrote them: under `capabilities`, or grouped by provider. */
 function storesCapabilitiesInAnEarlierForm(json: object): boolean {
   const required: unknown = Reflect.get(json, 'requiredCapabilities');
@@ -90,18 +69,11 @@ function storesCapabilitiesInAnEarlierForm(json: object): boolean {
   );
 }
 
-/** Refuses required capabilities this release cannot read: stored by an earlier release or a development build in an earlier form, or a key that names no provider. */
+/** Refuses required capabilities this release cannot read: stored by an earlier release or a development build in an earlier form. */
 function assertRequiredCapabilitiesReadable(json: unknown): void {
   if (typeof json !== 'object' || json === null) return;
   if (storesCapabilitiesInAnEarlierForm(json)) {
     throw structuredError('CONTRACT.VALIDATION_FAILED', WRITTEN_BY_EARLIER_RELEASE);
-  }
-  const keysWithoutProvider = keysNamingNoProvider(json);
-  if (keysWithoutProvider.length > 0) {
-    throw structuredError(
-      'CONTRACT.VALIDATION_FAILED',
-      keysNamingNoProviderMessage(keysWithoutProvider),
-    );
   }
 }
 

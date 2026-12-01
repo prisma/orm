@@ -2,12 +2,10 @@ import { readdir, readFile, stat } from 'node:fs/promises';
 import type { ContractConfig, ContractSourceDiagnostic } from '@internal/config/config-types';
 import type { Contract, ControlPolicy } from '@internal/contract/types';
 import { validateContractDomain } from '@internal/contract/validate-domain';
-import {
-  type CapabilityKeys,
-  mergeCapabilityKeys,
-} from '@internal/framework-components/components';
+import { unionCapabilityKeys } from '@internal/framework-components/components';
 import type { ParseDiagnostic, SourceFile } from '@internal/psl-parser/syntax';
 import { parse } from '@internal/psl-parser/syntax';
+import type { RequiredCapabilities } from '@internal/sql-contract/capability-providers';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import {
   validateModelStorageReferences,
@@ -29,7 +27,7 @@ export interface Prisma7ContractOptions {
   readonly output?: string;
   readonly defaultControlPolicy?: ControlPolicy;
   /** Capabilities the contract requires beyond those of the configured components, such as the connection's. */
-  readonly requiredCapabilities?: CapabilityKeys;
+  readonly requiredCapabilities?: RequiredCapabilities;
 }
 
 function defaultOutputFromSchemaPath(schemaPath: string): string {
@@ -192,9 +190,7 @@ export function prisma7Contract(
             requiredCapabilities:
               options.requiredCapabilities === undefined
                 ? context.capabilities
-                : mergeCapabilityKeys(context.capabilities, [
-                    { capabilities: options.requiredCapabilities },
-                  ]),
+                : unionCapabilityKeys(context.capabilities, options.requiredCapabilities),
           });
           if (!interpreted.ok) return interpreted;
           contract = applySqlSpecifierControlPolicy(

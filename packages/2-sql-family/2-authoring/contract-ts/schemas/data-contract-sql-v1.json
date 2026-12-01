@@ -1181,8 +1181,7 @@
     "requiredCapabilities": {
       "type": "array",
       "items": {
-        "type": "string",
-        "pattern": "^(db|conn)\\..+$"
+        "type": "string"
       },
       "uniqueItems": true
     },

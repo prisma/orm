@@ -46,7 +46,7 @@ Capabilities are a contract's dependencies. A database version or a connection *
 
 The three rules below are built for PostgreSQL. The other targets follow them when each is rebuilt (see Consequences).
 
-1. **The author writes the whole list.** `requiredCapabilities` holds every capability the contract requires. From `8.0` nothing is implied and there is no default, so a capability a message names is always one the author can find in their own source. A list that is written must not be empty, and each entry must be a capability key: `db.` followed by a flag for a capability of the database, or `conn.` for one of the connection (see "Each key names its provider"). Until `8.0`, a contract with no list keeps working (see "Projects on a release candidate keep working").
+1. **The author writes the whole list.** `requiredCapabilities` holds every capability the contract requires. From `8.0` nothing is implied and there is no default, so a capability a message names is always one the author can find in their own source. A list that is written must not be empty, and each entry is a capability key, a string. A key that starts with `db.` names a capability of the database and one that starts with `conn.` a capability of the connection (see "Each key names its provider"). Until `8.0`, a contract with no list keeps working (see "Projects on a release candidate keep working").
 2. **A signed database provides them.** Verification checks the connected database against the contract's database capabilities before a signature is written. The client then checks only the signature.
 3. **The client's connection provides the rest.** The client offers what the contract requires and nothing more. The adapter and driver it is built from are checked against the contract when the code is compiled and when the client's runtime is created, on first use.
 
@@ -75,7 +75,7 @@ Your contract requires unrecognized database capabilities (db.someNewThing). The
 
 No list of every key is needed anywhere. Signing asks only whether this database provides each key the contract requires.
 
-A key in neither namespace is refused where the list is written, and a stored contract with another namespace is refused when it is read. The prefixes of the release candidates said whose vocabulary a key came from instead (`sql.` shared by the SQL targets, `postgres.` PostgreSQL's own), so nothing could tell an unknown database capability from a connection's.
+The prefixes only select which keys each check compares: signing takes the `db.` keys, and the client takes the `conn.` keys. Any string is a capability key, and a key with another prefix is stored, hashed and read like any other, and no check selects it. The prefixes of the release candidates said whose vocabulary a key came from instead (`sql.` shared by the SQL targets, `postgres.` PostgreSQL's own), so nothing could tell an unknown database capability from a connection's.
 
 ### How the list is written and where
 
@@ -85,7 +85,7 @@ A capability in the list is its key, such as `db.returning`. The author removes 
 "requiredCapabilities": ["conn.interactiveTransactions", "db.lateral", "db.returning"]
 ```
 
-The stored list is the list the author writes, so no route converts it. Components still declare `capabilities`, because a component provides them, and they declare them as lists of keys too. The generated `contract.d.ts` gives the list as its literal keys, so a method that needs a capability exists only when its key is in the list.
+The stored list is the list the author writes, so no route converts it. Components still declare `capabilities`, because a component provides them, and they declare them as lists of keys too. The contract's type gives the list as an array of the union of its literal keys, such as `readonly ('conn.interactiveTransactions' | 'db.returning')[]`, the same whether the contract is built in TypeScript or read from the generated `contract.d.ts`, so a method that needs a capability exists only when its key is in the list. A union cannot be sorted at the type level, so a type-level check asks whether a key is in the list (`HasCapabilities`), never where.
 
 The list belongs in the contract's own source. `defineContract` takes it for a TypeScript contract. The Prisma schema language has no syntax for it yet, so a Prisma schema's list is written in the config's contract entry, and a Prisma 7 schema's in `prisma7Schema(path, { requiredCapabilities })`; both are a stopgap until the syntax exists. Every route hands the same list to the source that reads the contract, so every route produces the same contract. The SQL family's own source options (`prismaContract`, `prisma7Contract`) take the same list of keys.
 

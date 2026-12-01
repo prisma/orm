@@ -119,18 +119,20 @@ describe('capability contribution at authoring time', () => {
     ]);
   });
 
-  it('drops capability entries that are not strings', () => {
-    const contract = buildOneModelContract({
-      ...testTypeLookups,
-      family: sqlFamilyPack,
-      target: blindCast<typeof bareTargetPack, 'a target written without its types'>({
-        ...bareTargetPack,
-        capabilities: ['db.returning', 42, null],
+  it('refuses a target whose capabilities are not a list of keys, naming it', () => {
+    expect(() =>
+      buildOneModelContract({
+        ...testTypeLookups,
+        family: sqlFamilyPack,
+        target: blindCast<typeof bareTargetPack, 'a target written without its types'>({
+          ...bareTargetPack,
+          capabilities: { db: { returning: true } },
+        }),
+        createNamespace: createTestSqlNamespace,
       }),
-      createNamespace: createTestSqlNamespace,
-    });
-
-    expect(contract.requiredCapabilities).toEqual(['db.returning']);
+    ).toThrow(
+      'The component "postgres" declares capabilities that are not a list of capability keys',
+    );
   });
 
   it('rejects an author-supplied `capabilities` block at the type level', () => {

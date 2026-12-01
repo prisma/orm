@@ -79,7 +79,7 @@ import postgresDriver from '@internal/driver-postgres/control';
 // - targetId: 'postgres'
 // - id: 'postgres'
 // - version: '0.0.1'
-// - capabilities: {}; types and operations (directly on descriptor)
+// - capabilities: []; types and operations (directly on descriptor)
 // - migrations.createPlanner(): creates a Postgres migration planner
 // - migrations.createRunner(): creates a Postgres migration runner
 

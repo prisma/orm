@@ -1,7 +1,4 @@
-import type {
-  ConnectionCapabilityKey,
-  DatabaseCapabilityKey,
-} from '@internal/sql-contract/capability-providers';
+import type { ProvidedCapabilities } from '@internal/sql-contract/capability-providers';
 
 export const sqliteAdapterCapabilities = Object.freeze([
   'conn.interactiveTransactions',
@@ -15,4 +12,4 @@ export const sqliteAdapterCapabilities = Object.freeze([
   'db.orderBy',
   'db.outerReferencesInDerivedTables',
   'db.returning',
-] as const satisfies readonly (DatabaseCapabilityKey | ConnectionCapabilityKey)[]);
+] as const satisfies ProvidedCapabilities);

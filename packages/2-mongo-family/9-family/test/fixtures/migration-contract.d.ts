@@ -185,7 +185,7 @@ type ContractBase = Omit<
       };
     };
   };
-  readonly requiredCapabilities: readonly [];
+  readonly requiredCapabilities: readonly never[];
   readonly extensions: {  };
   readonly meta: {  };
   readonly profileHash: ProfileHash;

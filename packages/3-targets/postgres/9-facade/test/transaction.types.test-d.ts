@@ -10,7 +10,7 @@ import type { PostgresClient } from '../src/runtime/postgres';
 import type { PostgresTransactionContext } from '../src/runtime/postgres-members';
 
 type TestContract = Contract<SqlStorage> & {
-  readonly requiredCapabilities: readonly [InteractiveTransactionsCapability];
+  readonly requiredCapabilities: readonly InteractiveTransactionsCapability[];
 };
 
 test('transaction options are target-specific and preserve inference on both transports', () => {

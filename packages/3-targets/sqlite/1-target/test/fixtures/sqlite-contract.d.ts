@@ -796,15 +796,15 @@ type ContractBase = Omit<
       };
     };
   };
-  readonly requiredCapabilities: readonly [
-    'db.foreignKeys',
-    'db.insertOnConflictSkip',
-    'db.insertOnConflictWithoutTarget',
-    'db.jsonAgg',
-    'db.limit',
-    'db.orderBy',
-    'db.returning',
-  ];
+  readonly requiredCapabilities: readonly (
+    | 'db.foreignKeys'
+    | 'db.insertOnConflictSkip'
+    | 'db.insertOnConflictWithoutTarget'
+    | 'db.jsonAgg'
+    | 'db.limit'
+    | 'db.orderBy'
+    | 'db.returning'
+  )[];
   readonly extensions: {};
   readonly meta: {};
 

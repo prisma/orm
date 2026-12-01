@@ -1,4 +1,4 @@
-import type { CapabilityKey, HasCapabilities } from '@internal/sql-contract/capability-providers';
+import type { HasCapabilities } from '@internal/sql-contract/capability-providers';
 import { type StructuredError, structuredError } from '@internal/utils/structured-error';
 import type { LockStrength, LockWaitPolicy } from './types';
 
@@ -26,14 +26,14 @@ export const lockStrengthCapabilities = {
   forNoKeyUpdate: 'db.forNoKeyUpdate',
   forShare: 'db.forShare',
   forKeyShare: 'db.forKeyShare',
-} as const satisfies Record<LockStrength, CapabilityKey>;
+} as const satisfies Record<LockStrength, string>;
 
 /** The capability each locking option needs; the wait-policy keys equal the `LockWaitPolicy` values. */
 export const lockOptionCapabilities = {
   of: 'db.lockOf',
   nowait: 'db.lockNowait',
   skipLocked: 'db.lockSkipLocked',
-} as const satisfies Record<'of' | LockWaitPolicy, CapabilityKey>;
+} as const satisfies Record<'of' | LockWaitPolicy, string>;
 
 export type LockStrengthCapabilities = typeof lockStrengthCapabilities;
 export type LockOptionCapabilities = typeof lockOptionCapabilities;

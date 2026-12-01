@@ -22,7 +22,7 @@ type Capabilities = SqlContractResult<{
   readonly family: typeof family;
   readonly target: typeof target;
   readonly adapter: typeof adapter;
-  readonly requiredCapabilities: readonly ['conn.fromDefinition'];
+  readonly requiredCapabilities: readonly 'conn.fromDefinition'[];
   readonly extensions: { readonly first: typeof first };
 }>['requiredCapabilities'];
 

@@ -6,8 +6,6 @@ import { capabilityKeysProvidedBy, DATABASE } from '@internal/sql-contract/capab
 import { InvariantError } from '@internal/utils/invariant-error';
 import { type CapabilitiesByVersion, postgresCapabilitiesByVersion } from './server-version';
 
-type RequiredCapabilities = readonly string[];
-
 const POSTGRES_VERSION_QUERY = 'SHOW server_version_num';
 
 function versionsOf(table: CapabilitiesByVersion): readonly number[] {
@@ -110,7 +108,7 @@ function findingsOf(
  * What a PostgreSQL server at `serverVersionNumber` does not provide of the database capabilities (`db.`) a contract requires, by `table`, or `undefined` when it provides them all. A `db.` key no row of `table` provides is not provided by any version. The connection's (`conn.`) are the client's to check against its adapter and driver. "First available in" holds because each row of the table holds every key of the row before it.
  */
 export function postgresDatabaseCapabilitiesNotProvided(input: {
-  readonly capabilities: RequiredCapabilities;
+  readonly capabilities: readonly string[];
   readonly table: CapabilitiesByVersion;
   readonly serverVersionNumber: number | undefined;
 }): DatabaseCapabilitiesNotProvided | undefined {
@@ -124,7 +122,7 @@ export function postgresDatabaseCapabilitiesNotProvided(input: {
 
 /** What a PostgreSQL server at `serverVersionNumber` does not provide of `capabilities`, by PostgreSQL's table. */
 export function postgresDatabaseCapabilitiesNotProvidedByTable(
-  capabilities: RequiredCapabilities,
+  capabilities: readonly string[],
   serverVersionNumber: number | undefined,
 ): DatabaseCapabilitiesNotProvided | undefined {
   return postgresDatabaseCapabilitiesNotProvided({

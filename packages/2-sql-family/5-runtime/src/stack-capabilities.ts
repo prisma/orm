@@ -1,4 +1,5 @@
 import type { Contract } from '@internal/contract/types';
+import { capabilityKeysDeclaredBy } from '@internal/framework-components/components';
 import {
   capabilityKeysText,
   capabilityUnavailableMessage,
@@ -20,7 +21,7 @@ import type { RuntimeExecutionOptions } from './sql-runtime';
  */
 
 interface ConnectionProviders {
-  readonly adapter: { readonly capabilities?: readonly string[] | undefined };
+  readonly adapter: { readonly id: string; readonly capabilities?: readonly string[] | undefined };
   readonly driver: { readonly capabilities?: readonly string[] | undefined };
 }
 
@@ -30,8 +31,8 @@ export function capabilitiesNotProvided(
   providers: ConnectionProviders,
 ): readonly string[] {
   const provided = new Set([
-    ...(providers.adapter.capabilities ?? []),
-    ...(providers.driver.capabilities ?? []),
+    ...capabilityKeysDeclaredBy(providers.adapter),
+    ...capabilityKeysDeclaredBy({ id: 'driver', capabilities: providers.driver.capabilities }),
   ]);
   return capabilityKeysProvidedBy(contract.requiredCapabilities, CONNECTION).filter(
     (key) => !provided.has(key),

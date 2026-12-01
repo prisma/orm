@@ -277,7 +277,7 @@ export type TestContract = Omit<MongoContract<TestStorage>, 'domain'> & {
     };
   };
   readonly profileHash: ProfileHashBase<'test-profile'>;
-  readonly requiredCapabilities: readonly [];
+  readonly requiredCapabilities: readonly never[];
   readonly extensions: Record<string, never>;
   readonly meta: Record<string, never>;
 };

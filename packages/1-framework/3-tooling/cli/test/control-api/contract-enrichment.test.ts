@@ -60,7 +60,7 @@ describe('enrichContract', () => {
 
     const result = enrichContract(ir, [adapter]);
 
-    expect(result.requiredCapabilities).toEqual(['db.lateral', 'db.returning']);
+    expect(result.requiredCapabilities).toEqual(['db.returning', 'db.lateral']);
   });
 
   it('merges the capabilities of the target and the adapter, and none an extension declares', () => {
@@ -73,16 +73,16 @@ describe('enrichContract', () => {
     expect(result.requiredCapabilities).toEqual(['db.lateral', 'db.returning']);
   });
 
-  it('merges framework capabilities with IR baseline capabilities, sorted and without duplicates', () => {
+  it('merges framework capabilities with IR baseline capabilities, each once', () => {
     const ir = makeIR({ requiredCapabilities: ['db.select', 'db.returning'] });
     const adapter = makeAdapter({ capabilities: ['db.returning', 'conn.interactiveTransactions'] });
 
     const result = enrichContract(ir, [adapter]);
 
     expect(result.requiredCapabilities).toEqual([
-      'conn.interactiveTransactions',
-      'db.returning',
       'db.select',
+      'db.returning',
+      'conn.interactiveTransactions',
     ]);
   });
 
@@ -95,6 +95,16 @@ describe('enrichContract', () => {
     expect(result.profileHash).not.toBe(ir.profileHash);
     expect(result.profileHash).toBe(
       computeProfileHash({ requiredCapabilities: ['db.lateral', 'db.returning', 'db.select'] }),
+    );
+  });
+
+  it('refuses an adapter whose capabilities are not a list of keys, naming it', () => {
+    const adapter = makeAdapter({
+      capabilities: { db: { returning: true } } as unknown as readonly string[],
+    });
+
+    expect(() => enrichContract(makeIR(), [adapter])).toThrow(
+      'The component "postgres" declares capabilities that are not a list of capability keys',
     );
   });
 

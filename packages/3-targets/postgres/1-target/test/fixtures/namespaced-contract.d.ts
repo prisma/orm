@@ -312,13 +312,13 @@ type ContractBase = Omit<
       };
     };
   };
-  readonly requiredCapabilities: readonly [
-    'db.defaultInInsert',
-    'db.distinctOn',
-    'db.lateral',
-    'db.returning',
-    'db.scalarList',
-  ];
+  readonly requiredCapabilities: readonly (
+    | 'db.defaultInInsert'
+    | 'db.distinctOn'
+    | 'db.lateral'
+    | 'db.returning'
+    | 'db.scalarList'
+  )[];
   readonly extensions: {};
   readonly meta: {};
 

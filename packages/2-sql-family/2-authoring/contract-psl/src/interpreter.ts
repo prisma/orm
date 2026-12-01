@@ -39,7 +39,6 @@ import {
 } from '@internal/framework-components/authoring';
 import type { CodecLookupWithDescriptors } from '@internal/framework-components/codec';
 import type {
-  CapabilityKeys,
   ExtensionPackRef,
   GeneratorFunctionRegistry,
   TargetPackRef,
@@ -211,7 +210,7 @@ export interface InterpretPslDocumentToSqlContractInput {
   readonly seedDiagnostics?: readonly ContractSourceDiagnostic[];
   /** The target's default codec ids for an `enum` block that omits `@@type`. */
   readonly enumInferenceCodecs?: { readonly text: string; readonly int: string };
-  readonly requiredCapabilities: CapabilityKeys;
+  readonly requiredCapabilities: readonly string[];
   /** Receives a warning for each field or type alias typed with a deprecated type name. */
   readonly reportWarning?: (diagnostic: ContractSourceDiagnostic) => void;
 }
@@ -531,7 +530,7 @@ interface BuildModelNodeInput {
   readonly symbolTable: SymbolTable;
   readonly diagnostics: PslDiagnosticCollector;
   readonly enumHandles: ReadonlyMap<BlockSymbol, EnumTypeHandle>;
-  readonly capabilities: CapabilityKeys;
+  readonly capabilities: readonly string[];
   /**
    * Extension entities already lowered per namespace (the exact shape
    * `lowerExtensionBlocksForNamespace` produces), keyed by namespace id then

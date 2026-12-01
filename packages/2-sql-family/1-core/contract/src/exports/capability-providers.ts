@@ -1,5 +1,4 @@
 export type {
-  CapabilityKey,
   CapabilityKeysIn,
   CapabilityProvider,
   ConnectionCapabilities,
@@ -7,11 +6,11 @@ export type {
   DatabaseCapabilities,
   DatabaseCapabilityKey,
   HasCapabilities,
+  ProvidedCapabilities,
+  RequiredCapabilities,
 } from '../capability-providers';
 export {
   CONNECTION,
   capabilityKeysProvidedBy,
   DATABASE,
-  isCapabilityKey,
-  isCapabilityProvider,
 } from '../capability-providers';

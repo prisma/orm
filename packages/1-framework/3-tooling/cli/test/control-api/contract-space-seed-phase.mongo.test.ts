@@ -78,7 +78,7 @@ interface MongoShapedExtensionContract {
     };
     readonly storageHash: string;
   };
-  readonly requiredCapabilities: readonly [];
+  readonly requiredCapabilities: readonly never[];
   readonly extensions: Record<string, never>;
   readonly profileHash: string;
   readonly meta: Record<string, never>;

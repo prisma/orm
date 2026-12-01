@@ -138,7 +138,7 @@ describe('the capabilities of a contract stored before this release', () => {
     expect({
       capabilities: dts.includes('\n  readonly capabilities:'),
       required: dts.includes(
-        "readonly requiredCapabilities: readonly [\n    'db.checkConstraint',",
+        "readonly requiredCapabilities: readonly (\n    | 'db.checkConstraint'",
       ),
     }).toEqual({ capabilities: false, required: true });
   });

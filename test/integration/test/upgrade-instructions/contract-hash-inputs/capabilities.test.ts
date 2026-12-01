@@ -63,7 +63,7 @@ describe('a PostgreSQL contract that lists interactive transactions under sql', 
 
   it('types the key in the list in the contract.d.ts', () => {
     expect(after[POSTGRES_CONTRACT.replace('.json', '.d.ts')]).toContain(
-      "  readonly requiredCapabilities: readonly [\n    'conn.interactiveTransactions',\n",
+      "  readonly requiredCapabilities: readonly (\n    | 'conn.interactiveTransactions'\n",
     );
   });
 });
@@ -212,6 +212,24 @@ describe('a contract a development build wrote, with its required capabilities g
       2,
     ),
   );
+  writeFileSync(
+    join(root, 'contract.d.ts'),
+    [
+      'export type Contract = {',
+      "  readonly target: 'postgres';",
+      '  readonly requiredCapabilities: {',
+      '    readonly conn: { readonly interactiveTransactions: true };',
+      '    readonly db: {',
+      '      readonly distinctOn: false;',
+      '      readonly lateral: true;',
+      '      readonly returning: true;',
+      '    };',
+      '  };',
+      '  readonly extensions: {};',
+      '};',
+      '',
+    ].join('\n'),
+  );
   const run = runScript(root);
   const contract = JSON.parse(readFileSync(join(root, 'contract.json'), 'utf8'));
 
@@ -229,9 +247,65 @@ describe('a contract a development build wrote, with its required capabilities g
     });
   });
 
+  it('types the list as an array of the union of its keys in the contract.d.ts beside it', () => {
+    expect(readFileSync(join(root, 'contract.d.ts'), 'utf8')).toBe(
+      [
+        'export type Contract = {',
+        "  readonly target: 'postgres';",
+        '  readonly requiredCapabilities: readonly (',
+        "    | 'conn.interactiveTransactions'",
+        "    | 'db.lateral'",
+        "    | 'db.returning'",
+        '  )[];',
+        '  readonly extensions: {};',
+        '};',
+        '',
+      ].join('\n'),
+    );
+  });
+
   it('changes nothing on a second run', () => {
     expect(runScript(root).status).toBe(0);
     expect(JSON.parse(readFileSync(join(root, 'contract.json'), 'utf8'))).toEqual(contract);
+  });
+});
+
+describe('a contract a development build wrote with no required capabilities, grouped as an empty object', () => {
+  it('gets an empty list, typed as an array of no keys', () => {
+    const root = emptyWorkDir();
+    const listed = JSON.parse(contractOfTarget('postgres', {}, []));
+    const { capabilities: _capabilities, ...withoutCapabilities } = listed;
+    writeFileSync(
+      join(root, 'contract.json'),
+      JSON.stringify(
+        {
+          ...withoutCapabilities,
+          requiredCapabilities: {},
+          profileHash: computeProfileHashOfGroups({}),
+        },
+        null,
+        2,
+      ),
+    );
+    writeFileSync(
+      join(root, 'contract.d.ts'),
+      'export type Contract = {\n  readonly requiredCapabilities: {};\n  readonly extensions: {};\n};\n',
+    );
+
+    const run = runScript(root);
+
+    expect({
+      status: run.status,
+      stderr: run.stderr,
+      requiredCapabilities: JSON.parse(readFileSync(join(root, 'contract.json'), 'utf8'))
+        .requiredCapabilities,
+      dts: readFileSync(join(root, 'contract.d.ts'), 'utf8'),
+    }).toEqual({
+      status: 0,
+      stderr: '',
+      requiredCapabilities: [],
+      dts: 'export type Contract = {\n  readonly requiredCapabilities: readonly never[];\n  readonly extensions: {};\n};\n',
+    });
   });
 });
 

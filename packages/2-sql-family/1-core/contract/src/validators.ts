@@ -29,8 +29,6 @@ import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
 import { docsUrlFor } from '@internal/utils/structured-error';
 import { type Type, type } from 'arktype';
-import { capabilityKeysText } from './capability-messages';
-import { CONNECTION, DATABASE, isCapabilityKey } from './capability-providers';
 import { contractError } from './contract-errors';
 import { composeSqlEntityKinds } from './entity-kinds';
 import { sameColumns, startsWithColumns } from './index-equivalence';
@@ -639,17 +637,6 @@ export function validateModel(value: unknown): unknown {
 
 const WRITTEN_BY_EARLIER_RELEASE = `This contract was written by an earlier release of Prisma, in a format this release no longer reads. Prisma includes a tool that brings your stored contracts up to date. How to run it: ${docsUrlFor('CONTRACT.VALIDATION_FAILED')}`;
 
-function keysNamingNoProvider(value: object): readonly string[] {
-  const required = fieldOf(value, 'requiredCapabilities');
-  if (!Array.isArray(required)) return [];
-  return required.filter((key): key is string => typeof key === 'string' && !isCapabilityKey(key));
-}
-
-function keysNamingNoProviderMessage(keys: readonly string[]): string {
-  const name = keys.length === 1 ? 'names' : 'name';
-  return `This contract's required capabilities list ${capabilityKeysText(keys)}, which ${name} no provider. A capability key starts with \`${DATABASE}.\` for a capability the database provides, or \`${CONNECTION}.\` for one the connection provides.`;
-}
-
 /** Whether `value` stores its required capabilities as an earlier release or a development build wrote them: under `capabilities`, or grouped by provider. */
 function storesCapabilitiesInAnEarlierForm(value: object): boolean {
   return (
@@ -692,13 +679,6 @@ function validateSqlContractStructure<T extends Contract<SqlStorage>>(
 
   if (storesCapabilitiesInAnEarlierForm(value)) {
     throw new ContractValidationError(WRITTEN_BY_EARLIER_RELEASE, 'structural');
-  }
-  const keysWithoutProvider = keysNamingNoProvider(value);
-  if (keysWithoutProvider.length > 0) {
-    throw new ContractValidationError(
-      keysNamingNoProviderMessage(keysWithoutProvider),
-      'structural',
-    );
   }
 
   const contractResult = contractSchema(value);

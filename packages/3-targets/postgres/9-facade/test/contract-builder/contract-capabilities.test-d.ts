@@ -51,10 +51,11 @@ test('a list typed as RequiredCapabilities names no capability in the type, and 
   postgres({ contract, url: 'postgres://localhost/db' });
 });
 
-test('the list may be left out, as a release candidate wrote it, and its entries are capability keys', () => {
+test('the list may be left out, as a release candidate wrote it, and its entries are strings', () => {
   defineContract({});
-  // @ts-expect-error a capability is a key with a namespace
   defineContract({ requiredCapabilities: ['returning'] });
+  // @ts-expect-error a capability is a key, a string
+  defineContract({ requiredCapabilities: [42] });
   // @ts-expect-error the database version is not an option
   defineContract({ databaseVersion: 18 });
   // @ts-expect-error the capability sets option is gone

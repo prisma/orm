@@ -635,28 +635,28 @@ type ContractBase = Omit<
       };
     };
   };
-  readonly requiredCapabilities: readonly [
-    'conn.interactiveTransactions',
-    'db.checkConstraint',
-    'db.defaultInInsert',
-    'db.distinctOn',
-    'db.forKeyShare',
-    'db.forNoKeyUpdate',
-    'db.forShare',
-    'db.forUpdate',
-    'db.insertOnConflictSkip',
-    'db.insertOnConflictTarget',
-    'db.insertOnConflictWithoutTarget',
-    'db.jsonAgg',
-    'db.jsonAggWithoutTruncation',
-    'db.lateral',
-    'db.lockNowait',
-    'db.lockOf',
-    'db.lockSkipLocked',
-    'db.outerReferencesInDerivedTables',
-    'db.returning',
-    'db.scalarList',
-  ];
+  readonly requiredCapabilities: readonly (
+    | 'conn.interactiveTransactions'
+    | 'db.checkConstraint'
+    | 'db.defaultInInsert'
+    | 'db.distinctOn'
+    | 'db.forKeyShare'
+    | 'db.forNoKeyUpdate'
+    | 'db.forShare'
+    | 'db.forUpdate'
+    | 'db.insertOnConflictSkip'
+    | 'db.insertOnConflictTarget'
+    | 'db.insertOnConflictWithoutTarget'
+    | 'db.jsonAgg'
+    | 'db.jsonAggWithoutTruncation'
+    | 'db.lateral'
+    | 'db.lockNowait'
+    | 'db.lockOf'
+    | 'db.lockSkipLocked'
+    | 'db.outerReferencesInDerivedTables'
+    | 'db.returning'
+    | 'db.scalarList'
+  )[];
   readonly extensions: {};
   readonly meta: {};
   readonly profileHash: ProfileHash;

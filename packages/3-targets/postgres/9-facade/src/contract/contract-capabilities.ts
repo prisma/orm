@@ -1,8 +1,6 @@
-import { sortedCapabilityKeys } from '@internal/contract/hashing';
 import { postgresDriverCapabilities } from '@internal/driver-postgres/capabilities';
-import { type CapabilityKey, isCapabilityKey } from '@internal/sql-contract-ts/contract-builder';
+import type { RequiredCapabilities } from '@internal/sql-contract/capability-providers';
 import { postgresCapabilitiesByVersion } from '@internal/target-postgres/server-version';
-import { blindCast } from '@internal/utils/casts';
 import { postgresError } from '../errors';
 import { defaultRequiredCapabilityLists } from './default-required-capability-lists';
 
@@ -59,15 +57,6 @@ export function hasDefaultRequiredCapabilities(contract: unknown): boolean {
   return typeof contract === 'object' && contract !== null && contractsWithDefault().has(contract);
 }
 
-/**
- * Everything a contract requires of its database and its connection, each capability as its key, such as `db.returning`. Spread the lists of what the database version and the driver provide, and filter out or leave out what the application does not use: `[...postgres18, ...postgresDriver]`. The list must not be empty.
- */
-export type RequiredCapabilities = readonly CapabilityKey[];
-
-/** The capabilities a contract with `Required` records: its keys, which `contract.json` stores sorted and without duplicates. */
-export type PostgresRequiredCapabilities<Required extends RequiredCapabilities> =
-  readonly Required[number][];
-
 function describeEntry(entry: unknown): string {
   switch (typeof entry) {
     case 'string':
@@ -96,12 +85,12 @@ function refuseList(message: string): never {
 }
 
 /**
- * The capabilities a contract records for `required`, refusing a list that is missing, empty, not a list, or holds an entry that is not a capability key. `where` names where the author writes the list, for the refusal.
+ * `required`, refusing a list that is missing, empty, not a list, or holds an entry that is not a string. `where` names where the author writes the list, for the refusal.
  */
 export function requiredCapabilitiesFor<const Required extends RequiredCapabilities>(
   required: Required | undefined,
   where: string,
-): PostgresRequiredCapabilities<Required> {
+): Required {
   if (required === undefined) {
     refuseList(
       `State the capabilities your contract requires in requiredCapabilities ${where}. The list is missing.`,
@@ -117,14 +106,11 @@ export function requiredCapabilitiesFor<const Required extends RequiredCapabilit
       `State the capabilities your contract requires in requiredCapabilities ${where}. The list is empty.`,
     );
   }
-  const notAKey = required.findIndex((key) => !isCapabilityKey(key));
+  const notAKey = required.findIndex((key) => typeof key !== 'string');
   if (notAKey >= 0) {
     refuseList(
-      `requiredCapabilities ${where} lists ${describeEntry(required[notAKey])}, which is not a capability key. A key is \`db.\` for a capability of the database or \`conn.\` for one of the connection, followed by its flag, such as \`db.returning\`.`,
+      `requiredCapabilities ${where} lists ${describeEntry(required[notAKey])}, which is not a capability key. A capability key is a string, such as \`db.returning\`.`,
     );
   }
-  return blindCast<
-    PostgresRequiredCapabilities<Required>,
-    'sorting and dropping duplicates keeps only the keys of Required'
-  >(sortedCapabilityKeys(required));
+  return required;
 }

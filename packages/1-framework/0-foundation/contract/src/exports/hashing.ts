@@ -6,7 +6,6 @@ export {
   type NormalizeStorage,
   type SerializeContract,
 } from '../canonicalization';
-export { sortedCapabilityKeys } from '../capability-keys';
 export {
   type AssertContractHashesOptions,
   assertContractHashes,

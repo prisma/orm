@@ -2,8 +2,9 @@ import { computeProfileHash } from '@internal/contract/hashing';
 import { compareCodeUnits } from '@internal/contract/hashing-utils';
 import type { Contract } from '@internal/contract/types';
 import {
-  mergeCapabilityKeys,
+  capabilityKeysDeclaredBy,
   type TargetBoundComponentDescriptor,
+  unionCapabilityKeys,
 } from '@internal/framework-components/components';
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
@@ -85,9 +86,11 @@ export function enrichContract(
   ir: Contract,
   components: ReadonlyArray<TargetBoundComponentDescriptor<string, string>>,
 ): Contract {
-  const requiredCapabilities = mergeCapabilityKeys(
+  const requiredCapabilities = unionCapabilityKeys(
     ir.requiredCapabilities,
-    components.filter((component) => component.kind !== 'extension'),
+    ...components
+      .filter((component) => component.kind !== 'extension')
+      .map(capabilityKeysDeclaredBy),
   );
 
   const extensionsMeta: Record<string, unknown> = {};

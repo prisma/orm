@@ -18,7 +18,6 @@ import {
 import type { RuntimeMutationDefaultGenerator } from '@internal/framework-components/runtime';
 import { AsyncIterableResult } from '@internal/framework-components/runtime';
 import type { SqlStorage } from '@internal/sql-contract/types';
-import type { CapabilityKey } from '@internal/sql-contract-ts/contract-builder';
 import type { Codec, SelectAst, SqlStatementStats } from '@internal/sql-relational-core/ast';
 import type { SqlExecutionPlan, SqlQueryPlan } from '@internal/sql-relational-core/plan';
 import type { ExecutionContext } from '@internal/sql-relational-core/query-lane-context';
@@ -321,7 +320,7 @@ export const oneQueryIncludeKeys = [
   'db.jsonAggWithoutTruncation',
 ] as const;
 
-function without<Key extends CapabilityKey, Removed extends Key>(
+function without<Key extends string, Removed extends Key>(
   keys: readonly Key[],
   removed: readonly Removed[],
 ): readonly Exclude<Key, Removed>[] {

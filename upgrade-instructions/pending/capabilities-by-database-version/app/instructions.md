@@ -130,9 +130,9 @@ A capability set, such as `{ db: { returning: true } }`, is refused as not a lis
 
 > requiredCapabilities in defineContract is not a list. State the capabilities your contract requires as a list of capability keys.
 
-An entry that is not a capability key is refused by name. A key starts with `db.` or `conn.`, so a key in the form a release candidate's `contract.json` used, such as `sql.returning`, is refused too. For example:
+An entry that is not a string is refused by name. Any string is accepted as a key, but only a `db.` key is checked against the database and only a `conn.` key against the connection, so a key in the form a release candidate's `contract.json` used, such as `sql.returning`, is required by nothing that checks it. Write it with its provider's prefix, `db.returning`. An entry that is not a string is refused, for example:
 
-> requiredCapabilities in defineContract lists "returning", which is not a capability key. A key is `db.` for a capability of the database or `conn.` for one of the connection, followed by its flag, such as `db.returning`.
+> requiredCapabilities in defineContract lists 42, which is not a capability key. A capability key is a string, such as `db.returning`.
 
 The config and `prisma7Schema` refuse the same three cases, naming where they take the list. These refusals have the code `CONTRACT.ARGUMENT_INVALID`.
 
@@ -267,9 +267,7 @@ A contract stores what it requires as `requiredCapabilities`, the list of keys, 
 "requiredCapabilities": ["conn.interactiveTransactions", "db.distinctOn", "db.lateral", "db.returning"]
 ```
 
-The client used to add the capabilities of its target, adapter and driver to the contract's. It no longer does: it offers exactly what the contract lists. An emitted contract already lists what it needs. A contract built by hand, for example a JSON object written in a test, must list every capability the code uses in `requiredCapabilities`. Take the keys from a contract emitted with the same list. A key whose prefix is neither `db.` nor `conn.` is refused when the contract is read, for example:
-
-> This contract's required capabilities list `sql.returning`, which names no provider. A capability key starts with `db.` for a capability the database provides, or `conn.` for one the connection provides.
+The client used to add the capabilities of its target, adapter and driver to the contract's. It no longer does: it offers exactly what the contract lists. An emitted contract already lists what it needs. A contract built by hand, for example a JSON object written in a test, must list every capability the code uses in `requiredCapabilities`. Take the keys from a contract emitted with the same list. A key whose prefix is neither `db.` nor `conn.` is read as written, and no check selects it.
 
 Code that reads a contract's capabilities reads `contract.requiredCapabilities`: `contract.capabilities.sql.returning` becomes `contract.requiredCapabilities.db.returning`, and `contract.capabilities.postgres.distinctOn` becomes `contract.requiredCapabilities.db.distinctOn`.
 

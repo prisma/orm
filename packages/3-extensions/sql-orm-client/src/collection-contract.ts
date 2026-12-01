@@ -6,7 +6,6 @@ import type {
   CrossReference,
 } from '@internal/contract/types';
 import { capabilityUnavailableMessage } from '@internal/sql-contract/capability-messages';
-import { DATABASE } from '@internal/sql-contract/capability-providers';
 import type { SqlStorage, StorageTable } from '@internal/sql-contract/types';
 import { isExpression } from '@internal/sql-relational-core/expression';
 import { blindCast } from '@internal/utils/casts';
@@ -939,13 +938,13 @@ export function isAutoIncrementColumn(
 }
 
 export function assertReturningCapability(contract: Contract<SqlStorage>, action: string): void {
-  if (hasContractCapability(contract, 'returning')) {
+  if (hasContractCapability(contract, 'db.returning')) {
     return;
   }
 
   throw ormError(
     'ORM.CAPABILITY_MISSING',
-    capabilityUnavailableMessage(`\`${action}\``, [`${DATABASE}.returning`]),
+    capabilityUnavailableMessage(`\`${action}\``, ['db.returning']),
     {
       meta: { capability: 'returning', action },
     },
@@ -957,11 +956,11 @@ export function assertInsertConflictSkipCapability(
   action: string,
   targeted: boolean,
 ): void {
-  requireCapability(contract, action, 'insertOnConflictSkip');
+  requireCapability(contract, action, 'db.insertOnConflictSkip');
   requireCapability(
     contract,
     action,
-    targeted ? 'insertOnConflictTarget' : 'insertOnConflictWithoutTarget',
+    targeted ? 'db.insertOnConflictTarget' : 'db.insertOnConflictWithoutTarget',
   );
 }
 
@@ -974,8 +973,8 @@ function requireCapability(
 
   throw ormError(
     'ORM.CAPABILITY_MISSING',
-    capabilityUnavailableMessage(`\`${action}\``, [`${DATABASE}.${capability}`]),
-    { meta: { capability, action } },
+    capabilityUnavailableMessage(`\`${action}\``, [capability]),
+    { meta: { capability: capability.slice(capability.indexOf('.') + 1), action } },
   );
 }
 
@@ -995,14 +994,14 @@ export function assertDistinctOnCapability(
   contract: Contract<SqlStorage>,
   methodName: string,
 ): void {
-  if (hasContractCapability(contract, 'distinctOn')) {
+  if (hasContractCapability(contract, 'db.distinctOn')) {
     return;
   }
 
   throw ormError(
     'ORM.CAPABILITY_MISSING',
-    capabilityUnavailableMessage(`\`${methodName}()\``, [`${DATABASE}.distinctOn`]),
-    { meta: { capability: `${DATABASE}.distinctOn`, method: methodName } },
+    capabilityUnavailableMessage(`\`${methodName}()\``, ['db.distinctOn']),
+    { meta: { capability: 'db.distinctOn', method: methodName } },
   );
 }
 
@@ -1011,7 +1010,7 @@ export function assertLockCapability(
   capability: string,
   methodName: string,
 ): void {
-  if (contract.requiredCapabilities.includes(capability)) {
+  if (hasContractCapability(contract, capability)) {
     return;
   }
 
@@ -1025,12 +1024,12 @@ export function assertLockCapability(
 }
 
 export function supportsDefaultInInsert(contract: Contract<SqlStorage>): boolean {
-  return hasContractCapability(contract, 'defaultInInsert');
+  return hasContractCapability(contract, 'db.defaultInInsert');
 }
 
-/** Whether `contract` requires the database capability `capability`. */
+/** Whether `contract` requires `capability`. */
 export function hasContractCapability(contract: Contract<SqlStorage>, capability: string): boolean {
-  return contract.requiredCapabilities.includes(`${DATABASE}.${capability}`);
+  return contract.requiredCapabilities.includes(capability);
 }
 
 export function isToOneCardinality(cardinality: RelationCardinalityTag | undefined): boolean {

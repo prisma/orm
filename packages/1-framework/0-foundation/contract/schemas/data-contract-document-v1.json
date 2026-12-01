@@ -32,14 +32,13 @@
     "profileHash": {
       "type": "string",
       "pattern": "^[a-f0-9]{64}$",
-      "description": "SHA-256 hash of the pinned capability profile (capability keys/variants and adapter pins)"
+      "description": "SHA-256 hash of the sorted list of required capability keys"
     },
     "requiredCapabilities": {
       "type": "array",
-      "description": "The keys of the capabilities the contract requires, sorted: `db.` and a flag for a capability the database provides, `conn.` and a flag for one the connection provides",
+      "description": "The keys of the capabilities the contract requires, sorted. Signing compares the keys that start with `db.` with the database, and the client compares those that start with `conn.` with its connection",
       "items": {
-        "type": "string",
-        "pattern": "^(db|conn)\\..+$"
+        "type": "string"
       },
       "uniqueItems": true
     },

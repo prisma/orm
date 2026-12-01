@@ -37,8 +37,8 @@ describe('collection-contract capability detection', () => {
       requiredCapabilities: ['conn.returning'],
     } as unknown as typeof contract;
 
-    expect(hasContractCapability(withDatabaseCapability, 'returning')).toBe(true);
-    expect(hasContractCapability(withConnectionCapability, 'returning')).toBe(false);
+    expect(hasContractCapability(withDatabaseCapability, 'db.returning')).toBe(true);
+    expect(hasContractCapability(withConnectionCapability, 'db.returning')).toBe(false);
   });
 
   it('assertInsertConflictSkipCapability refuses a flag the contract lists under conn', () => {
@@ -224,7 +224,7 @@ describe('collection-contract capability detection', () => {
       requiredCapabilities: [],
     } as unknown as typeof contract;
 
-    expect(hasContractCapability(withEmptyCapabilities, 'returning')).toBe(false);
+    expect(hasContractCapability(withEmptyCapabilities, 'db.returning')).toBe(false);
   });
 
   it('isToOneCardinality() identifies to-one relations', () => {

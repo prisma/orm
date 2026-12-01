@@ -4,7 +4,7 @@ import type {
   ContractSourceDiagnostic,
   ContractSourceProvider,
 } from '@internal/config/config-types';
-import { mergeCapabilityKeys } from '@internal/framework-components/components';
+import { unionCapabilityKeys } from '@internal/framework-components/components';
 import { hasPslInterpreter, type PslInterpretCapable } from '@internal/psl-parser/interpret';
 import { renderImports, type TsExpression } from '@internal/ts-render';
 import {
@@ -103,9 +103,7 @@ export function warnWhenRequiredCapabilitiesDefaulted(
 function withDefaultCapabilities(context: ContractSourceContext): ContractSourceContext {
   return {
     ...context,
-    capabilities: mergeCapabilityKeys(context.capabilities, [
-      { capabilities: defaultRequiredCapabilities },
-    ]),
+    capabilities: unionCapabilityKeys(context.capabilities, defaultRequiredCapabilities),
   };
 }
 

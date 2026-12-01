@@ -1,7 +1,6 @@
 import { readFile, rm, writeFile } from 'node:fs/promises';
 import { executeContractEmit } from '@internal/cli/control-api';
 import type { ContractSourceContext, PrismaConfig } from '@internal/config/config-types';
-import type { CapabilityKeys } from '@internal/framework-components/components';
 import { hasPslInterpreter, type PslInterpretInput } from '@internal/psl-parser/interpret';
 import { prismaContract } from '@internal/sql-contract-psl/provider';
 import { typescriptContract } from '@internal/sql-contract-ts/config-types';
@@ -16,6 +15,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { defineConfig } from '../../src/config/define-config';
 import { postgres17, postgres18, postgresDriver } from '../../src/contract/contract-capabilities';
 import { defineContract } from '../../src/contract/define-contract';
+import type { RequiredCapabilities } from '../../src/exports/config';
 import { createPostgresControlClient } from '../../src/exports/control';
 import { scratchDir } from '../support/scratch';
 import { contract as unlisted } from './fixtures/unlisted-contract';
@@ -243,7 +243,7 @@ describe('contract emit for a contract that lists no required capabilities', () 
 });
 
 describe('contract emit for a ready contract source given no required capabilities, as a release candidate’s docs built it', () => {
-  const prismaSchemaSource = (schemaPath: string, capabilities?: CapabilityKeys) =>
+  const prismaSchemaSource = (schemaPath: string, capabilities?: RequiredCapabilities) =>
     prismaContract(schemaPath, {
       target: postgresPackRef,
       createNamespace: postgresCreateNamespace,
@@ -314,7 +314,7 @@ describe('contract emit for a ready contract source given no required capabiliti
   it('gives the editor’s interpretation of prismaContract the default capabilities', () => {
     const inner = prismaSchemaSource('contract.prisma').source;
     if (!hasPslInterpreter(inner)) throw new Error('prismaContract gave no interpreter');
-    const seen: CapabilityKeys[] = [];
+    const seen: (readonly string[])[] = [];
     vi.spyOn(inner, 'interpret').mockImplementation((_input, context) => {
       seen.push(context.capabilities);
       return notOk({ summary: 'stopped', diagnostics: [] });
@@ -329,7 +329,7 @@ describe('contract emit for a ready contract source given no required capabiliti
       { capabilities: [] } as unknown as ContractSourceContext,
     );
 
-    expect(seen).toEqual([withTheDriver]);
+    expect(seen).toEqual([[...postgres18, ...postgresDriver]]);
   });
 
   it('writes exactly the capabilities prismaContract is given, and warns nothing', async () => {

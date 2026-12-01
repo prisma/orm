@@ -26,7 +26,10 @@ import type {
   DataTypeLookup,
   TypeLookups,
 } from '@internal/framework-components/codec';
-import { mergeCapabilityKeys } from '@internal/framework-components/components';
+import {
+  capabilityKeysDeclaredBy,
+  unionCapabilityKeys,
+} from '@internal/framework-components/components';
 import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import {
   type CheckExpressionRenderer,
@@ -532,9 +535,10 @@ export function buildSqlContractFromDefinition(
     }
   }
 
-  const requiredCapabilities = mergeCapabilityKeys(definition.requiredCapabilities ?? [], [
-    definition.target,
-  ]);
+  const requiredCapabilities = unionCapabilityKeys(
+    definition.requiredCapabilities ?? [],
+    capabilityKeysDeclaredBy(definition.target),
+  );
   const profileHash = computeProfileHash({
     requiredCapabilities,
   });

@@ -723,10 +723,7 @@ type ContractBase = Omit<
       };
     };
   };
-  readonly requiredCapabilities: readonly [
-    'db.checkConstraint',
-    'db.scalarList',
-  ];
+  readonly requiredCapabilities: readonly ('db.checkConstraint' | 'db.scalarList')[];
   readonly extensions: {};
   readonly meta: {};
   readonly profileHash: ProfileHash;

@@ -1,24 +1,5 @@
 import { describe, expect, expectTypeOf, it } from 'vitest';
-import {
-  type CapabilityKey,
-  capabilityKeysProvidedBy,
-  type HasCapabilities,
-  isCapabilityKey,
-} from '../src/capability-providers';
-
-describe('isCapabilityKey', () => {
-  it('accepts db. or conn. followed by a flag', () => {
-    expect(
-      ['db.returning', 'conn.interactiveTransactions', 'db.search.fuzzy'].map(isCapabilityKey),
-    ).toEqual([true, true, true]);
-  });
-
-  it('refuses another namespace, a missing flag, or a value that is not a string', () => {
-    expect(
-      ['sql.returning', 'db.', 'returning', '.returning', 42, null].map(isCapabilityKey),
-    ).toEqual([false, false, false, false, false, false]);
-  });
-});
+import { capabilityKeysProvidedBy, type HasCapabilities } from '../src/capability-providers';
 
 describe('capabilityKeysProvidedBy', () => {
   it('keeps the keys of one provider, in their order', () => {
@@ -30,14 +11,6 @@ describe('capabilityKeysProvidedBy', () => {
       db: ['db.lateral', 'db.returning'],
       conn: ['conn.interactiveTransactions'],
     });
-  });
-});
-
-describe('CapabilityKey', () => {
-  it('is a provider and a flag joined by a dot', () => {
-    expectTypeOf<'db.returning'>().toExtend<CapabilityKey>();
-    expectTypeOf<'sql.returning'>().not.toExtend<CapabilityKey>();
-    expectTypeOf<'returning'>().not.toExtend<CapabilityKey>();
   });
 });
 

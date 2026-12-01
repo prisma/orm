@@ -1628,15 +1628,15 @@ type ContractBase = Omit<
       };
     };
   };
-  readonly requiredCapabilities: readonly [
-    'conn.interactiveTransactions',
-    'db.defaultInInsert',
-    'db.enums',
-    'db.foreignKeys',
-    'db.jsonAgg',
-    'db.limit',
-    'db.orderBy',
-  ];
+  readonly requiredCapabilities: readonly (
+    | 'conn.interactiveTransactions'
+    | 'db.defaultInInsert'
+    | 'db.enums'
+    | 'db.foreignKeys'
+    | 'db.jsonAgg'
+    | 'db.limit'
+    | 'db.orderBy'
+  )[];
   readonly extensions: {};
   readonly meta: {};
   readonly profileHash: ProfileHash;

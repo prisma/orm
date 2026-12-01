@@ -1073,19 +1073,19 @@ type ContractBase = Omit<
       };
     };
   };
-  readonly requiredCapabilities: readonly [
-    'conn.interactiveTransactions',
-    'db.foreignKeys',
-    'db.insertOnConflictSkip',
-    'db.insertOnConflictTarget',
-    'db.insertOnConflictWithoutTarget',
-    'db.jsonAgg',
-    'db.jsonAggWithoutTruncation',
-    'db.limit',
-    'db.orderBy',
-    'db.outerReferencesInDerivedTables',
-    'db.returning',
-  ];
+  readonly requiredCapabilities: readonly (
+    | 'conn.interactiveTransactions'
+    | 'db.foreignKeys'
+    | 'db.insertOnConflictSkip'
+    | 'db.insertOnConflictTarget'
+    | 'db.insertOnConflictWithoutTarget'
+    | 'db.jsonAgg'
+    | 'db.jsonAggWithoutTruncation'
+    | 'db.limit'
+    | 'db.orderBy'
+    | 'db.outerReferencesInDerivedTables'
+    | 'db.returning'
+  )[];
   readonly extensions: {};
   readonly execution: {
     readonly executionHash: ExecutionHash;

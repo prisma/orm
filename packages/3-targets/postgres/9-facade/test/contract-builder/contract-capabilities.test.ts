@@ -29,7 +29,7 @@ describe('the lists of what a version and the driver provide', () => {
 });
 
 describe('the required capabilities of a TypeScript contract', () => {
-  it('are stored as the keys the author wrote, sorted and without duplicates', () => {
+  it('are stored as the keys the author wrote, each once', () => {
     expect(
       defineContract({
         requiredCapabilities: [...postgresDriver, ...postgres18, ...postgresDriver],
@@ -49,8 +49,8 @@ describe('the required capabilities of a TypeScript contract', () => {
       ],
     });
     expect(requiredCapabilities).toEqual([
-      'conn.pipelining',
       ...postgresCapabilitiesByVersion[15].filter((capability) => capability !== 'db.returning'),
+      'conn.pipelining',
     ]);
   });
 
@@ -125,20 +125,15 @@ describe('a contract whose required capabilities are not a list of keys', () => 
 });
 
 describe('an entry that is not a capability key', () => {
-  it.each([
-    ['a key without a namespace', 'returning'],
-    ['a key with an empty namespace', '.returning'],
-    ['a key with an empty flag', 'db.'],
-    ['a key in the namespace of its vocabulary, as release candidates wrote it', 'sql.returning'],
-    ['a key in the namespace of its target, as release candidates wrote it', 'postgres.distinctOn'],
-    ['a key in an extension’s namespace', 'pgvector.cosine'],
-    ['a capability set inside the list', { db: { returning: true } }],
-  ])('is refused: %s', (_case, entry) => {
+  it('is refused when it is a capability set', () => {
     expect(() =>
-      defineContract({ requiredCapabilities: [entry] as unknown as ['db.returning'] }),
+      defineContract({
+        requiredCapabilities: [{ db: { returning: true } }] as unknown as ['db.returning'],
+      }),
     ).toThrow(
       expect.objectContaining({
-        message: `requiredCapabilities in defineContract lists ${JSON.stringify(entry)}, which is not a capability key. A key is \`db.\` for a capability of the database or \`conn.\` for one of the connection, followed by its flag, such as \`db.returning\`.`,
+        message:
+          'requiredCapabilities in defineContract lists {"db":{"returning":true}}, which is not a capability key. A capability key is a string, such as `db.returning`.',
       }),
     );
   });
@@ -155,26 +150,17 @@ describe('an entry that is not a capability key', () => {
       defineContract({ requiredCapabilities: entries as unknown as ['db.returning'] }),
     ).toThrow(
       expect.objectContaining({
-        message: `requiredCapabilities in defineContract lists ${described}, which is not a capability key. A key is \`db.\` for a capability of the database or \`conn.\` for one of the connection, followed by its flag, such as \`db.returning\`.`,
+        message: `requiredCapabilities in defineContract lists ${described}, which is not a capability key. A capability key is a string, such as \`db.returning\`.`,
       }),
     );
   });
 });
 
-describe('a key in the namespace of a retired capability', () => {
-  it('is refused as a key in neither namespace', () => {
-    expect(() =>
-      defineContract({
-        requiredCapabilities: [
-          ...postgresDriver,
-          'postgres.limit' as unknown as 'conn.interactiveTransactions',
-        ],
-      }),
-    ).toThrow(
-      expect.objectContaining({
-        code: 'CONTRACT.ARGUMENT_INVALID',
-        message: `requiredCapabilities in defineContract lists "postgres.limit", which is not a capability key. A key is \`db.\` for a capability of the database or \`conn.\` for one of the connection, followed by its flag, such as \`db.returning\`.`,
-      }),
-    );
+describe('a key with a prefix no check selects', () => {
+  it('is stored as written', () => {
+    expect(
+      defineContract({ requiredCapabilities: [...postgresDriver, 'postgres.limit', 'returning'] })
+        .requiredCapabilities,
+    ).toEqual(['conn.interactiveTransactions', 'postgres.limit', 'returning']);
   });
 });

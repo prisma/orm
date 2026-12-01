@@ -1,52 +1,54 @@
 import { describe, expect, it } from 'vitest';
-import { mergeCapabilityKeys } from '../src/shared/capabilities';
+import { capabilityKeysDeclaredBy, unionCapabilityKeys } from '../src/shared/capabilities';
 
-describe('mergeCapabilityKeys', () => {
-  it('returns a fresh copy of base when contributors is empty', () => {
-    const base = ['db.returning'];
-
-    const result = mergeCapabilityKeys(base, []);
-
-    expect(result).toEqual(['db.returning']);
-    expect(result).not.toBe(base);
+describe('unionCapabilityKeys', () => {
+  it('gives each key once, in the order it first appears', () => {
+    expect(
+      unionCapabilityKeys(
+        ['db.returning', 'db.lateral'],
+        ['conn.interactiveTransactions', 'db.returning'],
+        ['db.distinctOn'],
+      ),
+    ).toEqual(['db.returning', 'db.lateral', 'conn.interactiveTransactions', 'db.distinctOn']);
   });
 
-  it('adds each contributor’s keys to base, sorted and without duplicates', () => {
-    const result = mergeCapabilityKeys(
-      ['db.returning', 'db.lateral'],
-      [
-        { capabilities: ['conn.interactiveTransactions', 'db.returning'] },
-        { capabilities: ['db.distinctOn'] },
-      ],
-    );
-
-    expect(result).toEqual([
-      'conn.interactiveTransactions',
-      'db.distinctOn',
-      'db.lateral',
-      'db.returning',
-    ]);
-  });
-
-  it('skips contributors that declare no list, and entries that are not strings', () => {
-    const result = mergeCapabilityKeys(
-      ['db.lateral'],
-      [
-        {},
-        { capabilities: null },
-        { capabilities: { db: { returning: true } } },
-        { capabilities: ['db.returning', 42, null] },
-      ],
-    );
-
-    expect(result).toEqual(['db.lateral', 'db.returning']);
-  });
-
-  it('does not mutate base or contributors (frozen inputs)', () => {
+  it('returns a fresh list and leaves its inputs as they are', () => {
     const base = Object.freeze(['db.lateral']);
-    const contributor = Object.freeze({ capabilities: Object.freeze(['db.returning']) });
+    const result = unionCapabilityKeys(base, Object.freeze(['db.returning']));
 
-    expect(mergeCapabilityKeys(base, [contributor])).toEqual(['db.lateral', 'db.returning']);
-    expect(base).toEqual(['db.lateral']);
+    expect({ result, base, same: result === base }).toEqual({
+      result: ['db.lateral', 'db.returning'],
+      base: ['db.lateral'],
+      same: false,
+    });
+  });
+});
+
+describe('capabilityKeysDeclaredBy', () => {
+  it('gives the list a component declares, and none for a component that declares none', () => {
+    expect({
+      declared: capabilityKeysDeclaredBy({
+        id: 'driver',
+        capabilities: ['conn.interactiveTransactions'],
+      }),
+      none: capabilityKeysDeclaredBy({ id: 'adapter' }),
+    }).toEqual({ declared: ['conn.interactiveTransactions'], none: [] });
+  });
+
+  it.each([
+    [
+      'grouped by provider, as development builds declared them',
+      { conn: { interactiveTransactions: true } },
+    ],
+    ['a list holding something other than a key', ['db.returning', 42]],
+  ])('refuses capabilities %s, naming the component', (_, capabilities) => {
+    expect(() =>
+      capabilityKeysDeclaredBy({
+        id: 'outside-driver',
+        capabilities: capabilities as unknown as readonly string[],
+      }),
+    ).toThrow(
+      `The component "outside-driver" declares capabilities that are not a list of capability keys, such as ['db.returning']. Capabilities are declared as a list of keys from this release on; update the component.`,
+    );
   });
 });

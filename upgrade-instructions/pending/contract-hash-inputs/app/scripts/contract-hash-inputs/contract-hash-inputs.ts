@@ -687,8 +687,6 @@ function isRetired(target: string, namespace: string, flag: string): boolean {
   return target === 'postgres' && RETIRED_POSTGRES_CAPABILITIES[namespace]?.has(flag) === true;
 }
 
-const PROVIDERS: ReadonlySet<string> = new Set(['db', 'conn']);
-
 function sortedKeys(keys: Iterable<string>): readonly string[] {
   return [...new Set(keys)].sort(compareCodeUnits);
 }
@@ -719,8 +717,6 @@ function requiredCapabilitiesFrom(
 function keysOfGroupedCapabilities(grouped: JsonRecord): readonly string[] | string {
   const keys: string[] = [];
   for (const [provider, flags] of Object.entries(grouped)) {
-    if (!PROVIDERS.has(provider))
-      return `its "requiredCapabilities" group the namespace ${JSON.stringify(provider)}, which names no provider`;
     if (!isRecord(flags)) return `its "requiredCapabilities.${provider}" is not an object`;
     for (const [flag, value] of Object.entries(flags))
       if (value === true) keys.push(`${provider}.${flag}`);
@@ -905,20 +901,23 @@ function closingBrace(text: string, open: number): number | undefined {
   return undefined;
 }
 
-/** `required` as `contract.d.ts` writes the type of the list: a tuple of its keys, over lines laid out as `layout` says, starting at `indentation`, or on one line when `layout` is undefined or the list is empty. */
-function tupleType(
-  required: readonly string[],
-  layout: Layout | undefined,
-  indentation: string,
-): string {
+/** The width `prisma contract emit` formats `contract.d.ts` to. */
+const DTS_PRINT_WIDTH = 100;
+
+/** `required` as `contract.d.ts` writes the type of the list: an array of the union of its keys, on one line when the member fits the print width and otherwise one key to a line, laid out with `layout`'s line ending and indentation step. */
+function unionArrayType(required: readonly string[], layout: Layout, indentation: string): string {
   const keys = required.map((key) => `'${key.replaceAll("'", "\\'")}'`);
-  if (keys.length === 0) return 'readonly []';
-  if (layout === undefined) return `readonly [${keys.join(', ')}]`;
+  if (keys.length === 0) return 'readonly never[]';
+  const [only] = keys;
+  if (keys.length === 1 && only !== undefined) return `readonly ${only}[]`;
+  const oneLine = `readonly (${keys.join(' | ')})[]`;
+  const member = `${indentation}readonly requiredCapabilities: ${oneLine};`;
+  if (member.length <= DTS_PRINT_WIDTH) return oneLine;
   const { newline, step } = layout;
-  return `readonly [${newline}${keys.map((key) => `${indentation}${step}${key},`).join(newline)}${newline}${indentation}]`;
+  return `readonly (${newline}${keys.map((key) => `${indentation}${step}| ${key}`).join(newline)}${newline}${indentation})[]`;
 }
 
-/** The `contract.d.ts` text with the contract's `capabilities` type, or a development build's grouped `requiredCapabilities` type, the one just before its `extensions` (or, in an older file, `extensionPacks`), replaced by `requiredCapabilities`, the tuple of `required`. A file where that type is not found, such as one already in the list form, is returned as it is: its contract type stays valid, and `prisma contract emit` writes it again. */
+/** The `contract.d.ts` text with the contract's `capabilities` type, or a development build's grouped `requiredCapabilities` type, the one just before its `extensions` (or, in an older file, `extensionPacks`), replaced by `requiredCapabilities`, the array of the union of `required`'s keys. A file where that type is not found, such as one already in the list form, is returned as it is: its contract type stays valid, and `prisma contract emit` writes it again. */
 function withRequiredCapabilitiesType(text: string, required: readonly string[]): string {
   const matches = [
     ...text.matchAll(/\breadonly (?:capabilities|requiredCapabilities):\s*\{/g),
@@ -934,11 +933,7 @@ function withRequiredCapabilitiesType(text: string, required: readonly string[])
   if (only === undefined || matches.length > 1) return text;
   const oldType = text.slice(only.open, only.close);
   const indentation = indentationAt(text, only.start);
-  const newType = tupleType(
-    required,
-    oldType.includes('\n') ? layoutOf(oldType, indentation) : undefined,
-    indentation,
-  );
+  const newType = unionArrayType(required, layoutOf(oldType, indentation), indentation);
   return `${text.slice(0, only.start)}readonly requiredCapabilities: ${newType}${text.slice(only.close)}`;
 }
 

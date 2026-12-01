@@ -63,19 +63,11 @@ describe('the required capabilities of a stored contract', () => {
     );
   });
 
-  it('are refused, naming the keys, when a key names a provider other than db and conn', () => {
-    expect(() =>
-      validateSqlContractFully({
-        formatVersion: 1,
-        ...contract,
-        requiredCapabilities: ['db.returning', 'pg.x', 'sql.lateral'],
-      }),
-    ).toThrowError(
-      expect.objectContaining({
-        code: 'CONTRACT.VALIDATION_FAILED',
-        message:
-          "This contract's required capabilities list `pg.x` and `sql.lateral`, which name no provider. A capability key starts with `db.` for a capability the database provides, or `conn.` for one the connection provides.",
-      }) as unknown as Error,
-    );
+  it('are read as written when a key has a prefix no check selects', () => {
+    const requiredCapabilities = ['db.returning', 'pg.x', 'sql.lateral'];
+    expect(
+      validateSqlContractFully({ formatVersion: 1, ...contract, requiredCapabilities })
+        .requiredCapabilities,
+    ).toEqual(requiredCapabilities);
   });
 });

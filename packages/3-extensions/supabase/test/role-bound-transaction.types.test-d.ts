@@ -5,10 +5,10 @@ import { expectTypeOf, test } from 'vitest';
 import type { RoleBoundDb, ServiceRoleDb } from '../src/exports/runtime';
 
 type WithInteractiveTransactions = Contract<SqlStorage> & {
-  readonly requiredCapabilities: readonly [InteractiveTransactionsCapability];
+  readonly requiredCapabilities: readonly InteractiveTransactionsCapability[];
 };
 type WithoutInteractiveTransactions = Contract<SqlStorage> & {
-  readonly requiredCapabilities: readonly ['db.returning'];
+  readonly requiredCapabilities: readonly 'db.returning'[];
 };
 
 test('a role-bound client runs transaction() when its contract lists interactive transactions', () => {

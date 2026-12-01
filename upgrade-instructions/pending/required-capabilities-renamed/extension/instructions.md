@@ -44,7 +44,7 @@ A contract built by hand, not emitted, such as a JSON object in a test, renames 
 "requiredCapabilities": ["conn.interactiveTransactions", "db.jsonAgg", "db.returning"]
 ```
 
-A key whose prefix is neither `db.` nor `conn.` is refused when the contract is read, with `CONTRACT.VALIDATION_FAILED`.
+A key whose prefix is neither `db.` nor `conn.` is read as written, and neither signing nor the client's connection check selects it.
 
 These are now lists of keys, or single keys, too, so code that reads them changes the same way, for example `lockOptionCapabilities.nowait.sql.lockNowait` becomes `lockOptionCapabilities.nowait`, which is the key `'db.lockNowait'`:
 

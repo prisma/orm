@@ -16,7 +16,7 @@ import {
   assembleGeneratorFunctions,
   type ExtensionPackRef,
   type GeneratorFunctionRegistry,
-  mergeCapabilityKeys,
+  unionCapabilityKeys,
 } from '@internal/framework-components/components';
 import { sqlColumnLength } from '@internal/sql-contract/data-type';
 import {
@@ -1413,7 +1413,7 @@ function requiredCapabilitiesOf(
   const { adapter, requiredCapabilities } = definition;
   if (adapter?.capabilities === undefined) return requiredCapabilities;
   if (requiredCapabilities === undefined) return adapter.capabilities;
-  return mergeCapabilityKeys(requiredCapabilities, [adapter]);
+  return unionCapabilityKeys(requiredCapabilities, adapter.capabilities);
 }
 
 export function buildContractDefinition(definition: LoweringInput): ContractDefinition {

@@ -243,9 +243,9 @@ describe('the postgres-app project 8.0.0-rc.25 wrote, whose contract stores `cap
     });
   });
 
-  it('types the list as a tuple of its keys in contract.d.ts', () => {
+  it('types the list as an array of the union of its keys in contract.d.ts', () => {
     expect(readFileSync(join(root, DTS), 'utf8')).toContain(
-      `readonly requiredCapabilities: readonly [\n${required.map((key) => `    '${key}',\n`).join('')}  ];`,
+      `readonly requiredCapabilities: readonly (\n${required.map((key) => `    | '${key}'\n`).join('')}  )[];`,
     );
   });
 

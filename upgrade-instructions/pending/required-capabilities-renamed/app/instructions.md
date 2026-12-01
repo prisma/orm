@@ -42,7 +42,7 @@ A contract built by hand, not emitted, such as a JSON object in a test, renames 
 "requiredCapabilities": ["conn.interactiveTransactions", "db.jsonAgg", "db.returning"]
 ```
 
-A key whose prefix is neither `db.` nor `conn.` is refused when the contract is read, with `CONTRACT.VALIDATION_FAILED`.
+A key whose prefix is neither `db.` nor `conn.` is read as written, and neither signing nor the client's connection check selects it.
 
 `mysqlAdapterCapabilities` from `@prisma/orm-target-mysql/adapter`, `mariadbAdapterCapabilities` from `@prisma/orm-target-mariadb/adapter` and `sqliteAdapterCapabilities` from `@prisma/orm-target-sqlite/adapter` are lists of keys the same way: `mysqlAdapterCapabilities.sql.enums` becomes `mysqlAdapterCapabilities.includes('db.enums')`. Each now also lists `conn.interactiveTransactions`.
 

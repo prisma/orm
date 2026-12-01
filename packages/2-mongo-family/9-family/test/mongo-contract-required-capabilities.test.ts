@@ -56,19 +56,13 @@ describe('the required capabilities of a stored MongoDB contract', () => {
     ).toThrow(writtenByEarlierRelease);
   });
 
-  it('are refused, naming the key, when it names a provider other than db and conn', () => {
-    expect(() =>
+  it('are read as written when a key has a prefix no check selects', () => {
+    expect(
       serializer.deserializeContract({
         ...withoutRequiredCapabilities,
         formatVersion: 1,
         requiredCapabilities: ['mongo.changeStreams'],
-      }),
-    ).toThrow(
-      expect.objectContaining({
-        code: 'CONTRACT.VALIDATION_FAILED',
-        message:
-          "This contract's required capabilities list `mongo.changeStreams`, which names no provider. A capability key starts with `db.` for a capability the database provides, or `conn.` for one the connection provides.",
-      }),
-    );
+      }).requiredCapabilities,
+    ).toEqual(['mongo.changeStreams']);
   });
 });

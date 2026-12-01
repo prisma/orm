@@ -454,13 +454,13 @@ type ContractBase = Omit<
       };
     };
   };
-  readonly requiredCapabilities: readonly [
-    'db.defaultInInsert',
-    'db.enums',
-    'db.foreignKeys',
-    'db.limit',
-    'db.orderBy',
-  ];
+  readonly requiredCapabilities: readonly (
+    | 'db.defaultInInsert'
+    | 'db.enums'
+    | 'db.foreignKeys'
+    | 'db.limit'
+    | 'db.orderBy'
+  )[];
   readonly extensions: {};
   readonly meta: {};
   readonly profileHash: ProfileHash;
