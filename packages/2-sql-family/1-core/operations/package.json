@@ -18,6 +18,7 @@
   "dependencies": {
     "@internal/operations": "workspace:8.0.0-rc.25",
     "@internal/sql-contract": "workspace:8.0.0-rc.25",
+    "@internal/utils": "workspace:8.0.0-rc.25",
     "arktype": "^2.2.9"
   },
   "devDependencies": {

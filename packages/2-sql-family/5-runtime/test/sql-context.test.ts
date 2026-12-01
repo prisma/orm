@@ -133,8 +133,114 @@ describe('createExecutionContext', () => {
       }),
     });
 
-    const entries = context.queryOperations.entries();
-    expect(entries['testOp']).toBeDefined();
+    expect(context.queryOperations.byName.get('testOp')).toHaveLength(1);
+  });
+
+  it('refuses aggregate overloads of one operation from two packages that reach one codec', () => {
+    const sumOfAnything = {
+      operation: 'sum',
+      input: { kind: 'any' },
+      output: { kind: 'codec', codecId: 'pg/int4@1' },
+      nullable: true,
+    } as const;
+    const sumOfExtensionValues = {
+      operation: 'sum',
+      input: { kind: 'codec', codecId: 'test/ext@1' },
+      output: { kind: 'self' },
+      nullable: true,
+    } as const;
+
+    expect(() =>
+      createExecutionContext({
+        contract: testContract,
+        stack: {
+          ...createStack(),
+          target: {
+            ...createTestTargetDescriptor(),
+            types: { aggregateDescriptors: [sumOfAnything] },
+          },
+          extensions: [
+            {
+              ...createTestExtensionDescriptor({ hasCodecs: true }),
+              types: { aggregateDescriptors: [sumOfExtensionValues] },
+            },
+          ],
+        },
+      }),
+    ).toThrow(
+      expect.objectContaining({
+        code: 'CONTRACT.PACK_CONTRIBUTION_INVALID',
+        message:
+          'Packages "postgres" and "test-extension" both provide the aggregate operation "sum" for codec "test/ext@1". A codec can have an operation\'s overloads from only one package. Compose only one of these packages, or rename the operation in one of them; an extension avoids this by giving its operations a prefix of its own.',
+        meta: { operation: 'sum', codecId: 'test/ext@1', packages: ['postgres', 'test-extension'] },
+      }),
+    );
+  });
+
+  describe('two packages with an operation of one name', () => {
+    const targetDistance = {
+      self: { codecId: 'target/special@1' },
+      impl: () => undefined as never,
+    };
+    const extensionDistance = {
+      self: { codecId: 'test/ext@1' },
+      impl: () => undefined as never,
+    };
+
+    function stackWith(extensionSelf: { readonly codecId: string }): SqlExecutionStack<'postgres'> {
+      const base = createStack();
+      return {
+        ...base,
+        target: {
+          ...createTestTargetDescriptor(),
+          codecs: () =>
+            descriptorsFromCodecs([
+              defineTestCodec({
+                typeId: 'target/special@1',
+                toWire: (v: string) => v,
+                fromWire: (w: string) => w,
+              }),
+            ]),
+          queryOperations: () => ({ distance: targetDistance }),
+        },
+        extensions: [
+          {
+            ...createTestExtensionDescriptor({ hasCodecs: true }),
+            queryOperations: () => ({ distance: { ...extensionDistance, self: extensionSelf } }),
+          },
+        ],
+      };
+    }
+
+    it('keeps both when they apply to different codecs', () => {
+      const context = createExecutionContext({
+        contract: testContract,
+        stack: stackWith({ codecId: 'test/ext@1' }),
+      });
+
+      expect({
+        target: context.queryOperations.byCodecId.get('target/special@1')?.get('distance'),
+        extension: context.queryOperations.byCodecId.get('test/ext@1')?.get('distance'),
+      }).toEqual({ target: targetDistance, extension: extensionDistance });
+    });
+
+    it('refuses them when they apply to one codec, naming both packages and the codec', () => {
+      expect(() =>
+        createExecutionContext({
+          contract: testContract,
+          stack: stackWith({ codecId: 'target/special@1' }),
+        }),
+      ).toThrow(
+        expect.objectContaining({
+          code: 'CONTRACT.PACK_CONTRIBUTION_INVALID',
+          meta: {
+            operation: 'distance',
+            codecId: 'target/special@1',
+            packages: ['postgres', 'test-extension'],
+          },
+        }),
+      );
+    });
   });
 
   it('collects the collection methods the target and extensions contribute, in stack order', () => {
@@ -217,9 +323,7 @@ describe('comprehensive descriptor-based derivation', () => {
     expect(context.codecDescriptors.descriptorFor('pg/int4@1')).toBeDefined();
     expect(context.codecDescriptors.descriptorFor('test/ext@1')).toBeDefined();
 
-    const entries = context.queryOperations.entries();
-    expect(entries['targetOp']).toBeDefined();
-    expect(entries['testOp']).toBeDefined();
+    expect([...context.queryOperations.byName.keys()]).toEqual(['targetOp', 'testOp']);
   });
 });
 

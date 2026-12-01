@@ -2864,6 +2864,9 @@ importers:
       '@internal/sql-contract':
         specifier: workspace:8.0.0-rc.25
         version: link:../contract
+      '@internal/utils':
+        specifier: workspace:8.0.0-rc.25
+        version: link:../../../1-framework/0-foundation/utils
       arktype:
         specifier: ^2.2.9
         version: 2.2.10

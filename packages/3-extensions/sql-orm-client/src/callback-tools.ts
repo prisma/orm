@@ -97,7 +97,7 @@ function logical(fn: (...conditions: unknown[]) => unknown) {
 function createOrmFunctions<TContract extends Contract<SqlStorage>>(
   context: ExecutionContext<TContract>,
 ): OrmFunctions<TContract> {
-  const operations = context.queryOperations.entries();
+  const operations = context.queryOperations;
   const fns = createFunctions(operations, context.rawCodecInferer ?? rawCodecInfererUnavailable);
   const raw = orderableRaw(fns.raw);
   return new Proxy(
@@ -108,7 +108,7 @@ function createOrmFunctions<TContract extends Contract<SqlStorage>>(
         if (prop === 'raw') return raw;
         if (prop === 'and' || prop === 'or') return logical(Reflect.get(fns, prop));
         const fn: unknown = Reflect.get(fns, prop);
-        if (typeof fn !== 'function' || !Object.hasOwn(operations, prop)) return fn;
+        if (typeof fn !== 'function' || !operations.byName.has(prop)) return fn;
         return (...args: unknown[]) => orderableValue(context, Reflect.apply(fn, undefined, args));
       },
     },

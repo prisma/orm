@@ -14,6 +14,8 @@ import type { Contract } from './fixtures/namespaced-contract';
 
 // These cases exercise the raw-SQL tag, not aggregate resolution, so the stub
 // contributes only what the one count() call among them needs.
+const noQueryOperations = { byCodecId: new Map(), byName: new Map() };
+
 const countOnlyAggregates = {
   resolve: (operation: string) =>
     operation === 'count'
@@ -68,7 +70,7 @@ function makeStubContext(): ExecutionContext<Contract> {
         },
       },
     },
-    queryOperations: { entries: () => ({}) },
+    queryOperations: { byCodecId: new Map(), byName: new Map() },
     aggregateDescriptors: countOnlyAggregates,
     codecDescriptors: { descriptorFor: () => undefined },
     applyMutationDefaults: () => [],
@@ -109,7 +111,7 @@ describe('rawSql composition with the typed builder', () => {
     const tag = createRawSql(adapter);
 
     // Use createAggregateFunctions directly — same dispatch path as the aliased-select branch.
-    const fns = createAggregateFunctions({}, adapter, countOnlyAggregates);
+    const fns = createAggregateFunctions(noQueryOperations, adapter, countOnlyAggregates);
     const rawSql = rawSqlOf(fns, tag);
 
     // Field proxy top-level access produces IdentifierRef (not ColumnRef); simulate that here.
@@ -136,7 +138,7 @@ describe('rawSql composition with the typed builder', () => {
     const tag = createRawSql(adapter);
 
     // Use createAggregateFunctions directly — same dispatch path as the bulk-object-select branch.
-    const fns = createAggregateFunctions({}, adapter, countOnlyAggregates);
+    const fns = createAggregateFunctions(noQueryOperations, adapter, countOnlyAggregates);
     const rawSql = rawSqlOf(fns, tag);
 
     const idExpr = {
@@ -174,7 +176,7 @@ describe('rawSql composition with the typed builder', () => {
     const tag = createRawSql(adapter);
 
     // Use createAggregateFunctions directly — same dispatch path as the .where branch.
-    const fns = createAggregateFunctions({}, adapter, countOnlyAggregates);
+    const fns = createAggregateFunctions(noQueryOperations, adapter, countOnlyAggregates);
     const rawSql = rawSqlOf(fns, tag);
 
     // Top-level field proxy produces IdentifierRef for createdAt.
@@ -207,7 +209,7 @@ describe('rawSql composition with the typed builder', () => {
     const adapter = postgresRawCodecInferer;
     const tag = createRawSql(adapter);
 
-    const fns = createAggregateFunctions({}, adapter, countOnlyAggregates);
+    const fns = createAggregateFunctions(noQueryOperations, adapter, countOnlyAggregates);
     const rawSql = rawSqlOf(fns, tag);
 
     // Top-level field proxy produces IdentifierRef for score.
@@ -239,7 +241,7 @@ describe('rawSql composition with the typed builder', () => {
     const adapter = postgresRawCodecInferer;
     const tag = createRawSql(adapter);
 
-    const fns = createAggregateFunctions({}, adapter, countOnlyAggregates);
+    const fns = createAggregateFunctions(noQueryOperations, adapter, countOnlyAggregates);
     const rawSql = rawSqlOf(fns, tag);
 
     const scoreExpr = {
@@ -273,7 +275,7 @@ describe('rawSql composition with the typed builder', () => {
     const adapter = postgresRawCodecInferer;
     const tag = createRawSql(adapter);
 
-    const fns = createAggregateFunctions({}, adapter, countOnlyAggregates);
+    const fns = createAggregateFunctions(noQueryOperations, adapter, countOnlyAggregates);
     const rawSql = rawSqlOf(fns, tag);
 
     const scoreExpr = {

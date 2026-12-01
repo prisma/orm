@@ -1,3 +1,10 @@
+import { readFileSync } from 'node:fs';
+import {
+  createSqlOperationRegistry,
+  reservedQueryOperationNames,
+  type SqlOperationDescriptors,
+  type SqlQueryOperations,
+} from '@internal/sql-operations';
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
   AndExpr,
@@ -17,7 +24,7 @@ import {
 } from '../src/ast/types';
 import type { ScopeField } from '../src/expression';
 import { ExpressionImpl } from '../src/expression-impl';
-import { createFunctions, type Functions } from '../src/functions';
+import { type BuiltinFunctions, createFunctions, type Functions } from '../src/functions';
 
 const int4: ScopeField = { codecId: 'pg/int4@1', nullable: false, codec: { codecId: 'pg/int4@1' } };
 const text: ScopeField = { codecId: 'pg/text@1', nullable: false, codec: { codecId: 'pg/text@1' } };
@@ -53,11 +60,26 @@ function makeSubquery(): { buildAst(): SelectAst } {
 
 const stubInferer = { inferCodec: () => 'pg/text@1' };
 
+function settled(
+  byPackage: Readonly<Record<string, SqlOperationDescriptors>>,
+  codecs: readonly { readonly codecId: string; readonly traits: readonly string[] }[] = [],
+): SqlQueryOperations {
+  const registry = createSqlOperationRegistry();
+  for (const [packageId, operations] of Object.entries(byPackage)) {
+    for (const [name, operation] of Object.entries(operations)) {
+      registry.register(name, operation, packageId);
+    }
+  }
+  return registry.settle(codecs);
+}
+
+const noOperations = settled({});
+
 describe('createFunctions', () => {
   let fns: ReturnType<typeof createFunctions>;
 
   beforeEach(() => {
-    fns = createFunctions({}, stubInferer);
+    fns = createFunctions(noOperations, stubInferer);
   });
 
   describe('comparison operators', () => {
@@ -280,7 +302,9 @@ describe('createFunctions', () => {
 
 describe('a name that is neither a built-in function nor a registered operation', () => {
   it('reads as undefined', () => {
-    expect(Reflect.get(createFunctions({}, stubInferer), 'unknownFunction')).toBeUndefined();
+    expect(
+      Reflect.get(createFunctions(noOperations, stubInferer), 'unknownFunction'),
+    ).toBeUndefined();
   });
 });
 
@@ -315,7 +339,7 @@ describe('extension functions', () => {
       },
     };
 
-    const fns = createFunctions(operations, stubInferer);
+    const fns = createFunctions(settled({ pgvector: operations }), stubInferer);
 
     const expr1 = new ExpressionImpl(ColumnRef.of('posts', 'embedding'), vectorField);
     const expr2 = new ExpressionImpl(ColumnRef.of('other', 'embedding'), vectorField);
@@ -347,7 +371,7 @@ describe('extension functions', () => {
 
 describe('parameter embedding', () => {
   it('inline literal values are embedded as ParamRef nodes', () => {
-    const fns = createFunctions({}, stubInferer);
+    const fns = createFunctions(noOperations, stubInferer);
     const fields = f();
 
     const r1 = fns.eq(fields.id, 42);
@@ -360,12 +384,149 @@ describe('parameter embedding', () => {
   });
 
   it('expression-to-expression comparisons do not create ParamRefs', () => {
-    const fns = createFunctions({}, stubInferer);
+    const fns = createFunctions(noOperations, stubInferer);
     const fields = jf();
 
     const result = fns.eq(fields.users.id, fields.posts.user_id);
     const ast = result.buildAst() as BinaryExpr;
     expect(ast.left).toBeInstanceOf(ColumnRef);
     expect(ast.right).toBeInstanceOf(ColumnRef);
+  });
+});
+
+describe('one operation name from two packages', () => {
+  const float8: ScopeField = { codecId: 'pg/float8@1', nullable: false };
+  const vector: ScopeField = { codecId: 'pg/vector@1', nullable: false };
+  const textList: ScopeField = { codecId: 'pg/text@1', nullable: false, many: true };
+
+  const distanceBy = (template: string) => (self: unknown, other: unknown) =>
+    new ExpressionImpl(
+      new OperationExpr({
+        method: 'distance',
+        self: (self as ExpressionImpl).buildAst(),
+        args: [(other as ExpressionImpl).buildAst()],
+        returns: float8,
+        lowering: { targetFamily: 'sql', template },
+      }),
+      float8,
+    );
+
+  const fns = createFunctions(
+    settled({
+      postgres: {
+        distance: {
+          self: { codecId: 'pg/float8@1' },
+          impl: distanceBy('abs({{self}} - {{arg0}})'),
+        },
+        size: { self: { many: true }, impl: distanceBy('cardinality({{self}})') },
+      },
+      pgvector: {
+        distance: { self: { codecId: 'pg/vector@1' }, impl: distanceBy('{{self}} <-> {{arg0}}') },
+        size: { self: { codecId: 'pg/vector@1' }, impl: distanceBy('vector_dims({{self}})') },
+      },
+    }),
+    stubInferer,
+  );
+  const call = (name: string, ...args: unknown[]) =>
+    (Reflect.get(fns, name) as (...args: unknown[]) => ExpressionImpl)(...args).buildAst();
+
+  it('calls the operation for the codec of the first argument', () => {
+    expect([
+      call('distance', column('t', 'a', float8), column('t', 'b', float8)),
+      call('distance', column('t', 'v', vector), column('t', 'w', vector)),
+    ]).toEqual([
+      new OperationExpr({
+        method: 'distance',
+        self: ColumnRef.of('t', 'a'),
+        args: [ColumnRef.of('t', 'b')],
+        returns: float8,
+        lowering: { targetFamily: 'sql', template: 'abs({{self}} - {{arg0}})' },
+      }),
+      new OperationExpr({
+        method: 'distance',
+        self: ColumnRef.of('t', 'v'),
+        args: [ColumnRef.of('t', 'w')],
+        returns: float8,
+        lowering: { targetFamily: 'sql', template: '{{self}} <-> {{arg0}}' },
+      }),
+    ]);
+  });
+
+  it('calls the operation for list fields when the first argument is a list', () => {
+    expect(call('size', column('t', 'tags', textList), column('t', 'tags', textList))).toEqual(
+      new OperationExpr({
+        method: 'distance',
+        self: ColumnRef.of('t', 'tags'),
+        args: [ColumnRef.of('t', 'tags')],
+        returns: float8,
+        lowering: { targetFamily: 'sql', template: 'cardinality({{self}})' },
+      }),
+    );
+  });
+
+  it('refuses a first argument none of them applies to', () => {
+    expect(() => call('distance', 3, column('t', 'b', float8))).toThrow(
+      expect.objectContaining({
+        code: 'RUNTIME.ARGUMENT_INVALID',
+        message:
+          'fns.distance received a first argument of number, and none of its 2 operations applies to it. Several packages provide an operation named "distance", so fns.distance chooses one by the codec of its first argument: pass a column or an expression of a codec one of them applies to.',
+        meta: { helper: 'distance', argument: 'first', received: 'number' },
+      }),
+    );
+    expect(() => call('distance', column('t', 'n', int4), column('t', 'b', float8))).toThrow(
+      expect.objectContaining({
+        meta: { helper: 'distance', argument: 'first', received: 'codec "pg/int4@1"' },
+      }),
+    );
+  });
+});
+
+describe('an operation named like a built-in function added after 8.0', () => {
+  it('wins over the built-in function', () => {
+    const impl = () => new ExpressionImpl(LiteralExpr.of(1), int4);
+    const fns = createFunctions(
+      { byCodecId: new Map(), byName: new Map([['exists', [{ impl }]]]) },
+      stubInferer,
+    );
+
+    expect(Reflect.get(fns, 'exists')).toBe(impl);
+  });
+});
+
+const builtinFunctionNames = {
+  eq: true,
+  ne: true,
+  gt: true,
+  gte: true,
+  lt: true,
+  lte: true,
+  and: true,
+  or: true,
+  exists: true,
+  notExists: true,
+  in: true,
+  notIn: true,
+  raw: true,
+} as const satisfies Record<
+  keyof BuiltinFunctions<Record<string, { readonly input: unknown }>>,
+  true
+>;
+
+const { version: rootVersion } = JSON.parse(
+  readFileSync(new URL('../../../../../package.json', import.meta.url), 'utf8'),
+) as { version: string };
+
+describe('the names a query operation may not take', () => {
+  it('include every built-in function', () => {
+    const fns = createFunctions(noOperations, stubInferer);
+    const names = Object.keys(builtinFunctionNames);
+
+    expect(names.filter((name) => Reflect.get(fns, name) === undefined)).toEqual([]);
+    expect(
+      names.filter((name) => !reservedQueryOperationNames.has(name)),
+      rootVersion.startsWith('8.0.0-')
+        ? 'Until 8.0.0 is released, add each new built-in function to reservedQueryOperationNames.'
+        : 'A built-in function added after 8.0.0 must not go on reservedQueryOperationNames: that would refuse every extension that already has an operation with its name, which then wins over the built-in (ADR 342). Leave it off the list and leave it out of builtinFunctionNames here.',
+    ).toEqual([]);
   });
 });

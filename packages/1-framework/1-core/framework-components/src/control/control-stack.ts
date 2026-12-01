@@ -4,6 +4,10 @@ import { InvariantError, isInvariantError } from '@internal/utils/invariant-erro
 import type { AggregateDescriptor } from '../shared/aggregate-descriptor';
 import { aggregateDescriptorKey, isAggregateDescriptor } from '../shared/aggregate-descriptor';
 import {
+  type AggregateContribution,
+  assertAggregateOverloadsDoNotClash,
+} from '../shared/aggregate-overloads';
+import {
   assertTypeChoicesValid,
   collectScalarTypeConstructors,
 } from '../shared/authoring-type-choice';
@@ -466,7 +470,7 @@ export function assembleControlMutationDefaults(
 }
 
 /**
- * Collect every contributed {@link AggregateDescriptor} across the composed components, rejecting malformed shapes and second claims on one `(operation, input)` overload.
+ * Collect every contributed {@link AggregateDescriptor} across the composed components, rejecting malformed shapes, second claims on one `(operation, input)` overload, and overloads of one operation from two components that reach one codec.
  *
  * Both planes read the same contribution slot: emission derives result types from these descriptors, and family runtimes build their resolution registry from them. Rejections are user-facing — an extension author's bad contribution surfaces here first, during `contract emit` — so a malformed shape raises `CONTRACT.AGGREGATE_DESCRIPTOR_INVALID` and a second claim raises `CONTRACT.AGGREGATE_DESCRIPTOR_DUPLICATE`, each naming the contributing component.
  */
@@ -474,6 +478,7 @@ export function collectAggregateDescriptors(
   descriptors: ReadonlyArray<Pick<ComponentMetadata, 'types'> & { readonly id?: string }>,
 ): ReadonlyArray<AggregateDescriptor> {
   const collected: AggregateDescriptor[] = [];
+  const contributions: AggregateContribution<AggregateDescriptor>[] = [];
   const owners = new Map<string, string>();
 
   for (const descriptor of descriptors) {
@@ -503,9 +508,11 @@ export function collectAggregateDescriptors(
       }
       owners.set(key, descriptorId);
       collected.push(contributed);
+      contributions.push({ contributorId: descriptorId, descriptor: contributed });
     }
   }
 
+  assertAggregateOverloadsDoNotClash(contributions, collectCodecDescriptors(descriptors));
   return collected;
 }
 

@@ -44,7 +44,7 @@ const countOnlyAggregateRegistry = {
 const stubBase = {
   operations: {},
   codecs: {},
-  queryOperations: { entries: () => ({}) },
+  queryOperations: { byCodecId: new Map(), byName: new Map() },
   aggregateDescriptors: countOnlyAggregateRegistry,
   types: {},
   applyMutationDefaults: () => [],

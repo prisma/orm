@@ -9,7 +9,9 @@ This package provides a generic, target-neutral operation registry. It's part of
 ## Responsibilities
 
 - **Operation Registry**: Generic operation registry interface and implementation
-  - `OperationRegistry<T>`: Generic interface for registering and iterating operations, parameterized by entry type. `register(name, descriptor)` keys each entry by an explicit method name supplied at the call site.
+  - `OperationRegistry<T>`: Generic interface for registering operations and keying them by name and codec, parameterized by entry type. `register(name, descriptor, contributorId)` records which package provides the operation; `settle(codecs)` resolves each operation to the codecs it applies to (an operation attached by traits to every given codec that carries them) and returns `SettledOperations<T>`. Two packages may each have an operation with one name for different codecs; `settle` refuses, with `CONTRACT.PACK_CONTRIBUTION_INVALID`, two that reach one codec, two for list fields, and an operation with no `self` beside another of its name.
+  - `SettledOperations<T>`: `byCodecId` (for each codec, its operations by name) and `byName` (every operation with a name)
+  - `OperationCodec`: What settling reads of a codec, its id and traits
   - `createOperationRegistry<T>()`: Factory function to create operation registries
   - `OperationEntry`: Base entry type with `self` and `impl`
   - `OperationDescriptor<T>`: Alias for the entry shape used at registration sites
@@ -55,8 +57,9 @@ const descriptor: OperationDescriptor = {
   impl: () => ({ returnType: { codecId: 'pg/float8@1', nullable: false } }),
 };
 
-registry.register('cosineDistance', descriptor);
-const entries = registry.entries(); // Record<string, OperationEntry>
+registry.register('cosineDistance', descriptor, 'pgvector');
+const settled = registry.settle([{ codecId: 'pg/vector@1', traits: [] }]);
+settled.byCodecId.get('pg/vector@1')?.get('cosineDistance'); // the descriptor
 ```
 
 ### Using a Custom Entry Type
@@ -70,11 +73,11 @@ interface MyEntry extends OperationEntry {
 
 const registry = createOperationRegistry<MyEntry>();
 
-registry.register('myMethod', {
-  self: { codecId: 'pg/int4@1' },
-  impl: () => undefined as never,
-  extra: 'custom data',
-});
+registry.register(
+  'myMethod',
+  { self: { codecId: 'pg/int4@1' }, impl: () => undefined as never, extra: 'custom data' },
+  'my-package',
+);
 ```
 
 ## Package Location

@@ -6,6 +6,7 @@
  * Settling is a pure function of the contributed overloads and the codecs they are settled against. It reports rather than throws: what an ambiguity or a duplicate claim means — a build failure, an emit failure — is the caller's to say.
  */
 
+import { structuredError } from '@internal/utils/structured-error';
 import type { AggregateDescriptor } from './aggregate-descriptor';
 import { aggregateDescriptorKey } from './aggregate-descriptor';
 import type { CodecTrait } from './codec-types';
@@ -134,4 +135,78 @@ export function settleAggregateOverloads<TDescriptor extends AggregateDescriptor
   }
 
   return { operations, ambiguities, duplicates };
+}
+
+/** One overload and the component that contributed it. */
+export interface AggregateContribution<TDescriptor extends AggregateDescriptor> {
+  readonly contributorId: string;
+  readonly descriptor: TDescriptor;
+}
+
+/** A codec that overloads of one operation from two components both reach. */
+export interface AggregateOverloadClash {
+  readonly operation: string;
+  readonly codecId: string;
+  readonly contributors: readonly [string, string];
+}
+
+function reaches(descriptor: AggregateDescriptor, codec: AggregateCodecTraits): boolean {
+  switch (descriptor.input.kind) {
+    case 'any':
+      return true;
+    case 'codec':
+      return descriptor.input.codecId === codec.codecId;
+    case 'trait':
+      return codec.traits.includes(descriptor.input.trait);
+    default:
+      return false;
+  }
+}
+
+/**
+ * The codecs that overloads of one operation from two components both reach.
+ *
+ * Within one component an exact overload may shadow its own trait or input-agnostic overload, as settling decides. Across components no overload shadows another: a later release adding an exact overload would otherwise silently change what an extension's overload returns, so such a pair is reported for the caller to refuse.
+ */
+export function aggregateOverloadClashes<TDescriptor extends AggregateDescriptor>(
+  contributions: readonly AggregateContribution<TDescriptor>[],
+  codecs: Iterable<AggregateCodecTraits>,
+): readonly AggregateOverloadClash[] {
+  const codecList = [...codecs];
+  const clashes: AggregateOverloadClash[] = [];
+  const operations = new Set(contributions.map(({ descriptor }) => descriptor.operation));
+  for (const operation of operations) {
+    const ofOperation = contributions.filter(
+      ({ descriptor }) => descriptor.operation === operation,
+    );
+    for (const codec of codecList) {
+      const contributors = [
+        ...new Set(
+          ofOperation
+            .filter(({ descriptor }) => reaches(descriptor, codec))
+            .map(({ contributorId }) => contributorId),
+        ),
+      ];
+      const [first, second] = contributors;
+      if (first !== undefined && second !== undefined) {
+        clashes.push({ operation, codecId: codec.codecId, contributors: [first, second] });
+      }
+    }
+  }
+  return clashes;
+}
+
+/** Refuses, with `CONTRACT.PACK_CONTRIBUTION_INVALID`, the first codec that overloads of one operation from two components both reach. */
+export function assertAggregateOverloadsDoNotClash<TDescriptor extends AggregateDescriptor>(
+  contributions: readonly AggregateContribution<TDescriptor>[],
+  codecs: Iterable<AggregateCodecTraits>,
+): void {
+  const [clash] = aggregateOverloadClashes(contributions, codecs);
+  if (clash === undefined) return;
+  const [first, second] = clash.contributors;
+  throw structuredError(
+    'CONTRACT.PACK_CONTRIBUTION_INVALID',
+    `Packages "${first}" and "${second}" both provide the aggregate operation "${clash.operation}" for codec "${clash.codecId}". A codec can have an operation's overloads from only one package. Compose only one of these packages, or rename the operation in one of them; an extension avoids this by giving its operations a prefix of its own.`,
+    { meta: { operation: clash.operation, codecId: clash.codecId, packages: [first, second] } },
+  );
 }

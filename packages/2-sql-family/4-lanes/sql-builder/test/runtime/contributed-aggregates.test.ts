@@ -106,7 +106,11 @@ type ContributedQC = Omit<QueryContext, 'aggregateTypes'> & {
 const f = () => createFieldProxy(usersScope);
 
 function fns() {
-  return createAggregateFunctions<ContributedQC>({}, stubInferer, contributedRegistry());
+  return createAggregateFunctions<ContributedQC>(
+    { byCodecId: new Map(), byName: new Map() },
+    stubInferer,
+    contributedRegistry(),
+  );
 }
 
 const sqlContract = validateSqlContractFully<Contract>(contractJson);
@@ -116,7 +120,7 @@ function db() {
     context: {
       operations: {},
       codecs: {},
-      queryOperations: { entries: () => ({}) },
+      queryOperations: { byCodecId: new Map(), byName: new Map() },
       aggregateDescriptors: contributedRegistry(),
       types: {},
       applyMutationDefaults: () => [],

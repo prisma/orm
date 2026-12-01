@@ -8,7 +8,10 @@ import type {
   ComponentDescriptor,
   ComponentMetadata,
 } from '@internal/framework-components/components';
-import { checkContractComponentRequirements } from '@internal/framework-components/components';
+import {
+  assertAggregateOverloadsDoNotClash,
+  checkContractComponentRequirements,
+} from '@internal/framework-components/components';
 import {
   createExecutionStack,
   type RuntimeAdapterDescriptor,
@@ -541,15 +544,25 @@ export function createExecutionContext<
   for (const contributor of contributors) {
     const ops = contributor.queryOperations?.() ?? {};
     for (const [name, op] of Object.entries(ops)) {
-      queryOperationRegistry.register(name, op);
+      queryOperationRegistry.register(name, op, contributor.id);
     }
   }
 
   const codecDescriptors = buildCodecDescriptorRegistry(allCodecDescriptors, contract.storage);
+  const queryOperations = queryOperationRegistry.settle(codecDescriptors.values());
   assertColumnCodecIntegrity(contract.storage, codecDescriptors);
   const aggregateDescriptors = buildSqlAggregateDescriptorRegistry(
     collectAggregateDescriptorContributions(contributors),
     codecDescriptors,
+  );
+  assertAggregateOverloadsDoNotClash(
+    contributors.flatMap((contributor) =>
+      (contributor.types?.aggregateDescriptors ?? []).map((descriptor) => ({
+        contributorId: contributor.id,
+        descriptor,
+      })),
+    ),
+    codecDescriptors.values(),
   );
   const mutationDefaultGeneratorRegistry = collectMutationDefaultGenerators(contributors);
   assertMutationDefaultGeneratorsAvailable(contract.execution, mutationDefaultGeneratorRegistry);
@@ -566,7 +579,7 @@ export function createExecutionContext<
     contractCodecs,
     codecDescriptors,
     aggregateDescriptors,
-    queryOperations: queryOperationRegistry,
+    queryOperations,
     rawCodecInferer: stack.adapter.rawCodecInferer,
     collectionMethods: contributors.flatMap(
       (contributor) => contributor.collectionMethods?.() ?? [],

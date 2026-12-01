@@ -78,7 +78,7 @@ function db() {
     context: {
       operations: {},
       codecs: {},
-      queryOperations: { entries: () => ({}) },
+      queryOperations: { byCodecId: new Map(), byName: new Map() },
       aggregateDescriptors: loweringAggregateRegistry(),
       types: {},
       applyMutationDefaults: () => [],
@@ -101,7 +101,11 @@ type LoweringQC = Omit<QueryContext, 'aggregateTypes'> & {
 
 describe('aggregate() with a lowering descriptor', () => {
   it('builds the plain aggregate and carries the lowered form for projection', () => {
-    const fns = createAggregateFunctions<LoweringQC>({}, stubInferer, loweringAggregateRegistry());
+    const fns = createAggregateFunctions<LoweringQC>(
+      { byCodecId: new Map(), byName: new Map() },
+      stubInferer,
+      loweringAggregateRegistry(),
+    );
     const result = fns.count() as ExpressionImpl;
 
     expect(result.buildAst()).toEqual(AggregateExpr.count());

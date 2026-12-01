@@ -20,9 +20,11 @@ This package provides SQL-specific operation types that extend the generic `Oper
   - `SqlOperationDescriptors`: `Readonly<Record<string, SqlOperationDescriptor>>` — the keyed-record shape target/adapter/extension `queryOperations()` factories return
   - `SqlLoweringSpec`: SQL-specific lowering specification (`targetFamily`, `strategy`, `template`)
   - `SqlOperationRegistry`: Typed registry alias (`OperationRegistry<SqlOperationEntry>`)
+  - `SqlQueryOperations`: The settled operations of a composed stack, keyed by name and codec; `ExecutionContext.queryOperations` has this type
 
 - **Registry Factory**: Typed factory for creating SQL operation registries
-  - `createSqlOperationRegistry()`: Creates a typed `SqlOperationRegistry`
+  - `createSqlOperationRegistry()`: Creates a typed `SqlOperationRegistry` that also refuses an operation named in `reservedQueryOperationNames`
+  - `reservedQueryOperationNames`: The names of the built-in `fns` functions and ORM field members in 8.0, which no operation may take. A function or field method added after 8.0.0 does not join it; an operation with its name wins over it (ADR 342)
 
 ## Architecture
 

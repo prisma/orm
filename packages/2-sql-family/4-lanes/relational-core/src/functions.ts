@@ -1,6 +1,8 @@
 import type { QueryOperationTypesBase } from '@internal/sql-contract/types';
-import type { SqlOperationEntry } from '@internal/sql-operations';
+import type { SqlOperationEntry, SqlQueryOperations } from '@internal/sql-operations';
 import { blindCast } from '@internal/utils/casts';
+import { structuredError } from '@internal/utils/structured-error';
+import type { UnionToIntersection } from '@internal/utils/types';
 import type { CodecRef } from './ast/codec-types';
 import {
   AndExpr,
@@ -40,15 +42,16 @@ export type Subquery<RowType extends Record<string, ScopeField>> = {
   getRowFields(): Record<string, ScopeField>;
 };
 
-/** What the function surface reads from a query context: the codec types and the registered query operations. */
+/** What the function surface reads from a query context: the codec types and the registered query operations, one record for each package that contributes some. */
 export type FunctionsContext = {
   readonly codecTypes: CodecTypesBase;
   readonly queryOperationTypes: QueryOperationTypesBase;
 };
 
-type DeriveExtFunctions<OT extends QueryOperationTypesBase> = {
-  [K in keyof OT]: OT[K]['impl'];
-};
+/** Each package's operations under their names; two packages' operations with one name become overloads of one function. */
+type DeriveExtFunctions<OT extends QueryOperationTypesBase> = UnionToIntersection<
+  OT extends unknown ? { [K in keyof OT]: OT[K]['impl'] } : never
+>;
 
 /** The codec's raw `input` type, which a comparison falls back to when no operand is a column. */
 type CodecInput<
@@ -215,11 +218,42 @@ function createBuiltinFunctions(rawCodecInferer: RawCodecInferer) {
   } satisfies BuiltinFunctions<CodecTypes>;
 }
 
+function describeArgument(argument: unknown): string {
+  if (isExpression(argument)) {
+    return argument.returnType.many === true
+      ? `a list of codec "${argument.returnType.codecId}"`
+      : `codec "${argument.returnType.codecId}"`;
+  }
+  return argument === null ? 'null' : typeof argument;
+}
+
+/** The operation among those with one name that applies to the codec of the first argument. */
+function operationForFirstArgument(
+  name: string,
+  candidates: readonly SqlOperationEntry[],
+  operations: SqlQueryOperations,
+  first: unknown,
+): SqlOperationEntry {
+  const chosen = isExpression(first)
+    ? first.returnType.many === true
+      ? candidates.find((candidate) => candidate.self?.many === true)
+      : operations.byCodecId.get(first.returnType.codecId)?.get(name)
+    : undefined;
+  if (chosen !== undefined) return chosen;
+  throw structuredError(
+    'RUNTIME.ARGUMENT_INVALID',
+    `fns.${name} received a first argument of ${describeArgument(first)}, and none of its ${candidates.length} operations applies to it. Several packages provide an operation named "${name}", so fns.${name} chooses one by the codec of its first argument: pass a column or an expression of a codec one of them applies to.`,
+    { meta: { helper: name, argument: 'first', received: describeArgument(first) } },
+  );
+}
+
 /**
  * The function surface for a contract: the built-in functions, and each registered query operation's implementation under its name.
+ *
+ * An operation wins over a built-in function of its name; the registry refuses the names the built-in functions have in 8.0. When several packages provide an operation with one name, each call chooses the one that applies to the codec of its first argument.
  */
 export function createFunctions<QC extends FunctionsContext>(
-  operations: Readonly<Record<string, SqlOperationEntry>>,
+  operations: SqlQueryOperations,
   rawCodecInferer: RawCodecInferer,
 ): Functions<QC> {
   const builtins = createBuiltinFunctions(rawCodecInferer);
@@ -228,15 +262,20 @@ export function createFunctions<QC extends FunctionsContext>(
     blindCast<Functions<QC>, 'proxy exposes built-in and registered SQL functions dynamically'>({}),
     {
       get(_target, prop: string) {
+        const candidates = operations.byName.get(prop);
+        const [only, ...others] = candidates ?? [];
+        if (only !== undefined && others.length === 0) return only.impl;
+        if (candidates !== undefined && only !== undefined) {
+          return (...args: never[]) =>
+            operationForFirstArgument(prop, candidates, operations, args[0]).impl(...args);
+        }
+
         if (Object.hasOwn(builtins, prop)) {
           return blindCast<
             Record<string, unknown>,
             'built-in function names are checked as own properties'
           >(builtins)[prop];
         }
-
-        const op = operations[prop];
-        if (op) return op.impl;
         return undefined;
       },
     },

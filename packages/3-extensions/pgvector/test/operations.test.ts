@@ -58,12 +58,12 @@ describe('pgvector operations', () => {
 
     const registry = createSqlOperationRegistry();
     for (const [name, op] of Object.entries(operations)) {
-      registry.register(name, op);
+      registry.register(name, op, 'pgvector');
     }
 
-    const entries = registry.entries();
-    expect(entries['cosineDistance']).toBeDefined();
-    expect(entries['cosineSimilarity']).toBeDefined();
+    const forVector = registry.settle([]).byCodecId.get('pg/vector@1');
+    expect(forVector?.get('cosineDistance')).toBeDefined();
+    expect(forVector?.get('cosineSimilarity')).toBeDefined();
   });
 
   it('descriptor materializes a runtime codec when its factory is called', () => {

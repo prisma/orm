@@ -8,7 +8,7 @@ import type {
 } from '@internal/framework-components/runtime';
 import { capabilityUnavailableMessage } from '@internal/sql-contract/capability-messages';
 import type { SqlStorage, StorageTable } from '@internal/sql-contract/types';
-import type { SqlOperationEntry } from '@internal/sql-operations';
+import type { SqlQueryOperations } from '@internal/sql-operations';
 import {
   AndExpr,
   type AnyExpression as AstExpression,
@@ -102,7 +102,7 @@ export interface BuilderState {
 
 export interface BuilderContext {
   readonly capabilities: Record<string, Record<string, boolean>>;
-  readonly queryOperationTypes: Readonly<Record<string, SqlOperationEntry>>;
+  readonly queryOperationTypes: SqlQueryOperations;
   readonly target: string;
   readonly storageHash: string;
   /**

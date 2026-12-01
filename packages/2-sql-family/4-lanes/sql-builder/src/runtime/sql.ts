@@ -30,7 +30,7 @@ export function sql<C extends Contract<SqlStorage> & TableProxyContract>(
   const { context, rawCodecInferer } = options;
   const ctx: BuilderContext = {
     capabilities: context.contract.requiredCapabilities,
-    queryOperationTypes: context.queryOperations.entries(),
+    queryOperationTypes: context.queryOperations,
     target: context.contract.target ?? 'unknown',
     storageHash: context.contract.storage.storageHash ?? 'unknown',
     storage: context.contract.storage,

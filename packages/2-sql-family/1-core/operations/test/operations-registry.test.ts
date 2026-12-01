@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { createSqlOperationRegistry, type SqlOperationDescriptor } from '../src/index';
+import {
+  createSqlOperationRegistry,
+  reservedQueryOperationNames,
+  type SqlOperationDescriptor,
+} from '../src/index';
 
 describe('SqlOperationRegistry', () => {
   const noopImpl = () => ({ returnType: { codecId: 'pg/bool@1', nullable: false } });
@@ -10,32 +14,33 @@ describe('SqlOperationRegistry', () => {
     ...overrides,
   });
 
-  it('registers and retrieves an operation', () => {
+  it('keys operations by name and codec', () => {
     const registry = createSqlOperationRegistry();
-    registry.register('cosineDistance', descriptor());
+    registry.register('cosineDistance', descriptor(), 'pgvector');
+    registry.register('l2Distance', descriptor({ self: { traits: ['order'] } }), 'pgvector');
 
-    const entry = registry.entries()['cosineDistance'];
-    expect(entry).toEqual({
-      self: { codecId: 'pg/vector@1' },
-      impl: noopImpl,
+    const settled = registry.settle([{ codecId: 'pg/int4@1', traits: ['equality', 'order'] }]);
+    expect({
+      byCodecId: [...settled.byCodecId].map(([codecId, ops]) => [codecId, [...ops.keys()]]),
+      byName: [...settled.byName.keys()],
+    }).toEqual({
+      byCodecId: [
+        ['pg/vector@1', ['cosineDistance']],
+        ['pg/int4@1', ['l2Distance']],
+      ],
+      byName: ['cosineDistance', 'l2Distance'],
     });
   });
 
-  it('registers multiple operations', () => {
+  it.each([...reservedQueryOperationNames])('refuses an operation named %s', (name) => {
     const registry = createSqlOperationRegistry();
-    registry.register('cosineDistance', descriptor());
-    registry.register('l2Distance', descriptor({ self: { traits: ['order'] } }));
 
-    const entries = registry.entries();
-    expect(Object.keys(entries)).toEqual(['cosineDistance', 'l2Distance']);
-  });
-
-  it('throws on duplicate method', () => {
-    const registry = createSqlOperationRegistry();
-    registry.register('cosineDistance', descriptor());
-
-    expect(() => registry.register('cosineDistance', descriptor())).toThrow(
-      'Operation "cosineDistance" is already registered',
+    expect(() => registry.register(name, descriptor(), 'acme')).toThrow(
+      expect.objectContaining({
+        code: 'CONTRACT.PACK_CONTRIBUTION_INVALID',
+        message: `Package "acme" provides the query operation "${name}", which is the name of a built-in function or field method. Rename the operation in "acme"; an extension avoids this by giving its operations a prefix of its own.`,
+        meta: { operation: name, packages: ['acme'] },
+      }),
     );
   });
 });

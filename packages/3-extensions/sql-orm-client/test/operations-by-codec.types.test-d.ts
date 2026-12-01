@@ -1,0 +1,77 @@
+import type {
+  ContractWithTypeMaps,
+  TypeMapsPhantomKey,
+  TypeMaps as TypeMapsType,
+} from '@internal/sql-contract/types';
+import type { AnyExpression } from '@internal/sql-relational-core/ast';
+import type { CodecExpression, Expression } from '@internal/sql-relational-core/expression';
+import type { QueryOperationTypes as PostgresOperations } from '@internal/target-postgres/operation-types';
+import { describe, expectTypeOf, test } from 'vitest';
+import type { ModelAccessor, ModelCallbackTools } from '../src/exports/index';
+import type {
+  AggregateTypes,
+  CodecTypes,
+  Contract,
+  FieldInputTypes,
+  FieldOutputTypes,
+  StorageColumnInputTypes,
+  StorageColumnTypes,
+} from './fixtures/generated/contract';
+
+type Float = Expression<{ codecId: 'pg/float8@1'; nullable: false }>;
+
+type NumberDistance = {
+  readonly distance: {
+    readonly self: { readonly codecId: 'pg/int4@1' };
+    readonly impl: (
+      self: CodecExpression<'pg/int4@1', boolean, CodecTypes>,
+      other: number,
+    ) => Float;
+  };
+};
+
+type TextDistance = {
+  readonly distance: {
+    readonly self: { readonly codecId: 'pg/text@1' };
+    readonly impl: (
+      self: CodecExpression<'pg/text@1', boolean, CodecTypes>,
+      other: string,
+    ) => Float;
+  };
+};
+
+type WithOperations<Operations extends Record<string, unknown>> = ContractWithTypeMaps<
+  Omit<Contract, TypeMapsPhantomKey>,
+  TypeMapsType<
+    CodecTypes,
+    Operations,
+    FieldOutputTypes,
+    FieldInputTypes,
+    StorageColumnTypes,
+    StorageColumnInputTypes,
+    AggregateTypes
+  >
+>;
+
+type TwoPackages = WithOperations<PostgresOperations<CodecTypes> | NumberDistance | TextDistance>;
+
+declare const post: ModelAccessor<TwoPackages, 'Post'>;
+declare const tools: ModelCallbackTools<TwoPackages, 'Post'>;
+
+describe('one operation name from two packages, on different codecs', () => {
+  test('is a method of each field, with the signature of its own codec', () => {
+    expectTypeOf(post.views.distance).parameters.toEqualTypeOf<[other: number]>();
+    expectTypeOf(post.title.distance).parameters.toEqualTypeOf<[other: string]>();
+  });
+
+  test('leaves every other method of the target on the field', () => {
+    expectTypeOf(post.title.ilike).returns.toEqualTypeOf<AnyExpression>();
+  });
+
+  test('is one fns function with each package signature as an overload', () => {
+    expectTypeOf(tools.fns.distance(post.views, 3)).not.toBeAny();
+    expectTypeOf(tools.fns.distance(post.title, 'x')).not.toBeAny();
+    // @ts-expect-error a text column takes the text overload's argument
+    tools.fns.distance(post.title, 3);
+  });
+});

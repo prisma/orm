@@ -54,6 +54,7 @@ import { assertDescriptorSelfConsistency } from '@internal/migration-tools/space
 import { requiresNameUniqueAcrossNamespaces } from '@internal/sql-contract/entity-handle-lowering-hook';
 import { normalizeSqlStorage } from '@internal/sql-contract/normal-form';
 import type { SqlControlDriverInstance, SqlStorage } from '@internal/sql-contract/types';
+import { createSqlOperationRegistry, type SqlOperationDescriptors } from '@internal/sql-operations';
 import type {
   AnyQueryAst,
   DdlNode,
@@ -512,6 +513,25 @@ export function assertPackEntitiesDeclaredOnce(
   }
 }
 
+/**
+ * Settles the query operations the target, adapter and extensions provide against the stack's codecs, so `contract emit` refuses two packages' operations with one name for one codec, and a built-in name, as the client does when it starts.
+ */
+export function assertQueryOperationsSettle(
+  contributors: ReadonlyArray<{
+    readonly id: string;
+    readonly queryOperations?: () => SqlOperationDescriptors;
+  }>,
+  codecs: Iterable<{ readonly codecId: string; readonly traits: readonly string[] }>,
+): void {
+  const registry = createSqlOperationRegistry();
+  for (const contributor of contributors) {
+    for (const [name, operation] of Object.entries(contributor.queryOperations?.() ?? {})) {
+      registry.register(name, operation, contributor.id);
+    }
+  }
+  registry.settle(codecs);
+}
+
 export function createSqlFamilyInstance<TTargetId extends string>(
   stack: ControlStack<'sql', TTargetId>,
 ): SqlFamilyInstance {
@@ -557,6 +577,17 @@ export function createSqlFamilyInstance<TTargetId extends string>(
 
   assertNoCrossSpaceFkReverseReferences(extensions);
   assertPackEntitiesDeclaredOnce(extensions, stack.authoringContributions.entityTypes);
+  assertQueryOperationsSettle(
+    [
+      blindCast<
+        SqlControlTargetDescriptor<TTargetId, unknown>,
+        'reading the optional target-descriptor queryOperations hook'
+      >(target),
+      adapter,
+      ...extensions,
+    ],
+    stack.codecDescriptors,
+  );
 
   const { codecTypeImports, extensionIds } = stack;
 

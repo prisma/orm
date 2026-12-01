@@ -1,4 +1,4 @@
-import type { SqlOperationEntry } from '@internal/sql-operations';
+import type { SqlQueryOperations } from '@internal/sql-operations';
 import { AggregateExpr, type CodecRef, isAggregateFn } from '@internal/sql-relational-core/ast';
 import type { RawCodecInferer } from '@internal/sql-relational-core/expression';
 import { ExpressionImpl } from '@internal/sql-relational-core/expression';
@@ -108,7 +108,7 @@ function createAggregateOnlyFunctions(
 }
 
 export function createAggregateFunctions<QC extends QueryContext>(
-  operations: Readonly<Record<string, SqlOperationEntry>>,
+  operations: SqlQueryOperations,
   rawCodecInferer: RawCodecInferer,
   aggregateRegistry: SqlAggregateDescriptorRegistry,
 ): AggregateFunctions<QC> {
