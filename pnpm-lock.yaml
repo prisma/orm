@@ -1488,6 +1488,9 @@ importers:
       '@repo/tsdown':
         specifier: workspace:8.0.0-rc.25
         version: link:../../../0-config/tsdown
+      arktype-second-copy:
+        specifier: npm:arktype@2.2.9
+        version: arktype@2.2.9
       tsdown:
         specifier: 'catalog:'
         version: 0.22.14(tsx@4.23.15)(typescript@5.9.3)
@@ -3962,6 +3965,9 @@ importers:
 
   packages/3-targets/0-shared/type-implementations:
     dependencies:
+      '@internal/utils':
+        specifier: workspace:8.0.0-rc.25
+        version: link:../../../1-framework/0-foundation/utils
       temporal-spec:
         specifier: 1.0.1
         version: 1.0.1

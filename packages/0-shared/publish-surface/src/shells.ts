@@ -16,6 +16,28 @@ export type ShellKind =
   /** Installed directly alongside whatever else the application uses. */
   | 'extension';
 
+/** Types every entry of a shell of one of `kinds` re-exports, from another shell's published module. */
+export interface EntryTypeReexport {
+  /** Internal package declaring the types, e.g. `@internal/utils`. */
+  readonly package: string;
+  /** Its export subpath, without the `./` prefix. */
+  readonly subpath: string;
+  readonly names: readonly string[];
+  readonly kinds: readonly ShellKind[];
+}
+
+/**
+ * An application's own declarations print `FutureCase` and `NonExhaustive` when they hold a value of an open set (ADR 341), and TypeScript names a type only through an entry the application's file imports, so every facade and extension entry publishes both (ADR 242). Platform shells do not: extension authors import them from `@prisma/orm-framework/utils/types`.
+ */
+export const entryTypeReexports: readonly EntryTypeReexport[] = [
+  {
+    package: '@internal/utils',
+    subpath: 'types',
+    names: ['FutureCase', 'NonExhaustive'],
+    kinds: ['facade', 'extension'],
+  },
+];
+
 export interface ShellPackageMapping {
   /** Internal package directory, relative to the repository root. */
   readonly dir: string;

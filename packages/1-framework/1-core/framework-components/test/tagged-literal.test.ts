@@ -1,3 +1,4 @@
+import type { FutureCase } from '@internal/utils/types';
 import { describe, expect, it } from 'vitest';
 import {
   canonicalizeTaggedLiteralBody,
@@ -9,6 +10,8 @@ import {
   TAGGED_LITERAL_MAX_BYTES,
   tsTaggedTemplateSource,
 } from '../src/shared/tagged-literal';
+
+const LATER = 'later' as unknown as FutureCase;
 
 const MAX_BYTES = 65536;
 
@@ -123,6 +126,9 @@ describe('describeTaggedLiteralFailure', () => {
     expect(describeTaggedLiteralFailure('too-large')).toBe(
       `Tagged literal exceeds ${TAGGED_LITERAL_MAX_BYTES} bytes.`,
     );
+  });
+  it('words a reason a later release may add', () => {
+    expect(describeTaggedLiteralFailure(LATER)).toBe('Tagged literal text cannot be read.');
   });
 });
 

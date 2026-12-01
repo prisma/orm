@@ -1,5 +1,6 @@
 import { ifDefined } from '@internal/utils/defined';
 import { InvariantError } from '@internal/utils/invariant-error';
+import type { FutureCase } from '@internal/utils/types';
 import type { NextAction } from '@prisma/cli-engine/protocol';
 import { relative } from 'pathe';
 import {
@@ -425,7 +426,7 @@ export function printedWayToTarget(
       };
     }
     default: {
-      const later: '%future added value' = migrations.kind;
+      const later: FutureCase = migrations.kind;
       throw new InvariantError(`The migrations to a plan's target are of kind "${later}".`);
     }
   }
@@ -530,7 +531,7 @@ function targetText(to: MigrationPlanTargetArgument): string {
     case 'none':
       return 'the contract the run moves it to';
     default: {
-      const later: '%future added value' = to.kind;
+      const later: FutureCase = to.kind;
       throw new InvariantError(`A plan target of kind "${later}" has no wording.`);
     }
   }
@@ -618,7 +619,7 @@ function argumentWords(flag: string, argument: WrittenPlanArgument): readonly st
     case 'default':
       return [];
     default: {
-      const later: '%future added value' = argument.kind;
+      const later: FutureCase = argument.kind;
       throw new InvariantError(`A plan argument of kind "${later}" has no flags.`);
     }
   }

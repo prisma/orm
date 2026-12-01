@@ -10,6 +10,7 @@ import type {
 import { InvariantError } from '@internal/utils/invariant-error';
 import type { Result } from '@internal/utils/result';
 import { notOk, ok } from '@internal/utils/result';
+import type { FutureCase } from '@internal/utils/types';
 import { resolveRecordedPath } from './aggregate/strategies/resolve-recorded-path';
 import {
   classificationNeedsLedger,
@@ -126,7 +127,7 @@ async function applyFromCurrentRow<TFamilyId extends string, TTargetId extends s
     );
   }
   if (outcome.kind !== 'ok') {
-    const later: '%future added value' = outcome.kind;
+    const later: FutureCase = outcome.kind;
     throw new InvariantError(
       `Resolving the installed contract space "${spaceId}" gave the outcome "${later}".`,
     );

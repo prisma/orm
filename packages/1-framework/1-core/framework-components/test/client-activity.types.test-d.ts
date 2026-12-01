@@ -1,3 +1,4 @@
+import type { FutureCase } from '@internal/utils/types';
 import { expectTypeOf, test } from 'vitest';
 import type { ClientActivityRun } from '../src/execution/client-activity';
 import type {
@@ -15,12 +16,16 @@ import type {
 } from '../src/execution/runtime-middleware';
 import { startCall } from './client-activity-fixtures';
 
+type LaterActivity = Exclude<Activity, StatementActivity | TransactionActivity | ClientActivity>;
+
 test('Activity always includes client activities, registered or not', () => {
+  expectTypeOf<LaterActivity>().toEqualTypeOf<{
+    readonly id: string;
+    readonly kind: FutureCase;
+    readonly annotations: ActivityBase['annotations'];
+  }>();
   expectTypeOf<Activity>().toEqualTypeOf<
-    | StatementActivity
-    | TransactionActivity
-    | ClientActivity
-    | (ActivityBase & { readonly kind: '%future added value' })
+    StatementActivity | TransactionActivity | ClientActivity | LaterActivity
   >();
   expectTypeOf<ActivityEndedResult>().toExtend<unknown>();
   expectTypeOf<ClientActivityEnded>().toExtend<ActivityEndedResult>();
@@ -41,18 +46,14 @@ test('narrowing on statement, transaction and a client kind', () => {
         expectTypeOf(activity).toEqualTypeOf<StatementActivity>();
         return;
       }
-      expectTypeOf(activity).toEqualTypeOf<
-        | TransactionActivity
-        | ClientActivity
-        | (ActivityBase & { readonly kind: '%future added value' })
-      >();
+      expectTypeOf(activity).toEqualTypeOf<TransactionActivity | ClientActivity | LaterActivity>();
       if (activity.kind === 'transaction') {
         expectTypeOf(activity).toEqualTypeOf<TransactionActivity>();
         return;
       }
       // @ts-expect-error - an activity of a kind a later release adds has no content hash
       void activity.contentHash;
-      if (activity.kind === '%future added value') return;
+      if (!('contentHash' in activity)) return;
       expectTypeOf(activity.contentHash).toEqualTypeOf<() => Promise<string>>();
     },
   };
@@ -73,7 +74,7 @@ test('an unregistered kind reaches the hooks with an unknown result', () => {
       expectTypeOf(result.outcome).toEqualTypeOf<
         'succeeded' | 'failed' | 'stopped' | (string & {})
       >();
-      if (result.kind === '%future added value') return;
+      if (!('source' in result)) return;
       expectTypeOf(result.result).toEqualTypeOf<unknown>();
       expectTypeOf(result.source).toEqualTypeOf<'client' | 'middleware' | (string & {})>();
     },

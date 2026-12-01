@@ -65,6 +65,7 @@ const vectorTargetPack = {
     ...mongoTestDataTypes.filter((each) => each.id !== 'mongo/vector'),
     mongoDataType('mongo/vector', {
       params: vectorParams,
+      paramKeys: { length: 'optional' },
       bsonTypes: ['array'],
       read: (json) => json,
     }),

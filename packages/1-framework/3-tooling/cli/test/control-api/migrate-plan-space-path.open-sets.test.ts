@@ -1,12 +1,15 @@
 import type { AggregateContractSpace } from '@internal/migration-tools/aggregate';
+import type { FutureCase } from '@internal/utils/types';
 import { describe, expect, it } from 'vitest';
 import { spacePathOfRecordedPath } from '../../src/control-api/operations/migrate';
+
+const LATER = 'later' as unknown as FutureCase;
 
 describe('spacePathOfRecordedPath for an outcome a later release adds', () => {
   it('treats an outcome its own release cannot produce as a bug', () => {
     expect(() =>
       spacePathOfRecordedPath(
-        { kind: '%future added value' },
+        { kind: LATER },
         {
           spaceId: 'app',
           isAppSpace: true,
@@ -17,6 +20,6 @@ describe('spacePathOfRecordedPath for an outcome a later release adds', () => {
           refName: undefined,
         },
       ),
-    ).toThrow('Resolving a recorded path gave an outcome of kind "%future added value".');
+    ).toThrow('Resolving a recorded path gave an outcome of kind "later".');
   });
 });

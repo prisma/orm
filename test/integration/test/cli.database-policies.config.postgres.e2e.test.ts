@@ -44,10 +44,12 @@ async function asRoleReading(
 ): Promise<void> {
   await sql(connection, 'create role limited_reader nologin');
   await sql(connection, 'grant usage on schema prisma, public to limited_reader');
-  await sql(
-    connection,
-    `grant select on ${tables.map((table) => `prisma.${table}`).join(', ')} to limited_reader`,
-  );
+  if (tables.length > 0) {
+    await sql(
+      connection,
+      `grant select on ${tables.map((table) => `prisma.${table}`).join(', ')} to limited_reader`,
+    );
+  }
   await sql(connection, 'grant select on all tables in schema public to limited_reader');
   await sql(connection, 'set role limited_reader');
   try {
@@ -107,6 +109,34 @@ withTempDir(({ createTempDir }) => {
           await asRoleReading(project.connection, ['signatures'], async () => {
             const verified = await runDbVerify(project.ctx, ['--json']);
             expect(verified.exitCode, `db verify: ${verified.stdout}\n${verified.stderr}`).toBe(0);
+          });
+        });
+      },
+      timeouts.spinUpPpgDev,
+    );
+
+    it(
+      "tells a role that may read none of Prisma's tables that it lacks the grant, not that the database is unsigned",
+      async () => {
+        await withProject(async (project) => {
+          await migrationsOnlyDatabase(project);
+
+          await asRoleReading(project.connection, [], async () => {
+            const verified = await runDbVerify(project.ctx, ['--json']);
+            expect(errorOf(verified)).toMatchObject({
+              code: 'CONTRACT.SIGNATURE_READ_FAILED',
+              summary: 'Could not read the contract signature',
+              why: expect.stringContaining(
+                'The role that runs this command may not read the table prisma.signatures',
+              ),
+              nextActions: [
+                {
+                  kind: 'user-choice',
+                  label:
+                    'Grant the role that runs this command SELECT on the table prisma.signatures, or run the command as a role that has it.',
+                },
+              ],
+            });
           });
         });
       },

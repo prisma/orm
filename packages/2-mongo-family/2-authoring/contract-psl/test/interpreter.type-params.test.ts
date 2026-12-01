@@ -14,6 +14,7 @@ import { interpretMongoContract } from './interpreter-test-helpers';
 const vector = mongoDataType('test/vector', {
   bsonTypes: ['array'],
   params: type({ 'length?': 'number.integer >= 1' }),
+  paramKeys: { length: 'optional' },
   read: (json) => json,
 });
 

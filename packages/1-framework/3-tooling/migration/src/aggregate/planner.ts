@@ -19,6 +19,7 @@ export type {
 } from './planner-types';
 
 import { InvariantError } from '@internal/utils/invariant-error';
+import type { FutureCase } from '@internal/utils/types';
 
 /**
  * Plan a migration across every contract space of a {@link ContractSpaceAggregate}.
@@ -130,7 +131,7 @@ export async function planMigration<TFamilyId extends string, TTargetId extends 
         });
       }
       if (resolved.kind !== 'unsatisfiable') {
-        const later: '%future added value' = resolved.kind;
+        const later: FutureCase = resolved.kind;
         throw new InvariantError(`Resolving a recorded path gave an outcome of kind "${later}".`);
       }
       return notOk({

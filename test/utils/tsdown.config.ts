@@ -8,6 +8,7 @@ export default defineConfig({
     'contract-factories': 'src/contract-factories.ts',
     'data-loss-expectations': 'src/data-loss-expectations.ts',
     'column-descriptors': 'src/column-descriptors.ts',
+    'json-schema-param-keys': 'src/json-schema-param-keys.ts',
     'lowered-params': 'src/lowered-params.ts',
     'mysql-database': 'src/mysql-database.ts',
     'operation-descriptors': 'src/operation-descriptors.ts',

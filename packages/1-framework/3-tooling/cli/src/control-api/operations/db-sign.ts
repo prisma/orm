@@ -24,6 +24,7 @@ import type { SnapshotContentVerifier } from '@internal/migration-tools/contract
 import { ifDefined } from '@internal/utils/defined';
 import { InvariantError } from '@internal/utils/invariant-error';
 import { notOk, ok, type Result } from '@internal/utils/result';
+import type { FutureCase } from '@internal/utils/types';
 import { CliStructuredError } from '../../utils/cli-errors';
 import { errorDatabasePoliciesMovedDuringSign } from '../../utils/policy-errors';
 import type { CliInvocation } from '../../utils/printed-command';
@@ -74,6 +75,59 @@ export type DbSignSpaceOutcome =
   | Exclude<SpaceSignOutcome, SpaceDatabasePoliciesConflict>
   | DbSignSpaceFailure
   | DbSignSpaceMissingInvariants;
+
+type KnownSpaceSignOutcome = Exclude<
+  SpaceSignOutcome,
+  { readonly status: FutureCase } | { readonly reason: FutureCase }
+>;
+
+/** The outcomes this release's {@link executeDbSign} returns: it refuses an outcome it does not know. */
+export type KnownDbSignSpaceOutcome = Exclude<
+  DbSignSpaceOutcome,
+  { readonly status: FutureCase } | { readonly reason: FutureCase }
+>;
+
+/** The outcome, or what it says that this release does not know: a family of a later release may report one. */
+function outcomeOrUnknownText(outcome: SpaceSignOutcome): KnownSpaceSignOutcome | string {
+  switch (outcome.status) {
+    case 'created':
+    case 'updated':
+    case 'unchanged':
+      return outcome;
+    case 'conflict': {
+      if (outcome.reason === 'storageHash' || outcome.reason === 'databasePolicies') {
+        return outcome;
+      }
+      const later: FutureCase = outcome.reason;
+      return `a signature conflict for the reason "${later}"`;
+    }
+    default: {
+      const later: FutureCase = outcome.status;
+      return `the outcome "${later}"`;
+    }
+  }
+}
+
+/** The outcome {@link executeDbSign} returned, as this release's own code reads it. */
+export function knownDbSignSpaceOutcome(outcome: DbSignSpaceOutcome): KnownDbSignSpaceOutcome {
+  switch (outcome.status) {
+    case 'created':
+    case 'updated':
+    case 'unchanged':
+    case 'failed':
+    case 'missing-invariants':
+      return outcome;
+    case 'conflict': {
+      if (outcome.reason === 'storageHash') return outcome;
+      const later: FutureCase = outcome.reason;
+      throw new InvariantError(`db sign returned a signature conflict for the reason "${later}".`);
+    }
+    default: {
+      const later: FutureCase = outcome.status;
+      throw new InvariantError(`db sign returned the outcome "${later}".`);
+    }
+  }
+}
 
 export interface ExecuteDbSignSuccess {
   /** The app space first, then each extension space in declaration order. */
@@ -236,7 +290,12 @@ export async function signContractSpaces<TFamilyId extends string, TTargetId ext
     spaces: toSign,
     expectedDatabasePolicies: inForce,
   });
-  const policiesConflict = outcomes.find(
+  const read = outcomes.map(outcomeOrUnknownText);
+  const unknown = read.find((outcome) => typeof outcome === 'string');
+  const known = read.filter(
+    (outcome): outcome is KnownSpaceSignOutcome => typeof outcome !== 'string',
+  );
+  const policiesConflict = known.find(
     (outcome): outcome is SpaceDatabasePoliciesConflict =>
       outcome.status === 'conflict' && outcome.reason === 'databasePolicies',
   );
@@ -244,8 +303,27 @@ export async function signContractSpaces<TFamilyId extends string, TTargetId ext
     action: 'dbSign',
     kind: 'spanEnd',
     spanId: 'sign',
-    outcome: policiesConflict === undefined ? 'ok' : 'error',
+    outcome: policiesConflict === undefined && unknown === undefined ? 'ok' : 'error',
   });
+  if (unknown !== undefined) {
+    const signed = known.flatMap((outcome) =>
+      outcome.status === 'conflict' ? [] : [`"${outcome.space}"`],
+    );
+    const written =
+      signed.length === 0
+        ? ''
+        : ` The contract signatures of ${signed.length === 1 ? 'space' : 'spaces'} ${signed.join(', ')} now hold ${signed.length === 1 ? 'its' : 'their'} contract's hashes, but no ref was advanced.`;
+    return notOk(
+      new CliStructuredError(
+        'CLI.UNEXPECTED',
+        'Signing reported an outcome this CLI does not know',
+        {
+          why: `The family's signing reported ${unknown}, which this version of the CLI cannot read. The family package may be from a later release than the CLI.${written}`,
+          fix: "Install the same release of every Prisma package, then run db sign again. Running it again is safe: a signature that already holds its contract's hashes is left unchanged.",
+        },
+      ),
+    );
+  }
   if (policiesConflict !== undefined) {
     const { comparison } = policiesConflict;
     if (comparison.kind === 'unreadable') {
@@ -264,7 +342,7 @@ export async function signContractSpaces<TFamilyId extends string, TTargetId ext
     );
   }
   const outcomeOf = new Map(
-    outcomes.flatMap((outcome) =>
+    known.flatMap((outcome) =>
       outcome.status === 'conflict' && outcome.reason === 'databasePolicies'
         ? []
         : [[outcome.space, outcome] as const],

@@ -1,6 +1,7 @@
 /**
  * The postcheck after `ALTER COLUMN … TYPE` recognises every Postgres data type a column can be changed to, as a column and as a list: by the text `format_type` prints, and an enum by its identity, whatever schema it is in. Run before the change, it fails.
  */
+import { dataTypeParamsProblem } from '@internal/framework-components/codec';
 import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import {
   isSqlDataType,
@@ -25,7 +26,7 @@ import {
 const PLACEHOLDER = /\{([A-Za-z][A-Za-z0-9]*)\}/g;
 
 function accepts(type: SqlDataType, params: SqlTypeParams): boolean {
-  return type.params === undefined || !(type.params(params) instanceof arktype.errors);
+  return dataTypeParamsProblem(type, params) === undefined;
 }
 
 /** Each written text of `type` with parameters its schema accepts. */
@@ -149,6 +150,7 @@ describe('the ALTER COLUMN TYPE postcheck', { concurrent: false }, () => {
     const vector = sqlDataType('testpack/vector', {
       read: (json) => json,
       params: arktype({ length: 'number.integer >= 1' }),
+      paramKeys: { length: 'required' },
       texts: [{ text: 'vector({length})', written: true, catalog: true }],
     });
     const dataTypes = [...postgresDataTypes, vector];

@@ -8,6 +8,7 @@ import {
   type ScopeResolution,
 } from '@internal/psl-parser';
 import type { SourceFile } from '@internal/psl-parser/syntax';
+import type { FutureCase } from '@internal/utils/types';
 import { type CompletionItem, CompletionItemKind, InsertTextFormat } from 'vscode-languageserver';
 import {
   type ArgumentGrammar,
@@ -189,7 +190,7 @@ function valueItems(
     case 'rejecting':
       return [];
     default:
-      type.kind satisfies '%future added value';
+      type.kind satisfies FutureCase;
       return [];
   }
 }

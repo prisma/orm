@@ -105,6 +105,7 @@ function testDataType(id: string, name: string | undefined): DataType {
     return sqlDataType(id, {
       read: (json) => json,
       params: type({ typeName: 'string > 0' }),
+      paramKeys: { typeName: 'required' },
       claimsKind: 'enum',
       render: ({ typeName }) => typeName,
     });

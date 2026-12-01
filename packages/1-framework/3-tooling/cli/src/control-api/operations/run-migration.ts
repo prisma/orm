@@ -30,6 +30,7 @@ import type {
 import { ifDefined } from '@internal/utils/defined';
 import { InvariantError } from '@internal/utils/invariant-error';
 import { notOk, ok, type Result } from '@internal/utils/result';
+import type { FutureCase } from '@internal/utils/types';
 import { schemaCheckIssues } from '../../utils/schema-check-issues';
 import { subjectText } from '../statements/plan-questions';
 import { isDiscriminatorField } from '../statements/variants';
@@ -68,9 +69,16 @@ function edgeOfOperation(
 }
 
 function failedTypeChangeReport(change: FailedTypeChange, field: string): FailedTypeChangeReport {
-  return change.by === 'cast'
-    ? { field, by: 'cast', reason: change.reason }
-    : { field, by: 'conversion', reason: change.reason };
+  switch (change.by) {
+    case 'cast':
+      return { field, by: 'cast', reason: change.reason };
+    case 'conversion':
+      return { field, by: 'conversion', reason: change.reason };
+    default: {
+      const later: FutureCase = change.by;
+      return { field, by: later, reason: change.reason };
+    }
+  }
 }
 
 function rowsHoldingValueReport(

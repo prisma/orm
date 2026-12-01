@@ -33,6 +33,7 @@ import { castAs } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
 import { InvariantError } from '@internal/utils/invariant-error';
 import { notOk, ok, type Result } from '@internal/utils/result';
+import type { FutureCase } from '@internal/utils/types';
 import { type } from 'arktype';
 import { join, relative } from 'pathe';
 import {
@@ -229,7 +230,7 @@ export function planOrigin(resolution: FromResolution): {
     case 'auto-baseline':
       return { ...start, fromContractInStore: true, isAutoBaseline: true };
     default: {
-      const later: '%future added value' = resolution.kind;
+      const later: FutureCase = resolution.kind;
       throw new InvariantError(`The plan's origin resolved to a resolution of kind "${later}".`);
     }
   }

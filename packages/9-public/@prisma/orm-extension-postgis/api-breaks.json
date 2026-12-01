@@ -23,8 +23,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "e8cfd4b27ee9d063",
-    "reason": "An extension pack declares no capabilities, because a contract lists the capabilities it requires (prisma/orm#31218)."
+    "fingerprint": "7d0e8b7e81fd953f",
+    "reason": "An extension pack declares no capabilities, because a contract lists the capabilities it requires (prisma/orm#31218). It uses the set GeometryValue.type, which is now open: it is written with NonExhaustive, which adds a member whose value is a FutureCase, so a later 8.x release may add a value: code that switches over it needs a default branch, and code that reads a geometry's coordinates checks its type first; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./runtime",
@@ -34,5 +34,50 @@
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "134c1ddb23f02161",
     "reason": "It uses ColumnDefault, ContractFieldType, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./runtime",
+    "export": "postgisCodecRegistry",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "8b5f19cbe0686bd4",
+    "reason": "A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
+  },
+  {
+    "path": "./codec-types",
+    "export": "Geometry",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "b491c0f80fb00a37",
+    "reason": "It uses the sets Geometry.type and GeometryValue.type, which are now open: each is written with NonExhaustive, which adds a member whose value is a FutureCase, so a later 8.x release may add a value: code that switches over one needs a default branch, and code that reads a geometry's coordinates checks its type first; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./codec-types",
+    "export": "GeometryValue",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "08dd1e23b132d089",
+    "reason": "It uses the set GeometryValue.type, which is now open: it is written with NonExhaustive, which adds a member whose value is a FutureCase, so a later 8.x release may add a value: code that switches over it needs a default branch, and code that reads a geometry's coordinates checks its type first; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./geojson",
+    "export": "Geometry",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "b491c0f80fb00a37",
+    "reason": "It uses the sets Geometry.type and GeometryValue.type, which are now open: each is written with NonExhaustive, which adds a member whose value is a FutureCase, so a later 8.x release may add a value: code that switches over one needs a default branch, and code that reads a geometry's coordinates checks its type first; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./pack",
+    "export": "Geometry",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "b491c0f80fb00a37",
+    "reason": "It uses the sets Geometry.type and GeometryValue.type, which are now open: each is written with NonExhaustive, which adds a member whose value is a FutureCase, so a later 8.x release may add a value: code that switches over one needs a default branch, and code that reads a geometry's coordinates checks its type first; see \"Sets of values\" in docs/Public API Compatibility.md."
   }
 ]

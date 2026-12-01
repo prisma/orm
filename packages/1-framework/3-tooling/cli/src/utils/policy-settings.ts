@@ -12,6 +12,7 @@ import {
   databasePolicyValueText,
 } from '@internal/framework-components/control';
 import { ifDefined } from '@internal/utils/defined';
+import type { FutureCase } from '@internal/utils/types';
 
 /** A data protection setting's key in `dataProtection`, as the framework's `DATA_PROTECTION_KEYS` lists them: `dataLoss`, `accessWidening`. */
 export type DataProtectionKey = keyof DatabasePolicies['dataProtection'];
@@ -35,7 +36,7 @@ export const PERMITTED_LEVEL = {
 } as const satisfies LevelOf;
 
 /** A policy setting, named by its key path in a ref's `policies`, as errors and output name it: `change`, `dataProtection.dataLoss`. */
-export type PolicySetting = DatabasePolicyDifference['setting'];
+export type PolicySetting = Exclude<DatabasePolicyDifference['setting'], FutureCase>;
 
 /** The value setting `S` holds: change strategies, or a level. */
 export type PolicySettingValue<S extends PolicySetting = PolicySetting> = Extract<
@@ -107,7 +108,10 @@ export function declaredEntries(
 
 /** `change: migrate; dataProtection.dataLoss: data-loss-forbidden`. */
 export function settingsText(
-  entries: readonly (readonly [PolicySetting, PolicySettingValue])[],
+  entries: readonly (readonly [
+    DatabasePolicyDifference['setting'],
+    DatabasePolicyDifference['declared'],
+  ])[],
 ): string {
   return entries
     .map(([setting, value]) => `${setting}: ${databasePolicyValueText(value)}`)

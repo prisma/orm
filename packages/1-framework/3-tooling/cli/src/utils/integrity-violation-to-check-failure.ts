@@ -1,6 +1,7 @@
 import type { IntegrityViolation } from '@internal/migration-tools/aggregate';
 import { contractSnapshotDir } from '@internal/migration-tools/contract-snapshot-store';
 import { InvariantError } from '@internal/utils/invariant-error';
+import type { FutureCase } from '@internal/utils/types';
 import { join, relative } from 'pathe';
 import type { CheckFailure } from '../commands/json/schemas';
 import {
@@ -201,7 +202,7 @@ export function integrityViolationToCheckFailure(
         ],
       };
     default: {
-      const later: '%future added value' = violation.kind;
+      const later: FutureCase = violation.kind;
       throw new InvariantError(`The integrity check found a violation of kind "${later}".`);
     }
   }

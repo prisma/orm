@@ -1,11 +1,11 @@
+import { dataTypeParamsProblem } from '@internal/framework-components/codec';
 import type { SqlDataType, SqlTypeParams } from '@internal/sql-contract/data-type';
-import { type as arktype } from 'arktype';
 
 const CANDIDATE_VALUES = [3, 1, 2, 10];
 const PLACEHOLDER = /\{([A-Za-z][A-Za-z0-9]*)\}/g;
 
 function accepts(type: SqlDataType, params: SqlTypeParams): boolean {
-  return type.params === undefined || !(type.params(params) instanceof arktype.errors);
+  return dataTypeParamsProblem(type, params) === undefined;
 }
 
 /**

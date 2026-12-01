@@ -1,15 +1,17 @@
+import type { StandardSchemaV1 } from '@standard-schema/spec';
 import { type } from 'arktype';
+import { type as typeOfSecondCopy } from 'arktype-second-copy';
 import { describe, expect, it } from 'vitest';
 import {
   assertDataTypeParams,
   createDataTypeLookup,
+  type DataTypeParamKeysOf,
+  type DataTypeSpec,
   dataType,
   dataTypeId,
+  dataTypeParams,
   dataTypeParamsProblem,
-  objectSchemaKeys,
   requiredParamKeys,
-  requiredSchemaKeys,
-  schemaKeysAllowing,
 } from '../src/shared/data-type';
 
 describe('dataTypeId', () => {
@@ -84,13 +86,117 @@ describe('dataType', () => {
     ).toThrow();
   });
 
-  it('carries the parameter schema it is declared with', () => {
+  it('carries the parameter schema and parameter keys it is declared with', () => {
     const params = type({ 'length?': 'number.integer > 0' });
-    expect(dataType('pg/varchar', { read: (json) => json, params }).params).toBe(params);
+    const varchar = dataType('pg/varchar', {
+      read: (json) => json,
+      params,
+      paramKeys: { length: 'optional' },
+    });
+    expect({ params: varchar.params, paramKeys: varchar.paramKeys }).toEqual({
+      params,
+      paramKeys: { length: 'optional' },
+    });
   });
 
-  it('has no parameter schema unless one is declared', () => {
-    expect(dataType('pg/text', { read: (json) => json })).not.toHaveProperty('params');
+  it('has no parameter schema or parameter keys unless they are declared', () => {
+    const text = dataType('pg/text', { read: (json) => json });
+    expect(text).not.toHaveProperty('params');
+    expect(text).not.toHaveProperty('paramKeys');
+  });
+
+  it('refuses a parameter schema without parameter keys', () => {
+    expect(() =>
+      // @ts-expect-error a data type with a parameter schema declares its parameter keys
+      dataType('t/char', { read: (json) => json, params: type({ 'length?': 'number' }) }),
+    ).toThrow('Data type t/char declares params without paramKeys');
+  });
+
+  it('refuses parameter keys without a parameter schema', () => {
+    expect(() =>
+      // @ts-expect-error parameter keys describe a parameter schema, so they come with one
+      dataType('t/char', { read: (json) => json, paramKeys: { length: 'optional' } }),
+    ).toThrow('Data type t/char declares paramKeys without params');
+  });
+
+  it('refuses a parameter key that is neither required nor optional', () => {
+    expect(() =>
+      dataType('t/char', {
+        read: (json) => json,
+        params: type({ 'length?': 'number' }),
+        // @ts-expect-error a parameter is required or optional
+        paramKeys: { length: 'sometimes' },
+      }),
+    ).toThrow('Data type t/char declares the parameter "length" as "sometimes"');
+  });
+
+  it('refuses a parameter schema that is not a Standard Schema', () => {
+    const declaration: unknown = {
+      read: (json: unknown) => json,
+      params: { length: 'number' },
+      paramKeys: { length: 'optional' },
+    };
+    expect(() => dataType('t/char', declaration as DataTypeSpec)).toThrow(
+      'Data type t/char declares params that are not a Standard Schema',
+    );
+  });
+
+  it('refuses parameter keys that are not an object of keys', () => {
+    const declaration: unknown = {
+      read: (json: unknown) => json,
+      params: type({ 'length?': 'number' }),
+      paramKeys: null,
+    };
+    expect(() => dataType('t/char', declaration as DataTypeSpec)).toThrow(
+      'Data type t/char declares paramKeys that are not an object of parameter keys',
+    );
+  });
+
+  it('types the parameter keys from the parameter schema', () => {
+    dataType('t/numeric', {
+      read: (json) => json,
+      params: type({ precision: 'number', 'scale?': 'number' }),
+      // @ts-expect-error precision is required by the schema
+      paramKeys: { precision: 'optional', scale: 'optional' },
+    });
+    dataType('t/numeric', {
+      read: (json) => json,
+      params: type({ precision: 'number', 'scale?': 'number' }),
+      // @ts-expect-error every parameter of the schema is declared
+      paramKeys: { precision: 'required' },
+    });
+    const numericParams = type({ precision: 'number', 'scale?': 'number' });
+    const extraKey = {
+      precision: 'required',
+      scale: 'optional',
+      // @ts-expect-error a named constant declares only the parameters of the schema
+      extra: 'optional',
+    } as const satisfies DataTypeParamKeysOf<typeof numericParams.infer>;
+    expect(extraKey).toBeDefined();
+  });
+
+  it('normalizes only parameters its schema accepts, and keeps refused ones as given', () => {
+    const normalized: unknown[] = [];
+    const char = dataType('t/char', {
+      read: (json) => json,
+      params: type({ 'length?': 'number.integer > 0' }),
+      paramKeys: { length: 'optional' },
+      normalize: (params) => {
+        normalized.push(params);
+        return { length: Math.max(params.length ?? 1, 1) };
+      },
+    });
+    expect({
+      accepted: char.valueFrom('a', {}).params,
+      refused: char.valueFrom('a', { length: 'x' }).params,
+      refusedFromContract: char.fromContract('a', { length: 'x' }).params,
+      normalized,
+    }).toEqual({
+      accepted: { length: 1 },
+      refused: { length: 'x' },
+      refusedFromContract: { length: 'x' },
+      normalized: [{}],
+    });
   });
 });
 
@@ -117,10 +223,11 @@ describe('createDataTypeLookup', () => {
 });
 
 describe('requiredParamKeys', () => {
-  it('lists the parameters a data type requires', () => {
+  it('lists the parameters a data type declares as required', () => {
     const vector = dataType('t/vector', {
       read: (json) => json,
       params: type({ length: 'number', 'scale?': 'number' }),
+      paramKeys: { length: 'required', scale: 'optional' },
     });
     expect(requiredParamKeys(vector)).toEqual(['length']);
   });
@@ -128,7 +235,11 @@ describe('requiredParamKeys', () => {
   it('is empty for a data type whose parameters are optional', () => {
     expect(
       requiredParamKeys(
-        dataType('t/char', { read: (json) => json, params: type({ 'length?': 'number' }) }),
+        dataType('t/char', {
+          read: (json) => json,
+          params: type({ 'length?': 'number' }),
+          paramKeys: { length: 'optional' },
+        }),
       ),
     ).toEqual([]);
   });
@@ -138,46 +249,29 @@ describe('requiredParamKeys', () => {
   });
 });
 
-describe('arktype object schema keys', () => {
-  const shapes = [
-    ['a plain object', type({ length: 'number', 'scale?': 'number' })],
-    [
-      'an object with a narrow',
-      type({ length: 'number', 'scale?': 'number' }).narrow((params) => params.length > 0),
-    ],
-    ['the intersection of two objects', type({ length: 'number' }).and({ 'scale?': 'number' })],
-  ] as const;
-
-  it.each(shapes)('reads every key of %s', (_, schema) => {
-    expect(objectSchemaKeys(schema)).toEqual(['length', 'scale']);
+describe('dataTypeParams', () => {
+  const numeric = dataType('t/numeric', {
+    read: (json) => json,
+    params: type({ 'precision?': 'number', 'scale?': 'number' }),
+    paramKeys: { precision: 'optional', scale: 'optional' },
   });
 
-  it.each(shapes)('reads the required keys of %s', (_, schema) => {
-    expect(requiredSchemaKeys(schema)).toEqual(['length']);
+  it('keeps the parameters the data type declares and drops the keys a codec keeps', () => {
+    expect(dataTypeParams(numeric, { precision: 10, expression: 'x' })).toEqual({ precision: 10 });
   });
 
-  it('reads no keys from a schema that does not describe objects', () => {
-    expect(objectSchemaKeys(type('string'))).toBeUndefined();
-    expect(requiredSchemaKeys(type('number.integer >= 1'))).toBeUndefined();
-  });
-
-  it.each([
-    ['a union of objects', type({ length: 'number' }).or({ scale: 'number' })],
-    ['a piped object', type({ length: 'number' }).pipe((params) => params)],
-  ] as const)('reads no keys from %s', (_, schema) => {
-    expect(objectSchemaKeys(schema)).toBeUndefined();
-    expect(requiredSchemaKeys(schema)).toBeUndefined();
-  });
-
-  it('reads no keys from a value that is not a schema', () => {
-    expect(objectSchemaKeys({ props: [] })).toBeUndefined();
-    expect(requiredSchemaKeys(undefined)).toBeUndefined();
+  it('is empty for a data type without parameters, and for type parameters that are not an object', () => {
+    expect({
+      none: dataTypeParams(dataType('t/text', { read: (json) => json }), { length: 3 }),
+      notAnObject: dataTypeParams(numeric, 'precision'),
+    }).toEqual({ none: {}, notAnObject: {} });
   });
 });
 
 describe('assertDataTypeParams', () => {
   const vector = dataType('demo/vector', {
     params: type({ 'length?': 'number.integer >= 1' }),
+    paramKeys: { length: 'optional' },
     read: (json) => json,
   });
 
@@ -213,6 +307,7 @@ describe('assertDataTypeParams', () => {
 describe('dataTypeParamsProblem', () => {
   const vector = dataType('demo/vector', {
     params: type({ 'length?': 'number.integer >= 1' }),
+    paramKeys: { length: 'optional' },
     read: (json) => json,
   });
 
@@ -224,21 +319,94 @@ describe('dataTypeParamsProblem', () => {
       parameters: ['length'],
     });
   });
-});
 
-describe('schemaKeysAllowing', () => {
-  const schema = type({
-    'precision?': 'number.integer >= 1',
-    'scale?': 'number.integer >= -1000 & number.integer <= 1000',
-  }).narrow(() => true);
-
-  it('reads the keys whose own schema accepts the value', () => {
-    expect(schemaKeysAllowing(schema, -1)).toEqual(['scale']);
-    expect(schemaKeysAllowing(schema, 1)).toEqual(['precision', 'scale']);
+  it('joins the messages of every issue and names each refused parameter once', () => {
+    const numeric = dataType('demo/numeric', {
+      params: type({ 'precision?': 'number.integer >= 1', 'scale?': 'number.integer' }),
+      paramKeys: { precision: 'optional', scale: 'optional' },
+      read: (json) => json,
+    });
+    expect(dataTypeParamsProblem(numeric, { precision: 0, scale: 1.5 })).toEqual({
+      dataType: 'demo/numeric',
+      message:
+        'demo/numeric: precision must be at least 1 (was 0)\nscale must be an integer (was 1.5)',
+      parameters: ['precision', 'scale'],
+    });
   });
 
-  it('reads no keys from a schema that does not describe objects', () => {
-    expect(schemaKeysAllowing(type('number'), -1)).toBeUndefined();
-    expect(schemaKeysAllowing(undefined, -1)).toBeUndefined();
+  it('refuses parameters through a schema built by another copy of arktype', () => {
+    expect(typeOfSecondCopy({ 'length?': 'number' })({ length: 'x' }) instanceof type.errors).toBe(
+      false,
+    );
+    const bit = dataType('demo/bit', {
+      params: typeOfSecondCopy({ 'length?': 'number.integer >= 1' }),
+      paramKeys: { length: 'optional' },
+      read: (json) => json,
+    });
+    expect({
+      accepted: dataTypeParamsProblem(bit, { length: 3 }),
+      refused: dataTypeParamsProblem(bit, { length: 0 }),
+    }).toEqual({
+      accepted: undefined,
+      refused: {
+        dataType: 'demo/bit',
+        message: 'demo/bit: length must be at least 1 (was 0)',
+        parameters: ['length'],
+      },
+    });
+  });
+
+  it('refuses parameters through a Standard Schema that is not arktype, reading each path segment', () => {
+    const lengthParams: StandardSchemaV1<{ readonly length?: number }> = {
+      '~standard': {
+        vendor: 'hand-written',
+        version: 1,
+        validate: (value) => {
+          const length =
+            typeof value === 'object' && value !== null ? Reflect.get(value, 'length') : undefined;
+          return length === undefined || (typeof length === 'number' && length >= 1)
+            ? { value: { length } }
+            : {
+                issues: [
+                  { message: 'length must be positive', path: [{ key: 'length' }] },
+                  { message: 'the whole is wrong' },
+                ],
+              };
+        },
+      },
+    };
+    const bit = dataType('demo/bit', {
+      params: lengthParams,
+      paramKeys: { length: 'optional' },
+      read: (json) => json,
+    });
+    expect({
+      accepted: dataTypeParamsProblem(bit, { length: 3 }),
+      refused: dataTypeParamsProblem(bit, { length: 0 }),
+    }).toEqual({
+      accepted: undefined,
+      refused: {
+        dataType: 'demo/bit',
+        message: 'demo/bit: length must be positive\nthe whole is wrong',
+        parameters: ['length', ''],
+      },
+    });
+  });
+
+  it('refuses a schema that answers asynchronously', () => {
+    const asynchronous: StandardSchemaV1<{ readonly length?: number }> = {
+      '~standard': { vendor: 'test', version: 1, validate: async () => ({ value: {} }) },
+    };
+    const bit = dataType('demo/bit', {
+      params: asynchronous,
+      paramKeys: { length: 'optional' },
+      read: (json) => json,
+    });
+    expect(() => dataTypeParamsProblem(bit, { length: 3 })).toThrow(
+      expect.objectContaining({
+        code: 'CONTRACT.PACK_CONTRIBUTION_INVALID',
+        meta: { dataType: 'demo/bit', reason: 'validator-asynchronous' },
+      }),
+    );
   });
 });

@@ -18,6 +18,7 @@ import type { OnDiskMigrationPackage } from '@internal/migration-tools/package';
 import type { Refs } from '@internal/migration-tools/refs';
 import { ifDefined } from '@internal/utils/defined';
 import { InvariantError } from '@internal/utils/invariant-error';
+import type { FutureCase, NonExhaustive } from '@internal/utils/types';
 import { type MigrationsToTarget, migrationsToTarget } from './graph-queries';
 import type { FromResolution } from './plan-resolution';
 
@@ -28,7 +29,7 @@ import type { FromResolution } from './plan-resolution';
  * - `ambiguous`: the user has to choose, for `reason`, from `candidates` when they are known;
  * - `none`: no value makes `migration plan` start or end there, for `reason`.
  */
-export type MigrationPlanArgument =
+export type MigrationPlanArgument = NonExhaustive<
   | { readonly kind: 'reference'; readonly reference: string }
   | { readonly kind: 'default' }
   | {
@@ -36,8 +37,9 @@ export type MigrationPlanArgument =
       readonly reason: string;
       readonly candidates: readonly string[];
     }
-  | { readonly kind: 'none'; readonly reason: string }
-  | { readonly kind: '%future added value' };
+  | { readonly kind: 'none'; readonly reason: string },
+  'kind'
+>;
 
 /** What `--to` can be: the target is never left for the user to choose. */
 export type MigrationPlanTargetArgument = Exclude<
@@ -442,7 +444,7 @@ export function migrationPlanFromRun(
     case 'ref':
       return reference(resolution.fromHash);
     default: {
-      const later: '%future added value' = resolution.kind;
+      const later: FutureCase = resolution.kind;
       throw new InvariantError(`The plan's origin resolved to a resolution of kind "${later}".`);
     }
   }

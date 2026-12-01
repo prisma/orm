@@ -2,6 +2,7 @@ import type {
   BlockingObject,
   MigrationRunnerFailure,
 } from '@internal/framework-components/control';
+import type { FutureCase } from '@internal/utils/types';
 import type { NextAction } from '@prisma/cli-engine/protocol';
 import { basename, join } from 'pathe';
 import type {
@@ -61,16 +62,19 @@ export function failedTypeChangeText(change: FailedTypeChangeReport): string {
         return `The database's cast of field "${change.field}" to its new type failed.`;
     }
   }
-  switch (change.reason) {
-    case 'value':
-      return `The conversion of field "${change.field}" failed on a value its new type cannot hold.`;
-    case 'invalidResult':
-      return `The conversion of field "${change.field}" left a value its new type cannot hold.`;
-    case 'expressionError':
-      return `The conversion of field "${change.field}" failed with an error in its expression.`;
-    default:
-      return `The conversion of field "${change.field}" failed.`;
+  if (change.by === 'conversion') {
+    switch (change.reason) {
+      case 'value':
+        return `The conversion of field "${change.field}" failed on a value its new type cannot hold.`;
+      case 'invalidResult':
+        return `The conversion of field "${change.field}" left a value its new type cannot hold.`;
+      case 'expressionError':
+        return `The conversion of field "${change.field}" failed with an error in its expression.`;
+      default:
+        return `The conversion of field "${change.field}" failed.`;
+    }
   }
+  return `The change of field "${change.field}" to its new type failed.`;
 }
 
 function quoted(command: string): string {
@@ -553,13 +557,36 @@ function migrateFailedTypeChangeAdvice(
 ): RunnerAdvice {
   const changeText = failedTypeChangeText(change);
   const { file, run } = failedMigrationFile(failedMigration);
-  if (change.by === 'conversion') {
-    return [
-      editFileAction(
-        `${changeText} Fix the conversion in ${file}, ${run}, and re-run ${dbMigrateAgain(invocation)}`,
-      ),
-    ];
+  switch (change.by) {
+    case 'conversion':
+      return [
+        editFileAction(
+          `${changeText} Fix the conversion in ${file}, ${run}, and re-run ${dbMigrateAgain(invocation)}`,
+        ),
+      ];
+    case 'cast':
+      return migrateFailedCastAdvice(change, changeText, failedMigration, invocation);
+    default:
+      change.by satisfies FutureCase;
+      return [
+        failedMigration === undefined
+          ? chooseAction(
+              `${changeText} Find the migration that changes field "${change.field}" with ${quoted(cliCommand(invocation, 'migration list'))}, check how it converts the values of the field, and re-run ${dbMigrateAgain(invocation)}`,
+            )
+          : editFileAction(
+              `${changeText} Check how ${file} converts the values of field "${change.field}", ${run}, and re-run ${dbMigrateAgain(invocation)}`,
+            ),
+      ];
   }
+}
+
+function migrateFailedCastAdvice(
+  change: FailedTypeChangeReport,
+  changeText: string,
+  failedMigration: FailedMigrationText | undefined,
+  invocation: CliInvocation,
+): RunnerAdvice {
+  const { file, run } = failedMigrationFile(failedMigration);
   const convert = statementFlag({ verb: 'convert', text: change.field });
   if (failedMigration === undefined) {
     return [

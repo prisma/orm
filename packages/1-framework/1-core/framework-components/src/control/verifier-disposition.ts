@@ -1,6 +1,7 @@
 import type { ControlPolicy } from '@internal/contract/types';
+import type { NonExhaustive } from '@internal/utils/types';
 
-export type VerificationStatus = 'pass' | 'warn' | 'fail' | (string & {});
+export type VerificationStatus = NonExhaustive<'pass' | 'warn' | 'fail'>;
 
 export type VerifierOutcome = VerificationStatus | 'suppress';
 

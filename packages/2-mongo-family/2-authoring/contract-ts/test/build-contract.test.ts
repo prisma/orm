@@ -676,6 +676,7 @@ describe('buildMongoContractFromDefinition refusals with their whole data', () =
     read: (json) => json,
     bsonTypes: ['string'],
     params: arktype({ 'length?': 'number.integer >= 1' }),
+    paramKeys: { length: 'optional' },
   });
   const choosy = mongoDataType('test/choosy', { read: (json) => json, bsonTypes: ['string'] });
   const target = {
