@@ -6,8 +6,8 @@ changes:
     detection:
       glob: "**/*.{ts,mts,cts}"
       matches:
-        - '(?<![\w$]|[\w$)\]]\.)(?:sqlDataType|mongoDataType|dataType)\s*(?:<[\s\S]*?>)?\s*\([\s\S]*?\bparams\s*[:,}]'
-        - '(?<![\w$]|[\w$)\]]\.)(?:sqlDataType|mongoDataType|dataType)\s*(?:<[\s\S]*?>)?\s*\([\s\S]*?\b(?:normalize|catalogParams|render|fromReported)\b'
+        - '(?:(?<![\w$])(?:sqlDataType|mongoDataType)|(?<![\w$]|[\w$)\]]\.)dataType)\s*(?:<[\s\S]*?>)?\s*\([\s\S]*?\bparams\s*[:,}]'
+        - '(?:(?<![\w$])(?:sqlDataType|mongoDataType)|(?<![\w$]|[\w$)\]]\.)dataType)\s*(?:<[\s\S]*?>)?\s*\([\s\S]*?\b(?:normalize|catalogParams|render|fromReported)\b'
   - id: data-type-schema-key-helpers-removed
     summary: |
       `objectSchemaKeys`, `requiredSchemaKeys` and `schemaKeysAllowing` are no longer exported by `@prisma/orm-framework/components` and `@prisma/orm-framework/components/codec`. Read a data type's parameters from its `paramKeys` instead, or call `requiredParamKeys(type)`. `DataType.params` is a Standard Schema: check parameters with `dataTypeParamsProblem(type, params)` or `params['~standard'].validate(value)`, not by calling it.
@@ -24,7 +24,7 @@ changes:
       matches:
         - '\.params\s*(?:\?\.|\.)\s*(?:and|or|merge|pipe|narrow|infer|inferIn|inferOut|json|expression|allows|assert|keyof|omit|pick|partial|describe|configure|onUndeclaredKey|onDeepUndeclaredKey|toJsonSchema|brand|satisfying)(?![\w$])'
         - '\bextends\s+(?:Sql|Mongo)?DataTypeSpec(?![\w$])'
-        - '\{[^{}]*\.\.\.\s*([\w$]+)\s*\}\s*[=:][\s\S]*?(?<![\w$]|[\w$)\]]\.)(?:sqlDataType|mongoDataType|dataType)\s*(?:<[\s\S]*?>)?\s*\(\s*[^,()]+,\s*\1\s*,?\s*\)'
+        - '\{[^{}]*\.\.\.\s*([\w$]+)\s*\}\s*[=:][\s\S]*?(?:(?<![\w$])(?:sqlDataType|mongoDataType)|(?<![\w$]|[\w$)\]]\.)dataType)\s*(?:<[\s\S]*?>)?\s*\(\s*[^,()]+,\s*\1\s*,?\s*\)'
 ---
 
 # Data types declare their parameter keys
