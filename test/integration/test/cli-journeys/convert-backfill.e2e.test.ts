@@ -181,7 +181,7 @@ withTempDir(({ createTempDir }) => {
           'The conversion of field \\"User.age\\" failed with an error in its expression.',
         );
         expect(expressionErrorAdvice).toContain(
-          `Fix the conversion in \`${relative(ctx.testDir, migrationTs)}\`, run \`node ${relative(ctx.testDir, migrationTs)}`,
+          `Fix the conversion in \`${relative(ctx.testDir, migrationTs)}\`; then run \`node ${relative(ctx.testDir, migrationTs)}`,
         );
         expect(expressionErrorAdvice).toContain('db migrate');
 

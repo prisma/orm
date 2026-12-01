@@ -261,7 +261,7 @@ withTempDir(({ createTempDir }) => {
             .join('\n');
           expect(advice).toContain(expected.text);
           expect(advice).toContain(
-            `Fix the conversion in \`${relative(ctx.testDir, migrationTs)}\`, run \`node ${relative(ctx.testDir, migrationTs)}`,
+            `Fix the conversion in \`${relative(ctx.testDir, migrationTs)}\`; then run \`node ${relative(ctx.testDir, migrationTs)}`,
           );
           expect(advice).toContain('db migrate');
           expect(advice).not.toContain('--convert');
