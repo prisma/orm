@@ -245,6 +245,30 @@ describe('the advice for rows a required field has no value for', () => {
     ]);
   });
 
+  it("on db migrate --to a ref with --permit-policy-change, says the run to the emitted contract records none of the ref's policies", () => {
+    const label = migrateError(
+      {
+        ...runnerFailed,
+        rowsWithoutValue: [
+          { field: 'Item.note', reason: 'nullValues', rows: 3, discriminator: false },
+        ],
+        failedMigration,
+      },
+      {
+        ...FROM_PROJECT,
+        rerunArgs: ['--to', 'production', '--permit-policy-change'],
+        targetArgument: 'production',
+        targetRef: 'production',
+        refToAdvance: 'production',
+      },
+    ).nextActions?.at(-1)?.label;
+    expect(
+      label?.endsWith(
+        "and apply it with `{bin} db migrate`, which goes to the new migration's contract and not to the one `production` names, and then moves `production` to the new migration's contract; it records none of `production`'s policies, so once `production` names the new one, run `{bin} db update --to production --permit-policy-change` to record them",
+      ),
+    ).toBe(true);
+  });
+
   it('on db migrate, gives each way out its own next action', () => {
     const error = migrateError(
       {

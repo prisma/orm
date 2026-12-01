@@ -146,8 +146,9 @@ export const EMITTED_CONTRACT: RunDestination = {
 /**
  * Where a run that leaves out the run's `--to` goes instead, to `destination`, and what it does to
  * the ref that `--to` named: moves it when the run advances that ref, or else leaves it naming the
- * contract the run was going to, with the `migration ref set` that moves it. Undefined when the run
- * had no `--to`.
+ * contract the run was going to, with the `migration ref set` that moves it. A run that left out
+ * `--permit-policy-change` with the `--to` records none of the ref's policies, so it says how to
+ * record them. Undefined when the run had no `--to`.
  */
 export function targetAfterRunToEmitted(
   invocation: CliInvocation,
@@ -161,14 +162,17 @@ export function targetAfterRunToEmitted(
       : `goes to ${destination.contract} and not to the one \`--to ${shellQuoted(given)}\` names`;
   }
   const goes = `goes to ${destination.contract} and not to the one \`${ref}\` names`;
+  const policies = (invocation.rerunArgs ?? []).includes('--permit-policy-change')
+    ? `; it records none of \`${ref}\`'s policies, so once \`${ref}\` names ${destination.named}, run \`${cliCommand(invocation, 'db update', ['--to', shellQuoted(ref), '--permit-policy-change'])}\` to record them`
+    : '';
   if (invocation.refToAdvance === ref) {
-    return `${goes}, and then moves \`${ref}\` to ${destination.contract}`;
+    return `${goes}, and then moves \`${ref}\` to ${destination.contract}${policies}`;
   }
   const refSet = cliCommand(invocation, 'migration ref set', [
     shellQuoted(ref),
     CONTRACT_PLACEHOLDER,
   ]);
-  return `${goes}; \`${ref}\` keeps naming the contract the run was going to, so if it should name ${destination.named}, run \`${refSet}\` with ${destination.hash}`;
+  return `${goes}; \`${ref}\` keeps naming the contract the run was going to, so if it should name ${destination.named}, run \`${refSet}\` with ${destination.hash}${policies}`;
 }
 
 function flagsToEmitted(invocation: CliInvocation): readonly string[] {
