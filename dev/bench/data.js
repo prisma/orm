@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796080265291,
+  "lastUpdate": 1796110178427,
   "repoUrl": "https://github.com/prisma/orm",
   "entries": {
     "Benchmark.js Benchmark": [
@@ -464920,6 +464920,401 @@ window.BENCHMARK_DATA = {
             "range": "±1.61%",
             "unit": "ops/sec",
             "extra": "88 samples"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "jasonkuhrt@me.com",
+            "name": "Jason Kuhrt",
+            "username": "jasonkuhrt"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "a3204d6c89e85c7dcc1d834b92197ea8e5f845e2",
+          "message": "fix(client): report the failed query's index in a batch on driver adapters (#31239)\n\n> Written by an AI agent (Amp) on behalf of @jasonkuhrt.\n\n## Linked issue\n\nFixes #31238\n\n## Summary\n\nWhen a query of a multi-plan batch fails on a driver adapter,\n`$transaction([...])` now rejects with a `PrismaClientKnownRequestError`\nthat carries `batchRequestIdx`, the failed query's position in the\nbatch, as it does through `RemoteExecutor` and the Prisma 6 engine.\n#16240 added the index so the client could identify the failed query in\na batch; the local executor path in `ClientEngine.requestBatch` lost it.\n\nWhen a batch failed, once its transaction is committed or rolled back,\n`requestBatch` turns each interpreter `UserFacingError` in its results\ninto a `PrismaClientKnownRequestError` with the position of the query\nthat raised it, and its `meta` resolved against that query's model:\n\n- In the `'multi'` branch, the queries #30544 rejects after the failed\none share its error, so they share its index and `meta.modelName` too.\n`waitForBatch` then picks the failed query's error whichever query\nrejects first, as it does through `RemoteExecutor`.\n- In the `'compacted'` branch, each `findUniqueOrThrow` whose record\n`convertCompactedRows` did not find gets its own position. This goes\nbeyond parity: neither Prisma 6 nor `RemoteExecutor` reported that\nposition before. A failure of the compacted SQL itself has no single\nposition and keeps no index.\n\n`RequestHandler`'s `resolveErrorMeta` moves to\n`utils/resolveErrorMeta.ts` unchanged, so `ClientEngine` can resolve the\nfailed query's `meta` with it. `RequestHandler` still rethrows a batch\nerror whose index is another query's as it is, so errors from\n`RemoteExecutor` reach callers as before.\n\nA one-element `$transaction([...])` runs through `request()`, not\n`requestBatch`, and still has no index.\n\n## Testing performed\n\n`tests/functional/issues/14373-batch-tx-error`, `--adapter\njs_better_sqlite3`, with four new tests beside \"correctly reports\nlocation of a batch error\" and a `Post` model added to its schema:\n\n| Test | `v7` | Fixed |\n| --- | --- | --- |\n| reports the index of the failed query in a batch | fails (`Expected:\n1`, `Received: undefined`) | passes |\n| reports the index of a record not found in a batch of\nfindUniqueOrThrow | fails (`Expected: 1`, `Received: undefined`) |\npasses |\n| reports the failed query even when a query skipped after it rejects\nfirst | fails (`Expected: 1`, `Received: undefined`) | passes |\n| gives the queries skipped after the failed one its model | fails\n(`Expected: 1`, `Received: undefined`) | passes |\n\nThe third test holds the failed `create` in a `$allOperations` query\nextension until the skipped `findMany` has rejected, and checks that the\ntransaction still rejects with the `create`'s error and index, and that\nthe extension sees `P2002` and index `1` on both queries. The fourth\nruns `[user.findMany, user.update (P2025, no table in meta),\npost.findMany]` and checks that the skipped `post.findMany` sees\n`meta.modelName: 'User'`, the failed query's model, not `'Post'`. It\nruns only on the local executor: through `RemoteExecutor`, the skipped\nqueries get the error Accelerate returned, which has no model, and this\nchange leaves that path as it is.\n\nAlso, with the fix:\n\n- `test:functional:code --adapter js_better_sqlite3` over\n`batch-transaction`, `interactive-transactions`, `14373-batch-tx-error`,\n`batching`, `21631-batching-in-transaction`, `batch-find-unique`,\n`18276-batch-order`, `extensions/query`,\n`12862-errors-are-obfuscated-by-interactive-transactions` and the P2002\nsuites: 106 passed.\n- `test:functional:types` on `14373-batch-tx-error`, and `vitest run\nsrc/runtime/utils src/runtime/dataPathToGetPath.test.ts` (76 passed,\n`modelNameForTable.test.ts` included).\n- `eslint` (no errors, no new warnings) and `prettier --check` on the\nchanged files.\n\n## Skill update\n\nNo skill update: the change sets an existing public field,\n`batchRequestIdx`, where the driver adapter path left it `undefined`,\nand adds no option, method or error code.\n\n## Checklist\n\n- [x] All commits are signed off (`git commit -s`) per the\n[DCO](../CONTRIBUTING.md#developer-certificate-of-origin-dco). The DCO\nstatus check will block merge if any commit is missing a\n`Signed-off-by:` trailer.\n- [x] Tests are updated (or `n/a` if the change is doc-only / refactor\nwith no behavioural delta).\n- [x] For a bug fix: I searched for the same bug elsewhere and fixed\nevery occurrence, per [Fix the cause, everywhere it\noccurs](../CONTRIBUTING.md#fix-the-cause-everywhere-it-occurs) (or `n/a`\nif this is not a bug fix).\n- [x] The **Skill update** section above is filled in (or stated `n/a —\ninternal only`).\n\n## Notes for the reviewer\n\nWhere I looked for the same loss: both branches of `requestBatch` (fixed\nabove); `request()`, which has no batch; `RemoteExecutor`, which already\nsets the index on its HTTP response errors and is left as it is.\n\nThe catch inside the plan loop is unchanged: it pushes what was thrown,\nand the commit or rollback runs before anything inspects it, so the\nrollback after a failed plan runs as it does now whatever a query or a\nSQL commenter throws. Only an interpreter `UserFacingError` is replaced,\nby a new error. A batch that didn't fail returns its results without the\nextra pass.\n\nWhat callers see beyond `$transaction([...])`: a failed query in an\ninteractive transaction's automatic batch, or in a batch of unique reads\noutside a transaction, also carries its index. `RequestHandler` compares\nthe index only for `$transaction([...])`, so those errors keep their\ncall sites.\n\n\n<!-- This is an auto-generated comment: release notes by coderabbit.ai\n-->\n<!-- coderabbit-ai-generated:v1 -->\n\n## Summary by CodeRabbit\n\n* **Bug Fixes**\n* Batch transaction errors now identify the query that failed, making it\neasier to locate issues in multi-query operations, including failed\nupdates and lookups.\n* Errors from skipped queries preserve the original failure’s index and\ntype, including when a failed create causes later queries to be skipped.\n* Known request errors provide more consistent model information when\nqueries fail or are skipped, including in interactive transactions.\n* Error details are now handled consistently across regular and\ncompacted batch operations.\n<!-- end of auto-generated comment: release notes by coderabbit.ai -->\n\n---------\n\nSigned-off-by: Jason Kuhrt <jasonkuhrt@me.com>\nSigned-off-by: willbot <w.a.madden+machine@gmail.com>\nSigned-off-by: Will Madden <madden@prisma.io>\nCo-authored-by: willbot <w.a.madden+machine@gmail.com>",
+          "timestamp": "2026-12-01T18:20:11+11:00",
+          "tree_id": "76fcc2da9ca13fa24f145b1f318c31efa90385f1",
+          "url": "https://github.com/prisma/orm/commit/a3204d6c89e85c7dcc1d834b92197ea8e5f845e2"
+        },
+        "date": 1796110144558,
+        "tool": "benchmarkjs",
+        "benches": [
+          {
+            "name": "interpreter: simple select",
+            "value": 160017,
+            "range": "±0.75%",
+            "unit": "ops/sec",
+            "extra": "88 samples"
+          },
+          {
+            "name": "interpreter: findUnique",
+            "value": 142777,
+            "range": "±0.81%",
+            "unit": "ops/sec",
+            "extra": "86 samples"
+          },
+          {
+            "name": "interpreter: join (1:N)",
+            "value": 79879,
+            "range": "±0.74%",
+            "unit": "ops/sec",
+            "extra": "88 samples"
+          },
+          {
+            "name": "interpreter: sequence",
+            "value": 83081,
+            "range": "±1.08%",
+            "unit": "ops/sec",
+            "extra": "87 samples"
+          },
+          {
+            "name": "interpreter: deep nested join",
+            "value": 28597,
+            "range": "±0.50%",
+            "unit": "ops/sec",
+            "extra": "89 samples"
+          },
+          {
+            "name": "serializer: 10 rows x 3 cols",
+            "value": 1798653,
+            "range": "±0.49%",
+            "unit": "ops/sec",
+            "extra": "95 samples"
+          },
+          {
+            "name": "serializer: 50 rows x 8 cols",
+            "value": 156642,
+            "range": "±0.20%",
+            "unit": "ops/sec",
+            "extra": "97 samples"
+          },
+          {
+            "name": "serializer: 100 rows x 8 cols",
+            "value": 78574,
+            "range": "±0.12%",
+            "unit": "ops/sec",
+            "extra": "97 samples"
+          },
+          {
+            "name": "getBinaryTargetForCurrentPlatform",
+            "value": 1346,
+            "range": "±0.90%",
+            "unit": "ops/sec",
+            "extra": "84 samples"
+          },
+          {
+            "name": "client generation ~50 Models",
+            "value": 1.67,
+            "range": "±15.26%",
+            "unit": "ops/sec",
+            "extra": "14 samples"
+          },
+          {
+            "name": "typescript compilation ~50 Models",
+            "value": 1.15,
+            "range": "±14.15%",
+            "unit": "ops/sec",
+            "extra": "11 samples"
+          },
+          {
+            "name": "@prisma/client size",
+            "value": 71.09748363494873,
+            "range": "±0.00%",
+            "unit": "MB",
+            "extra": "1 samples"
+          },
+          {
+            "name": ".prisma/client size",
+            "value": 10.426462173461914,
+            "range": "±0.00%",
+            "unit": "MB",
+            "extra": "1 samples"
+          },
+          {
+            "name": ".prisma/client/index.d.ts size",
+            "value": 2.372147560119629,
+            "range": "±0.00%",
+            "unit": "MB",
+            "extra": "1 samples"
+          },
+          {
+            "name": ".prisma/client/index.js size",
+            "value": 0.17815494537353516,
+            "range": "±0.00%",
+            "unit": "MB",
+            "extra": "1 samples"
+          },
+          {
+            "name": "dotPlusAtPrismaClientFolder.zip size",
+            "value": 28.73387336730957,
+            "range": "±0.00%",
+            "unit": "MB",
+            "extra": "1 samples"
+          },
+          {
+            "name": "client generation 100 models with relations",
+            "value": 0.5,
+            "range": "±12.71%",
+            "unit": "ops/sec",
+            "extra": "7 samples"
+          },
+          {
+            "name": "compile findUnique (uncached baseline)",
+            "value": 11904,
+            "range": "±17.68%",
+            "unit": "ops/sec",
+            "extra": "95 samples"
+          },
+          {
+            "name": "compile findMany filtered (uncached baseline)",
+            "value": 9324,
+            "range": "±0.27%",
+            "unit": "ops/sec",
+            "extra": "96 samples"
+          },
+          {
+            "name": "compile blog post page (uncached baseline)",
+            "value": 2260,
+            "range": "±0.43%",
+            "unit": "ops/sec",
+            "extra": "96 samples"
+          },
+          {
+            "name": "parameterize findUnique",
+            "value": 586304,
+            "range": "±0.52%",
+            "unit": "ops/sec",
+            "extra": "95 samples"
+          },
+          {
+            "name": "parameterize findMany",
+            "value": 288194,
+            "range": "±0.48%",
+            "unit": "ops/sec",
+            "extra": "91 samples"
+          },
+          {
+            "name": "parameterize blog post page query",
+            "value": 203161,
+            "range": "±0.13%",
+            "unit": "ops/sec",
+            "extra": "99 samples"
+          },
+          {
+            "name": "findUnique by id",
+            "value": 6298,
+            "range": "±2.24%",
+            "unit": "ops/sec",
+            "extra": "81 samples"
+          },
+          {
+            "name": "findFirst with simple where",
+            "value": 7047,
+            "range": "±1.35%",
+            "unit": "ops/sec",
+            "extra": "87 samples"
+          },
+          {
+            "name": "findMany 10 records",
+            "value": 6564,
+            "range": "±1.84%",
+            "unit": "ops/sec",
+            "extra": "83 samples"
+          },
+          {
+            "name": "findMany with orderBy",
+            "value": 6184,
+            "range": "±1.28%",
+            "unit": "ops/sec",
+            "extra": "85 samples"
+          },
+          {
+            "name": "findMany with filter",
+            "value": 6623,
+            "range": "±0.59%",
+            "unit": "ops/sec",
+            "extra": "87 samples"
+          },
+          {
+            "name": "findMany with pagination",
+            "value": 7344,
+            "range": "±1.00%",
+            "unit": "ops/sec",
+            "extra": "89 samples"
+          },
+          {
+            "name": "findUnique with 1:1 include",
+            "value": 3890,
+            "range": "±1.43%",
+            "unit": "ops/sec",
+            "extra": "82 samples"
+          },
+          {
+            "name": "findUnique with 1:N include",
+            "value": 3380,
+            "range": "±0.82%",
+            "unit": "ops/sec",
+            "extra": "85 samples"
+          },
+          {
+            "name": "findUnique with nested includes",
+            "value": 1785,
+            "range": "±2.81%",
+            "unit": "ops/sec",
+            "extra": "86 samples"
+          },
+          {
+            "name": "findMany with includes",
+            "value": 1721,
+            "range": "±1.20%",
+            "unit": "ops/sec",
+            "extra": "86 samples"
+          },
+          {
+            "name": "findMany with select",
+            "value": 10195,
+            "range": "±1.23%",
+            "unit": "ops/sec",
+            "extra": "85 samples"
+          },
+          {
+            "name": "findMany with nested select",
+            "value": 5567,
+            "range": "±2.70%",
+            "unit": "ops/sec",
+            "extra": "84 samples"
+          },
+          {
+            "name": "findMany with OR filter",
+            "value": 5710,
+            "range": "±1.09%",
+            "unit": "ops/sec",
+            "extra": "86 samples"
+          },
+          {
+            "name": "findMany with complex filters",
+            "value": 4347,
+            "range": "±1.06%",
+            "unit": "ops/sec",
+            "extra": "85 samples"
+          },
+          {
+            "name": "findMany with contains filter",
+            "value": 5030,
+            "range": "±1.15%",
+            "unit": "ops/sec",
+            "extra": "83 samples"
+          },
+          {
+            "name": "count all",
+            "value": 11317,
+            "range": "±2.54%",
+            "unit": "ops/sec",
+            "extra": "88 samples"
+          },
+          {
+            "name": "count with filter",
+            "value": 9370,
+            "range": "±0.81%",
+            "unit": "ops/sec",
+            "extra": "86 samples"
+          },
+          {
+            "name": "aggregate sum/avg",
+            "value": 8864,
+            "range": "±1.29%",
+            "unit": "ops/sec",
+            "extra": "90 samples"
+          },
+          {
+            "name": "groupBy with count",
+            "value": 8840,
+            "range": "±1.08%",
+            "unit": "ops/sec",
+            "extra": "89 samples"
+          },
+          {
+            "name": "create single record",
+            "value": 4305,
+            "range": "±1.87%",
+            "unit": "ops/sec",
+            "extra": "86 samples"
+          },
+          {
+            "name": "create with nested",
+            "value": 2311,
+            "range": "±1.69%",
+            "unit": "ops/sec",
+            "extra": "81 samples"
+          },
+          {
+            "name": "update single record",
+            "value": 5542,
+            "range": "±1.38%",
+            "unit": "ops/sec",
+            "extra": "85 samples"
+          },
+          {
+            "name": "updateMany",
+            "value": 7767,
+            "range": "±1.17%",
+            "unit": "ops/sec",
+            "extra": "84 samples"
+          },
+          {
+            "name": "transaction sequential",
+            "value": 2056,
+            "range": "±2.07%",
+            "unit": "ops/sec",
+            "extra": "80 samples"
+          },
+          {
+            "name": "transaction batch",
+            "value": 2209,
+            "range": "±1.40%",
+            "unit": "ops/sec",
+            "extra": "83 samples"
+          },
+          {
+            "name": "blog post page query",
+            "value": 1319,
+            "range": "±2.66%",
+            "unit": "ops/sec",
+            "extra": "84 samples"
+          },
+          {
+            "name": "blog listing page query",
+            "value": 1809,
+            "range": "±1.12%",
+            "unit": "ops/sec",
+            "extra": "84 samples"
+          },
+          {
+            "name": "user profile page query",
+            "value": 1795,
+            "range": "±1.42%",
+            "unit": "ops/sec",
+            "extra": "87 samples"
+          },
+          {
+            "name": "order history query",
+            "value": 2703,
+            "range": "±1.09%",
+            "unit": "ops/sec",
+            "extra": "85 samples"
+          },
+          {
+            "name": "product search query",
+            "value": 4779,
+            "range": "±1.03%",
+            "unit": "ops/sec",
+            "extra": "86 samples"
           }
         ]
       }
