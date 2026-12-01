@@ -65,21 +65,25 @@ describe('MongoMigrationRunner, what a failed document check names', () => {
     async () => {
       const nameOnly = { ...usersSchema(PLAN), required: ['_id', 'name'] };
       await live.db().createCollection('users', { validator: { $jsonSchema: nameOnly } });
-      await live.db().collection('users').insertOne({ name: 'Ada' });
+      await live
+        .db()
+        .collection('users')
+        .insertOne({ _id: new ObjectId('64b7f0c2a1b2c3d4e5f60718'), name: 'Ada' });
 
       const advice = async (directory: { dirName: string; spaceId?: string }) => {
         const result = await live.run([usersValidatorChange(PLAN)], usersContract(PLAN), directory);
         if (result.ok)
           throw new Error('Expected the validator change to stop at its document check');
-        return result.failure.why?.split('as the steps to take describe. ')[1];
+        return result.failure.why;
       };
+      const found = `This validator change makes "plan" required. It has _id ObjectId("64b7f0c2a1b2c3d4e5f60718"). That document has no "plan". Find them all with db.getCollection("users").find(${JSON.stringify({ $nor: [{ $jsonSchema: usersSchema(PLAN) }] })}) in mongosh.`;
 
       expect([
         await advice({ dirName: '20261201T0000_plan' }),
         await advice({ dirName: '20261201T0000_plan', spaceId: 'audit' }),
       ]).toEqual([
-        `${BY_HAND_IN_MIGRATION} You can instead apply the validator over them: set checkDocuments to false on this operation in the migration's migration.ts, run the file with node, and run the command again. This operation did not change the validator. Once the documents are fixed, run the command again; operations that already ran are skipped. The failed apply changed nothing.`,
-        `${BY_HAND} This migration belongs to an extension: its operations come from the extension's package, not from a migration.ts in this project. This operation did not change the validator. Once the documents are fixed, run the command again; operations that already ran are skipped. The failed apply changed nothing.`,
+        `${found} To give "plan" values you choose, plan the change with --backfill User.plan, as the steps to take describe. ${BY_HAND_IN_MIGRATION} You can instead apply the validator over them: set checkDocuments to false on this operation in the migration's migration.ts, run the file with node, and run the command again. This operation did not change the validator. Once the documents are fixed, run the command again; operations that already ran are skipped. The failed apply changed nothing.`,
+        `${found} ${BY_HAND} This migration belongs to an extension: its operations come from the extension's package, not from a migration.ts in this project. This operation did not change the validator. Once the documents are fixed, run the command again; operations that already ran are skipped. The failed apply changed nothing.`,
       ]);
     },
     timeouts.spinUpMongoMemoryServer,

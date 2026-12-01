@@ -2557,7 +2557,7 @@ export class MongoMigrationRunner {
     ];
     const uncheckable = problems.length > 0 && problems.every((problem) => problem.uncheckable);
     const backfills =
-      uncheckable || !hadValidator
+      uncheckable || !hadValidator || source === 'extensionMigration'
         ? { sentences: [], rowsWithoutValue: [] }
         : backfillAdvice(
             contract,
