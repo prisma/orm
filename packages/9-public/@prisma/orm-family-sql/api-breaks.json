@@ -1833,7 +1833,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "e950ca46d447d83f",
-    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection."
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. Its fingerprint also covers the raw builder's `.returns`, which gains a list form for prepared list parameters: `.returns({ codecId, many: { elementNullable } })` declares a list, and `.returns(codecId)` declares one value."
   },
   {
     "path": "./builder/runtime",
