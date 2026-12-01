@@ -63,11 +63,15 @@ export async function prismaTableHasColumns(
   return columns.every((column) => present.has(column.toLowerCase()));
 }
 
-/** Whether the release candidates' table `_prisma_marker` is present, which says an earlier release left Prisma's own tables. */
-export function releaseCandidateMarkerExists(
+/**
+ * Whether either of the release candidates' tables, `_prisma_marker` or `_prisma_ledger`, is present, which says Prisma's own tables are in the form an earlier release left them. Only the first migration of the `_prisma` space drops them, and only once their rows are moved, and MySQL commits each of its statements as it runs, so a move that stopped part way leaves one of them beside Prisma's new tables: their presence means the move has not finished, whether or not the new tables exist.
+ */
+export function releaseCandidateTablesExist(
   driver: ContractSignatureQuery,
 ): () => Promise<boolean> {
-  return () => tableExists(driver, RELEASE_CANDIDATE_TABLE_NAMES.signaturesAndPolicies);
+  return async () =>
+    (await tableExists(driver, RELEASE_CANDIDATE_TABLE_NAMES.signaturesAndPolicies)) ||
+    (await tableExists(driver, RELEASE_CANDIDATE_TABLE_NAMES.ledger));
 }
 
 export function parseJsonColumn(column: string, text: unknown): unknown {
@@ -119,7 +123,7 @@ export async function readSignatureRows(
 }
 
 /**
- * The signature of `space`, or why there is none: the table is missing, the space has no row, or the tables are in the form a release candidate of Prisma 8 left them, which a command that changes the database brings up to date first.
+ * The signature of `space`, or why there is none: the table is missing, the space has no row, or the tables are in the form a release candidate of Prisma 8 left them, wholly or by a move that stopped part way, which a command that changes the database brings up to date first. The `_prisma` space's own row is read whatever the release candidates' tables hold, so the space's first migration runs.
  *
  * A `prisma_signatures` that lacks a column the Prisma space's row is read through was not created by Prisma's first migration. For that row it reads as no row, so the phase runs the first migration, whose check of the table's columns stops it and names the table.
  */
@@ -129,11 +133,10 @@ export async function readSignatureResult(
 ): Promise<ContractSignatureReadResult> {
   return withSignatureReadErrorHandling(
     async () => {
-      if (!(await tableExists(driver, PRISMA_TABLE_NAMES.signatures))) {
-        return (await prismaTablesFromEarlierRelease(space, releaseCandidateMarkerExists(driver)))
-          ? { kind: 'earlier-release' }
-          : { kind: 'no-table' };
+      if (await prismaTablesFromEarlierRelease(space, releaseCandidateTablesExist(driver))) {
+        return { kind: 'earlier-release' };
       }
+      if (!(await tableExists(driver, PRISMA_TABLE_NAMES.signatures))) return { kind: 'no-table' };
       if (
         isPrismaSpace(space) &&
         !(await prismaTableHasColumns(

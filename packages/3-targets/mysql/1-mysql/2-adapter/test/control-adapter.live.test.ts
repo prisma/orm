@@ -53,8 +53,6 @@ describe('MysqlControlAdapter against a MySQL server', {
           'INSERT INTO `prisma_ledger` (space, migration_name, migration_hash, destination_core_hash, operations) VALUES (?, ?, ?, ?, ?)',
           ['app', 'init', 'sha256:m', 'sha256:core', '[{}]'],
         );
-        await driver.query('CREATE TABLE `_prisma_marker` (id int)');
-        await driver.query('CREATE TABLE `PRISMA_LEDGER` (id int)');
         expect(await adapter.readSignature(driver, 'app')).toMatchObject({
           storageHash: 'sha256:core',
           profileHash: 'sha256:profile',
@@ -64,6 +62,8 @@ describe('MysqlControlAdapter against a MySQL server', {
         expect(await adapter.readLedger(driver)).toMatchObject([
           { space: 'app', migrationName: 'init', to: 'sha256:core', operationCount: 1 },
         ]);
+        await driver.query('CREATE TABLE `_prisma_marker` (id int)');
+        await driver.query('CREATE TABLE `PRISMA_LEDGER` (id int)');
         expect(Object.keys((await adapter.introspect(driver)).tables)).toEqual([]);
       } finally {
         await driver.close();

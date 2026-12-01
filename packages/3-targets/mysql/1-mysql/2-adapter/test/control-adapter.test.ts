@@ -161,6 +161,22 @@ describe('MysqlControlAdapter', () => {
     }).toEqual({ signature: null, ledger: [] });
   });
 
+  it.each([['_prisma_marker'], ['_prisma_ledger']])(
+    "says the tables are behind while the release candidates' %s is left beside Prisma's tables, so a stopped move is never read as finished",
+    async (left) => {
+      const adapter = createAdapter();
+      const driver = catalogDriver(
+        ['prisma_signatures', 'prisma_config', 'prisma_ledger', left],
+        [{ ...signatureRow, policies: '{}' }],
+      );
+      const behind = { code: 'CONTRACT.PRISMA_SPACE_BEHIND' };
+      await expect(adapter.readSignature(driver, 'app')).rejects.toMatchObject(behind);
+      await expect(adapter.readAllSignatures(driver)).rejects.toMatchObject(behind);
+      await expect(adapter.readLedger(driver, 'app')).rejects.toMatchObject(behind);
+      await expect(adapter.readDatabaseConfig(driver)).rejects.toMatchObject(behind);
+    },
+  );
+
   it('names prisma_config as where the policies are recorded', () => {
     expect(createAdapter().databaseConfigLocation).toBe('the table prisma_config');
   });
@@ -186,8 +202,10 @@ describe('MysqlControlAdapter', () => {
   });
 
   it('fails closed, naming prisma_config, when the policies cannot be read', async () => {
-    const driver = recordingDriver((sql) => {
-      if (sql.includes('information_schema.TABLES')) return [{ TABLE_NAME: 'prisma_config' }];
+    const driver = recordingDriver((sql, params) => {
+      if (sql.includes('information_schema.TABLES')) {
+        return params[0] === 'prisma_config' ? [{ TABLE_NAME: 'prisma_config' }] : [];
+      }
       throw new Error("SELECT command denied to user 'app'@'%' for table 'prisma_config'");
     });
     await expect(createAdapter().readDatabaseConfig(driver)).rejects.toMatchObject({

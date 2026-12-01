@@ -34,10 +34,17 @@ import { InvariantError, isInvariantError } from '@internal/utils/invariant-erro
 import { notOk, ok, okVoid, type Result } from '@internal/utils/result';
 import { isStructuredError, type StructuredError } from '@internal/utils/structured-error';
 import { mysqlError } from '../errors';
-import { PRISMA_TABLE_NAMES, PRISMA_TABLES_LOCATIONS } from '../prisma-tables';
+import {
+  PRISMA_TABLE_NAMES,
+  PRISMA_TABLES_LOCATIONS,
+  RELEASE_CANDIDATE_TABLE_NAMES,
+} from '../prisma-tables';
 import { withSignatureLock } from '../signature-lock';
 import {
   blockingObjects,
+  CONSTRAINT_NAME_TAKEN_SQL,
+  constraintNameTakenOf,
+  constraintNameTakenSummary,
   dependentsSummary,
   NAME_TAKEN_SQL,
   nameTakenSummary,
@@ -102,6 +109,12 @@ function ensureNoSpaceDeclaresReservedTable(perSpaceOptions: ReadonlyArray<Optio
       meta: { space, table },
     });
   }
+}
+
+function releaseCandidateTablesLeftSummary(left: readonly string[]): string {
+  const listed =
+    left.length > 1 ? `${left.slice(0, -1).join(', ')} and ${left.at(-1)}` : (left[0] ?? '');
+  return `Prisma's own tables are not up to date in this database: the release candidates' ${listed} ${left.length > 1 ? 'are' : 'is'} still there, so moving them into Prisma's tables has not finished.`;
 }
 
 function stepHolds(rows: readonly Record<string, unknown>[]): boolean {
@@ -286,18 +299,25 @@ class MysqlMigrationRunner implements SqlMigrationRunner<MysqlPlanTargetDetails>
   }
 
   /**
-   * The target's `_prisma` contract space creates the tables the runner writes. Without them a space's operations would run, and stay applied, and its signature write would then fail; on a database a release candidate set up, the runner would read no row and plan from an empty database.
+   * The target's `_prisma` contract space creates the tables the runner writes. Without them a space's operations would run, and stay applied, and its signature write would then fail; on a database a release candidate set up, the runner would read no row and plan from an empty database. A release candidate's table left beside them means the space's first migration stopped part way, MySQL having committed each statement it ran, so the rows the runner would read may not have moved yet.
    */
   async #ensurePrismaTablesExist(driver: Driver): Promise<Checked> {
-    const tables = Object.values(PRISMA_TABLE_NAMES);
+    const tables: readonly string[] = Object.values(PRISMA_TABLE_NAMES);
+    const releaseCandidateTables: readonly string[] = Object.values(RELEASE_CANDIDATE_TABLE_NAMES);
+    const names = [...tables, ...releaseCandidateTables];
     const { rows } = await driver.query<{ readonly name: string }>(
-      `SELECT TABLE_NAME AS name FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_TYPE = 'BASE TABLE' AND TABLE_NAME IN (${tables.map(() => '?').join(', ')})`,
-      tables,
+      `SELECT TABLE_NAME AS name FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_TYPE = 'BASE TABLE' AND TABLE_NAME IN (${names.map(() => '?').join(', ')})`,
+      names,
     );
     const found = new Set(rows.map((row) => String(row.name)));
+    const left = releaseCandidateTables.filter((table) => found.has(table));
     const missing = tables.filter((table) => !found.has(table));
-    if (missing.length === 0) return okVoid();
-    return runnerFailure('MIGRATION.PRISMA_TABLES_MISSING', prismaTablesMissingSummary(missing), {
+    if (left.length === 0 && missing.length === 0) return okVoid();
+    const summary =
+      left.length > 0
+        ? releaseCandidateTablesLeftSummary(left)
+        : prismaTablesMissingSummary(missing);
+    return runnerFailure('MIGRATION.PRISMA_TABLES_MISSING', summary, {
       why: prismaTablesMissingWhy(PRISMA_TABLES_LOCATIONS),
       meta: { signatureLocation: this.family.signatureLocation },
     });
@@ -412,6 +432,23 @@ class MysqlMigrationRunner implements SqlMigrationRunner<MysqlPlanTargetDetails>
       const { rows } = await driver.query<BlockingObject>(NAME_TAKEN_SQL, [nameTaken.table]);
       if (rows.length > 0) {
         return { summary: nameTakenSummary(nameTaken.table, rows), objects: blockingObjects(rows) };
+      }
+    }
+    const constraintTaken = constraintNameTakenOf(step);
+    if (constraintTaken !== undefined) {
+      const { rows } = await driver.query<BlockingObject>(CONSTRAINT_NAME_TAKEN_SQL, [
+        constraintTaken.constraint,
+        constraintTaken.table,
+      ]);
+      if (rows.length > 0) {
+        return {
+          summary: constraintNameTakenSummary(
+            constraintTaken.table,
+            constraintTaken.constraint,
+            rows,
+          ),
+          objects: blockingObjects(rows),
+        };
       }
     }
     const holdsOnly = tableHoldsOnlyColumnsOf(step);

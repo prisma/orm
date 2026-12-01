@@ -171,12 +171,13 @@
         }
       },
       {
-        "description": "No view, trigger or routine may name table \"_prisma_marker\", which the release candidates of Prisma 8 created, and no trigger may be on it or foreign key reference it, because Prisma drops it once its rows are moved into its own tables, and MySQL would drop a trigger on it with it, leave a view or routine that names it pointing at nothing, and refuse to drop a table a foreign key references. Drop each such view, trigger or routine, then create it again over Prisma's own tables once the command has run; drop each such foreign key with ALTER TABLE <table> DROP FOREIGN KEY <name>.",
-        "sql": "SELECT NOT EXISTS (SELECT 1 FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND TABLE_TYPE = 'BASE TABLE') OR (\n  NOT EXISTS (SELECT 1 FROM information_schema.VIEWS WHERE TABLE_SCHEMA = DATABASE() AND LOWER(VIEW_DEFINITION) REGEXP ?)\n  AND NOT EXISTS (SELECT 1 FROM information_schema.TRIGGERS WHERE TRIGGER_SCHEMA = DATABASE() AND (EVENT_OBJECT_TABLE = ? OR LOWER(ACTION_STATEMENT) REGEXP ?))\n  AND NOT EXISTS (SELECT 1 FROM information_schema.ROUTINES WHERE ROUTINE_SCHEMA = DATABASE() AND LOWER(ROUTINE_DEFINITION) REGEXP ?)\n  AND NOT EXISTS (\n    SELECT 1 FROM information_schema.KEY_COLUMN_USAGE\n    WHERE REFERENCED_TABLE_SCHEMA = DATABASE() AND REFERENCED_TABLE_NAME = ?\n      AND NOT (TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ?)\n  )\n) AS result",
+        "description": "No view, trigger, routine or scheduled event may name table \"_prisma_marker\", which the release candidates of Prisma 8 created, and no trigger may be on it or foreign key reference it, because Prisma drops it once its rows are moved into its own tables, and MySQL would drop a trigger on it with it, leave a view, routine or event that names it pointing at nothing, and refuse to drop a table a foreign key references. Drop each such view, trigger, routine or event, then create it again over Prisma's own tables once the command has run; drop each such foreign key with ALTER TABLE <table> DROP FOREIGN KEY <name>.",
+        "sql": "SELECT NOT EXISTS (SELECT 1 FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND TABLE_TYPE = 'BASE TABLE') OR (\n  NOT EXISTS (SELECT 1 FROM information_schema.VIEWS WHERE TABLE_SCHEMA = DATABASE() AND LOWER(VIEW_DEFINITION) REGEXP ?)\n  AND NOT EXISTS (SELECT 1 FROM information_schema.TRIGGERS WHERE TRIGGER_SCHEMA = DATABASE() AND (EVENT_OBJECT_TABLE = ? OR LOWER(ACTION_STATEMENT) REGEXP ?))\n  AND NOT EXISTS (SELECT 1 FROM information_schema.ROUTINES WHERE ROUTINE_SCHEMA = DATABASE() AND LOWER(ROUTINE_DEFINITION) REGEXP ?)\n  AND NOT EXISTS (SELECT 1 FROM information_schema.EVENTS WHERE EVENT_SCHEMA = DATABASE() AND LOWER(EVENT_DEFINITION) REGEXP ?)\n  AND NOT EXISTS (\n    SELECT 1 FROM information_schema.KEY_COLUMN_USAGE\n    WHERE REFERENCED_TABLE_SCHEMA = DATABASE() AND REFERENCED_TABLE_NAME = ?\n      AND NOT (TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ?)\n  )\n) AS result",
         "params": [
           "_prisma_marker",
           "(^|[^a-z0-9_$])_prisma_marker([^a-z0-9_$]|$)",
           "_prisma_marker",
+          "(^|[^a-z0-9_$])_prisma_marker([^a-z0-9_$]|$)",
           "(^|[^a-z0-9_$])_prisma_marker([^a-z0-9_$]|$)",
           "(^|[^a-z0-9_$])_prisma_marker([^a-z0-9_$]|$)",
           "_prisma_marker",
@@ -218,12 +219,13 @@
         }
       },
       {
-        "description": "No view, trigger or routine may name table \"_prisma_ledger\", which the release candidates of Prisma 8 created, and no trigger may be on it or foreign key reference it, because Prisma drops it once its rows are moved into its own tables, and MySQL would drop a trigger on it with it, leave a view or routine that names it pointing at nothing, and refuse to drop a table a foreign key references. Drop each such view, trigger or routine, then create it again over Prisma's own tables once the command has run; drop each such foreign key with ALTER TABLE <table> DROP FOREIGN KEY <name>.",
-        "sql": "SELECT NOT EXISTS (SELECT 1 FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND TABLE_TYPE = 'BASE TABLE') OR (\n  NOT EXISTS (SELECT 1 FROM information_schema.VIEWS WHERE TABLE_SCHEMA = DATABASE() AND LOWER(VIEW_DEFINITION) REGEXP ?)\n  AND NOT EXISTS (SELECT 1 FROM information_schema.TRIGGERS WHERE TRIGGER_SCHEMA = DATABASE() AND (EVENT_OBJECT_TABLE = ? OR LOWER(ACTION_STATEMENT) REGEXP ?))\n  AND NOT EXISTS (SELECT 1 FROM information_schema.ROUTINES WHERE ROUTINE_SCHEMA = DATABASE() AND LOWER(ROUTINE_DEFINITION) REGEXP ?)\n  AND NOT EXISTS (\n    SELECT 1 FROM information_schema.KEY_COLUMN_USAGE\n    WHERE REFERENCED_TABLE_SCHEMA = DATABASE() AND REFERENCED_TABLE_NAME = ?\n      AND NOT (TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ?)\n  )\n) AS result",
+        "description": "No view, trigger, routine or scheduled event may name table \"_prisma_ledger\", which the release candidates of Prisma 8 created, and no trigger may be on it or foreign key reference it, because Prisma drops it once its rows are moved into its own tables, and MySQL would drop a trigger on it with it, leave a view, routine or event that names it pointing at nothing, and refuse to drop a table a foreign key references. Drop each such view, trigger, routine or event, then create it again over Prisma's own tables once the command has run; drop each such foreign key with ALTER TABLE <table> DROP FOREIGN KEY <name>.",
+        "sql": "SELECT NOT EXISTS (SELECT 1 FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND TABLE_TYPE = 'BASE TABLE') OR (\n  NOT EXISTS (SELECT 1 FROM information_schema.VIEWS WHERE TABLE_SCHEMA = DATABASE() AND LOWER(VIEW_DEFINITION) REGEXP ?)\n  AND NOT EXISTS (SELECT 1 FROM information_schema.TRIGGERS WHERE TRIGGER_SCHEMA = DATABASE() AND (EVENT_OBJECT_TABLE = ? OR LOWER(ACTION_STATEMENT) REGEXP ?))\n  AND NOT EXISTS (SELECT 1 FROM information_schema.ROUTINES WHERE ROUTINE_SCHEMA = DATABASE() AND LOWER(ROUTINE_DEFINITION) REGEXP ?)\n  AND NOT EXISTS (SELECT 1 FROM information_schema.EVENTS WHERE EVENT_SCHEMA = DATABASE() AND LOWER(EVENT_DEFINITION) REGEXP ?)\n  AND NOT EXISTS (\n    SELECT 1 FROM information_schema.KEY_COLUMN_USAGE\n    WHERE REFERENCED_TABLE_SCHEMA = DATABASE() AND REFERENCED_TABLE_NAME = ?\n      AND NOT (TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ?)\n  )\n) AS result",
         "params": [
           "_prisma_ledger",
           "(^|[^a-z0-9_$])_prisma_ledger([^a-z0-9_$]|$)",
           "_prisma_ledger",
+          "(^|[^a-z0-9_$])_prisma_ledger([^a-z0-9_$]|$)",
           "(^|[^a-z0-9_$])_prisma_ledger([^a-z0-9_$]|$)",
           "(^|[^a-z0-9_$])_prisma_ledger([^a-z0-9_$]|$)",
           "_prisma_ledger",
@@ -318,6 +320,17 @@
               "destination_profile_hash",
               "operations"
             ]
+          }
+        }
+      },
+      {
+        "description": "No table but \"prisma_config\" may have a constraint named \"prisma_config_single_row\", because Prisma gives \"prisma_config\" a check constraint of this name, and MySQL keeps constraint names for the whole database, so creating the table would fail. MariaDB keeps them per table, so it passes there. Rename the constraint by dropping it with ALTER TABLE <table> DROP CONSTRAINT prisma_config_single_row and adding it again under another name, then run the command again.",
+        "sql": "SELECT VERSION() LIKE '%MariaDB%' OR NOT EXISTS (\n  SELECT 1 FROM information_schema.TABLE_CONSTRAINTS\n  WHERE CONSTRAINT_SCHEMA = DATABASE() AND CONSTRAINT_NAME = ? AND TABLE_NAME <> 'prisma_config'\n) AS result",
+        "params": ["prisma_config_single_row"],
+        "meta": {
+          "constraintNameTaken": {
+            "constraint": "prisma_config_single_row",
+            "table": "prisma_config"
           }
         }
       }
@@ -537,6 +550,36 @@
     ]
   },
   {
+    "id": "_prisma.move-ledger",
+    "label": "Move table \"_prisma_ledger\" into \"prisma_ledger\"",
+    "operationClass": "data",
+    "target": {
+      "id": "mysql",
+      "details": {
+        "objectType": "table",
+        "name": "_prisma_ledger"
+      }
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "copy each row of \"_prisma_ledger\" that an earlier run did not copy into \"prisma_ledger\", with its id, in order",
+        "sql": "INSERT INTO `prisma_ledger` (`id`, `created_at`, `space`, `migration_name`, `migration_hash`, `origin_core_hash`, `origin_profile_hash`, `destination_core_hash`, `destination_profile_hash`, `operations`)\nSELECT l.`id`, l.`created_at`, l.`space`, l.`migration_name`, l.`migration_hash`, l.`origin_core_hash`, l.`origin_profile_hash`, l.`destination_core_hash`, l.`destination_profile_hash`, l.`operations`\nFROM `_prisma_ledger` l\nWHERE NOT EXISTS (SELECT 1 FROM `prisma_ledger` n WHERE n.`id` = l.`id`)\nORDER BY l.`id`"
+      },
+      {
+        "description": "drop table \"_prisma_ledger\"",
+        "sql": "DROP TABLE `_prisma_ledger`"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "Table \"_prisma_ledger\" must no longer exist once its rows are moved into \"prisma_ledger\".",
+        "sql": "SELECT NOT EXISTS (SELECT 1 FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND TABLE_TYPE = 'BASE TABLE') AS result",
+        "params": ["_prisma_ledger"]
+      }
+    ]
+  },
+  {
     "id": "_prisma.move-marker",
     "label": "Move table \"_prisma_marker\" into \"prisma_signatures\" and \"prisma_config\"",
     "operationClass": "data",
@@ -567,36 +610,6 @@
         "description": "Table \"_prisma_marker\" must no longer exist once its rows are moved into \"prisma_signatures\" and \"prisma_config\".",
         "sql": "SELECT NOT EXISTS (SELECT 1 FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND TABLE_TYPE = 'BASE TABLE') AS result",
         "params": ["_prisma_marker"]
-      }
-    ]
-  },
-  {
-    "id": "_prisma.move-ledger",
-    "label": "Move table \"_prisma_ledger\" into \"prisma_ledger\"",
-    "operationClass": "data",
-    "target": {
-      "id": "mysql",
-      "details": {
-        "objectType": "table",
-        "name": "_prisma_ledger"
-      }
-    },
-    "precheck": [],
-    "execute": [
-      {
-        "description": "copy each row of \"_prisma_ledger\" that an earlier run did not copy into \"prisma_ledger\", with its id, in order",
-        "sql": "INSERT INTO `prisma_ledger` (`id`, `created_at`, `space`, `migration_name`, `migration_hash`, `origin_core_hash`, `origin_profile_hash`, `destination_core_hash`, `destination_profile_hash`, `operations`)\nSELECT l.`id`, l.`created_at`, l.`space`, l.`migration_name`, l.`migration_hash`, l.`origin_core_hash`, l.`origin_profile_hash`, l.`destination_core_hash`, l.`destination_profile_hash`, l.`operations`\nFROM `_prisma_ledger` l\nWHERE NOT EXISTS (SELECT 1 FROM `prisma_ledger` n WHERE n.`id` = l.`id`)\nORDER BY l.`id`"
-      },
-      {
-        "description": "drop table \"_prisma_ledger\"",
-        "sql": "DROP TABLE `_prisma_ledger`"
-      }
-    ],
-    "postcheck": [
-      {
-        "description": "Table \"_prisma_ledger\" must no longer exist once its rows are moved into \"prisma_ledger\".",
-        "sql": "SELECT NOT EXISTS (SELECT 1 FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND TABLE_TYPE = 'BASE TABLE') AS result",
-        "params": ["_prisma_ledger"]
       }
     ]
   }

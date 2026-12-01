@@ -2,7 +2,7 @@ import type { SqlMigrationPlanOperationStep } from '@internal/family-sql/control
 import type { BlockingObject } from '@internal/framework-components/control';
 import { type } from 'arktype';
 
-/** What a step's `meta.tableDependents` holds in an `ops.json`: the table whose views, triggers, routines and foreign keys the runner names when the step fails. */
+/** What a step's `meta.tableDependents` holds in an `ops.json`: the table whose views, triggers, routines, events and foreign keys the runner names when the step fails. */
 export const TableDependentsJson = type({ '+': 'reject', table: 'string' });
 
 /** What a step's `meta.tableHoldsOnlyColumns` holds in an `ops.json`: the table and the only columns it may have, whose other columns the runner names when the step fails. */
@@ -14,6 +14,36 @@ export const TableHoldsOnlyColumnsJson = type({
 
 /** What a step's `meta.tableNameTaken` holds in an `ops.json`: the name of one of Prisma's tables, whose view or other object of that name the runner names when the step fails. */
 export const TableNameTakenJson = type({ '+': 'reject', table: 'string' });
+
+/** What a step's `meta.constraintNameTaken` holds in an `ops.json`: a constraint Prisma gives `table`, whose name MySQL keeps for the whole database, and the runner names the other tables that have a constraint of that name when the step fails. */
+export const ConstraintNameTakenJson = type({
+  '+': 'reject',
+  constraint: 'string',
+  table: 'string',
+});
+
+const ConstraintNameTakenMeta = type({ constraintNameTaken: ConstraintNameTakenJson });
+
+export function constraintNameTakenOf(
+  step: SqlMigrationPlanOperationStep,
+): typeof ConstraintNameTakenJson.infer | undefined {
+  const meta = ConstraintNameTakenMeta(step.meta ?? {});
+  return meta instanceof type.errors ? undefined : meta.constraintNameTaken;
+}
+
+/** The tables of this database other than `?2` that have a constraint named `?1`. */
+export const CONSTRAINT_NAME_TAKEN_SQL = `SELECT 'table' AS kind, TABLE_NAME AS name FROM information_schema.TABLE_CONSTRAINTS
+WHERE CONSTRAINT_SCHEMA = DATABASE() AND CONSTRAINT_NAME = ? AND TABLE_NAME <> ?
+ORDER BY name`;
+
+export function constraintNameTakenSummary(
+  table: string,
+  constraint: string,
+  holders: readonly BlockingObject[],
+): string {
+  const named = listed(blockingObjects(holders).map(({ kind, name }) => `${kind} ${name}`));
+  return `Table "${table}" cannot be created while ${named} ${holders.length === 1 ? 'has' : 'have'} a constraint named ${identifier(constraint)}.`;
+}
 
 const TableDependentsMeta = type({ tableDependents: TableDependentsJson });
 const TableNameTakenMeta = type({ tableNameTaken: TableNameTakenJson });
@@ -46,7 +76,7 @@ export function standaloneNamePattern(table: string): string {
 }
 
 /**
- * The views, triggers and routines that name the table where the name stands alone, the triggers on it, and the tables whose foreign keys reference it, as the first migration of the `_prisma` space finds them, with their kind and name. Its parameters are {@link tableDependentsParams}.
+ * The views, triggers, routines and scheduled events of this database that name the table where the name stands alone, the triggers on it, and the tables of any database whose foreign keys reference it, as the first migration of the `_prisma` space finds them, with their kind and name. Its parameters are {@link tableDependentsParams}.
  */
 export const TABLE_DEPENDENTS_SQL = `SELECT kind, name FROM (
   SELECT 'view' AS kind, TABLE_NAME AS name FROM information_schema.VIEWS
@@ -58,6 +88,9 @@ export const TABLE_DEPENDENTS_SQL = `SELECT kind, name FROM (
   SELECT LOWER(ROUTINE_TYPE), ROUTINE_NAME FROM information_schema.ROUTINES
   WHERE ROUTINE_SCHEMA = DATABASE() AND LOWER(ROUTINE_DEFINITION) REGEXP ?
   UNION
+  SELECT 'event', EVENT_NAME FROM information_schema.EVENTS
+  WHERE EVENT_SCHEMA = DATABASE() AND LOWER(EVENT_DEFINITION) REGEXP ?
+  UNION
   SELECT 'table', CASE WHEN TABLE_SCHEMA = DATABASE() THEN TABLE_NAME ELSE CONCAT(TABLE_SCHEMA, '.', TABLE_NAME) END
   FROM information_schema.KEY_COLUMN_USAGE
   WHERE REFERENCED_TABLE_SCHEMA = DATABASE() AND REFERENCED_TABLE_NAME = ?
@@ -67,7 +100,7 @@ ORDER BY kind, name`;
 
 export function tableDependentsParams(table: string): readonly string[] {
   const pattern = standaloneNamePattern(table);
-  return [pattern, table, pattern, pattern, table, table];
+  return [pattern, table, pattern, pattern, pattern, table, table];
 }
 
 /** The objects other than a base table named `?`, such as a view, which MySQL gives names from the same set as tables. */

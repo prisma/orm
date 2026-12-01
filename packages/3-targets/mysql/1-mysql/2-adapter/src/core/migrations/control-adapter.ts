@@ -41,7 +41,7 @@ import {
   decodeMysqlSignatureRow,
   readSignatureResult,
   readSignatureRows,
-  releaseCandidateMarkerExists,
+  releaseCandidateTablesExist,
   tableExists,
 } from '../signature-read';
 import { renderMysqlColumnDefault, renderMysqlCreateTable } from './ddl-renderer';
@@ -148,18 +148,16 @@ export class MysqlControlAdapter<TargetId extends string> implements SqlControlA
   }
 
   /**
-   * Reads the database's config from the one row of `prisma_config`, whatever `prisma_signatures` holds. A database without the table records no policies, unless a release candidate of Prisma 8 left its tables, which a command that changes the database brings up to date first. A read that fails, such as one the role may not make, fails closed.
+   * Reads the database's config from the one row of `prisma_config`, whatever `prisma_signatures` holds. A database without the table records no policies. A database that still has a release candidate's tables, wholly or beside the new ones after a move that stopped part way, is behind, and a command that changes the database brings it up to date first. A read that fails, such as one the role may not make, fails closed.
    */
   async readDatabaseConfig(
     driver: SqlControlDriverInstance<TargetId>,
   ): Promise<DatabaseConfigRecord> {
     try {
-      if (!(await tableExists(driver, PRISMA_TABLE_NAMES.config))) {
-        if (await releaseCandidateMarkerExists(driver)()) {
-          throw errorPrismaTablesFromEarlierRelease(PRISMA_TABLES_LOCATIONS);
-        }
-        return { policies: undefined };
+      if (await releaseCandidateTablesExist(driver)()) {
+        throw errorPrismaTablesFromEarlierRelease(PRISMA_TABLES_LOCATIONS);
       }
+      if (!(await tableExists(driver, PRISMA_TABLE_NAMES.config))) return { policies: undefined };
       return { policies: await readStoredPolicies(driver) };
     } catch (error) {
       if (isStructuredError(error)) throw error;
@@ -176,11 +174,11 @@ export class MysqlControlAdapter<TargetId extends string> implements SqlControlA
   ): Promise<ReadonlyMap<string, ContractSignatureRecord>> {
     return withSignatureReadErrorHandling(
       async () => {
-        const signatures = new Map<string, ContractSignatureRecord>();
-        const rows = await readSignatureRows(driver, undefined);
-        if (rows === undefined && (await releaseCandidateMarkerExists(driver)())) {
+        if (await releaseCandidateTablesExist(driver)()) {
           throw errorPrismaTablesFromEarlierRelease(PRISMA_TABLES_LOCATIONS);
         }
+        const signatures = new Map<string, ContractSignatureRecord>();
+        const rows = await readSignatureRows(driver, undefined);
         for (const row of rows ?? []) {
           const space = String(row['space']);
           signatures.set(
@@ -203,12 +201,10 @@ export class MysqlControlAdapter<TargetId extends string> implements SqlControlA
   ): Promise<readonly LedgerEntryRecord[]> {
     return withSignatureReadErrorHandling(
       async () => {
-        const entries = await readLedgerEntries(driver, space);
-        if (entries !== undefined) return entries;
-        if (await prismaTablesFromEarlierRelease(space, releaseCandidateMarkerExists(driver))) {
+        if (await prismaTablesFromEarlierRelease(space, releaseCandidateTablesExist(driver))) {
           throw errorPrismaTablesFromEarlierRelease(PRISMA_TABLES_LOCATIONS);
         }
-        return [];
+        return (await readLedgerEntries(driver, space)) ?? [];
       },
       { space: space ?? '*', signatureLocation: LEDGER_TABLE },
     );

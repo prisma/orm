@@ -265,6 +265,19 @@ describe('the MySQL migration runner, refusing an apply', () => {
     },
   );
 
+  it.each(['_prisma_marker', '_prisma_ledger'])(
+    "refuses to apply the application's space while the release candidates' %s is left, so a stopped move is never taken as finished",
+    async (left) => {
+      const applied = run({ prismaTables: [...PRISMA_TABLES, left] });
+      const result = await applied.execute();
+      expect({
+        code: result.ok ? undefined : result.failure.code,
+        names: result.ok ? undefined : result.failure.message.includes(left),
+        ran: applied.events.includes('EXEC'),
+      }).toEqual({ code: 'MIGRATION.PRISMA_TABLES_MISSING', names: true, ran: false });
+    },
+  );
+
   it.each(['prisma_config', 'Prisma_Ledger', '_prisma_marker'])(
     'refuses a space other than _prisma whose contract declares the table %s, reserved for Prisma',
     async (table) => {

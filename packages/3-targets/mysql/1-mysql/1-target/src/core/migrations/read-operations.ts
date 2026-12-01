@@ -1,6 +1,7 @@
 import { createSqlOperationsReader } from '@internal/family-sql/control';
 import { type } from 'arktype';
 import {
+  ConstraintNameTakenJson,
   TableDependentsJson,
   TableHoldsOnlyColumnsJson,
   TableNameTakenJson,
@@ -17,6 +18,7 @@ export const MysqlTargetDetailsJson = type({
 export const readMysqlOperations = createSqlOperationsReader<MysqlPlanTargetDetails>({
   targetDetails: MysqlTargetDetailsJson,
   stepMeta: type({
+    'constraintNameTaken?': ConstraintNameTakenJson,
     'tableDependents?': TableDependentsJson,
     'tableHoldsOnlyColumns?': TableHoldsOnlyColumnsJson,
     'tableNameTaken?': TableNameTakenJson,

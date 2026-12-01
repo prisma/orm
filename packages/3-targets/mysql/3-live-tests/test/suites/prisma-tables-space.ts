@@ -217,43 +217,92 @@ export function describePrismaTablesSpace(server: LiveServer): void {
       });
     });
 
-    it('finishes a move that an earlier run stopped part way, copying no row twice', async () => {
-      await withDatabase(async (driver) => {
-        await createReleaseCandidateTables(driver);
-        const [migration] = server.prismaSpace.migrations;
-        const operations = (migration?.ops ?? []) as readonly SqlMigrationPlanOperation<unknown>[];
-        const createTables = operations.filter((op) => op.id.startsWith('_prisma.create-table.'));
-        for (const op of createTables) {
-          for (const step of op.execute) await driver.query(step.sql);
-        }
-        await driver.query(
-          "INSERT INTO prisma_signatures (space, core_hash, profile_hash, invariants, signed_at) SELECT space, core_hash, profile_hash, invariants, updated_at FROM _prisma_marker WHERE space = 'app'",
-        );
-        await driver.query(
-          'INSERT INTO prisma_ledger (id, created_at, space, migration_name, migration_hash, origin_core_hash, origin_profile_hash, destination_core_hash, destination_profile_hash, operations) SELECT id, created_at, space, migration_name, migration_hash, origin_core_hash, origin_profile_hash, destination_core_hash, destination_profile_hash, operations FROM _prisma_ledger WHERE id = 3',
-        );
+    /** Runs the first migration's statements in its order, as a run that stops after `steps` statements of operation `stopAt` leaves the database, checks included, which run nothing. */
+    async function runFirstMigrationUntil(
+      driver: Driver,
+      stops: readonly (readonly [operationId: string, steps: number])[],
+    ): Promise<void> {
+      const [migration] = server.prismaSpace.migrations;
+      const operations = (migration?.ops ?? []) as readonly SqlMigrationPlanOperation<unknown>[];
+      for (const [operationId, steps] of stops) {
+        const operation = operations.find((op) => op.id === operationId);
+        if (operation === undefined) throw new Error(`No operation ${operationId}`);
+        for (const step of operation.execute.slice(0, steps)) await driver.query(step.sql);
+      }
+    }
 
-        const result = await server.applyPrismaSpace(driver);
-        const after = await contents(driver);
+    const CREATE_TABLES = [
+      ['_prisma.create-table.prisma_signatures', 1],
+      ['_prisma.create-table.prisma_config', 1],
+      ['_prisma.create-table.prisma_ledger', 1],
+    ] as const;
 
-        expect({
-          outcome: result.ok && result.value.outcome,
-          tables: after.tables,
-          spaces: after.signatures?.map((row) => row['space']),
-          policies: after.config?.length,
-          ledger: after.ledger?.map((row) => [row['id'], row['space']]),
-        }).toEqual({
-          outcome: 'applied',
-          tables: ['prisma_config', 'prisma_ledger', 'prisma_signatures'],
-          spaces: ['_prisma', 'app', 'ext'],
-          policies: 1,
-          ledger: [
-            ['3', 'ext'],
-            ['7', 'app'],
-            ['8', '_prisma'],
-          ],
-        });
-      });
+    describe('on a release candidate database whose first run stopped part way', () => {
+      it.each([
+        ['after creating the new tables', CREATE_TABLES],
+        ['after copying the ledger', [...CREATE_TABLES, ['_prisma.move-ledger', 1]]],
+        ['after dropping _prisma_ledger', [...CREATE_TABLES, ['_prisma.move-ledger', 2]]],
+        [
+          'after copying the signatures and the policies',
+          [...CREATE_TABLES, ['_prisma.move-ledger', 2], ['_prisma.move-marker', 2]],
+        ],
+        [
+          'with _prisma_ledger left after _prisma_marker is gone',
+          [...CREATE_TABLES, ['_prisma.move-marker', 3]],
+        ],
+      ] as const)(
+        '%s, says the records are behind on every read but those of the _prisma space, and the next run finishes the move, copying no row twice',
+        async (_name, stops) => {
+          await withDatabase(async (driver) => {
+            await createReleaseCandidateTables(driver);
+            await runFirstMigrationUntil(driver, stops);
+            const adapter = server.controlAdapter();
+            const behind = async (read: () => Promise<unknown>) =>
+              read().then(
+                () => 'read',
+                (error: { code?: string }) => error.code,
+              );
+
+            const reads = {
+              signature: await behind(() => adapter.readSignature(driver, 'app')),
+              signatures: await behind(() => adapter.readAllSignatures(driver)),
+              ledger: await behind(() => adapter.readLedger(driver, 'app')),
+              config: await behind(() => adapter.readDatabaseConfig(driver)),
+              prismaSignature: await adapter.readSignature(driver, '_prisma'),
+              prismaLedger: await adapter.readLedger(driver, '_prisma'),
+            };
+            const result = await server.applyPrismaSpace(driver);
+            const after = await contents(driver);
+
+            expect({
+              reads,
+              outcome: result.ok && result.value.outcome,
+              tables: after.tables,
+              spaces: after.signatures?.map((row) => row['space']),
+              policies: after.config?.map((row) => JSON.parse(String(row['policies']))),
+              ledger: after.ledger?.map((row) => [row['id'], row['space']]),
+            }).toEqual({
+              reads: {
+                signature: 'CONTRACT.PRISMA_SPACE_BEHIND',
+                signatures: 'CONTRACT.PRISMA_SPACE_BEHIND',
+                ledger: 'CONTRACT.PRISMA_SPACE_BEHIND',
+                config: 'CONTRACT.PRISMA_SPACE_BEHIND',
+                prismaSignature: null,
+                prismaLedger: [],
+              },
+              outcome: 'applied',
+              tables: ['prisma_config', 'prisma_ledger', 'prisma_signatures'],
+              spaces: ['_prisma', 'app', 'ext'],
+              policies: [MIGRATE_ONLY],
+              ledger: [
+                ['3', 'ext'],
+                ['7', 'app'],
+                ['8', '_prisma'],
+              ],
+            });
+          });
+        },
+      );
     });
 
     it.each([
@@ -364,6 +413,41 @@ export function describePrismaTablesSpace(server: LiveServer): void {
         });
       });
 
+      it("on another table's constraint named prisma_config_single_row on MySQL, which keeps constraint names for the whole database, naming the table, and runs on MariaDB, which keeps them per table", async () => {
+        await withDatabase(async (driver) => {
+          await driver.query(
+            'CREATE TABLE settings (id int, CONSTRAINT prisma_config_single_row CHECK (id = 1))',
+          );
+          const mariadb = /mariadb/i.test(
+            String((await rows(driver, 'SELECT VERSION() AS version'))[0]?.['version']),
+          );
+
+          const { failure, unchanged } = await stopsChangingNothing(driver);
+
+          expect({
+            code: failure?.code,
+            message: failure?.message,
+            blockingObjects: failure?.meta['blockingObjects'],
+            unchanged,
+          }).toEqual(
+            mariadb
+              ? {
+                  code: undefined,
+                  message: undefined,
+                  blockingObjects: undefined,
+                  unchanged: false,
+                }
+              : {
+                  code: 'MIGRATION.PRECHECK_FAILED',
+                  message:
+                    'Table "prisma_config" cannot be created while table `settings` has a constraint named `prisma_config_single_row`.',
+                  blockingObjects: [{ kind: 'table', name: '`settings`' }],
+                  unchanged: true,
+                },
+          );
+        });
+      });
+
       it("on a project's own table named prisma_ledger whose columns have Prisma's names but other types", async () => {
         await withDatabase(async (driver) => {
           await driver.query(
@@ -409,6 +493,11 @@ export function describePrismaTablesSpace(server: LiveServer): void {
           'a trigger on it',
           'CREATE TRIGGER ledger_audit BEFORE INSERT ON _prisma_ledger FOR EACH ROW SET NEW.space = NEW.space',
           'Table "_prisma_ledger" cannot be dropped while trigger `ledger_audit` depends on it.',
+        ],
+        [
+          'a scheduled event that names it',
+          'CREATE EVENT marker_touch ON SCHEDULE EVERY 1 DAY DO UPDATE _prisma_marker SET meta = meta',
+          'Table "_prisma_marker" cannot be dropped while event `marker_touch` depends on it.',
         ],
         [
           "another table's foreign key to it",

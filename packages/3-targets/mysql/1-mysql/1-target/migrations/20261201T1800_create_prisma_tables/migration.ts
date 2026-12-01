@@ -4,7 +4,7 @@
  *
  * Written by hand, because the planner cannot produce column checks or moving rows. Every step is skipped when its result already holds, so it also brings up to date a database a release candidate set up: it moves the rows of the release candidates' `_prisma_marker` into `prisma_signatures` and `prisma_config`, and those of `_prisma_ledger` into `prisma_ledger`, and drops both. Each table's columns are checked before anything changes, so a database whose tables are in another form, or whose table of one of these names is the project's own, stops here unchanged.
  *
- * MySQL commits each DDL statement as it runs, so a run that stops part way leaves what it did. Running it again finishes: each table is created only when absent, each copy skips the rows an earlier run copied, and each old table is dropped only after its rows are copied.
+ * MySQL commits each DDL statement as it runs, so a run that stops part way leaves what it did. Running it again finishes: each table is created only when absent, each copy skips the rows an earlier run copied, and each old table is dropped only after its rows are copied. `_prisma_marker` is moved and dropped last, after the ledger, so that while any part of the move is unfinished a release candidate's table is still there, which every read outside the `_prisma` space takes to mean the tables are behind.
  *
  * Its names are written out here, not taken from the target's shared constants, so a later change to those cannot change this migration.
  *
@@ -13,6 +13,9 @@
 import { Migration, MigrationCLI, rawSql } from '../../src/exports/migration';
 
 const APPLICATION_SPACE = 'app';
+
+/** The check constraint that keeps `prisma_config` to its one row. */
+const CONFIG_CHECK = 'prisma_config_single_row';
 
 type TableName = 'prisma_signatures' | 'prisma_config' | 'prisma_ledger';
 type ReleaseCandidateTableName = '_prisma_marker' | '_prisma_ledger';
@@ -99,7 +102,7 @@ const tables: ReadonlyArray<TableForm<TableName> & { readonly create: string }> 
   \`id\` int NOT NULL DEFAULT 1,
   \`policies\` text NOT NULL DEFAULT ('{}'),
   PRIMARY KEY (\`id\`),
-  CONSTRAINT \`prisma_config_single_row\` CHECK (\`id\` = 1)
+  CONSTRAINT \`${CONFIG_CHECK}\` CHECK (\`id\` = 1)
 )`,
     columns: [column('id', 'int', true), column('policies', 'text', true)],
   },
@@ -180,7 +183,7 @@ function standaloneName(table: string): string {
 }
 
 /**
- * Nothing that dropping the table would break or drop with it: a view, trigger or routine that names the table, a trigger on it, or another table's foreign key that references it, from this database or another. A table that does not exist passes.
+ * Nothing that dropping the table would break or drop with it: a view, trigger, routine or scheduled event of this database that names the table, a trigger on it, or a foreign key of a table in this database or another that references it. Views, triggers, routines and events of other databases are not checked, since reading them needs privileges on those databases. A table that does not exist passes.
  */
 function absentOrNothingDependsOn(table: string) {
   const pattern = standaloneName(table);
@@ -189,13 +192,14 @@ function absentOrNothingDependsOn(table: string) {
   NOT EXISTS (SELECT 1 FROM information_schema.VIEWS WHERE TABLE_SCHEMA = DATABASE() AND LOWER(VIEW_DEFINITION) REGEXP ?)
   AND NOT EXISTS (SELECT 1 FROM information_schema.TRIGGERS WHERE TRIGGER_SCHEMA = DATABASE() AND (EVENT_OBJECT_TABLE = ? OR LOWER(ACTION_STATEMENT) REGEXP ?))
   AND NOT EXISTS (SELECT 1 FROM information_schema.ROUTINES WHERE ROUTINE_SCHEMA = DATABASE() AND LOWER(ROUTINE_DEFINITION) REGEXP ?)
+  AND NOT EXISTS (SELECT 1 FROM information_schema.EVENTS WHERE EVENT_SCHEMA = DATABASE() AND LOWER(EVENT_DEFINITION) REGEXP ?)
   AND NOT EXISTS (
     SELECT 1 FROM information_schema.KEY_COLUMN_USAGE
     WHERE REFERENCED_TABLE_SCHEMA = DATABASE() AND REFERENCED_TABLE_NAME = ?
       AND NOT (TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ?)
   )
 ) AS result`,
-    params: [table, pattern, table, pattern, pattern, table, table],
+    params: [table, pattern, table, pattern, pattern, pattern, table, table],
   };
 }
 
@@ -275,7 +279,7 @@ export default class M extends Migration {
             meta: { tableHoldsOnlyColumns: { table: table.name, columns: columnNames(table) } },
           },
           {
-            description: `No view, trigger or routine may name table "${table.name}", which the release candidates of Prisma 8 created, and no trigger may be on it or foreign key reference it, because Prisma drops it once its rows are moved into its own tables, and MySQL would drop a trigger on it with it, leave a view or routine that names it pointing at nothing, and refuse to drop a table a foreign key references. Drop each such view, trigger or routine, then create it again over Prisma's own tables once the command has run; drop each such foreign key with ALTER TABLE <table> DROP FOREIGN KEY <name>.`,
+            description: `No view, trigger, routine or scheduled event may name table "${table.name}", which the release candidates of Prisma 8 created, and no trigger may be on it or foreign key reference it, because Prisma drops it once its rows are moved into its own tables, and MySQL would drop a trigger on it with it, leave a view, routine or event that names it pointing at nothing, and refuse to drop a table a foreign key references. Drop each such view, trigger, routine or event, then create it again over Prisma's own tables once the command has run; drop each such foreign key with ALTER TABLE <table> DROP FOREIGN KEY <name>.`,
             ...absentOrNothingDependsOn(table.name),
             meta: { tableDependents: { table: table.name } },
           },
@@ -288,20 +292,31 @@ export default class M extends Migration {
         label: "Check that the tables of Prisma's names are Prisma's",
         operationClass: 'additive',
         target: { id: 'mysql' },
-        precheck: tables.flatMap((table) => [
+        precheck: [
+          ...tables.flatMap((table) => [
+            {
+              description: `Table "${table.name}" must not be the name of a view or another object that is not a table, because Prisma keeps its own records in a table of this name, and MySQL gives tables and views names from one set. Rename the view with RENAME TABLE \`${table.name}\` TO <other name>, change every place that names it, then run the command again.`,
+              sql: `SELECT NOT EXISTS (SELECT 1 FROM information_schema.TABLES WHERE ${inDatabase} AND TABLE_TYPE <> 'BASE TABLE') AS result`,
+              params: [table.name],
+              meta: { tableNameTaken: { table: table.name } },
+            },
+            {
+              description: `Table "${table.name}" must have no columns but Prisma's, ${listedColumns(table)}, because Prisma keeps its own records in a table of this name and never mixes them with a project's own, so a table "${table.name}" with other columns is the project's own. Rename it with RENAME TABLE \`${table.name}\` TO <other table>, change the contract and every other place that names it to the new name, then run the command again.`,
+              sql: `SELECT ${holdsPrismaSignatures} OR ${hasOnlyColumns(table)} AS result`,
+              params: [table.name],
+              meta: { tableHoldsOnlyColumns: { table: table.name, columns: columnNames(table) } },
+            },
+          ]),
           {
-            description: `Table "${table.name}" must not be the name of a view or another object that is not a table, because Prisma keeps its own records in a table of this name, and MySQL gives tables and views names from one set. Rename the view with RENAME TABLE \`${table.name}\` TO <other name>, change every place that names it, then run the command again.`,
-            sql: `SELECT NOT EXISTS (SELECT 1 FROM information_schema.TABLES WHERE ${inDatabase} AND TABLE_TYPE <> 'BASE TABLE') AS result`,
-            params: [table.name],
-            meta: { tableNameTaken: { table: table.name } },
+            description: `No table but "prisma_config" may have a constraint named "${CONFIG_CHECK}", because Prisma gives "prisma_config" a check constraint of this name, and MySQL keeps constraint names for the whole database, so creating the table would fail. MariaDB keeps them per table, so it passes there. Rename the constraint by dropping it with ALTER TABLE <table> DROP CONSTRAINT ${CONFIG_CHECK} and adding it again under another name, then run the command again.`,
+            sql: `SELECT VERSION() LIKE '%MariaDB%' OR NOT EXISTS (
+  SELECT 1 FROM information_schema.TABLE_CONSTRAINTS
+  WHERE CONSTRAINT_SCHEMA = DATABASE() AND CONSTRAINT_NAME = ? AND TABLE_NAME <> 'prisma_config'
+) AS result`,
+            params: [CONFIG_CHECK],
+            meta: { constraintNameTaken: { constraint: CONFIG_CHECK, table: 'prisma_config' } },
           },
-          {
-            description: `Table "${table.name}" must have no columns but Prisma's, ${listedColumns(table)}, because Prisma keeps its own records in a table of this name and never mixes them with a project's own, so a table "${table.name}" with other columns is the project's own. Rename it with RENAME TABLE \`${table.name}\` TO <other table>, change the contract and every other place that names it to the new name, then run the command again.`,
-            sql: `SELECT ${holdsPrismaSignatures} OR ${hasOnlyColumns(table)} AS result`,
-            params: [table.name],
-            meta: { tableHoldsOnlyColumns: { table: table.name, columns: columnNames(table) } },
-          },
-        ]),
+        ],
         execute: [],
         postcheck: [],
       }),
@@ -330,6 +345,33 @@ export default class M extends Migration {
           ],
         }),
       ),
+      rawSql({
+        id: '_prisma.move-ledger',
+        label: 'Move table "_prisma_ledger" into "prisma_ledger"',
+        operationClass: 'data',
+        target: { id: 'mysql', details: { objectType: 'table', name: '_prisma_ledger' } },
+        precheck: [],
+        execute: [
+          {
+            description:
+              'copy each row of "_prisma_ledger" that an earlier run did not copy into "prisma_ledger", with its id, in order',
+            sql: `INSERT INTO \`prisma_ledger\` (\`id\`, \`created_at\`, \`space\`, \`migration_name\`, \`migration_hash\`, \`origin_core_hash\`, \`origin_profile_hash\`, \`destination_core_hash\`, \`destination_profile_hash\`, \`operations\`)
+SELECT l.\`id\`, l.\`created_at\`, l.\`space\`, l.\`migration_name\`, l.\`migration_hash\`, l.\`origin_core_hash\`, l.\`origin_profile_hash\`, l.\`destination_core_hash\`, l.\`destination_profile_hash\`, l.\`operations\`
+FROM \`_prisma_ledger\` l
+WHERE NOT EXISTS (SELECT 1 FROM \`prisma_ledger\` n WHERE n.\`id\` = l.\`id\`)
+ORDER BY l.\`id\``,
+          },
+          { description: 'drop table "_prisma_ledger"', sql: 'DROP TABLE `_prisma_ledger`' },
+        ],
+        postcheck: [
+          {
+            description:
+              'Table "_prisma_ledger" must no longer exist once its rows are moved into "prisma_ledger".',
+            sql: tableAbsent,
+            params: ['_prisma_ledger'],
+          },
+        ],
+      }),
       rawSql({
         id: '_prisma.move-marker',
         label: 'Move table "_prisma_marker" into "prisma_signatures" and "prisma_config"',
@@ -362,33 +404,6 @@ WHERE m.\`space\` = '${APPLICATION_SPACE}'
               'Table "_prisma_marker" must no longer exist once its rows are moved into "prisma_signatures" and "prisma_config".',
             sql: tableAbsent,
             params: ['_prisma_marker'],
-          },
-        ],
-      }),
-      rawSql({
-        id: '_prisma.move-ledger',
-        label: 'Move table "_prisma_ledger" into "prisma_ledger"',
-        operationClass: 'data',
-        target: { id: 'mysql', details: { objectType: 'table', name: '_prisma_ledger' } },
-        precheck: [],
-        execute: [
-          {
-            description:
-              'copy each row of "_prisma_ledger" that an earlier run did not copy into "prisma_ledger", with its id, in order',
-            sql: `INSERT INTO \`prisma_ledger\` (\`id\`, \`created_at\`, \`space\`, \`migration_name\`, \`migration_hash\`, \`origin_core_hash\`, \`origin_profile_hash\`, \`destination_core_hash\`, \`destination_profile_hash\`, \`operations\`)
-SELECT l.\`id\`, l.\`created_at\`, l.\`space\`, l.\`migration_name\`, l.\`migration_hash\`, l.\`origin_core_hash\`, l.\`origin_profile_hash\`, l.\`destination_core_hash\`, l.\`destination_profile_hash\`, l.\`operations\`
-FROM \`_prisma_ledger\` l
-WHERE NOT EXISTS (SELECT 1 FROM \`prisma_ledger\` n WHERE n.\`id\` = l.\`id\`)
-ORDER BY l.\`id\``,
-          },
-          { description: 'drop table "_prisma_ledger"', sql: 'DROP TABLE `_prisma_ledger`' },
-        ],
-        postcheck: [
-          {
-            description:
-              'Table "_prisma_ledger" must no longer exist once its rows are moved into "prisma_ledger".',
-            sql: tableAbsent,
-            params: ['_prisma_ledger'],
           },
         ],
       }),
