@@ -34,7 +34,7 @@ import { MongoMigrationRunner } from '../src/core/migrations/mongo-runner';
 import {
   ALL_POLICY,
   execute,
-  executeInMigration,
+  executeFromMigrationDirectory,
   failureFields,
   makeCheckPlan,
   makeContract,
@@ -833,10 +833,10 @@ describe('MongoMigrationRunner, a collection rename stopped because the new coll
     const harness = makeHarness();
     harness.inspectionExecutor.collections = [{ name: 'events' }, { name: 'occasions' }];
 
-    const result = await executeInMigration(
+    const result = await executeFromMigrationDirectory(
       harness,
       [renameCollection('events', 'occasions')],
-      '20261201T0000_occasions',
+      { dirName: '20261201T0000_occasions' },
     );
 
     expect(harness.ddlCalls).toEqual([]);
@@ -847,6 +847,21 @@ describe('MongoMigrationRunner, a collection rename stopped because the new coll
       why: 'If occasions holds nothing you need, drop it, then run the command again; operations that already ran are skipped. If an earlier operation of the same migration created occasions, as a createIndex on occasions does, in its migration.ts put renameCollection("events", "occasions") right after the drops of indexes on "events", if there are any, and before every other operation, run node on that migration.ts, and then drop occasions and run the command again. If occasions is a temporary name that a refused rename suggested, you can instead delete this migration, give the model another temporary name that the database does not have, and plan again. The failed apply changed nothing.',
       meta: { operationId: 'collection.events.rename(occasions)', databaseUnchanged: true },
     });
+  });
+
+  it("names no migration.ts for an extension's migration, whose operations come from its package", async () => {
+    const harness = makeHarness();
+    harness.inspectionExecutor.collections = [{ name: 'events' }, { name: 'occasions' }];
+
+    const result = await executeFromMigrationDirectory(
+      harness,
+      [renameCollection('events', 'occasions')],
+      { dirName: '20261201T0000_occasions', spaceId: 'audit' },
+    );
+
+    expect(result.assertNotOk().why).toBe(
+      "If occasions holds nothing you need, drop it, then run the command again; operations that already ran are skipped. This migration belongs to an extension: its operations come from the extension's package, not from a migration.ts in this project. The failed apply changed nothing.",
+    );
   });
 
   it('names no migration.ts when db update made the rename, which writes none', async () => {

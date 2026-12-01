@@ -39,6 +39,7 @@ import type {
   AnyMongoDmlWireCommand,
   AnyMongoWireCommand,
 } from '@internal/mongo-wire';
+import { ifDefined } from '@internal/utils/defined';
 import { serializeMongoOps } from '../src/core/migrations/mongo-ops-serializer';
 import {
   MongoMigrationRunner,
@@ -263,14 +264,20 @@ export function synthEdges(plan: MigrationPlan): readonly AggregateMigrationEdge
   ];
 }
 
-/** Runs `ops` as the operations of the migration in directory `dirName`, as `db migrate` applies one on disk. */
-export function executeInMigration(
+/** A migration directory the operations come from, in the application's space unless `spaceId` names an extension's. */
+export interface MigrationDirectory {
+  readonly dirName: string;
+  readonly spaceId?: string;
+}
+
+/** Runs `ops` as the operations of a migration on disk, as `db migrate` applies one; with no directory, `execute` runs them as `db update` does. */
+export function executeFromMigrationDirectory(
   harness: Harness,
   ops: readonly AnyMongoMigrationOperation[],
-  dirName: string,
+  directory: MigrationDirectory,
   executionChecks?: MigrationRunnerExecutionChecks,
 ) {
-  return execute(harness, ops, executionChecks, undefined, dirName);
+  return execute(harness, ops, executionChecks, undefined, directory);
 }
 
 export interface Harness {
@@ -349,13 +356,16 @@ export async function execute(
   ops: readonly AnyMongoMigrationOperation[],
   executionChecks?: MigrationRunnerExecutionChecks,
   callbacks?: MongoMigrationRunnerExecuteOptions['callbacks'],
-  dirName?: string,
+  directory?: MigrationDirectory,
 ) {
-  const plan = makePlan(ops);
+  const plan = {
+    ...makePlan(ops),
+    ...ifDefined('spaceId', directory?.spaceId),
+  };
   return harness.runner.execute({
     plan,
     migrationEdges: synthEdges(plan).map((edge) =>
-      dirName === undefined ? edge : { ...edge, dirName },
+      directory === undefined ? edge : { ...edge, dirName: directory.dirName },
     ),
     destinationContract: makeContract('dest'),
     policy: ALL_POLICY,

@@ -16,6 +16,8 @@ const live = useUsersDatabase('runner_document_check_reasons_test');
 const PLAN = { name: { bsonType: 'string' }, plan: { bsonType: 'string' } };
 const BY_HAND =
   'The old validator may reject a document changed to the new shape, so the update that fixes one can skip document validation: change them in mongosh with an update command that sets bypassDocumentValidation: true, such as db.runCommand({ update: "users", updates: [{ q: { _id: <id> }, u: { $set: { <field>: <value> } } }], bypassDocumentValidation: true }).';
+const BY_HAND_IN_MIGRATION =
+  'The old validator may reject a document changed to the new shape, so the update that fixes one can skip document validation: change them with a dataTransform in the migration\'s migration.ts, or in mongosh with an update command that sets bypassDocumentValidation: true, such as db.runCommand({ update: "users", updates: [{ q: { _id: <id> }, u: { $set: { <field>: <value> } } }], bypassDocumentValidation: true }).';
 
 function run(operations: readonly AnyMongoMigrationOperation[], destination = usersContract(PLAN)) {
   return live.run(operations, destination);
@@ -54,6 +56,31 @@ describe('MongoMigrationRunner, what a failed document check names', () => {
       expect(result.failure.why).toContain(
         `To give "plan" values you choose, plan the change with --backfill User.plan, as the steps to take describe. ${BY_HAND}`,
       );
+    },
+    timeouts.spinUpMongoMemoryServer,
+  );
+
+  it(
+    'offers a dataTransform and checkDocuments only for an application migration on disk, which has a migration.ts',
+    async () => {
+      const nameOnly = { ...usersSchema(PLAN), required: ['_id', 'name'] };
+      await live.db().createCollection('users', { validator: { $jsonSchema: nameOnly } });
+      await live.db().collection('users').insertOne({ name: 'Ada' });
+
+      const advice = async (directory: { dirName: string; spaceId?: string }) => {
+        const result = await live.run([usersValidatorChange(PLAN)], usersContract(PLAN), directory);
+        if (result.ok)
+          throw new Error('Expected the validator change to stop at its document check');
+        return result.failure.why?.split('as the steps to take describe. ')[1];
+      };
+
+      expect([
+        await advice({ dirName: '20261201T0000_plan' }),
+        await advice({ dirName: '20261201T0000_plan', spaceId: 'audit' }),
+      ]).toEqual([
+        `${BY_HAND_IN_MIGRATION} You can instead apply the validator over them: set checkDocuments to false on this operation in the migration's migration.ts, run the file with node, and run the command again. This operation did not change the validator. Once the documents are fixed, run the command again; operations that already ran are skipped. The failed apply changed nothing.`,
+        `${BY_HAND} This migration belongs to an extension: its operations come from the extension's package, not from a migration.ts in this project. This operation did not change the validator. Once the documents are fixed, run the command again; operations that already ran are skipped. The failed apply changed nothing.`,
+      ]);
     },
     timeouts.spinUpMongoMemoryServer,
   );

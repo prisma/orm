@@ -5,7 +5,7 @@ import { createCollection } from '../src/core/migrations/migration-factories';
 import {
   ALL_POLICY,
   execute,
-  executeInMigration,
+  executeFromMigrationDirectory,
   failureFields,
   makeContract,
   makeHarness,
@@ -55,10 +55,10 @@ describe('MongoMigrationRunner, a create whose collection already exists', () =>
     const harness = makeHarness();
     harness.inspectionExecutor.collections = [{ name: 'orders' }];
 
-    const result = await executeInMigration(
+    const result = await executeFromMigrationDirectory(
       harness,
       [createCollection('orders')],
-      '20261127T0000_orders',
+      { dirName: '20261127T0000_orders' },
       { prechecks: true, postchecks: false, idempotencyChecks: false },
     );
 
@@ -74,15 +74,33 @@ describe('MongoMigrationRunner, a create whose collection already exists', () =>
     const harness = makeHarness();
     harness.inspectionExecutor.collections = [{ name: 'orders' }];
 
-    const result = await executeInMigration(
+    const result = await executeFromMigrationDirectory(
       harness,
       [createCollection('orders', { validator: { $jsonSchema: { bsonType: 'object' } } })],
-      '20261127T0000_orders',
+      { dirName: '20261127T0000_orders' },
     );
 
     expect(failureFields(result.assertNotOk()).why).toBe(
       "If orders holds nothing you need, drop it, then run the command again; operations that already ran are skipped. Otherwise give it the options the createCollection call of this migration's migration.ts sets, its validator among them, and run the command again: the creation is then skipped. The failed apply changed nothing.",
     );
+  });
+
+  it("names the extension's operation, not a migration.ts, for an extension's migration", async () => {
+    const harness = makeHarness();
+    harness.inspectionExecutor.collections = [{ name: 'orders' }];
+
+    const result = await executeFromMigrationDirectory(harness, [createCollection('orders')], {
+      dirName: '20261127T0000_orders',
+      spaceId: 'audit',
+    });
+
+    expect(failureFields(result.assertNotOk())).toEqual({
+      code: 'MIGRATION.PRECHECK_FAILED',
+      message:
+        'Operation collection.orders.create stopped: collection orders already exists without the options this migration creates it with',
+      why: "If orders holds nothing you need, drop it, then run the command again; operations that already ran are skipped. Otherwise give it the options the createCollection operation of this migration sets, as the extension's package holds it, and no validator, since that operation sets none, and run the command again: the creation is then skipped. The failed apply changed nothing.",
+      meta: { operationId: 'collection.orders.create', databaseUnchanged: true },
+    });
   });
 
   it('names the contract, not a migration.ts, when db update made the create, which writes none', async () => {

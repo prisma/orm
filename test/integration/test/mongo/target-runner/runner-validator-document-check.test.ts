@@ -132,12 +132,13 @@ function addPlanValidator(checkDocuments: boolean | undefined): AnyMongoMigratio
 async function run(
   operations: readonly AnyMongoMigrationOperation[],
   destinationContract: MongoContract = usersWithPlan,
-  migrationDirName?: string,
+  directory?: { readonly dirName: string; readonly spaceId?: string },
 ) {
   const plan: MigrationPlan = {
     targetId: 'mongo',
     operations: JSON.parse(serializeMongoOps(operations)),
     destination: { storageHash: 'dest' },
+    ...(directory?.spaceId === undefined ? {} : { spaceId: directory.spaceId }),
   };
   const runner = new MongoMigrationRunner(
     controlAdapter.createRunnerDependencies(new MongoControlDriver(db, client)),
@@ -151,7 +152,7 @@ async function run(
           destinationStorageHash: 'dest',
           operationCount: operations.length,
         }),
-        ...(migrationDirName === undefined ? {} : { dirName: migrationDirName }),
+        ...(directory === undefined ? {} : { dirName: directory.dirName }),
       },
     ],
     destinationContract,
@@ -218,18 +219,20 @@ describe('MongoMigrationRunner, a validator change that checks the documents fir
   );
 
   it(
-    'names migration.ts and checkDocuments only for an operation of a migration on disk, which db update does not write',
+    'names migration.ts and checkDocuments only for an application migration on disk, which has a migration.ts',
     async () => {
       await db.createCollection('users');
       await db
         .collection('users')
         .insertOne({ _id: new ObjectId('64b7f0c2a1b2c3d4e5f60718'), name: 'Ada' });
 
-      const fromMigration = await run(
-        [addPlanValidator(true)],
-        usersWithPlan,
-        '20261201T0000_plan',
-      );
+      const fromMigration = await run([addPlanValidator(true)], usersWithPlan, {
+        dirName: '20261201T0000_plan',
+      });
+      const fromExtension = await run([addPlanValidator(true)], usersWithPlan, {
+        dirName: '20261201T0000_plan',
+        spaceId: 'audit',
+      });
 
       if (fromMigration.ok) {
         throw new Error('Expected the validator change to stop at its document check');
@@ -237,6 +240,12 @@ describe('MongoMigrationRunner, a validator change that checks the documents fir
       const query = `db.getCollection("users").find(${JSON.stringify({ $nor: [{ $jsonSchema: schemaWithPlan }] })})`;
       expect(fromMigration.failure.why).toBe(
         `This validator change makes "plan" required. It has _id ObjectId("64b7f0c2a1b2c3d4e5f60718"). That document has no "plan". Find them all with ${query} in mongosh. ${NO_VALIDATOR_IN_MIGRATION} ${CHECK_DOCUMENTS_FALSE} This operation did not change the validator. Once the documents are fixed, run the command again; operations that already ran are skipped. The failed apply changed nothing.`,
+      );
+      if (fromExtension.ok) {
+        throw new Error('Expected the validator change to stop at its document check');
+      }
+      expect(fromExtension.failure.why).toBe(
+        `This validator change makes "plan" required. It has _id ObjectId("64b7f0c2a1b2c3d4e5f60718"). That document has no "plan". Find them all with ${query} in mongosh. ${NO_VALIDATOR_BY_HAND} This migration belongs to an extension: its operations come from the extension's package, not from a migration.ts in this project. This operation did not change the validator. Once the documents are fixed, run the command again; operations that already ran are skipped. The failed apply changed nothing.`,
       );
     },
     timeouts.spinUpMongoMemoryServer,
