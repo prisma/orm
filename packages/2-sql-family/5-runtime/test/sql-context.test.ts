@@ -1,7 +1,8 @@
 import { type Contract, coreHash, executionHash, profileHash } from '@internal/contract/types';
 import { SqlStorage } from '@internal/sql-contract/types';
 import type { SqlOperationDescriptors } from '@internal/sql-operations';
-import type { Codec } from '@internal/sql-relational-core/ast';
+import type { SqlAggregateDescriptor } from '@internal/sql-relational-core/aggregate-descriptor-registry';
+import { AggregateExpr, type Codec } from '@internal/sql-relational-core/ast';
 import type { CollectionMethodContribution } from '@internal/sql-relational-core/collection-methods';
 import { blindCast } from '@internal/utils/casts';
 import { applicationDomainOf } from '@repo/test-utils';
@@ -173,6 +174,41 @@ describe('createExecutionContext', () => {
         message:
           'Packages "postgres" and "test-extension" both provide the aggregate operation "sum" for codec "test/ext@1". A codec can have an operation\'s overloads from only one package. Compose only one of these packages, or rename the operation in one of them; an extension avoids this by giving its operations a prefix of its own.',
         meta: { operation: 'sum', codecId: 'test/ext@1', packages: ['postgres', 'test-extension'] },
+      }),
+    );
+  });
+
+  it("refuses an extension's aggregate beside another package's query operation of its name", () => {
+    const median: SqlAggregateDescriptor = {
+      operation: 'median',
+      input: { kind: 'codec', codecId: 'test/ext@1' },
+      output: { kind: 'self' },
+      nullable: true,
+      lower: ({ expr }) => new AggregateExpr('avg', expr),
+    };
+    expect(() =>
+      createExecutionContext({
+        contract: testContract,
+        stack: {
+          ...createStack(),
+          target: {
+            ...createTestTargetDescriptor(),
+            queryOperations: () => ({ median: { impl: () => undefined as never } }),
+          },
+          extensions: [
+            {
+              ...createTestExtensionDescriptor({ hasCodecs: true }),
+              types: {
+                aggregateDescriptors: [median],
+              },
+            },
+          ],
+        },
+      }),
+    ).toThrow(
+      expect.objectContaining({
+        code: 'CONTRACT.PACK_CONTRIBUTION_INVALID',
+        meta: { operation: 'median', packages: ['test-extension', 'postgres'] },
       }),
     );
   });

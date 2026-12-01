@@ -14,6 +14,7 @@ const impl = () => ({ returnType: { codecId: 'pg/float8@1', nullable: false } })
 function stackWith(
   targetOperations: SqlOperationDescriptors,
   extensionOperations: SqlOperationDescriptors,
+  extensionAggregates: readonly unknown[] = [],
 ): ControlStack<'sql', 'postgres'> {
   return createControlStack({
     family: {
@@ -50,8 +51,9 @@ function stackWith(
         familyId: 'sql',
         targetId: 'postgres',
         queryOperations: () => extensionOperations,
+        types: { aggregateDescriptors: extensionAggregates },
         create: () => ({ familyId: 'sql', targetId: 'postgres' }),
-      } as ControlExtensionDescriptor<'sql', 'postgres'>,
+      } as unknown as ControlExtensionDescriptor<'sql', 'postgres'>,
     ],
   });
 }
@@ -89,6 +91,26 @@ describe('the query operations of a SQL stack, when a command loads the configur
       expect.objectContaining({
         code: 'CONTRACT.PACK_CONTRIBUTION_INVALID',
         meta: { operation: 'and', packages: ['acme'] },
+      }),
+    );
+  });
+
+  it("refuse an extension's aggregate beside the target's operation of its name", () => {
+    expect(() =>
+      createSqlFamilyInstance(
+        stackWith({ median: { impl } }, {}, [
+          {
+            operation: 'median',
+            input: { kind: 'any' },
+            output: { kind: 'codec', codecId: 'pg/float8@1' },
+            nullable: true,
+          },
+        ]),
+      ),
+    ).toThrow(
+      expect.objectContaining({
+        code: 'CONTRACT.PACK_CONTRIBUTION_INVALID',
+        meta: { operation: 'median', packages: ['acme', 'postgres'] },
       }),
     );
   });

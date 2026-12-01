@@ -24,7 +24,8 @@ This package provides SQL-specific operation types that extend the generic `Oper
 
 - **Registry Factory**: Typed factory for creating SQL operation registries
   - `createSqlOperationRegistry()`: Creates a typed `SqlOperationRegistry` that also refuses an operation named in `reservedQueryOperationNames`
-  - `reservedQueryOperationNames`: The names of the built-in `fns` functions and ORM field members in 8.0, which no operation may take. A function or field method added after 8.0.0 does not join it; an operation with its name wins over it (ADR 342)
+  - `assertExtensionAggregatesBesideQueryOperations()`: Refuses an extension's aggregate operation beside another package's query operation of its name
+  - `reservedQueryOperationNames`: The names of the built-in `fns` functions, ORM field members and SQL target aggregates in 8.0, which no operation may take. A function, field method or target aggregate added after 8.0.0 does not join it; an operation with its name wins over it (ADR 342)
 
 ## Architecture
 

@@ -32,7 +32,12 @@ import {
 } from '@internal/framework-components/runtime';
 import { canonicalizeJson } from '@internal/framework-components/utils';
 import type { SqlStorage } from '@internal/sql-contract/types';
-import { createSqlOperationRegistry, type SqlOperationDescriptors } from '@internal/sql-operations';
+import {
+  assertExtensionAggregatesBesideQueryOperations,
+  type ContributedName,
+  createSqlOperationRegistry,
+  type SqlOperationDescriptors,
+} from '@internal/sql-operations';
 import { buildSqlAggregateDescriptorRegistry } from '@internal/sql-relational-core/aggregate-descriptor-registry';
 import type {
   Adapter,
@@ -541,10 +546,12 @@ export function createExecutionContext<
     collectCodecDescriptors(contributors);
 
   const queryOperationRegistry = createSqlOperationRegistry();
+  const queryOperationNames: ContributedName[] = [];
   for (const contributor of contributors) {
     const ops = contributor.queryOperations?.() ?? {};
     for (const [name, op] of Object.entries(ops)) {
       queryOperationRegistry.register(name, op, contributor.id);
+      queryOperationNames.push({ name, contributorId: contributor.id });
     }
   }
 
@@ -554,6 +561,15 @@ export function createExecutionContext<
   const aggregateDescriptors = buildSqlAggregateDescriptorRegistry(
     collectAggregateDescriptorContributions(contributors),
     codecDescriptors,
+  );
+  assertExtensionAggregatesBesideQueryOperations(
+    stack.extensions.flatMap((extension) =>
+      (extension.types?.aggregateDescriptors ?? []).map(({ operation }) => ({
+        name: operation,
+        contributorId: extension.id,
+      })),
+    ),
+    queryOperationNames,
   );
   assertAggregateOverloadsDoNotClash(
     contributors.flatMap((contributor) =>

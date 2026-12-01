@@ -54,7 +54,12 @@ import { assertDescriptorSelfConsistency } from '@internal/migration-tools/space
 import { requiresNameUniqueAcrossNamespaces } from '@internal/sql-contract/entity-handle-lowering-hook';
 import { normalizeSqlStorage } from '@internal/sql-contract/normal-form';
 import type { SqlControlDriverInstance, SqlStorage } from '@internal/sql-contract/types';
-import { createSqlOperationRegistry, type SqlOperationDescriptors } from '@internal/sql-operations';
+import {
+  assertExtensionAggregatesBesideQueryOperations,
+  type ContributedName,
+  createSqlOperationRegistry,
+  type SqlOperationDescriptors,
+} from '@internal/sql-operations';
 import type {
   AnyQueryAst,
   DdlNode,
@@ -513,23 +518,42 @@ export function assertPackEntitiesDeclaredOnce(
   }
 }
 
+interface QueryOperationContributor {
+  readonly id: string;
+  readonly kind: string;
+  readonly queryOperations?: () => SqlOperationDescriptors;
+  readonly types?: {
+    readonly aggregateDescriptors?: ReadonlyArray<{ readonly operation: string }>;
+  };
+}
+
 /**
- * Settles the query operations the target, adapter and extensions provide against the stack's codecs, so `contract emit` refuses two packages' operations with one name for one codec, and a built-in name, as the client does when it starts.
+ * Settles the query operations the target, adapter and extensions provide against the stack's codecs, so `contract emit` refuses what the client refuses when it starts: two packages' operations with one name for one codec, a built-in name, and an extension's aggregate beside another package's operation of its name.
  */
 export function assertQueryOperationsSettle(
-  contributors: ReadonlyArray<{
-    readonly id: string;
-    readonly queryOperations?: () => SqlOperationDescriptors;
-  }>,
+  contributors: ReadonlyArray<QueryOperationContributor>,
   codecs: Iterable<{ readonly codecId: string; readonly traits: readonly string[] }>,
 ): void {
   const registry = createSqlOperationRegistry();
+  const names: ContributedName[] = [];
   for (const contributor of contributors) {
     for (const [name, operation] of Object.entries(contributor.queryOperations?.() ?? {})) {
       registry.register(name, operation, contributor.id);
+      names.push({ name, contributorId: contributor.id });
     }
   }
   registry.settle(codecs);
+  assertExtensionAggregatesBesideQueryOperations(
+    contributors
+      .filter((contributor) => contributor.kind === 'extension')
+      .flatMap((contributor) =>
+        (contributor.types?.aggregateDescriptors ?? []).map(({ operation }) => ({
+          name: operation,
+          contributorId: contributor.id,
+        })),
+      ),
+    names,
+  );
 }
 
 export function createSqlFamilyInstance<TTargetId extends string>(

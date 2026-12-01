@@ -4394,6 +4394,9 @@ importers:
         specifier: 1.0.1
         version: 1.0.1
     devDependencies:
+      '@internal/sql-operations':
+        specifier: workspace:8.0.0-rc.25
+        version: link:../../../../2-sql-family/1-core/operations
       '@repo/test-utils':
         specifier: workspace:8.0.0-rc.25
         version: link:../../../../../test/utils
@@ -5421,6 +5424,9 @@ importers:
       '@internal/publish-surface':
         specifier: workspace:8.0.0-rc.25
         version: link:../../../0-shared/publish-surface
+      '@internal/sql-operations':
+        specifier: workspace:8.0.0-rc.25
+        version: link:../../../2-sql-family/1-core/operations
       '@repo/test-utils':
         specifier: workspace:8.0.0-rc.25
         version: link:../../../../test/utils

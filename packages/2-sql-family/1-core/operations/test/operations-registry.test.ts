@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  assertExtensionAggregatesBesideQueryOperations,
   createSqlOperationRegistry,
   reservedQueryOperationNames,
   type SqlOperationDescriptor,
@@ -38,9 +39,36 @@ describe('SqlOperationRegistry', () => {
     expect(() => registry.register(name, descriptor(), 'acme')).toThrow(
       expect.objectContaining({
         code: 'CONTRACT.PACK_CONTRIBUTION_INVALID',
-        message: `Package "acme" provides the query operation "${name}", which is the name of a built-in function or field method. Rename the operation in "acme"; an extension avoids this by giving its operations a prefix of its own.`,
+        message: `Package "acme" provides the query operation "${name}", which is the name of a built-in function, field method or aggregate. Rename the operation in "acme"; an extension avoids this by giving its operations a prefix of its own.`,
         meta: { operation: name, packages: ['acme'] },
       }),
     );
+  });
+});
+
+describe('an extension aggregate beside a query operation of its name', () => {
+  it('is refused when the two come from different packages', () => {
+    expect(() =>
+      assertExtensionAggregatesBesideQueryOperations(
+        [{ name: 'median', contributorId: 'acme' }],
+        [{ name: 'median', contributorId: 'postgres' }],
+      ),
+    ).toThrow(
+      expect.objectContaining({
+        code: 'CONTRACT.PACK_CONTRIBUTION_INVALID',
+        message:
+          'Package "acme" provides the aggregate operation "median" and package "postgres" the query operation "median", which share fns.median where a query aggregates. Compose only one of these packages, or rename the operation in one of them; an extension avoids this by giving its operations a prefix of its own.',
+        meta: { operation: 'median', packages: ['acme', 'postgres'] },
+      }),
+    );
+  });
+
+  it('is kept when one package provides both', () => {
+    expect(() =>
+      assertExtensionAggregatesBesideQueryOperations(
+        [{ name: 'median', contributorId: 'acme' }],
+        [{ name: 'median', contributorId: 'acme' }],
+      ),
+    ).not.toThrow();
   });
 });

@@ -33,6 +33,7 @@
     "temporal-spec": "1.0.1"
   },
   "devDependencies": {
+    "@internal/sql-operations": "workspace:8.0.0-rc.25",
     "@repo/test-utils": "workspace:8.0.0-rc.25",
     "@repo/tsconfig": "workspace:8.0.0-rc.25",
     "@repo/tsdown": "workspace:8.0.0-rc.25",
