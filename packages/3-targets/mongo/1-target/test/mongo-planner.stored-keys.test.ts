@@ -274,7 +274,7 @@ describe('MongoMigrationPlanner, a field of a value object', () => {
         kind: 'fieldRemovalRefused',
         summary:
           'Cannot remove key "street" inside field "addresses" in collection "users": it is a time-series collection',
-        why: 'MongoDB updates the documents of a time-series collection only through its metaField, so the key cannot be removed from the documents that hold it. Put the key back in the contract source, as an optional field if new documents leave it out; then run `prisma contract emit`; then run this command again.',
+        why: 'MongoDB updates the documents of a time-series collection only through its metaField, so the key cannot be removed from the documents that hold it. Put the key back in the contract source, as an optional field if new documents leave it out; then run `prisma contract emit`; then run the command again.',
       },
     ]);
   });
@@ -294,7 +294,7 @@ describe('MongoMigrationPlanner, a field of a value object', () => {
         kind: 'statementRefused',
         summary:
           'Cannot rename value object field "Address.street" inside field "addresses" in collection "users": it is a time-series collection',
-        why: "MongoDB updates the documents of a time-series collection only through its metaField, so the key cannot be renamed in the documents. Put back the key's old name in the contract source; then run `prisma contract emit`; then run this command again.",
+        why: "MongoDB updates the documents of a time-series collection only through its metaField, so the key cannot be renamed in the documents. Put back the key's old name in the contract source; then run `prisma contract emit`; then run the command again.",
       },
     ]);
   });
@@ -326,7 +326,7 @@ describe('MongoMigrationPlanner, a field of a value object', () => {
         kind: 'fieldRemovalRefused',
         summary:
           'Cannot remove value object field "Address.street" inside field "addresses" of model "User" in collection "users": model "Note" stores it in the same collection',
-        why: 'Collection "users" stores several models and no discriminator tells their documents apart, so removing the key would remove it from the documents of "Note" too. To keep it in "Note" documents only, move the models to separate collections. Or put the field back in the contract source; then run `prisma contract emit`; then run this command again.',
+        why: 'Collection "users" stores several models and no discriminator tells their documents apart, so removing the key would remove it from the documents of "Note" too. To keep it in "Note" documents only, move the models to separate collections. Or put the field back in the contract source; then run `prisma contract emit`; then run the command again.',
       },
     ]);
   });

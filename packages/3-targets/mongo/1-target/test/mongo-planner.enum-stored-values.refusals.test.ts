@@ -123,7 +123,7 @@ describe('MongoMigrationPlanner, enum values that keep their names and trade or 
         kind: 'unsupportedOperation',
         summary:
           'Cannot change the stored values of enum "Status": enum values "Status.YES" and "Status.NO" move stored values in a cycle, true to false and false to true, and a rewrite of one would overwrite the other before it is read',
-        why: 'The plan rewrites a changed stored value in every document that holds it, one value at a time, so when values trade places, whichever is rewritten first overwrites the other before it is read. A boolean enum has no third value to move a stored value to, so the change cannot be split into two steps. A swap of the two values cannot be made so that a migration that stops part way can run again to finish, so put back the stored values of this enum in the contract source; then run `prisma contract emit`; then run this command again.',
+        why: 'The plan rewrites a changed stored value in every document that holds it, one value at a time, so when values trade places, whichever is rewritten first overwrites the other before it is read. A boolean enum has no third value to move a stored value to, so the change cannot be split into two steps. A swap of the two values cannot be made so that a migration that stops part way can run again to finish, so put back the stored values of this enum in the contract source; then run `prisma contract emit`; then run the command again.',
       },
     ]);
   });
@@ -149,7 +149,7 @@ describe('MongoMigrationPlanner, an enum value change with no statement that a c
         kind: 'unsupportedOperation',
         summary:
           'Cannot replace enum value "Status.ARCHIVED" inside field "status" in collection "users": it is a time-series collection',
-        why: "MongoDB updates the documents of a time-series collection only through its metaField, so the stored value cannot be replaced in the documents. Put back the enum value's old stored value in the contract source; then run `prisma contract emit`; then run this command again.",
+        why: "MongoDB updates the documents of a time-series collection only through its metaField, so the stored value cannot be replaced in the documents. Put back the enum value's old stored value in the contract source; then run `prisma contract emit`; then run the command again.",
       },
     ]);
   });
@@ -247,13 +247,13 @@ describe('MongoMigrationPlanner, a boolean enum swap the plan cannot give a hand
         kind: 'unsupportedOperation',
         summary:
           'Cannot replace enum value "Status.YES" inside field "flag" of model "User" in collection "people": model "Admin" stores it in the same collection',
-        why: 'Collection "people" stores several models and no discriminator tells their documents apart, so replacing the value would replace it in the documents of "Admin" too. To replace it in "User" documents only, move the models to separate collections. Or give the enum value its stored value true again in the contract source; then run `prisma contract emit`; then run this command again.',
+        why: 'Collection "people" stores several models and no discriminator tells their documents apart, so replacing the value would replace it in the documents of "Admin" too. To replace it in "User" documents only, move the models to separate collections. Or give the enum value its stored value true again in the contract source; then run `prisma contract emit`; then run the command again.',
       },
       {
         kind: 'unsupportedOperation',
         summary:
           'Cannot replace enum value "Status.NO" inside field "flag" of model "User" in collection "people": model "Admin" stores it in the same collection',
-        why: 'Collection "people" stores several models and no discriminator tells their documents apart, so replacing the value would replace it in the documents of "Admin" too. To replace it in "User" documents only, move the models to separate collections. Or give the enum value its stored value false again in the contract source; then run `prisma contract emit`; then run this command again.',
+        why: 'Collection "people" stores several models and no discriminator tells their documents apart, so replacing the value would replace it in the documents of "Admin" too. To replace it in "User" documents only, move the models to separate collections. Or give the enum value its stored value false again in the contract source; then run `prisma contract emit`; then run the command again.',
       },
     ]);
   });
@@ -286,7 +286,7 @@ describe('MongoMigrationPlanner, a boolean enum swap the plan cannot give a hand
         kind: 'unsupportedOperation',
         summary:
           'Cannot change the stored values of enum "Status": enum values "Status.YES" and "Status.NO" move stored values in a cycle, true to false and false to true, and a rewrite of one would overwrite the other before it is read',
-        why: 'The plan rewrites a changed stored value in every document that holds it, one value at a time, so when values trade places, whichever is rewritten first overwrites the other before it is read. A boolean enum has no third value to move a stored value to, so the change cannot be split into two steps. A swap of the two values cannot be made so that a migration that stops part way can run again to finish, so put back the stored values of this enum in the contract source; then run `prisma contract emit`; then run this command again.',
+        why: 'The plan rewrites a changed stored value in every document that holds it, one value at a time, so when values trade places, whichever is rewritten first overwrites the other before it is read. A boolean enum has no third value to move a stored value to, so the change cannot be split into two steps. A swap of the two values cannot be made so that a migration that stops part way can run again to finish, so put back the stored values of this enum in the contract source; then run `prisma contract emit`; then run the command again.',
       },
     ]);
   });

@@ -126,7 +126,7 @@ describe('MongoMigrationPlanner, a variant sharing its collection with another r
           'Cannot delete the documents of variant "Bug": the documents of model "Note" in collection "tasks" can hold type "bug"',
         why: SHARED_WHY(
           'deleting the documents with that value would delete the documents',
-          'in the contract source, move the models to separate collections; then run `prisma contract emit`; then plan again. Or put variant "Bug" back in the contract source; then run `prisma contract emit`; then run this command again',
+          'move the models to separate collections in the contract source; then run `prisma contract emit`; then plan again. Or put variant "Bug" back in the contract source; then run `prisma contract emit`; then run the command again',
         ),
       },
     ]);

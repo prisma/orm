@@ -35,6 +35,7 @@ import { type StoredValue, unrewritableKeyReason } from './migration-factories';
 import { collectionControlPolicy } from './mongo-control-policy';
 import { modelCoordinates } from './mongo-model-coordinates';
 import {
+  capitalized,
   changeInContractSource,
   joinedList,
   ONE_AT_A_TIME,
@@ -284,7 +285,7 @@ function enumTwoMigrationsAdvice(enums: EnumComparison): string {
  * can run again after a stop. As on SQL, no hand-written rewrite of the values is offered.
  */
 function booleanSwapAdvice(withStatements: boolean): string {
-  return `${NO_THIRD_BOOLEAN} A swap of the two values cannot be made so that a migration that stops part way can run again to finish, so ${changeInContractSource('put back the stored values of this enum')}; then run this command again${withStatements ? ' without the statements that rename values of this enum' : ''}.`;
+  return `${NO_THIRD_BOOLEAN} A swap of the two values cannot be made so that a migration that stops part way can run again to finish, so ${changeInContractSource('put back the stored values of this enum')}; then run the command again${withStatements ? ' without the statements that rename values of this enum' : ''}.`;
 }
 
 /** The expression that writes a stored value with the BSON type the enum's codec stores. */
@@ -342,7 +343,7 @@ function unsupportedValueRefusal(
     enums,
     change,
     `its stored value ${JSON.stringify(stored)} is not a string, a number or a boolean`,
-    `The plan matches stored enum values by equality, and MongoDB's equality on an object depends on the order of its keys and on a list matches lists that contain it, so the plan cannot change the stored values of this enum; ${keepAdvice(enums, change)}.`,
+    `The plan matches stored enum values by equality, and MongoDB's equality on an object depends on the order of its keys and on a list matches lists that contain it, so the plan cannot change the stored values of this enum. ${capitalized(keepAdvice(enums, change))}.`,
   );
 }
 
@@ -360,9 +361,9 @@ function keptValue(change: ComparedChange): string {
  */
 function keepAdvice(enums: EnumComparison, change: ComparedChange): string {
   if (change.statement !== undefined) {
-    return `${thenEmit(`in the contract source, give "${enumValueStatementText(enums.contract, change.statement.to)}" the stored value ${JSON.stringify(change.from)}, or put the enum value back and leave out this statement`)}; then run this command again`;
+    return `${thenEmit(`in the contract source, give "${enumValueStatementText(enums.contract, change.statement.to)}" the stored value ${JSON.stringify(change.from)}, or put the enum value back and leave out this statement`)}; then run the command again`;
   }
-  return `${changeInContractSource(keptValue(change))}; then run this command again`;
+  return `${changeInContractSource(keptValue(change))}; then run the command again`;
 }
 
 function stillStoredRefusal(
@@ -406,7 +407,7 @@ function unlistedRefusal(
 ): MigrationPlannerConflict {
   const where = `field "${unlisted.field}" of collection "${unlisted.collection}"`;
   const keep = keepAdvice(enums, change);
-  const cannot = `The plan cannot change the stored values of this enum while ${where} holds them, so ${keep}.`;
+  const cannot = `The plan cannot change the stored values of this enum while ${where} holds them. ${capitalized(keep)}.`;
   return unlisted.reach.kind === 'containsItself'
     ? refused(
         enums,
@@ -867,7 +868,7 @@ function placeRefusals(
             enums,
             change,
             `the stored name "${unrewritable}" cannot be rewritten`,
-            `${unrewritableKeyReason(unrewritable)}, so the plan cannot rewrite the value there. Rewrite it in the database yourself, or ${change.statement !== undefined ? 'leave out this statement' : keepAdvice(enums, change)}.`,
+            `${unrewritableKeyReason(unrewritable)}, so the plan cannot rewrite the value there. Rewrite it in the database yourself; then run the command again. Or ${change.statement !== undefined ? 'leave out this statement and run the command again' : keepAdvice(enums, change)}.`,
           ),
         );
         continue;

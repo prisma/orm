@@ -181,7 +181,7 @@ describe('MongoMigrationPlanner, field changes in a collection that stores sever
         kind: 'fieldRemovalRefused',
         summary:
           'Cannot remove field "level" of model "Admin" from collection "users": model "User" stores it in the same collection',
-        why: `Collection "users" stores several models and no discriminator tells their documents apart, so removing the field would remove it from the documents of "User" too. To keep it in "User" documents only, move the models to separate collections. Or put the field back in the contract source; then run \`prisma contract emit\`; then run this command again.`,
+        why: `Collection "users" stores several models and no discriminator tells their documents apart, so removing the field would remove it from the documents of "User" too. To keep it in "User" documents only, move the models to separate collections. Or put the field back in the contract source; then run \`prisma contract emit\`; then run the command again.`,
       },
     ]);
   });

@@ -407,7 +407,7 @@ describe('MongoMigrationRunner, a data transform whose update MongoDB cannot con
     };
   };
   const conversionWhy = (reason: string) =>
-    `MongoDB stopped the data transform's update: ${reason}. Documents it updated before that value stay updated. Until a re-run finishes, a document the update already changed may no longer fit the collection's current validator, so updates to it fail. When the command runs again, this update changes only the documents its filter still selects, the same documents its check finds. A document it already took out of that filter is not changed again. A document it changed but left inside that filter, as an update of only other fields does, is changed again. Fix the update in the migration's migration.ts, run the file with node, then run the command again; operations that already ran are skipped. The operations that ran before the failure stay applied.`;
+    `MongoDB stopped the data transform's update: ${reason}. Documents it updated before that value stay updated. Until a re-run finishes, a document the update already changed may no longer fit the collection's current validator, so updates to it fail. When the command runs again, this update changes only the documents its filter still selects, the same documents its check finds. A document it already took out of that filter is not changed again. A document it changed but left inside that filter, as an update of only other fields does, is changed again. Fix the update in the migration's migration.ts; then run the file with node; then run the command again; operations that already ran are skipped. The operations that ran before the failure stay applied.`;
 
   it(
     "reports the user's update failing, not a type change, for a filled --convert",

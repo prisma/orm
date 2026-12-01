@@ -61,7 +61,7 @@ const schemaWithPlan = {
 };
 
 const CHECK_DOCUMENTS_FALSE =
-  "You can instead apply the validator over them: set checkDocuments to false on this operation in the migration's migration.ts, run the file with node, and run the command again.";
+  "You can instead apply the validator over them: set checkDocuments to false on this operation in the migration's migration.ts; then run the file with node; then run the command again.";
 const NO_VALIDATOR_BY_HAND = 'Change them with an update in mongosh.';
 const NO_VALIDATOR_IN_MIGRATION =
   "Change them with a dataTransform in the migration's migration.ts, or with an update in mongosh.";

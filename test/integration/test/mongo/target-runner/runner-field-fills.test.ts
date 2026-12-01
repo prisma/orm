@@ -394,7 +394,7 @@ describe('MongoMigrationRunner, a data transform whose update leaves documents i
         code: 'MIGRATION.POSTCHECK_FAILED',
         message:
           'Operation data_transform.User.age failed: after its update, 1 document in collection users still matches its check',
-        why: `It has _id ObjectId("64b7f0c2a1b2c3d4e5f60718"). Find them all with ${query} in mongosh. Change the update in the migration's migration.ts so it changes them too, run the file with node, then run the command again; operations that already ran are skipped. The operations that ran before the failure stay applied.`,
+        why: `It has _id ObjectId("64b7f0c2a1b2c3d4e5f60718"). Find them all with ${query} in mongosh. Change the update in the migration's migration.ts so it changes them too; then run the file with node; then run the command again; operations that already ran are skipped. The operations that ran before the failure stay applied.`,
         meta: {
           collection: 'users',
           documents: 1,

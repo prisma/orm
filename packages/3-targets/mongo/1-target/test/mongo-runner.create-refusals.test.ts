@@ -65,7 +65,7 @@ describe('MongoMigrationRunner, a create whose collection already exists', () =>
     expect(failureFields(result.assertNotOk())).toEqual({
       code: 'MIGRATION.PRECHECK_FAILED',
       message: 'Operation collection.orders.create stopped: collection orders already exists',
-      why: "Postchecks or idempotency checks are turned off, so the runner did not compare the options of collection orders with the options the createCollection call of this migration's migration.ts sets, and no validator, since that call sets none. If orders holds nothing you need, drop it, then run the command again. With postchecks or idempotency checks turned off, a run skips no operation, so each operation that already ran runs again. Otherwise give orders those options if it lacks them; then run the command again with postchecks and idempotency checks on, which skip the creation once orders has them. The failed apply changed nothing.",
+      why: "Postchecks or idempotency checks are turned off, so the runner did not compare the options of collection orders with the options the createCollection call of this migration's migration.ts sets, and no validator, since that call sets none. If orders holds nothing you need, drop it, then run the command again. With postchecks or idempotency checks turned off, a run skips no operation, so each operation that already ran runs again. Otherwise give collection orders those options if it lacks them; then run the command again with postchecks and idempotency checks on, which skip the creation once collection orders has them. The failed apply changed nothing.",
       meta: { operationId: 'collection.orders.create', databaseUnchanged: true },
     });
   });
@@ -81,7 +81,7 @@ describe('MongoMigrationRunner, a create whose collection already exists', () =>
     );
 
     expect(failureFields(result.assertNotOk()).why).toBe(
-      "If orders holds nothing you need, drop it, then run the command again; operations that already ran are skipped. Otherwise give orders the options the createCollection call of this migration's migration.ts sets, its validator among them; then run the command again, which skips the creation. The failed apply changed nothing.",
+      "If orders holds nothing you need, drop it, then run the command again; operations that already ran are skipped. Otherwise give collection orders the options the createCollection call of this migration's migration.ts sets, its validator among them; then run the command again, which skips the creation. The failed apply changed nothing.",
     );
   });
 
@@ -98,7 +98,7 @@ describe('MongoMigrationRunner, a create whose collection already exists', () =>
       code: 'MIGRATION.PRECHECK_FAILED',
       message:
         'Operation collection.orders.create stopped: collection orders already exists without the options this migration creates it with',
-      why: "If orders holds nothing you need, drop it, then run the command again; operations that already ran are skipped. Otherwise give orders the options the createCollection operation of this migration sets in the extension's package, and no validator, since that operation sets none; then run the command again, which skips the creation. The failed apply changed nothing.",
+      why: "If orders holds nothing you need, drop it, then run the command again; operations that already ran are skipped. Otherwise give collection orders the options the createCollection operation of this migration sets in the extension's package, and no validator, since that operation sets none; then run the command again, which skips the creation. The failed apply changed nothing.",
       meta: { operationId: 'collection.orders.create', databaseUnchanged: true },
     });
   });
@@ -119,13 +119,13 @@ describe('MongoMigrationRunner, a create whose collection already exists', () =>
         code: 'MIGRATION.PRECHECK_FAILED',
         message:
           'Operation collection.orders.create stopped: collection orders already exists without the options this run creates it with',
-        why: 'If orders holds nothing you need, drop it, then run the command again; operations that already ran are skipped. Otherwise give orders the options the contract gives collection orders, and no validator, since the contract gives orders none; then run the command again, which skips the creation. The failed apply changed nothing.',
+        why: 'If orders holds nothing you need, drop it, then run the command again; operations that already ran are skipped. Otherwise give collection orders the options the contract gives collection orders, and no validator, since the contract gives orders none; then run the command again, which skips the creation. The failed apply changed nothing.',
         meta: { operationId: 'collection.orders.create', databaseUnchanged: true },
       },
       {
         code: 'MIGRATION.PRECHECK_FAILED',
         message: 'Operation collection.orders.create stopped: collection orders already exists',
-        why: 'Postchecks or idempotency checks are turned off, so the runner did not compare the options of collection orders with the options the contract gives collection orders, and no validator, since the contract gives orders none. If orders holds nothing you need, drop it, then run the command again. With postchecks or idempotency checks turned off, a run skips no operation, so each operation that already ran runs again. Otherwise give orders those options if it lacks them; then run the command again with postchecks and idempotency checks on, which skip the creation once orders has them. The failed apply changed nothing.',
+        why: 'Postchecks or idempotency checks are turned off, so the runner did not compare the options of collection orders with the options the contract gives collection orders, and no validator, since the contract gives orders none. If orders holds nothing you need, drop it, then run the command again. With postchecks or idempotency checks turned off, a run skips no operation, so each operation that already ran runs again. Otherwise give collection orders those options if it lacks them; then run the command again with postchecks and idempotency checks on, which skip the creation once collection orders has them. The failed apply changed nothing.',
         meta: { operationId: 'collection.orders.create', databaseUnchanged: true },
       },
     ]);

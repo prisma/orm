@@ -363,7 +363,7 @@ describe('MongoMigrationPlanner, the routes field rename refusals give, followed
         kind: 'unsupportedOperation',
         summary:
           'Cannot rename field "x" to "y" in collection "users": the documents already hold field "y"',
-        why: 'The stored name of field "User.a" changes from "x" to "y", and the documents already hold field "y", the stored name of embedded relation "User.notes". Without the rename the plan would read the values of field "y" as values of field "User.a". Removing embedded relation "User.notes" does not free the name: it plans nothing, and its key stays in the documents. Give field "User.a" its stored name "x" again in the contract source; then run `prisma contract emit`; then run this command again.',
+        why: 'The stored name of field "User.a" changes from "x" to "y", and the documents already hold field "y", the stored name of embedded relation "User.notes". Without the rename the plan would read the values of field "y" as values of field "User.a". Removing embedded relation "User.notes" does not free the name: it plans nothing, and its key stays in the documents. Give field "User.a" its stored name "x" again in the contract source; then run `prisma contract emit`; then run the command again.',
       },
     ]);
   });

@@ -389,6 +389,10 @@ export function twoPlansText(
  * A change made as two changes of the contract source, each emitted and applied before the next, by
  * a migration or by `db update`: `first` frees what the change needs, and `then` makes it.
  */
-export function twoContractChangesText(first: string, then: string): string {
-  return `Make the change as two changes to the contract source. First, ${thenEmit(first)}; then apply that, by a migration or by db update. Second, ${thenEmit(then)}; then apply that.`;
+export function twoContractChangesText(
+  first: string,
+  then: string,
+  firstApplied = 'by a migration or by db update',
+): string {
+  return `Make the change as two changes to the contract source. First, ${thenEmit(first)}; then apply that, ${firstApplied}. Second, ${thenEmit(then)}; then apply that.`;
 }

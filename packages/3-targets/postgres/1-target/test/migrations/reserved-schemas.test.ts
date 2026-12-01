@@ -65,7 +65,7 @@ function plan(spaceId: string, contract: Contract<SqlStorage>) {
 }
 
 const why =
-  'Prisma keeps its own tables in the schema "prisma", and the release candidates of Prisma 8 kept them in "prisma_contract". A project\'s own tables never go in either, so that Prisma\'s tables are never mixed with them. If the database already has a schema of that name holding the project\'s tables, first rename it to the new name with ALTER SCHEMA "<schema>" RENAME TO <new name>. Then rename the namespace in the contract source; then run `prisma contract emit`; then run the command again.';
+  'Prisma keeps its own tables in the schema "prisma", and the release candidates of Prisma 8 kept them in "prisma_contract". A project\'s own tables never go in either, so that Prisma\'s tables are never mixed with them. Pick a new name for the namespace. If the database already has a schema "<schema>" holding the project\'s tables, first rename that schema to the new name with ALTER SCHEMA "<schema>" RENAME TO <new name>. Then rename the namespace to the new name in the contract source; then run `prisma contract emit`; then run the command again.';
 
 describe('a contract that declares a schema reserved for Prisma’s own tables', () => {
   it('is refused by the planner, which names each such namespace', () => {

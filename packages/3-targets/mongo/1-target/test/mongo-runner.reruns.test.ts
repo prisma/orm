@@ -182,7 +182,7 @@ describe('MongoMigrationRunner, a stop after a copy, which has no check', () => 
         check: { source: () => rawAggregate('users', [{ $match: { status: 'old' } }]) },
         run: () => makeRunPlan(),
       }),
-      says: "Change the update in the migration's migration.ts so it changes them too, run the file with node, then run the command again.",
+      says: "Change the update in the migration's migration.ts so it changes them too; then run the file with node; then run the command again.",
     },
     {
       stop: 'a user who may not skip document validation',
@@ -203,7 +203,7 @@ describe('MongoMigrationRunner, a stop after a copy, which has no check', () => 
       stop: "a data transform's update that meets a value it cannot convert",
       setUp: (harness) => harness.driver.failUpdateManyWith(mongoError(241, 'ConversionFailure')),
       operation: dataTransform('backfill-status', { run: () => makeRunPlan() }),
-      says: "Fix the update in the migration's migration.ts, run the file with node, then run the command again.",
+      says: "Fix the update in the migration's migration.ts; then run the file with node; then run the command again.",
     },
     {
       stop: "any other failure of a data transform's update",
@@ -253,7 +253,7 @@ describe("MongoMigrationRunner, a data transform's update that stops part way", 
     errmsg: 'bad value',
   });
   const conversionWhy = (rerun: string, after: string) =>
-    `MongoDB stopped the data transform's update: Failed to parse number 'G1' in $convert. Documents it updated before that value stay updated. Until a re-run finishes, a document the update already changed may no longer fit the collection's current validator, so updates to it fail. ${rerun} Fix the update in the migration's migration.ts, run the file with node, then run the command again${after} The operations that ran before the failure stay applied.`;
+    `MongoDB stopped the data transform's update: Failed to parse number 'G1' in $convert. Documents it updated before that value stay updated. Until a re-run finishes, a document the update already changed may no longer fit the collection's current validator, so updates to it fail. ${rerun} Fix the update in the migration's migration.ts; then run the file with node; then run the command again${after} The operations that ran before the failure stay applied.`;
   const otherWhy = (rerun: string, after: string) =>
     `Documents the update changed before the error stay changed. Until a re-run finishes, a document the update already changed may no longer fit the collection's current validator, so updates to it fail. ${rerun} Fix what MongoDB names; when it comes from the update, change it in the migration's migration.ts and run the file with node. Then run the command again${after} The operations that ran before the failure stay applied.`;
 

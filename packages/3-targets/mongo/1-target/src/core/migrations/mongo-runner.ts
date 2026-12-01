@@ -491,9 +491,9 @@ function renameTargetExistsRefusal(
     before,
   );
   const why = {
-    appMigration: `${drop} If an earlier operation of the same migration created ${to}, as a createIndex on ${to} does, change its migration.ts: ${byHandRenamePlacement(from, to)}. Then run node on that migration.ts; then drop ${to}; then run the command again. If ${to} is a temporary name that a refused rename suggested, you can instead delete this migration; then ${thenEmit(NEW_TEMPORARY_NAME)}; then plan again.`,
+    appMigration: `${drop} If an earlier operation of the same migration created ${to}, as a createIndex on ${to} does, change its migration.ts: ${byHandRenamePlacement(from, to)}. Then run node on that migration.ts; then drop ${to}; then run the command again. If ${to} is a temporary name that a refused rename suggested, you can instead delete this migration; then ${thenEmit(newTemporaryName(to))}; then plan again.`,
     extensionMigration: `${drop} ${EXTENSION_MIGRATION_TEXT}.`,
-    contract: `${drop} If ${to} is a temporary name that a refused rename suggested, you can instead ${thenEmit(NEW_TEMPORARY_NAME)}; then run the command again.`,
+    contract: `${drop} If ${to} is a temporary name that a refused rename suggested, you can instead ${thenEmit(newTemporaryName(to))}; then run the command again.`,
   }[sourceOf(migration)];
   return runnerFailure(
     'MIGRATION.PRECHECK_FAILED',
@@ -557,7 +557,7 @@ function createTargetExistsRefusal(
       'MIGRATION.PRECHECK_FAILED',
       `Operation ${op.id} stopped: collection ${name} already exists`,
       {
-        why: `Postchecks or idempotency checks are turned off, so the runner did not compare the options of collection ${name} with ${options}. ${drop} Otherwise give ${name} those options if it lacks them; then run the command again with postchecks and idempotency checks on, which skip the creation once ${name} has them.`,
+        why: `Postchecks or idempotency checks are turned off, so the runner did not compare the options of collection ${name} with ${options}. ${drop} Otherwise give collection ${name} those options if it lacks them; then run the command again with postchecks and idempotency checks on, which skip the creation once collection ${name} has them.`,
         meta: { operationId: op.id },
       },
     );
@@ -566,7 +566,7 @@ function createTargetExistsRefusal(
     'MIGRATION.PRECHECK_FAILED',
     `Operation ${op.id} stopped: collection ${name} already exists without the options ${creator} creates it with`,
     {
-      why: `${drop} Otherwise give ${name} ${options}; then run the command again, which skips the creation.`,
+      why: `${drop} Otherwise give collection ${name} ${options}; then run the command again, which skips the creation.`,
       meta: { operationId: op.id },
     },
   );
@@ -623,8 +623,9 @@ const EXTENSION_MIGRATION_TEXT =
   'This migration belongs to an extension, so only a new version of the extension can change its operations';
 
 /** The contract change that frees a temporary collection name a refused rename suggested and the database already has. */
-const NEW_TEMPORARY_NAME =
-  'in the contract source, give the model another temporary name, one the database does not have';
+function newTemporaryName(collection: string): string {
+  return `give the model that uses collection ${collection} another temporary name in the contract source, one the database does not have`;
+}
 
 /**
  * The directory name of the migration whose operations hold the one at `operationIndex`:
@@ -1721,8 +1722,8 @@ function copyRejectedWhy(
       ? `Documents the copy wrote before the error stay in collection ${name}, and the copy runs again on a re-run.`
       : `Collection ${name} is as it was: an $out stage replaces it only when the whole pipeline succeeds.`;
   const bypass = `add { bypassDocumentValidation: true } as the last argument of the copy's rawAggregate call`;
-  const node = 'run the file with node, then run the command again';
-  const pipeline = `change the pipeline in the migration's migration.ts so the documents it writes fit the validator, ${node}`;
+  const node = 'run the file with node; then run the command again';
+  const pipeline = `change the pipeline in the migration's migration.ts so the documents it writes fit the validator; then ${node}`;
   const renamed = (collection: string) =>
     collection === target.collection ? '' : `, as collection ${collection}`;
   const orPipeline = !failure.document.findable
@@ -1731,7 +1732,7 @@ function copyRejectedWhy(
   const advice = (() => {
     switch (later.kind) {
       case 'replaced':
-        return `A later operation of this migration updates the validator of collection ${name}${renamed(later.collection)}: ${bypass}, so that update checks the moved documents. Run the file with node, then run the command again.`;
+        return `A later operation of this migration updates the validator of collection ${name}${renamed(later.collection)}: ${bypass}, so that update checks the moved documents. Then run the file with node; then run the command again.`;
       case 'unchecked': {
         const updated =
           later.collection === target.collection
@@ -1744,7 +1745,7 @@ function copyRejectedWhy(
       case 'none':
         return `No later operation of this migration updates the validator of collection ${name}, so ${orPipeline}.`;
       case 'unknown':
-        return `If a later validator update checks the documents of collection ${name} against a new validator, ${bypass}, so that update checks the moved documents, and ${node}. Otherwise ${orPipeline}.`;
+        return `If a later validator update checks the documents of collection ${name} against a new validator, ${bypass}, so that update checks the moved documents; then ${node}. Otherwise ${orPipeline}.`;
     }
   })();
   return `MongoDB error ${failure.mongoError}: ${failure.reason}.${failure.document.text} ${written} ${advice}`;
@@ -1844,7 +1845,7 @@ function rewriteFailure(
           'MIGRATION.EXECUTION_FAILED',
           `Operation ${op.id} failed: its update met a value MongoDB cannot convert`,
           {
-            why: `MongoDB stopped the data transform's update: ${reason}. Documents it updated before that value stay updated. Until a re-run finishes, a document the update already changed may no longer fit the collection's current validator, so updates to it fail. ${updateRerunText(op, plan)} ${rerunText("Fix the update in the migration's migration.ts, run the file with node, then run the command again", ranBefore(position, position.operationIndex + 1))}`,
+            why: `MongoDB stopped the data transform's update: ${reason}. Documents it updated before that value stay updated. Until a re-run finishes, a document the update already changed may no longer fit the collection's current validator, so updates to it fail. ${updateRerunText(op, plan)} ${rerunText("Fix the update in the migration's migration.ts; then run the file with node; then run the command again", ranBefore(position, position.operationIndex + 1))}`,
             meta: { operationId: op.id, mongoCode },
           },
         )
@@ -2660,7 +2661,7 @@ export class MongoMigrationRunner {
           `${one ? 'It has' : 'One of them has'} _id ${documentId}. Find them all with ${query} in mongosh.`,
           op.operationClass === 'data'
             ? rerunText(
-                "Change the update in the migration's migration.ts so it changes them too, run the file with node, then run the command again",
+                "Change the update in the migration's migration.ts so it changes them too; then run the file with node; then run the command again",
                 before,
               )
             : `The update this operation runs did not change them: another client may have written them during the apply, or the value it writes does not pass its own check. ${rerunText('Run the command again', before)} If they are still found, change them by hand.`,

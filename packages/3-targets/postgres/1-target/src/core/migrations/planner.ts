@@ -1247,8 +1247,8 @@ function extensionsDeclaredByPacks(
           .map(
             (name): SqlPlannerConflict => ({
               kind: 'unsupportedOperation',
-              summary: `Extension "${name}" is declared in namespace "${namespace.id}" by this contract, and an extension declares it in namespace "${UNBOUND_PSL_NAMESPACE_NAME}".`,
-              why: `${thenEmit('Remove this declaration from the contract source')}; then run this command again. The extension that declares it installs it.`,
+              summary: `Database extension "${name}" is declared in namespace "${namespace.id}" by this contract, and an extension declares it in namespace "${UNBOUND_PSL_NAMESPACE_NAME}".`,
+              why: `${thenEmit('Remove this declaration from the contract source')}; then run the command again. The extension that declares database extension "${name}" installs it.`,
             }),
           ),
   );

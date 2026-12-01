@@ -154,7 +154,7 @@ describe('Postgres planner, stored values of members that keep their names', {
         kind: 'unsupportedOperation',
         summary:
           'Cannot change the stored values of enum "Role": enum values "Role.USER" and "Role.GUEST" move stored values in a cycle, "user" to "guest" and "guest" to "user", and a rewrite of one would overwrite the other before it is read',
-        why: 'The plan rewrites a changed stored value in every row that holds it, one value after another, and no order of the rewrites moves values in a cycle. Make the change in two plans: first give "Role.USER" a stored value no member stores, such as "prisma_swap", and give "Role.GUEST" the stored value "user", run contract emit, and plan and apply that; then give "Role.USER" the stored value "guest", run contract emit again, and plan again.',
+        why: 'The plan rewrites a changed stored value in every row that holds it, one value after another, and no order of the rewrites moves values in a cycle. Make the change in two plans. First, in the contract source, give "Role.USER" a stored value no member stores, such as "prisma_swap", and give "Role.GUEST" the stored value "user"; then run `prisma contract emit`; then plan and apply that. Second, give "Role.USER" the stored value "guest"; then run `prisma contract emit`; then plan again.',
       },
     ]);
   });
@@ -173,7 +173,7 @@ describe('Postgres planner, stored values of members that keep their names', {
         kind: 'unsupportedOperation',
         summary:
           'Cannot change the stored value of enum value "Role.USER" from "user" to "guest": the origin enum stores "guest" as enum value "Role.GUEST"',
-        why: 'A changed stored value is rewritten in every row that holds it, so the rows of "Role.USER" would hold "guest" as the rows of "Role.GUEST" do, and their data would merge. Make the change in two plans: first remove enum value "Role.GUEST", run contract emit, and plan and apply that; then give "Role.USER" the stored value "guest", run contract emit again, and plan again. The first plan asks about the rows that hold "guest". If you answer it with --delete Role.GUEST, a column that takes no NULL cannot keep those rows: before that plan applies, delete them in the database, or set them to "user" there to merge their data with the data of "Role.USER" on purpose.',
+        why: 'A changed stored value is rewritten in every row that holds it, so the rows of "Role.USER" would hold "guest" as the rows of "Role.GUEST" do, and their data would merge. Make the change in two plans. First, in the contract source, remove enum value "Role.GUEST"; then run `prisma contract emit`; then plan and apply that. Second, give "Role.USER" the stored value "guest"; then run `prisma contract emit`; then plan again. The first plan asks about the rows that hold "guest". If you answer it with --delete Role.GUEST, a column that takes no NULL cannot keep those rows: before that plan applies, delete them in the database, or set them to "user" there to merge their data with the data of "Role.USER" on purpose.',
       },
     ]);
   });
@@ -304,7 +304,7 @@ describe('Postgres planner, stored values of members that keep their names', {
         kind: 'statementRefused',
         summary:
           'Cannot rename enum value "Role.GUEST" to "Role.VISITOR": the renames move stored values in a cycle, "user" to "guest" and "guest" to "user", and a rewrite of one would overwrite the other before it is read',
-        why: 'The plan rewrites a changed stored value in every row that holds it, one value after another, and no order of the rewrites moves values in a cycle. Make the change in two plans: first give "Role.USER" a stored value no member stores, such as "prisma_swap", and give "Role.VISITOR" the stored value "user", run contract emit, and plan and apply that with the same statements; then give "Role.USER" the stored value "guest", run contract emit again, and plan again without them.',
+        why: 'The plan rewrites a changed stored value in every row that holds it, one value after another, and no order of the rewrites moves values in a cycle. Make the change in two plans. First, in the contract source, give "Role.USER" a stored value no member stores, such as "prisma_swap", and give "Role.VISITOR" the stored value "user"; then run `prisma contract emit`; then plan and apply that with the same statements. Second, give "Role.USER" the stored value "guest"; then run `prisma contract emit`; then plan again without them.',
         refusedStatement: statement,
       },
     ]);

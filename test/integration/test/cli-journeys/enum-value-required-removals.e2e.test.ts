@@ -278,7 +278,7 @@ withTempDir(({ createTempDir }) => {
         const byHand = nextActionLabels(failed)[1] ?? '';
         expect(byHand).toBe(
           [
-            `To keep that data by hand, make the edits below in \`migrations/app/${dirName}/migration.ts\`, where <stored value> is a stored value the enum keeps, run \`node migrations/app/${dirName}/migration.ts\`, and re-run \`prisma-test db migrate\`.`,
+            `To keep that data by hand, make the edits below in \`migrations/app/${dirName}/migration.ts\`, where <stored value> is a stored value the enum keeps; then run \`node migrations/app/${dirName}/migration.ts\`; then run \`prisma-test db migrate\`.`,
             'Replace:',
             'this.removeStoredValue({',
             "        schema: 'public',",
@@ -333,7 +333,7 @@ withTempDir(({ createTempDir }) => {
         const dirName = latestMigrationDirName(ctx);
         const rename = nextActionLabels(failed)[0] ?? '';
         expect(rename).toBe(
-          `To keep that data under a new enum value, add a member to enum "Status" in the contract source; then run \`prisma-test contract emit\`; then delete \`migrations/app/${dirName}\`, after copying any code you wrote in its migration.ts; then plan it again with \`prisma-test migration plan --from ${originHash(ctx, origin)} --name retire --rename 'Status.ARCHIVED:Status.<new member>'\`, adding any other statements you planned it with except any \`--delete Status.ARCHIVED\`; then put any code you copied into the migration.ts it writes; then run \`node <migration directory>/migration.ts\` for the directory it writes, and apply it with \`prisma-test db migrate\``,
+          `To keep that data under a new enum value, add a member to enum "Status" in the contract source; then run \`prisma-test contract emit\`; then copy any code you wrote in the migration.ts of \`migrations/app/${dirName}\`; then delete \`migrations/app/${dirName}\`; then plan the migration again with \`prisma-test migration plan --from ${originHash(ctx, origin)} --name retire --rename 'Status.ARCHIVED:Status.<new member>'\`, adding any other statements you planned the migration with except any \`--delete Status.ARCHIVED\`; then add the code you copied to the migration.ts that plan writes; then run \`node <migration directory>/migration.ts\` for the directory that plan writes; then run \`prisma-test db migrate\``,
         );
         const printedFrom = /--from (\S+)/.exec(rename)?.[1] ?? '';
 

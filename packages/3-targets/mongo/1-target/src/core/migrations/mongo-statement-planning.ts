@@ -555,7 +555,7 @@ function embedRelationRefusals(match: ModelMatchInput): readonly MigrationPlanne
             renameRefused(
               undefined,
               `Cannot rename field "${from}" to "${to}" in collection "${collection}": the field is an embedded relation`,
-              `The stored name of embedded relation "${modelDisplayName(origin)}.${relation}" changes from "${from}" to "${to}", and renaming an embedded relation is not supported in this release. ${changeInContractSource(`Put back the stored name "${from}"`)}; then run this command again.`,
+              `The stored name of embedded relation "${modelDisplayName(origin)}.${relation}" changes from "${from}" to "${to}", and renaming an embedded relation is not supported in this release. ${changeInContractSource(`Put back the stored name "${from}"`)}; then run the command again.`,
             ),
           ];
     });
@@ -657,7 +657,7 @@ function collectionRenameRefusal(
       statement,
       `${label}: collection "${from}" is a time-series collection`,
       statement === undefined
-        ? `${changed}MongoDB cannot rename a time-series collection. ${thenEmit(`Store the models in "${from}" again (with @@map(${JSON.stringify(from)}) in PSL)`)}; then run this command again. To start the collection under its new name without its documents, remove the model in one change and add it back in a second.`
+        ? `${changed}MongoDB cannot rename a time-series collection. ${thenEmit(`Store the models in "${from}" again (with @@map(${JSON.stringify(from)}) in PSL)`)}; then run the command again. To start the collection under its new name without its documents, remove the model in one change and add it back in a second.`
         : `MongoDB cannot rename a time-series collection. Leave out this statement. With db update, first create collection "${to}" yourself with the time-series options of collection "${from}", which db.getCollectionInfos({ name: ${JSON.stringify(from)} }) shows in mongosh; then stop writes to collections "${from}" and "${to}"; then copy the documents into it; then run db update with --delete naming the model, which drops "${from}". Allow writes again only once it has run, re-runs included: a document written to "${from}" after the copy is dropped with it, and ${outWriteLossText(`collection "${to}"`)}. With migration plan, plan with --delete naming the model; the migration.ts it writes creates collection "${to}". In it, add a dataTransform right after that creation and before the drop of collection "${from}". ${timeSeriesRenameCopyText(from, to)}\n\nThen run that migration.ts to emit its ops.json; then stop writes to collections "${from}" and "${to}"; then apply it with db migrate. Allow writes again only once it has applied, re-runs included: a document written to "${from}" after the copy is dropped with it, and ${outWriteLossText(`collection "${to}"`)}.`,
     );
   }
@@ -666,7 +666,7 @@ function collectionRenameRefusal(
     return refusedOutcome(
       statement,
       `${label}: MongoDB does not accept the collection name "${to}": ${invalid}`,
-      `${changed === '' ? '' : `${capitalized(collectionChangeText(change))}. `}${thenEmit('In the contract source, give the model, with @@map, a collection name MongoDB accepts')}; then run this command again.`,
+      `${changed === '' ? '' : `${capitalized(collectionChangeText(change))}. `}${thenEmit('Give the model a collection name MongoDB accepts, with @@map in the contract source')}; then run the command again.`,
     );
   }
   return undefined;
@@ -1177,7 +1177,7 @@ function planModelStatement(
   if (from === undefined || to === undefined) {
     return refuse(
       noCollectionReason(from === undefined ? statement.from : statement.to),
-      `A statement renames the documents of a model in its collection. ${thenEmit('In the contract source, give the model a collection')}; then run this command again. Or ${LEAVE_OUT.toLowerCase()}`,
+      `A statement renames the documents of a model in its collection. ${thenEmit('Give the model a collection in the contract source')}; then run the command again. Or ${LEAVE_OUT.toLowerCase()}`,
     );
   }
   if (from === to) return UNCHANGED;
@@ -1358,7 +1358,7 @@ function planFieldRename(
       'it renames _id',
       changed === undefined
         ? `MongoDB does not let a document change its _id. ${LEAVE_OUT}`
-        : `${changed}, and MongoDB does not let a document change its _id. ${thenEmit(`Give the field its stored name ${JSON.stringify(fromStored)} again (with @map(${JSON.stringify(fromStored)}) in PSL)`)}; then run this command again.`,
+        : `${changed}, and MongoDB does not let a document change its _id. ${thenEmit(`Give the field its stored name ${JSON.stringify(fromStored)} again (with @map(${JSON.stringify(fromStored)}) in PSL)`)}; then run the command again.`,
     );
   }
   const unsafeFrom = unrewritableFieldNameReason(fromStored);
@@ -1367,7 +1367,7 @@ function planFieldRename(
       `the stored name "${fromStored}" cannot be rewritten`,
       changed === undefined
         ? `${unsafeFrom}, so a statement cannot move its values. Rename it in the database yourself, or ${LEAVE_OUT.toLowerCase()}`
-        : `${changed}. ${unsafeFrom}, so the plan cannot move its values. ${thenEmit(`Give the field its stored name ${JSON.stringify(fromStored)} again (with @map(${JSON.stringify(fromStored)}) in PSL)`)}; then run this command again.`,
+        : `${changed}. ${unsafeFrom}, so the plan cannot move its values. ${thenEmit(`Give the field its stored name ${JSON.stringify(fromStored)} again (with @map(${JSON.stringify(fromStored)}) in PSL)`)}; then run the command again.`,
     );
   }
   const unsafeTo = unrewritableFieldNameReason(toStored);
@@ -1375,8 +1375,8 @@ function planFieldRename(
     return refuse(
       `the stored name "${toStored}" cannot be written`,
       changed === undefined
-        ? `${unsafeTo}. ${thenEmit('In the contract source, give the field, with @map, a stored name without "." that does not start with "$"')}; then run this command again. Or ${LEAVE_OUT.toLowerCase()}`
-        : `${changed}. ${unsafeTo}. ${thenEmit('In the contract source, give the field, with @map, a stored name without "." that does not start with "$"')}; then run this command again.`,
+        ? `${unsafeTo}. ${thenEmit('Give the field a stored name without "." that does not start with "$", with @map in the contract source')}; then run the command again. Or ${LEAVE_OUT.toLowerCase()}`
+        : `${changed}. ${unsafeTo}. ${thenEmit('Give the field a stored name without "." that does not start with "$", with @map in the contract source')}; then run the command again.`,
     );
   }
   if (statement !== undefined && collection !== destinationCollection) {
@@ -1389,8 +1389,8 @@ function planFieldRename(
     return refuse(
       `collection "${collection}" is a time-series collection`,
       changed === undefined
-        ? `${TIME_SERIES_UPDATES}, so a statement cannot move the values of a field in them. ${thenEmit(`Give the field its stored name ${JSON.stringify(fromStored)} again (with @map(${JSON.stringify(fromStored)}) in PSL)`)}; then run this command again without this statement.`
-        : `${changed}, and ${TIME_SERIES_UPDATES}, so the plan cannot move the values of a field in them. ${thenEmit(`Give the field its stored name ${JSON.stringify(fromStored)} again (with @map(${JSON.stringify(fromStored)}) in PSL)`)}; then run this command again.`,
+        ? `${TIME_SERIES_UPDATES}, so a statement cannot move the values of a field in them. ${thenEmit(`Give the field its stored name ${JSON.stringify(fromStored)} again (with @map(${JSON.stringify(fromStored)}) in PSL)`)}; then run the command again without this statement.`
+        : `${changed}, and ${TIME_SERIES_UPDATES}, so the plan cannot move the values of a field in them. ${thenEmit(`Give the field its stored name ${JSON.stringify(fromStored)} again (with @map(${JSON.stringify(fromStored)}) in PSL)`)}; then run the command again.`,
     );
   }
   if (statement !== undefined && statementLabel !== undefined) {
@@ -1454,7 +1454,7 @@ function planFieldRename(
             'holding',
           )
         : '';
-    const sharedWhy = `${sharedCollectionWhy(collection, others, 'renaming the field would rename it in the documents')} To change it, ${changed === undefined ? `${SEPARATE_THE_MODELS}.` : `move the models to separate collections. Or ${changeInContractSource(`give the field its stored name ${JSON.stringify(fromStored)} again`)}; then run this command again.`}${earlier}`;
+    const sharedWhy = `${sharedCollectionWhy(collection, others, 'renaming the field would rename it in the documents')} To change it, ${changed === undefined ? `${SEPARATE_THE_MODELS}.` : `move the models to separate collections. Or ${changeInContractSource(`give the field its stored name ${JSON.stringify(fromStored)} again`)}; then run the command again.`}${earlier}`;
     return refuse(
       `${modelNamesText(others)} ${others.length === 1 ? 'stores' : 'store'} field ${JSON.stringify(fromStored)} in the same collection, ${JSON.stringify(collection)}`,
       changed === undefined ? sharedWhy : `${changed}. ${sharedWhy}`,

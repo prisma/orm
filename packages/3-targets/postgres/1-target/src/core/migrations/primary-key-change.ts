@@ -125,7 +125,7 @@ function foreignKeyName(at: ForeignKeyAt): string {
 }
 
 const migrationNewAdvice =
-  'write the change as its own migration with prisma migration new, dropping that foreign key before the key change and adding it back after it.';
+  'write the change as its own migration with `prisma migration new`, dropping that foreign key before the key change and adding it back after it.';
 
 function quotedTable(at: ForeignKeyAt): string {
   return `"${at.ddlSchemaName}"."${at.tableName}"`;
@@ -150,13 +150,13 @@ function blockedKeyChange(
 function controlPolicyRefusal(change: KeyChange, at: ForeignKeyAt, declared: boolean) {
   const table = quotedTable(at);
   const dbUpdateAdvice = declared
-    ? `With db update, drop that foreign key yourself; then ${thenEmit('leave it out of the contract source')}; then run db update. Then, if you still want the foreign key, ${thenEmit('add it back to the database yourself and to the contract source')}; then run db update again.`
-    : 'With db update, drop that foreign key yourself; then run db update; then add the foreign key back if you still want it.';
+    ? `With \`prisma db update\`, drop that foreign key yourself; then ${thenEmit('leave it out of the contract source')}; then run \`prisma db update\`. Then, if you still want the foreign key, ${thenEmit('add it back to the database yourself and to the contract source')}; then run \`prisma db update\` again.`
+    : 'With `prisma db update`, drop that foreign key yourself; then run `prisma db update`; then add the foreign key back if you still want it.';
   return blockedKeyChange(
     change,
     at,
     `the control policy does not let this plan change ${table}`,
-    `With migration plan, ${thenEmit(`in the contract source, give ${table} a control policy that lets this plan change it`)}; then plan again. Or ${migrationNewAdvice} ${dbUpdateAdvice}`,
+    `With \`prisma migration plan\`, ${thenEmit(`in the contract source, give ${table} a control policy that lets this plan change it`)}; then plan again. Or ${migrationNewAdvice} ${dbUpdateAdvice}`,
   );
 }
 
@@ -176,7 +176,7 @@ function undeclaredTableRefusal(change: KeyChange, at: ForeignKeyAt) {
     change,
     at,
     `the contract does not declare ${table}`,
-    `This plan allows only additive changes, as db init does, so it cannot change a primary key. Run db update instead, which drops ${table} together with its foreign key. To keep ${table}, first ${thenEmit(`add ${table} to the contract source`)}; then run db update.`,
+    `This plan allows only additive changes, as \`prisma db init\` does, so it cannot change a primary key. Run \`prisma db update\` instead, which drops ${table} together with its foreign key. To keep ${table}, first ${thenEmit(`add ${table} to the contract source`)}; then run \`prisma db update\`.`,
   );
 }
 
@@ -185,7 +185,7 @@ function removedForeignKeyRefusal(change: KeyChange, at: ForeignKeyAt) {
     change,
     at,
     `the contract leaves that foreign key out of ${quotedTable(at)}`,
-    'This plan allows only additive changes, as db init does, so it can neither drop that foreign key nor change a primary key. Run db update instead, which drops that foreign key before the key change.',
+    'This plan allows only additive changes, as `prisma db init` does, so it can neither drop that foreign key nor change a primary key. Run `prisma db update` instead, which drops that foreign key before the key change.',
   );
 }
 
@@ -195,7 +195,7 @@ function undeclaredSchemaRefusal(change: KeyChange, at: ForeignKeyAt) {
     change,
     at,
     `the contract does not declare schema "${at.ddlSchemaName}", whose tables a plan never drops`,
-    `With migration plan, ${changeInContractSource(`declare ${table}`)}; then plan again. Or ${migrationNewAdvice} With db update, drop that foreign key yourself; then run db update; then add the foreign key back if you still want it.`,
+    `With \`prisma migration plan\`, ${changeInContractSource(`declare ${table}`)}; then plan again. Or ${migrationNewAdvice} With \`prisma db update\`, drop that foreign key yourself; then run \`prisma db update\`; then add the foreign key back if you still want it.`,
   );
 }
 

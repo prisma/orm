@@ -26,7 +26,7 @@ describe('subjectsOfCalls for a table whose model keeps its name', () => {
         loss: 'drop',
         label: 'Drop',
         keepDataAdvice:
-          'To keep its rows, rename table "profiles" to "people" instead. The plan does not rename it: a plan renames the table of a model that keeps its name only on a target that plans table renames, when the control policy of the table is "managed" in both contracts, every model stored in it moves to the new table, and no model moves there from another table. With db update, rename the table in the database yourself with ALTER TABLE "profiles" RENAME TO "people"; then run prisma db update. With migration plan, write the rename as a migration of its own instead. That migration leads to the contract as it is when you write it, so first undo every other change to the contract source, leaving only the new table name; then run `prisma contract emit`. Then run prisma migration new --name <name> --from <hash of the migration the database is at>; then add this.renameTable("profiles", "people") to the operations of its migration.ts; then run node on that migration.ts, which writes ops.json; then run prisma db migrate. Then make the rest of the change again; then run `prisma contract emit`; then plan it with prisma migration plan.',
+          'To keep its rows, rename table "profiles" to "people" instead. The plan does not rename it: a plan renames the table of a model that keeps its name only on a target that plans table renames, when the control policy of the table is "managed" in both contracts, every model stored in it moves to the new table, and no model moves there from another table. With `prisma db update`, rename the table in the database yourself with ALTER TABLE "profiles" RENAME TO "people"; then run `prisma db update`. With `prisma migration plan`, write the rename as a migration of its own instead. That migration leads to the contract as it is when you write it, so first undo every other change to the contract source, leaving only the new table name; then run `prisma contract emit`. Then run `prisma migration new --name <name> --from <hash of the migration the database is at>`; then add this.renameTable("profiles", "people") to the operations of its migration.ts; then run node on that migration.ts, which writes ops.json; then run `prisma db migrate`. Then make the rest of the change again; then run `prisma contract emit`; then plan it with `prisma migration plan`.',
       },
     ]);
   });
@@ -100,7 +100,7 @@ describe('subjectsOfCalls for a table whose model keeps its name', () => {
         loss: 'drop',
         label: 'Drop',
         keepDataAdvice:
-          'The destination stores models "app.Member" and "app.User" in table "people", and the origin stores them in different tables, so their storage is being merged. Keeping their rows is a data migration, which a plan does not write. With migration plan, write this change as a hand-written migration instead: run prisma migration new, and in the operations of the migration.ts it writes, rewrite the rows of models "app.Member" and "app.User" into table "people" yourself, with the other operations of the change. Then run that migration.ts to emit its ops.json.',
+          'The destination stores models "app.Member" and "app.User" in table "people", and the origin stores them in different tables, so their storage is being merged. Keeping their rows is a data migration, which a plan does not write. With `prisma migration plan`, write this change as a hand-written migration instead: run prisma migration new, and in the operations of the migration.ts it writes, rewrite the rows of models "app.Member" and "app.User" into table "people" yourself, with the other operations of the change. Then run that migration.ts to emit its ops.json.',
       })),
     );
   });
@@ -131,7 +131,7 @@ describe('subjectsOfCalls for a table whose model keeps its name', () => {
         loss: 'drop',
         label: 'Drop',
         keepDataAdvice:
-          'The origin stores models "app.Bug" and "app.Task" in table "tasks", and the destination stores them in different tables, so their storage is being split. Keeping their rows is a data migration, which a plan does not write. With migration plan, write this change as a hand-written migration instead: run prisma migration new, and in the operations of the migration.ts it writes, rewrite the rows of model "app.Bug" into table "bugs" and the rows of model "app.Task" into table "work" yourself, with the other operations of the change. Then run that migration.ts to emit its ops.json.',
+          'The origin stores models "app.Bug" and "app.Task" in table "tasks", and the destination stores them in different tables, so their storage is being split. Keeping their rows is a data migration, which a plan does not write. With `prisma migration plan`, write this change as a hand-written migration instead: run prisma migration new, and in the operations of the migration.ts it writes, rewrite the rows of model "app.Bug" into table "bugs" and the rows of model "app.Task" into table "work" yourself, with the other operations of the change. Then run that migration.ts to emit its ops.json.',
       },
     ]);
   });

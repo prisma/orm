@@ -142,7 +142,7 @@ describe('SQLite planner table-name case guard', () => {
     ]);
     expect(result.conflicts[0]?.summary).toContain('MIGRATION.TABLE_NAME_CASE_CHANGED');
     expect(result.conflicts[0]?.why).toContain(
-      'in a project with migration history: make the rename its own change of the contract source; then run `prisma contract emit`; then create its migration with prisma migration new --from <hash of the migration the database is at>; then add ...this.renameTable({ table: "userProfile", to: "UserProfile" }) to the migration\'s operations, which renames the table and the objects named after it.',
+      'in a project with migration history: make the rename its own change of the contract source; then run `prisma contract emit`; then create its migration with `prisma migration new --from <hash of the migration the database is at>`; then add ...this.renameTable({ table: "userProfile", to: "UserProfile" }) to the migration\'s operations, which renames the table and the objects named after it.',
     );
     expect(result.conflicts[0]?.why).not.toContain('--rename');
     expect(result.conflicts[0]?.why).toMatch(
@@ -156,7 +156,7 @@ describe('SQLite planner table-name case guard', () => {
     expect(result.kind).toBe('failure');
     if (result.kind !== 'failure') return;
     expect(result.conflicts[0]?.why).toContain(
-      'In a project that uses db update, rename the table by hand with ALTER TABLE "userProfile" RENAME TO "_prisma_rename_UserProfile" and ALTER TABLE "_prisma_rename_UserProfile" RENAME TO "UserProfile"; then run db update.',
+      'In a project that uses db update, rename the table by hand with ALTER TABLE "userProfile" RENAME TO "_prisma_rename_UserProfile" and ALTER TABLE "_prisma_rename_UserProfile" RENAME TO "UserProfile"; then run `prisma db update`.',
     );
   });
 

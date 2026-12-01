@@ -213,7 +213,7 @@ function embeddedModelChanges(
 
 /** A change of the contract source that leaves the key as the origin has it, then the run again. */
 function keptInContract(keep: string): string {
-  return `${changeInContractSource(keep)}; then run this command again`;
+  return `${changeInContractSource(keep)}; then run the command again`;
 }
 
 /** The field a key change is about, as a refusal names it. */
