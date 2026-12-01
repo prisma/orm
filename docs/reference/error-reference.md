@@ -1261,7 +1261,7 @@ A name the caller passed is not a field of the model, or of the variant the coll
 
 A shorthand equality filter targets a field whose codec does not support equality comparisons (lacks the equality trait), such as a PostgreSQL `Json` field, which is a `json` column. To filter a JSON field by equality, declare it `Json(storage: jsonb)`. Payload: `model`, `field`, `trait`.
 
-ORM comparisons also raise it for a prepared operand they cannot use: a nullable prepared parameter in an ordering, pattern or fixed-list comparison (payload `parameter`); a list parameter in `in` or `notIn` that may be null (payload `parameter`) or may hold null elements (payload `op`); a list parameter in a comparison other than `in` and `notIn` (payload `parameter`, `op`); any expression given to `in` or `notIn` on a list field, and an `in` or `notIn` operand that is neither an array nor an expression (payload `op`).
+ORM comparisons also raise it for a prepared operand they cannot use: a nullable prepared parameter in an ordering, pattern or fixed-list comparison (payload `parameter`); a list parameter in `in` or `notIn` that may be null (payload `parameter`) or may hold null elements (payload `op` and `parameter`); a list parameter in a comparison other than `in` and `notIn`, or as one item of a fixed list (payload `parameter`, `op`); any expression given to `in` or `notIn` on a list field, and an `in` or `notIn` operand that is neither an array nor an expression (payload `op`).
 
 ### ORM.GROUP_BY_FIELD_MISSING
 

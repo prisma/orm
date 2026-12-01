@@ -542,7 +542,12 @@ const byIds = await db.prepare(
 );
 ```
 
-The list parameter must have the field's codec, and neither the list nor its elements may be null: a `null` element makes `notIn` exclude every row, and a `null` list makes the filter match nothing. A list field does not take one, because its `in` compares whole lists, and no comparison other than `in` and `notIn` takes one. The types refuse all of these. At run time the comparison refuses, with `ORM.FILTER_UNSUPPORTED`, a nullable or element-nullable list parameter, one on a list field and one in another comparison; the codec match is checked by the types only. Only the declaration is checked against these rules, not the values passed to `query`: a value that is not an array fails when the statement runs, with `RUNTIME.ENCODE_FAILED`. The list parameter also works in relation filters such as `user.posts.some((post) => post.id.in(params.ids))`.
+- The list parameter must have the field's codec. The types check this; nothing checks it at run time.
+- Neither the list nor its elements may be null: a `null` element makes `notIn` exclude every row, and a `null` list makes the filter match nothing.
+- A list field does not take one, because its `in` compares whole lists. No comparison other than `in` and `notIn` takes one, and neither does an item of a fixed list (`user.id.in([params.ids])`).
+- The types refuse all of these. At run time the comparison refuses each of them except a codec mismatch with `ORM.FILTER_UNSUPPORTED`.
+- The values passed to `query` are checked only for being an array: a value that is not an array fails when the statement runs, with `RUNTIME.ENCODE_FAILED`.
+- The list parameter also works in relation filters such as `user.posts.some((post) => post.id.in(params.ids))`.
 
 ORM equality and inequality accept nullable prepared parameters: two nulls compare equal, and null differs from every non-null value. Declaration nullability selects the null-safe operator when the ORM callback or shorthand comparison is created, so the SQL stays fixed across invocations. Ordering, pattern and list comparisons still reject nullable prepared operands with `ORM.FILTER_UNSUPPORTED`. Ordering comparisons accept a nullable column of the same codec as the operand, such as `user.id.gt(user.invitedById)`; they render plain SQL `>`/`<`/`>=`/`<=`, so a row where either side is NULL does not match. A nullable column can still be compared to a non-nullable parameter; literal-null filters retain their existing null checks. Raw SQL remains opaque, including its interpolations: ORM does not parse, rewrite or reject raw SQL based on parameter nullability. Hand-authored structured ASTs and SQL-builder comparisons retain their explicit operators; ORM does not rewrite them.
 
