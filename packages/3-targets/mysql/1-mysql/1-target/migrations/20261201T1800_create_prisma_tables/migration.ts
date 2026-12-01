@@ -183,28 +183,33 @@ function standaloneName(table: string): string {
 }
 
 /**
- * Nothing that dropping the table would break or drop with it: a view, trigger, routine or scheduled event of this database that names the table, a trigger on it, or a foreign key of a table in this database or another that references it. Views, triggers, routines and events of other databases are not checked, since reading them needs privileges on those databases. A table that does not exist passes.
+ * Nothing that dropping the table would break, drop with it or lose: a view of this database or of another that names the table, a trigger, routine or scheduled event of this database that names it, a trigger or check constraint on it, or a foreign key of a table in this database or another that references it. A view or routine of this database whose definition the role cannot read counts, since nothing then shows it does not name the table. Views of other databases the role cannot see, and triggers, routines and events of other databases, are not checked. A table that does not exist passes.
  */
 function absentOrNothingDependsOn(table: string) {
   const pattern = standaloneName(table);
   return {
     sql: `SELECT NOT ${isBaseTable} OR (
-  NOT EXISTS (SELECT 1 FROM information_schema.VIEWS WHERE TABLE_SCHEMA = DATABASE() AND LOWER(VIEW_DEFINITION) REGEXP ?)
+  NOT EXISTS (
+    SELECT 1 FROM information_schema.VIEWS
+    WHERE (TABLE_SCHEMA = DATABASE() AND (VIEW_DEFINITION = '' OR LOWER(VIEW_DEFINITION) REGEXP ?))
+      OR (TABLE_SCHEMA <> DATABASE() AND LOCATE(CONCAT('\`', LOWER(DATABASE()), '\`.\`', ?, '\`'), LOWER(VIEW_DEFINITION)) > 0)
+  )
   AND NOT EXISTS (SELECT 1 FROM information_schema.TRIGGERS WHERE TRIGGER_SCHEMA = DATABASE() AND (EVENT_OBJECT_TABLE = ? OR LOWER(ACTION_STATEMENT) REGEXP ?))
-  AND NOT EXISTS (SELECT 1 FROM information_schema.ROUTINES WHERE ROUTINE_SCHEMA = DATABASE() AND LOWER(ROUTINE_DEFINITION) REGEXP ?)
+  AND NOT EXISTS (SELECT 1 FROM information_schema.ROUTINES WHERE ROUTINE_SCHEMA = DATABASE() AND (ROUTINE_DEFINITION IS NULL OR LOWER(ROUTINE_DEFINITION) REGEXP ?))
   AND NOT EXISTS (SELECT 1 FROM information_schema.EVENTS WHERE EVENT_SCHEMA = DATABASE() AND LOWER(EVENT_DEFINITION) REGEXP ?)
+  AND NOT EXISTS (SELECT 1 FROM information_schema.TABLE_CONSTRAINTS WHERE CONSTRAINT_SCHEMA = DATABASE() AND TABLE_NAME = ? AND CONSTRAINT_TYPE = 'CHECK')
   AND NOT EXISTS (
     SELECT 1 FROM information_schema.KEY_COLUMN_USAGE
     WHERE REFERENCED_TABLE_SCHEMA = DATABASE() AND REFERENCED_TABLE_NAME = ?
       AND NOT (TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ?)
   )
 ) AS result`,
-    params: [table, pattern, table, pattern, pattern, pattern, table, table],
+    params: [table, pattern, table, table, pattern, pattern, pattern, table, table, table],
   };
 }
 
 /**
- * Whether `prisma_signatures` has the columns every release of this major reads the `_prisma` space's row through. A later release of this major may add columns and tables, and this migration runs again when a command cannot see the space's row, so it takes such tables as Prisma's in any later form and leaves each table's form to the checks of its columns.
+ * Whether `prisma_signatures` has the columns every release of this major reads the `_prisma` space's row through. A later release of this major may add columns to it, and this migration runs again when a command cannot see the space's row, so it takes `prisma_signatures` as Prisma's in any later form by those columns. It vouches for that table alone: MySQL commits each statement of this migration as it runs, so a run that stopped once it created `prisma_signatures` would otherwise take a project's own `prisma_config` or `prisma_ledger` as Prisma's.
  */
 const holdsPrismaSignatures = `(
   SELECT COUNT(*) FROM information_schema.COLUMNS
@@ -279,7 +284,7 @@ export default class M extends Migration {
             meta: { tableHoldsOnlyColumns: { table: table.name, columns: columnNames(table) } },
           },
           {
-            description: `No view, trigger, routine or scheduled event may name table "${table.name}", which the release candidates of Prisma 8 created, and no trigger may be on it or foreign key reference it, because Prisma drops it once its rows are moved into its own tables, and MySQL would drop a trigger on it with it, leave a view, routine or event that names it pointing at nothing, and refuse to drop a table a foreign key references. Drop each such view, trigger, routine or event, then create it again over Prisma's own tables once the command has run; drop each such foreign key with ALTER TABLE <table> DROP FOREIGN KEY <name>.`,
+            description: `No view, trigger, routine or scheduled event may name table "${table.name}", which the release candidates of Prisma 8 created, no trigger or check constraint may be on it, and no foreign key may reference it, because Prisma drops it once its rows are moved into its own tables, and MySQL would drop a trigger or check constraint on it with it, leave a view, routine or event that names it pointing at nothing, and refuse to drop a table a foreign key references. A view of another database counts when it names the table, and a view or routine of this database whose definition the role cannot read counts, since nothing then shows it does not name the table. Drop each such view, trigger, routine or event, then create it again over Prisma's own tables once the command has run; drop each such check constraint with ALTER TABLE \`${table.name}\` DROP CHECK <name>, and each such foreign key with ALTER TABLE <table> DROP FOREIGN KEY <name>. For a routine whose definition the role cannot read, grant the role the privilege to read routine definitions, or have the routine's definer check it.`,
             ...absentOrNothingDependsOn(table.name),
             meta: { tableDependents: { table: table.name } },
           },
@@ -302,11 +307,29 @@ export default class M extends Migration {
             },
             {
               description: `Table "${table.name}" must have no columns but Prisma's, ${listedColumns(table)}, because Prisma keeps its own records in a table of this name and never mixes them with a project's own, so a table "${table.name}" with other columns is the project's own. Rename it with RENAME TABLE \`${table.name}\` TO <other table>, change the contract and every other place that names it to the new name, then run the command again.`,
-              sql: `SELECT ${holdsPrismaSignatures} OR ${hasOnlyColumns(table)} AS result`,
+              sql:
+                table.name === 'prisma_signatures'
+                  ? `SELECT ${holdsPrismaSignatures} OR ${hasOnlyColumns(table)} AS result`
+                  : `SELECT ${hasOnlyColumns(table)} AS result`,
               params: [table.name],
               meta: { tableHoldsOnlyColumns: { table: table.name, columns: columnNames(table) } },
             },
           ]),
+          {
+            description: `Table "prisma_config", when it exists, must have column "id" as its primary key, and no other key column, and the check constraint "${CONFIG_CHECK}", because Prisma keeps the database's policies in its one row, id 1, and writes that row by its key.`,
+            sql: `SELECT NOT ${isBaseTable} OR (
+  (SELECT COUNT(*) FROM information_schema.KEY_COLUMN_USAGE WHERE ${inDatabase} AND CONSTRAINT_NAME = 'PRIMARY') = 1
+  AND EXISTS (SELECT 1 FROM information_schema.KEY_COLUMN_USAGE WHERE ${inDatabase} AND CONSTRAINT_NAME = 'PRIMARY' AND LOWER(COLUMN_NAME) = 'id')
+  AND EXISTS (SELECT 1 FROM information_schema.TABLE_CONSTRAINTS WHERE CONSTRAINT_SCHEMA = DATABASE() AND TABLE_NAME = ? AND CONSTRAINT_TYPE = 'CHECK' AND CONSTRAINT_NAME = ?)
+) AS result`,
+            params: [
+              'prisma_config',
+              'prisma_config',
+              'prisma_config',
+              'prisma_config',
+              CONFIG_CHECK,
+            ],
+          },
           {
             description: `No table but "prisma_config" may have a check constraint named "${CONFIG_CHECK}", because Prisma gives "prisma_config" a check constraint of this name, and MySQL keeps check constraint names for the whole database, so creating the table would fail. Drop the constraint with ALTER TABLE <table> DROP CHECK ${CONFIG_CHECK}, add it again under another name, then run the command again.`,
             sql: `SELECT VERSION() LIKE '%MariaDB%' OR NOT EXISTS (

@@ -6,7 +6,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "495e1ca7edcf95d1",
-    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. The shared SQL-family type for a marker read gained the kind `earlier-release`, which only PostgreSQL returns today (prisma/orm#31234). It uses ColumnDefault, ContractFieldType, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. The shared SQL-family type for a signature read gained the kind `earlier-release`, which only PostgreSQL returns today (prisma/orm#31234)."
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. The shared SQL-family type for a marker read gained the kind `earlier-release`, which PostgreSQL returns since prisma/orm#31234, and MySQL and MariaDB now return too, for missing tables and for a move of the release candidates' tables that stopped part way. It uses ColumnDefault, ContractFieldType, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. The shared SQL-family type for a signature read gained the kind `earlier-release`, which PostgreSQL returns since prisma/orm#31234, and MySQL and MariaDB now return too, for missing tables and for a move of the release candidates' tables that stopped part way."
   },
   {
     "path": "./adapter",
@@ -78,7 +78,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "495e1ca7edcf95d1",
-    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. The shared SQL-family type for a marker read gained the kind `earlier-release`, which only PostgreSQL returns today (prisma/orm#31234). It uses ColumnDefault, ContractFieldType, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. The shared SQL-family type for a signature read gained the kind `earlier-release`, which only PostgreSQL returns today (prisma/orm#31234)."
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. The shared SQL-family type for a marker read gained the kind `earlier-release`, which PostgreSQL returns since prisma/orm#31234, and MySQL and MariaDB now return too, for missing tables and for a move of the release candidates' tables that stopped part way. It uses ColumnDefault, ContractFieldType, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. The shared SQL-family type for a signature read gained the kind `earlier-release`, which PostgreSQL returns since prisma/orm#31234, and MySQL and MariaDB now return too, for missing tables and for a move of the release candidates' tables that stopped part way."
   },
   {
     "path": "./adapter/runtime",
@@ -96,7 +96,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "f43c9e3e17ee81f5",
-    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. The shared SQL-family type for a marker read gained the kind `earlier-release`, which only PostgreSQL returns today (prisma/orm#31234). It uses ColumnDefault, ContractFieldType, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. The shared SQL-family type for a signature read gained the kind `earlier-release`, which only PostgreSQL returns today (prisma/orm#31234)."
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. The shared SQL-family type for a marker read gained the kind `earlier-release`, which PostgreSQL returns since prisma/orm#31234, and MySQL and MariaDB now return too, for missing tables and for a move of the release candidates' tables that stopped part way. It uses ColumnDefault, ContractFieldType, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. The shared SQL-family type for a signature read gained the kind `earlier-release`, which PostgreSQL returns since prisma/orm#31234, and MySQL and MariaDB now return too, for missing tables and for a move of the release candidates' tables that stopped part way."
   },
   {
     "path": "./adapter/sql-renderer",
@@ -1068,7 +1068,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "6d1b5de66768d3f3",
-    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. The shared SQL-family type for a marker read gained the kind `earlier-release`, which only PostgreSQL returns today (prisma/orm#31234). The shared SQL-family type for a signature read gained the kind `earlier-release`, which only PostgreSQL returns today (prisma/orm#31234)."
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. The shared SQL-family type for a marker read gained the kind `earlier-release`, which PostgreSQL returns since prisma/orm#31234, and MySQL and MariaDB now return too, for missing tables and for a move of the release candidates' tables that stopped part way. The shared SQL-family type for a signature read gained the kind `earlier-release`, which PostgreSQL returns since prisma/orm#31234, and MySQL and MariaDB now return too, for missing tables and for a move of the release candidates' tables that stopped part way."
   },
   {
     "path": "./adapter",
@@ -1077,7 +1077,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "436215d49100f1da",
-    "reason": "The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. The shared SQL-family type for a marker read gained the kind `earlier-release`, which only PostgreSQL returns today (prisma/orm#31234). It also uses ContractFieldType, ColumnDefault, SyntaxKind and TokenKind, which now carry one too. The shared SQL-family type for a signature read gained the kind `earlier-release`, which only PostgreSQL returns today (prisma/orm#31234)."
+    "reason": "The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. The shared SQL-family type for a marker read gained the kind `earlier-release`, which PostgreSQL returns since prisma/orm#31234, and MySQL and MariaDB now return too, for missing tables and for a move of the release candidates' tables that stopped part way. It also uses ContractFieldType, ColumnDefault, SyntaxKind and TokenKind, which now carry one too. The shared SQL-family type for a signature read gained the kind `earlier-release`, which PostgreSQL returns since prisma/orm#31234, and MySQL and MariaDB now return too, for missing tables and for a move of the release candidates' tables that stopped part way."
   },
   {
     "path": "./adapter/runtime",
@@ -1086,7 +1086,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "6d1b5de66768d3f3",
-    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. The shared SQL-family type for a marker read gained the kind `earlier-release`, which only PostgreSQL returns today (prisma/orm#31234). The shared SQL-family type for a signature read gained the kind `earlier-release`, which only PostgreSQL returns today (prisma/orm#31234)."
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. The shared SQL-family type for a marker read gained the kind `earlier-release`, which PostgreSQL returns since prisma/orm#31234, and MySQL and MariaDB now return too, for missing tables and for a move of the release candidates' tables that stopped part way. The shared SQL-family type for a signature read gained the kind `earlier-release`, which PostgreSQL returns since prisma/orm#31234, and MySQL and MariaDB now return too, for missing tables and for a move of the release candidates' tables that stopped part way."
   },
   {
     "path": "./adapter/runtime",
@@ -1095,7 +1095,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "436215d49100f1da",
-    "reason": "The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. The shared SQL-family type for a marker read gained the kind `earlier-release`, which only PostgreSQL returns today (prisma/orm#31234). It also uses ContractFieldType, ColumnDefault, SyntaxKind and TokenKind, which now carry one too. The shared SQL-family type for a signature read gained the kind `earlier-release`, which only PostgreSQL returns today (prisma/orm#31234)."
+    "reason": "The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. The shared SQL-family type for a marker read gained the kind `earlier-release`, which PostgreSQL returns since prisma/orm#31234, and MySQL and MariaDB now return too, for missing tables and for a move of the release candidates' tables that stopped part way. It also uses ContractFieldType, ColumnDefault, SyntaxKind and TokenKind, which now carry one too. The shared SQL-family type for a signature read gained the kind `earlier-release`, which PostgreSQL returns since prisma/orm#31234, and MySQL and MariaDB now return too, for missing tables and for a move of the release candidates' tables that stopped part way."
   },
   {
     "path": "./target",
@@ -1104,7 +1104,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "a32fbef6b1fcd1ad",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). The descriptor also gives `readOperations`, which reads a migration's `ops.json` and refuses a key the format does not define (prisma/orm#31200). The shared SQL-family type for a runner's error codes gained `MIGRATION.PRISMA_TABLES_MISSING`, which only PostgreSQL returns today (prisma/orm#31234). It also uses MysqlObjectType, which now carries a catch-all member. The control target MySQL builds now carries the `_prisma` contract space of Prisma's own tables, which MariaDB's carries too, so `contractSpace` is one of the keys a target that extends MySQL does not supply."
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). The descriptor also gives `readOperations`, which reads a migration's `ops.json` and refuses a key the format does not define (prisma/orm#31200). The shared SQL-family type for a runner's error codes gained `MIGRATION.PRISMA_TABLES_MISSING`, which PostgreSQL returns since prisma/orm#31234, and MySQL and MariaDB now return too, for missing tables and for a move of the release candidates' tables that stopped part way. It also uses MysqlObjectType, which now carries a catch-all member. The control target MySQL builds now carries the `_prisma` contract space of Prisma's own tables, which MariaDB's carries too, so `contractSpace` is one of the keys a target that extends MySQL does not supply."
   },
   {
     "path": "./target",
@@ -1113,7 +1113,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "470a1748d58bbafd",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). The shared SQL-family type for a runner's error codes gained `MIGRATION.PRISMA_TABLES_MISSING`, which only PostgreSQL returns today (prisma/orm#31234). It also uses MysqlObjectType, which now carries a catch-all member."
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). The shared SQL-family type for a runner's error codes gained `MIGRATION.PRISMA_TABLES_MISSING`, which PostgreSQL returns since prisma/orm#31234, and MySQL and MariaDB now return too, for missing tables and for a move of the release candidates' tables that stopped part way. It also uses MysqlObjectType, which now carries a catch-all member."
   },
   {
     "path": "./target/control",
@@ -1122,7 +1122,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "a32fbef6b1fcd1ad",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). The descriptor also gives `readOperations`, which reads a migration's `ops.json` and refuses a key the format does not define (prisma/orm#31200). The shared SQL-family type for a runner's error codes gained `MIGRATION.PRISMA_TABLES_MISSING`, which only PostgreSQL returns today (prisma/orm#31234). It also uses MysqlObjectType, which now carries a catch-all member. The control target MySQL builds now carries the `_prisma` contract space of Prisma's own tables, which MariaDB's carries too, so `contractSpace` is one of the keys a target that extends MySQL does not supply."
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). The descriptor also gives `readOperations`, which reads a migration's `ops.json` and refuses a key the format does not define (prisma/orm#31200). The shared SQL-family type for a runner's error codes gained `MIGRATION.PRISMA_TABLES_MISSING`, which PostgreSQL returns since prisma/orm#31234, and MySQL and MariaDB now return too, for missing tables and for a move of the release candidates' tables that stopped part way. It also uses MysqlObjectType, which now carries a catch-all member. The control target MySQL builds now carries the `_prisma` contract space of Prisma's own tables, which MariaDB's carries too, so `contractSpace` is one of the keys a target that extends MySQL does not supply."
   },
   {
     "path": "./target/control",
@@ -1131,7 +1131,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "6cc207215e55f6b8",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). The shared SQL-family type for a runner's error codes gained `MIGRATION.PRISMA_TABLES_MISSING`, which only PostgreSQL returns today (prisma/orm#31234). It also uses ArgTypeVariant and MysqlObjectType, which now carry a catch-all member."
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). The shared SQL-family type for a runner's error codes gained `MIGRATION.PRISMA_TABLES_MISSING`, which PostgreSQL returns since prisma/orm#31234, and MySQL and MariaDB now return too, for missing tables and for a move of the release candidates' tables that stopped part way. It also uses ArgTypeVariant and MysqlObjectType, which now carry a catch-all member."
   },
   {
     "path": "./target/migration",
@@ -1140,7 +1140,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "470a1748d58bbafd",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). The shared SQL-family type for a runner's error codes gained `MIGRATION.PRISMA_TABLES_MISSING`, which only PostgreSQL returns today (prisma/orm#31234). It also uses MysqlObjectType, which now carries a catch-all member."
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). The shared SQL-family type for a runner's error codes gained `MIGRATION.PRISMA_TABLES_MISSING`, which PostgreSQL returns since prisma/orm#31234, and MySQL and MariaDB now return too, for missing tables and for a move of the release candidates' tables that stopped part way. It also uses MysqlObjectType, which now carries a catch-all member."
   },
   {
     "path": "./target/marker-lock",

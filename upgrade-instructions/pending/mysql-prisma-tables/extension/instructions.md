@@ -35,7 +35,7 @@ changes:
 
 ## `mysql-prisma-tables-renamed`
 
-Search extension code and tests for `_prisma_marker` and `_prisma_ledger`. In each match, name `prisma_signatures` where the code reads or writes a space's signature (its columns are `space`, `core_hash`, `profile_hash`, `invariants` and `signed_at`), `prisma_config` where it reads or writes the policies (one row, column `policies`), and `prisma_ledger` where it reads the ledger (without `contract_json_before` and `contract_json_after`). Both tables also hold rows for the space `_prisma`; a query that lists every space should leave them out with `WHERE space <> '_prisma'`.
+Search extension code and tests for `_prisma_marker` and `_prisma_ledger`, outside `node_modules`, build output and the extension's recorded migrations. Read the recorded migrations too, but do not edit them: a migration's hash covers its SQL. If a recorded migration that names one of these tables will still run on a database that has not applied it, stop and tell the extension's author that from this release it fails there, because the table no longer exists; the author decides how to replace it. In each other match, name `prisma_signatures` where the code reads or writes a space's signature (its columns are `space`, `core_hash`, `profile_hash`, `invariants` and `signed_at`), `prisma_config` where it reads or writes the policies (one row, column `policies`), and `prisma_ledger` where it reads the ledger (without `contract_json_before` and `contract_json_after`). Both tables also hold rows for the space `_prisma`; a query that lists every space should leave them out with `WHERE space <> '_prisma'`.
 
 ## `mysql-prisma-tables-api-breaks`
 

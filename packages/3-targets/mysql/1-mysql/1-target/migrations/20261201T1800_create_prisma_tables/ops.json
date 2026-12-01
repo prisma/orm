@@ -171,15 +171,17 @@
         }
       },
       {
-        "description": "No view, trigger, routine or scheduled event may name table \"_prisma_marker\", which the release candidates of Prisma 8 created, and no trigger may be on it or foreign key reference it, because Prisma drops it once its rows are moved into its own tables, and MySQL would drop a trigger on it with it, leave a view, routine or event that names it pointing at nothing, and refuse to drop a table a foreign key references. Drop each such view, trigger, routine or event, then create it again over Prisma's own tables once the command has run; drop each such foreign key with ALTER TABLE <table> DROP FOREIGN KEY <name>.",
-        "sql": "SELECT NOT EXISTS (SELECT 1 FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND TABLE_TYPE = 'BASE TABLE') OR (\n  NOT EXISTS (SELECT 1 FROM information_schema.VIEWS WHERE TABLE_SCHEMA = DATABASE() AND LOWER(VIEW_DEFINITION) REGEXP ?)\n  AND NOT EXISTS (SELECT 1 FROM information_schema.TRIGGERS WHERE TRIGGER_SCHEMA = DATABASE() AND (EVENT_OBJECT_TABLE = ? OR LOWER(ACTION_STATEMENT) REGEXP ?))\n  AND NOT EXISTS (SELECT 1 FROM information_schema.ROUTINES WHERE ROUTINE_SCHEMA = DATABASE() AND LOWER(ROUTINE_DEFINITION) REGEXP ?)\n  AND NOT EXISTS (SELECT 1 FROM information_schema.EVENTS WHERE EVENT_SCHEMA = DATABASE() AND LOWER(EVENT_DEFINITION) REGEXP ?)\n  AND NOT EXISTS (\n    SELECT 1 FROM information_schema.KEY_COLUMN_USAGE\n    WHERE REFERENCED_TABLE_SCHEMA = DATABASE() AND REFERENCED_TABLE_NAME = ?\n      AND NOT (TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ?)\n  )\n) AS result",
+        "description": "No view, trigger, routine or scheduled event may name table \"_prisma_marker\", which the release candidates of Prisma 8 created, no trigger or check constraint may be on it, and no foreign key may reference it, because Prisma drops it once its rows are moved into its own tables, and MySQL would drop a trigger or check constraint on it with it, leave a view, routine or event that names it pointing at nothing, and refuse to drop a table a foreign key references. A view of another database counts when it names the table, and a view or routine of this database whose definition the role cannot read counts, since nothing then shows it does not name the table. Drop each such view, trigger, routine or event, then create it again over Prisma's own tables once the command has run; drop each such check constraint with ALTER TABLE `_prisma_marker` DROP CHECK <name>, and each such foreign key with ALTER TABLE <table> DROP FOREIGN KEY <name>. For a routine whose definition the role cannot read, grant the role the privilege to read routine definitions, or have the routine's definer check it.",
+        "sql": "SELECT NOT EXISTS (SELECT 1 FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND TABLE_TYPE = 'BASE TABLE') OR (\n  NOT EXISTS (\n    SELECT 1 FROM information_schema.VIEWS\n    WHERE (TABLE_SCHEMA = DATABASE() AND (VIEW_DEFINITION = '' OR LOWER(VIEW_DEFINITION) REGEXP ?))\n      OR (TABLE_SCHEMA <> DATABASE() AND LOCATE(CONCAT('`', LOWER(DATABASE()), '`.`', ?, '`'), LOWER(VIEW_DEFINITION)) > 0)\n  )\n  AND NOT EXISTS (SELECT 1 FROM information_schema.TRIGGERS WHERE TRIGGER_SCHEMA = DATABASE() AND (EVENT_OBJECT_TABLE = ? OR LOWER(ACTION_STATEMENT) REGEXP ?))\n  AND NOT EXISTS (SELECT 1 FROM information_schema.ROUTINES WHERE ROUTINE_SCHEMA = DATABASE() AND (ROUTINE_DEFINITION IS NULL OR LOWER(ROUTINE_DEFINITION) REGEXP ?))\n  AND NOT EXISTS (SELECT 1 FROM information_schema.EVENTS WHERE EVENT_SCHEMA = DATABASE() AND LOWER(EVENT_DEFINITION) REGEXP ?)\n  AND NOT EXISTS (SELECT 1 FROM information_schema.TABLE_CONSTRAINTS WHERE CONSTRAINT_SCHEMA = DATABASE() AND TABLE_NAME = ? AND CONSTRAINT_TYPE = 'CHECK')\n  AND NOT EXISTS (\n    SELECT 1 FROM information_schema.KEY_COLUMN_USAGE\n    WHERE REFERENCED_TABLE_SCHEMA = DATABASE() AND REFERENCED_TABLE_NAME = ?\n      AND NOT (TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ?)\n  )\n) AS result",
         "params": [
           "_prisma_marker",
           "(^|[^a-z0-9_$])_prisma_marker([^a-z0-9_$]|$)",
           "_prisma_marker",
+          "_prisma_marker",
           "(^|[^a-z0-9_$])_prisma_marker([^a-z0-9_$]|$)",
           "(^|[^a-z0-9_$])_prisma_marker([^a-z0-9_$]|$)",
           "(^|[^a-z0-9_$])_prisma_marker([^a-z0-9_$]|$)",
+          "_prisma_marker",
           "_prisma_marker",
           "_prisma_marker"
         ],
@@ -219,15 +221,17 @@
         }
       },
       {
-        "description": "No view, trigger, routine or scheduled event may name table \"_prisma_ledger\", which the release candidates of Prisma 8 created, and no trigger may be on it or foreign key reference it, because Prisma drops it once its rows are moved into its own tables, and MySQL would drop a trigger on it with it, leave a view, routine or event that names it pointing at nothing, and refuse to drop a table a foreign key references. Drop each such view, trigger, routine or event, then create it again over Prisma's own tables once the command has run; drop each such foreign key with ALTER TABLE <table> DROP FOREIGN KEY <name>.",
-        "sql": "SELECT NOT EXISTS (SELECT 1 FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND TABLE_TYPE = 'BASE TABLE') OR (\n  NOT EXISTS (SELECT 1 FROM information_schema.VIEWS WHERE TABLE_SCHEMA = DATABASE() AND LOWER(VIEW_DEFINITION) REGEXP ?)\n  AND NOT EXISTS (SELECT 1 FROM information_schema.TRIGGERS WHERE TRIGGER_SCHEMA = DATABASE() AND (EVENT_OBJECT_TABLE = ? OR LOWER(ACTION_STATEMENT) REGEXP ?))\n  AND NOT EXISTS (SELECT 1 FROM information_schema.ROUTINES WHERE ROUTINE_SCHEMA = DATABASE() AND LOWER(ROUTINE_DEFINITION) REGEXP ?)\n  AND NOT EXISTS (SELECT 1 FROM information_schema.EVENTS WHERE EVENT_SCHEMA = DATABASE() AND LOWER(EVENT_DEFINITION) REGEXP ?)\n  AND NOT EXISTS (\n    SELECT 1 FROM information_schema.KEY_COLUMN_USAGE\n    WHERE REFERENCED_TABLE_SCHEMA = DATABASE() AND REFERENCED_TABLE_NAME = ?\n      AND NOT (TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ?)\n  )\n) AS result",
+        "description": "No view, trigger, routine or scheduled event may name table \"_prisma_ledger\", which the release candidates of Prisma 8 created, no trigger or check constraint may be on it, and no foreign key may reference it, because Prisma drops it once its rows are moved into its own tables, and MySQL would drop a trigger or check constraint on it with it, leave a view, routine or event that names it pointing at nothing, and refuse to drop a table a foreign key references. A view of another database counts when it names the table, and a view or routine of this database whose definition the role cannot read counts, since nothing then shows it does not name the table. Drop each such view, trigger, routine or event, then create it again over Prisma's own tables once the command has run; drop each such check constraint with ALTER TABLE `_prisma_ledger` DROP CHECK <name>, and each such foreign key with ALTER TABLE <table> DROP FOREIGN KEY <name>. For a routine whose definition the role cannot read, grant the role the privilege to read routine definitions, or have the routine's definer check it.",
+        "sql": "SELECT NOT EXISTS (SELECT 1 FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND TABLE_TYPE = 'BASE TABLE') OR (\n  NOT EXISTS (\n    SELECT 1 FROM information_schema.VIEWS\n    WHERE (TABLE_SCHEMA = DATABASE() AND (VIEW_DEFINITION = '' OR LOWER(VIEW_DEFINITION) REGEXP ?))\n      OR (TABLE_SCHEMA <> DATABASE() AND LOCATE(CONCAT('`', LOWER(DATABASE()), '`.`', ?, '`'), LOWER(VIEW_DEFINITION)) > 0)\n  )\n  AND NOT EXISTS (SELECT 1 FROM information_schema.TRIGGERS WHERE TRIGGER_SCHEMA = DATABASE() AND (EVENT_OBJECT_TABLE = ? OR LOWER(ACTION_STATEMENT) REGEXP ?))\n  AND NOT EXISTS (SELECT 1 FROM information_schema.ROUTINES WHERE ROUTINE_SCHEMA = DATABASE() AND (ROUTINE_DEFINITION IS NULL OR LOWER(ROUTINE_DEFINITION) REGEXP ?))\n  AND NOT EXISTS (SELECT 1 FROM information_schema.EVENTS WHERE EVENT_SCHEMA = DATABASE() AND LOWER(EVENT_DEFINITION) REGEXP ?)\n  AND NOT EXISTS (SELECT 1 FROM information_schema.TABLE_CONSTRAINTS WHERE CONSTRAINT_SCHEMA = DATABASE() AND TABLE_NAME = ? AND CONSTRAINT_TYPE = 'CHECK')\n  AND NOT EXISTS (\n    SELECT 1 FROM information_schema.KEY_COLUMN_USAGE\n    WHERE REFERENCED_TABLE_SCHEMA = DATABASE() AND REFERENCED_TABLE_NAME = ?\n      AND NOT (TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ?)\n  )\n) AS result",
         "params": [
           "_prisma_ledger",
           "(^|[^a-z0-9_$])_prisma_ledger([^a-z0-9_$]|$)",
           "_prisma_ledger",
+          "_prisma_ledger",
           "(^|[^a-z0-9_$])_prisma_ledger([^a-z0-9_$]|$)",
           "(^|[^a-z0-9_$])_prisma_ledger([^a-z0-9_$]|$)",
           "(^|[^a-z0-9_$])_prisma_ledger([^a-z0-9_$]|$)",
+          "_prisma_ledger",
           "_prisma_ledger",
           "_prisma_ledger"
         ],
@@ -282,7 +286,7 @@
       },
       {
         "description": "Table \"prisma_config\" must have no columns but Prisma's, `id`, `policies`, because Prisma keeps its own records in a table of this name and never mixes them with a project's own, so a table \"prisma_config\" with other columns is the project's own. Rename it with RENAME TABLE `prisma_config` TO <other table>, change the contract and every other place that names it to the new name, then run the command again.",
-        "sql": "SELECT (\n  SELECT COUNT(*) FROM information_schema.COLUMNS\n  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'prisma_signatures'\n    AND (LOWER(COLUMN_NAME), DATA_TYPE) IN (('space', 'varchar'), ('core_hash', 'varchar'), ('profile_hash', 'varchar'), ('invariants', 'text'))\n) = 4 OR NOT EXISTS (\n  SELECT 1 FROM information_schema.COLUMNS\n  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND LOWER(COLUMN_NAME) NOT IN ('id', 'policies')\n) AS result",
+        "sql": "SELECT NOT EXISTS (\n  SELECT 1 FROM information_schema.COLUMNS\n  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND LOWER(COLUMN_NAME) NOT IN ('id', 'policies')\n) AS result",
         "params": ["prisma_config"],
         "meta": {
           "tableHoldsOnlyColumns": {
@@ -303,7 +307,7 @@
       },
       {
         "description": "Table \"prisma_ledger\" must have no columns but Prisma's, `id`, `created_at`, `space`, `migration_name`, `migration_hash`, `origin_core_hash`, `origin_profile_hash`, `destination_core_hash`, `destination_profile_hash`, `operations`, because Prisma keeps its own records in a table of this name and never mixes them with a project's own, so a table \"prisma_ledger\" with other columns is the project's own. Rename it with RENAME TABLE `prisma_ledger` TO <other table>, change the contract and every other place that names it to the new name, then run the command again.",
-        "sql": "SELECT (\n  SELECT COUNT(*) FROM information_schema.COLUMNS\n  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'prisma_signatures'\n    AND (LOWER(COLUMN_NAME), DATA_TYPE) IN (('space', 'varchar'), ('core_hash', 'varchar'), ('profile_hash', 'varchar'), ('invariants', 'text'))\n) = 4 OR NOT EXISTS (\n  SELECT 1 FROM information_schema.COLUMNS\n  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND LOWER(COLUMN_NAME) NOT IN ('id', 'created_at', 'space', 'migration_name', 'migration_hash', 'origin_core_hash', 'origin_profile_hash', 'destination_core_hash', 'destination_profile_hash', 'operations')\n) AS result",
+        "sql": "SELECT NOT EXISTS (\n  SELECT 1 FROM information_schema.COLUMNS\n  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND LOWER(COLUMN_NAME) NOT IN ('id', 'created_at', 'space', 'migration_name', 'migration_hash', 'origin_core_hash', 'origin_profile_hash', 'destination_core_hash', 'destination_profile_hash', 'operations')\n) AS result",
         "params": ["prisma_ledger"],
         "meta": {
           "tableHoldsOnlyColumns": {
@@ -322,6 +326,17 @@
             ]
           }
         }
+      },
+      {
+        "description": "Table \"prisma_config\", when it exists, must have column \"id\" as its primary key, and no other key column, and the check constraint \"prisma_config_single_row\", because Prisma keeps the database's policies in its one row, id 1, and writes that row by its key.",
+        "sql": "SELECT NOT EXISTS (SELECT 1 FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND TABLE_TYPE = 'BASE TABLE') OR (\n  (SELECT COUNT(*) FROM information_schema.KEY_COLUMN_USAGE WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND CONSTRAINT_NAME = 'PRIMARY') = 1\n  AND EXISTS (SELECT 1 FROM information_schema.KEY_COLUMN_USAGE WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND CONSTRAINT_NAME = 'PRIMARY' AND LOWER(COLUMN_NAME) = 'id')\n  AND EXISTS (SELECT 1 FROM information_schema.TABLE_CONSTRAINTS WHERE CONSTRAINT_SCHEMA = DATABASE() AND TABLE_NAME = ? AND CONSTRAINT_TYPE = 'CHECK' AND CONSTRAINT_NAME = ?)\n) AS result",
+        "params": [
+          "prisma_config",
+          "prisma_config",
+          "prisma_config",
+          "prisma_config",
+          "prisma_config_single_row"
+        ]
       },
       {
         "description": "No table but \"prisma_config\" may have a check constraint named \"prisma_config_single_row\", because Prisma gives \"prisma_config\" a check constraint of this name, and MySQL keeps check constraint names for the whole database, so creating the table would fail. Drop the constraint with ALTER TABLE <table> DROP CHECK prisma_config_single_row, add it again under another name, then run the command again.",

@@ -328,6 +328,13 @@ describe('the MySQL migration runner, refusing an apply', () => {
     },
   );
 
+  it('refuses, also when the caller runs one space on its own connection, a contract that declares a table reserved for Prisma', async () => {
+    await expect(run({}, { tables: ['_prisma_marker'] }).onConnection()).rejects.toMatchObject({
+      code: 'MIGRATION.CONTRACT_SPACE_VIOLATION',
+      meta: { space: 'app', table: '_prisma_marker' },
+    });
+  });
+
   it('refuses a space that is not the plan’s', async () => {
     await expect(run({}).mismatched()).rejects.toMatchObject({
       code: 'MIGRATION.CONTRACT_SPACE_VIOLATION',

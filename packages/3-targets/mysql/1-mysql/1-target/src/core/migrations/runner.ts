@@ -170,6 +170,7 @@ class MysqlMigrationRunner implements SqlMigrationRunner<MysqlPlanTargetDetails>
   }
 
   async executeOnConnection(options: Options): Promise<SqlMigrationRunnerResult> {
+    ensureNoSpaceDeclaresReservedTable([options]);
     return this.#applySpace(options, { changedDatabase: false });
   }
 

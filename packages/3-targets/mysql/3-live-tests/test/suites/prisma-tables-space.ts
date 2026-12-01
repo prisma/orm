@@ -485,11 +485,10 @@ export function describePrismaTablesSpace(server: LiveServer): void {
       },
     );
 
-    it("runs on tables a later release of Prisma 8 widened, taking them as Prisma's", async () => {
+    it("runs on a prisma_signatures a later release of Prisma 8 widened, taking it as Prisma's by the columns every release reads", async () => {
       await withDatabase(async (driver) => {
         (await server.applyPrismaSpace(driver)).assertOk();
         await driver.query('ALTER TABLE prisma_signatures ADD COLUMN later text');
-        await driver.query('ALTER TABLE prisma_config ADD COLUMN later text');
         await driver.query("DELETE FROM prisma_signatures WHERE space = '_prisma'");
 
         const result = await server.applyPrismaSpace(driver);
@@ -627,6 +626,131 @@ export function describePrismaTablesSpace(server: LiveServer): void {
         });
       });
 
+      it("on a project's own prisma_config with another column after a first run that stopped once it created prisma_signatures, which vouches for no other table", async () => {
+        await withDatabase(async (driver) => {
+          await createReleaseCandidateTables(driver);
+          await driver.query(
+            'CREATE TABLE prisma_config (id int NOT NULL PRIMARY KEY, policies text NOT NULL, note text)',
+          );
+          await runFirstMigrationUntil(driver, [['_prisma.create-table.prisma_signatures', 1]]);
+
+          const { failure, unchanged } = await stopsChangingNothing(driver);
+
+          expect({ code: failure?.code, message: failure?.message, unchanged }).toEqual({
+            code: 'MIGRATION.PRECHECK_FAILED',
+            message:
+              'Table "prisma_config" has column `note`, which Prisma did not create and does not keep.',
+            unchanged: true,
+          });
+        });
+      });
+
+      it.each([
+        [
+          'without id as its primary key',
+          'CREATE TABLE prisma_config (id int NOT NULL, policies text NOT NULL)',
+        ],
+        [
+          'without its check constraint',
+          'CREATE TABLE prisma_config (id int NOT NULL PRIMARY KEY, policies text NOT NULL)',
+        ],
+      ])(
+        "on a project's own prisma_config of Prisma's columns %s, which keep it to one row",
+        async (_name, statement) => {
+          await withDatabase(async (driver) => {
+            await driver.query(statement);
+
+            const { failure, unchanged } = await stopsChangingNothing(driver);
+
+            expect({
+              code: failure?.code,
+              operationId: (failure?.meta['failedCheck'] as { operationId?: string } | undefined)
+                ?.operationId,
+              unchanged,
+            }).toEqual({
+              code: 'MIGRATION.PRECHECK_FAILED',
+              operationId: '_prisma.check-tables-are-prisma-tables',
+              unchanged: true,
+            });
+          });
+        },
+      );
+
+      it("on a view in another database over a release candidate's table, naming it", async () => {
+        await withMysqlDatabase(async ({ url, name }) => {
+          const driver = await server.controlDriver.create(url);
+          const other = `${name}_other`;
+          try {
+            await createReleaseCandidateTables(driver);
+            await driver.query(`CREATE DATABASE \`${other}\``);
+            await driver.query(
+              `CREATE VIEW \`${other}\`.marker_view AS SELECT space FROM \`${name}\`._prisma_marker`,
+            );
+
+            const { failure, unchanged } = await stopsChangingNothing(driver);
+
+            expect({ message: failure?.message, unchanged }).toEqual({
+              message: `Table "_prisma_marker" cannot be dropped while view \`${other}.marker_view\` depends on it.`,
+              unchanged: true,
+            });
+          } finally {
+            try {
+              await driver.query(`DROP DATABASE IF EXISTS \`${other}\``);
+            } finally {
+              await driver.close();
+            }
+          }
+        }, server.urlVariable);
+      });
+
+      it('on a routine of this database whose definition the migrating role cannot read, naming it', async () => {
+        await withMysqlDatabase(async ({ url, name }) => {
+          const admin = await server.controlDriver.create(url);
+          const user = `lim_${name.slice(-8)}`;
+          try {
+            await createReleaseCandidateTables(admin);
+            await admin.query('CREATE PROCEDURE touch_marker() SELECT space FROM _prisma_marker');
+            await admin.query(`CREATE USER '${user}'@'%' IDENTIFIED BY 'limited'`);
+            await admin.query(`GRANT ALL ON \`${name}\`.* TO '${user}'@'%'`);
+            const limitedUrl = new URL(url);
+            limitedUrl.username = user;
+            limitedUrl.password = 'limited';
+            const driver = await server.controlDriver.create(limitedUrl.toString());
+            try {
+              const { failure, unchanged } = await stopsChangingNothing(driver);
+
+              expect({ message: failure?.message, unchanged }).toEqual({
+                message:
+                  'Table "_prisma_marker" cannot be dropped while procedure `touch_marker` depends on it, and table "_prisma_ledger" cannot be dropped while procedure `touch_marker` depends on it.',
+                unchanged: true,
+              });
+            } finally {
+              await driver.close();
+            }
+          } finally {
+            try {
+              await admin.query(`DROP USER IF EXISTS '${user}'@'%'`);
+            } finally {
+              await admin.close();
+            }
+          }
+        }, server.urlVariable);
+      });
+
+      it('on a prisma_config a later release of Prisma 8 widened, while nothing records that the move finished', async () => {
+        await withDatabase(async (driver) => {
+          (await server.applyPrismaSpace(driver)).assertOk();
+          await driver.query('ALTER TABLE prisma_config ADD COLUMN later text');
+          await driver.query("DELETE FROM prisma_signatures WHERE space = '_prisma'");
+
+          const { failure } = await stopsChangingNothing(driver);
+
+          expect(failure?.message).toBe(
+            'Table "prisma_config" has column `later`, which Prisma did not create and does not keep.',
+          );
+        });
+      });
+
       it("on a project's own table named prisma_ledger whose columns have Prisma's names but other types", async () => {
         await withDatabase(async (driver) => {
           await driver.query(
@@ -667,6 +791,11 @@ export function describePrismaTablesSpace(server: LiveServer): void {
           'a view over it',
           'CREATE VIEW marker_view AS SELECT space FROM _prisma_marker',
           'Table "_prisma_marker" cannot be dropped while view `marker_view` depends on it.',
+        ],
+        [
+          'a check constraint on it',
+          "ALTER TABLE _prisma_marker ADD CONSTRAINT marker_space_check CHECK (space <> '')",
+          'Table "_prisma_marker" cannot be dropped while check constraint `marker_space_check` depends on it.',
         ],
         [
           'a trigger on it',

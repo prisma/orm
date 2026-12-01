@@ -79,17 +79,22 @@ export function standaloneNamePattern(table: string): string {
  * The views, triggers, routines and scheduled events of this database that name the table where the name stands alone, the triggers on it, and the tables of any database whose foreign keys reference it, as the first migration of the `_prisma` space finds them, with their kind and name. Its parameters are {@link tableDependentsParams}.
  */
 export const TABLE_DEPENDENTS_SQL = `SELECT kind, name FROM (
-  SELECT 'view' AS kind, TABLE_NAME AS name FROM information_schema.VIEWS
-  WHERE TABLE_SCHEMA = DATABASE() AND LOWER(VIEW_DEFINITION) REGEXP ?
+  SELECT 'view' AS kind, CASE WHEN TABLE_SCHEMA = DATABASE() THEN TABLE_NAME ELSE CONCAT(TABLE_SCHEMA, '.', TABLE_NAME) END AS name
+  FROM information_schema.VIEWS
+  WHERE (TABLE_SCHEMA = DATABASE() AND (VIEW_DEFINITION = '' OR LOWER(VIEW_DEFINITION) REGEXP ?))
+    OR (TABLE_SCHEMA <> DATABASE() AND LOCATE(CONCAT('\`', LOWER(DATABASE()), '\`.\`', ?, '\`'), LOWER(VIEW_DEFINITION)) > 0)
   UNION
   SELECT 'trigger', TRIGGER_NAME FROM information_schema.TRIGGERS
   WHERE TRIGGER_SCHEMA = DATABASE() AND (EVENT_OBJECT_TABLE = ? OR LOWER(ACTION_STATEMENT) REGEXP ?)
   UNION
   SELECT LOWER(ROUTINE_TYPE), ROUTINE_NAME FROM information_schema.ROUTINES
-  WHERE ROUTINE_SCHEMA = DATABASE() AND LOWER(ROUTINE_DEFINITION) REGEXP ?
+  WHERE ROUTINE_SCHEMA = DATABASE() AND (ROUTINE_DEFINITION IS NULL OR LOWER(ROUTINE_DEFINITION) REGEXP ?)
   UNION
   SELECT 'event', EVENT_NAME FROM information_schema.EVENTS
   WHERE EVENT_SCHEMA = DATABASE() AND LOWER(EVENT_DEFINITION) REGEXP ?
+  UNION
+  SELECT 'check constraint', CONSTRAINT_NAME FROM information_schema.TABLE_CONSTRAINTS
+  WHERE CONSTRAINT_SCHEMA = DATABASE() AND TABLE_NAME = ? AND CONSTRAINT_TYPE = 'CHECK'
   UNION
   SELECT 'table', CASE WHEN TABLE_SCHEMA = DATABASE() THEN TABLE_NAME ELSE CONCAT(TABLE_SCHEMA, '.', TABLE_NAME) END
   FROM information_schema.KEY_COLUMN_USAGE
@@ -100,7 +105,7 @@ ORDER BY kind, name`;
 
 export function tableDependentsParams(table: string): readonly string[] {
   const pattern = standaloneNamePattern(table);
-  return [pattern, table, pattern, pattern, pattern, table, table];
+  return [pattern, table.toLowerCase(), table, pattern, pattern, pattern, table, table, table];
 }
 
 /** The objects other than a base table named `?`, such as a view, which MySQL gives names from the same set as tables. */

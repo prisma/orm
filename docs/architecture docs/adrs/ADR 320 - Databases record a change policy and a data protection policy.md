@@ -48,7 +48,7 @@ Every database records two policies about itself, and every command that changes
 - a **change policy**: whether the database may be moved by walking the migration graph, by reconciling it directly to a contract, or by both;
 - a **data protection policy**: whether a change may lose data, and whether it may widen who can read or write rows.
 
-The database records them in a table of its own (on PostgreSQL and SQLite; elsewhere in its contract signature). A ref declares the policies its database should have. A command given a ref refuses to run when the two disagree, and changes the database's policies only when told it may.
+The database records them in a table of its own (on PostgreSQL, SQLite, MySQL and MariaDB; on MongoDB in its contract signature). A ref declares the policies its database should have. A command given a ref refuses to run when the two disagree, and changes the database's policies only when told it may.
 
 ## The two policies
 

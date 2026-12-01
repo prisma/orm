@@ -31,7 +31,7 @@ SELECT space, core_hash FROM _prisma_marker ORDER BY space;
 SELECT space, core_hash FROM prisma_signatures WHERE space <> '_prisma' ORDER BY space;
 ```
 
-While `_prisma_marker` or `_prisma_ledger` exists, a view, trigger, stored routine or scheduled event that names it, a trigger on it, or a table with a foreign key to it stops the first command before anything changes, and the message names each one. Drop it, or the foreign key with `ALTER TABLE <table> DROP FOREIGN KEY <name>`, run the command, then create it again over the new tables. Once the old tables are gone, such an object stops nothing.
+While `_prisma_marker` or `_prisma_ledger` exists, a view (of this database or another), trigger, stored routine or scheduled event that names it, a trigger or check constraint on it, a stored routine whose definition the migrating role cannot read, or a table with a foreign key to it stops the first command before anything changes, and the message names each one. Drop it, or the foreign key with `ALTER TABLE <table> DROP FOREIGN KEY <name>`, run the command, then create it again over the new tables. Once the old tables are gone, such an object stops nothing.
 
 A column a project added to `_prisma_marker` or `_prisma_ledger`, generated or not, also stops the first command, and the message names it, because the command drops those tables. Copy its data to a table of the project's own, drop the column with ``ALTER TABLE `<table>` DROP COLUMN <column>``, then run the command again.
 
