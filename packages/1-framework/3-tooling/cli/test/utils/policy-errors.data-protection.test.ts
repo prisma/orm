@@ -151,6 +151,25 @@ describe('errorDataProtectionForbids', () => {
       ]);
     });
 
+    it('after a refused dry run, says what an apply would do to the ref and its policies', () => {
+      expect(
+        fix('db update', 'dataLoss', 'ref', {
+          ...toProduction,
+          rerunArgs: [
+            '--to',
+            'production',
+            '--advance-ref',
+            'production',
+            '--permit-policy-change',
+          ],
+          refToAdvance: 'production',
+          dryRun: true,
+        }),
+      ).toBe(
+        "production declares a data protection policy that forbids losing data, so these operations cannot run on the database it describes. If a model or field was only renamed, state the rename with --rename <old>:<new>. Otherwise keep it in the contract source, run `{bin} contract emit`, and run `{bin} db update --dry-run --advance-ref production --db <url>`, which goes to the emitted contract and not to the one `production` names; run without --dry-run, it moves `production` to the emitted contract and records none of `production`'s policies, so once `production` names the emitted contract, run `{bin} db update --to production --advance-ref production --permit-policy-change --db <url>` to record them.",
+      );
+    });
+
     it('keeps --dry-run in the db update re-run after a refused dry run', () => {
       expect(fix('db update', 'dataLoss', 'database', { ...invocation, dryRun: true })).toBe(
         `${lossForbidden} If a model or field was only renamed, state the rename with --rename <old>:<new>. Otherwise keep it in the contract source, run \`{bin} contract emit\`, and run \`{bin} db update --dry-run --db <url>\`.`,
