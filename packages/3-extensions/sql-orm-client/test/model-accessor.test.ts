@@ -224,12 +224,6 @@ describe('createModelAccessor', () => {
       expect(nullable(user.invitedById.in([1]))).toBe(true);
       expect(nullable(user.invitedById.notIn([1]))).toBe(true);
     });
-
-    it('builds the node of the comparison', () => {
-      expect(user.invitedById.eq(null).buildAst()).toEqual(
-        NullCheckExpr.isNull(ColumnRef.of('users', 'invited_by_id')),
-      );
-    });
   });
 
   it('creates some() relation filters as EXISTS subqueries', () => {

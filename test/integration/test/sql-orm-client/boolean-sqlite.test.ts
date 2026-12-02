@@ -154,10 +154,10 @@ describe('integration/Boolean on sqlite', () => {
     });
   });
 
-  it("builds the ORM's fns.and with a comparison on a nullable field as a nullable condition of SQLite's boolean codec", () => {
+  it("builds the ORM's fns.and with a filter operand as a nullable condition of SQLite's boolean codec", () => {
     let returnType: unknown;
     accounts().where((account, { fns }) => {
-      const condition = fns.and(account.active, account.admin.eq(true));
+      const condition = fns.and(account.active, account.memberships.some());
       returnType = condition.returnType;
       return condition;
     });
