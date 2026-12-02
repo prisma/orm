@@ -934,6 +934,12 @@ Or read our docs at https://www.prisma.io/docs/concepts/components/prisma-client
         // open and leaking it. Force rollback to depth 0 in that case.
         const isOrderViolation = scopeStack.at(-1) !== scopeId
         const rollbackScopeCount = isOrderViolation ? Math.max(1, scopeStack.length) : 1
+        if (isOrderViolation) {
+          // Reset the stack before rolling back, not after: a nested scope that is still running
+          // can finish while we wait for the rollbacks, and it must not see itself as the active
+          // scope and send a commit, which could end up committing the top-level transaction.
+          scopeStack.length = 0
+        }
         for (let i = 0; i < rollbackScopeCount; i++) {
           await this._engine.transaction('rollback', headers, info).catch((rollbackError) => {
             debug('rollback attempt %d/%d failed: %O', i + 1, rollbackScopeCount, rollbackError)
