@@ -2131,7 +2131,7 @@ type WithoutParentLink<ParentLinkFields extends string> = [ParentLinkFields] ext
   ? unknown
   : { readonly [K in ParentLinkFields]?: never };
 
-export type RelationUpdateCallback<
+type RelationUpdateCallback<
   TContract extends Contract<SqlStorage>,
   ModelName extends string,
   ParentLinkFields extends string,
