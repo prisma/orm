@@ -111,7 +111,9 @@ describe('out-of-band body drift on an exact-named policy', { concurrent: false 
   beforeAll(async () => {
     database = await createTestDatabase();
     const bootstrap = await createDriver(database.connectionString);
-    await bootstrap.query('CREATE ROLE app_user');
+    await bootstrap.query(
+      'DO $$ BEGIN CREATE ROLE app_user; EXCEPTION WHEN duplicate_object THEN NULL; END $$',
+    );
     await bootstrap.close();
   }, testTimeout);
 

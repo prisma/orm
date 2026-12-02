@@ -103,7 +103,10 @@ async function seedTableWithObjects(
   connectionString: string,
   label: string,
 ): Promise<string> {
-  await sql(connectionString, 'CREATE ROLE app_user');
+  await sql(
+    connectionString,
+    'DO $$ BEGIN CREATE ROLE app_user; EXCEPTION WHEN duplicate_object THEN NULL; END $$',
+  );
   swapPslContract(ctx, 'contract-rename-table-objects-from');
   const emit = await runContractEmit(ctx);
   expect(emit.exitCode, `${label}.01: emit userProfile: ${emit.stderr}`).toBe(0);

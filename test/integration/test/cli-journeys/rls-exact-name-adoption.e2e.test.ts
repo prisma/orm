@@ -30,7 +30,7 @@ import {
 
 const EXACT_NAME = 'Tenant members can read';
 const ADOPTED_SCHEMA = `
-  CREATE ROLE app_user;
+  DO $$ BEGIN CREATE ROLE app_user; EXCEPTION WHEN duplicate_object THEN NULL; END $$;
   CREATE TABLE "user" (
     id int4 PRIMARY KEY,
     tenant_id int4 NOT NULL

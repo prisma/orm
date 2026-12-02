@@ -40,7 +40,7 @@ import {
 } from '../utils/journey-test-helpers';
 
 const FOREIGN_TOOL_SCHEMA = `
-  CREATE ROLE tenant_app_user;
+  DO $$ BEGIN CREATE ROLE tenant_app_user; EXCEPTION WHEN duplicate_object THEN NULL; END $$;
   CREATE TABLE documents (
     id int4 PRIMARY KEY,
     tenant_id int4 NOT NULL,
