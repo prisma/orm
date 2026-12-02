@@ -44,7 +44,7 @@ type QueryOps = {
 // A scope shaped like a `Post` table: scalar `name`, list `tags String[]`.
 type PostColumns = {
   name: { codecId: 'pg/text@1'; nullable: false };
-  tags: { codecId: 'pg/text@1'; nullable: false; many: true };
+  tags: { codecId: 'pg/text@1'; nullable: false; many: true; elementNullable: false };
 };
 type PostScope = Scope & {
   topLevel: PostColumns;
@@ -62,7 +62,7 @@ declare const f: FieldProxy<PostScope>;
 declare const fns: Functions<QC>;
 
 test('a many field surfaces as a list expression on the field proxy', () => {
-  expectTypeOf(f.tags).toEqualTypeOf<ScalarListExpression<'pg/text@1', false>>();
+  expectTypeOf(f.tags).toEqualTypeOf<ScalarListExpression<'pg/text@1', false, false>>();
   // a scalar field stays a plain (non-list) expression
   expectTypeOf(f.name).toEqualTypeOf<Expression<{ codecId: 'pg/text@1'; nullable: false }>>();
 });
@@ -79,4 +79,15 @@ test('the list op rejects a scalar receiver and a wrong-typed element', () => {
   fns.has(f.name, 'hello');
   // @ts-expect-error -- element must be text, not a number
   fns.has(f.tags, 5);
+});
+
+test('a list expression keeps whether its elements may be null', () => {
+  type NullableElements = Expression<{
+    codecId: 'pg/text@1';
+    nullable: false;
+    many: true;
+    elementNullable: true;
+  }>;
+  expectTypeOf<NullableElements>().not.toExtend<ScalarListExpression<'pg/text@1', false, false>>();
+  expectTypeOf<NullableElements>().toExtend<ScalarListExpression<'pg/text@1', false>>();
 });

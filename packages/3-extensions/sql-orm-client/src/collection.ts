@@ -173,6 +173,7 @@ import {
   type DefaultCollectionTypeState,
   type DefaultModelRow,
   type DiscriminatorValues,
+  type ExactUpdateValues,
   emptyGroupPagingState,
   emptyState,
   type IncludeCombine,
@@ -247,6 +248,16 @@ function isWhereDirectInput(value: unknown): value is WhereDirectInput {
 }
 
 type WriteConfigure = (meta: MetaBuilder<'write'>) => void;
+
+type UpdateCallback<
+  TContract extends Contract<SqlStorage>,
+  ModelName extends string,
+  VariantValue extends string | undefined,
+  NsId extends string,
+> = (
+  model: VariantAwareModelAccessor<TContract, ModelName, VariantValue, NsId>,
+  tools: ModelCallbackTools<TContract, ModelName, NsId>,
+) => Readonly<Record<string, unknown>>;
 
 /**
  * Ask the database to skip rows that collide with a unique constraint
@@ -2472,13 +2483,25 @@ export class CollectionBase<
    * Accepts an optional `configure` callback that receives a
    * `MetaBuilder<'write'>` for attaching typed annotations.
    */
-  updateAll<Self extends HasWhere>(
+  updateAll<Self extends HasWhere, Values>(
     this: Self & HasNoUniqueFilter,
-    data: ScalarUpdateInput<TContract, ModelName, State['nsId']>,
+    data:
+      | ScalarUpdateInput<TContract, ModelName, State['nsId']>
+      | ((
+          model: VariantAwareModelAccessor<
+            TContract,
+            ModelName,
+            State['variantValue'],
+            State['nsId']
+          >,
+          tools: ModelCallbackTools<TContract, ModelName, State['nsId']>,
+        ) => ExactUpdateValues<Values, TContract, ModelName, State['nsId']>),
     configure?: (meta: MetaBuilder<'write'>) => void,
   ): AsyncIterableResult<CollectionRowOf<Self & HasRow<CollectionRowOf<this>>>>;
   updateAll(
-    data: ScalarUpdateInput<TContract, ModelName, State['nsId']>,
+    data:
+      | ScalarUpdateInput<TContract, ModelName, State['nsId']>
+      | UpdateCallback<TContract, ModelName, State['variantValue'], State['nsId']>,
     configure?: (meta: MetaBuilder<'write'>) => void,
   ): AsyncIterableResult<unknown> {
     assertBulkWriteIgnoresNothing(this.state, this.modelName, 'updateAll');
@@ -2486,10 +2509,31 @@ export class CollectionBase<
     const annotations = this.#collectAnnotationsFromMeta(configure, 'write', 'updateAll');
     const graph = updateAllGraph(
       this.#descriptionOptions(),
-      updateValuesOf(this.#descriptionOptions(), data),
+      updateValuesOf(this.#descriptionOptions(), this.#updateData(data)),
       'rows',
     );
     return this.#rowsCall('updateAll', annotations, graph);
+  }
+
+  #updateData(
+    data:
+      | ScalarUpdateInput<TContract, ModelName, State['nsId']>
+      | UpdateCallback<TContract, ModelName, State['variantValue'], State['nsId']>,
+  ): Readonly<Record<string, unknown>> {
+    if (typeof data !== 'function') {
+      return data;
+    }
+    const tables = withScopeCopy(this.state.tables);
+    return data(
+      createModelAccessor<TContract, ModelName, State['variantValue'], State['nsId']>(
+        this.ctx.context,
+        this.namespaceId,
+        this.modelName,
+        tables,
+        this.state.variantValue,
+      ),
+      this.#callbackTools(tables),
+    );
   }
 
   #rowsCall(method: string, annotations: Annotations | undefined, graph: Graph) {
@@ -2523,18 +2567,30 @@ export class CollectionBase<
    *   .updateAndCount({ published: true });
    * ```
    */
-  async updateAndCount<Self extends HasWhere>(
+  async updateAndCount<Self extends HasWhere, Values>(
     this: Self & HasNoUniqueFilter,
-    data: ScalarUpdateInput<TContract, ModelName, State['nsId']>,
+    data:
+      | ScalarUpdateInput<TContract, ModelName, State['nsId']>
+      | ((
+          model: VariantAwareModelAccessor<
+            TContract,
+            ModelName,
+            State['variantValue'],
+            State['nsId']
+          >,
+          tools: ModelCallbackTools<TContract, ModelName, State['nsId']>,
+        ) => ExactUpdateValues<Values, TContract, ModelName, State['nsId']>),
     configure?: (meta: MetaBuilder<'write'>) => void,
   ): Promise<number>;
   async updateAndCount(
-    data: ScalarUpdateInput<TContract, ModelName, State['nsId']>,
+    data:
+      | ScalarUpdateInput<TContract, ModelName, State['nsId']>
+      | UpdateCallback<TContract, ModelName, State['variantValue'], State['nsId']>,
     configure?: (meta: MetaBuilder<'write'>) => void,
   ): Promise<number> {
     assertBulkWriteIgnoresNothing(this.state, this.modelName, 'updateAndCount');
     assertLockCompatible(this.state, 'mutation');
-    const values = updateValuesOf(this.#descriptionOptions(), data);
+    const values = updateValuesOf(this.#descriptionOptions(), this.#updateData(data));
     const graph =
       Object.keys(values).length === 0
         ? new Graph(this.contract)

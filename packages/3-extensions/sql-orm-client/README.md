@@ -107,7 +107,7 @@ const posts = await db.Post
 
 ## Functions and indexes in callbacks
 
-A `where` or `orderBy` callback receives a second argument, `{ fns, indexes }`. So do the filter of `first` and `firstOrThrow`, and these callbacks inside an include refinement, a fragment body and a relation filter (`some`, `every`, `none`, `count`).
+A `where` or `orderBy` callback receives a second argument, `{ fns, indexes }`. So do the filter of `first` and `firstOrThrow`, these callbacks inside an include refinement, a fragment body and a relation filter (`some`, `every`, `none`, `count`), and the callback of `updateAll` and `updateAndCount` (see [Updating with expressions](#updating-with-expressions)).
 
 ```ts
 const q = websearchToTsquery(input.search);
@@ -119,12 +119,57 @@ db.Post
   .all();
 ```
 
-- `fns` is the SQL query builder's function surface for the contract: `eq`, `and`, `or`, `in`, `exists`, `raw` and every query operation the target and extensions register. It accepts ORM fields as expressions. Conditions combine in both directions: `and`, `or` and `not` from this package take ORM conditions such as `p.title.ilike('%x%')` and conditions from `fns`, and `fns.and` and `fns.or` take both too. `fns` has no `not`; use the package's `not`. A condition from `fns` also goes straight to `where`. A value it returns, and the result of `fns.raw`, has `asc()` and `desc()` for `orderBy`; a value keeps its own methods. `fns.raw` binds an interpolated value through the adapter's codec inferer, which the execution context carries when it is built from an execution stack, as a database client's `db.context` is.
+- `fns` is the SQL query builder's function surface for the contract: `eq`, `and`, `or`, `in`, `exists`, `raw` and every query operation the target and extensions register. It accepts ORM fields as expressions. Conditions combine in both directions: `and`, `or` and `not` from this package take ORM conditions such as `p.title.ilike('%x%')` and conditions from `fns`, and `fns.and` and `fns.or` take both too. `fns` has no `not`; use the package's `not`. A condition from `fns` also goes straight to `where`. A value it returns, and the result of `fns.raw`, has `asc()` and `desc()` for `orderBy`; a value keeps its own methods. `fns.raw` renders an interpolated field as its column and binds an interpolated plain value through the adapter's codec inferer, which the execution context carries when it is built from an execution stack, as a database client's `db.context` is.
 - `indexes` holds the indexes of the model's table, keyed by the name the contract source gave each, as the SQL query builder's `table.indexes` gives them. Each index's columns are bound to the table reference the query uses, so inside an include refinement or a relation filter they follow the alias the ORM gives the related table. A name that more than one index shares is left out of the type; at run time it is a key whose getter throws `ORM.ARGUMENT_INVALID` when read. On a collection narrowed by `variant`, `indexes` is the base model's table's indexes. The body of a fragment for any model receives an `indexes` with no members, since it does not know its model.
 
 A reusable condition types its second parameter as `ModelCallbackTools<Contract, 'Post'>`, beside `ModelAccessor<Contract, 'Post'>` for the first. `OrmFunctions<Contract>` and `ModelIndexReferences<Contract, 'Post'>` name its two members.
 
 Naming the index makes the query search the document the index was built over, so Postgres uses the index. See [ADR 270](../../../docs/architecture%20docs/adrs/ADR%20270%20-%20ORM%20queries%20use%20the%20query%20builder's%20functions%20and%20a%20model's%20indexes.md).
+
+## Updating with expressions
+
+`updateAll` and `updateAndCount` take either an object of values or a callback that returns one. The callback receives the same two arguments as a `where` callback, the model's fields and `{ fns, indexes }`. It runs once per call, not once per row, and the values it returns go into one `UPDATE`; the other statements the call sends are the same as for the object form. The callback runs when the method is called, before any statement is sent, so an error thrown inside it is thrown by the `updateAll` call itself and rejects the promise `updateAndCount` returns. When it returns no values, no `UPDATE` is sent: `updateAll` returns the matching rows unchanged and `updateAndCount` returns 0. `update`, `upsert` and the nested writes of a relation take the object form only.
+
+```ts
+await db.Post.where({ published: false }).updateAll((p, { fns }) => ({
+  slug: p.title,
+  title: 'Draft',
+  views: fns.raw`${p.views} + 1`.returns('pg/int4@1'),
+}));
+```
+
+The example is written for Postgres; on another database only the codec id passed to `.returns(...)` changes (codec ids are explained below).
+
+The assignments are sent in the order the callback returns them, followed by the model's update defaults. An update default is a value the contract generates for a field on update, such as a field declared with `@onUpdate(now())` in PSL, or `.onUpdate(gen.now())` in a TypeScript contract; it is generated only for the fields the update does not set. How the assignments are evaluated is up to the database.
+
+The model's fields and the results of `fns` are expressions. A returned expression becomes SQL; every other value is bound as a parameter. Pass an expression through the callback form: the object form's type refuses one. A value in the returned object can be:
+
+- a plain value, such as `'Draft'`;
+- another field of the model with the same codec, such as `p.title`;
+- the result of an `fns` function whose result has the field's codec, such as `fns.fullTextHeadline(p.title, q)` for a field whose codec is `pg/text@1`;
+- `fns.raw` with `.returns(codecId)` naming the field's codec. Without `.returns(...)` the value is a type error. `.returns('pg/int4@1')` types the value as not nullable; `.returns({ codecId: 'pg/int4@1', nullable: true })` declares a nullable one. A field interpolated into `fns.raw`, such as `${p.views}`, is rendered as its column, and an interpolated plain value is bound. The ORM has no arithmetic functions, so an increment is written with `fns.raw`, as in the example.
+
+A field's codec id is the `codecId` of its column in the emitted `contract.d.ts` and `contract.json`. It differs per target: an `Int` field is `pg/int4@1` on Postgres, `sqlite/integer@1` on SQLite and `mysql/int@1` on MySQL and MariaDB.
+
+These are type errors:
+
+- an expression of another codec, such as `{ title: p.views }`;
+- an expression that may be null assigned to a field that is not nullable, such as `{ title: p.subtitle }` when `subtitle` is nullable;
+- another field of the model whose input type is not assignable to the input type of the field it sets. The input type is the type of the values the contract lets a field accept, from its `FieldInputTypes` (see [Codec Roundtrip](#codec-roundtrip)); for an enum field, it is the union of its members. With two enum fields that share a codec id, `{ status: p.role }` is refused when a member of `role` is not a member of `status`. The check compares the members' values, not the enums: an enum whose members are all members of the enum of the field it sets is accepted, and two enums with the same members are not told apart;
+- a property that is not a scalar field of the model, such as a misspelled field or a relation callback;
+- a relation's `count()`, such as `{ views: p.comments.count() }`, which is [an ordering value for `orderBy`](#ordering-by-a-relation), not an expression;
+- an operation called as a method on a field, such as `{ title: p.title.fullTextHeadline(q) }`; as a value, call the operation through `fns`;
+- the discriminator, the field whose value names a polymorphic model's variant. It is also refused at run time with `ORM.FIELD_IMMUTABLE`, as in the object form.
+
+These are not checked:
+
+- the values of an expression that has no input type, such as `fns.raw` or the result of an `fns` function: only its codec and nullability are checked;
+- the parameters of a column type, such as a length, a precision or a vector dimension, are not compared; the database's own assignment rules apply;
+- `.returns(...)` declares a codec, and the declared codec is not compared with whether the field is a list, so an `fns.raw` that declares the element codec of a list field is accepted for that field; Postgres, the only target with list fields, then decides whether the value the SQL produces fits the column.
+
+When the contract does not require `db.returning`, as on MySQL and MariaDB, `updateAll` refuses, with `ORM.CAPABILITY_MISSING`, a callback that sets a key column by an expression, including a copy of another field. It reads the rows back by their key values, and it knows a key value it binds as a parameter but not one the database computes from an expression. A key column here is a column of the key the rows are read back by: the primary key, or for a table without one, the first unique constraint whose columns are all `NOT NULL`, in the order the contract lists the constraints. `updateAndCount` reads no rows back and accepts it. See [Writes without `RETURNING`](#writes-without-returning).
+
+After `variant(...)`, which narrows a collection of a polymorphic model to one variant, the callback's first argument also has the variant's fields, and the returned object may set the base model's fields only; setting a variant's own field is a type error. A value that reads a field stored in the variant's own table is not supported yet: it compiles, and the database refuses the statement.
 
 ## Collection methods packages contribute
 
@@ -346,13 +391,13 @@ On a polymorphic target, `variant(value).create(rows, options)` takes either opt
 
 ## Writes without `RETURNING`
 
-A write that returns rows is built the same way on every database: the write, then a `SELECT` that reads the written rows back by their key. When the contract reports `returning`, the ORM merges that `SELECT` into the write, so the write is one statement with `RETURNING`. These calls still read their rows with a separate `SELECT` on such a database, before or after the write:
+A write that returns rows is built the same way on every database: the write, then a `SELECT` that reads the written rows back by their key. When the contract requires `db.returning`, the ORM merges that `SELECT` into the write, so the write is one statement with `RETURNING`. These calls still read their rows with a separate `SELECT` on such a database, before or after the write:
 
 - `create()`, `createAll()`, `upsert()`, `update()` and `updateAll()` whose rows load includes or the variant tables of a polymorphic base model, and `update()` and `updateAll()` on a variant stored in its own table, write with `RETURNING` of the columns they read the rows back by (the key, or for `upsert()` the conflict columns), then read the rows back by them, because the write cannot return those rows. For `update()` and `updateAll()` the rows are the rows the `UPDATE` changed, with their new values.
 - `update()` whose filter names no unique key, or that has an `offset` or a `cursor`, first selects the key of the row `first()` returns with `LIMIT 1`, then updates the row with that key alone. It takes no row lock, so a row another transaction changed between the two statements so that it no longer matches the filter is still updated and returned. `update()` with `distinct` or `distinctOn` whose filter names a unique key, and that has no `offset` or `cursor`, also selects the key first, then updates the row with that key and the caller's filter, so such a row is not updated.
 - `delete()` whose filter names no unique key, or that has an `offset`, a `cursor`, `distinct` or `distinctOn`, and `delete()` and `deleteAll()` whose rows load includes or the variant tables of a polymorphic model, read their rows with a `SELECT` first: `delete()` to choose its row, and both because a `DELETE` cannot return included rows or the columns of another table. The `DELETE` is limited to the keys it read and the caller's filter (`delete()` that chose its row with `LIMIT 1` deletes by that key alone), and returns the rows it removed. The call returns only the rows it read that the `DELETE` removed, with the values the `DELETE` returned for the model's own table, so `delete()` returns `null` when another transaction deleted its row first. On a table with no primary key, and no unique constraint whose columns are all `NOT NULL`, `deleteAll()` deletes by the caller's filter alone and returns the rows it read.
 
-When the contract does not report `returning`, as on MySQL and MariaDB, the write runs without `RETURNING` inside a transaction, and the ORM reads the rows back by their key with a `SELECT`. The rows come back in no particular order. A write the ORM cannot read back is refused before any statement runs, as a rejection of the call:
+When the contract does not require `db.returning`, as on MySQL and MariaDB, the write runs without `RETURNING` inside a transaction, and the ORM reads the rows back by their key with a `SELECT`. The rows come back in no particular order. A write the ORM cannot read back is refused before any statement runs, as a rejection of the call:
 
 ```ts
 const user = await db.User.create({ email: 'a@example.com', role: 'USER' });
@@ -362,7 +407,7 @@ const user = await db.User.create({ email: 'a@example.com', role: 'USER' });
 
 - **`create`, `createAll`, nested creates another write reads:** the key is the values the client writes, from the call or a client-side default. A key column the client leaves out must be the auto-increment column: its value is the `insertId` the driver reports for a one-row insert, decoded with the column's codec. `create` is refused with `ORM.CAPABILITY_MISSING` when a key column the client leaves out has another database default, such as a UUID function, because the database does not report that value. `createAll` of several rows whose keys the database generates is refused the same way, because the database reports a generated value only for a one-row insert; `createAndCount` takes them. `createAll` with `onConflict: 'skip'` is refused, because reading back by key would find a skipped row's existing match; `createAndCount` takes it. A nested create of child rows that no other write reads is inserted whatever fills its key. When the driver reports no `insertId` where one is needed, for example because a middleware answered the insert, the call fails with `ORM.MUTATION_ROW_MISSING` (`phase: 'insert-id'`) and the transaction rolls back.
 - **`update`:** finds the row's key, updates it, and reads it back by the key, or by the new key when the update sets a key column.
-- **`updateAll`:** selects the keys of the rows the filter matches, updates the rows that have those keys and still match the caller's filter, and reads the rows back by the selected keys. It takes no row lock, so a row another transaction changed between the two statements may be returned as it now is.
+- **`updateAll`:** selects the keys of the rows the filter matches, updates the rows that have those keys and still match the caller's filter, and reads the rows back by the selected keys, or by the new key when the update sets a key column. It takes no row lock, so a row another transaction changed between the two statements may be returned as it now is. A [callback](#updating-with-expressions) that sets a key column by an expression is refused with `ORM.CAPABILITY_MISSING`.
 - **`delete`, `deleteAll`:** select the rows, then delete them: `deleteAll` by the caller's filter and the selected keys, `delete` by the key of the row it selected, and by the caller's filter too when the filter names a unique key and the call has no `offset` or `cursor`. They return the selected rows and take no row lock. A row another transaction deleted between the two statements is returned without being deleted by this call. A row another transaction changed so that it no longer matches the filter is returned without being deleted when the `DELETE` has the caller's filter, and is still deleted and returned when `delete` deletes by the key alone. On a table with no primary key, and no unique constraint whose columns are all `NOT NULL`, `deleteAll` deletes by the caller's filter alone, so a row can also be deleted without being returned.
 - **`upsert`:** without `insertOnConflictTarget`, the database's conflict clause fires on any unique key. The ORM then allows `upsert` only when the contract shows the named columns are the only unique key the create values can collide on: every other primary key or unique constraint contains an auto-increment column the create values leave out. Otherwise it refuses with `ORM.CAPABILITY_MISSING`. It sends no conflict columns and reads the row back by the create's values for the conflict columns, so it also refuses an upsert whose update sets a conflict column or whose create leaves one out. This is correct only when the contract lists every unique index of the table. When the insert collides on an index the contract does not list and no row has the conflict values, the read-back finds no row, the call fails with `ORM.MUTATION_ROW_MISSING` and the transaction rolls back. When a row with the conflict values also exists, the database can update the row the unlisted index matched, and the call returns the conflict values' row unchanged, with no error. `db verify --strict` reports unique indexes the contract does not list.
 
@@ -533,6 +578,22 @@ for await (const row of rows) {
 
 The [Postgres](../../3-targets/postgres/9-facade/README.md#prepared-sql-and-orm-rows) and [SQLite](../../3-targets/sqlite/9-facade/README.md#prepared-sql-and-orm-rows) facades compose this surface through `db.prepare({}, () => db.orm.public.Post.select('title').prepared.all())` (SQLite uses `db.orm.Post`). SQL callbacks capture `db.sql` and receive only params. Non-nullable scalar placeholders work in shorthand filters, callback comparisons, relation/include predicates, `prepared.first` filters and fixed lists such as `user.id.in([params.first, 42, params.second])`. Repeated placeholders retain their bind identity; each target keeps its stable slot layout across invocations. Comparisons retain codec identity, existing literal types and field trait requirements.
 
+On PostgreSQL, `in` and `notIn` on a scalar field also take one list parameter in place of a fixed list, so one statement serves every list length. The contract must require `db.scalarList` (every list from `postgres15` to `postgres18` includes it); without it `prepare` throws `ORM.CAPABILITY_MISSING`. The [PostgreSQL client README](../../3-targets/postgres/9-facade/README.md#prepared-sql-and-orm-rows) gives the rules for both lanes:
+
+```ts
+const byIds = await db.prepare(
+  { ids: { codecId: 'pg/int4@1', many: { elementNullable: false } } },
+  (params) => db.orm.public.User.where((user) => user.id.in(params.ids)).select('id').prepared.all(),
+);
+```
+
+- The list parameter must have the field's codec. The types check this; nothing checks it at run time.
+- Neither the list nor its elements may be null: a `null` element makes `notIn` exclude every row, and a `null` list makes the filter match nothing.
+- A list field does not take one, because its `in` compares whole lists. No comparison other than `in` and `notIn` takes one, and neither does an item of a fixed list (`user.id.in([params.ids])`).
+- The types refuse all of these. At run time the comparison refuses each of them except a codec mismatch with `ORM.FILTER_UNSUPPORTED`.
+- The values passed to `query` are checked at run time only for being an array: a value that is neither an array nor `null` fails when the statement runs, with `RUNTIME.ENCODE_FAILED`. `null` is not checked at run time, as for a single-value parameter: it binds SQL `NULL` and the filter matches no row.
+- The list parameter also works in relation filters such as `user.posts.some((post) => post.id.in(params.ids))`.
+
 ORM equality and inequality accept nullable prepared parameters: two nulls compare equal, and null differs from every non-null value. Declaration nullability selects the null-safe operator when the ORM callback or shorthand comparison is created, so the SQL stays fixed across invocations. Ordering, pattern and list comparisons still reject nullable prepared operands with `ORM.FILTER_UNSUPPORTED`. Ordering comparisons accept a nullable column of the same codec as the operand, such as `user.id.gt(user.invitedById)`; they render plain SQL `>`/`<`/`>=`/`<=`, so a row where either side is NULL does not match. A nullable column can still be compared to a non-nullable parameter; literal-null filters retain their existing null checks. Raw SQL remains opaque, including its interpolations: ORM does not parse, rewrite or reject raw SQL based on parameter nullability. Hand-authored structured ASTs and SQL-builder comparisons retain their explicit operators; ORM does not rewrite them.
 
 Root and nested `.limit(params.take).offset(params.skip)` accept SQL's non-nullable numeric expression operands, including paginated row/scalar/combine include refinements and distinct wrappers. Prepared executions keep SQL and binding slots fixed while pagination values change. `prepared.first()` replaces an earlier limit with `1`; a placeholder used only by that replaced limit remains subject to unused-declaration validation.
@@ -543,7 +604,7 @@ Grouped collections expose the same `.prepared.aggregate(selector, configure?)` 
 
 Prepared HAVING comparands must use the selected aggregate's output codec (for example, Postgres `count()` uses `pg/int8number@1`, not the counted column's codec). Equality and inequality select null-safe operators for nullable prepared parameters at construction; ordered comparisons reject nullable parameters. Literal HAVING comparisons retain their existing numeric types. Projection-only aggregate operations remain unavailable in HAVING. After grouping, `.limit(params.take).offset(params.skip)` requires a prior group-key `.orderBy(...)` and accepts non-nullable numeric expressions. Pre-group pagination limits input rows; post-group pagination limits groups.
 
-Mutation preparation, custom helper preparation and dynamic parameter lists are not supported.
+Mutation preparation and custom helper preparation are not supported.
 
 ## Pagination
 

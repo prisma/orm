@@ -39,7 +39,7 @@ The PostgreSQL target holds the table of which version provides which capability
 | `db.returning` | yes | yes | yes | yes | Reading back rows an insert, update or delete wrote |
 | `db.defaultInInsert` | yes | yes | yes | yes | `DEFAULT` as a value in a multi-row insert; without it the ORM splits the insert by columns |
 | `db.lateral` | yes | yes | yes | yes | Lateral joins |
-| `db.scalarList` | yes | yes | yes | yes | A scalar list field in a Prisma schema |
+| `db.scalarList` | yes | yes | yes | yes | A scalar list field in a Prisma schema; a list parameter of a prepared statement (`many: { elementNullable }` in `prepare`) |
 | `db.checkConstraint` | yes | yes | yes | yes | `@@check` in a Prisma schema |
 | `db.insertOnConflictSkip` | yes | yes | yes | yes | `createAll(rows, { onConflict: 'skip' })` and the same option of `createAndCount` |
 | `db.insertOnConflictWithoutTarget` | yes | yes | yes | yes | The same option without `conflictOn` |
@@ -100,6 +100,7 @@ A release candidate stored the list as `capabilities`, with `sql.` and `postgres
 | Running a query | The same methods, for a contract whose type does not say | `ORM.CAPABILITY_MISSING`; a locking clause the adapter cannot render fails with `RUNTIME.AST_UNSUPPORTED` |
 | Type-checking `transaction()` | `conn.interactiveTransactions` | The callback passed to `transaction()` is a type error that names the key |
 | Calling `transaction()` | `conn.interactiveTransactions` | `ORM.CAPABILITY_MISSING` |
+| Calling `prepare` with a list parameter (`many`) | `db.scalarList` | `ORM.CAPABILITY_MISSING`, before the callback runs |
 | Creating the client | The `conn.` keys must be provided by the client's adapter and driver | A type error, and a warning with code `CONTRACT.CAPABILITIES_NOT_PROVIDED` through the client's `log`, once per runtime: once for most clients, and once per `connect()` for `postgresServerless`. `verifyContractSignature: false` turns the warning off |
 | `db verify`, `db sign` | The `db.` keys against the server's version (`server_version_num`) | `CONTRACT.DATABASE_CAPABILITIES_NOT_PROVIDED`; nothing is signed |
 | `db migrate`, `db update`, `db init` | The same, for every contract space, before anything runs | `MIGRATION.DATABASE_CAPABILITIES_NOT_PROVIDED`; nothing is changed |

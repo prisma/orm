@@ -5,9 +5,9 @@
 
 ## At a glance
 
-Ten slices in three threads: typed conditions, the callback form of update, and operations. Three slices wait on nothing and can start at once (1, 4 and 9); the rest follow the "builds on" column.
+Eleven slices in three threads: typed conditions, the callback form of update, and operations. Three slices wait on nothing and can start at once (1, 4 and 9); the rest follow the "builds on" column.
 
-The operator set the slice size: about 500 changed lines, 1000 at most. That is why there are ten slices and not the two to four a project usually has.
+The operator set the slice size: about 500 changed lines, 1000 at most. That is why there are eleven slices and not the two to four a project usually has.
 
 | # | Slice | Thread | Builds on | Estimate (changed lines) |
 |---|---|---|---|---|
@@ -21,8 +21,9 @@ The operator set the slice size: about 500 changed lines, 1000 at most. That is 
 | 8 | `relation-conditions` | conditions | 2, 4 | 450 |
 | 9 | `numeric-fns` | operations | none | 600 |
 | 10 | `numeric-field-methods` | operations | 3, 4, 9 | 600 |
+| 11 | `relation-count-value` | update | 4 | 400 |
 
-The total is about 5,550 lines, before the close-out pull request with its two ADRs.
+The total is about 5,950 lines, before the close-out pull request with its two ADRs.
 
 ### How the estimates were made
 
@@ -63,10 +64,10 @@ In #31014 and #31096, counted file by file, tests are two thirds of the diff (65
    - **Focus:** `RelationFilterAccessor` types and `createRelationFilterAccessor`, the rejection test for a nullable condition in a non-null column, integration tests of `popular: p.views.gt(100)` and `hasPosts: u.posts.some()`. Spec decisions 3 and 17.
    - **Estimate:** 450 — source 80, tests 300, README and upgrade instructions 70.
 
-### Thread B — the callback form of update (slice 4, then 5, 6 and 7 in parallel)
+### Thread B — the callback form of update (slice 4, then 5, 6, 7 and 11 in parallel)
 
 - **Slice 4, `update-all-callback`** — `projects/orm-update-expressions/slices/update-all-callback/`
-   - **Outcome:** `updateAll` and `updateAndCount` take a callback `(model, { fns, indexes })` that returns the update object with a plain value or an expression per scalar field. A value position checks codec id, nullability and enum. The object form binds every value as a parameter.
+   - **Outcome:** `updateAll` and `updateAndCount` take a callback `(model, { fns, indexes })` that returns the update object with a plain value or an expression per scalar field. A value position checks codec id, nullability and enum. A value with a `buildAst` method becomes SQL; every other value is bound.
    - **Builds on:** None. Without the other threads, a value is a plain value, a column of the same codec, or `fns.raw`.
    - **Hands to:** The value-position type, and a run-time path that carries an expression from the returned object to `UpdateAst.set` through field-to-column mapping and update defaults.
    - **Focus:** The overloads in `collection.ts`, the value-position types in `types.ts`, `storage-rows.ts` and `mutation-statements.ts`, integration tests on three databases, the README section. Single-row `update`, nested forms and variant fields are slices 5, 6 and 7. Spec decisions 1, 2, 3, 4, 7 and 10.
@@ -92,6 +93,13 @@ In #31014 and #31096, counted file by file, tests are two thirds of the diff (65
    - **Hands to:** Every field the accessor offers in an update callback can be read in a value.
    - **Focus:** Turning a reference to a variant table's column into a subquery matched by primary key, as `countMutationWhere` does for filters. Spec decision 6.
    - **Estimate:** 450 — source 130, tests 290, README 30.
+
+- **Slice 11, `relation-count-value`** — `projects/orm-update-expressions/slices/relation-count-value/`
+   - **Outcome:** A to-many relation's `count()` is an expression that keeps `asc()` and `desc()`, and an update sets a column from it, as in `{ views: p.comments.count() }`, on Postgres, MySQL and SQLite.
+   - **Builds on:** Slice 4's value-position type and run-time path.
+   - **Hands to:** A relation count that is an update value and still an ordering value in `orderBy`.
+   - **Focus:** The return type of `count()` in `types.ts`, which is `Orderable` today, and the object `model-accessor.ts` builds for it. The slice spec settles three points before the build: the codec of the count on each target and how it fits an integer field of another codec (`COUNT(*)` is `bigint` on Postgres, and a check on the exact codec refuses it for an `int4` field); whether a to-one relation's fields, which spec decision 3 names beside `count()`, are included; and a count over the model's own table, which MySQL and MariaDB refuse as a subquery on the table being updated. The operator added this slice in the review of slice 4's pull request.
+   - **Estimate:** 400 — source 120, tests 250, README 30.
 
 ### Thread C — operations (slices 9 and 3 in parallel, then 10)
 
@@ -131,9 +139,9 @@ The first call in the spec combines a column copy, a numeric operation and a con
 
 - **Slices 1 and 9 first.** They change the relational core and the SQL query builder, wait on no open pull request, and each unblocks one more slice.
 - **Slice 4 after the open `update()` pull requests are merged or closed.** Slices 4 to 7 change code that #31152, #31153 and #31119 change and that the draft design #31232 would rebuild. Slice 4 can run in parallel with threads A and C once that is settled.
-- **Slices 5, 6 and 7 in parallel after 4.** They change different files: `collection.ts` and the read-back, `relation-mutator.ts` and `nested-mutations.ts`, and the variant subquery.
+- **Slices 5, 6, 7 and 11 in parallel after 4.** They change different files: `collection.ts` and the read-back, `relation-mutator.ts` and `nested-mutations.ts`, the variant subquery, and the relation accessor's `count()`.
 - **Slices 2 and 3 in parallel after 1.** Both change `types.ts` and `model-accessor.ts` in the ORM client, in different declarations: comparison methods in slice 2, operation methods in slice 3.
-- **Ten slices in one project.** The three threads could be three projects with the same slices. They are planned as one because the spec is one, slices 8 and 10 join the threads, and the project's definition of done is checked across all three.
+- **Eleven slices in one project.** The three threads could be three projects with the same slices. They are planned as one because the spec is one, slices 8 and 10 join the threads, and the project's definition of done is checked across all three.
 
 ## Close-out
 

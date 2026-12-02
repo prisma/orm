@@ -1,6 +1,6 @@
 {
   "name": "@prisma/orm-toolchain",
-  "version": "8.0.0-rc.25",
+  "version": "8.0.0-rc.26",
   "license": "Apache-2.0",
   "type": "module",
   "sideEffects": false,
@@ -34,22 +34,22 @@
     "wrap-ansi": "^10.0.2"
   },
   "devDependencies": {
-    "@internal/cli": "workspace:8.0.0-rc.25",
-    "@internal/cli-telemetry": "workspace:8.0.0-rc.25",
-    "@internal/config-loader": "workspace:8.0.0-rc.25",
-    "@internal/emitter": "workspace:8.0.0-rc.25",
-    "@internal/language-server": "workspace:8.0.0-rc.25",
-    "@internal/migration-tools": "workspace:8.0.0-rc.25",
-    "@internal/vite-plugin-contract-emit": "workspace:8.0.0-rc.25",
-    "@prisma/orm-framework": "workspace:8.0.0-rc.25",
-    "@repo/tsconfig": "workspace:8.0.0-rc.25",
-    "@repo/tsdown": "workspace:8.0.0-rc.25",
+    "@internal/cli": "workspace:8.0.0-rc.26",
+    "@internal/cli-telemetry": "workspace:8.0.0-rc.26",
+    "@internal/config-loader": "workspace:8.0.0-rc.26",
+    "@internal/emitter": "workspace:8.0.0-rc.26",
+    "@internal/language-server": "workspace:8.0.0-rc.26",
+    "@internal/migration-tools": "workspace:8.0.0-rc.26",
+    "@internal/vite-plugin-contract-emit": "workspace:8.0.0-rc.26",
+    "@prisma/orm-framework": "workspace:8.0.0-rc.26",
+    "@repo/tsconfig": "workspace:8.0.0-rc.26",
+    "@repo/tsdown": "workspace:8.0.0-rc.26",
     "tsdown": "catalog:",
     "typescript": "catalog:"
   },
   "peerDependencies": {
     "@prisma/cli-engine": "0.10.4",
-    "@prisma/orm-framework": "workspace:8.0.0-rc.25",
+    "@prisma/orm-framework": "workspace:8.0.0-rc.26",
     "typescript": ">=5.9",
     "vite": "^7.0.0 || ^8.0.0"
   },

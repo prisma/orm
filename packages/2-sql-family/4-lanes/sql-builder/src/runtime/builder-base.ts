@@ -377,11 +377,7 @@ export function nullableScope<S extends Scope>(scope: S): NullableScope<S> {
   const toNullable = (field: ScopeField): ScopeField => {
     const existing = nullableFields.get(field);
     if (existing) return existing;
-    const nullable: ScopeField = {
-      codecId: field.codecId,
-      nullable: true,
-      ...(field.codec !== undefined ? { codec: field.codec } : {}),
-    };
+    const nullable: ScopeField = { ...field, nullable: true };
     nullableFields.set(field, nullable);
     return nullable;
   };
