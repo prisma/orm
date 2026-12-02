@@ -143,6 +143,12 @@ describe('contract emit', () => {
     });
   });
 
+  it('asks the operation to give the snapshot of this contract the emitted profile', async () => {
+    await harness().run(['contract', 'emit', '--json'], { cwd: PROJECT_DIR });
+
+    expect(executeContractEmit.mock.calls[0]?.[0]).toMatchObject({ updateSnapshotProfile: true });
+  });
+
   it('resolves relative config paths against the --config file, not the working directory', async () => {
     const configDir = join(PROJECT_DIR, 'sub');
     const config = ormConfig({
@@ -326,15 +332,15 @@ describe('contract emit', () => {
     });
   });
 
-  describe('an app snapshot it gives the emitted profile', () => {
-    const rewrittenAppSnapshot = {
+  describe('a snapshot it gives the emitted profile', () => {
+    const rewrittenSnapshot = {
       dir: join(PROJECT_DIR, 'migrations', 'snapshots', 'c'.repeat(64)),
       previousProfileHash: 'stale-profile-hash',
       profileHash: 'profile-hash',
     };
 
     beforeEach(() => {
-      executeContractEmit.mockResolvedValue(emitResult({ rewrittenAppSnapshot }));
+      executeContractEmit.mockResolvedValue(emitResult({ rewrittenSnapshot }));
     });
 
     it('says so after the hashes, naming the snapshot and its old profile hash', async () => {
@@ -347,7 +353,7 @@ describe('contract emit', () => {
         {
           kind: 'summary',
           status: 'ok',
-          text: 'Updated the required capabilities and profile hash in the app snapshot of this contract. Commit it: db migrate --to <ref> signs databases with it.',
+          text: 'Updated the required capabilities and profile hash in the snapshot of this contract. Commit it: db migrate --to <ref> signs databases with it.',
         },
         {
           kind: 'fields',
@@ -378,7 +384,7 @@ describe('contract emit', () => {
     it('carries it in the JSON document', async () => {
       const run = await harness().run(['contract', 'emit', '--json'], { cwd: PROJECT_DIR });
 
-      expect(run.presented?.data).toMatchObject({ rewrittenAppSnapshot });
+      expect(run.presented?.data).toMatchObject({ rewrittenSnapshot });
     });
   });
 

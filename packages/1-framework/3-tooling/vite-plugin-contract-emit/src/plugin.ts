@@ -128,6 +128,7 @@ export function prismaVitePlugin(
       const result = await executeContractEmit({
         config: configResult.value,
         cwd: process.cwd(),
+        updateSnapshotProfile: false,
         signal,
       });
 

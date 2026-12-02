@@ -236,10 +236,6 @@
 (not exported) interface ResolveToForPlanInput, readonly optional property invocation?: CliInvocation
 (not exported) interface ResolveToForPlanInput, readonly required property migrationDirResolution: MigrationDirResolution
 (not exported) interface ResolveToForPlanInput, readonly required property space: AggregateContractSpace
-(not exported) interface RewrittenAppSnapshot
-(not exported) interface RewrittenAppSnapshot, readonly required property dir: string
-(not exported) interface RewrittenAppSnapshot, readonly required property previousProfileHash: string
-(not exported) interface RewrittenAppSnapshot, readonly required property profileHash: string
 (not exported) interface SeedPhaseExtensionInput
 (not exported) interface SeedPhaseExtensionInput, readonly optional property contractSpace?: { readonly contractJson: unknown; readonly headRef: { readonly hash: string; readonly invariants: readonly string[]; }; readonly migrations: readonly DescriptorMigrationPackage[]; }
 (not exported) interface SeedPhaseExtensionInput, readonly required property id: string
@@ -396,11 +392,12 @@
 ./cli/control-api: interface ContractEmitOptions, readonly optional property onProgress?: OnControlProgress
 ./cli/control-api: interface ContractEmitOptions, readonly optional property outputPath?: string
 ./cli/control-api: interface ContractEmitOptions, readonly optional property signal?: AbortSignal
+./cli/control-api: interface ContractEmitOptions, readonly optional property updateSnapshotProfile?: boolean
 ./cli/control-api: interface ContractEmitOptions, readonly required property config: PrismaConfig
 ./cli/control-api: interface ContractEmitOptions, readonly required property cwd: string
 ./cli/control-api: interface ContractEmitResult
 ./cli/control-api: interface ContractEmitResult, readonly optional property executionHash?: string
-./cli/control-api: interface ContractEmitResult, readonly optional property rewrittenAppSnapshot?: RewrittenAppSnapshot
+./cli/control-api: interface ContractEmitResult, readonly optional property rewrittenSnapshot?: RewrittenSnapshot
 ./cli/control-api: interface ContractEmitResult, readonly optional property sourceWarnings?: readonly ContractSourceDiagnostic[]
 ./cli/control-api: interface ContractEmitResult, readonly optional property validationWarning?: string
 ./cli/control-api: interface ContractEmitResult, readonly required property files: { readonly json: string; readonly dts: string; }
@@ -705,6 +702,10 @@
 ./cli/control-api: interface ResolvedContractRef, readonly required property contract: Contract
 ./cli/control-api: interface ResolvedContractRef, readonly required property hash: string
 ./cli/control-api: interface ResolvedContractRef, readonly required property ref: NamedRef | undefined
+./cli/control-api: interface RewrittenSnapshot
+./cli/control-api: interface RewrittenSnapshot, readonly required property dir: string
+./cli/control-api: interface RewrittenSnapshot, readonly required property previousProfileHash: string
+./cli/control-api: interface RewrittenSnapshot, readonly required property profileHash: string
 ./cli/control-api: interface RunMigrationCheckInputs
 ./cli/control-api: interface RunMigrationCheckInputs, readonly optional property spaceFilter?: string
 ./cli/control-api: interface RunMigrationCheckInputs, readonly required property spaces: readonly CheckSpace[]

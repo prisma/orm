@@ -1,5 +1,5 @@
 /**
- * An app snapshot planned before a release changed the capabilities a target requires keeps the old profile under an unchanged storage hash. `db migrate --to <ref>` signs a new database with that snapshot, so `contract emit` gives it the emitted profile, and the database then passes `db verify`.
+ * A snapshot planned before a release changed the capabilities a target requires keeps the old profile under an unchanged storage hash. `db migrate --to <ref>` signs a new database with that snapshot, so `contract emit` gives it the emitted profile, and the database then passes `db verify`.
  */
 
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -41,7 +41,7 @@ function makeSnapshotProfileStale(snapshotDir: string): SnapshotProfile {
 }
 
 withTempDir(({ createTempDir }) => {
-  describe('an app snapshot with a stale profile', () => {
+  describe('a snapshot with a stale profile', () => {
     const db = useDevDatabase();
 
     it(
@@ -56,6 +56,7 @@ withTempDir(({ createTempDir }) => {
         expect((await runRef(ctx, ['set', 'deploy', storageHash])).exitCode, 'ref set').toBe(0);
 
         const snapshotDir = join(ctx.testDir, 'migrations', 'snapshots', storageHash);
+        const plannedDts = readFileSync(join(snapshotDir, 'contract.d.ts'), 'utf-8');
         const stale = makeSnapshotProfileStale(snapshotDir);
 
         const emit = await runContractEmit(ctx, ['--json']);
@@ -72,7 +73,7 @@ withTempDir(({ createTempDir }) => {
           readFileSync(join(ctx.outputDir, 'contract.json'), 'utf-8'),
         ) as SnapshotProfile;
         expect(parseJsonOutput(emit)).toMatchObject({
-          rewrittenAppSnapshot: {
+          rewrittenSnapshot: {
             dir: snapshotDir,
             previousProfileHash: stale.profileHash,
             profileHash: emitted.profileHash,
@@ -84,6 +85,9 @@ withTempDir(({ createTempDir }) => {
             profileHash: emitted.profileHash,
           },
         );
+        const snapshotDts = readFileSync(join(snapshotDir, 'contract.d.ts'), 'utf-8');
+        expect(snapshotDts).toContain(`ProfileHashBase<'${emitted.profileHash}'>`);
+        expect(snapshotDts).toBe(plannedDts);
       },
       timeouts.spinUpPpgDev,
     );

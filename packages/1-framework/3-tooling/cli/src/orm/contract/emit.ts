@@ -4,9 +4,9 @@ import type { Block, Presentations } from '@prisma/cli-engine';
 import { flag } from '@prisma/cli-engine';
 import { ok } from '@prisma/cli-engine/protocol';
 import { dirname, relative, resolve } from 'pathe';
-import type { RewrittenAppSnapshot } from '../../control-api/operations/app-snapshot-profile';
 import { executeContractEmit as executeContractEmitOperation } from '../../control-api/operations/contract-emit';
 import { sourceWarningDiagnostic } from '../../control-api/operations/load-contract-source';
+import type { RewrittenSnapshot } from '../../control-api/types';
 import { valueLines } from '../data-lines';
 import { defineOrmCommand } from '../define-command';
 import { controlProgressReporter } from '../progress';
@@ -19,7 +19,7 @@ interface EmitDocument {
   readonly outDir: string;
   readonly files: { readonly json: string; readonly dts: string };
   readonly pinnedFiles: readonly { readonly spaceId: string; readonly path: string }[];
-  readonly rewrittenAppSnapshot?: RewrittenAppSnapshot;
+  readonly rewrittenSnapshot?: RewrittenSnapshot;
   readonly timings: { readonly total: number };
 }
 
@@ -41,12 +41,12 @@ function hashRows(document: EmitDocument): Block {
   };
 }
 
-function rewrittenAppSnapshotBlocks(snapshot: RewrittenAppSnapshot, cwd: string): Block[] {
+function rewrittenSnapshotBlocks(snapshot: RewrittenSnapshot, cwd: string): Block[] {
   return [
     {
       kind: 'summary',
       status: 'ok',
-      text: 'Updated the required capabilities and profile hash in the app snapshot of this contract. Commit it: db migrate --to <ref> signs databases with it.',
+      text: 'Updated the required capabilities and profile hash in the snapshot of this contract. Commit it: db migrate --to <ref> signs databases with it.',
     },
     {
       kind: 'fields',
@@ -90,18 +90,18 @@ function emitPresentations(inputs: {
               })),
             },
           ]),
-      ...(document.rewrittenAppSnapshot === undefined
+      ...(document.rewrittenSnapshot === undefined
         ? []
-        : rewrittenAppSnapshotBlocks(document.rewrittenAppSnapshot, cwd)),
+        : rewrittenSnapshotBlocks(document.rewrittenSnapshot, cwd)),
     ],
     stdout: () =>
       valueLines([
         relative(cwd, document.files.json),
         relative(cwd, document.files.dts),
         ...document.pinnedFiles.map(({ path }) => relative(cwd, path)),
-        ...(document.rewrittenAppSnapshot === undefined
+        ...(document.rewrittenSnapshot === undefined
           ? []
-          : [relative(cwd, document.rewrittenAppSnapshot.dir)]),
+          : [relative(cwd, document.rewrittenSnapshot.dir)]),
       ]),
     json: () => document,
   };
@@ -121,7 +121,7 @@ export function createContractEmitCommand({ executeContractEmit }: ContractEmitC
         'contract structure, and contract.d.ts provides TypeScript types for\n' +
         'type-safe query building. Without --output-path, it also writes each\n' +
         "composed extension pack's pinned files under migrations/<space-id>/,\n" +
-        "and gives the app snapshot of this contract this contract's required\n" +
+        "and gives the snapshot of this contract this contract's required\n" +
         'capabilities and profile hash when it holds others.\n' +
         'Offline — does not consult the database.',
       examples: [
@@ -149,6 +149,7 @@ export function createContractEmitCommand({ executeContractEmit }: ContractEmitC
         cwd: ctx.cwd,
         onProgress: controlProgressReporter(ctx.report),
         signal: ctx.signal,
+        updateSnapshotProfile: true,
         ...ifDefined('outputPath', outputPath),
       });
 
@@ -167,7 +168,7 @@ export function createContractEmitCommand({ executeContractEmit }: ContractEmitC
         outDir: dirname(result.files.json),
         files: result.files,
         pinnedFiles: result.pinnedFiles,
-        ...ifDefined('rewrittenAppSnapshot', result.rewrittenAppSnapshot),
+        ...ifDefined('rewrittenSnapshot', result.rewrittenSnapshot),
         timings: { total: Date.now() - startedAt },
       };
       ctx.report({
