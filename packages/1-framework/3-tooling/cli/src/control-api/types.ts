@@ -45,6 +45,7 @@ import type { NonExhaustive } from '@internal/utils/types';
 import type { CliStructuredError } from '../utils/cli-errors';
 import type { DataProtectionKey } from '../utils/policy-settings';
 import type { CliInvocation } from '../utils/printed-command';
+import type { RewrittenAppSnapshot } from './operations/app-snapshot-profile';
 import type { ChangedStorageEntity } from './operations/changed-storage-entities';
 import type { ExecuteDbSignResult } from './operations/db-sign';
 import type { ExecuteDbVerifyResult } from './operations/db-verify';
@@ -911,6 +912,8 @@ export interface ContractEmitResult {
   };
   /** Each file or directory written under the migrations directory for a composed extension pack's space, with that space's id. Empty when nothing there changed or the contract went to an output path of its own. */
   readonly pinnedFiles: readonly { readonly spaceId: string; readonly path: string }[];
+  /** The app snapshot under the emitted storage hash, when it held another profile and was given the emitted one. */
+  readonly rewrittenAppSnapshot?: RewrittenAppSnapshot;
   /**
    * Warning surfaced by `validateContractDeps` after a successful publication.
    * Callers (CLI, Vite plugin) decide how to render this; the operation does

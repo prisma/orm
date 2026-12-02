@@ -236,6 +236,10 @@
 (not exported) interface ResolveToForPlanInput, readonly optional property invocation?: CliInvocation
 (not exported) interface ResolveToForPlanInput, readonly required property migrationDirResolution: MigrationDirResolution
 (not exported) interface ResolveToForPlanInput, readonly required property space: AggregateContractSpace
+(not exported) interface RewrittenAppSnapshot
+(not exported) interface RewrittenAppSnapshot, readonly required property dir: string
+(not exported) interface RewrittenAppSnapshot, readonly required property previousProfileHash: string
+(not exported) interface RewrittenAppSnapshot, readonly required property profileHash: string
 (not exported) interface SeedPhaseExtensionInput
 (not exported) interface SeedPhaseExtensionInput, readonly optional property contractSpace?: { readonly contractJson: unknown; readonly headRef: { readonly hash: string; readonly invariants: readonly string[]; }; readonly migrations: readonly DescriptorMigrationPackage[]; }
 (not exported) interface SeedPhaseExtensionInput, readonly required property id: string
@@ -396,6 +400,7 @@
 ./cli/control-api: interface ContractEmitOptions, readonly required property cwd: string
 ./cli/control-api: interface ContractEmitResult
 ./cli/control-api: interface ContractEmitResult, readonly optional property executionHash?: string
+./cli/control-api: interface ContractEmitResult, readonly optional property rewrittenAppSnapshot?: RewrittenAppSnapshot
 ./cli/control-api: interface ContractEmitResult, readonly optional property sourceWarnings?: readonly ContractSourceDiagnostic[]
 ./cli/control-api: interface ContractEmitResult, readonly optional property validationWarning?: string
 ./cli/control-api: interface ContractEmitResult, readonly required property files: { readonly json: string; readonly dts: string; }

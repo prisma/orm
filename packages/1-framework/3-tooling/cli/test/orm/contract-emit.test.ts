@@ -326,6 +326,62 @@ describe('contract emit', () => {
     });
   });
 
+  describe('an app snapshot it gives the emitted profile', () => {
+    const rewrittenAppSnapshot = {
+      dir: join(PROJECT_DIR, 'migrations', 'snapshots', 'c'.repeat(64)),
+      previousProfileHash: 'stale-profile-hash',
+      profileHash: 'profile-hash',
+    };
+
+    beforeEach(() => {
+      executeContractEmit.mockResolvedValue(emitResult({ rewrittenAppSnapshot }));
+    });
+
+    it('says so after the hashes, naming the snapshot and its old profile hash', async () => {
+      const run = await harness().run(['contract', 'emit'], {
+        cwd: PROJECT_DIR,
+        isTty: { stdout: true },
+      });
+
+      expect(run.presented?.presentation.human.slice(-2)).toEqual([
+        {
+          kind: 'summary',
+          status: 'ok',
+          text: 'Updated the required capabilities and profile hash in the app snapshot of this contract. Commit it: db migrate --to <ref> signs databases with it.',
+        },
+        {
+          kind: 'fields',
+          rows: [
+            { label: 'snapshot', value: `migrations/snapshots/${'c'.repeat(64)}` },
+            {
+              label: 'old profileHash',
+              value: [{ text: 'stale-profile-hash', tone: 'identifier' }],
+            },
+          ],
+        },
+      ]);
+    });
+
+    it('writes its path to stdout after the contract files', async () => {
+      const run = await harness().run(['contract', 'emit'], { cwd: PROJECT_DIR });
+
+      expect(run.stdout).toBe(
+        [
+          'generated/contract.json',
+          'generated/contract.d.ts',
+          `migrations/snapshots/${'c'.repeat(64)}`,
+          '',
+        ].join('\n'),
+      );
+    });
+
+    it('carries it in the JSON document', async () => {
+      const run = await harness().run(['contract', 'emit', '--json'], { cwd: PROJECT_DIR });
+
+      expect(run.presented?.data).toMatchObject({ rewrittenAppSnapshot });
+    });
+  });
+
   it('omits the execution hash the emitter did not produce', async () => {
     executeContractEmit.mockResolvedValue(emitResult({ executionHash: undefined }));
 

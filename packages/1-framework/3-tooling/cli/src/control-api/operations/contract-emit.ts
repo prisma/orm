@@ -22,6 +22,7 @@ import type {
   ControlActionName,
   OnControlProgress,
 } from '../types';
+import { rewriteStaleAppSnapshotProfile } from './app-snapshot-profile';
 import { runContractSpaceSeedPhase } from './contract-space-seed-phase';
 import {
   loadContractSourceWithStack,
@@ -64,6 +65,10 @@ function endSpan(
  * that never plans a migration can still sign its database, and returns
  * each path it wrote there. An `outputPath` writes the contract somewhere
  * other than the project, so it writes no pinned files.
+ *
+ * Without an `outputPath`, it also gives the app snapshot stored under the
+ * emitted storage hash the emitted profile when that snapshot holds another,
+ * and returns it as `rewrittenAppSnapshot`.
  *
  * The whole flow (load config → resolve source → emit bytes → atomic publish)
  * is serialized per output JSON path via `queueEmitByOutput`. Concurrent calls
@@ -159,12 +164,13 @@ export async function executeContractEmit(
     endSpan(onProgress, 'emit', 'ok');
 
     signal.throwIfAborted();
+    const migrationsDir = migrationsDirFor(config, cwd);
     const pinnedFiles =
       outputPath === undefined
         ? (
             await unlessAborted(
               runContractSpaceSeedPhase({
-                migrationsDir: migrationsDirFor(config, cwd),
+                migrationsDir,
                 extensions: toExtensionInputs(config.extensions ?? []),
                 signal,
               }),
@@ -173,6 +179,17 @@ export async function executeContractEmit(
             writtenPaths.map((path) => ({ spaceId, path })),
           )
         : [];
+    const rewrittenAppSnapshot =
+      outputPath === undefined
+        ? await unlessAborted(
+            rewriteStaleAppSnapshotProfile({
+              migrationsDir,
+              storageHash: emitResult.storageHash,
+              emittedContractJson: emitResult.contractJson,
+              emittedContractDts: emitResult.contractDts,
+            }),
+          )
+        : undefined;
 
     await unlessAborted(mkdir(dirname(outputJsonPath), { recursive: true }));
     await publishContractArtifactPair({
@@ -204,6 +221,7 @@ export async function executeContractEmit(
         dts: outputDtsPath,
       },
       pinnedFiles,
+      ...ifDefined('rewrittenAppSnapshot', rewrittenAppSnapshot),
       ...ifDefined('validationWarning', validationWarning),
       ...ifDefined('sourceWarnings', sourceWarnings.length > 0 ? sourceWarnings : undefined),
     };
