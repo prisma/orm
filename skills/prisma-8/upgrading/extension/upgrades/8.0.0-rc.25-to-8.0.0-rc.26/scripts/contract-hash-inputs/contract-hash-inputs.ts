@@ -1029,6 +1029,12 @@ function isSnapshotDirectory(dir: string): boolean {
   return HASH.test(basename(dir)) && basename(dirname(dir)) === 'snapshots';
 }
 
+function isInSnapshotDirectory(root: string, path: string): boolean {
+  for (let dir = path; dir !== root && isInside(root, dir); dir = dirname(dir))
+    if (isSnapshotDirectory(dir)) return true;
+  return false;
+}
+
 /** The hash a snapshot's directory is named by, when `path` is a snapshot's `contract.json`. */
 function snapshotDirectoryHash(path: string): string | undefined {
   const dir = dirname(path);
@@ -1165,7 +1171,7 @@ function visit(
   }
 }
 
-/** Stops on a symbolic link to stored files the walk does not reach, outside the project root or inside it where the walk skips, and on a link inside the root to a place the walk reads as another kind of file than at the link, or that holds a snapshot the walk would not rename through the link; the script does not follow links. A link to the root or a folder above it leads back to the project itself and never stops the run. */
+/** Stops on a symbolic link to stored files the walk does not reach, outside the project root or inside it where the walk skips, and on a link inside the root to a place the walk reads as another kind of file than at the link, or that holds a snapshot the walk would not rename through the link, and on a link inside the root into a snapshot directory, which the rename would leave pointing at nothing; the script does not follow links. A link to the root or a folder above it leads back to the project itself and never stops the run. */
 function checkLink(root: string, path: string, name: string, stops: string[]): void {
   let target: string;
   try {
@@ -1179,13 +1185,24 @@ function checkLink(root: string, path: string, name: string, stops: string[]): v
   const reached =
     relative(realRoot, target).split(sep).every(isWalked) &&
     (isDirectory(target) || target.endsWith('.json'));
-  if (inside && reached) {
-    const reading = linkReading(root, path, realRoot, target, name);
+  const intoSnapshot = inside && isInSnapshotDirectory(realRoot, target);
+  const reading = inside && reached ? linkReading(root, path, realRoot, target, name) : undefined;
+  if (reading === 'snapshot') {
+    stops.push(
+      `${relative(root, path)}: is a symbolic link to ${relative(realRoot, target)}, and holds a migration snapshot at the link; the script renames each snapshot directory to its new storage hash, and through a link the snapshot would keep its old name. Replace the link with what it points to`,
+    );
+    return;
+  }
+  if (intoSnapshot) {
+    stops.push(
+      `${relative(root, path)}: is a symbolic link into the snapshot directory of ${relative(realRoot, target)}; the script renames each snapshot directory to its new storage hash, so the link would point at nothing. Replace the link with a copy of what it points to, or point it somewhere else`,
+    );
+    return;
+  }
+  if (reading !== undefined) {
     if (reading === 'alike') return;
     stops.push(
-      reading === 'snapshot'
-        ? `${relative(root, path)}: is a symbolic link to ${relative(realRoot, target)}, and holds a migration snapshot at the link; the script renames each snapshot directory to its new storage hash, and through a link the snapshot would keep its old name. Replace the link with what it points to`
-        : `${relative(root, path)}: is a symbolic link to ${relative(realRoot, target)}, where the script does not read what it holds as it would at the link, such as a ref file it finds only in a refs folder; the script does not follow links. Replace the link with what it points to`,
+      `${relative(root, path)}: is a symbolic link to ${relative(realRoot, target)}, where the script does not read what it holds as it would at the link, such as a ref file it finds only in a refs folder; the script does not follow links. Replace the link with what it points to`,
     );
     return;
   }

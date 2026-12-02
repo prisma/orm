@@ -1,4 +1,12 @@
-import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, symlinkSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  symlinkSync,
+} from 'node:fs';
 import { join } from 'pathe';
 import { afterAll, describe, expect, it } from 'vitest';
 import {
@@ -215,5 +223,50 @@ describe('a snapshots folder that links to a snapshots folder elsewhere in the p
       { status: 0, stderr: '' },
     ]);
     expect(existsSync(join(app, 'db/snapshots', HEAD_HASH))).toBe(false);
+  });
+});
+
+function intoSnapshotStop(link: string, target: string): string {
+  return `Changed no file, because:\n  ${link}: is a symbolic link into the snapshot directory of ${target}; the script renames each snapshot directory to its new storage hash, so the link would point at nothing. Replace the link with a copy of what it points to, or point it somewhere else\n`;
+}
+
+describe('a link from outside a snapshot directory into one', () => {
+  it('is reported when it links to the snapshot directory, and nothing changes', () => {
+    const root = copyFixture('before', 'postgres-app');
+    const snapshot = `migrations/snapshots/${HEAD_HASH}`;
+    symlinkSync(join(root, snapshot), join(root, 'current'));
+    const before = readTree(root);
+    const run = runScript(root);
+    expect({ status: run.status, stderr: run.stderr, tree: readTree(root) }).toEqual({
+      status: 1,
+      stderr: intoSnapshotStop('current', snapshot),
+      tree: before,
+    });
+  });
+
+  it("is reported when the emitted contract links to a snapshot's contract.json, and nothing changes", () => {
+    const root = copyFixture('before', 'postgres-app');
+    const snapshotContract = `migrations/snapshots/${HEAD_HASH}/contract.json`;
+    rmSync(join(root, 'src/prisma/contract.json'));
+    symlinkSync(join(root, snapshotContract), join(root, 'src/prisma/contract.json'));
+    const before = readTree(root);
+    const run = runScript(root);
+    expect({ status: run.status, stderr: run.stderr, tree: readTree(root) }).toEqual({
+      status: 1,
+      stderr: intoSnapshotStop('src/prisma/contract.json', snapshotContract),
+      tree: before,
+    });
+  });
+});
+
+describe('a link to the snapshots folder itself', () => {
+  it('is upgraded, and the link still resolves', () => {
+    const root = copyFixture('before', 'postgres-app');
+    symlinkSync(join(root, 'migrations/snapshots'), join(root, 'snaps'));
+    const run = runScript(root);
+    expect({ status: run.status, stderr: run.stderr }).toEqual({ status: 0, stderr: '' });
+    expect(readdirSync(join(root, 'snaps'))).toEqual(
+      readdirSync(join(root, 'migrations/snapshots')),
+    );
   });
 });
