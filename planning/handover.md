@@ -1,12 +1,14 @@
 # Handover: Prisma 8 GA planning
 
-Written 2026-10-20 by brigid-15; state brought up to date on 2026-12-01 by neville-41. It replaces any earlier handover. Read it, then [for-agents.md](for-agents.md), then [plan.md](plan.md).
+Written 2026-10-20 by brigid-15; rewritten 2026-12-02 by neville-41, who handed over before a rate limit. It replaces any earlier handover. Read it, then [for-agents.md](for-agents.md), then [plan.md](plan.md).
 
 ## What this work is
 
-Will Madden runs the plan for shipping Prisma 8 GA. The target is the end of October 2026, with November as the fallback. The team is Will and Serhii, and agents write the code. This session does not build features. It keeps the plan true and answers Will's questions about it.
+Will Madden runs the plan for shipping Prisma 8 GA. The target was the end of October 2026, with November as the fallback; both have passed and there is no new date in the plan. The team is Will and Serhii, and agents write the code.
 
-The plan lives in `planning/` on the branch `planning/prisma-8-ga` in prisma/orm. Push to it through the `bot` remote. Never open a PR from it and never merge it into `main`.
+Since 2026-12-01 the session holding this work is **Will's coordinator of the whole GA plan** (Will: "act as my coordinator of the work"). It does not build features. It keeps the plan true, tells Will where GA stands and what is blocked, answers his questions about the plan, and records the decisions reached with him. Other sessions build each project; the coordinator does not brief or chase them unless Will asks.
+
+The plan lives in `planning/` on the branch `planning/prisma-8-ga` in prisma/orm. Push to it through the `bot` remote (`git push bot HEAD:planning/prisma-8-ga`). Never open a PR from it and never merge it into `main`. Other sessions push to it too, several times a day: always fetch and merge first.
 
 The typical requests from Will, and what each one means:
 
@@ -15,22 +17,34 @@ The typical requests from Will, and what each one means:
 - **A decision or a note from Will or Serhii**: write it into decisions.md, and change plan.md if the order or a row changes. Then commit and push in the same turn.
 - **A presentation or summary for the team**: see "Team deck" below.
 
-## State on 2026-12-01
+## State on 2026-12-02
 
-GA readiness is 42 of 63 Must projects done (67%). 13 are in progress and 8 are not started. Since 2026-10-16, Will's rule is that **a project that has started is Must**, whatever it was placed as before. The plan's "How far from GA" table has the count for each stream.
+GA readiness is **42 of 63 Must projects done (67%)**. 13 are in progress and 8 are not started. Will's rule since 2026-10-16: **a project that has started is Must**, whatever it was placed as before. The plan's "How far from GA" table has the count for each stream; recount it and each stream's readiness line after any change.
 
-Since 2026-12-01 the session holding this work is the coordinator of the whole plan, not only its record keeper (neville-41). Stream 7 (compatibility policy) and [rollout-8.0.md](rollout-8.0.md) are kept current by that stream's lead, khan-87; its handover is [handover-thucydides-56.md](handover-thucydides-56.md). Leave stream 7 rows and the totals for stream 7 to khan-87, and only check that they agree with GitHub.
+Why the percentage moved: it was 74% (42 of 57) on 2026-11-30, briefly, when stream 7 project 7 was marked done too early; it was corrected to 41 of 57 (72%). On 2026-12-01 four projects were added to the count (stream 4 row 4 and stream 5 row 10 had started; stream 6 rows 16 and 18 had been missed), giving 41 of 61. Stream 7 project 7 then finished (42 of 61). Later that day Will agreed to two benchmark rows (stream 6 rows 20 and 21), giving 42 of 63. Will notices when the percentage drops, so explain any change in the total when you report it.
 
-The latest release is `8.0.0-rc.25` (2026-11-23). The next release candidate is the first to carry the stored-files work, the capabilities rename and Prisma's own tables (rollout part 0).
+**Stream 7** (compatibility policy) and [rollout-8.0.md](rollout-8.0.md) are kept current by that stream's lead. That was khan-87, who is also handing over: read [handover-khan-87.md](handover-khan-87.md). Leave stream 7 rows to its lead and only check that the totals agree. Release-day edits for 8.0 belong to the stream 7 lead.
 
-Open at the last refresh, to check first:
+**Releases.** The latest is `8.0.0-rc.25` (2026-11-23). The `prisma` CLI under `latest` is `8.0.0-rc.36`. The dev tag of `@prisma/orm-framework` was `8.0.1-dev.29` on 2026-12-01. The next release candidate (rollout part 0) is the first to carry the stored-files work, the capabilities rename and Prisma's own tables; the latest rollout commit says nothing holds it now. Releasing needs Will's go-ahead.
 
-- prisma/orm#31299, expressions in updates, slice 4 (Serhii, breaking): in review. Slice 1, prisma/orm#31296, is a draft.
-- prisma/orm#31269, capability documentation clean-up (heathcliff-78): Will requested changes on 2026-12-01; draft again.
-- prisma/orm#31265, an outside contributor's limit on how long a migration waits for a table lock: overlaps stream 6 row 14 and needs checking against the design in prisma/orm#31182.
-- prisma/orm#30535, VS Code file watching: approved since October, not merged.
-- prisma/orm#31295, migration statements follow-up: draft. That project's close-out is still not done.
-- Stream 6 row 5, database change policies: every slice merged, including Composer's prisma/composer#463, which is not in a Composer release. The close-out is left.
+**Not started Must projects** (Will asked for this list on 2026-12-01):
+
+- Will's, stream 6: row 8 (complete or remove the `budgets` and `lints` middleware; he leans to removing, TML-3873), row 13 (research whether querying another contract space needs a breaking change), row 14 (migrations safe on a large table; the first part has a reviewed design in prisma/orm#31182), row 16 (report an out-of-date `contract.json`; no design or ticket), row 20 (type-checking time benchmark), row 21 (re-run the database benchmark).
+- Serhii's, stream 3: row 1b (a Studio command in the `prisma` CLI; small) and row 3 (the VS Code extension handles local and remote Prisma Postgres like the CLI).
+- Not placed, but each is breaking, so it lands before GA or waits for Prisma 9: stream 6 rows 1, 1b, 9, 11 and 12. My view: settle these with Will soon.
+
+**Benchmarks** (agreed with Will 2026-12-01; in decisions.md). Row 20: no Prisma 8 type-checking benchmark exists. prisma/type-benchmarks (attest, CI on instantiation counts and `tsc` time) still tests Prisma 6.15; point it at Prisma 8 with 10, 100 and 500-model schemas on TypeScript 5.9 and 7. Row 21: prisma/prisma-orm-benchmarks (k6; Prisma 8, Prisma 7, Drizzle and `pg`) is pinned to `8.0.0-rc.8`, last run 2026-08-31, by hand only; bump it and run it once. Nightly runs and pull request checks come after GA. Neither row has an owner or a ticket yet.
+
+**Open items to check first on the next refresh:**
+
+- prisma/orm#31299, expressions in updates slice 4 (Serhii, breaking): in review. Slice 1, prisma/orm#31296, is a draft.
+- prisma/orm#31269, capability documentation clean-up (heathcliff-78): Will requested changes on 2026-12-01.
+- prisma/orm#31265, an outside contributor's limit on how long a migration waits for a table lock: overlaps stream 6 row 14; triage it against the design in prisma/orm#31182.
+- prisma/orm#30535, VS Code file watching: approved since October, not merged. The extension's repository has had no PR since 2026-10-14.
+- prisma/orm#31295, migration statements follow-up: draft; that project's close-out is not done (stream 1 row 7).
+- Stream 6 row 5, database change policies: every slice merged, including prisma/composer#463, which is not in a Composer release and whose tickets TML-3726 and TML-3729 still say Backlog. The close-out is left.
+- Stream 5 row 10, tool defects the docs work around (galahad-35, hypnos-20): three fixes merged in prisma/orm (#31284, #31288, #31291); the 67 inventory entries outside prisma/orm are not started.
+- prisma/orm#31312 (TML-3978: a role that cannot read Prisma's tables is told the grant it needs) was open after stream 7 project 7 was marked done; it belongs to the stream 7 lead.
 
 ## Mistakes made in this work, and the rule each one taught
 
@@ -50,14 +64,15 @@ On 2026-10-22 Will asked for a deck of what he delivered that week (Monday 19 to
 
 ## Where the context is
 
-- This session's transcript (brigid-15, 2026-10-16 to 2026-10-20): `~/.claude/projects/-Users-wmadden-Projects-prisma-orm--claude-worktrees-prisma-8-ga-planning-6cd801/e10720d1-c3ac-432b-9fd4-f391bc90df69.jsonl`
-- The previous session (cicero-33, 2026-10-08 to 2026-10-15): `~/.claude/projects/-Users-wmadden-Projects-prisma-orm--claude-worktrees-prisma-8-ga-planning-cf06e4/e9357a1d-0f66-4681-a592-e3af8f7d3770.jsonl`
+- The coordinator session that wrote this (neville-41, 2026-12-01 to 2026-12-02): `/Users/wmadden/.claude/projects/-Users-wmadden-Projects-prisma-orm--claude-worktrees-prisma-8-ga-coordinator-fcd2ca/8040d9e8-cb09-4353-afdc-6d959cef108c.jsonl`. It covers the two refreshes, the questions about the percentage, the not-started list and the benchmark decision.
+- Earlier planning sessions: brigid-15 (2026-10-16 to 2026-10-20) `~/.claude/projects/-Users-wmadden-Projects-prisma-orm--claude-worktrees-prisma-8-ga-planning-6cd801/e10720d1-c3ac-432b-9fd4-f391bc90df69.jsonl`; cicero-33 (2026-10-08 to 2026-10-15) `~/.claude/projects/-Users-wmadden-Projects-prisma-orm--claude-worktrees-prisma-8-ga-planning-cf06e4/e9357a1d-0f66-4681-a592-e3af8f7d3770.jsonl`.
 - The transcripts are JSON lines. To read the conversation, keep the `user` and `assistant` entries and their `text` parts.
-- Will's memory notes for each in-flight project are in `~/.claude/projects/-Users-wmadden-Projects-prisma-orm/memory/` (index: `MEMORY.md`). They name the session that owns each project and its open PRs. They are often fresher than Linear.
+- Will's memory notes for each in-flight project are in `~/.claude/projects/-Users-wmadden-Projects-prisma-orm/memory/` (index: `MEMORY.md`). They name the session that owns each project and its open PRs, and are often fresher than Linear.
+- Practical notes: a shell hook rejects any command whose text contains the package manager name that `pnpm` replaces, even inside a string, so read package tags with `pnpm view <package> dist-tags` and write long text with the Write tool. Search GitHub with `repo:prisma/orm`, not prisma/prisma. `StevenMcClankerton` is Serhii's bot; `wmadden-electric` is Will's. Commit with `git commit -s --trailer "Signed-off-by: Will Madden <madden@prisma.io>"` and no AI attribution lines.
 
 ## How to start
 
 1. Name yourself, as `~/.claude/CLAUDE.md` says.
 2. In your worktree: `git fetch bot planning/prisma-8-ga && git worktree add wip/planning -b <name>/planning FETCH_HEAD`. `wip/` is gitignored.
-3. Read this file, for-agents.md, plan.md and decisions.md.
+3. Read this file, for-agents.md, plan.md, decisions.md, rollout-8.0.md and handover-khan-87.md.
 4. Tell Will you are ready, and wait for his request. Don't refresh unasked.
