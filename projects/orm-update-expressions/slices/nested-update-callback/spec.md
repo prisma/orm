@@ -54,6 +54,8 @@ For a relation the record holds the key for, such as `Post.author`, there is no 
 
 The slice closes the gap: `RelationMutationUpdateAllData` adds the parent-link member only when there is a parent link field. A function passed to `update` on such a relation is then the callback form and is checked. This is the one change to the object form's types. The project spec says the object form does not change; the operator approved this exception in this session.
 
+**Amended 2026-12-02, in dispatch 3.** A many-to-many relation has no parent link field either, because its link is in the junction table, so it had the same gap and the same change closes it: `tags.updateAll(() => 1)` and `tags.where({ name: 'Go' }).update(() => 1)` compile on `origin/main` and are type errors on this branch. The operator approved the exception for a relation the record holds the key for; the many-to-many case was found afterwards and is reported to the operator with the slice. The two cases cannot be separated: both are "no parent link field", and a callback on either is unchecked while the gap is open.
+
 ### Variants
 
 After `variant(v).where(…)` the callback's first argument has the variant's fields, as the `where` callback's has. `VariantRelationMutator` takes `updateAll` and `update` without a preceding `where` from the mutator of the base model, so there the callback would see the base model's fields only, while the accessor built at run time has the variant's. The slice declares both methods on `VariantRelationMutator` with the variant value, so the two forms have the same accessor type.
