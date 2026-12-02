@@ -18,7 +18,7 @@ const scriptPath = (audience: Audience, name: string) =>
 const CHANGED_FILES = {
   'facade-paths-an-application-uses': {
     name: 'db.ts',
-    content: "import { createPostgresAdapter } from '@prisma/orm-postgres/adapter';\n",
+    content: readFileSync(join(here, 'fixtures/db.ts'), 'utf8'),
   },
   'platform-paths-an-extension-uses': {
     name: 'errors.ts',
