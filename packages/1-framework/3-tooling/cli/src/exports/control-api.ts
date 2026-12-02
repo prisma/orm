@@ -186,6 +186,7 @@ export type {
   EmitSuccess,
   IntrospectOptions,
   OnControlProgress,
+  RewrittenSnapshot,
   SchemaVerifyOptions,
   VerifyOptions,
 } from '../control-api/types';

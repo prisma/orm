@@ -38,7 +38,6 @@ const REWRITTEN = [
 ];
 
 const NOTHING_CHANGED = 'Every stored file already has a format version; nothing changed.\n';
-const NO_FILE_CHANGED = 'Added the format version to no file.\n';
 const OLD_CONTRACT = 'app/src/prisma/contract.json';
 
 function withFiles(tree: Tree, files: Tree): Tree {
@@ -103,7 +102,7 @@ describe('files the script leaves alone', () => {
 });
 
 describe('a stored file the script cannot rewrite', () => {
-  it('reports a ref file that is not valid JSON, leaves it, rewrites the rest and exits 1', () => {
+  it('reports a ref file that is not valid JSON, changes no file and exits 1', () => {
     const root = copyFixture('before');
     const broken = '{ "hash": ';
     writeFile(root, 'app/migrations/app/refs/broken.json', broken);
@@ -111,12 +110,12 @@ describe('a stored file the script cannot rewrite', () => {
     expect({ run, tree: sorted(readTree(root)) }).toEqual({
       run: {
         status: 1,
-        stdout: `Added the format version to ${REWRITTEN.length} files:\n${changedList(REWRITTEN)}`,
+        stdout: '',
         stderr: expect.stringMatching(
-          /^Left unchanged:\n {2}app\/migrations\/app\/refs\/broken\.json: is not valid JSON \(.+\)\n$/,
+          /^Changed no file, because:\n {2}app\/migrations\/app\/refs\/broken\.json: is not valid JSON \(.+\)\n$/,
         ),
       },
-      tree: withFiles(fixtureTree('after'), { 'app/migrations/app/refs/broken.json': broken }),
+      tree: withFiles(fixtureTree('before'), { 'app/migrations/app/refs/broken.json': broken }),
     });
   });
 
@@ -130,9 +129,9 @@ describe('a stored file the script cannot rewrite', () => {
     }).toEqual({
       run: {
         status: 1,
-        stdout: NO_FILE_CHANGED,
+        stdout: '',
         stderr:
-          'Left unchanged:\n  other/contract.json: its "schemaVersion" is "2", which no release of Prisma wrote\n',
+          'Changed no file, because:\n  other/contract.json: its "schemaVersion" is "2", which no release of Prisma wrote\n',
       },
       written: contract,
     });
@@ -152,8 +151,8 @@ describe('a stored file the script does not recognise', () => {
   function leftUnchanged(path: string, reason: string) {
     return {
       status: 1,
-      stdout: NO_FILE_CHANGED,
-      stderr: `Left unchanged:\n  ${path}: ${reason}\n`,
+      stdout: '',
+      stderr: `Changed no file, because:\n  ${path}: ${reason}\n`,
     };
   }
 
@@ -348,7 +347,7 @@ describe('a symbolic link', () => {
     expect({ status: run.status, stderr: run.stderr }).toEqual({
       status: 1,
       stderr:
-        'Left unchanged:\n  shared-migrations: is a symbolic link to ../extension/migrations, a folder outside the project that holds stored files the script would change or report; the script does not follow links. Run it on ../extension/migrations as well\n',
+        'Changed no file, because:\n  shared-migrations: is a symbolic link to ../extension/migrations, a folder outside the project that holds stored files the script would change or report; the script does not follow links. Run it on ../extension/migrations as well\n',
     });
     expect(readTree(join(root, 'extension'))).toEqual(
       readTree(join(fixturesDir, 'before/extension')),
@@ -361,9 +360,9 @@ describe('a symbolic link', () => {
     symlinkSync(join(root, 'shared/db.json'), join(root, 'app/migrations/app/refs/shared.json'));
     expect(runScript(join(root, 'app'))).toEqual({
       status: 1,
-      stdout: NO_FILE_CHANGED,
+      stdout: '',
       stderr:
-        'Left unchanged:\n  migrations/app/refs/shared.json: is a symbolic link to ../shared/db.json, a file outside the project that the script would change or report; the script does not follow links. Replace the link with the file, or add the format version to ../shared/db.json by hand\n',
+        'Changed no file, because:\n  migrations/app/refs/shared.json: is a symbolic link to ../shared/db.json, a file outside the project that the script would change or report; the script does not follow links. Replace the link with the file, or add the format version to ../shared/db.json by hand\n',
     });
   });
 
@@ -380,9 +379,9 @@ describe('a symbolic link', () => {
     );
     expect(runScript(join(root, 'app'))).toEqual({
       status: 1,
-      stdout: NO_FILE_CHANGED,
+      stdout: '',
       stderr:
-        'Left unchanged:\n  migrations/app/refs/prod.json: is a symbolic link to shared/prod.json, where the script does not handle what it holds as it would at the link, such as a ref file it finds only in a refs folder; the script does not follow links. Replace the link with what it points to\n',
+        'Changed no file, because:\n  migrations/app/refs/prod.json: is a symbolic link to shared/prod.json, where the script does not handle what it holds as it would at the link, such as a ref file it finds only in a refs folder; the script does not follow links. Replace the link with what it points to\n',
     });
   });
 
@@ -421,7 +420,8 @@ describe('the final message', () => {
     runScript(root);
     const second = runScript(root);
     expect(second.status).toBe(1);
-    expect(second.stdout).toBe(NO_FILE_CHANGED);
+    expect(second.stdout).toBe('');
+    expect(second.stderr).toMatch(/^Changed no file, because:\n/);
   });
 });
 

@@ -5,6 +5,7 @@ import { emit, getEmittedArtifactPaths } from '@internal/emitter';
 import { type ControlStack, createControlStack } from '@internal/framework-components/control';
 import { abortable } from '@internal/utils/abortable';
 import { ifDefined } from '@internal/utils/defined';
+import { isInvariantError } from '@internal/utils/invariant-error';
 import type { JsonObject } from '@internal/utils/json';
 import { dirname, join } from 'pathe';
 import { migrationsDirFor } from '../../orm/migration/paths';
@@ -15,6 +16,7 @@ import {
 import { queueEmitByOutput } from '../../utils/emit-queue';
 import { toExtensionInputs } from '../../utils/extension-pack-inputs';
 import { publishContractArtifactPair } from '../../utils/publish-contract-artifact-pair';
+import { snapshotVerifierFor } from '../../utils/snapshot-content-verification';
 import { validateContractDeps } from '../../utils/validate-contract-deps';
 import type {
   ContractEmitOptions,
@@ -29,6 +31,7 @@ import {
   requireSourceProvider,
   withWarningFindings,
 } from './load-contract-source';
+import { giveSnapshotTheEmittedProfile } from './snapshot-profile';
 import { validateLoadedContract } from './validate-loaded-contract';
 
 const EMIT_ACTION: ControlActionName = 'emit';
@@ -65,6 +68,10 @@ function endSpan(
  * each path it wrote there. An `outputPath` writes the contract somewhere
  * other than the project, so it writes no pinned files.
  *
+ * With `updateSnapshotProfile` and no `outputPath`, it also gives the snapshot
+ * stored under the emitted storage hash the emitted profile when that snapshot
+ * holds another, and returns it as `rewrittenSnapshot`.
+ *
  * The whole flow (load config → resolve source → emit bytes → atomic publish)
  * is serialized per output JSON path via `queueEmitByOutput`. Concurrent calls
  * for the same output line up FIFO; the user-visible outcome is "last
@@ -81,7 +88,14 @@ export async function executeContractEmit(
   options: ContractEmitOptions,
   dependencies: ContractEmitDependencies = defaultContractEmitDependencies,
 ): Promise<ContractEmitResult> {
-  const { config, cwd, outputPath, signal = new AbortController().signal, onProgress } = options;
+  const {
+    config,
+    cwd,
+    outputPath,
+    updateSnapshotProfile = false,
+    signal = new AbortController().signal,
+    onProgress,
+  } = options;
   const unlessAborted = abortable(signal);
   const contractConfig = requireContractConfig(config);
 
@@ -135,23 +149,42 @@ export async function executeContractEmit(
 
     startSpan(onProgress, 'emit', 'Emitting contract...');
     let emitResult: Awaited<ReturnType<typeof emit>>;
+    let renderContractDts: (contractJson: unknown) => Promise<string | undefined>;
     try {
       const familyInstance = config.family.create(stack);
       const deserializedContract = validateLoadedContract({ config, familyInstance, contract });
       // The target's serializer builds the on-disk envelope, so runtime-only class fields stay out of it, and its `normalizeStorage` is the family's normal form of `storage`, given without the framework importing family code.
       const { contractSerializer } = config.target;
-      const serializeContract = (c: Contract): JsonObject =>
-        contractSerializer.serializeContract(c);
+      const emitOptions = {
+        serializeContract: (c: Contract): JsonObject => contractSerializer.serializeContract(c),
+        deserializeContract: (json: Record<string, unknown>) =>
+          familyInstance.deserializeContract(json),
+        typesModule,
+        normalizeStorage: contractSerializer.normalizeStorage,
+        ...ifDefined('supportsNamespaces', config.target.supportsNamespaces),
+      };
       emitResult = await unlessAborted(
         dependencies.emit(deserializedContract, stack, config.family.emission, {
+          ...emitOptions,
           outputJsonPath,
-          serializeContract,
-          deserializeContract: (json) => familyInstance.deserializeContract(json),
-          typesModule,
-          normalizeStorage: contractSerializer.normalizeStorage,
-          ...ifDefined('supportsNamespaces', config.target.supportsNamespaces),
         }),
       );
+      renderContractDts = async (contractJson) => {
+        let snapshotContract: Contract;
+        try {
+          snapshotContract = familyInstance.deserializeContract(contractJson);
+        } catch (error) {
+          if (isInvariantError(error)) throw error;
+          return undefined;
+        }
+        const rendered = await dependencies.emit(
+          snapshotContract,
+          stack,
+          config.family.emission,
+          emitOptions,
+        );
+        return rendered.contractDts;
+      };
     } catch (error) {
       endSpan(onProgress, 'emit', 'error');
       throw error;
@@ -159,12 +192,13 @@ export async function executeContractEmit(
     endSpan(onProgress, 'emit', 'ok');
 
     signal.throwIfAborted();
+    const migrationsDir = migrationsDirFor(config, cwd);
     const pinnedFiles =
       outputPath === undefined
         ? (
             await unlessAborted(
               runContractSpaceSeedPhase({
-                migrationsDir: migrationsDirFor(config, cwd),
+                migrationsDir,
                 extensions: toExtensionInputs(config.extensions ?? []),
                 signal,
               }),
@@ -173,7 +207,6 @@ export async function executeContractEmit(
             writtenPaths.map((path) => ({ spaceId, path })),
           )
         : [];
-
     await unlessAborted(mkdir(dirname(outputJsonPath), { recursive: true }));
     await publishContractArtifactPair({
       outputJsonPath,
@@ -182,6 +215,19 @@ export async function executeContractEmit(
       contractDts: emitResult.contractDts,
       publicationToken: String(process.hrtime.bigint()),
     });
+
+    const rewrittenSnapshot =
+      updateSnapshotProfile && outputPath === undefined
+        ? await unlessAborted(
+            giveSnapshotTheEmittedProfile({
+              migrationsDir,
+              storageHash: emitResult.storageHash,
+              emittedContractJson: emitResult.contractJson,
+              verifySnapshotContent: snapshotVerifierFor(config),
+              renderContractDts,
+            }),
+          )
+        : undefined;
 
     const validationWarning = validateContractDeps(
       [
@@ -204,6 +250,7 @@ export async function executeContractEmit(
         dts: outputDtsPath,
       },
       pinnedFiles,
+      ...ifDefined('rewrittenSnapshot', rewrittenSnapshot),
       ...ifDefined('validationWarning', validationWarning),
       ...ifDefined('sourceWarnings', sourceWarnings.length > 0 ? sourceWarnings : undefined),
     };

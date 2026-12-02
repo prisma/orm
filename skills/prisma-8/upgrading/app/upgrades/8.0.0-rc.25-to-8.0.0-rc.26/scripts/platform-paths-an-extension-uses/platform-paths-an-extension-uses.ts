@@ -4,11 +4,12 @@
  *
  * Usage: node platform-paths-an-extension-uses.ts [project-root]
  *
- * The script reads each file with the TypeScript compiler of the project, so the project needs its `typescript` package installed. The project root defaults to the working directory. The script walks it, skipping `node_modules`, `dist`, `build` and directories whose name starts with a dot, and rewrites each `.ts`, `.mts`, `.cts`, `.tsx`, `.js`, `.mjs`, `.cjs` and `.jsx` file in place. It prints each file it changed, then, under `Not changed:`, each import it could not rewrite and each place it wants checked. It works out every file's new text before it writes any, so a run that stops before writing changes no file. If a write fails, it stops, names the file it failed on, which may be partly written, and names the files it did not write. A second run changes nothing.
+ * The script reads each file with the TypeScript compiler of the project, so the project needs its `typescript` package installed. The project root defaults to the working directory. The script walks it, skipping `node_modules`, `dist`, `build`, directories whose name starts with a dot and, in a git repository, the files and folders git ignores, unless git ignores the project root itself, and rewrites each `.ts`, `.mts`, `.cts`, `.tsx`, `.js`, `.mjs`, `.cjs` and `.jsx` file in place. It prints each file it changed, then, under `Not changed:`, each import it could not rewrite and each place it wants checked. It works out every file's new text before it writes any, so a run that stops before writing changes no file. If a write fails, it stops, names the file it failed on, which may be partly written, and names the files it did not write. A second run changes nothing.
  */
+import { spawnSync } from 'node:child_process';
 import { readdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { join, relative, resolve } from 'node:path';
+import { join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import type * as TS from 'typescript';
 
@@ -1800,7 +1801,7 @@ export function rewriteWith(
       host,
     });
     if (program.getSourceFile(file.fileName) !== file)
-      throw new Error(
+      throw new ScriptStop(
         `TypeScript did not take in ${fileName}, so the script cannot tell a local binding from an import there.`,
       );
     const checker = program.getTypeChecker();
@@ -1917,28 +1918,86 @@ export function rewriteWith(
   return { source: result, left: [...new Set(left)] };
 }
 
+/** A stop the script expects, such as a missing `typescript`, as against a fault in the script. */
+class ScriptStop extends Error {}
+
+function hasCompilerApi(module: unknown): module is TypeScript {
+  return (
+    typeof module === 'object' &&
+    module !== null &&
+    'createProgram' in module &&
+    typeof module.createProgram === 'function'
+  );
+}
+
+function versionOf(module: unknown): string {
+  return typeof module === 'object' &&
+    module !== null &&
+    'version' in module &&
+    typeof module.version === 'string'
+    ? module.version
+    : 'unknown';
+}
+
 /** TypeScript's compiler, from the project the script works on, or else from beside the script. */
 export function loadTypeScript(root: string): TypeScript {
+  const withoutCompiler = new Set<string>();
   for (const from of [join(root, 'package.json'), fileURLToPath(import.meta.url)]) {
+    let found: unknown;
     try {
-      return createRequire(from)('typescript');
-    } catch {}
+      found = createRequire(from)('typescript');
+    } catch {
+      continue;
+    }
+    if (hasCompilerApi(found)) return found;
+    withoutCompiler.add(versionOf(found));
   }
-  throw new Error(
+  if (withoutCompiler.size > 0)
+    throw new ScriptStop(
+      `This script reads code with the TypeScript compiler, and the \`typescript\` package it found, version ${[...withoutCompiler].join(' and ')}, has no compiler: the \`typescript\` package of TypeScript 7 exports only its version. The script needs TypeScript 5 or 6. Either install TypeScript 5 in the project for the run, for example with \`pnpm add -D typescript@5\`, and put your version back afterwards; or install \`typescript@5\` in an empty folder, copy this script into that folder, and run the copy with the project folder as its argument: \`node <folder>/<script>.ts <project folder>\`.`,
+    );
+  throw new ScriptStop(
     'This script reads code with TypeScript, and found no `typescript` package in the project or beside the script. Prisma lists `typescript` as an optional peer dependency, so the project may not have it: install it in the project, for example as a development dependency, then run the script again.',
   );
+}
+
+function stopMessage(error: unknown): string {
+  if (error instanceof ScriptStop) return `${error.message}\nThe script changed no file.`;
+  const detail = error instanceof Error ? (error.stack ?? error.message) : String(error);
+  return `The script failed on an unexpected error, before it changed any file. This is a fault in the script; report it to Prisma with this output:\n${detail}`;
 }
 
 const SKIPPED_DIRECTORIES = new Set(['node_modules', 'dist', 'build']);
 const SOURCE_FILE = /\.(ts|mts|cts|tsx|js|mjs|cjs|jsx)$/;
 
-function* sourceFiles(dir: string): Generator<string> {
+/** A test of whether git ignores a file or folder under `root`. Outside a git repository it ignores nothing, and so it does when git ignores `root` itself, which the user then named on purpose. */
+function gitIgnores(root: string): (path: string) => boolean {
+  const listed = spawnSync(
+    'git',
+    ['ls-files', '--others', '--ignored', '--exclude-standard', '--directory', '-z'],
+    { cwd: root, encoding: 'utf8', maxBuffer: 2 ** 30 },
+  );
+  if (listed.status !== 0) return () => false;
+  const ignored = new Set(
+    listed.stdout
+      .split('\0')
+      .filter((path) => path !== '')
+      .map((path) => path.replace(/\/$/, '')),
+  );
+  if (ignored.has('.')) return () => false;
+  const bases = [root, realpathSync(root)];
+  return (path) => bases.some((base) => ignored.has(relative(base, path).split(sep).join('/')));
+}
+
+function* sourceFiles(dir: string, ignored: (path: string) => boolean): Generator<string> {
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const path = join(dir, entry.name);
+    if (ignored(path)) continue;
     if (entry.isDirectory()) {
       if (SKIPPED_DIRECTORIES.has(entry.name) || entry.name.startsWith('.')) continue;
-      yield* sourceFiles(join(dir, entry.name));
+      yield* sourceFiles(path, ignored);
     } else if (entry.isFile() && SOURCE_FILE.test(entry.name)) {
-      yield join(dir, entry.name);
+      yield path;
     }
   }
 }
@@ -1950,16 +2009,14 @@ function main(): void {
   try {
     const ts = loadTypeScript(root);
     const database = databaseOf(root);
-    for (const file of sourceFiles(root)) {
+    for (const file of sourceFiles(root, gitIgnores(root))) {
       const source = readFileSync(file, 'utf8');
       const { source: rewritten, left } = rewriteWith(ts, file, source, database);
       for (const entry of left) leftovers.push(`${relative(root, file)}: ${entry}`);
       if (rewritten !== source) changes.push([file, rewritten]);
     }
   } catch (error) {
-    console.error(
-      `${error instanceof Error ? error.message : String(error)}\nThe script changed no file.`,
-    );
+    console.error(stopMessage(error));
     process.exitCode = 1;
     return;
   }

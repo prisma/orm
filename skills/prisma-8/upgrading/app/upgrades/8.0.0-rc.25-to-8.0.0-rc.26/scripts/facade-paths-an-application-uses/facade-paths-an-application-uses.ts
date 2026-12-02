@@ -4,10 +4,11 @@
  *
  * Usage: node facade-paths-an-application-uses.ts [project-root]
  *
- * The project root defaults to the working directory. The script walks it, skipping `node_modules`, `dist`, `build` and directories whose name starts with a dot, and rewrites the module specifiers in each `.ts`, `.mts`, `.cts`, `.tsx`, `.js`, `.mjs`, `.cjs` and `.jsx` file in place. It changes nothing else in a file, prints each file it changed, and a second run changes nothing.
+ * The project root defaults to the working directory. The script walks it, skipping `node_modules`, `dist`, `build`, directories whose name starts with a dot and, in a git repository, the files and folders git ignores, unless git ignores the project root itself, and rewrites the module specifiers in each `.ts`, `.mts`, `.cts`, `.tsx`, `.js`, `.mjs`, `.cjs` and `.jsx` file in place. It changes nothing else in a file, prints each file it changed, and a second run changes nothing.
  */
+import { spawnSync } from 'node:child_process';
 import { readdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
-import { join, relative, resolve } from 'node:path';
+import { join, relative, resolve, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 const AUDIENCE: 'app' | 'extension' = 'app';
@@ -637,20 +638,41 @@ export function rewrite(source: string): string {
 const SKIPPED_DIRECTORIES = new Set(['node_modules', 'dist', 'build']);
 const SOURCE_FILE = /\.(ts|mts|cts|tsx|js|mjs|cjs|jsx)$/;
 
-function* sourceFiles(dir: string): Generator<string> {
+/** A test of whether git ignores a file or folder under `root`. Outside a git repository it ignores nothing, and so it does when git ignores `root` itself, which the user then named on purpose. */
+function gitIgnores(root: string): (path: string) => boolean {
+  const listed = spawnSync(
+    'git',
+    ['ls-files', '--others', '--ignored', '--exclude-standard', '--directory', '-z'],
+    { cwd: root, encoding: 'utf8', maxBuffer: 2 ** 30 },
+  );
+  if (listed.status !== 0) return () => false;
+  const ignored = new Set(
+    listed.stdout
+      .split('\0')
+      .filter((path) => path !== '')
+      .map((path) => path.replace(/\/$/, '')),
+  );
+  if (ignored.has('.')) return () => false;
+  const bases = [root, realpathSync(root)];
+  return (path) => bases.some((base) => ignored.has(relative(base, path).split(sep).join('/')));
+}
+
+function* sourceFiles(dir: string, ignored: (path: string) => boolean): Generator<string> {
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const path = join(dir, entry.name);
+    if (ignored(path)) continue;
     if (entry.isDirectory()) {
       if (SKIPPED_DIRECTORIES.has(entry.name) || entry.name.startsWith('.')) continue;
-      yield* sourceFiles(join(dir, entry.name));
+      yield* sourceFiles(path, ignored);
     } else if (entry.isFile() && SOURCE_FILE.test(entry.name)) {
-      yield join(dir, entry.name);
+      yield path;
     }
   }
 }
 
 function main(): void {
   const root = resolve(process.argv[2] ?? process.cwd());
-  for (const file of sourceFiles(root)) {
+  for (const file of sourceFiles(root, gitIgnores(root))) {
     const source = readFileSync(file, 'utf8');
     const rewritten = rewrite(source);
     if (rewritten === source) continue;
