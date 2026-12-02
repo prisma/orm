@@ -1,0 +1,86 @@
+name: Promote a release to latest
+
+# A release is published under the `rc` dist-tag (publish.yml); a bare install
+# resolves `latest`. This workflow moves `latest` to a published release, by
+# hand, once Prisma ORM, Composer and the prisma CLI versions that work together
+# are all released and checked. See docs/oss/releasing.md.
+#
+# Moving a dist-tag needs an npm token: OIDC trusted publishing can publish but
+# cannot change dist-tags. The repository stores no npm token. The job reads
+# `NPM_TOKEN` from the `npm-promote` environment, where a maintainer puts a
+# short-lived token just before a real run and deletes it straight after.
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Root release version to promote, such as 8.0.0-rc.26"
+        required: true
+        type: string
+      dry-run:
+        description: "Dry run: check the release is on npm and print the moves, without changing any tag"
+        required: false
+        default: true
+        type: boolean
+
+concurrency:
+  group: npm-promote
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  promote:
+    name: Move latest to the release
+    runs-on: ubuntu-latest
+    if: ${{ github.ref == 'refs/heads/main' }}
+    environment: npm-promote
+
+    steps:
+      - name: Check the inputs and the npm token
+        env:
+          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+          VERSION: ${{ inputs.version }}
+          DRY_RUN: ${{ inputs.dry-run }}
+        run: |
+          if [ -n "$NPM_TOKEN" ]; then
+            echo "::add-mask::$NPM_TOKEN"
+          elif [ "$DRY_RUN" != "true" ]; then
+            echo "::error::The npm-promote environment has no NPM_TOKEN secret. Create a short-lived npm token, add it to that environment as NPM_TOKEN, run again, then delete the secret and revoke the token. See docs/oss/releasing.md."
+            exit 1
+          fi
+          if ! printf '%s' "$VERSION" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+(-rc\.[0-9]+)?$'; then
+            echo "::error::\"$VERSION\" is not a release version, such as 8.0.0-rc.26 or 8.1.0."
+            exit 1
+          fi
+
+      # The release plan is read from the manifests the release committed, so the
+      # job checks out the release's tag, which the release's GitHub Release created.
+      - name: Checkout the release's tag
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: v${{ inputs.version }}
+          persist-credentials: false
+
+      - name: Setup mise
+        uses: jdx/mise-action@7e36c90d9ab29c415a2384db3006f3ec8a8cc654 # v4.2.4
+        with:
+          cache: true
+
+      # The token reaches npm only through this step's environment: the config
+      # file holds a reference to NODE_AUTH_TOKEN, not the token, and lives
+      # outside the workspace.
+      - name: Move latest
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+          VERSION: ${{ inputs.version }}
+          DRY_RUN: ${{ inputs.dry-run }}
+        run: |
+          if [ "$DRY_RUN" = "true" ]; then
+            node scripts/promote-release.ts "$VERSION" --dry-run
+          else
+            npmrc="$RUNNER_TEMP/promote.npmrc"
+            printf '%s\n' 'registry=https://registry.npmjs.org/' "//registry.npmjs.org/:_authToken=\${NODE_AUTH_TOKEN}" > "$npmrc"
+            NPM_CONFIG_USERCONFIG="$npmrc" node scripts/promote-release.ts "$VERSION"
+          fi
