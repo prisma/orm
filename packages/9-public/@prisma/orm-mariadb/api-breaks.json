@@ -1008,6 +1008,33 @@
     "reason": "A column name that several joined tables share must now name its table (prisma/orm#31150)."
   },
   {
+    "path": "./runtime",
+    "export": "MariadbQueryMembers",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.26",
+    "fingerprint": "b7ce74b4e2bdf3e5",
+    "reason": "A condition from `fns` now names the codec of the contract that has the `boolean` trait, and is nullable only when an operand is."
+  },
+  {
+    "path": "./runtime",
+    "export": "MariadbStaticMembers",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.26",
+    "fingerprint": "a0a1dfa1d6096d43",
+    "reason": "A condition from `fns` now names the codec of the contract that has the `boolean` trait, and is nullable only when an operand is."
+  },
+  {
+    "path": "./runtime",
+    "export": "MariadbTransactionContext",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.26",
+    "fingerprint": "c2d3c1874bcbfae6",
+    "reason": "A condition from `fns` now names the codec of the contract that has the `boolean` trait, and is nullable only when an operand is."
+  },
+  {
     "path": "./contract-types",
     "export": "ContractExecutionSectionSchema",
     "test": "exists",

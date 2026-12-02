@@ -4977,6 +4977,33 @@
     "reason": "A `where` callback may now return a condition of any codec, as `Condition` accepts, so a condition from `fns` on MySQL, MariaDB and SQLite is accepted."
   },
   {
+    "path": "./orm-client",
+    "export": "RelationMutator",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.26",
+    "fingerprint": "c4844b749a6fa717",
+    "reason": "A condition from `fns` now names the codec of the contract that has the `boolean` trait, and is nullable only when an operand is."
+  },
+  {
+    "path": "./orm-client",
+    "export": "Collection",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.26",
+    "fingerprint": "2009e58c1cd38ea3",
+    "reason": "A condition from `fns` now names the codec of the contract that has the `boolean` trait, and is nullable only when an operand is."
+  },
+  {
+    "path": "./orm-client",
+    "export": "FragmentMember",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.26",
+    "fingerprint": "e294a6d076b291e5",
+    "reason": "A condition from `fns` now names the codec of the contract that has the `boolean` trait, and is nullable only when an operand is."
+  },
+  {
     "path": "./runtime",
     "export": "DelegatingRuntime",
     "test": "type",

@@ -169,5 +169,41 @@
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "192a7de67f01c3fd",
     "reason": "A column name that several joined tables share must now name its table (prisma/orm#31150)."
+  },
+  {
+    "path": "./runtime",
+    "export": "ServiceRoleDb",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.26",
+    "fingerprint": "8db29057989793af",
+    "reason": "A condition from `fns` now names the codec of the contract that has the `boolean` trait, and is nullable only when an operand is."
+  },
+  {
+    "path": "./runtime",
+    "export": "SupabaseDb",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.26",
+    "fingerprint": "0574186aacc47977",
+    "reason": "A condition from `fns` now names the codec of the contract that has the `boolean` trait, and is nullable only when an operand is."
+  },
+  {
+    "path": "./runtime",
+    "export": "SupabaseSchemasDb",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.26",
+    "fingerprint": "104e7a571f55dfe5",
+    "reason": "A condition from `fns` now names the codec of the contract that has the `boolean` trait, and is nullable only when an operand is."
+  },
+  {
+    "path": "./runtime",
+    "export": "RoleBoundDb",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.26",
+    "fingerprint": "bb7347288fc8a354",
+    "reason": "A condition from `fns` now names the codec of the contract that has the `boolean` trait, and is nullable only when an operand is."
   }
 ]
