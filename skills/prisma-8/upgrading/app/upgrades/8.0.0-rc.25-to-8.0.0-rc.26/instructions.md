@@ -1554,7 +1554,7 @@ If step 4 gave the release a migration, name the directory of the migration befo
 
 A database whose change policy permits only migrations, usually production, refuses `db sign` with "This database's change policy permits only migrations". For it, the first line is `prisma db sign --no-advance-ref --force`. `--force` overrides only the change policy's refusal: `db sign` changes no schema, still checks that the database matches the contract of the application and of each extension before it writes a signature, and leaves the database's policies as they were.
 
-A database created during or after that deploy, such as a preview or test database, has no signature and needs only `prisma db migrate`. Do not run `db sign` on it: it checks the contract against the empty database, which does not match, and exits with code 4, which stops a deploy script before `db migrate` runs. If the same deploy script also creates databases, let it tell the two apart: `prisma db verify --json` reports the code `CONTRACT.SIGNATURE_MISSING` for a database with no signature, and `CONTRACT.SIGNATURE_MISMATCH` for one signed at an old hash. Both exit with code 4, so read the code from the output:
+A database created during or after that deploy, such as a preview or test database, has no signature and needs only `prisma db migrate`. Do not run `db sign` on it: it checks the contract against the empty database, which does not match, and exits with code 4, which stops a deploy script before `db migrate` runs. If the same deploy script also creates databases, let it tell the two apart: `prisma db verify --json` reports the code `CONTRACT.SIGNATURE_MISSING` for a database with no signature. For a database a release candidate signed it reports another code: `CONTRACT.PRISMA_SPACE_BEHIND` on PostgreSQL and SQLite, whose Prisma tables have not moved yet, and `CONTRACT.SIGNATURE_MISMATCH` on MySQL and MongoDB. Each exits with code 4, so read the code from the output:
 
 ```sh
 verify=$(prisma db verify --signature-only --json || true)
@@ -1564,6 +1564,8 @@ case "$verify" in
 esac
 prisma db migrate
 ```
+
+This tells the two apart because no database that existed before the deploy lacks a signature: the release you are on writes one with every `db migrate`, `db init`, `db update` and `db sign`, and step 1 ran `db migrate` against every database. A database that has tables but no signature is one no Prisma 8 command has set up, such as a database from before Prisma 8. The script would treat it as new, and `db migrate` would apply every migration to it from the first. If the user names such a database, stop and tell them that this step does not cover it, and leave it out of the deploy until it is set up for Prisma 8.
 
 After the deploy, `prisma db verify --signature-only` passes against every database, because each signature then holds the emitted contract's storage and profile hash. Remove the `db sign` line once the release is deployed. Later deploys run `prisma db migrate` alone.
 
