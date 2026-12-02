@@ -33,7 +33,8 @@ on:
         type: boolean
 
 concurrency:
-  group: npm-promote
+  # A group keeps only one pending run, so a dry run in the real promotions' group could replace a waiting promotion.
+  group: ${{ (github.ref == 'refs/heads/main' && !inputs.dry-run) && 'npm-promote' || format('npm-promote-dry-run-{0}', github.ref) }}
   cancel-in-progress: false
 
 permissions: {}
