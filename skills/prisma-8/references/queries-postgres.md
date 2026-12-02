@@ -365,7 +365,7 @@ await db.orm.public.Post.where({ published: false }).updateAll((p, { fns }) => (
 }));
 ```
 
-A value is a plain value, another field of the same codec, an `fns` result of the field's codec, or `fns.raw` with `.returns(codecId)`; there are no arithmetic functions, so an increment uses `fns.raw`. Only `updateAll` and `updateAndCount` take the callback; `updateFirst`, `upsert` and nested writes take the object form only. A value must match the field's codec and nullability and, for a copy of another field, its input type, or the call is a type error. A field comparison such as `p.views.gt(100)` is not a value. The full rules and limits are in the ORM client's README, section [Updating with expressions](https://github.com/prisma/orm/blob/main/packages/3-extensions/sql-orm-client/README.md#updating-with-expressions).
+A value is a plain value, another field of the same codec, an `fns` result of the field's codec, or `fns.raw` with `.returns(codecId)`; there are no arithmetic functions, so an increment uses `fns.raw`. `updateAll` and `updateAndCount` take the callback, and so do a relation's nested `updateAll` and `updateFirst`, whose callback has the related model's fields; `updateFirst` and `upsert` take the object form only. A value must match the field's codec and nullability and, for a copy of another field, its input type, or the call is a type error. A field comparison such as `p.views.gt(100)` is not a value. The full rules and limits are in the ORM client's README, section [Updating with expressions](https://github.com/prisma/orm/blob/main/packages/3-extensions/sql-orm-client/README.md#updating-with-expressions).
 
 ## Workflow — Custom collection classes
 
