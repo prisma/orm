@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readFileSync, symlinkSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, renameSync, symlinkSync } from 'node:fs';
 import { join } from 'pathe';
 import { afterAll, describe, expect, it } from 'vitest';
 import {
@@ -6,6 +6,7 @@ import {
   copyInto,
   editFile,
   emptyWorkDir,
+  fixturesDir,
   fixtureTree,
   readTree,
   removeWorkDirs,
@@ -83,5 +84,28 @@ describe('a link inside the project to a file the walk skips', () => {
     const run = runScript(root);
     expect(run.status).toBe(1);
     expect(run.stderr).toContain('linked-contract.json: is a symbolic link to');
+  });
+});
+
+describe('a ref in a refs folder that links to a file elsewhere in the project', () => {
+  it('is reported, because the walk does not read the target as a ref, and nothing changes', () => {
+    const root = copyFixture('before', 'postgres-app');
+    mkdirSync(join(root, 'shared'));
+    renameSync(join(root, 'migrations/app/refs/prod.json'), join(root, 'shared/prod.json'));
+    symlinkSync(join(root, 'shared/prod.json'), join(root, 'migrations/app/refs/prod.json'));
+    const run = runScript(root);
+    expect({
+      status: run.status,
+      stderr: run.stderr,
+      ref: readFileSync(join(root, 'shared/prod.json'), 'utf8'),
+    }).toEqual({
+      status: 1,
+      stderr:
+        'Changed no file, because:\n  migrations/app/refs/prod.json: is a symbolic link to shared/prod.json, where the script does not read what it holds as it would at the link, such as a ref file it finds only in a refs folder; the script does not follow links. Replace the link with what it points to\n',
+      ref: readFileSync(
+        join(fixturesDir, 'before/postgres-app/migrations/app/refs/prod.json'),
+        'utf8',
+      ),
+    });
   });
 });

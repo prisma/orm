@@ -1181,7 +1181,13 @@ function checkLink(root: string, path: string, name: string, stops: string[]): v
   const reached =
     relative(realRoot, target).split(sep).every(isWalked) &&
     (isDirectory(target) || target.endsWith('.json'));
-  if (inside && reached) return;
+  if (inside && reached) {
+    if (readsAlike(root, path, realRoot, target, name)) return;
+    stops.push(
+      `${relative(root, path)}: is a symbolic link to ${relative(realRoot, target)}, where the script does not read what it holds as it would at the link, such as a ref file it finds only in a refs folder; the script does not follow links. Replace the link with what it points to`,
+    );
+    return;
+  }
   const probe = emptyFiles();
   const probeStops: string[] = [];
   const targetIsDirectory = isDirectory(target);
@@ -1200,6 +1206,40 @@ function checkLink(root: string, path: string, name: string, stops: string[]): v
       ? `${relative(root, path)}: is a symbolic link to ${relative(realRoot, target)}, which the script skips, and which holds stored files; the script does not follow links. Replace the link with what it points to, or move ${relative(realRoot, target)} where the script walks`
       : `${relative(root, path)}: is a symbolic link to ${target}, outside the project, which holds stored files; the script does not follow links. Run it on ${target} as well, or replace the link with what it points to`,
   );
+}
+
+/** Whether the walk, which reaches the target of the link at `path`, reads the stored files there as it would at the link's own place. */
+function readsAlike(
+  root: string,
+  path: string,
+  realRoot: string,
+  target: string,
+  name: string,
+): boolean {
+  const atLink = emptyFiles();
+  const atTarget = emptyFiles();
+  const stopsAtLink: string[] = [];
+  const stopsAtTarget: string[] = [];
+  if (isDirectory(target)) {
+    if (!isWalked(name)) return true;
+    visit(root, path, atLink, stopsAtLink, false);
+    visit(realRoot, target, atTarget, stopsAtTarget, false);
+  } else if (name.endsWith('.json')) {
+    classify(root, path, atLink, stopsAtLink, relative(root, path));
+    classify(realRoot, target, atTarget, stopsAtTarget, relative(realRoot, target));
+  }
+  const read = (files: ProjectFiles, stopped: readonly string[], prefix: string) => {
+    const under = (file: string) => relative(prefix, file);
+    return JSON.stringify({
+      contracts: files.contracts.map((file) => under(file.path)),
+      migrations: files.migrations.map((file) => under(file.path)),
+      refs: files.refs.map((file) => under(file.path)),
+      migrationTs: files.migrationTs.map(under),
+      unversioned: files.unversioned.length,
+      stops: stopped.length,
+    });
+  };
+  return read(atLink, stopsAtLink, path) === read(atTarget, stopsAtTarget, target);
 }
 
 // ---------------------------------------------------------------------------
