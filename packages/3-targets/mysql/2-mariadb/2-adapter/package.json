@@ -1,7 +1,7 @@
 {
   "name": "@internal/adapter-mariadb",
   "private": true,
-  "version": "8.0.0-rc.27",
+  "version": "8.0.0-rc.28",
   "license": "Apache-2.0",
   "type": "module",
   "sideEffects": false,
@@ -15,22 +15,22 @@
     "clean": "rm -rf dist dist-tsc dist-tsc-prod coverage .tmp-output"
   },
   "dependencies": {
-    "@internal/adapter-mysql": "workspace:8.0.0-rc.27",
-    "@internal/family-sql": "workspace:8.0.0-rc.27",
-    "@internal/framework-components": "workspace:8.0.0-rc.27",
-    "@internal/sql-contract": "workspace:8.0.0-rc.27",
-    "@internal/sql-relational-core": "workspace:8.0.0-rc.27",
-    "@internal/sql-runtime": "workspace:8.0.0-rc.27",
-    "@internal/target-mariadb": "workspace:8.0.0-rc.27",
-    "@internal/target-mysql": "workspace:8.0.0-rc.27"
+    "@internal/adapter-mysql": "workspace:8.0.0-rc.28",
+    "@internal/family-sql": "workspace:8.0.0-rc.28",
+    "@internal/framework-components": "workspace:8.0.0-rc.28",
+    "@internal/sql-contract": "workspace:8.0.0-rc.28",
+    "@internal/sql-relational-core": "workspace:8.0.0-rc.28",
+    "@internal/sql-runtime": "workspace:8.0.0-rc.28",
+    "@internal/target-mariadb": "workspace:8.0.0-rc.28",
+    "@internal/target-mysql": "workspace:8.0.0-rc.28"
   },
   "devDependencies": {
-    "@internal/driver-mariadb": "workspace:8.0.0-rc.27",
-    "@internal/driver-mysql": "workspace:8.0.0-rc.27",
-    "@internal/sql-schema-ir": "workspace:8.0.0-rc.27",
-    "@repo/test-utils": "workspace:8.0.0-rc.27",
-    "@repo/tsconfig": "workspace:8.0.0-rc.27",
-    "@repo/tsdown": "workspace:8.0.0-rc.27",
+    "@internal/driver-mariadb": "workspace:8.0.0-rc.28",
+    "@internal/driver-mysql": "workspace:8.0.0-rc.28",
+    "@internal/sql-schema-ir": "workspace:8.0.0-rc.28",
+    "@repo/test-utils": "workspace:8.0.0-rc.28",
+    "@repo/tsconfig": "workspace:8.0.0-rc.28",
+    "@repo/tsdown": "workspace:8.0.0-rc.28",
     "tsdown": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"
