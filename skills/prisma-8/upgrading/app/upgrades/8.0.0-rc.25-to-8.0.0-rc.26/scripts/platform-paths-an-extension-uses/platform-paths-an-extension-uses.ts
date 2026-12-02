@@ -1490,6 +1490,7 @@ export function rewriteWith(
   const edits: Edit[] = [];
   const left: string[] = [];
   const renamedBindings = new Map<string, string>();
+  const renamedImportNames: TS.Identifier[] = [];
   const namespaces = new Map<string, string>();
   let importsPrisma = false;
   /** Whether a Prisma import binds `InternalError` or `isInternalError` in this file, so a check of the old class name means Prisma's error. */
@@ -1540,6 +1541,7 @@ export function rewriteWith(
         } else {
           text = `${type}${renamed}`;
           renamedBindings.set(local, renamed);
+          renamedImportNames.push(element.name);
           if (imported === 'InternalError' || imported === 'isInternalError')
             bindsPrismaError = true;
         }
@@ -1781,9 +1783,36 @@ export function rewriteWith(
   }
   collect(file);
 
+  // A local binding of a renamed name, such as a parameter, shadows the import and keeps its name.
+  let bindsImport = (_node: TS.Identifier): boolean => true;
+  if (renamedImportNames.length > 0) {
+    const host = ts.createCompilerHost({});
+    host.getSourceFile = (name) => (name === fileName ? file : undefined);
+    host.fileExists = (name) => name === fileName;
+    const checker = ts
+      .createProgram({
+        rootNames: [fileName],
+        options: { noLib: true, noResolve: true, allowJs: true },
+        host,
+      })
+      .getTypeChecker();
+    const imported = new Set(renamedImportNames.map((name) => checker.getSymbolAtLocation(name)));
+    bindsImport = (node) => {
+      const parent = node.parent;
+      const symbol =
+        parent !== undefined && ts.isShorthandPropertyAssignment(parent)
+          ? checker.getShorthandAssignmentValueSymbol(parent)
+          : parent !== undefined && ts.isExportSpecifier(parent)
+            ? checker.getExportSpecifierLocalTargetSymbol(parent)
+            : checker.getSymbolAtLocation(node);
+      return symbol === undefined || imported.has(symbol);
+    };
+  }
+
   function rename(node: TS.Node): void {
     if (ts.isIdentifier(node)) {
-      const renamed = renamedBindings.get(node.text);
+      const bound = renamedBindings.has(node.text) && bindsImport(node);
+      const renamed = bound ? renamedBindings.get(node.text) : undefined;
       if (renamed !== undefined && !isNameNotReference(node)) {
         const parent = node.parent;
         if (parent !== undefined && ts.isShorthandPropertyAssignment(parent))

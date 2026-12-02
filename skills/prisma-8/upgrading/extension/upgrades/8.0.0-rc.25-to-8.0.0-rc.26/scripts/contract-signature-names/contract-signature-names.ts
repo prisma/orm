@@ -365,6 +365,8 @@ function renamedImports(source: string, code: string): Edit[] {
       const now = locals.get(match[0]) ?? match[0];
       // `export { name }` keeps the name other files import; `export { name as other }` keeps its alias.
       if (localExports.some(([from, to]) => at >= from && at < to)) {
+        // After `as` the name is the one the module exports, not a local.
+        if (/\bas\s+$/.test(code.slice(0, at))) continue;
         const aliased = /^\s+as\s/.test(code.slice(at + match[0].length));
         edits.push({ at, length: match[0].length, text: aliased ? now : `${now} as ${match[0]}` });
         continue;

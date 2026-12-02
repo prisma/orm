@@ -494,3 +494,11 @@ describe.each(AUDIENCES)('the %s guide’s detection', (audience) => {
     }
   });
 });
+
+describe.each(AUDIENCES)('the %s script, given a local binding of a renamed name', (audience) => {
+  it('renames uses of the import and leaves the local binding and its uses alone', () => {
+    const root = project({ 'src/shadow.ts': fixture('shadow/input.ts') });
+    run(SCRIPT_PATHS[audience], root);
+    expect(readFileSync(join(root, 'src/shadow.ts'), 'utf8')).toBe(fixture('shadow/output.ts'));
+  });
+});

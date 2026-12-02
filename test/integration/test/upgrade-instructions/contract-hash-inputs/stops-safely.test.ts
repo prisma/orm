@@ -1,8 +1,9 @@
-import { existsSync, readFileSync, symlinkSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, symlinkSync } from 'node:fs';
 import { join } from 'pathe';
 import { afterAll, describe, expect, it } from 'vitest';
 import {
   copyFixture,
+  copyInto,
   editFile,
   emptyWorkDir,
   fixtureTree,
@@ -70,5 +71,17 @@ describe('two folders that link to each other', () => {
     symlinkSync(project, join(sibling, 'back'));
     const run = runScript(project);
     expect({ status: run.status, stderr: run.stderr }).toEqual({ status: 0, stderr: '' });
+  });
+});
+
+describe('a link inside the project to a file the walk skips', () => {
+  it('is reported, and nothing changes', () => {
+    const root = copyFixture('before', 'postgres-app');
+    mkdirSync(join(root, '.contracts'));
+    copyInto(root, 'before', 'postgres-app/src/prisma/contract.json', '.contracts/contract.json');
+    symlinkSync(join(root, '.contracts/contract.json'), join(root, 'linked-contract.json'));
+    const run = runScript(root);
+    expect(run.status).toBe(1);
+    expect(run.stderr).toContain('linked-contract.json: is a symbolic link to');
   });
 });

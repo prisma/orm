@@ -1175,7 +1175,13 @@ function checkLink(root: string, path: string, name: string, stops: string[]): v
     return;
   }
   const realRoot = realpathSync(root);
-  if (isInside(realRoot, target) || isInside(target, realRoot)) return;
+  if (isInside(target, realRoot)) return;
+  const inside = isInside(realRoot, target);
+  // A link inside the project leads to files the walk reaches, unless the walk skips its target.
+  const reached =
+    relative(realRoot, target).split(sep).every(isWalked) &&
+    (isDirectory(target) || target.endsWith('.json'));
+  if (inside && reached) return;
   const probe = emptyFiles();
   const probeStops: string[] = [];
   const targetIsDirectory = isDirectory(target);
@@ -1190,7 +1196,9 @@ function checkLink(root: string, path: string, name: string, stops: string[]): v
     probe.contracts.length + probe.migrations.length + probe.refs.length + probeStops.length > 0;
   if (!holds) return;
   stops.push(
-    `${relative(root, path)}: is a symbolic link to ${target}, outside the project, which holds stored files; the script does not follow links. Run it on ${target} as well, or replace the link with what it points to`,
+    inside
+      ? `${relative(root, path)}: is a symbolic link to ${relative(realRoot, target)}, which the script skips, and which holds stored files; the script does not follow links. Replace the link with what it points to, or move ${relative(realRoot, target)} where the script walks`
+      : `${relative(root, path)}: is a symbolic link to ${target}, outside the project, which holds stored files; the script does not follow links. Run it on ${target} as well, or replace the link with what it points to`,
   );
 }
 

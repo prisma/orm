@@ -278,23 +278,15 @@ describe.each(AUDIENCES)('the %s script on a name an import renames', (audience)
     return readFileSync(join(root, 'module.ts'), 'utf8');
   }
 
+  const nameForm = (name: string) => readFileSync(join(here, 'fixtures/name-forms', name), 'utf8');
+
   it('renames it inside a template interpolation, and leaves the template text alone', () => {
-    expect(
-      rewritten(
-        `import { errorMarkerMissing } from '@prisma/orm-framework/errors';\nconst message = \`errorMarkerMissing: \${errorMarkerMissing()}\`;\n`,
-      ),
-    ).toBe(
-      `import { errorSignatureMissing } from '@prisma/orm-framework/errors';\nconst message = \`errorMarkerMissing: \${errorSignatureMissing()}\`;\n`,
-    );
+    expect(rewritten(nameForm('template.input.ts.txt'))).toBe(nameForm('template.output.ts.txt'));
   });
 
-  it('keeps the name a local export gives other files', () => {
-    expect(
-      rewritten(
-        "import { errorMarkerMissing } from '@prisma/orm-framework/errors';\nexport { errorMarkerMissing };\nexport { errorMarkerMissing as missing };\n",
-      ),
-    ).toBe(
-      "import { errorSignatureMissing } from '@prisma/orm-framework/errors';\nexport { errorSignatureMissing as errorMarkerMissing };\nexport { errorSignatureMissing as missing };\n",
+  it('keeps the name a local export gives other files, and the name it exports another local under', () => {
+    expect(rewritten(nameForm('local-export.input.ts.txt'))).toBe(
+      nameForm('local-export.output.ts.txt'),
     );
   });
 });
