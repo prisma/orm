@@ -4865,8 +4865,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.26",
-    "fingerprint": "c4844b749a6fa717",
-    "reason": "A condition from `fns` now names the codec of the contract that has the `boolean` trait, and is nullable only when an operand is."
+    "fingerprint": "2afcc47114dae77a",
+    "reason": "A condition from `fns` now names the codec of the contract that has the `boolean` trait, and is nullable only when an operand is. Inside a relation callback of `update()`, a relation's `update` and `updateAll` also take a callback that returns the values to set, and on a relation with no field that links the related rows to the record the object form no longer accepts a function."
   },
   {
     "path": "./orm-client",
@@ -4982,8 +4982,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.26",
-    "fingerprint": "c4844b749a6fa717",
-    "reason": "A condition from `fns` now names the codec of the contract that has the `boolean` trait, and is nullable only when an operand is."
+    "fingerprint": "2afcc47114dae77a",
+    "reason": "A condition from `fns` now names the codec of the contract that has the `boolean` trait, and is nullable only when an operand is. Inside a relation callback of `update()`, a relation's `update` and `updateAll` also take a callback that returns the values to set, and on a relation with no field that links the related rows to the record the object form no longer accepts a function."
   },
   {
     "path": "./orm-client",
@@ -4991,8 +4991,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.26",
-    "fingerprint": "2009e58c1cd38ea3",
-    "reason": "A condition from `fns` now names the codec of the contract that has the `boolean` trait, and is nullable only when an operand is."
+    "fingerprint": "6219b5a6a935e47a",
+    "reason": "A condition from `fns` now names the codec of the contract that has the `boolean` trait, and is nullable only when an operand is. Inside a relation callback of `update()`, a relation's `update` and `updateAll` also take a callback that returns the values to set, and on a relation with no field that links the related rows to the record the object form no longer accepts a function."
   },
   {
     "path": "./orm-client",
