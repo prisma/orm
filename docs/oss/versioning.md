@@ -180,7 +180,8 @@ Running `npm install @prisma/orm-postgres` with no version gives you the version
 
 | Tag | What it gives you |
 | --- | --- |
-| `latest` | The newest GA version of a package. For a package that has never been GA, the newest version, whatever its level. Until release 8.0, the newest release candidate. |
+| `latest` | The newest release moved to `latest`: the newest GA version of a package, or, for a package that has never been GA, the newest version, whatever its level. Until release 8.0, the newest release candidate moved to it. A release reaches `latest` only once the Prisma ORM, Composer and `prisma` versions that work together are all out, which can be some hours after it is published. |
+| `next` | The newest published release of every package that `latest` will move to, from the moment it is published. Until `latest` is moved to the release, `next` is ahead of `latest`; after that they point at the same version. After a rollback, which moves `latest` back to an earlier release, `latest` stays behind `next` until `latest` is next moved forward. A package below GA that has had a GA version is published under its level's tag instead, never under `next`. |
 | `ea`, `preview`, `rc` | The newest version at that level, for a package that has already had a GA version. A plain install of such a package keeps giving you the last GA version. |
 | `dev` | A build of the newest commit on `main`, published on every push, such as `8.1.0-dev.4`. Use it to check whether a fix that is not released yet solves your problem. Install every one of our packages with this tag. After a publish that failed part-way, packages can come from different builds, even at the same version, so use it to try a change, not as a fixed set. It may be removed at any time. |
 
