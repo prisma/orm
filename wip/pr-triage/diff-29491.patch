@@ -1,0 +1,329 @@
+diff --git a/packages/adapter-mssql/src/errors.test.ts b/packages/adapter-mssql/src/errors.test.ts
+new file mode 100644
+index 000000000000..e2e7481121a6
+--- /dev/null
++++ b/packages/adapter-mssql/src/errors.test.ts
+@@ -0,0 +1,111 @@
++import { describe, expect, it } from 'vitest'
++
++import { convertDriverError } from './errors'
++
++describe('convertDriverError', () => {
++  it('should handle AuthenticationFailed (18456)', () => {
++    const error = { code: 'ELOGIN', number: 18456, message: "Login failed for user 'sa'.", severity: 14 }
++    expect(convertDriverError(error)).toEqual({
++      kind: 'AuthenticationFailed',
++      user: 'sa',
++      originalCode: 'ELOGIN',
++      originalMessage: error.message,
++    })
++  })
++
++  it('should handle UniqueConstraintViolation (2627)', () => {
++    const error = {
++      code: 'EREQUEST',
++      number: 2627,
++      message:
++        "Violation of UNIQUE KEY constraint 'UQ_User_email'. Cannot insert duplicate key in object 'dbo.User'. The duplicate key value is (foo@bar.com).",
++      severity: 14,
++    }
++    expect(convertDriverError(error)).toMatchObject({
++      kind: 'UniqueConstraintViolation',
++      originalCode: 'EREQUEST',
++    })
++  })
++
++  it('should handle NullConstraintViolation (515)', () => {
++    const error = {
++      code: 'EREQUEST',
++      number: 515,
++      message: "Cannot insert the value NULL into column 'email', table 'dbo.User'; column does not allow nulls.",
++      severity: 16,
++    }
++    expect(convertDriverError(error)).toMatchObject({
++      kind: 'NullConstraintViolation',
++      constraint: { fields: ['email'] },
++      originalCode: 'EREQUEST',
++    })
++  })
++
++  it('should handle TransactionWriteConflict (1205)', () => {
++    const error = { code: 'EREQUEST', number: 1205, message: 'Deadlock found.', severity: 13 }
++    expect(convertDriverError(error)).toEqual({
++      kind: 'TransactionWriteConflict',
++      originalCode: 'EREQUEST',
++      originalMessage: error.message,
++    })
++  })
++
++  it('should handle default (unknown code)', () => {
++    const error = { code: 'EREQUEST', number: 99999, message: 'unknown error', severity: 16 }
++    expect(convertDriverError(error)).toEqual({
++      kind: 'mssql',
++      code: 99999,
++      message: 'unknown error',
++      originalCode: 'EREQUEST',
++      originalMessage: error.message,
++    })
++  })
++
++  it('should handle mssql ESOCKET (connection error wrapped by mssql library)', () => {
++    // mssql wraps underlying socket errors (ECONNREFUSED, ENOTFOUND, etc.) as
++    // ConnectionError { code: 'ESOCKET' } — no syscall or errno fields.
++    const error = { code: 'ESOCKET', message: 'connect ECONNREFUSED 127.0.0.1:1433' }
++    expect(convertDriverError(error)).toEqual({ kind: 'DatabaseNotReachable' })
++  })
++
++  it.each([
++    [
++      'ENOTFOUND',
++      { kind: 'DatabaseNotReachable', host: 'myserver.database.windows.net' },
++      {
++        message: 'getaddrinfo ENOTFOUND myserver.database.windows.net',
++        syscall: 'getaddrinfo',
++        errno: -3008,
++        hostname: 'myserver.database.windows.net',
++      },
++    ],
++    [
++      'ECONNREFUSED',
++      { kind: 'DatabaseNotReachable', host: '127.0.0.1', port: 1433 },
++      {
++        message: 'connect ECONNREFUSED 127.0.0.1:1433',
++        syscall: 'connect',
++        errno: -111,
++        address: '127.0.0.1',
++        port: 1433,
++      },
++    ],
++    ['ECONNRESET', { kind: 'ConnectionClosed' }, { message: 'read ECONNRESET', syscall: 'read', errno: -104 }],
++    [
++      'ETIMEDOUT',
++      { kind: 'SocketTimeout' },
++      { message: 'connect ETIMEDOUT 127.0.0.1:1433', syscall: 'connect', errno: -110 },
++    ],
++  ])('should map socket error %s without misclassifying it as a driver error', (code, expected, details) => {
++    // Without the isSocketError guard these fall through to a raw throw because
++    // mssql socket errors lack the numeric `number` field that isDriverError requires.
++    const error = { code, ...details }
++    expect(convertDriverError(error)).toMatchObject(expected)
++  })
++
++  it('should throw for unrecognised errors', () => {
++    expect(() => convertDriverError({ message: 'unknown message' })).toThrow()
++    expect(() => convertDriverError(null)).toThrow()
++    expect(() => convertDriverError(undefined)).toThrow()
++  })
++})
+diff --git a/packages/adapter-mssql/src/errors.ts b/packages/adapter-mssql/src/errors.ts
+index 1a3fc0995498..e212a091b988 100644
+--- a/packages/adapter-mssql/src/errors.ts
++++ b/packages/adapter-mssql/src/errors.ts
+@@ -1,6 +1,12 @@
+ import { Error as DriverAdapterErrorObject, MappedError } from '@prisma/driver-adapter-utils'
+ 
++const SOCKET_ERRORS = new Set(['ENOTFOUND', 'ECONNREFUSED', 'ECONNRESET', 'ETIMEDOUT', 'ESOCKET'])
++
+ export function convertDriverError(error: unknown): DriverAdapterErrorObject {
++  if (isSocketError(error)) {
++    return mapSocketError(error)
++  }
++
+   if (isDriverError(error)) {
+     return {
+       originalCode: error.code,
+@@ -192,3 +198,41 @@ type DriverError = {
+ function isDriverError(error: any): error is DriverError {
+   return typeof error.message === 'string' && typeof error.code === 'string' && typeof error.number === 'number'
+ }
++
++type SocketError = {
++  code: 'ENOTFOUND' | 'ECONNREFUSED' | 'ECONNRESET' | 'ETIMEDOUT' | 'ESOCKET'
++  message: string
++  address?: string | undefined
++  port?: number | undefined
++  hostname?: string | undefined
++}
++
++function isSocketError(error: unknown): error is SocketError {
++  return (
++    typeof error === 'object' &&
++    error !== null &&
++    typeof (error as { code?: unknown }).code === 'string' &&
++    SOCKET_ERRORS.has((error as { code: string }).code)
++  )
++}
++
++function mapSocketError(error: SocketError): MappedError {
++  switch (error.code) {
++    case 'ENOTFOUND':
++    case 'ECONNREFUSED':
++    case 'ESOCKET':
++      return {
++        kind: 'DatabaseNotReachable',
++        host: error.address ?? error.hostname,
++        port: error.port,
++      }
++    case 'ECONNRESET':
++      return {
++        kind: 'ConnectionClosed',
++      }
++    case 'ETIMEDOUT':
++      return {
++        kind: 'SocketTimeout',
++      }
++  }
++}
+diff --git a/packages/adapter-mssql/src/mssql.ts b/packages/adapter-mssql/src/mssql.ts
+index 957e238a4415..15ff804225da 100644
+--- a/packages/adapter-mssql/src/mssql.ts
++++ b/packages/adapter-mssql/src/mssql.ts
+@@ -222,7 +222,11 @@ export class PrismaMssqlAdapterFactory implements SqlDriverAdapterFactory {
+       this.#options?.onPoolError?.(err)
+     })
+ 
+-    await pool.connect()
++    try {
++      await pool.connect()
++    } catch (e) {
++      throw new DriverAdapterError(convertDriverError(e))
++    }
+     return new PrismaMssqlAdapter(pool, this.#options)
+   }
+ }
+diff --git a/packages/client/tests/e2e/adapter-mssql-socket-error/_steps.ts b/packages/client/tests/e2e/adapter-mssql-socket-error/_steps.ts
+new file mode 100644
+index 000000000000..9b8608ba01da
+--- /dev/null
++++ b/packages/client/tests/e2e/adapter-mssql-socket-error/_steps.ts
+@@ -0,0 +1,16 @@
++import { $ } from 'zx'
++
++import { executeSteps } from '../_utils/executeSteps'
++
++void executeSteps({
++  setup: async () => {
++    await $`pnpm install`
++    await $`pnpm prisma generate`
++  },
++  test: async () => {
++    await $`pnpm exec jest`
++  },
++  finish: async () => {
++    await $`echo "done"`
++  },
++})
+diff --git a/packages/client/tests/e2e/adapter-mssql-socket-error/jest.config.js b/packages/client/tests/e2e/adapter-mssql-socket-error/jest.config.js
+new file mode 100644
+index 000000000000..56a85175a1b6
+--- /dev/null
++++ b/packages/client/tests/e2e/adapter-mssql-socket-error/jest.config.js
+@@ -0,0 +1 @@
++module.exports = require('../jest.config')
+diff --git a/packages/client/tests/e2e/adapter-mssql-socket-error/package.json b/packages/client/tests/e2e/adapter-mssql-socket-error/package.json
+new file mode 100644
+index 000000000000..687034c18390
+--- /dev/null
++++ b/packages/client/tests/e2e/adapter-mssql-socket-error/package.json
+@@ -0,0 +1,17 @@
++{
++  "private": true,
++  "version": "0.0.0",
++  "main": "index.js",
++  "scripts": {},
++  "dependencies": {
++    "@prisma/adapter-mssql": "/tmp/prisma-adapter-mssql-0.0.0.tgz",
++    "@prisma/client": "/tmp/prisma-client-0.0.0.tgz",
++    "@prisma/client-runtime-utils": "/tmp/prisma-client-runtime-utils-0.0.0.tgz",
++    "mssql": "12.2.0"
++  },
++  "devDependencies": {
++    "@types/jest": "29.5.12",
++    "@types/node": "~20.19.0",
++    "prisma": "/tmp/prisma-0.0.0.tgz"
++  }
++}
+diff --git a/packages/client/tests/e2e/adapter-mssql-socket-error/prisma.config.ts b/packages/client/tests/e2e/adapter-mssql-socket-error/prisma.config.ts
+new file mode 100644
+index 000000000000..d21225dcd999
+--- /dev/null
++++ b/packages/client/tests/e2e/adapter-mssql-socket-error/prisma.config.ts
+@@ -0,0 +1,7 @@
++import { defineConfig } from 'prisma/config'
++
++export default defineConfig({
++  datasource: {
++    url: 'sqlserver://localhost:1;database=nonexistent;user=sa;password=pass',
++  },
++})
+diff --git a/packages/client/tests/e2e/adapter-mssql-socket-error/prisma/schema.prisma b/packages/client/tests/e2e/adapter-mssql-socket-error/prisma/schema.prisma
+new file mode 100644
+index 000000000000..e879c917c42e
+--- /dev/null
++++ b/packages/client/tests/e2e/adapter-mssql-socket-error/prisma/schema.prisma
+@@ -0,0 +1,13 @@
++generator client {
++  provider   = "prisma-client-js"
++  engineType = "client"
++}
++
++datasource db {
++  provider = "sqlserver"
++}
++
++model User {
++  id    Int    @id @default(autoincrement())
++  email String @unique
++}
+diff --git a/packages/client/tests/e2e/adapter-mssql-socket-error/tests/main.ts b/packages/client/tests/e2e/adapter-mssql-socket-error/tests/main.ts
+new file mode 100644
+index 000000000000..8d53e19fbb96
+--- /dev/null
++++ b/packages/client/tests/e2e/adapter-mssql-socket-error/tests/main.ts
+@@ -0,0 +1,36 @@
++import { PrismaMssql } from '@prisma/adapter-mssql'
++import { PrismaClient } from '@prisma/client'
++
++jest.setTimeout(30_000)
++
++let prisma: PrismaClient
++
++beforeAll(() => {
++  const adapter = new PrismaMssql({
++    server: 'localhost',
++    port: 1,
++    user: 'sa',
++    password: 'pass',
++    database: 'nonexistent',
++    options: {
++      trustServerCertificate: true,
++      encrypt: false,
++    },
++  })
++  prisma = new PrismaClient({ adapter, errorFormat: 'minimal' })
++})
++
++// Port 1 deterministically yields ECONNREFUSED without a running SQL Server.
++// ENOTFOUND/ECONNRESET/ETIMEDOUT are covered by unit tests in
++// packages/adapter-mssql/src/errors.test.ts, as they are hard to trigger
++// reliably from an E2E test.
++test('maps ECONNREFUSED to P1001 DatabaseNotReachable', async () => {
++  await expect(prisma.user.findMany()).rejects.toMatchObject({
++    name: 'PrismaClientKnownRequestError',
++    code: 'P1001',
++  })
++})
++
++afterAll(async () => {
++  await prisma?.$disconnect()
++})
+diff --git a/packages/client/tests/e2e/adapter-mssql-socket-error/tsconfig.json b/packages/client/tests/e2e/adapter-mssql-socket-error/tsconfig.json
+new file mode 100644
+index 000000000000..1d0b21415338
+--- /dev/null
++++ b/packages/client/tests/e2e/adapter-mssql-socket-error/tsconfig.json
+@@ -0,0 +1,4 @@
++{
++  "extends": "../tsconfig.base.json",
++  "exclude": ["_steps.ts"]
++}

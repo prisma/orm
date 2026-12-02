@@ -1,0 +1,142 @@
+diff --git a/packages/3-extensions/arktype-json/src/core/arktype-json-codec.ts b/packages/3-extensions/arktype-json/src/core/arktype-json-codec.ts
+index ed548535d30a..ec80d096c0f2 100644
+--- a/packages/3-extensions/arktype-json/src/core/arktype-json-codec.ts
++++ b/packages/3-extensions/arktype-json/src/core/arktype-json-codec.ts
+@@ -140,7 +140,35 @@ function rehydrateSchema(jsonIr: object): ArktypeSchemaLike {
+ 
+ function renderArktypeJsonOutputType(params: ArktypeJsonTypeParams): string {
+   const expression = params.expression.trim();
+-  return expression.length > 0 ? expression : 'unknown';
++  if (!/\[[^\]\r\n]+\]\??:/.test(expression)) return expression || 'unknown';
++
++  const literalKeys = new Map<string, string>();
++  let nextKey = 0;
++  const schema = ark.schema(params.jsonIr);
++  const renderingSchema = schema.internal.transform((kind, inner) => {
++    if (
++      (kind !== 'required' && kind !== 'optional') ||
++      !('key' in inner) ||
++      typeof inner.key !== 'string' ||
++      !/^\\?\[.*\]$/.test(inner.key)
++    ) {
++      return inner;
++    }
++
++    // Give literal properties distinct names while ArkType renders the index signatures.
++    let placeholder: string;
++    do {
++      placeholder = `__prisma_arktype_key_${nextKey++}__`;
++    } while (expression.includes(placeholder));
++    literalKeys.set(placeholder, JSON.stringify(inner.key));
++    return { ...inner, key: placeholder };
++  });
++
++  return (literalKeys.size ? renderingSchema.expression : expression).replace(
++    /"(?:\\.|[^"\\])*"|\[((?:string|symbol)(?: \| (?:string|symbol))*)\](?=:)|\b__prisma_arktype_key_\d+__\b(?=\??:)/g,
++    (token, keyType: string | undefined) =>
++      keyType ? `[key: ${keyType}]` : (literalKeys.get(token) ?? token),
++  );
+ }
+ 
+ export class ArktypeJsonCodecClass<TInferred> extends CodecImpl<
+diff --git a/packages/3-extensions/arktype-json/src/types/codec-types.ts b/packages/3-extensions/arktype-json/src/types/codec-types.ts
+index 18151b2e4bf6..890a9a7a8866 100644
+--- a/packages/3-extensions/arktype-json/src/types/codec-types.ts
++++ b/packages/3-extensions/arktype-json/src/types/codec-types.ts
+@@ -15,10 +15,13 @@
+  * fallback for sites without a column descriptor in scope.
+  */
+ 
++import type { JsonValue } from '@internal/contract/types';
++
+ export type CodecTypes = {
+   readonly 'arktype/json@1': {
+     readonly input: unknown;
+     readonly output: unknown;
++    readonly json: JsonValue;
+     readonly traits: 'equality';
+   };
+ };
+diff --git a/packages/3-extensions/arktype-json/test/arktype-json-codec.test.ts b/packages/3-extensions/arktype-json/test/arktype-json-codec.test.ts
+index f0daa981f6cb..f35dabe8a506 100644
+--- a/packages/3-extensions/arktype-json/test/arktype-json-codec.test.ts
++++ b/packages/3-extensions/arktype-json/test/arktype-json-codec.test.ts
+@@ -184,6 +184,49 @@ describe('arktypeJsonDescriptor.factory(params)', () => {
+     expect(rendered).toBe(productSchema.expression);
+   });
+ 
++  it.each([
++    {
++      name: 'string keys',
++      schema: type({ '[string]': 'number' }),
++      expected: '{ [key: string]: number }',
++    },
++    {
++      name: 'symbol keys',
++      schema: type({ '[symbol]': 'number' }),
++      expected: '{ [key: symbol]: number }',
++    },
++    {
++      name: 'union keys',
++      schema: type({ '[string | symbol]': 'number' }),
++      expected: '{ [key: string | symbol]: number }',
++    },
++    {
++      name: 'literal bracket keys alongside index signatures',
++      schema: type({
++        literal: [{ '\\[string]': 'number' }, '[]'],
++        record: { '[string]': 'number' },
++      }),
++      expected: '{ literal: { "[string]": number }[], record: { [key: string]: number } }',
++    },
++    {
++      name: 'identical literal and index keys on the same object',
++      schema: type({ '[string]': 'number', '\\[string]': 'number' }),
++      expected: '{ [key: string]: number, "[string]": number }',
++    },
++    {
++      name: 'nested records next to escaped string literals',
++      schema: type({
++        marker: type.unit('He said "[string]: number"'),
++        rates: { '[string]': 'number' },
++      }),
++      expected: '{ marker: "He said \\"[string]: number\\"", rates: { [key: string]: number } }',
++    },
++  ])('renderOutputType emits valid index signatures for $name', ({ schema, expected }) => {
++    expect(arktypeJsonDescriptor.renderOutputType(arktypeJsonColumn(schema).typeParams)).toBe(
++      expected,
++    );
++  });
++
+   it("renderOutputType falls back to 'unknown' when the expression is whitespace-only", () => {
+     expect(arktypeJsonDescriptor.renderOutputType({ expression: '   ', jsonIr: {} })).toBe(
+       'unknown',
+diff --git a/packages/3-extensions/arktype-json/test/arktype-json-codec.types.test-d.ts b/packages/3-extensions/arktype-json/test/arktype-json-codec.types.test-d.ts
+index 85a5694d1df1..a1257546d274 100644
+--- a/packages/3-extensions/arktype-json/test/arktype-json-codec.types.test-d.ts
++++ b/packages/3-extensions/arktype-json/test/arktype-json-codec.types.test-d.ts
+@@ -32,6 +32,11 @@ import {
+   arktypeJsonColumn,
+   arktypeJsonDescriptor,
+ } from '../src/core/arktype-json-codec';
++import type { CodecTypes } from '../src/exports/codec-types';
++
++test('CodecTypes exposes the JSON shape used by emitted column defaults', () => {
++  expectTypeOf<CodecTypes['arktype/json@1']['json']>().toEqualTypeOf<JsonValue>();
++});
+ 
+ test('arktypeJsonColumn: typeParams shape is ArktypeJsonTypeParams', () => {
+   const ProductSchema = type({ name: 'string', price: 'number' });
+diff --git a/packages/9-public/@prisma/orm-extension-arktype-json/api.txt b/packages/9-public/@prisma/orm-extension-arktype-json/api.txt
+index 814b882db233..33b0592292ab 100644
+--- a/packages/9-public/@prisma/orm-extension-arktype-json/api.txt
++++ b/packages/9-public/@prisma/orm-extension-arktype-json/api.txt
+@@ -7,7 +7,7 @@
+ (not exported) class ArktypeJsonCodecClass<TInferred> extends CodecImpl<typeof ARKTYPE_JSON_CODEC_ID, readonly ['equality'], JsonValue | string, TInferred>
+ (not exported) const arktypeJsonPackMetaBase: { readonly kind: "extension"; readonly id: "arktype-json"; readonly familyId: "sql"; readonly targetId: "postgres"; readonly version: "0.0.1"; readonly capabilities: {}; readonly types: { readonly codecTypes: { readonly codecDescriptors: CodecDescriptor<unknown>[]; readonly import: { readonly package: `${string}/codec-types`; readonly named: "CodecTypes"; readonly alias: "ArktypeJsonTypes"; }; }; }; }
+ (not exported) type ArktypeSchemaLike = ((value: unknown) => unknown) & { readonly expression: string; readonly json?: unknown; }
+-./codec-types: type CodecTypes = { readonly 'arktype/json@1': { readonly input: unknown; readonly output: unknown; readonly traits: 'equality'; }; }
++./codec-types: type CodecTypes = { readonly 'arktype/json@1': { readonly input: unknown; readonly output: unknown; readonly json: JsonValue; readonly traits: 'equality'; }; }
+ ./codecs: class ArktypeJsonDescriptor, protected required method jsonProjection(expression: ProjectionExpr): ProjectionExpr
+ ./codecs: class ArktypeJsonDescriptor, readonly required property codecId: "arktype/json@1"
+ ./codecs: class ArktypeJsonDescriptor, readonly required property dataType: DataTypeId

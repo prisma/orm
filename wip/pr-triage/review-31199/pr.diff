@@ -1,0 +1,164 @@
+diff --git a/packages/adapter-pg/src/__tests__/pg.test.ts b/packages/adapter-pg/src/__tests__/pg.test.ts
+index 9d78bcaac9..c5e15081ff 100644
+--- a/packages/adapter-pg/src/__tests__/pg.test.ts
++++ b/packages/adapter-pg/src/__tests__/pg.test.ts
+@@ -5,7 +5,7 @@ import { DriverAdapterError, type SqlQuery } from '@prisma/driver-adapter-utils'
+ import pg, { DatabaseError } from 'pg'
+ import { afterEach, describe, expect, it, vi } from 'vitest'
+ 
+-import { PrismaPgAdapterFactory } from '../pg'
++import { PrismaPgAdapterFactory, withDatabase } from '../pg'
+ 
+ describe('PrismaPgAdapterFactory', () => {
+   it('should subscribe to pool error events', async () => {
+@@ -569,3 +569,96 @@ describe('PgTransaction', () => {
+     expect(pool.totalCount).toBe(1)
+   })
+ })
++
++describe('withDatabase', () => {
++  const effectiveDatabase = (config: pg.PoolConfig) => new pg.Client(config).connectionParameters.database
++
++  it('replaces the database of a connection string', () => {
++    const config = withDatabase({ connectionString: 'postgresql://user:pass@host:5432/maindb' }, 'shadow_db')
++    expect(effectiveDatabase(config)).toBe('shadow_db')
++  })
++
++  it('keeps the other parts of the connection string', () => {
++    const config = withDatabase(
++      { connectionString: 'postgresql://user:p%40ss@host:6543/maindb?application_name=app&sslmode=disable' },
++      'shadow_db',
++    )
++    const params = new pg.Client(config).connectionParameters
++    expect(params.database).toBe('shadow_db')
++    expect(params.user).toBe('user')
++    expect(params.password).toBe('p@ss')
++    expect(params.host).toBe('host')
++    expect(params.port).toBe(6543)
++    expect(params.application_name).toBe('app')
++  })
++
++  it('works when the connection string has no database', () => {
++    const config = withDatabase({ connectionString: 'postgresql://user:pass@host' }, 'shadow_db')
++    expect(effectiveDatabase(config)).toBe('shadow_db')
++  })
++
++  it('sets the database when there is no connection string', () => {
++    const config = withDatabase({ user: 'user', host: 'host', database: 'maindb' }, 'shadow_db')
++    expect(effectiveDatabase(config)).toBe('shadow_db')
++  })
++
++  it('treats an empty connection string as absent', () => {
++    const config = withDatabase(
++      { connectionString: '', user: 'user', host: 'host', database: 'maindb', port: 5432 },
++      'shadow_db',
++    )
++    expect(effectiveDatabase(config)).toBe('shadow_db')
++  })
++
++  it('preserves the socket path when changing the database', () => {
++    const config = withDatabase({ connectionString: 'socket:/var/run/postgresql?db=maindb' }, 'shadow_db')
++    const params = new pg.Client(config).connectionParameters
++    expect(params.host).toBe('/var/run/postgresql')
++    expect(params.database).toBe('shadow_db')
++  })
++
++  it('accepts a unix-socket connection string', () => {
++    const config = withDatabase({ connectionString: '/var/run/postgresql maindb' }, 'shadow_db')
++    const params = new pg.Client(config).connectionParameters
++    expect(params.host).toBe('/var/run/postgresql')
++    expect(params.database).toBe('shadow_db')
++  })
++})
++
++describe('connectToShadowDb', () => {
++  it('ends the shadow pool before dropping the database', async () => {
++    const order: string[] = []
++    const config: pg.PoolConfig = { user: 'user', host: 'host', database: 'maindb', port: 5432 }
++    const factory = new PrismaPgAdapterFactory(config)
++
++    const mainAdapter = await factory.connect()
++    const originalExecuteScript = mainAdapter.executeScript.bind(mainAdapter)
++    mainAdapter.executeScript = async (script: string) => {
++      if (script.startsWith('CREATE DATABASE')) {
++        order.push('create')
++        return
++      }
++      if (script.startsWith('DROP DATABASE')) {
++        order.push('drop')
++        return
++      }
++      return originalExecuteScript(script)
++    }
++
++    vi.spyOn(factory, 'connect').mockResolvedValue(mainAdapter)
++
++    const endSpy = vi.spyOn(pg.Pool.prototype, 'end').mockImplementation(() => {
++      order.push('end')
++      return Promise.resolve()
++    })
++
++    try {
++      const shadow = await factory.connectToShadowDb()
++      await shadow.dispose()
++      expect(order).toEqual(['create', 'end', 'drop'])
++    } finally {
++      endSpy.mockRestore()
++      await mainAdapter.dispose()
++    }
++  })
++})
+diff --git a/packages/adapter-pg/src/pg.ts b/packages/adapter-pg/src/pg.ts
+index 834ce5a6ca..3ec74a5b52 100644
+--- a/packages/adapter-pg/src/pg.ts
++++ b/packages/adapter-pg/src/pg.ts
+@@ -380,6 +380,36 @@ export class PrismaPgAdapter extends PgQueryable<StdClient> implements SqlDriver
+   }
+ }
+ 
++/**
++ * Returns a copy of the pool config that connects to `database`.
++ *
++ * `pg` merges `connectionString` over the other fields, so the database named in the URL
++ * would win over `database`. The URL has to be rewritten too.
++ */
++export function withDatabase(config: pg.PoolConfig, database: string): pg.PoolConfig {
++  const { connectionString } = config
++  if (connectionString === undefined || connectionString === '') {
++    return { ...config, database }
++  }
++
++  if (connectionString.charAt(0) === '/') {
++    const host = connectionString.split(' ')[0]
++    return { ...config, host, database, connectionString: undefined }
++  }
++
++  try {
++    const url = new URL(connectionString)
++    if (url.protocol === 'socket:') {
++      url.searchParams.set('db', database)
++      return { ...config, connectionString: url.toString(), database }
++    }
++    url.pathname = `/${encodeURIComponent(database)}`
++    return { ...config, connectionString: url.toString(), database }
++  } catch {
++    throw new Error('Cannot create the shadow database connection: the connection string is not a valid URL')
++  }
++}
++
+ export class PrismaPgAdapterFactory implements SqlMigrationAwareDriverAdapterFactory {
+   readonly provider = 'postgres'
+   readonly adapterName = packageName
+@@ -430,10 +460,10 @@ export class PrismaPgAdapterFactory implements SqlMigrationAwareDriverAdapterFac
+     const database = `prisma_migrate_shadow_db_${globalThis.crypto.randomUUID()}`
+     await conn.executeScript(`CREATE DATABASE "${database}"`)
+ 
+-    const client = new pg.Pool({ ...this.config, database })
++    const client = new pg.Pool(withDatabase(this.config, database))
+     return new PrismaPgAdapter(client, undefined, async () => {
+-      await conn.executeScript(`DROP DATABASE "${database}"`)
+       await client.end()
++      await conn.executeScript(`DROP DATABASE "${database}"`)
+     })
+   }
+ }

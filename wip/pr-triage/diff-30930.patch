@@ -1,0 +1,143 @@
+diff --git a/packages/adapter-pg/src/__tests__/pg.test.ts b/packages/adapter-pg/src/__tests__/pg.test.ts
+index 451005039372..c0a677550376 100644
+--- a/packages/adapter-pg/src/__tests__/pg.test.ts
++++ b/packages/adapter-pg/src/__tests__/pg.test.ts
+@@ -152,4 +152,81 @@ describe('PrismaPgAdapterFactory', () => {
+ 
+     await adapter.dispose()
+   })
++  it('should serialize concurrent queries within a transaction', async () => {
++    const config: pg.PoolConfig = { user: 'test', password: 'test', database: 'test', port: 5432, host: 'localhost' }
++    const factory = new PrismaPgAdapterFactory(config)
++    const adapter = await factory.connect()
++
++    let concurrentQueries = 0
++    let maxConcurrentQueries = 0
++
++    const mockConnection = {
++      on: vi.fn(),
++      removeListener: vi.fn(),
++      query: vi.fn().mockImplementation(async () => {
++        concurrentQueries++
++        maxConcurrentQueries = Math.max(maxConcurrentQueries, concurrentQueries)
++        await new Promise((resolve) => setTimeout(resolve, 10))
++        concurrentQueries--
++        return { rows: [], fields: [], rowCount: 0 }
++      }),
++      release: vi.fn(),
++      listenerCount: vi.fn().mockReturnValue(0),
++    }
++
++    adapter['client'].connect = vi.fn().mockResolvedValue(mockConnection)
++
++    const transaction = await adapter.startTransaction()
++
++    const q1: SqlQuery = { sql: 'SELECT 1', args: [], argTypes: [] }
++    const q2: SqlQuery = { sql: 'SELECT 2', args: [], argTypes: [] }
++    const q3: SqlQuery = { sql: 'SELECT 3', args: [], argTypes: [] }
++
++    await Promise.all([
++      transaction.queryRaw(q1),
++      transaction.queryRaw(q2),
++      transaction.queryRaw(q3),
++    ])
++
++    expect(maxConcurrentQueries).toBe(1)
++    await transaction.commit()
++    await adapter.dispose()
++  })
++
++  it('should reject queries submitted after transaction begins closing', async () => {
++    const config: pg.PoolConfig = { user: 'test', password: 'test', database: 'test', port: 5432, host: 'localhost' }
++    const factory = new PrismaPgAdapterFactory(config)
++    const adapter = await factory.connect()
++
++    const mockConnection = {
++      on: vi.fn(),
++      removeListener: vi.fn(),
++      query: vi.fn().mockImplementation(async () => {
++        await new Promise((resolve) => setTimeout(resolve, 10))
++        return { rows: [], fields: [], rowCount: 0 }
++      }),
++      release: vi.fn(),
++      listenerCount: vi.fn().mockReturnValue(0),
++    }
++
++    adapter['client'].connect = vi.fn().mockResolvedValue(mockConnection)
++
++    const transaction = await adapter.startTransaction()
++    const q1: SqlQuery = { sql: 'SELECT 1', args: [], argTypes: [] }
++    const q2: SqlQuery = { sql: 'SELECT 2', args: [], argTypes: [] }
++
++    const pendingQuery = transaction.queryRaw(q1)
++    const commitPromise = transaction.commit()
++
++    await expect(transaction.queryRaw(q2)).rejects.toMatchObject({
++      name: 'DriverAdapterError',
++      cause: {
++        kind: 'TransactionAlreadyClosed',
++      },
++    })
++
++    await pendingQuery
++    await commitPromise
++    await adapter.dispose()
++  })
+ })
+diff --git a/packages/adapter-pg/src/pg.ts b/packages/adapter-pg/src/pg.ts
+index 6a677bdad614..be3168ef59f2 100644
+--- a/packages/adapter-pg/src/pg.ts
++++ b/packages/adapter-pg/src/pg.ts
+@@ -98,7 +98,7 @@ class PgQueryable<ClientT extends StdClient | TransactionClient> implements SqlQ
+    * Should the query fail due to a connection error, the connection is
+    * marked as unhealthy.
+    */
+-  private async performIO(query: SqlQuery): Promise<pg.QueryArrayResult<any>> {
++  protected async performIO(query: SqlQuery): Promise<pg.QueryArrayResult<any>> {
+     const { sql, args } = query
+     const values = args.map((arg, i) => mapArg(arg, query.argTypes[i]))
+ 
+@@ -132,6 +132,9 @@ class PgQueryable<ClientT extends StdClient | TransactionClient> implements SqlQ
+ }
+ 
+ class PgTransaction extends PgQueryable<TransactionClient> implements Transaction {
++  private queryQueue: Promise<unknown> = Promise.resolve()
++  private closing = false
++
+   constructor(
+     client: pg.PoolClient,
+     readonly options: TransactionOptions,
+@@ -141,9 +144,24 @@ class PgTransaction extends PgQueryable<TransactionClient> implements Transactio
+     super(client, pgOptions)
+   }
+ 
++  protected override async performIO(query: SqlQuery): Promise<pg.QueryArrayResult<any>> {
++    if (this.closing) {
++      throw new DriverAdapterError({ kind: 'TransactionAlreadyClosed', cause: 'Transaction is closing' })
++    }
++    const execute = () => super.performIO(query)
++    const result = this.queryQueue.then(execute, execute)
++    this.queryQueue = result.then(
++      () => undefined,
++      () => undefined,
++    )
++    return result
++  }
++
+   async commit(): Promise<void> {
+     debug(`[js::commit]`)
+ 
++    this.closing = true
++    await this.queryQueue
+     this.cleanup?.()
+     this.client.release()
+   }
+@@ -151,6 +169,8 @@ class PgTransaction extends PgQueryable<TransactionClient> implements Transactio
+   async rollback(): Promise<void> {
+     debug(`[js::rollback]`)
+ 
++    this.closing = true
++    await this.queryQueue
+     this.cleanup?.()
+     this.client.release()
+   }

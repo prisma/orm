@@ -1,0 +1,13 @@
+diff --git a/packages/3-targets/3-targets/postgres/src/core/migrations/runner.ts b/packages/3-targets/3-targets/postgres/src/core/migrations/runner.ts
+index 1852f81c38a6..7dbd682ca79b 100644
+--- a/packages/3-targets/3-targets/postgres/src/core/migrations/runner.ts
++++ b/packages/3-targets/3-targets/postgres/src/core/migrations/runner.ts
+@@ -112,7 +112,7 @@ class PostgresMigrationRunner implements SqlMigrationRunner<PostgresPlanTargetDe
+ 
+     const markerAtDestination = this.markerMatchesDestination(existingMarker, options.plan);
+     const isSelfEdge = options.plan.origin?.storageHash === options.plan.destination.storageHash;
+-    const skipOperations = markerAtDestination && options.plan.origin != null && !isSelfEdge;
++    const skipOperations = markerAtDestination &&  !isSelfEdge;
+     let applyValue: ApplyPlanSuccessValue;
+ 
+     if (skipOperations) {

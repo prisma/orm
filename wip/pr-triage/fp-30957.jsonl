@@ -1,0 +1,10 @@
+{"path":"./runtime","export":"RuntimeOptions","test":"type","kind":"break","lastRelease":"8.0.0-rc.25","fingerprint":"fe94cb28f1f4d1ee","reason":"…"}
+{"path":"./runtime","export":"SqlRuntimeBase","test":"type","kind":"break","lastRelease":"8.0.0-rc.25","fingerprint":"3ca46d11f134804c","reason":"…"}
+{"path":"./runtime","export":"SqlRuntimeBase","test":"value","kind":"break","lastRelease":"8.0.0-rc.25","fingerprint":"3ca46d11f134804c","reason":"…"}
+{"path":"./runtime","export":"SqlRuntimeBase","test":"constructor","kind":"break","lastRelease":"8.0.0-rc.25","fingerprint":"3ca46d11f134804c","reason":"…"}
+{"path":"./runtime","export":"PostgresOptions","test":"type","kind":"break","lastRelease":"8.0.0-rc.25","fingerprint":"99e55518200f758a","reason":"…"}
+{"path":"./runtime","export":"PostgresOptionsBase","test":"type","kind":"break","lastRelease":"8.0.0-rc.25","fingerprint":"1d9bc0e22259d900","reason":"…"}
+{"path":"./serverless","export":"PostgresServerlessOptions","test":"type","kind":"break","lastRelease":"8.0.0-rc.25","fingerprint":"79f750c5a9fb485d","reason":"…"}
+{"path":"./serverless","export":"PostgresServerlessOptionsBase","test":"type","kind":"break","lastRelease":"8.0.0-rc.25","fingerprint":"8ed17d088d7b36d7","reason":"…"}
+{"path":"./runtime","export":"default","test":"value","kind":"break","lastRelease":"8.0.0-rc.25","fingerprint":"3decb769bf8d6600","reason":"…"}
+{"path":"./serverless","export":"default","test":"value","kind":"break","lastRelease":"8.0.0-rc.25","fingerprint":"86af63e7290733eb","reason":"…"}

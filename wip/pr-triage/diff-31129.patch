@@ -1,0 +1,228 @@
+diff --git a/packages/adapter-libsql/src/libsql.test.ts b/packages/adapter-libsql/src/libsql.test.ts
+index 182d06bd7f73..c073ed2e30b4 100644
+--- a/packages/adapter-libsql/src/libsql.test.ts
++++ b/packages/adapter-libsql/src/libsql.test.ts
+@@ -1,4 +1,5 @@
+ import type { Client } from '@libsql/client'
++import type { ArgType, SqlDriverAdapter } from '@prisma/driver-adapter-utils'
+ import { ColumnTypeEnum, IsolationLevel, SqlMigrationAwareDriverAdapterFactory } from '@prisma/driver-adapter-utils'
+ import { describe, expect, test, vi } from 'vitest'
+ 
+@@ -210,9 +211,59 @@ describe.each([
+   })
+ })
+ 
++function selectWithParams(adapter: SqlDriverAdapter, count: number) {
++  const argType: ArgType = { scalarType: 'int', arity: 'scalar' }
++  return adapter.queryRaw({
++    sql: `SELECT 1 WHERE 1 IN (${Array.from({ length: count }, () => '?').join(', ')})`,
++    args: Array.from({ length: count }, () => 1),
++    argTypes: Array.from({ length: count }, () => argType),
++  })
++}
++
++describe('getConnectionInfo', () => {
++  test.each(['connect', 'connectToShadowDb'] as const)(
++    '%s reports the bind parameter limit of the database',
++    async (method) => {
++      const adapter = await new PrismaLibSqlAdapterFactory({ url: ':memory:' })[method]()
++      try {
++        const maxBindValues = adapter.getConnectionInfo?.().maxBindValues
++
++        // libSQL bundles SQLite >= 3.32.0, which raised the limit from 999 to 32766.
++        expect(maxBindValues).toBeGreaterThan(999)
++        await expect(selectWithParams(adapter, maxBindValues!)).resolves.toMatchObject({ rows: [[1]] })
++        await expect(selectWithParams(adapter, maxBindValues! + 1)).rejects.toThrow('too many SQL variables')
++      } finally {
++        await adapter.dispose()
++      }
++    },
++  )
++
++  test('leaves maxBindValues unset when the database does not report it', async () => {
++    const factory = new PrismaLibSqlAdapterFactoryMock({ url: ':memory:' })
++    const adapter = await factory.connect()
++    expect(adapter.getConnectionInfo?.().maxBindValues).toBeUndefined()
++  })
++
++  test('leaves maxBindValues unset when the server refuses the pragma', async () => {
++    const factory = new PrismaLibSqlAdapterFactoryMock({ url: ':memory:' })
++    factory.connection.execute.mockRejectedValueOnce(new Error('SQL_PARSE_ERROR: pragma not allowed'))
++    const adapter = await factory.connect()
++    expect(adapter.getConnectionInfo?.().maxBindValues).toBeUndefined()
++  })
++
++  test('does not report relation join support', async () => {
++    const adapter = await new PrismaLibSqlAdapterFactory({ url: ':memory:' }).connect()
++    try {
++      expect(adapter.getConnectionInfo?.().supportsRelationJoins).toBe(false)
++    } finally {
++      await adapter.dispose()
++    }
++  })
++})
++
+ class PrismaLibSqlAdapterFactoryMock extends PrismaLibSqlAdapterFactoryBase {
+   connection = {
+-    execute: vi.fn(),
++    execute: vi.fn().mockResolvedValue({ rows: [] }),
+     batch: vi.fn(),
+     close: vi.fn(),
+     closed: false,
+diff --git a/packages/adapter-libsql/src/libsql.ts b/packages/adapter-libsql/src/libsql.ts
+index 8eab92839e86..194b87d48caf 100644
+--- a/packages/adapter-libsql/src/libsql.ts
++++ b/packages/adapter-libsql/src/libsql.ts
+@@ -5,6 +5,7 @@ import type {
+   Transaction as LibSqlTransactionRaw,
+ } from '@libsql/client'
+ import type {
++  ConnectionInfo,
+   IsolationLevel,
+   SqlDriverAdapter,
+   SqlMigrationAwareDriverAdapterFactory,
+@@ -144,8 +145,18 @@ class LibSqlTransaction extends LibSqlQueryable<TransactionClient> implements Tr
+ }
+ 
+ export class PrismaLibSqlAdapter extends LibSqlQueryable<StdClient> implements SqlDriverAdapter {
+-  constructor(client: StdClient, adapterOptions?: PrismaLibSqlOptions) {
++  readonly #maxBindValues: number | undefined
++
++  constructor(client: StdClient, adapterOptions?: PrismaLibSqlOptions, maxBindValues?: number) {
+     super(client, adapterOptions)
++    this.#maxBindValues = maxBindValues
++  }
++
++  getConnectionInfo(): ConnectionInfo {
++    return {
++      maxBindValues: this.#maxBindValues,
++      supportsRelationJoins: false,
++    }
+   }
+ 
+   async executeScript(script: string): Promise<void> {
+@@ -210,15 +221,37 @@ export abstract class PrismaLibSqlAdapterFactoryBase implements SqlMigrationAwar
+   }
+ 
+   connect(): Promise<SqlDriverAdapter> {
+-    return Promise.resolve(new PrismaLibSqlAdapter(this.createClient(this.#config), this.#options))
++    return this.#connectTo(this.#config)
+   }
+ 
+   connectToShadowDb(): Promise<SqlDriverAdapter> {
+     // TODO: the user should be able to provide a custom URL for the shadow database
+-    return Promise.resolve(
+-      new PrismaLibSqlAdapter(this.createClient({ ...this.#config, url: ':memory:' }), this.#options),
+-    )
++    return this.#connectTo({ ...this.#config, url: ':memory:' })
++  }
++
++  async #connectTo(config: LibSqlConfig): Promise<SqlDriverAdapter> {
++    const client = this.createClient(config)
++    return new PrismaLibSqlAdapter(client, this.#options, await readMaxBindValues(client))
+   }
+ 
+   abstract createClient(config: LibSqlConfig): StdClient
+ }
++
++/**
++ * SQLite's bind parameter limit is set at compile time: 999 before SQLite 3.32.0, 32766 since.
++ * Read it from the database so the query interpreter doesn't fall back to the old 999 default.
++ * Returns `undefined` (keeping that default) when the build doesn't report it or the server
++ * refuses the pragma.
++ */
++async function readMaxBindValues(client: StdClient): Promise<number | undefined> {
++  let result: LibSqlResultSet
++  try {
++    result = await client.execute('PRAGMA compile_options')
++  } catch (error) {
++    debug('could not read compile options, keeping the default bind limit: %O', error)
++    return undefined
++  }
++  const option = result.rows.map((row) => String(row[0])).find((opt) => opt.startsWith('MAX_VARIABLE_NUMBER='))
++  const value = Number(option?.slice('MAX_VARIABLE_NUMBER='.length))
++  return Number.isSafeInteger(value) && value > 0 ? value : undefined
++}
+diff --git a/packages/client/tests/functional/libsql-max-bind-values/_matrix.ts b/packages/client/tests/functional/libsql-max-bind-values/_matrix.ts
+new file mode 100644
+index 000000000000..eecfe25bf3a5
+--- /dev/null
++++ b/packages/client/tests/functional/libsql-max-bind-values/_matrix.ts
+@@ -0,0 +1,4 @@
++import { defineMatrix } from '../_utils/defineMatrix'
++import { Providers } from '../_utils/providers'
++
++export default defineMatrix(() => [[{ provider: Providers.SQLITE }]])
+diff --git a/packages/client/tests/functional/libsql-max-bind-values/prisma/_schema.ts b/packages/client/tests/functional/libsql-max-bind-values/prisma/_schema.ts
+new file mode 100644
+index 000000000000..2f24158aa11f
+--- /dev/null
++++ b/packages/client/tests/functional/libsql-max-bind-values/prisma/_schema.ts
+@@ -0,0 +1,26 @@
++import testMatrix from '../_matrix'
++
++export default testMatrix.setupSchema(({ provider }) => {
++  return /* Prisma */ `
++    generator client {
++      provider = "prisma-client-js"
++      output   = "../generated/prisma/client"
++    }
++
++    datasource db {
++      provider = "${provider}"
++    }
++
++    model Clip {
++      id      Int      @id
++      markers Marker[]
++    }
++
++    model Marker {
++      id     Int   @id
++      clipId Int
++      beat   Float
++      clip   Clip  @relation(fields: [clipId], references: [id])
++    }
++  `
++})
+diff --git a/packages/client/tests/functional/libsql-max-bind-values/tests.ts b/packages/client/tests/functional/libsql-max-bind-values/tests.ts
+new file mode 100644
+index 000000000000..e30e0961dfc2
+--- /dev/null
++++ b/packages/client/tests/functional/libsql-max-bind-values/tests.ts
+@@ -0,0 +1,35 @@
++import testMatrix from './_matrix'
++// @ts-ignore
++import type { PrismaClient } from './generated/prisma/client'
++
++declare let prisma: PrismaClient
++
++const CLIPS = 1000
++
++testMatrix.setupTestSuite(
++  () => {
++    beforeAll(async () => {
++      await prisma.clip.createMany({ data: Array.from({ length: CLIPS }, (_, i) => ({ id: i + 1 })) })
++      await prisma.marker.createMany({
++        data: Array.from({ length: CLIPS }, (_, i) => ({ id: i + 1, clipId: i + 1, beat: CLIPS - i })),
++      })
++    })
++
++    test('include with a nested orderBy over more than 999 parents succeeds', async () => {
++      const clips = await prisma.clip.findMany({ include: { markers: { orderBy: { beat: 'asc' } } } })
++
++      expect(clips).toHaveLength(CLIPS)
++      expect(clips.every((clip) => clip.markers.length === 1)).toBe(true)
++    })
++  },
++  {
++    optOut: {
++      from: ['postgresql', 'mysql', 'mongodb', 'cockroachdb', 'sqlserver'],
++      reason: 'Covers the SQLite bind parameter limit reported by the driver adapter.',
++    },
++    skipDriverAdapter: {
++      from: ['js_d1'],
++      reason: 'D1 caps bind parameters at 100, below what this query needs in a single statement.',
++    },
++  },
++)

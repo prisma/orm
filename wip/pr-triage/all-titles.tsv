@@ -1,0 +1,76 @@
+28122	v7	dulmandakh	chore: CI - build - reusable workflow artifacts
+28269	v7	dulmandakh	chore: engine version as catalog
+28813	v7	beejjacobs	feat(adapter-mssql): support pool idle timeout and min connections
+28925	v7	CHOIJEWON	fix(adapter-pg): validate database connection during connect
+29315	v7	Felipeness	fix(generate): place usage instructions directly after generator output
+29349	v7	Yashsingh045	fix(client-engine-runtime): populate standard meta fields in rethrowAsUserFacing
+29468	v7	matingathani	fix(adapter-pg): serialize queries within a transaction
+29470	v7	matingathani	fix(adapter-mariadb): handle SET column type in mapColumnType and mapRow
+29481	v7	matingathani	fix(adapter-pg): correctly handle TIMESTAMPTZ reads and writes on non-UTC servers
+29482	v7	matingathani	fix(adapter-mariadb): ensure TIMESTAMP reads and writes use UTC regardless of server timezone
+29484	v7	matingathani	fix(adapters): use the reported column for NullConstraintViolation meta (P2011)
+29488	v7	DevFigueiredo	test(client): add functional tests for orderBy on to-many relation sc…
+29491	v7	matingathani	fix(adapter-mssql): surface socket errors as typed MappedError instead of throwing raw
+29539	v7	narcilee7	fix(migrate): stabilize migrate diff when config has no datasource
+29544	v7	wahajahmed010	fix(query-engine): deduplicate IN clause values in relational queries (#29478)
+29575	v7	jsumners-nr	feat: Added server.address and server.port otel attributes
+29586	v7	Leestex	feat(migrate): add --no-hints flag to migrate deploy and migrate status
+29769	v7	namdamdoi68-oss	fix(client): enforce transaction state guard on timeout rollback to guarantee atomicity
+29845	v7	santichausis	fix(internals): fall back to raw stderr when schema engine error has no message
+29914	main	Simultech369	fix(client): enforce strict excess property checking for select in query builders (#29913)
+29944	main	veksa	fix(cli): honor the schema option in ControlClient.introspect
+29946	main	veksa	fix(build): handle Windows paths in the public shell build
+29948	main	veksa	refactor: spell control characters as escapes, and lint for raw ones
+29953	main	veksa	feat(sql-orm-client): add upsertAll bulk write terminal
+29955	v7	wehamed	fix(adapter-better-sqlite3): recover from failed transactions
+29956	v7	SnowingFox	fix(adapter-pg): accept pg-compatible pool implementations structurally
+29979	v7	gadcam	fix(adapter-pg): serialize queries on single-connection clients
+30120	main	webdevsamran	fix(sqlite): serialize interactive transactions in-process to prevent worker thread starvation (#29870)
+30131	main	paulwer	feat(postgres,sqlite): add typed temp table creation in transactions
+30412	v7	AbhilashG12	fix(adapter-pg): prepend + to expanded years in timestamps to prevent invalid date
+30413	7.9.x	AbhilashG12	fix(adapter-pg): destroy pg connections after transaction database errors to prevent response leaking
+30486	main	bellstrand	fix(sql-orm-client): select-only to-one include refinements stay non-null
+30581	v7	lpbonomi	fix(client): do not cache batch query plans that contain createMany
+30650	v7	kensac	fix(client-engine-runtime): refuse statements on a transaction once it starts closing
+30685	main	Ritwikcp-ctrl	Simplify skipOperations logic in runner.ts
+30701	v7	santichausis	fix(adapter-better-sqlite3): make base adapter queries wait for an open transaction
+30716	v7	Karl-maker	fix(adapter-pg): map commit-time write conflicts to P2034
+30766	v7	SahinurDEV	fix(client): retry transient Accelerate failures in RemoteExecutor
+30875	v7	pjeweb	test(client): cover atomic MySQL upserts and fallbacks
+30911	v7	praveen-kumary	fix(adapter-better-sqlite3): release transaction mutex when BEGIN throws (#30881)
+30915	v7	RagedPanda	fix(adapter-pg): destroy the connection when a transaction's COMMIT or ROLLBACK did not resolve
+30930	v7	praveen-kumary	fix(adapter-pg): serialize queries within transactions to prevent concurrent client query deprecation (#30925)
+30947	v7	Kyte4	fix(adapter-pg): discard the connection when a transaction query fails with a non-server error
+30957	main	aditya-rai-5	fix(postgres): expose client and database preparation modes
+30975	main	wh1teee	fix(sql-builder): preserve projected column output types
+30993	main	GamerDubz	docs: add an agent skills marketplace for the Prisma 8 skill
+31017	v7	hassanabrar202	fix(client): run array $transaction inside the outer interactive transaction
+31023	v7	hassanabrar202	fix(adapter-mariadb): end the transaction when the server rolls it back
+31074	v7	dzontak	fix(adapter-d1): log performIO errors with debug instead of console.error
+31089	main	rome-xi	fix(sql-runtime): refuse commit after rollback
+31129	v7	yabdelhamed	fix(adapter-libsql): report SQLite's bind parameter limit
+31145	main	seyiogunjuyigbe	fix(cli): keep {bin} out of migration status --json output
+31156	v7	azizu06	fix(client): keep batched to-one cascades when relationMode is prisma
+31159	v7	mxschmitt	fix(adapter-pg): round-trip PostgreSQL BC dates
+31160	v7	utsxvrai	fix(client-engine-runtime): deduplicate values in IN lists
+31162	main	SiKreuz	fix(sql-orm-client): make include chains type-check in linear time
+31163	main	Inf1mum	fix(sql-orm-client, sql-builder): refuse an INSERT past the target's bind-parameter limit with an ORM error
+31164	main	Inf1mum	perf(drivers): reuse one SQLite connection across transactions and keep compiled statements
+31165	main	Inf1mum	docs(orm-postgres,orm-family-sql): document public entry points for SQL errors, pool factory, AST builders, target descriptor and migration reader
+31170	main	azizu06	fix(postgres): keep tables when schemas share role names
+31171	main	JonathanHerSa	fix(sql-orm-client): deduplicate foreign keys in include query IN clause
+31175	main	abhi-byte62	fix(sql-runtime): assert open transaction state in commit() regardless of timeout
+31177	main	Inf1mum	fix(sql-orm-client): distinctOn reads run includes once per kept row
+31199	v7	cestercian	fix(adapter-pg): connect the shadow database pool to the shadow database
+31202	v7	Asadshah7950	fix(adapter-neon, adapter-ppg): use ?schema= from the connection URL for Prisma Client model queries
+31205	v7	draarivpatel-ui	fix(client): bound batch query plan cache by bytes
+31209	v7	Asadshah7950	fix(adapter-pg): evict connection on failed close or unsettled query_timeout
+31227	v7	ravitejas-tech	fix(adapters, client-engine-runtime): map check constraint violations to P2004
+31230	v7	ravitejas-tech	fix(adapter-libsql): map constraint violations from remote connections
+31239	v7	jasonkuhrt	fix(client): report the failed query's index in a batch on driver adapters
+31243	main	vjymisal0	fix(arktype-json): emit valid record types
+31247	v7	akasakariko	fix(client-engine-runtime): match UUID values in any case when attributing batched results
+31248	v7	Pra-j	fix(client): infer result types for conditional nested selections
+31249	v7	Pra-j	fix(client): show computed aggregate result types on extended clients
+31250	main	vsolano9	fix(contract-psl): resolve single-table variants to their base table
+31265	main	IMRANDIL	fix(postgres): bound migration table lock waits

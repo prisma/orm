@@ -1,0 +1,79 @@
+diff --git a/AGENTS.md b/AGENTS.md
+index 042da7ee9b96..0761baa43643 100644
+--- a/AGENTS.md
++++ b/AGENTS.md
+@@ -154,7 +154,7 @@
+     - **Prisma uses JavaScript drivers**
+     - **Query execution code is written in TypeScript in Prisma**
+     - PSL parser and query compiler/planner is still written in Rust and compiled to WebAssembly. There are no native binaries or library addons in Prisma Client.
+-    - Schema engine for Prisma Migrate still exists and is still a native binary.
++    - Schema engine for Prisma Migrate still exists and is still a native binary. Its `--datasource <JSON>` CLI argument (serialized `Datasource` from `PrismaConfigInternal`) is _required_ since engines PR #5683 — spawning the binary without it fails at startup with a structopt error, surfaced as `Error in Schema engine`. When no datasource is configured (e.g. schema-only `migrate diff`), `SchemaEngineCLI` passes `--datasource {}`; both fields of the engine-side `DatasourceUrls` struct are optional, so `{}` is always accepted.
+ 
+ ## Debugging and making changes to Rust/WebAssembly code
+ 
+diff --git a/packages/migrate/src/SchemaEngineCLI.ts b/packages/migrate/src/SchemaEngineCLI.ts
+index ad96b848d300..58cfcc47a9dc 100644
+--- a/packages/migrate/src/SchemaEngineCLI.ts
++++ b/packages/migrate/src/SchemaEngineCLI.ts
+@@ -386,9 +386,10 @@ export class SchemaEngineCLI implements SchemaEngine {
+           args.push(...schemaArgs)
+         }
+ 
+-        if (this.datasource) {
+-          args.push(...['--datasource', JSON.stringify(this.datasource)])
+-        }
++        // `--datasource` is a required argument of the schema engine, so an empty object is
++        // passed even when no datasource is configured (e.g. in schema-only diff flows),
++        // see https://github.com/prisma/prisma/issues/29062.
++        args.push(...['--datasource', JSON.stringify(this.datasource ?? {})])
+ 
+         if (
+           this.enabledPreviewFeatures &&
+diff --git a/packages/migrate/src/__tests__/MigrateDiff.test.ts b/packages/migrate/src/__tests__/MigrateDiff.test.ts
+index 97a9c0aeef05..7bf85a7ea475 100644
+--- a/packages/migrate/src/__tests__/MigrateDiff.test.ts
++++ b/packages/migrate/src/__tests__/MigrateDiff.test.ts
+@@ -239,6 +239,24 @@ describe('migrate diff', () => {
+   })
+ 
+   describe('sqlite', () => {
++    it('should diff --from-empty --to-schema=./prisma/schema.prisma without datasource in Prisma config', async () => {
++      ctx.fixture('schema-only-sqlite-no-config')
++
++      const result = MigrateDiff.new().parse(
++        ['--from-empty', '--to-schema=./prisma/schema.prisma'],
++        await ctx.config(),
++        ctx.configDir(),
++      )
++      await expect(result).resolves.toMatchInlineSnapshot(`""`)
++      expect(ctx.normalizedCapturedStdout()).toMatchInlineSnapshot(`
++        "
++        [+] Added tables
++          - Blog
++        "
++      `)
++      expect(ctx.mocked['console.error'].mock.calls.join('\n')).toMatchInlineSnapshot(`""`)
++    })
++
+     it('should diff --from-empty --to-schema=./prisma/schema.prisma', async () => {
+       ctx.fixture('schema-only-sqlite')
+ 
+diff --git a/packages/migrate/src/__tests__/fixtures/schema-only-sqlite-no-config/prisma/schema.prisma b/packages/migrate/src/__tests__/fixtures/schema-only-sqlite-no-config/prisma/schema.prisma
+new file mode 100644
+index 000000000000..c0bdb14413a4
+--- /dev/null
++++ b/packages/migrate/src/__tests__/fixtures/schema-only-sqlite-no-config/prisma/schema.prisma
+@@ -0,0 +1,13 @@
++datasource my_db {
++  provider = "sqlite"
++}
++
++generator client {
++  provider = "prisma-client-js"
++  output   = "@prisma/client"
++}
++
++model Blog {
++  id          Int @id
++  viewCount20 Int
++}

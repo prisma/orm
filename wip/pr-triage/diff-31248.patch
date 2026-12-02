@@ -1,0 +1,343 @@
+diff --git a/packages/client/src/runtime/core/types/exported/Result.ts b/packages/client/src/runtime/core/types/exported/Result.ts
+index 9c2270f0716c..927cce99f463 100644
+--- a/packages/client/src/runtime/core/types/exported/Result.ts
++++ b/packages/client/src/runtime/core/types/exported/Result.ts
+@@ -13,26 +13,16 @@ export type GetFindResult<P extends OperationPayload, A, GlobalOmitOptions> =
+   A extends
+   | { select: infer S extends object } & Record<string, unknown>
+   | { include: infer I extends object } & Record<string, unknown>
+-  ? {
+-      [K in keyof S | keyof I as (S & I)[K] extends false | undefined | Skip | null ? never : K]:
+-        (S & I)[K] extends object
+-        ? P extends SelectablePayloadFields<K, (infer O)[]>
+-          ? O extends OperationPayload ? GetFindResult<O, (S & I)[K], GlobalOmitOptions>[] : never
+-          : P extends SelectablePayloadFields<K, infer O | null>
+-            ? O extends OperationPayload ? GetFindResult<O, (S & I)[K], GlobalOmitOptions> | SelectField<P, K> & null : never
+-            : K extends '_count'
+-              ? Count<GetFindResult<P, (S & I)[K], GlobalOmitOptions>>
+-              : never
+-        : P extends SelectablePayloadFields<K, (infer O)[]>
+-          ? O extends OperationPayload ? DefaultSelection<O, {}, GlobalOmitOptions>[] : never
+-          : P extends SelectablePayloadFields<K, infer O | null>
+-            ? O extends OperationPayload ? DefaultSelection<O, {}, GlobalOmitOptions> | SelectField<P, K> & null : never
+-            : P extends { scalars: { [k in K]: infer O } }
+-              ? O
+-              : K extends '_count'
+-                ? Count<P['objects']>
+-                : never
+-    } & (
++  ? MergeSelectionResult<
++      {
++        [K in keyof S | keyof I as SelectionPresence<(S & I)[K]> extends 'required' ? K : never]:
++          GetSelectionFieldResult<P, K, (S & I)[K], GlobalOmitOptions>
++      },
++      {
++        [K in keyof S | keyof I as SelectionPresence<(S & I)[K]> extends 'optional' ? K : never]?:
++          GetSelectionFieldResult<P, K, (S & I)[K], GlobalOmitOptions>
++      }
++    > & (
+       A extends { include: any } & Record<string, unknown>
+         // The `A & { omit: ['omit'] }` hack is necessary because otherwise, when we have nested `select` or `include`,
+         // TypeScript at some point gives up remembering what keys `A` has exactly and discards the `omit` for whatever
+@@ -44,6 +34,59 @@ export type GetFindResult<P extends OperationPayload, A, GlobalOmitOptions> =
+     )
+   : DefaultSelection<P, A, GlobalOmitOptions>
+ 
++/**
++ * Only merges the optional fields in when there are any, so that the result of
++ * a regular selection stays a single object type.
++ */
++// prettier-ignore
++export type MergeSelectionResult<RequiredFields, OptionalFields> =
++  [keyof OptionalFields] extends [never] ? RequiredFields : Compute<RequiredFields & OptionalFields>
++
++/**
++ * Values that exclude a field from a `select` or `include`.
++ */
++export type OmittedSelection = false | undefined | Skip | null
++
++/**
++ * Whether a field ends up in the result, based on its `select`/`include` value.
++ * A value that is only sometimes omitted, like `cond ? { select: ... } : false`,
++ * makes the field optional. Values that contain `true` keep the field required,
++ * because `true` is commonly widened to `boolean` when the selection is declared
++ * outside of the query call.
++ */
++// prettier-ignore
++export type SelectionPresence<V> =
++  Equals<V, any> extends 1 ? 'required' :
++  [V] extends [OmittedSelection] ? 'omitted' :
++  true extends V ? 'required' :
++  [Extract<V, OmittedSelection>] extends [never] ? 'required' : 'optional'
++
++/**
++ * Result type of a single selected field. Distributes over `V`, so that a
++ * conditional selection like `cond ? { select: ... } : false` produces the
++ * result of the nested selection instead of falling back to the default one.
++ */
++// prettier-ignore
++export type GetSelectionFieldResult<P extends OperationPayload, K extends PropertyKey, V, GlobalOmitOptions> =
++  V extends OmittedSelection ? never :
++  V extends object
++  ? P extends SelectablePayloadFields<K, (infer O)[]>
++    ? O extends OperationPayload ? GetFindResult<O, V, GlobalOmitOptions>[] : never
++    : P extends SelectablePayloadFields<K, infer O | null>
++      ? O extends OperationPayload ? GetFindResult<O, V, GlobalOmitOptions> | SelectField<P, K> & null : never
++      : K extends '_count'
++        ? Count<GetFindResult<P, V, GlobalOmitOptions>>
++        : never
++  : P extends SelectablePayloadFields<K, (infer O)[]>
++    ? O extends OperationPayload ? DefaultSelection<O, {}, GlobalOmitOptions>[] : never
++    : P extends SelectablePayloadFields<K, infer O | null>
++      ? O extends OperationPayload ? DefaultSelection<O, {}, GlobalOmitOptions> | SelectField<P, K> & null : never
++      : P extends { scalars: { [k in K]: infer O } }
++        ? O
++        : K extends '_count'
++          ? Count<P['objects']>
++          : never
++
+ // prettier-ignore
+ export type SelectablePayloadFields<K extends PropertyKey, O> =
+   | { objects: { [k in K]: O } }
+diff --git a/packages/client/tests/functional/issues/26370-conditional-nested-select/_matrix.ts b/packages/client/tests/functional/issues/26370-conditional-nested-select/_matrix.ts
+new file mode 100644
+index 000000000000..d56f2f6b7702
+--- /dev/null
++++ b/packages/client/tests/functional/issues/26370-conditional-nested-select/_matrix.ts
+@@ -0,0 +1,4 @@
++import { defineMatrix } from '../../_utils/defineMatrix'
++import { allProviders } from '../../_utils/providers'
++
++export default defineMatrix(() => [allProviders])
+diff --git a/packages/client/tests/functional/issues/26370-conditional-nested-select/prisma/_schema.ts b/packages/client/tests/functional/issues/26370-conditional-nested-select/prisma/_schema.ts
+new file mode 100644
+index 000000000000..d7d6432958c1
+--- /dev/null
++++ b/packages/client/tests/functional/issues/26370-conditional-nested-select/prisma/_schema.ts
+@@ -0,0 +1,35 @@
++import { foreignKeyForProvider, idForProvider } from '../../../_utils/idForProvider'
++import testMatrix from '../_matrix'
++
++export default testMatrix.setupSchema(({ provider }) => {
++  return /* Prisma */ `
++  generator client {
++    provider = "prisma-client-js"
++  }
++
++  datasource db {
++    provider = "${provider}"
++  }
++
++  model Team {
++    id        ${idForProvider(provider)}
++    name      String
++    captainId ${foreignKeyForProvider(provider)}
++    captain   Person @relation(fields: [captainId], references: [id])
++  }
++
++  model Person {
++    id         ${idForProvider(provider)}
++    name       String
++    hometownId ${foreignKeyForProvider(provider)}
++    hometown   City   @relation(fields: [hometownId], references: [id])
++    teams      Team[]
++  }
++
++  model City {
++    id     ${idForProvider(provider)}
++    name   String
++    people Person[]
++  }
++  `
++})
+diff --git a/packages/client/tests/functional/issues/26370-conditional-nested-select/tests.ts b/packages/client/tests/functional/issues/26370-conditional-nested-select/tests.ts
+new file mode 100644
+index 000000000000..9f41c9af7821
+--- /dev/null
++++ b/packages/client/tests/functional/issues/26370-conditional-nested-select/tests.ts
+@@ -0,0 +1,157 @@
++import { expectTypeOf } from 'expect-type'
++
++import testMatrix from './_matrix'
++// @ts-ignore
++import type { PrismaClient } from './generated/prisma/client'
++
++declare let prisma: PrismaClient
++
++type City = { id: string; name: string }
++type Person = { id: string; name: string; hometownId: string }
++
++testMatrix.setupTestSuite(() => {
++  let teamId: string
++
++  beforeAll(async () => {
++    const team = await prisma.team.create({
++      data: {
++        name: 'Team',
++        captain: {
++          create: {
++            name: 'Captain',
++            hometown: { create: { name: 'Hometown' } },
++          },
++        },
++      },
++    })
++    teamId = team.id
++  })
++
++  function findTeamWithOptionalFalse(getCaptain: boolean) {
++    return prisma.team.findUniqueOrThrow({
++      where: { id: teamId },
++      select: {
++        name: true,
++        captain: getCaptain ? { select: { hometown: true } } : false,
++      },
++    })
++  }
++
++  function findTeamWithOptionalUndefined(getCaptain: boolean) {
++    return prisma.team.findUniqueOrThrow({
++      where: { id: teamId },
++      select: {
++        name: true,
++        captain: getCaptain ? { select: { hometown: true } } : undefined,
++      },
++    })
++  }
++
++  test('conditional nested select with false makes the field optional', async () => {
++    const withCaptain = await findTeamWithOptionalFalse(true)
++    const withoutCaptain = await findTeamWithOptionalFalse(false)
++
++    expect(withCaptain).toEqual({ name: 'Team', captain: { hometown: { id: expect.any(String), name: 'Hometown' } } })
++    expect(withoutCaptain).toEqual({ name: 'Team' })
++
++    expectTypeOf(withCaptain).toEqualTypeOf<{ name: string; captain?: { hometown: City } }>()
++  })
++
++  test('conditional nested select with undefined makes the field optional', async () => {
++    const withCaptain = await findTeamWithOptionalUndefined(true)
++    const withoutCaptain = await findTeamWithOptionalUndefined(false)
++
++    expect(withCaptain).toEqual({ name: 'Team', captain: { hometown: { id: expect.any(String), name: 'Hometown' } } })
++    expect(withoutCaptain).toEqual({ name: 'Team' })
++
++    expectTypeOf(withCaptain).toEqualTypeOf<{ name: string; captain?: { hometown: City } }>()
++  })
++
++  test('conditional nested include makes the field optional', async () => {
++    const find = (getCaptain: boolean) =>
++      prisma.team.findUniqueOrThrow({
++        where: { id: teamId },
++        include: {
++          captain: getCaptain ? { include: { hometown: true } } : false,
++        },
++      })
++
++    const withCaptain = await find(true)
++    const withoutCaptain = await find(false)
++
++    expect(withCaptain.captain?.hometown.name).toBe('Hometown')
++    expect(withoutCaptain).not.toHaveProperty('captain')
++
++    expectTypeOf(withCaptain.captain).toEqualTypeOf<(Person & { hometown: City }) | undefined>()
++    expectTypeOf(withCaptain.name).toEqualTypeOf<string>()
++  })
++
++  test('conditional selection spread into select makes the field optional', async () => {
++    const find = (getCaptain: boolean) => {
++      const captainSelect = getCaptain ? { captain: { select: { hometown: true } } } : {}
++
++      return prisma.team.findUniqueOrThrow({
++        where: { id: teamId },
++        select: {
++          name: true,
++          ...captainSelect,
++        },
++      })
++    }
++
++    const withCaptain = await find(true)
++    const withoutCaptain = await find(false)
++
++    expect(withCaptain.name).toBe('Team')
++    expect(withoutCaptain).toEqual({ name: 'Team' })
++
++    expectTypeOf(withCaptain).toEqualTypeOf<{ name: string; captain?: { hometown: City } }>()
++  })
++
++  test('relation selected either fully or partially', async () => {
++    const find = (selectAll: boolean) =>
++      prisma.team.findUniqueOrThrow({
++        where: { id: teamId },
++        select: {
++          captain: selectAll ? true : { select: { name: true } },
++        },
++      })
++
++    const full = await find(true)
++    const partial = await find(false)
++
++    expect(full.captain).toHaveProperty('hometownId')
++    expect(partial).toEqual({ captain: { name: 'Captain' } })
++
++    expectTypeOf(full).toEqualTypeOf<{ captain: Person | { name: string } }>()
++  })
++
++  test('selection with widened boolean values keeps fields required', async () => {
++    const select = { name: true, captain: true }
++    const team = await prisma.team.findUniqueOrThrow({ where: { id: teamId }, select })
++
++    expect(team.captain.name).toBe('Captain')
++
++    expectTypeOf(team).toEqualTypeOf<{ name: string; captain: Person }>()
++  })
++
++  test('conditional nested select on an extended client', async () => {
++    const xprisma = prisma.$extends({})
++    const find = (getCaptain: boolean) =>
++      xprisma.team.findUniqueOrThrow({
++        where: { id: teamId },
++        select: {
++          name: true,
++          captain: getCaptain ? { select: { hometown: true } } : false,
++        },
++      })
++
++    const withCaptain = await find(true)
++    const withoutCaptain = await find(false)
++
++    expect(withCaptain.captain?.hometown.name).toBe('Hometown')
++    expect(withoutCaptain).toEqual({ name: 'Team' })
++
++    expectTypeOf(withCaptain).toEqualTypeOf<{ name: string; captain?: { hometown: City } }>()
++  })
++})
+diff --git a/packages/client/tests/functional/skip/test.ts b/packages/client/tests/functional/skip/test.ts
+index d8c84cc4acb9..4d4e326b2a47 100644
+--- a/packages/client/tests/functional/skip/test.ts
++++ b/packages/client/tests/functional/skip/test.ts
+@@ -98,6 +98,23 @@ testMatrix.setupTestSuite(() => {
+     expectTypeOf(result).not.toHaveProperty('posts')
+   })
+ 
++  test('conditionally skips relations in select', async () => {
++    const find = (withPosts: boolean) =>
++      prisma.user.findFirstOrThrow({
++        select: {
++          id: true,
++          posts: withPosts ? { select: { title: true } } : Prisma.skip,
++        },
++      })
++
++    const withPosts = await find(true)
++    const withoutPosts = await find(false)
++
++    expect(withPosts).toHaveProperty('posts')
++    expect(withoutPosts).not.toHaveProperty('posts')
++    expectTypeOf(withPosts).toEqualTypeOf<{ id: string; posts?: { title: string }[] }>()
++  })
++
+   test('skips fields in omit', async () => {
+     const result = await prisma.user.findFirstOrThrow({
+       omit: {

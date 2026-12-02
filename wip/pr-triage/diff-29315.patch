@@ -1,0 +1,332 @@
+diff --git a/packages/cli/src/Generate.ts b/packages/cli/src/Generate.ts
+index 78c6eb4b9937..d8b48c561b9f 100644
+--- a/packages/cli/src/Generate.ts
++++ b/packages/cli/src/Generate.ts
+@@ -104,25 +104,36 @@ ${bold('Examples')}
+   private logText = ''
+   private hasGeneratorErrored = false
+ 
+-  private runGenerate = simpleDebounce(async ({ generators }: { generators: Generator[] }) => {
+-    const message: string[] = []
++  private runGenerate = simpleDebounce(
++    async ({ generators, showHints }: { generators: Generator[]; showHints: boolean }) => {
++      const messages: string[] = []
++      const hints: string[] = []
+ 
+-    for (const generator of generators) {
+-      const before = Math.round(performance.now())
+-      try {
+-        await generator.generate()
+-        const after = Math.round(performance.now())
+-        message.push(getGeneratorSuccessMessage(generator, after - before) + '\n')
+-        generator.stop()
+-      } catch (err) {
+-        this.hasGeneratorErrored = true
+-        generator.stop()
+-        message.push(`${err.message}\n\n`)
++      for (const generator of generators) {
++        const before = Math.round(performance.now())
++        try {
++          await generator.generate()
++          const after = Math.round(performance.now())
++          messages.push(getGeneratorSuccessMessage(generator, after - before) + '\n')
++          generator.stop()
++        } catch (err) {
++          this.hasGeneratorErrored = true
++          generator.stop()
++          const errorMessage = err instanceof Error ? err.message : String(err)
++          messages.push(`${errorMessage}\n\n`)
++        }
++        hints.push(showHints && generator.usageHint ? `\n${generator.usageHint}\n` : '')
+       }
+-    }
+ 
+-    this.logText += message.join('\n')
+-  })
++      if (!this.hasGeneratorErrored) {
++        for (let i = 0; i < messages.length; i++) {
++          messages[i] += hints[i]
++        }
++      }
++
++      this.logText += messages.join('\n')
++    },
++  )
+ 
+   public async parse(
+     argv: string[],
+@@ -154,6 +165,7 @@ ${bold('Examples')}
+     }
+ 
+     const watchMode = args['--watch'] || false
++    const hideHints = args['--no-hints'] ?? false
+ 
+     const schemaResult = await getSchemaWithPath({
+       schemaPath: createSchemaPathInput({
+@@ -170,6 +182,7 @@ ${bold('Examples')}
+ 
+     // TODO Extract logic from here
+     let hasJsClient = false
++    let jsClient: Generator | undefined
+     let generators: Generator[] | undefined
+     let clientGeneratorVersion: string | null = null
+ 
+@@ -197,8 +210,8 @@ ${bold('Examples')}
+       if (!generators || generators.length === 0) {
+         this.logText += `${missingGeneratorMessage}\n`
+       } else {
+-        // Only used for CLI output, ie Go client doesn't want JS example output
+-        const jsClient = generators.find(
++        // Only used for the version-mismatch and breaking-changes warnings below
++        jsClient = generators.find(
+           (g) => g.options && parseEnvValue(g.options.generator.provider) === BuiltInProvider.PrismaClientJs,
+         )
+ 
+@@ -207,7 +220,7 @@ ${bold('Examples')}
+         hasJsClient = Boolean(jsClient)
+ 
+         try {
+-          await this.runGenerate({ generators })
++          await this.runGenerate({ generators, showHints: !hideHints && !watchMode })
+         } catch (errRunGenerate) {
+           this.logText += `${errRunGenerate.message}\n\n`
+         }
+@@ -245,8 +258,6 @@ Please run \`prisma generate\` manually.`
+ 
+     const watchingText = `\n${green('Watching...')} ${dim(schemaContext.schemaRootDir)}\n`
+ 
+-    const hideHints = args['--no-hints'] ?? false
+-
+     if (!watchMode) {
+       let globalLocalVersionWarning: string | null = null
+       if (logger.should.warn()) {
+@@ -261,18 +272,10 @@ Please run \`prisma generate\` manually.`
+       }
+       const globalLocalVersionWarningStr = globalLocalVersionWarning ? `\n\n${globalLocalVersionWarning}` : ''
+ 
+-      const prismaClientJSGenerator = generators?.find(
+-        ({ options }) =>
+-          options?.generator.provider && parseEnvValue(options?.generator.provider) === BuiltInProvider.PrismaClientJs,
+-      )
+-
+-      let hint = ''
+-      if (prismaClientJSGenerator) {
+-        const breakingChangesStr = printBreakingChangesMessage
+-          ? `
+-
+-${breakingChangesMessage}`
+-          : ''
++      let globalWarnings = ''
++      if (jsClient) {
++        const breakingChangesStr =
++          printBreakingChangesMessage && logger.should.warn() ? `\n\n${breakingChangesMessage}` : ''
+ 
+         const versionsOutOfSync = clientGeneratorVersion && cliVersion !== clientGeneratorVersion
+         const versionsWarning =
+@@ -284,20 +287,13 @@ This might lead to unexpected behavior.
+ Please make sure they have the same version.`
+             : ''
+ 
+-        if (hideHints) {
+-          hint = `${breakingChangesStr}${versionsWarning}${globalLocalVersionWarningStr}`
+-        } else {
+-          hint = `
+-Start by importing your Prisma Client (See: https://pris.ly/d/importing-client)
+-
+-${breakingChangesStr}${versionsWarning}${globalLocalVersionWarningStr}`
+-        }
+-      } else {
+-        hint = globalLocalVersionWarningStr
++        globalWarnings = `${breakingChangesStr}${versionsWarning}`
+       }
+ 
+-      const shouldAppendHint = hasJsClient || Boolean(globalLocalVersionWarningStr)
+-      const message = '\n' + this.logText + (shouldAppendHint && !this.hasGeneratorErrored ? hint : '')
++      globalWarnings += globalLocalVersionWarningStr
++
++      const shouldAppendWarnings = hasJsClient || Boolean(globalLocalVersionWarningStr)
++      const message = '\n' + this.logText + (shouldAppendWarnings && !this.hasGeneratorErrored ? globalWarnings : '')
+ 
+       if (this.hasGeneratorErrored) {
+         throw new Error(message)
+@@ -357,6 +353,7 @@ ${breakingChangesStr}${versionsWarning}${globalLocalVersionWarningStr}`
+             try {
+               await this.runGenerate({
+                 generators: generatorsWatch,
++                showHints: false,
+               })
+               logUpdate(watchingText + '\n' + this.logText)
+             } catch (errRunGenerate) {
+diff --git a/packages/cli/src/__tests__/commands/Generate.test.ts b/packages/cli/src/__tests__/commands/Generate.test.ts
+index 092b8d6707ab..f1347102a877 100644
+--- a/packages/cli/src/__tests__/commands/Generate.test.ts
++++ b/packages/cli/src/__tests__/commands/Generate.test.ts
+@@ -51,7 +51,6 @@ describe('using cli', () => {
+       ✔ Generated Prisma Client (v0.0.0) to ./generated/client in XXXms
+ 
+       Start by importing your Prisma Client (See: https://pris.ly/d/importing-client)
+-
+       "
+     `)
+     expect(data.stderr).toMatchInlineSnapshot(`
+@@ -71,7 +70,6 @@ describe('using cli', () => {
+       ✔ Generated Prisma Client (v0.0.0) to ./prisma/client in XXXms
+ 
+       Start by importing your Prisma Client (See: https://pris.ly/d/importing-client)
+-
+       "
+     `)
+     expect(data.stderr).toMatchInlineSnapshot(`"Prisma schema loaded from prisma/schema."`)
+@@ -91,7 +89,6 @@ describe('using cli', () => {
+       ✔ Generated Prisma Client (v0.0.0) to ./generated/client in XXXms
+ 
+       Start by importing your Prisma Client (See: https://pris.ly/d/importing-client)
+-
+       "
+     `)
+     expect(data.stderr).toMatchInlineSnapshot(`
+@@ -115,7 +112,6 @@ describe('using cli', () => {
+       ✔ Generated Prisma Client (v0.0.0) to ./generated/client in XXXms
+ 
+       Start by importing your Prisma Client (See: https://pris.ly/d/importing-client)
+-
+       "
+     `)
+     expect(data.stderr).toMatchInlineSnapshot(`
+@@ -139,7 +135,6 @@ describe('using cli', () => {
+       ✔ Generated Prisma Client (v0.0.0) to ./generated/client in XXXms
+ 
+       Start by importing your Prisma Client (See: https://pris.ly/d/importing-client)
+-
+       "
+     `)
+     expect(data.stderr).toMatchInlineSnapshot(`
+@@ -167,7 +162,6 @@ describe('using cli', () => {
+       ✔ Generated Prisma Client (v0.0.0) to <output> in XXXms
+ 
+       Start by importing your Prisma Client (See: https://pris.ly/d/importing-client)
+-
+       "
+     `)
+     expect(data.stderr).toMatchInlineSnapshot(`
+@@ -424,7 +418,6 @@ describe('--schema from project directory', () => {
+       ✔ Generated Prisma Client (v0.0.0) to ./@prisma/client in XXXms
+ 
+       Start by importing your Prisma Client (See: https://pris.ly/d/importing-client)
+-
+       "
+     `)
+   })
+@@ -447,7 +440,6 @@ describe('--schema from project directory', () => {
+       ✔ Generated Prisma Client (v0.0.0) to ./@prisma/client in XXXms
+ 
+       Start by importing your Prisma Client (See: https://pris.ly/d/importing-client)
+-
+       "
+     `)
+   })
+@@ -499,7 +491,6 @@ describe('--schema from parent directory', () => {
+       ✔ Generated Prisma Client (v0.0.0) to ./subdirectory/@prisma/client in XXXms
+ 
+       Start by importing your Prisma Client (See: https://pris.ly/d/importing-client)
+-
+       "
+     `)
+   })
+@@ -524,7 +515,6 @@ describe('--schema from parent directory', () => {
+       ✔ Generated Prisma Client (v0.0.0) to ./subdirectory/@prisma/client in XXXms
+ 
+       Start by importing your Prisma Client (See: https://pris.ly/d/importing-client)
+-
+       "
+     `)
+   })
+@@ -553,7 +543,6 @@ describe('--schema from parent directory', () => {
+       ✔ Generated Prisma Client (v0.0.0) to ./generated/client in XXXms
+ 
+       Start by importing your Prisma Client (See: https://pris.ly/d/importing-client)
+-
+       "
+     `)
+   })
+@@ -569,10 +558,11 @@ describe('--schema from parent directory', () => {
+       "
+       ✔ Generated Prisma Client (v0.0.0) to ./generated/client in XXXms
+ 
++      Start by importing your Prisma Client (See: https://pris.ly/d/importing-client)
++
+       ✔ Generated Prisma Client (v0.0.0) to ./generated/client_3 in XXXms
+ 
+       Start by importing your Prisma Client (See: https://pris.ly/d/importing-client)
+-
+       "
+     `)
+   })
+diff --git a/packages/client-generator-js/src/generator.ts b/packages/client-generator-js/src/generator.ts
+index ac32a4b8ca9b..8d1dbf4df8f0 100755
+--- a/packages/client-generator-js/src/generator.ts
++++ b/packages/client-generator-js/src/generator.ts
+@@ -21,6 +21,7 @@ type PrismaClientJsGeneratorOptions = {
+ 
+ export class PrismaClientJsGenerator implements Generator {
+   readonly name = BuiltInProvider.PrismaClientJs
++  readonly usageHint = 'Start by importing your Prisma Client (See: https://pris.ly/d/importing-client)'
+ 
+   #shouldResolvePrismaClient: boolean
+   #runtimePath?: string
+diff --git a/packages/client-generator-ts/src/generator.ts b/packages/client-generator-ts/src/generator.ts
+index bbae6f0be432..3b7b17d8007e 100755
+--- a/packages/client-generator-ts/src/generator.ts
++++ b/packages/client-generator-ts/src/generator.ts
+@@ -29,6 +29,7 @@ function getOutputPath(config: GeneratorConfig): string {
+ 
+ export class PrismaClientTsGenerator implements Generator {
+   readonly name = 'prisma-client-ts'
++  readonly usageHint = 'Start by importing your Prisma Client (See: https://pris.ly/d/importing-client)'
+ 
+   getManifest(config: GeneratorConfig): Promise<GeneratorManifest> {
+     return Promise.resolve({
+diff --git a/packages/generator/src/generator.ts b/packages/generator/src/generator.ts
+index 89c8afbeb501..8f5f69be165c 100644
+--- a/packages/generator/src/generator.ts
++++ b/packages/generator/src/generator.ts
+@@ -2,6 +2,11 @@ import { GeneratorConfig, GeneratorManifest, GeneratorOptions } from './configur
+ 
+ export type Generator = {
+   readonly name: string
++  /**
++   * Usage instructions the CLI prints after this generator's success message
++   * on `prisma generate`.
++   */
++  readonly usageHint?: string
+   getManifest(config: GeneratorConfig): Promise<GeneratorManifest>
+   generate(options: GeneratorOptions): Promise<void>
+ }
+diff --git a/packages/internals/src/Generator.ts b/packages/internals/src/Generator.ts
+index f695aa9e9ddc..f25ffcada7fe 100644
+--- a/packages/internals/src/Generator.ts
++++ b/packages/internals/src/Generator.ts
+@@ -65,6 +65,14 @@ export abstract class Generator {
+   getProvider(): string {
+     return parseEnvValue(this.config.provider)
+   }
++
++  /**
++   * Usage instructions the CLI prints after this generator's success message
++   * on `prisma generate`, if the generator provides any.
++   */
++  get usageHint(): string | undefined {
++    return undefined
++  }
+ }
+ 
+ export class JsonRpcGenerator extends Generator {
+@@ -111,4 +119,8 @@ export class InProcessGenerator extends Generator {
+   }
+ 
+   override stop(): void {}
++
++  override get usageHint(): string | undefined {
++    return this.#generator.usageHint
++  }
+ }

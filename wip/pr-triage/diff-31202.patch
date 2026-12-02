@@ -1,0 +1,347 @@
+diff --git a/packages/adapter-neon/README.md b/packages/adapter-neon/README.md
+index ef58867fb8c1..fc467cdcf221 100644
+--- a/packages/adapter-neon/README.md
++++ b/packages/adapter-neon/README.md
+@@ -43,6 +43,18 @@ const prisma = new PrismaClient({ adapter })
+ 
+ You can now use Prisma Client as you normally would with full type-safety. Your Prisma Client instance now uses Neon's serverless driver to connect to your database. This comes with benefits such as WebSocket connections and [message pipelining](https://neon.tech/blog/quicker-serverless-postgres).
+ 
++### Schema selection
++
++The `schema` option sets the PostgreSQL schema used in generated queries:
++
++```ts
++const adapter = new PrismaNeon({ connectionString }, { schema: 'myschema' })
++```
++
++When the option is not set, the `?schema=` parameter of the connection string is used, whether you pass the string directly or as `connectionString` in a pool config. An explicit `schema` option wins over the URL. A pre-built `neon.Pool` is read the same way: the `?schema=` of its `connectionString` is used, and the pool itself is not changed.
++
++Raw queries (`$queryRaw`, `$executeRaw`) are not affected by the schema: they resolve unqualified names through the connection's `search_path`. Qualify names in raw SQL (`"myschema"."User"`), or set the search path on the database role (`ALTER ROLE ... SET search_path = myschema`).
++
+ ## Feedback
+ 
+ We encourage you to create an issue if you find something missing or run into a bug.
+diff --git a/packages/adapter-neon/src/__tests__/neon.test.ts b/packages/adapter-neon/src/__tests__/neon.test.ts
+index 1e1261b7a4cc..e6c888860a50 100644
+--- a/packages/adapter-neon/src/__tests__/neon.test.ts
++++ b/packages/adapter-neon/src/__tests__/neon.test.ts
+@@ -76,6 +76,66 @@ describe('PrismaNeonAdapterFactory', () => {
+ 
+     await adapter.dispose()
+   })
++
++  it('should extract schema from connection string URL when not provided in options', async () => {
++    const connectionString = 'postgresql://test:test@localhost:5432/test?schema=custom_schema'
++    const factory = new PrismaNeonAdapterFactory(connectionString)
++    const adapter = await factory.connect()
++
++    const connectionInfo = adapter.getConnectionInfo()
++    expect(connectionInfo.schemaName).toBe('custom_schema')
++
++    await adapter.dispose()
++  })
++
++  it('should prefer schema from options over connection string URL', async () => {
++    const connectionString = 'postgresql://test:test@localhost:5432/test?schema=url_schema'
++    const factory = new PrismaNeonAdapterFactory(connectionString, { schema: 'options_schema' })
++    const adapter = await factory.connect()
++
++    const connectionInfo = adapter.getConnectionInfo()
++    expect(connectionInfo.schemaName).toBe('options_schema')
++
++    await adapter.dispose()
++  })
++
++  it('should extract schema from PoolConfig connectionString when not provided in options', async () => {
++    const factory = new PrismaNeonAdapterFactory({
++      connectionString: 'postgresql://test:test@localhost:5432/test?schema=url_schema',
++    })
++    const adapter = await factory.connect()
++
++    expect(adapter.getConnectionInfo().schemaName).toBe('url_schema')
++
++    await adapter.dispose()
++  })
++
++  it('should accept a libpq-style connection string without extracting a schema', async () => {
++    const factory = new PrismaNeonAdapterFactory('host=localhost port=5432 dbname=test user=test password=test')
++    const adapter = await factory.connect()
++
++    expect(adapter.getConnectionInfo().schemaName).toBeUndefined()
++
++    await adapter.dispose()
++  })
++
++  it('should not extract schema from keyword/value connection string when password contains ?schema=', async () => {
++    const factory = new PrismaNeonAdapterFactory('host=localhost dbname=test user=test password=abc?schema=tenant')
++    const adapter = await factory.connect()
++
++    expect(adapter.getConnectionInfo().schemaName).toBeUndefined()
++
++    await adapter.dispose()
++  })
++
++  it('should default schemaName to undefined when no schema is present in URL or options', async () => {
++    const factory = new PrismaNeonAdapterFactory('postgresql://test:test@localhost:5432/test')
++    const adapter = await factory.connect()
++
++    expect(adapter.getConnectionInfo().schemaName).toBeUndefined()
++
++    await adapter.dispose()
++  })
+ })
+ 
+ describe('NeonTransaction', () => {
+diff --git a/packages/adapter-neon/src/neon.ts b/packages/adapter-neon/src/neon.ts
+index 31a6917d169c..564708fc4f3c 100644
+--- a/packages/adapter-neon/src/neon.ts
++++ b/packages/adapter-neon/src/neon.ts
+@@ -226,6 +226,12 @@ export class PrismaNeonAdapter extends NeonWsQueryable<neon.Pool> implements Sql
+     private options?: PrismaNeonOptions,
+   ) {
+     super(pool)
++    const poolConnectionString = (pool as unknown as { options?: { connectionString?: string } }).options
++      ?.connectionString
++    const schema = options?.schema ?? schemaFromConnectionString(poolConnectionString)
++    if (schema !== undefined) {
++      this.options = { ...options, schema }
++    }
+   }
+ 
+   executeScript(_script: string): Promise<void> {
+@@ -292,10 +298,18 @@ export class PrismaNeonAdapterFactory implements SqlDriverAdapterFactory {
+   readonly provider = 'postgres'
+   readonly adapterName = packageName
+ 
+-  constructor(
+-    private readonly config: neon.PoolConfig,
+-    private options?: PrismaNeonOptions,
+-  ) {}
++  private readonly config: neon.PoolConfig
++  private options?: PrismaNeonOptions
++
++  constructor(config: neon.PoolConfig | string, options?: PrismaNeonOptions) {
++    this.config = typeof config === 'string' ? { connectionString: config } : config
++    const schema = options?.schema ?? schemaFromConnectionString(this.config.connectionString)
++    if (schema !== undefined) {
++      this.options = { ...options, schema }
++    } else {
++      this.options = options
++    }
++  }
+ 
+   async connect(): Promise<PrismaNeonAdapter> {
+     const pool = new neon.Pool(this.config)
+@@ -367,3 +381,34 @@ export class PrismaNeonHttpAdapterFactory implements SqlDriverAdapterFactory {
+     return new PrismaNeonHttpAdapter(neon.neon(this.connectionString, this.options))
+   }
+ }
++
++/**
++ * Reads `?schema=` from the connection URL when no explicit schema option is provided.
++ * Non-URL strings yield undefined without error.
++ */
++function schemaFromConnectionString(connectionString: string | undefined): string | undefined {
++  if (connectionString === undefined) {
++    return undefined
++  }
++
++  const str = connectionString
++  try {
++    const url = new URL(str)
++    const schema = url.searchParams.get('schema')
++    return typeof schema === 'string' && schema !== '' ? schema : undefined
++  } catch {
++    if (!/^(postgres|postgresql):\/\//i.test(str)) {
++      return undefined
++    }
++
++    const queryStart = str.indexOf('?')
++    if (queryStart !== -1) {
++      const fragmentStart = str.indexOf('#', queryStart)
++      const queryEnd = fragmentStart === -1 ? str.length : fragmentStart
++      const params = new URLSearchParams(str.slice(queryStart + 1, queryEnd))
++      const schema = params.get('schema')
++      return typeof schema === 'string' && schema !== '' ? schema : undefined
++    }
++    return undefined
++  }
++}
+diff --git a/packages/adapter-ppg/README.md b/packages/adapter-ppg/README.md
+index ee6bfdef36d5..e9b0d15dd29d 100644
+--- a/packages/adapter-ppg/README.md
++++ b/packages/adapter-ppg/README.md
+@@ -39,6 +39,18 @@ const prisma = new PrismaClient({ adapter })
+ 
+ You can now use Prisma Client as you normally would with full type-safety. Your Prisma Client instance now uses the Prisma Postgres serverless driver to connect to your database. This comes with benefits such as HTTP and WebSocket-based connections optimized for serverless and edge environments.
+ 
++### Schema selection
++
++The `schema` option sets the PostgreSQL schema used in generated queries:
++
++```ts
++const adapter = new PrismaPostgresAdapter({ connectionString, schema: 'myschema' })
++```
++
++When the option is not set, the `?schema=` parameter of the connection string is used. An explicit `schema` option wins over the URL.
++
++Raw queries (`$queryRaw`, `$executeRaw`) are not affected by the schema: they resolve unqualified names through the connection's `search_path`. Qualify names in raw SQL (`"myschema"."User"`), or set the search path on the database role (`ALTER ROLE ... SET search_path = myschema`).
++
+ ## Feedback
+ 
+ We encourage you to create an issue if you find something missing or run into a bug.
+diff --git a/packages/adapter-ppg/src/ppg.test.ts b/packages/adapter-ppg/src/ppg.test.ts
+new file mode 100644
+index 000000000000..869c52168c1d
+--- /dev/null
++++ b/packages/adapter-ppg/src/ppg.test.ts
+@@ -0,0 +1,74 @@
++import { describe, expect, it, vi } from 'vitest'
++
++vi.mock('@prisma/ppg', () => ({
++  client: vi.fn().mockReturnValue({}),
++  builtinParsers: [],
++}))
++
++import { PrismaPostgresAdapter } from './ppg'
++
++describe('PrismaPostgresAdapter', () => {
++  it('should extract schema from connection string URL when not provided in config', async () => {
++    const adapter = new PrismaPostgresAdapter({
++      connectionString: 'postgresql://test:test@localhost:5432/test?schema=custom_schema',
++    })
++    const connection = await adapter.connect()
++
++    expect(connection.getConnectionInfo().schemaName).toBe('custom_schema')
++  })
++
++  it('should extract schema from URL instance when not provided in config', async () => {
++    const adapter = new PrismaPostgresAdapter({
++      connectionString: new URL('postgresql://test:test@localhost:5432/test?schema=url_schema'),
++    })
++    const connection = await adapter.connect()
++
++    expect(connection.getConnectionInfo().schemaName).toBe('url_schema')
++  })
++
++  it('should prefer explicit schema in config over connection string URL', async () => {
++    const adapter = new PrismaPostgresAdapter({
++      connectionString: 'postgresql://test:test@localhost:5432/test?schema=url_schema',
++      schema: 'explicit_schema',
++    })
++    const connection = await adapter.connect()
++
++    expect(connection.getConnectionInfo().schemaName).toBe('explicit_schema')
++  })
++
++  it('should default to public when no schema is present in URL or config', async () => {
++    const adapter = new PrismaPostgresAdapter({
++      connectionString: 'postgresql://test:test@localhost:5432/test',
++    })
++    const connection = await adapter.connect()
++
++    expect(connection.getConnectionInfo().schemaName).toBe('public')
++  })
++
++  it('should default to public when empty schema parameter is given', async () => {
++    const adapter = new PrismaPostgresAdapter({
++      connectionString: 'postgresql://test:test@localhost:5432/test?schema=',
++    })
++    const connection = await adapter.connect()
++
++    expect(connection.getConnectionInfo().schemaName).toBe('public')
++  })
++
++  it('should accept non-URL connection string and default to public without error', async () => {
++    const adapter = new PrismaPostgresAdapter({
++      connectionString: 'host=localhost port=5432 dbname=test user=test',
++    })
++    const connection = await adapter.connect()
++
++    expect(connection.getConnectionInfo().schemaName).toBe('public')
++  })
++
++  it('should not extract schema from keyword/value connection string when password contains ?schema=', async () => {
++    const adapter = new PrismaPostgresAdapter({
++      connectionString: 'host=localhost dbname=test user=test password=abc?schema=tenant',
++    })
++    const connection = await adapter.connect()
++
++    expect(connection.getConnectionInfo().schemaName).toBe('public')
++  })
++})
+diff --git a/packages/adapter-ppg/src/ppg.ts b/packages/adapter-ppg/src/ppg.ts
+index 00057b52353b..38bb1ab5e7cc 100644
+--- a/packages/adapter-ppg/src/ppg.ts
++++ b/packages/adapter-ppg/src/ppg.ts
+@@ -31,6 +31,10 @@ export interface PrismaPostgresAdapterConfig {
+    * Use the PRISMA_DIRECT_TCP_URL from your database connection details.
+    */
+   connectionString: string | URL
++  /**
++   * The PostgreSQL schema to use for generated queries.
++   */
++  schema?: string
+ }
+ 
+ /**
+@@ -71,6 +75,7 @@ export class PrismaPostgresAdapter implements SqlDriverAdapterFactory {
+  */
+ class PrismaPostgresConnection implements SqlDriverAdapter {
+   readonly #client: Client
++  readonly #schemaName: string
+ 
+   readonly adapterName = '@prisma/ppg-adapter'
+   readonly provider = 'postgres'
+@@ -81,6 +86,7 @@ class PrismaPostgresConnection implements SqlDriverAdapter {
+       ...config,
+       parsers: [...existingParsers, ...builtinParsers],
+     })
++    this.#schemaName = config.schema ?? schemaFromConnectionString(config.connectionString) ?? 'public'
+   }
+ 
+   async dispose(): Promise<void> {
+@@ -92,7 +98,7 @@ class PrismaPostgresConnection implements SqlDriverAdapter {
+     // PostgreSQL supports up to 65535 parameters, but we use a conservative limit
+     return {
+       maxBindValues: 16 << 10,
+-      schemaName: 'public',
++      schemaName: this.#schemaName,
+       supportsRelationJoins: true,
+     }
+   }
+@@ -251,3 +257,34 @@ async function executeRawStatement(executor: Statements, params: SqlQuery): Prom
+     throw convertDriverError(error)
+   }
+ }
++
++/**
++ * Reads `?schema=` from the connection URL when no explicit schema option is provided.
++ * Non-URL strings yield undefined without error.
++ */
++function schemaFromConnectionString(connectionString: string | URL | undefined): string | undefined {
++  if (connectionString === undefined) {
++    return undefined
++  }
++
++  const str = typeof connectionString === 'string' ? connectionString : connectionString.toString()
++  try {
++    const url = new URL(str)
++    const schema = url.searchParams.get('schema')
++    return typeof schema === 'string' && schema !== '' ? schema : undefined
++  } catch {
++    if (!/^(postgres|postgresql|prisma\+postgres|prisma\+postgresql):\/\//i.test(str)) {
++      return undefined
++    }
++
++    const queryStart = str.indexOf('?')
++    if (queryStart !== -1) {
++      const fragmentStart = str.indexOf('#', queryStart)
++      const queryEnd = fragmentStart === -1 ? str.length : fragmentStart
++      const params = new URLSearchParams(str.slice(queryStart + 1, queryEnd))
++      const schema = params.get('schema')
++      return typeof schema === 'string' && schema !== '' ? schema : undefined
++    }
++    return undefined
++  }
++}

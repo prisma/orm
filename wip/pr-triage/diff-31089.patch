@@ -1,0 +1,84 @@
+diff --git a/packages/2-sql-family/5-runtime/src/runtime-transaction.ts b/packages/2-sql-family/5-runtime/src/runtime-transaction.ts
+index a7bcd6e42878..a448529f6273 100644
+--- a/packages/2-sql-family/5-runtime/src/runtime-transaction.ts
++++ b/packages/2-sql-family/5-runtime/src/runtime-transaction.ts
+@@ -279,7 +279,7 @@ export class OuterTransaction extends TransactionBase {
+   }
+ 
+   async commit(): Promise<void> {
+-    if (this.timeout !== undefined) this.assertOpen();
++    this.assertOpen();
+     this.assertAcceptsStatements();
+     this.stopDeadline();
+     this.commitAttempted = true;
+diff --git a/packages/2-sql-family/5-runtime/test/transaction-activity.inside.test.ts b/packages/2-sql-family/5-runtime/test/transaction-activity.inside.test.ts
+index 2f8256eebe1d..5f2be4988af4 100644
+--- a/packages/2-sql-family/5-runtime/test/transaction-activity.inside.test.ts
++++ b/packages/2-sql-family/5-runtime/test/transaction-activity.inside.test.ts
+@@ -201,8 +201,13 @@ describe('a transaction activity driven by hand', () => {
+     await expect(transaction.rollback()).rejects.toMatchObject({
+       code: 'RUNTIME.TRANSACTION_CLOSED',
+     });
+-    await transaction.commit();
++    await expect(transaction.commit()).rejects.toMatchObject({
++      code: 'RUNTIME.TRANSACTION_CLOSED',
++    });
+ 
++    expect(names(setup.events).filter((name) => name === 'commit' || name === 'rollback')).toEqual([
++      'commit',
++    ]);
+     expect([...stages(setup.events), ...transactionStages(setup.events)]).toEqual([
+       'finalized:statement:committed',
+       'finalized:transaction:committed',
+diff --git a/packages/2-sql-family/5-runtime/test/transaction-commit-after-rollback.test.ts b/packages/2-sql-family/5-runtime/test/transaction-commit-after-rollback.test.ts
+new file mode 100644
+index 000000000000..a491357223a1
+--- /dev/null
++++ b/packages/2-sql-family/5-runtime/test/transaction-commit-after-rollback.test.ts
+@@ -0,0 +1,46 @@
++import { describe, expect, it } from 'vitest';
++import type { RuntimeTransactionOptions } from '../src/sql-runtime';
++import { createSetup, names } from './transaction-activity-fixtures';
++
++const transactionClosed = { code: 'RUNTIME.TRANSACTION_CLOSED' };
++
++const driverCommit = (events: Parameters<typeof names>[0]) =>
++  names(events).filter((name) => name === 'commit' || name.startsWith('RELEASE'));
++
++const ended = (events: Parameters<typeof names>[0]) =>
++  names(events).filter((name) => name.startsWith('ended:'));
++
++describe('commit() after rollback()', () => {
++  it.each<{ title: string; options: RuntimeTransactionOptions | undefined }>([
++    { title: 'no timeout', options: undefined },
++    { title: 'a timeout', options: { timeout: 5_000 } },
++  ])(
++    'rejects with TRANSACTION_CLOSED and sends no COMMIT when the transaction has $title',
++    async ({ options }) => {
++      const { runtime, events } = createSetup();
++      const transaction = await (await runtime.connection()).transaction(options);
++      await transaction.rollback();
++      const endedBeforeCommit = ended(events);
++
++      await expect(transaction.commit()).rejects.toMatchObject(transactionClosed);
++
++      expect(driverCommit(events)).toEqual([]);
++      expect(ended(events)).toEqual(endedBeforeCommit);
++    },
++  );
++
++  describe('a savepoint', () => {
++    it('rejects commit() after rollback() and sends no RELEASE', async () => {
++      const { runtime, events } = createSetup();
++      const transaction = await (await runtime.connection()).transaction();
++      const savepoint = await transaction.transaction();
++      await savepoint.rollback();
++      const endedBeforeCommit = ended(events);
++
++      await expect(savepoint.commit()).rejects.toMatchObject(transactionClosed);
++
++      expect(driverCommit(events)).toEqual([]);
++      expect(ended(events)).toEqual(endedBeforeCommit);
++    });
++  });
++});

@@ -1,0 +1,411 @@
+diff --git a/packages/3-targets/sqlite/9-facade/src/runtime/sqlite.ts b/packages/3-targets/sqlite/9-facade/src/runtime/sqlite.ts
+index e5c63e342c22..e6bce8a7321e 100644
+--- a/packages/3-targets/sqlite/9-facade/src/runtime/sqlite.ts
++++ b/packages/3-targets/sqlite/9-facade/src/runtime/sqlite.ts
+@@ -1,3 +1,6 @@
++import { realpathSync } from 'node:fs';
++import { basename, dirname, join, resolve as resolvePath } from 'node:path';
++import { fileURLToPath } from 'node:url';
+ import sqliteAdapter from '@internal/adapter-sqlite/runtime';
+ import type { Contract } from '@internal/contract/types';
+ import type { SqliteBinding } from '@internal/driver-sqlite/runtime';
+@@ -52,6 +55,70 @@ import { SqliteRuntimeImpl } from './sqlite-runtime';
+ import { type SqliteTransactionOptions, validateTransactionOptions } from './transaction-options';
+ 
+ export type SqliteTargetId = 'sqlite';
++
++const sharedTransactionQueues = new Map<string, Promise<unknown>>();
++
++function decodeFileUriComponent(value: string): string {
++  try {
++    return decodeURIComponent(value);
++  } catch {
++    return value;
++  }
++}
++
++function resolveDatabaseQueueKey(binding: { readonly path: string } | undefined): string | null {
++  if (!binding) return null;
++  const rawPath = binding.path.trim();
++  if (!rawPath || rawPath === ':memory:' || rawPath.startsWith('file::memory:')) {
++    return null;
++  }
++
++  let filePath = rawPath;
++  if (filePath.startsWith('file:')) {
++    const queryOrFragmentIndex = filePath.search(/[?#]/);
++    const uriWithoutQuery =
++      queryOrFragmentIndex >= 0 ? filePath.slice(0, queryOrFragmentIndex) : filePath;
++    const queryIndex = filePath.indexOf('?');
++    const fragmentIndex = filePath.indexOf('#');
++    const hasQuery = queryIndex >= 0 && (fragmentIndex < 0 || queryIndex < fragmentIndex);
++    const queryString = hasQuery
++      ? filePath.slice(queryIndex + 1, fragmentIndex >= 0 ? fragmentIndex : undefined)
++      : '';
++    const isMemoryMode = hasQuery && new URLSearchParams(queryString).get('mode') === 'memory';
++    if (isMemoryMode || uriWithoutQuery === 'file:' || uriWithoutQuery === 'file::memory:') {
++      return null;
++    }
++
++    if (uriWithoutQuery.startsWith('file:/')) {
++      try {
++        filePath = fileURLToPath(uriWithoutQuery);
++      } catch {
++        filePath = decodeFileUriComponent(
++          uriWithoutQuery.startsWith('file://')
++            ? uriWithoutQuery.slice('file://'.length)
++            : uriWithoutQuery.slice('file:'.length),
++        );
++      }
++    } else {
++      filePath = decodeFileUriComponent(uriWithoutQuery.slice('file:'.length));
++    }
++
++    if (!filePath || filePath === ':memory:') {
++      return null;
++    }
++  }
++
++  const resolved = resolvePath(filePath);
++  try {
++    return realpathSync(resolved);
++  } catch {
++    try {
++      return join(realpathSync(dirname(resolved)), basename(resolved));
++    } catch {
++      return resolved;
++    }
++  }
++}
+ type OrmClient<
+   TContract extends Contract<SqlStorage>,
+   TCollections extends CollectionClasses,
+@@ -249,6 +316,7 @@ export default function sqlite<
+   let backgroundConnectError: unknown;
+   let closed = false;
+   let ownedDispose: (() => Promise<void>) | undefined;
++  let localTransactionQueueTail: Promise<unknown> = Promise.resolve();
+ 
+   const closedError = () =>
+     sqliteError('DRIVER.NOT_CONNECTED', 'SQLite client is closed', {
+@@ -414,16 +482,49 @@ export default function sqlite<
+       fn: (tx: SqliteTransactionContext<TContract, TCollections>) => PromiseLike<R>,
+       localOptions?: SqliteTransactionOptions,
+     ): Promise<R> {
++      if (closed) {
++        throw closedError();
++      }
+       const local = validateTransactionOptions(localOptions);
+       const isolationLevel =
+         local?.isolationLevel !== undefined
+           ? local.isolationLevel
+           : transactionOptions?.isolationLevel;
+       const timeout = local?.timeout !== undefined ? local.timeout : transactionOptions?.timeout;
+-      return withTransaction(workRuntime, (txCtx) => fn(buildTransactionContext(txCtx)), {
+-        isolationLevel,
+-        timeout,
+-      });
++
++      // Serialize interactive transactions per database (process-local by canonical path,
++      // or per-client for in-memory/unbound clients) so concurrent writers queue in async/await
++      // instead of occupying libuv worker threads in SQLite's synchronous busy-handler (#29870).
++      const queueKey = resolveDatabaseQueueKey(binding);
++      const previousTail =
++        queueKey !== null
++          ? (sharedTransactionQueues.get(queueKey) ?? Promise.resolve())
++          : localTransactionQueueTail;
++
++      const runTx = (): Promise<R> =>
++        withTransaction(workRuntime, (txCtx) => fn(buildTransactionContext(txCtx)), {
++          isolationLevel,
++          timeout,
++        });
++
++      const txPromise = previousTail.then(runTx, runTx);
++      const nextTail = txPromise.then(
++        () => undefined,
++        () => undefined,
++      );
++
++      if (queueKey !== null) {
++        sharedTransactionQueues.set(queueKey, nextTail);
++        void nextTail.then(() => {
++          if (sharedTransactionQueues.get(queueKey) === nextTail) {
++            sharedTransactionQueues.delete(queueKey);
++          }
++        });
++      } else {
++        localTransactionQueueTail = nextTail;
++      }
++
++      return txPromise;
+     },
+ 
+     close(): Promise<void> {
+diff --git a/packages/3-targets/sqlite/9-facade/test/transaction.test.ts b/packages/3-targets/sqlite/9-facade/test/transaction.test.ts
+index 86b43e85d747..8ecab702b66a 100644
+--- a/packages/3-targets/sqlite/9-facade/test/transaction.test.ts
++++ b/packages/3-targets/sqlite/9-facade/test/transaction.test.ts
+@@ -1,3 +1,7 @@
++import { mkdtempSync, rmSync } from 'node:fs';
++import { tmpdir } from 'node:os';
++import { join } from 'node:path';
++import { pathToFileURL } from 'node:url';
+ import type { Contract } from '@internal/contract/types';
+ import { coreHash, profileHash } from '@internal/contract/types';
+ import { SqlStorage } from '@internal/sql-contract/types';
+@@ -265,4 +269,254 @@ describe('sqlite transaction()', () => {
+ 
+     await expect(db.transaction(async () => 'value')).rejects.toThrow('SQLite client is closed');
+   });
++
++  it('serializes 20 concurrent transaction() calls without overlapping callbacks (#29870)', async () => {
++    const db = sqlite({ contract, path: ':memory:' });
++    const transactionCount = 20;
++    const order: number[] = [];
++    let activeTransactions = 0;
++    let maxActiveTransactions = 0;
++
++    try {
++      const results = await Promise.allSettled(
++        Array.from({ length: transactionCount }, (_, i) =>
++          db.transaction(async () => {
++            activeTransactions += 1;
++            maxActiveTransactions = Math.max(maxActiveTransactions, activeTransactions);
++            try {
++              await Promise.resolve();
++              order.push(i);
++              return i * 2;
++            } finally {
++              activeTransactions -= 1;
++            }
++          }),
++        ),
++      );
++
++      const fulfilled = results.filter((r) => r.status === 'fulfilled');
++      expect(fulfilled).toHaveLength(transactionCount);
++      expect(order).toHaveLength(transactionCount);
++      expect(maxActiveTransactions).toBe(1);
++    } finally {
++      await db.close();
++    }
++  });
++
++  it('continues processing queued transactions after a rejected transaction', async () => {
++    const db = sqlite({ contract, path: ':memory:' });
++    try {
++      const first = db.transaction(async () => {
++        throw new Error('boom');
++      });
++      const second = db.transaction(async () => 'ok');
++
++      await expect(first).rejects.toThrow('boom');
++      await expect(second).resolves.toBe('ok');
++    } finally {
++      await db.close();
++    }
++  });
++
++  it('serializes concurrent transactions across separate clients targeting the same SQLite file', async () => {
++    const tempDir = mkdtempSync(join(tmpdir(), 'prisma-sqlite-queue-'));
++    const dbPath = join(tempDir, 'shared.db');
++    const db1 = sqlite({ contract, path: dbPath });
++    const db2 = sqlite({ contract, path: dbPath });
++    let activeTransactions = 0;
++    let maxActiveTransactions = 0;
++
++    try {
++      const results = await Promise.all([
++        ...Array.from({ length: 5 }, (_, i) =>
++          db1.transaction(async () => {
++            activeTransactions += 1;
++            maxActiveTransactions = Math.max(maxActiveTransactions, activeTransactions);
++            try {
++              await new Promise((resolve) => setTimeout(resolve, 5));
++              return `db1-${i}`;
++            } finally {
++              activeTransactions -= 1;
++            }
++          }),
++        ),
++        ...Array.from({ length: 5 }, (_, i) =>
++          db2.transaction(async () => {
++            activeTransactions += 1;
++            maxActiveTransactions = Math.max(maxActiveTransactions, activeTransactions);
++            try {
++              await new Promise((resolve) => setTimeout(resolve, 5));
++              return `db2-${i}`;
++            } finally {
++              activeTransactions -= 1;
++            }
++          }),
++        ),
++      ]);
++
++      expect(results).toHaveLength(10);
++      expect(maxActiveTransactions).toBe(1);
++    } finally {
++      await db1.close();
++      await db2.close();
++      rmSync(tempDir, { recursive: true, force: true });
++    }
++  });
++
++  it('shares the queue between plain paths and percent-encoded file: URI aliases', async () => {
++    const tempDir = mkdtempSync(join(tmpdir(), 'prisma-sqlite-uri-queue-'));
++    const dbPath = join(tempDir, 'shared db.db');
++    const fileUri = pathToFileURL(dbPath).href;
++    const db1 = sqlite({ contract, path: dbPath });
++    const db2 = sqlite({ contract, path: fileUri });
++    let activeTransactions = 0;
++    let maxActiveTransactions = 0;
++
++    try {
++      await Promise.all([
++        db1.transaction(async () => {
++          activeTransactions += 1;
++          maxActiveTransactions = Math.max(maxActiveTransactions, activeTransactions);
++          try {
++            await new Promise((resolve) => setTimeout(resolve, 10));
++          } finally {
++            activeTransactions -= 1;
++          }
++        }),
++        db2.transaction(async () => {
++          activeTransactions += 1;
++          maxActiveTransactions = Math.max(maxActiveTransactions, activeTransactions);
++          try {
++            await new Promise((resolve) => setTimeout(resolve, 10));
++          } finally {
++            activeTransactions -= 1;
++          }
++        }),
++      ]);
++
++      expect(maxActiveTransactions).toBe(1);
++    } finally {
++      await db1.close();
++      await db2.close();
++      rmSync(tempDir, { recursive: true, force: true });
++    }
++  });
++
++  it('rejects a closed client immediately without waiting behind another client transaction', async () => {
++    const tempDir = mkdtempSync(join(tmpdir(), 'prisma-sqlite-closed-queue-'));
++    const dbPath = join(tempDir, 'shared.db');
++    const db1 = sqlite({ contract, path: dbPath });
++    const db2 = sqlite({ contract, path: dbPath });
++    let startedFirst!: () => void;
++    const firstStarted = new Promise<void>((resolve) => {
++      startedFirst = resolve;
++    });
++    let releaseFirst!: () => void;
++    const gate = new Promise<void>((resolve) => {
++      releaseFirst = resolve;
++    });
++
++    try {
++      const activeTx = db1.transaction(async () => {
++        startedFirst();
++        await gate;
++      });
++      await firstStarted;
++      await db2.close();
++
++      await expect(db2.transaction(async () => 'never')).rejects.toThrow('SQLite client is closed');
++      releaseFirst();
++      await activeTx;
++    } finally {
++      releaseFirst?.();
++      await db1.close();
++      await db2.close();
++      rmSync(tempDir, { recursive: true, force: true });
++    }
++  });
++
++  it('treats mode=memory in a filename as a file-backed database rather than in-memory', async () => {
++    const tempDir = mkdtempSync(join(tmpdir(), 'prisma-sqlite-mode-memory-name-'));
++    const dbPath = join(tempDir, 'mode=memory.db');
++    const fileUri = pathToFileURL(dbPath).href;
++    const db1 = sqlite({ contract, path: dbPath });
++    const db2 = sqlite({ contract, path: fileUri });
++    let activeTransactions = 0;
++    let maxActiveTransactions = 0;
++
++    try {
++      await Promise.all([
++        db1.transaction(async () => {
++          activeTransactions += 1;
++          maxActiveTransactions = Math.max(maxActiveTransactions, activeTransactions);
++          try {
++            await new Promise((resolve) => setTimeout(resolve, 10));
++          } finally {
++            activeTransactions -= 1;
++          }
++        }),
++        db2.transaction(async () => {
++          activeTransactions += 1;
++          maxActiveTransactions = Math.max(maxActiveTransactions, activeTransactions);
++          try {
++            await new Promise((resolve) => setTimeout(resolve, 10));
++          } finally {
++            activeTransactions -= 1;
++          }
++        }),
++      ]);
++
++      expect(maxActiveTransactions).toBe(1);
++    } finally {
++      await db1.close();
++      await db2.close();
++      rmSync(tempDir, { recursive: true, force: true });
++    }
++  });
++
++  it('keeps file: URIs with ?mode=memory query isolated from file-backed queues', async () => {
++    const tempDir = mkdtempSync(join(tmpdir(), 'prisma-sqlite-query-memory-'));
++    const dbPath = join(tempDir, 'shared.db');
++    const memoryUri = `${pathToFileURL(dbPath).href}?mode=memory&cache=shared`;
++    const db1 = sqlite({ contract, path: memoryUri });
++    const db2 = sqlite({ contract, path: memoryUri });
++    let activeTransactions = 0;
++    let maxActiveTransactions = 0;
++    let bothStarted!: () => void;
++    const bothActive = new Promise<void>((resolve) => {
++      bothStarted = resolve;
++    });
++
++    try {
++      await Promise.all([
++        db1.transaction(async () => {
++          activeTransactions += 1;
++          maxActiveTransactions = Math.max(maxActiveTransactions, activeTransactions);
++          if (activeTransactions === 2) bothStarted();
++          try {
++            await bothActive;
++          } finally {
++            activeTransactions -= 1;
++          }
++        }),
++        db2.transaction(async () => {
++          activeTransactions += 1;
++          maxActiveTransactions = Math.max(maxActiveTransactions, activeTransactions);
++          if (activeTransactions === 2) bothStarted();
++          try {
++            await bothActive;
++          } finally {
++            activeTransactions -= 1;
++          }
++        }),
++      ]);
++
++      expect(maxActiveTransactions).toBe(2);
++    } finally {
++      bothStarted?.();
++      await db1.close();
++      await db2.close();
++      rmSync(tempDir, { recursive: true, force: true });
++    }
++  });
+ });

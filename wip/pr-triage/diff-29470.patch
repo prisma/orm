@@ -1,0 +1,245 @@
+diff --git a/packages/adapter-mariadb/src/conversion.test.ts b/packages/adapter-mariadb/src/conversion.test.ts
+index 2415413d2a93..270ba609dc55 100644
+--- a/packages/adapter-mariadb/src/conversion.test.ts
++++ b/packages/adapter-mariadb/src/conversion.test.ts
+@@ -1,7 +1,10 @@
++import { ColumnTypeEnum } from '@prisma/driver-adapter-utils'
+ import * as mariadb from 'mariadb'
+ import { describe, expect, it } from 'vitest'
+ 
+-import { mapRow } from './conversion'
++import { mapColumnType, mapRow } from './conversion'
++
++const SET_FLAG = 1 << 11
+ 
+ describe('mapRow', () => {
+   it('maps datetime columns from object rows to ISO strings', () => {
+@@ -35,4 +38,66 @@ describe('mapRow', () => {
+ 
+     expect(result).toEqual(['2024-01-02T03:04:05.123+00:00', '5', null])
+   })
++
++  // Servers send SET columns as STRING with the SET flag, and the driver
++  // decodes them into arrays of strings.
++  const setField = { type: 'STRING', flags: SET_FLAG } as unknown as mariadb.FieldInfo
++
++  it('joins SET array values with a comma', () => {
++    const row = { type: ['car', 'truck', 'van'] }
++
++    const result = mapRow(row, [setField])
++
++    expect(result).toEqual(['car,truck,van'])
++  })
++
++  it('joins SET array values for the dedicated SET wire type', () => {
++    const row = { type: ['car', 'truck'] }
++
++    const result = mapRow(row, [{ type: 'SET', flags: 0 } as unknown as mariadb.FieldInfo])
++
++    expect(result).toEqual(['car,truck'])
++  })
++
++  it('maps empty SET array values to an empty string', () => {
++    const row = { type: [] }
++
++    const result = mapRow(row, [setField])
++
++    expect(result).toEqual([''])
++  })
++
++  it('maps null SET values to null', () => {
++    const row = { type: null }
++
++    const result = mapRow(row, [setField])
++
++    expect(result).toEqual([null])
++  })
++
++  it('does not join array values of columns without the SET flag', () => {
++    const row = { data: ['not', 'a', 'set'] }
++
++    const result = mapRow(row, [{ type: 'STRING', flags: 0 } as unknown as mariadb.FieldInfo])
++
++    expect(result).toEqual([['not', 'a', 'set']])
++  })
++})
++
++describe('mapColumnType', () => {
++  it('maps SET columns sent as STRING with the SET flag to text', () => {
++    const field = {
++      type: 'STRING',
++      flags: SET_FLAG,
++      collation: { index: 224 },
++    } as unknown as mariadb.FieldInfo
++
++    expect(mapColumnType(field)).toEqual(ColumnTypeEnum.Text)
++  })
++
++  it('maps columns with the dedicated SET wire type to text', () => {
++    const field = { type: 'SET', flags: 0 } as unknown as mariadb.FieldInfo
++
++    expect(mapColumnType(field)).toEqual(ColumnTypeEnum.Text)
++  })
+ })
+diff --git a/packages/adapter-mariadb/src/conversion.ts b/packages/adapter-mariadb/src/conversion.ts
+index fa133c12da9b..091aa4c4915c 100644
+--- a/packages/adapter-mariadb/src/conversion.ts
++++ b/packages/adapter-mariadb/src/conversion.ts
+@@ -2,6 +2,7 @@ import { ArgType, ColumnType, ColumnTypeEnum, ResultValue } from '@prisma/driver
+ import * as mariadb from 'mariadb'
+ 
+ const UNSIGNED_FLAG = 1 << 5
++const SET_FLAG = 1 << 11
+ // https://github.com/mariadb-corporation/mariadb-connector-nodejs/blob/be72ebf9fee6e0bd153b6ff6e0bb252f794dbf0e/lib/const/collations.js#L150
+ const BINARY_COLLATION_INDEX = 63
+ 
+@@ -94,6 +95,10 @@ export function mapColumnType(field: mariadb.FieldInfo): ColumnType {
+       }
+     case MariaDbColumnType.ENUM:
+       return ColumnTypeEnum.Enum
++    case MariaDbColumnType.SET:
++      // Defensive: servers send SET columns as STRING with the SET flag in
++      // practice, which the STRING case above maps to Text already.
++      return ColumnTypeEnum.Text
+     case MariaDbColumnType.JSON:
+       return ColumnTypeEnum.Json
+     case MariaDbColumnType.BIT:
+@@ -144,6 +149,13 @@ export function mapArg<A>(arg: A | Date, argType: ArgType): null | BigInt | stri
+   return arg
+ }
+ 
++function isSetField(field: mariadb.FieldInfo | undefined): boolean {
++  return (
++    field !== undefined &&
++    ((field.type as unknown as MariaDbColumnType) === MariaDbColumnType.SET || (Number(field.flags) & SET_FLAG) !== 0)
++  )
++}
++
+ export function mapRow<A>(row: A[] | Record<string, A>, fields?: mariadb.FieldInfo[]): (A | ResultValue)[] {
+   const values = Array.isArray(row) ? row : Object.values(row)
+ 
+@@ -162,6 +174,14 @@ export function mapRow<A>(row: A[] | Record<string, A>, fields?: mariadb.FieldIn
+         return new Date(`${value}Z`).toISOString().replace(/(\.000)?Z$/, '+00:00')
+     }
+ 
++    // Servers send SET columns as STRING with the SET flag, and the driver
++    // decodes them into arrays of strings. Join them back into the
++    // comma-separated string representation to match the Text column type
++    // returned by mapColumnType. See https://github.com/prisma/prisma/issues/29398.
++    if (Array.isArray(value) && isSetField(fields?.[i])) {
++      return value.join(',')
++    }
++
+     if (typeof value === 'bigint') {
+       return value.toString()
+     }
+diff --git a/packages/client/tests/functional/driver-adapters/mariadb-set-type/_matrix.ts b/packages/client/tests/functional/driver-adapters/mariadb-set-type/_matrix.ts
+new file mode 100644
+index 000000000000..3585f7b579f9
+--- /dev/null
++++ b/packages/client/tests/functional/driver-adapters/mariadb-set-type/_matrix.ts
+@@ -0,0 +1,4 @@
++import { defineMatrix } from '../../_utils/defineMatrix'
++import { Providers } from '../../_utils/providers'
++
++export default defineMatrix(() => [[{ provider: Providers.MYSQL }]])
+diff --git a/packages/client/tests/functional/driver-adapters/mariadb-set-type/prisma/_schema.ts b/packages/client/tests/functional/driver-adapters/mariadb-set-type/prisma/_schema.ts
+new file mode 100644
+index 000000000000..097cea104743
+--- /dev/null
++++ b/packages/client/tests/functional/driver-adapters/mariadb-set-type/prisma/_schema.ts
+@@ -0,0 +1,20 @@
++import testMatrix from '../_matrix'
++
++export default testMatrix.setupSchema(() => {
++  return /* Prisma */ `
++    generator client {
++      provider = "prisma-client-js"
++    }
++
++    datasource db {
++      provider = "mysql"
++    }
++
++    // Placeholder model to satisfy client generation; the SET column under test
++    // is created via $executeRaw in tests.ts because Prisma's schema language
++    // does not model the MySQL SET type.
++    model A {
++      id Int @id @default(autoincrement())
++    }
++  `
++})
+diff --git a/packages/client/tests/functional/driver-adapters/mariadb-set-type/tests.ts b/packages/client/tests/functional/driver-adapters/mariadb-set-type/tests.ts
+new file mode 100644
+index 000000000000..19c8b48091c1
+--- /dev/null
++++ b/packages/client/tests/functional/driver-adapters/mariadb-set-type/tests.ts
+@@ -0,0 +1,68 @@
++import { AdapterProviders, Providers } from '../../_utils/providers'
++import { defaultTestSuiteOptions } from '../_utils/test-suite-options'
++import testMatrix from './_matrix'
++// @ts-ignore
++import type { PrismaClient } from './generated/prisma/client'
++
++declare let prisma: PrismaClient
++
++testMatrix.setupTestSuite(
++  () => {
++    // The suite runs against its own ephemeral database that the test harness
++    // resets and tears down, so the SET table only needs to be created, not
++    // dropped. A suite-level `afterAll` cannot touch `prisma` anyway: the
++    // harness deletes the `prisma` global in its own `afterAll` hook.
++    beforeAll(async () => {
++      await prisma.$executeRaw`
++        CREATE TABLE IF NOT EXISTS VehicleSet (
++          id   INT          AUTO_INCREMENT PRIMARY KEY,
++          type SET('car','truck','van') DEFAULT NULL
++        )
++      `
++    })
++
++    test('SET column with a single active value returns a plain string', async () => {
++      await prisma.$executeRaw`INSERT INTO VehicleSet (type) VALUES ('car')`
++      const rows = await prisma.$queryRaw<{ id: number; type: string }[]>`
++        SELECT id, type FROM VehicleSet ORDER BY id DESC LIMIT 1
++      `
++      expect(rows[0].type).toBe('car')
++    })
++
++    test('SET column with multiple active values returns a comma-joined string', async () => {
++      await prisma.$executeRaw`INSERT INTO VehicleSet (type) VALUES ('car,truck')`
++      const rows = await prisma.$queryRaw<{ id: number; type: string }[]>`
++        SELECT id, type FROM VehicleSet ORDER BY id DESC LIMIT 1
++      `
++      expect(rows[0].type).toBe('car,truck')
++    })
++
++    test('SET column with no active values returns an empty string', async () => {
++      await prisma.$executeRaw`INSERT INTO VehicleSet (type) VALUES ('')`
++      const rows = await prisma.$queryRaw<{ id: number; type: string }[]>`
++        SELECT id, type FROM VehicleSet ORDER BY id DESC LIMIT 1
++      `
++      expect(rows[0].type).toBe('')
++    })
++
++    test('SET column with NULL returns null', async () => {
++      await prisma.$executeRaw`INSERT INTO VehicleSet (type) VALUES (NULL)`
++      const rows = await prisma.$queryRaw<{ id: number; type: string | null }[]>`
++        SELECT id, type FROM VehicleSet ORDER BY id DESC LIMIT 1
++      `
++      expect(rows[0].type).toBeNull()
++    })
++  },
++  {
++    ...defaultTestSuiteOptions,
++    skipDefaultClientInstance: false,
++    optOut: {
++      from: [Providers.SQLITE, Providers.POSTGRESQL, Providers.COCKROACHDB, Providers.SQLSERVER, Providers.MONGODB],
++      reason: 'SET is a MySQL/MariaDB-specific column type',
++    },
++    skipDriverAdapter: {
++      from: [AdapterProviders.JS_PLANETSCALE],
++      reason: 'the PlanetScale driver adapter does not support the SET column type',
++    },
++  },
++)

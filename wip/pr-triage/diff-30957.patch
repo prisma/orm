@@ -1,0 +1,439 @@
+diff --git a/packages/2-sql-family/5-runtime/src/sql-runtime.ts b/packages/2-sql-family/5-runtime/src/sql-runtime.ts
+index 04952527feab..4435719cfa5d 100644
+--- a/packages/2-sql-family/5-runtime/src/sql-runtime.ts
++++ b/packages/2-sql-family/5-runtime/src/sql-runtime.ts
+@@ -31,10 +31,10 @@ import type {
+   ContractCodecRegistry,
+   LoweredStatement,
+   MarkerReadResult,
+-  PreparedExecuteRequest,
+   SqlCodecCallContext,
+   SqlConnection,
+   SqlDriver,
++  SqlExecuteRequest,
+   SqlQueryable,
+   SqlStatementStats,
+   SqlTransaction,
+@@ -153,6 +153,10 @@ export interface RuntimeOptions<TContract extends Contract<SqlStorage> = Contrac
+   readonly adapter: Adapter<AnyQueryAst, Contract<SqlStorage>, LoweredStatement>;
+   readonly driver: SqlDriver<unknown>;
+   readonly closeRefusal?: CloseRefusal | undefined;
++  /**
++   * Where statements from `prepare()` are prepared. `'database'` (the default) hands the driver a prepared-statement handle, so a driver that supports it prepares the statement once in the database and reuses it. `'client'` keeps the pre-lowered statement but sends it without a handle, so the driver runs it as an unnamed statement; use it behind poolers that do not support database-level prepared statements.
++   */
++  readonly prepare?: 'client' | 'database' | undefined;
+   /** Whether `close()` closes the driver; `true` by default. Pass `false` for a runtime that shares a driver its owner closes: its `close()` refuses new work and waits for work in flight, and leaves the driver open. */
+   readonly ownsDriver?: boolean | undefined;
+ }
+@@ -313,6 +317,7 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
+   private closePromise: Promise<void> | null;
+   private readonly ownsDriver: boolean;
+   private readonly closeRefusal: CloseRefusal;
++  private readonly prepareMode: 'client' | 'database';
+   readonly #inFlight = new InFlightOperations();
+   // Transactions from their start until their commit or rollback settles. close() waits for them once it refuses, but an open transaction alone does not keep a 'when-idle' close from starting to refuse.
+   readonly #openTransactionWork = new InFlightOperations();
+@@ -367,6 +372,7 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
+       log,
+       closeRefusal,
+       ownsDriver,
++      prepare,
+     } = options;
+ 
+     if (middleware) {
+@@ -403,6 +409,7 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
+     this.sqlCtx = sqlCtx;
+     this.verifyMarkerOption = verifyMarker ?? 'onFirstUse';
+     this.closeRefusal = closeRefusal ?? 'when-idle';
++    this.prepareMode = prepare ?? 'database';
+     this.codecRegistryValidated = false;
+     this.verifyMarkerPromise = this.verifyMarkerOption === false ? Promise.resolve() : null;
+     this.closePromise = null;
+@@ -1304,17 +1311,7 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
+       meta: ps.meta,
+     };
+ 
+-    const handles = this.#preparedStatementHandles;
+-    const request: PreparedExecuteRequest = {
+-      sql: exec.sql,
+-      params: exec.params,
+-      preparedStatementHandle: {
+-        get: () => handles.get(ps),
+-        set: (value) => {
+-          handles.set(ps, value);
+-        },
+-      },
+-    };
++    const request = this.preparedRequest(ps, exec);
+ 
+     yield* this.streamDecodedRows<Row>(
+       run,
+@@ -1391,8 +1388,19 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
+       ast: ps.ast,
+       meta: ps.meta,
+     };
++    const request = this.preparedRequest(ps, exec);
++
++    return this.executeEncodedPlan(run, exec, transaction, codecCtx, () =>
++      queryable.execute(request),
++    );
++  }
++
++  private preparedRequest(ps: object, exec: SqlExecutionPlan): SqlExecuteRequest {
++    if (this.prepareMode === 'client') {
++      return { sql: exec.sql, params: exec.params };
++    }
+     const handles = this.#preparedStatementHandles;
+-    const request: PreparedExecuteRequest = {
++    return {
+       sql: exec.sql,
+       params: exec.params,
+       preparedStatementHandle: {
+@@ -1402,10 +1410,6 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
+         },
+       },
+     };
+-
+-    return this.executeEncodedPlan(run, exec, transaction, codecCtx, () =>
+-      queryable.execute(request),
+-    );
+   }
+ 
+   async connection(
+diff --git a/packages/2-sql-family/5-runtime/test/prepare-mode.test.ts b/packages/2-sql-family/5-runtime/test/prepare-mode.test.ts
+new file mode 100644
+index 000000000000..a4923e9f805d
+--- /dev/null
++++ b/packages/2-sql-family/5-runtime/test/prepare-mode.test.ts
+@@ -0,0 +1,102 @@
++import type { SqlDriver, SqlExecuteRequest } from '@internal/sql-relational-core/ast';
++import { type PreparedParamRef, RawQueryAst } from '@internal/sql-relational-core/ast';
++import type { AffectedCount } from '@internal/sql-relational-core/expression';
++import type { SqlQueryPlan } from '@internal/sql-relational-core/plan';
++import { planFromAst } from '@internal/sql-relational-core/plan';
++import { describe, expect, it, vi } from 'vitest';
++import type { RuntimeOptions } from '../src/sql-runtime';
++import {
++  createStubAdapter,
++  createTestContext,
++  createTestContract,
++  createTestRuntime,
++  createTestStackInstance,
++} from './utils';
++
++const contract = createTestContract({ storageHash: 'prepare-mode' });
++
++function setup(prepare: RuntimeOptions['prepare']) {
++  const requests: SqlExecuteRequest[] = [];
++  const driver: SqlDriver = {
++    query: vi.fn().mockImplementation(async function* (request: SqlExecuteRequest) {
++      requests.push(request);
++      yield { id: 1 };
++    }),
++    execute: vi.fn().mockImplementation(async (request: SqlExecuteRequest) => {
++      requests.push(request);
++      return { affectedRows: 1 };
++    }),
++    connect: vi.fn().mockResolvedValue(undefined),
++    acquireConnection: vi.fn(),
++    close: vi.fn().mockResolvedValue(undefined),
++  };
++  const runtime = createTestRuntime({
++    stackInstance: createTestStackInstance(),
++    context: createTestContext(contract, createStubAdapter()),
++    driver,
++    verifyMarker: false,
++    prepare,
++  });
++  return { runtime, requests };
++}
++
++function rowsPlan(id: PreparedParamRef): SqlQueryPlan<{ id: unknown }> {
++  return planFromAst(
++    RawQueryAst.rows(['select id from "user" where id = ', id], {
++      id: { codecId: 'pg/int4@1', nullable: false },
++    }),
++    contract,
++  );
++}
++
++function affectedCountPlan(id: PreparedParamRef): SqlQueryPlan<AffectedCount> {
++  return planFromAst(
++    RawQueryAst.affectedCount(['update "user" set seen = now() where id = ', id]),
++    contract,
++  );
++}
++
++async function runPreparedQueryAndExecute(prepare: RuntimeOptions['prepare']) {
++  const { runtime, requests } = setup(prepare);
++  const query = await runtime.prepare({ id: 'pg/int4@1' }, (p) =>
++    rowsPlan(p.id.buildAst() as PreparedParamRef),
++  );
++  const execute = await runtime.prepare({ id: 'pg/int4@1' }, (p) =>
++    affectedCountPlan(p.id.buildAst() as PreparedParamRef),
++  );
++
++  await query.query(runtime, { id: 41 }).toArray();
++  await query.query(runtime, { id: 42 }).toArray();
++  await execute.execute(runtime, { id: 43 });
++
++  return requests.map((request) => ({
++    params: request.params,
++    hasHandle: Object.hasOwn(request, 'preparedStatementHandle'),
++  }));
++}
++
++describe('the prepare runtime option', () => {
++  it('hands the driver a prepared-statement handle by default', async () => {
++    expect(await runPreparedQueryAndExecute(undefined)).toEqual([
++      { params: [41], hasHandle: true },
++      { params: [42], hasHandle: true },
++      { params: [43], hasHandle: true },
++    ]);
++  });
++
++  it('hands the driver a prepared-statement handle when prepare is database', async () => {
++    expect(await runPreparedQueryAndExecute('database')).toEqual([
++      { params: [41], hasHandle: true },
++      { params: [42], hasHandle: true },
++      { params: [43], hasHandle: true },
++    ]);
++  });
++
++  it('sends prepared statements without a handle when prepare is client', async () => {
++    expect(await runPreparedQueryAndExecute('client')).toEqual([
++      { params: [41], hasHandle: false },
++      { params: [42], hasHandle: false },
++      { params: [43], hasHandle: false },
++    ]);
++  });
++});
+diff --git a/packages/2-sql-family/5-runtime/test/utils.ts b/packages/2-sql-family/5-runtime/test/utils.ts
+index 041f925a4aa0..333bb7f69957 100644
+--- a/packages/2-sql-family/5-runtime/test/utils.ts
++++ b/packages/2-sql-family/5-runtime/test/utils.ts
+@@ -133,8 +133,17 @@ type CreateTestRuntimeOptions<TContract extends Contract<SqlStorage>> = Omit<
+ export function createTestRuntime<TContract extends Contract<SqlStorage>>(
+   options: CreateTestRuntimeOptions<TContract>,
+ ): Runtime {
+-  const { stackInstance, context, driver, verifyMarker, middleware, mode, log, closeRefusal } =
+-    options;
++  const {
++    stackInstance,
++    context,
++    driver,
++    verifyMarker,
++    middleware,
++    mode,
++    log,
++    closeRefusal,
++    prepare,
++  } = options;
+   const target = blindCast<
+     TargetListDecoderContribution,
+     'test stack target may contribute the runtime list-decoder hook structurally'
+@@ -148,6 +157,7 @@ export function createTestRuntime<TContract extends Contract<SqlStorage>>(
+       ...ifDefined('middleware', middleware),
+       ...ifDefined('mode', mode),
+       ...ifDefined('log', log),
++      ...ifDefined('prepare', prepare),
+       closeRefusal,
+     },
+     target.listDecoder?.() ?? sqlNativeArrayListDecoder,
+diff --git a/packages/3-targets/postgres/9-facade/README.md b/packages/3-targets/postgres/9-facade/README.md
+index d6d43bc9e73d..bfe49eb9b496 100644
+--- a/packages/3-targets/postgres/9-facade/README.md
++++ b/packages/3-targets/postgres/9-facade/README.md
+@@ -283,6 +283,8 @@ await db.transaction(async (tx) => {
+ 
+ Use `db.prepare(declaration, params => ...)` to prepare SQL queries, ORM row reads or ORM aggregates once and execute them with different parameter values.
+ 
++Both `postgres()` and `postgresServerless()` accept `prepare: 'client' | 'database'`. The default, `'database'`, prepares each statement once in the database as a named prepared statement and reuses it. Use `prepare: 'client'` with poolers that do not support database-level prepared statements: `db.prepare()` still pre-lowers and reuses the query on the client, but executions send unnamed statements to the database. The runtime that runs a statement decides: a statement prepared with one client and run with `prepared.query(other.runtime(), ...)` follows the `prepare` setting of `other`.
++
+ ```ts
+ const byId = await db.prepare({ id: 'pg/int4@1' }, (params) =>
+   db.sql.public.users.select('id').where((f, fns) => fns.eq(f.id, params.id)).build(),
+diff --git a/packages/3-targets/postgres/9-facade/src/runtime/postgres-options.ts b/packages/3-targets/postgres/9-facade/src/runtime/postgres-options.ts
+index 6178c9733922..be3211fbdf29 100644
+--- a/packages/3-targets/postgres/9-facade/src/runtime/postgres-options.ts
++++ b/packages/3-targets/postgres/9-facade/src/runtime/postgres-options.ts
+@@ -42,6 +42,11 @@ export interface PostgresCursorOptions {
+  */
+ export interface PostgresExecutionOptions extends SqlExecutionOptions<PostgresTargetId> {
+   readonly cursor?: PostgresCursorOptions;
++  /**
++   * Where statements from `prepare()` are prepared. Defaults to `"database"`.
++   * `"client"` keeps framework-level pre-lowering and reuse but opts out of database-level prepared statements, for poolers that do not support them.
++   */
++  readonly prepare?: 'client' | 'database' | undefined;
+   readonly transactionOptions?: PostgresTransactionOptions | undefined;
+ }
+ 
+diff --git a/packages/3-targets/postgres/9-facade/src/runtime/postgres-serverless.ts b/packages/3-targets/postgres/9-facade/src/runtime/postgres-serverless.ts
+index 62c551df52fb..8a9ec60b9329 100644
+--- a/packages/3-targets/postgres/9-facade/src/runtime/postgres-serverless.ts
++++ b/packages/3-targets/postgres/9-facade/src/runtime/postgres-serverless.ts
+@@ -225,6 +225,7 @@ export default function postgresServerless<
+         adapter,
+         driver,
+         ...toRuntimeOptions(options),
++        prepare: options.prepare,
+         closeRefusal: 'when-idle',
+       });
+       const connection = createConnection(runtime);
+diff --git a/packages/3-targets/postgres/9-facade/src/runtime/postgres.ts b/packages/3-targets/postgres/9-facade/src/runtime/postgres.ts
+index d89512c4a104..0311bcbb7363 100644
+--- a/packages/3-targets/postgres/9-facade/src/runtime/postgres.ts
++++ b/packages/3-targets/postgres/9-facade/src/runtime/postgres.ts
+@@ -175,6 +175,7 @@ export default function postgres<
+       adapter,
+       driver,
+       ...toRuntimeOptions(options),
++      prepare: options.prepare,
+       closeRefusal: 'at-once',
+     });
+     runtimeInstance = runtime;
+diff --git a/packages/3-targets/postgres/9-facade/test/postgres-options.types.test-d.ts b/packages/3-targets/postgres/9-facade/test/postgres-options.types.test-d.ts
+index 27b2f159f319..f64eee04cecf 100644
+--- a/packages/3-targets/postgres/9-facade/test/postgres-options.types.test-d.ts
++++ b/packages/3-targets/postgres/9-facade/test/postgres-options.types.test-d.ts
+@@ -7,10 +7,10 @@ import type {
+ } from '../src/runtime/postgres-options';
+ import type { PostgresTargetId } from '../src/runtime/postgres-target-id';
+ 
+-test('postgres() takes every SQL execution option, plus cursor and transaction options', () => {
+-  expectTypeOf<Omit<PostgresExecutionOptions, 'cursor' | 'transactionOptions'>>().toEqualTypeOf<
+-    SqlExecutionOptions<PostgresTargetId>
+-  >();
++test('postgres() takes every SQL execution option, plus cursor, prepare and transaction options', () => {
++  expectTypeOf<
++    Omit<PostgresExecutionOptions, 'cursor' | 'prepare' | 'transactionOptions'>
++  >().toEqualTypeOf<SqlExecutionOptions<PostgresTargetId>>();
+   expectTypeOf<PostgresExecutionOptions['cursor']>().toEqualTypeOf<
+     PostgresCursorOptions | undefined
+   >();
+diff --git a/packages/3-targets/postgres/9-facade/test/prepare-option.test.ts b/packages/3-targets/postgres/9-facade/test/prepare-option.test.ts
+new file mode 100644
+index 000000000000..fd8ad2bc42c3
+--- /dev/null
++++ b/packages/3-targets/postgres/9-facade/test/prepare-option.test.ts
+@@ -0,0 +1,119 @@
++import type * as DriverModule from '@internal/driver-postgres/runtime';
++import type { SqlExecuteRequest } from '@internal/sql-relational-core/ast';
++import { ifDefined } from '@internal/utils/defined';
++import { beforeEach, describe, expect, it, vi } from 'vitest';
++import { contractFromJson } from '../src/static/contract-from-json';
++import type { Contract } from './fixtures/generated/contract';
++import fixtureContractJson from './fixtures/generated/contract.json' with { type: 'json' };
++
++const recorded = vi.hoisted(() => ({
++  requests: [] as SqlExecuteRequest[],
++}));
++
++vi.mock('@internal/driver-postgres/runtime', async (importOriginal) => {
++  const actual = await importOriginal<typeof DriverModule>();
++
++  function createRecordingDriver() {
++    return {
++      connect: vi.fn().mockResolvedValue(undefined),
++      acquireConnection: vi.fn().mockResolvedValue({
++        release: vi.fn().mockResolvedValue(undefined),
++      }),
++      async *query(request: SqlExecuteRequest) {
++        recorded.requests.push(request);
++        yield { id: 1 };
++      },
++      execute: vi.fn().mockImplementation(async (request: SqlExecuteRequest) => {
++        recorded.requests.push(request);
++        return { affectedRows: 1 };
++      }),
++      close: vi.fn().mockResolvedValue(undefined),
++    };
++  }
++
++  return {
++    ...actual,
++    default: { ...actual.default, create: createRecordingDriver },
++  };
++});
++
++import postgres from '../src/runtime/postgres';
++import postgresServerless from '../src/runtime/postgres-serverless';
++
++type PrepareMode = 'client' | 'database' | undefined;
++
++const fixtureContract = contractFromJson<Contract>(fixtureContractJson);
++const url = 'postgres://localhost:5432/db';
++
++function sentRequests() {
++  return recorded.requests.map((request) => ({
++    params: request.params,
++    hasHandle: Object.hasOwn(request, 'preparedStatementHandle'),
++  }));
++}
++
++async function runPreparedQueryThroughPostgres(prepare: PrepareMode) {
++  await using db = postgres({
++    contract: fixtureContract,
++    url,
++    verifyMarker: false,
++    ...ifDefined('prepare', prepare),
++  });
++  const prepared = await db.prepare({ id: 'pg/int4@1' }, (p) =>
++    db.sql.public.users
++      .select('id')
++      .where((f, fns) => fns.eq(f.id, p.id))
++      .build(),
++  );
++  await prepared.query(db.runtime(), { id: 41 }).toArray();
++  await prepared.query(db.runtime(), { id: 42 }).toArray();
++  return sentRequests();
++}
++
++async function runPreparedQueryThroughServerless(prepare: PrepareMode) {
++  const serverless = postgresServerless({
++    contract: fixtureContract,
++    verifyMarker: false,
++    ...ifDefined('prepare', prepare),
++  });
++  await using db = await serverless.connect({ url });
++  const prepared = await db.prepare({ id: 'pg/int4@1' }, (p) =>
++    db.sql.public.users
++      .select('id')
++      .where((f, fns) => fns.eq(f.id, p.id))
++      .build(),
++  );
++  await prepared.query(db.runtime(), { id: 41 }).toArray();
++  await prepared.query(db.runtime(), { id: 42 }).toArray();
++  return sentRequests();
++}
++
++const withHandle = [
++  { params: [41], hasHandle: true },
++  { params: [42], hasHandle: true },
++];
++const withoutHandle = [
++  { params: [41], hasHandle: false },
++  { params: [42], hasHandle: false },
++];
++
++beforeEach(() => {
++  recorded.requests.length = 0;
++});
++
++describe.each([
++  ['postgres()', runPreparedQueryThroughPostgres],
++  ['postgresServerless()', runPreparedQueryThroughServerless],
++])('the %s prepare option', (_facade, runPreparedQuery) => {
++  it('hands the driver a prepared-statement handle by default', async () => {
++    expect(await runPreparedQuery(undefined)).toEqual(withHandle);
++  });
++
++  it('hands the driver a prepared-statement handle when prepare is database', async () => {
++    expect(await runPreparedQuery('database')).toEqual(withHandle);
++  });
++
++  it('sends prepared statements without a handle when prepare is client', async () => {
++    expect(await runPreparedQuery('client')).toEqual(withoutHandle);
++  });
++});

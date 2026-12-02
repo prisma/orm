@@ -1,0 +1,279 @@
+diff --git a/packages/1-framework/1-core/framework-components/src/control/control-instances.ts b/packages/1-framework/1-core/framework-components/src/control/control-instances.ts
+index b839df977bda..5013f68f5d43 100644
+--- a/packages/1-framework/1-core/framework-components/src/control/control-instances.ts
++++ b/packages/1-framework/1-core/framework-components/src/control/control-instances.ts
+@@ -100,9 +100,16 @@ export interface ControlFamilyInstance<TFamilyId extends string, TSchemaIR>
+     readonly space?: string;
+   }): Promise<readonly LedgerEntryRecord[]>;
+ 
++  /**
++   * Reads the live database schema. `schema` selects the single schema to
++   * read and only applies when no `contract` is given — a contract carries
++   * its own declared namespaces, which the target walks instead. Targets
++   * without a schema namespace (SQLite, Mongo) ignore it.
++   */
+   introspect(options: {
+     readonly driver: ControlDriverInstance<TFamilyId, string>;
+     readonly contract?: unknown;
++    readonly schema?: string;
+   }): Promise<TSchemaIR>;
+ }
+ 
+diff --git a/packages/1-framework/3-tooling/cli/src/control-api/client.ts b/packages/1-framework/3-tooling/cli/src/control-api/client.ts
+index ebd5962ed544..40a9973976cd 100644
+--- a/packages/1-framework/3-tooling/cli/src/control-api/client.ts
++++ b/packages/1-framework/3-tooling/cli/src/control-api/client.ts
+@@ -537,10 +537,6 @@ class ControlClientImpl implements ControlClient {
+     await this.connectWithProgress(options?.connection, 'introspect', onProgress);
+     const { driver, familyInstance } = await this.ensureConnected();
+ 
+-    // TODO: Pass schema option to familyInstance.introspect when schema filtering is implemented
+-    const _schema = options?.schema;
+-    void _schema;
+-
+     // Emit introspect span
+     onProgress?.({
+       action: 'introspect',
+@@ -550,7 +546,10 @@ class ControlClientImpl implements ControlClient {
+     });
+ 
+     try {
+-      const result = await familyInstance.introspect({ driver });
++      const result = await familyInstance.introspect({
++        driver,
++        ...ifDefined('schema', options?.schema),
++      });
+ 
+       onProgress?.({
+         action: 'introspect',
+diff --git a/packages/1-framework/3-tooling/cli/src/control-api/types.ts b/packages/1-framework/3-tooling/cli/src/control-api/types.ts
+index ef5caa1f71ca..b4e3628490c6 100644
+--- a/packages/1-framework/3-tooling/cli/src/control-api/types.ts
++++ b/packages/1-framework/3-tooling/cli/src/control-api/types.ts
+@@ -271,7 +271,8 @@ export interface DbVerifyOptions {
+  */
+ export interface IntrospectOptions {
+   /**
+-   * Optional schema name to introspect.
++   * Schema to introspect. Postgres reads this schema instead of its `public`
++   * default; targets without a schema namespace (SQLite, Mongo) ignore it.
+    */
+   readonly schema?: string;
+   /**
+diff --git a/packages/1-framework/3-tooling/cli/test/control-api/client.test.ts b/packages/1-framework/3-tooling/cli/test/control-api/client.test.ts
+index ba16723573d5..89998e55e02a 100644
+--- a/packages/1-framework/3-tooling/cli/test/control-api/client.test.ts
++++ b/packages/1-framework/3-tooling/cli/test/control-api/client.test.ts
+@@ -64,8 +64,12 @@ function createMockComponents() {
+     close: async () => {},
+   } as unknown as ControlDriverInstance<string, string>;
+ 
++  const mockIntrospect = vi.fn(
++    async (_options: { driver: unknown; contract?: unknown; schema?: string }) => ({ tables: [] }),
++  );
++
+   const mockFamilyInstance = {
+-    introspect: async () => ({ tables: [] }),
++    introspect: mockIntrospect,
+     deserializeContract: (ir: unknown) => ir as Contract,
+     readMarker: async () => null,
+     readLedger: async () => [],
+@@ -146,6 +150,7 @@ function createMockComponents() {
+   return {
+     mockDriver,
+     mockFamilyInstance,
++    mockIntrospect,
+     mockFamily,
+     mockTarget,
+     mockAdapter,
+@@ -421,6 +426,52 @@ describe('ControlClient progress emission', () => {
+       );
+       expect(introspectStart).toBeDefined();
+     });
++
++    it('forwards the schema option to the family instance', async () => {
++      const {
++        mockFamily,
++        mockTarget,
++        mockAdapter,
++        mockDriverDescriptor,
++        mockIntrospect,
++        mockDriver,
++      } = createMockComponents();
++
++      const client = createControlClient({
++        family: mockFamily,
++        target: mockTarget,
++        adapter: mockAdapter,
++        driver: mockDriverDescriptor,
++      });
++
++      await client.introspect({ connection: 'postgres://test', schema: 'sales' });
++      await client.close();
++
++      expect(mockIntrospect).toHaveBeenCalledWith({ driver: mockDriver, schema: 'sales' });
++    });
++
++    it('omits schema when the caller did not request one', async () => {
++      const {
++        mockFamily,
++        mockTarget,
++        mockAdapter,
++        mockDriverDescriptor,
++        mockIntrospect,
++        mockDriver,
++      } = createMockComponents();
++
++      const client = createControlClient({
++        family: mockFamily,
++        target: mockTarget,
++        adapter: mockAdapter,
++        driver: mockDriverDescriptor,
++      });
++
++      await client.introspect({ connection: 'postgres://test' });
++      await client.close();
++
++      expect(mockIntrospect).toHaveBeenCalledWith({ driver: mockDriver });
++    });
+   });
+ 
+   describe('emit()', () => {
+diff --git a/packages/2-sql/9-family/src/core/control-instance.ts b/packages/2-sql/9-family/src/core/control-instance.ts
+index 4f7ab70a3a3d..bf83f9ce16bc 100644
+--- a/packages/2-sql/9-family/src/core/control-instance.ts
++++ b/packages/2-sql/9-family/src/core/control-instance.ts
+@@ -274,9 +274,14 @@ export interface SqlControlFamilyInstance
+     readonly configPath?: string;
+   }): Promise<SignDatabaseResult>;
+ 
++  /**
++   * Reads the live database schema. `schema` names the single schema to read
++   * and only applies when no `contract` is given; see `SqlControlAdapter.introspect`.
++   */
+   introspect(options: {
+     readonly driver: SqlControlDriverInstance<string>;
+     readonly contract?: unknown;
++    readonly schema?: string;
+   }): Promise<SqlSchemaIRNode>;
+ 
+   inferPslContract(schemaIR: SqlSchemaIRNode): PslDocumentAst;
+@@ -994,8 +999,9 @@ export function createSqlFamilyInstance<TTargetId extends string>(
+     async introspect(options: {
+       readonly driver: SqlControlDriverInstance<string>;
+       readonly contract?: unknown;
++      readonly schema?: string;
+     }): Promise<SqlSchemaIRNode> {
+-      return getControlAdapter().introspect(options.driver, options.contract);
++      return getControlAdapter().introspect(options.driver, options.contract, options.schema);
+     },
+ 
+     inferPslContract(schemaIR: SqlSchemaIRNode): PslDocumentAst {
+diff --git a/packages/2-sql/9-family/test/control-instance.introspect.test.ts b/packages/2-sql/9-family/test/control-instance.introspect.test.ts
+new file mode 100644
+index 000000000000..11cd5685f157
+--- /dev/null
++++ b/packages/2-sql/9-family/test/control-instance.introspect.test.ts
+@@ -0,0 +1,102 @@
++import type {
++  ControlFamilyDescriptor,
++  ControlTargetDescriptor,
++} from '@internal/framework-components/control';
++import { createControlStack } from '@internal/framework-components/control';
++import type { SqlControlDriverInstance } from '@internal/sql-contract/types';
++import { SqlSchemaIR } from '@internal/sql-schema-ir/types';
++import { describe, expect, it } from 'vitest';
++import type { SqlControlAdapter } from '../src/core/control-adapter';
++import { createSqlFamilyInstance } from '../src/core/control-instance';
++
++type IntrospectCall = {
++  readonly contract: unknown;
++  readonly schema: string | undefined;
++};
++
++function makeStack(calls: IntrospectCall[]) {
++  const adapterStub = {
++    familyId: 'sql',
++    targetId: 'postgres',
++    introspect: async (
++      _driver: SqlControlDriverInstance<'postgres'>,
++      contract?: unknown,
++      schema?: string,
++    ) => {
++      calls.push({ contract, schema });
++      return new SqlSchemaIR({ tables: {} });
++    },
++  } as unknown as SqlControlAdapter<string>;
++
++  return createControlStack({
++    family: {
++      kind: 'family',
++      id: 'sql',
++      familyId: 'sql',
++      version: '0.0.1',
++      create: (() => ({})) as unknown as ControlFamilyDescriptor<'sql'>['create'],
++      emission: {
++        id: 'sql',
++        generateStorageType: () => '{ readonly storageHash: StorageHash }',
++        generateModelStorageType: () => 'Record<string, never>',
++        getFamilyImports: () => [],
++        getFamilyTypeAliases: () => '',
++        getTypeMapsExpression: () => 'unknown',
++        getContractWrapper: (base: string) => `export type Contract = ${base};`,
++      },
++    },
++    target: {
++      kind: 'target',
++      id: 'postgres',
++      version: '0.0.1',
++      familyId: 'sql',
++      targetId: 'postgres',
++      contractSerializer: {
++        deserializeContract: (json) => json as never,
++        serializeContract: (contract) => contract as never,
++      },
++      create: () => ({ familyId: 'sql', targetId: 'postgres' }),
++    } as ControlTargetDescriptor<'sql', 'postgres'>,
++    adapter: {
++      kind: 'adapter',
++      id: 'postgres',
++      version: '0.0.1',
++      familyId: 'sql',
++      targetId: 'postgres',
++      create: (() => adapterStub) as unknown as (stack: unknown) => never,
++    },
++    extensions: [],
++  });
++}
++
++describe('SqlFamilyInstance.introspect', () => {
++  const driver = {} as SqlControlDriverInstance<string>;
++
++  it('forwards the requested schema to the control adapter', async () => {
++    const calls: IntrospectCall[] = [];
++    const instance = createSqlFamilyInstance(makeStack(calls));
++
++    await instance.introspect({ driver, schema: 'sales' });
++
++    expect(calls).toEqual([{ contract: undefined, schema: 'sales' }]);
++  });
++
++  it('leaves the schema undefined so the adapter applies its own default', async () => {
++    const calls: IntrospectCall[] = [];
++    const instance = createSqlFamilyInstance(makeStack(calls));
++
++    await instance.introspect({ driver });
++
++    expect(calls).toEqual([{ contract: undefined, schema: undefined }]);
++  });
++
++  it('passes the contract alongside the schema for contract-guided walks', async () => {
++    const calls: IntrospectCall[] = [];
++    const instance = createSqlFamilyInstance(makeStack(calls));
++    const contract = { marker: 'contract' };
++
++    await instance.introspect({ driver, contract, schema: 'sales' });
++
++    expect(calls).toEqual([{ contract, schema: 'sales' }]);
++  });
++});

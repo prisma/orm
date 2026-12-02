@@ -1,0 +1,115 @@
+diff --git a/packages/3-targets/postgres/1-target/src/core/migrations/issue-planner.ts b/packages/3-targets/postgres/1-target/src/core/migrations/issue-planner.ts
+index 6067c92451ec..ed76fb311ad9 100644
+--- a/packages/3-targets/postgres/1-target/src/core/migrations/issue-planner.ts
++++ b/packages/3-targets/postgres/1-target/src/core/migrations/issue-planner.ts
+@@ -442,23 +442,32 @@ export function emissionSchemaName(ctx: StrategyContext, ddlSchemaName: string):
+  * The generic differ is total: a missing/extra table (or column) emits an
+  * issue for itself AND for every node in its subtree. `CreateTable`/`DropTable`
+  * and `AddColumn`/`DropColumn` already account for the whole subtree, so the
+- * nested issues are redundant — coalescing drops any issue whose path is a
+- * strict descendant of a `not-found`/`not-expected` issue's path. Run over the
++ * nested issues are redundant — coalescing drops strict descendants of
++ * missing or extra nodes with children. Run over the
+  * relational subset ONLY (policy issues and synthesized namespace issues are
+  * handled on their own paths, never coalesced against tables).
+  */
+ export function coalesceSubtreeIssues<TNode extends DiffableNode = DiffableNode>(
+   issues: readonly SchemaDiffIssue<TNode>[],
+ ): readonly SchemaDiffIssue<TNode>[] {
+-  const collapsingPaths = issues
+-    .filter((issue) => issueOutcome(issue) !== 'not-equal')
+-    .map((issue) => issue.path);
++  const collapsingIssues = new Set(
++    issues.filter(
++      (issue) =>
++        issueOutcome(issue) !== 'not-equal' &&
++        ((issue.expected ?? issue.actual)?.children().length ?? 0) > 0,
++    ),
++  );
++  const collapsingPaths = [...collapsingIssues].map((issue) => issue.path);
+   if (collapsingPaths.length === 0) return issues;
+   const isCollapsed = (issue: SchemaDiffIssue<TNode>) =>
+     collapsingPaths.some((ancestor) => isStrictDescendantPath(issue.path, ancestor));
+   const collapsed = issues.filter(isCollapsed);
+   const kept = issues.filter((issue) => !isCollapsed(issue));
+-  const inherited = new Map(kept.map((issue) => [issue, subtreeDependencies(issue, collapsed)]));
++  const inherited = new Map(
++    kept
++      .filter((issue) => collapsingIssues.has(issue))
++      .map((issue) => [issue, subtreeDependencies(issue, collapsed)]),
++  );
+   const dependsOnTarget = (from: SchemaDiffIssue<TNode>, to: SchemaDiffIssue<TNode>) =>
+     (inherited.get(from) ?? []).some((path) => samePath(path, to.path));
+   return kept.map((issue) => {
+diff --git a/test/integration/test/cli-journeys/db-init-role-schema-collision.e2e.test.ts b/test/integration/test/cli-journeys/db-init-role-schema-collision.e2e.test.ts
+new file mode 100644
+index 000000000000..b845460fb029
+--- /dev/null
++++ b/test/integration/test/cli-journeys/db-init-role-schema-collision.e2e.test.ts
+@@ -0,0 +1,66 @@
++import { writeFileSync } from 'node:fs';
++import { join } from 'node:path';
++import { describe, expect, it } from 'vitest';
++import { withTempDir } from '../utils/cli-test-helpers';
++import {
++  runContractEmit,
++  runDbInit,
++  setupJourney,
++  sql,
++  timeouts,
++  useDevDatabase,
++} from '../utils/journey-test-helpers';
++
++withTempDir(({ createTempDir }) => {
++  describe('db init on Postgres', () => {
++    const db = useDevDatabase();
++
++    it(
++      'creates tables in schemas named after a role or an extension',
++      async () => {
++        await sql(db.connectionString, 'CREATE ROLE myapp NOLOGIN');
++        const ctx = setupJourney({
++          connectionString: db.connectionString,
++          createTempDir,
++          contractMode: 'psl',
++        });
++        writeFileSync(
++          join(ctx.testDir, 'contract.prisma'),
++          `// use prisma-8
++namespace myapp {
++  model Foo {
++    id Int @id @default(autoincrement())
++    @@map("Foo")
++  }
++}
++
++namespace pg_trgm {
++  extension pg_trgm {}
++
++  model Bar {
++    id Int @id
++    @@map("Bar")
++  }
++}
++`,
++        );
++
++        const emit = await runContractEmit(ctx);
++        expect(emit.exitCode, emit.stderr).toBe(0);
++
++        const init = await runDbInit(ctx);
++        expect(init.exitCode, init.stderr).toBe(0);
++        const tables = await sql(
++          db.connectionString,
++          `SELECT table_schema, table_name FROM information_schema.tables
++           WHERE table_schema IN ('myapp', 'pg_trgm') ORDER BY table_schema, table_name`,
++        );
++        expect(tables.rows).toEqual([
++          { table_schema: 'myapp', table_name: 'Foo' },
++          { table_schema: 'pg_trgm', table_name: 'Bar' },
++        ]);
++      },
++      timeouts.spinUpPpgDev,
++    );
++  });
++});

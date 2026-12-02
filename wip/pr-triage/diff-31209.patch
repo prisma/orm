@@ -1,0 +1,249 @@
+diff --git a/packages/adapter-pg/src/__tests__/pg.test.ts b/packages/adapter-pg/src/__tests__/pg.test.ts
+index ef6cfad0344c..5f2618c35f46 100644
+--- a/packages/adapter-pg/src/__tests__/pg.test.ts
++++ b/packages/adapter-pg/src/__tests__/pg.test.ts
+@@ -279,4 +279,165 @@ describe('PgTransaction', () => {
+     expect(releases).toEqual([expect.any(Error)])
+     expect(pool.totalCount).toBe(0)
+   })
++
++  it('should destroy the connection when ROLLBACK fails after a query timeout (#31144)', async () => {
++    const { pool, adapter, releases } = await setup((text) => {
++      if (text === 'INSERT INTO t VALUES (1)' || text === 'ROLLBACK') {
++        return Promise.reject(new Error('Query read timeout'))
++      }
++      return undefined
++    })
++    const acquired: pg.PoolClient[] = []
++    pool.on('acquire', (client) => acquired.push(client))
++
++    const tx = await adapter.startTransaction()
++
++    await expect(tx.executeRaw({ sql: 'INSERT INTO t VALUES (1)', args: [], argTypes: [] })).rejects.toThrow(
++      'Query read timeout',
++    )
++    await expect(tx.executeRaw({ sql: 'ROLLBACK', args: [], argTypes: [] })).rejects.toThrow('Query read timeout')
++    await tx.rollback()
++
++    expect(releases).toEqual([expect.any(Error)])
++    expect(pool.totalCount).toBe(0)
++
++    // Subsequent caller acquires a fresh connection instead of reusing the aborted transaction socket.
++    const nextOwner = await pool.connect()
++    expect(acquired).toHaveLength(2)
++    expect(acquired[1]).not.toBe(acquired[0])
++    await expect(nextOwner.query('INSERT INTO t VALUES (2)')).resolves.toMatchObject({ rowCount: 0 })
++    nextOwner.release()
++    expect(pool.idleCount).toBe(1)
++  })
++
++  it('should destroy the connection when COMMIT fails and rollback() closes without ROLLBACK SQL', async () => {
++    const { pool, adapter, releases } = await setup((text) => {
++      if (text === 'COMMIT') {
++        return Promise.reject(new Error('Query read timeout'))
++      }
++      return undefined
++    })
++    const tx = await adapter.startTransaction()
++
++    await expect(tx.executeRaw({ sql: 'COMMIT', args: [], argTypes: [] })).rejects.toThrow('Query read timeout')
++    await tx.rollback()
++
++    expect(releases).toEqual([expect.any(Error)])
++    expect(pool.totalCount).toBe(0)
++  })
++
++  it('should destroy the connection if a client query times out and rollback() is called directly', async () => {
++    const { pool, adapter, releases } = await setup((text) => {
++      if (text === 'SELECT slow') {
++        return Promise.reject(new Error('Query read timeout'))
++      }
++      return undefined
++    })
++    const tx = await adapter.startTransaction()
++
++    await expect(tx.executeRaw({ sql: 'SELECT slow', args: [], argTypes: [] })).rejects.toThrow('Query read timeout')
++    await tx.rollback()
++
++    expect(releases).toEqual([expect.any(Error)])
++    expect(pool.totalCount).toBe(0)
++  })
++
++  it('should reuse the connection when ROLLBACK succeeds after a client query timeout recovers', async () => {
++    const { pool, adapter, releases } = await setup((text) => {
++      if (text === 'SELECT slow') {
++        return Promise.reject(new Error('Query read timeout'))
++      }
++      return undefined
++    })
++    const tx = await adapter.startTransaction()
++
++    await expect(tx.executeRaw({ sql: 'SELECT slow', args: [], argTypes: [] })).rejects.toThrow('Query read timeout')
++    await expect(tx.executeRaw({ sql: 'ROLLBACK', args: [], argTypes: [] })).resolves.toBe(0)
++    await tx.rollback()
++
++    expect(releases).toEqual([undefined])
++    expect(pool.idleCount).toBe(1)
++    expect(pool.totalCount).toBe(1)
++  })
++
++  it('should reuse the connection after a PostgreSQL DatabaseError followed by clean ROLLBACK', async () => {
++    const dbError = new DatabaseError('duplicate key value violates unique constraint', 0, 'error')
++    dbError.code = '23505'
++    dbError.severity = 'ERROR'
++
++    const { pool, adapter, releases } = await setup((text) => {
++      if (text === 'INSERT INTO t VALUES (1)') {
++        return Promise.reject(dbError)
++      }
++      return undefined
++    })
++    const tx = await adapter.startTransaction()
++
++    await expect(tx.executeRaw({ sql: 'INSERT INTO t VALUES (1)', args: [], argTypes: [] })).rejects.toMatchObject({
++      name: 'DriverAdapterError',
++      cause: { kind: 'UniqueConstraintViolation' },
++    })
++    await expect(tx.executeRaw({ sql: 'ROLLBACK', args: [], argTypes: [] })).resolves.toBe(0)
++    await tx.rollback()
++
++    expect(releases).toEqual([undefined])
++    expect(pool.idleCount).toBe(1)
++    expect(pool.totalCount).toBe(1)
++  })
++
++  it('should not treat ROLLBACK TO SAVEPOINT as closing the outer transaction', async () => {
++    const dbError = new DatabaseError('savepoint does not exist', 0, 'error')
++    dbError.code = '3B001'
++    dbError.severity = 'ERROR'
++
++    const { pool, adapter, releases } = await setup((text) => {
++      if (text === 'ROLLBACK TO SAVEPOINT sp_1') {
++        return Promise.reject(dbError)
++      }
++      return undefined
++    })
++    const tx = await adapter.startTransaction()
++
++    await expect(tx.rollbackToSavepoint!('sp_1')).rejects.toMatchObject({
++      name: 'DriverAdapterError',
++      cause: { kind: 'postgres', code: '3B001' },
++    })
++    await expect(tx.executeRaw({ sql: 'ROLLBACK', args: [], argTypes: [] })).resolves.toBe(0)
++    await tx.rollback()
++
++    expect(releases).toEqual([undefined])
++    expect(pool.idleCount).toBe(1)
++  })
++
++  it('should keep earlier query timeout taint across savepoint rollback and recognize AND NO CHAIN', async () => {
++    const { pool, adapter, releases } = await setup((text) => {
++      if (text === 'SELECT slow') {
++        return Promise.reject(new Error('Query read timeout'))
++      }
++      return undefined
++    })
++
++    // Savepoint rollback must not clear an earlier timeout taint.
++    const tx1 = await adapter.startTransaction()
++    await expect(tx1.executeRaw({ sql: 'SELECT slow', args: [], argTypes: [] })).rejects.toThrow('Query read timeout')
++    await expect(tx1.rollbackToSavepoint!('sp_1')).resolves.toBeUndefined()
++    await tx1.rollback()
++
++    expect(releases).toEqual([expect.any(Error)])
++    expect(pool.totalCount).toBe(0)
++
++    // ROLLBACK AND NO CHAIN ends the transaction and clears taint, whereas AND CHAIN starts a new one.
++    const tx2 = await adapter.startTransaction()
++    await expect(tx2.executeRaw({ sql: 'SELECT slow', args: [], argTypes: [] })).rejects.toThrow('Query read timeout')
++    await expect(tx2.executeRaw({ sql: 'ROLLBACK AND CHAIN', args: [], argTypes: [] })).resolves.toBe(0)
++    await tx2.rollback()
++    expect(pool.totalCount).toBe(0)
++
++    const tx3 = await adapter.startTransaction()
++    await expect(tx3.executeRaw({ sql: 'SELECT slow', args: [], argTypes: [] })).rejects.toThrow('Query read timeout')
++    await expect(tx3.executeRaw({ sql: 'ROLLBACK AND NO CHAIN', args: [], argTypes: [] })).resolves.toBe(0)
++    await tx3.rollback()
++    expect(pool.idleCount).toBe(1)
++    expect(pool.totalCount).toBe(1)
++  })
+ })
+diff --git a/packages/adapter-pg/src/pg.ts b/packages/adapter-pg/src/pg.ts
+index 11b360356a6d..6a22bc38a578 100644
+--- a/packages/adapter-pg/src/pg.ts
++++ b/packages/adapter-pg/src/pg.ts
+@@ -134,6 +134,7 @@ class PgQueryable<ClientT extends StdClient | TransactionClient> implements SqlQ
+ class PgTransaction extends PgQueryable<TransactionClient> implements Transaction {
+   private closed = false
+   private runningStatements = 0
++  private connectionTainted = false
+ 
+   constructor(
+     client: pg.PoolClient,
+@@ -152,9 +153,24 @@ class PgTransaction extends PgQueryable<TransactionClient> implements Transactio
+       })
+     }
+ 
++    const isCloseStatement = isTransactionCloseSql(query.sql)
++
+     this.runningStatements++
+     try {
+-      return await super.performIO(query)
++      const result = await super.performIO(query)
++      if (isCloseStatement) {
++        this.connectionTainted = false
++      }
++      return result
++    } catch (error) {
++      // Release with an error on close() if COMMIT/ROLLBACK did not complete
++      // cleanly, or if a query timed out client-side while still potentially
++      // active on the wire (e.g., pg's `query_timeout`), so pg-pool evicts the
++      // connection instead of lending it out still inside a transaction.
++      if (isCloseStatement || isUnsettledClientTimeout(error, this.client)) {
++        this.connectionTainted = true
++      }
++      throw error
+     } finally {
+       this.runningStatements--
+     }
+@@ -163,8 +179,9 @@ class PgTransaction extends PgQueryable<TransactionClient> implements Transactio
+   /**
+    * Closes the transaction at most once. Once the pool has lent the client to
+    * a new owner, a second `release()` would corrupt the pool's bookkeeping, so
+-   * it is skipped. A client with a statement still running is released with an
+-   * error so the pool destroys it instead of lending out a busy connection.
++   * it is skipped. A client with a statement still running, a failed close
++   * statement, or an unsettled client-side query timeout is released with an
++   * error so the pool destroys it instead of lending out a dirty connection.
+    */
+   private close(): void {
+     if (this.closed) {
+@@ -177,6 +194,8 @@ class PgTransaction extends PgQueryable<TransactionClient> implements Transactio
+     } finally {
+       if (this.runningStatements > 0) {
+         this.client.release(new Error('Transaction closed with a statement still running'))
++      } else if (this.connectionTainted || hasActiveWireQuery(this.client)) {
++        this.client.release(new Error('Transaction closed without a clean completion'))
+       } else {
+         this.client.release()
+       }
+@@ -378,3 +397,19 @@ export class PrismaPgAdapterFactory implements SqlMigrationAwareDriverAdapterFac
+     })
+   }
+ }
++
++const TRANSACTION_CLOSE_SQL_RE = /^(?:COMMIT|ROLLBACK)(?:\s+(?:TRANSACTION|WORK))?(?:\s+AND\s+NO\s+CHAIN)?$/i
++
++/** Returns true for top-level transaction termination SQL statements (not savepoints). */
++function isTransactionCloseSql(sql: string): boolean {
++  const normalized = sql.trim().replace(/;+$/, '').trim()
++  return TRANSACTION_CLOSE_SQL_RE.test(normalized)
++}
++
++function hasActiveWireQuery(client: TransactionClient): boolean {
++  return (client as unknown as { activeQuery?: unknown }).activeQuery != null
++}
++
++function isUnsettledClientTimeout(error: unknown, client: TransactionClient): boolean {
++  return hasActiveWireQuery(client) || (error instanceof Error && error.message === 'Query read timeout')
++}

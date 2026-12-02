@@ -1,0 +1,448 @@
+diff --git a/packages/adapter-neon/src/__tests__/errors.test.ts b/packages/adapter-neon/src/__tests__/errors.test.ts
+index 363a434f864d..d8c426660311 100644
+--- a/packages/adapter-neon/src/__tests__/errors.test.ts
++++ b/packages/adapter-neon/src/__tests__/errors.test.ts
+@@ -3,6 +3,36 @@ import { describe, expect, it } from 'vitest'
+ import { convertDriverError } from '../errors'
+ 
+ describe('convertDriverError', () => {
++  it('should handle UniqueConstraintViolation (23505) with only detail', () => {
++    const error = { code: '23505', message: 'msg', severity: 'ERROR', detail: 'Key (id)' }
++    expect(convertDriverError(error)).toEqual({
++      kind: 'UniqueConstraintViolation',
++      constraint: { fields: ['id'] },
++      originalCode: error.code,
++      originalMessage: error.message,
++    })
++  })
++
++  it('should handle UniqueConstraintViolation (23505) with constraint', () => {
++    const error = { code: '23505', message: 'msg', severity: 'ERROR', detail: 'Key (id)', constraint: 'users_id_key' }
++    expect(convertDriverError(error)).toEqual({
++      kind: 'UniqueConstraintViolation',
++      constraint: { index: 'users_id_key' },
++      originalCode: error.code,
++      originalMessage: error.message,
++    })
++  })
++
++  it('should handle UniqueConstraintViolation (23505) with only constraint', () => {
++    const error = { code: '23505', message: 'msg', severity: 'ERROR', constraint: 'users_email_key' }
++    expect(convertDriverError(error)).toEqual({
++      kind: 'UniqueConstraintViolation',
++      constraint: { index: 'users_email_key' },
++      originalCode: error.code,
++      originalMessage: error.message,
++    })
++  })
++
+   it.each(['40001', '40P01'])('should handle TransactionWriteConflict (%s)', (code) => {
+     const error = { code, message: 'msg', severity: 'ERROR' }
+     expect(convertDriverError(error)).toEqual({
+diff --git a/packages/adapter-neon/src/errors.ts b/packages/adapter-neon/src/errors.ts
+index 31efbcb5bf24..6561560298f0 100644
+--- a/packages/adapter-neon/src/errors.ts
++++ b/packages/adapter-neon/src/errors.ts
+@@ -31,13 +31,23 @@ function mapDriverError(error: DatabaseError): MappedError {
+         message: error.message,
+       }
+     case '23505': {
+-      const fields = error.detail
+-        ?.match(/Key \(([^)]+)\)/)
+-        ?.at(1)
+-        ?.split(', ')
++      let constraint: { fields: string[] } | { index: string } | undefined
++
++      if (error.constraint) {
++        constraint = { index: error.constraint }
++      } else {
++        const fields = error.detail
++          ?.match(/Key \(([^)]+)\)/)
++          ?.at(1)
++          ?.split(', ')
++        if (fields !== undefined) {
++          constraint = { fields }
++        }
++      }
++
+       return {
+         kind: 'UniqueConstraintViolation',
+-        constraint: fields !== undefined ? { fields } : undefined,
++        constraint,
+       }
+     }
+     case '23502': {
+diff --git a/packages/client-engine-runtime/src/user-facing-error.test.ts b/packages/client-engine-runtime/src/user-facing-error.test.ts
+index 67bffb3c66b7..a25592fb44bc 100644
+--- a/packages/client-engine-runtime/src/user-facing-error.test.ts
++++ b/packages/client-engine-runtime/src/user-facing-error.test.ts
+@@ -188,3 +188,60 @@ test('rethrowAsUserFacing still wraps specifically-mapped kinds with their dedic
+     expect(userFacing.message).toBe('Unique constraint failed on the fields: (`email`)')
+   }
+ })
++
++test.each([
++  {
++    label: 'P2002 with fields sets meta.target to the field names',
++    cause: { kind: 'UniqueConstraintViolation', constraint: { fields: ['email'] } },
++    expectedCode: 'P2002',
++    expectedMeta: { target: ['email'] },
++  },
++  {
++    label: 'P2002 with only an index sets meta.target to the index name',
++    cause: { kind: 'UniqueConstraintViolation', constraint: { index: 'User_email_key' } },
++    expectedCode: 'P2002',
++    expectedMeta: { target: 'User_email_key' },
++  },
++  {
++    label: 'P2002 without constraint details sets meta.target to null',
++    cause: { kind: 'UniqueConstraintViolation' },
++    expectedCode: 'P2002',
++    expectedMeta: { target: null },
++  },
++  {
++    label: 'P2003 with fields sets meta.constraint to the field names',
++    cause: { kind: 'ForeignKeyConstraintViolation', constraint: { fields: ['authorId'] } },
++    expectedCode: 'P2003',
++    expectedMeta: { constraint: ['authorId'] },
++  },
++  {
++    label: 'P2003 with only an index sets meta.constraint to the index name',
++    cause: { kind: 'ForeignKeyConstraintViolation', constraint: { index: 'Post_authorId_fkey' } },
++    expectedCode: 'P2003',
++    expectedMeta: { constraint: 'Post_authorId_fkey' },
++  },
++  {
++    label: 'P2003 with a foreign key constraint sets meta.constraint to null',
++    cause: { kind: 'ForeignKeyConstraintViolation', constraint: { foreignKey: {} } },
++    expectedCode: 'P2003',
++    expectedMeta: { constraint: null },
++  },
++  {
++    label: 'P2011 with fields sets meta.constraint to the field names',
++    cause: { kind: 'NullConstraintViolation', constraint: { fields: ['email'] } },
++    expectedCode: 'P2011',
++    expectedMeta: { constraint: ['email'] },
++  },
++])('rethrowAsUserFacing constraint meta: $label', ({ cause, expectedCode, expectedMeta }) => {
++  const error = makeDriverAdapterError(cause)
++
++  try {
++    rethrowAsUserFacing(error)
++    throw new Error('expected rethrowAsUserFacing to throw')
++  } catch (e) {
++    expect(e).toBeInstanceOf(UserFacingError)
++    const userFacing = e as UserFacingError
++    expect(userFacing.code).toBe(expectedCode)
++    expect(userFacing.meta).toEqual({ driverAdapterError: error, ...expectedMeta })
++  }
++})
+diff --git a/packages/client-engine-runtime/src/user-facing-error.ts b/packages/client-engine-runtime/src/user-facing-error.ts
+index 362e5026af35..6e4f3e2b0b50 100644
+--- a/packages/client-engine-runtime/src/user-facing-error.ts
++++ b/packages/client-engine-runtime/src/user-facing-error.ts
+@@ -2,6 +2,8 @@ import { DriverAdapterError, isDriverAdapterError } from '@prisma/driver-adapter
+ 
+ import { assertNever, safeJsonStringify } from './utils'
+ 
++type Constraint = { fields: string[] } | { index: string } | { foreignKey: {} }
++
+ export class UserFacingError extends Error {
+   name = 'UserFacingError'
+   code: string
+@@ -34,7 +36,7 @@ export function rethrowAsUserFacing(error: any): never {
+   const code = getErrorCode(error)
+   const message = renderErrorMessage(error)
+   if (code !== undefined && message !== undefined) {
+-    throw new UserFacingError(message, code, { driverAdapterError: error })
++    throw new UserFacingError(message, code, getErrorMeta(error))
+   }
+ 
+   // No specific mapping exists for this error kind. For database-specific
+@@ -181,6 +183,50 @@ function getErrorCode(err: DriverAdapterError): string | undefined {
+   }
+ }
+ 
++/**
++ * Builds the `meta` object for a mapped driver adapter error. In addition to
++ * the raw `driverAdapterError`, it populates the documented meta fields for
++ * constraint violations (`target` for P2002, `constraint` for P2003/P2011),
++ * mirroring the corresponding user-facing errors in prisma-engines
++ * (`UniqueKeyViolation`, `ForeignKeyViolation`, `NullConstraintViolation`).
++ */
++function getErrorMeta(err: DriverAdapterError): Record<string, unknown> {
++  const meta: Record<string, unknown> = {
++    driverAdapterError: err,
++  }
++
++  switch (err.cause.kind) {
++    case 'UniqueConstraintViolation':
++      meta.target = constraintToMetaField(err.cause.constraint)
++      break
++    case 'ForeignKeyConstraintViolation':
++    case 'RestrictViolation':
++    case 'NullConstraintViolation':
++      meta.constraint = constraintToMetaField(err.cause.constraint)
++      break
++  }
++
++  return meta
++}
++
++/**
++ * Converts a constraint description to its representation in the `meta`
++ * object: the list of field names when the fields are known, the index name
++ * when only the index is known, and `null` otherwise. This matches the
++ * untagged serialization of the `DatabaseConstraint` enum in prisma-engines.
++ */
++function constraintToMetaField(constraint?: Constraint): string[] | string | null {
++  if (constraint !== undefined) {
++    if ('fields' in constraint) {
++      return constraint.fields
++    }
++    if ('index' in constraint) {
++      return constraint.index
++    }
++  }
++  return null
++}
++
+ function renderErrorMessage(err: DriverAdapterError): string | undefined {
+   switch (err.cause.kind) {
+     case 'AuthenticationFailed': {
+@@ -260,7 +306,7 @@ function renderErrorMessage(err: DriverAdapterError): string | undefined {
+   }
+ }
+ 
+-function renderConstraint(constraint?: { fields: string[] } | { index: string } | { foreignKey: {} }): string {
++function renderConstraint(constraint?: Constraint): string {
+   if (constraint && 'fields' in constraint) {
+     return `fields: (${constraint.fields.map((field) => `\`${field}\``).join(', ')})`
+   } else if (constraint && 'index' in constraint) {
+diff --git a/packages/client/tests/functional/extensions/__snapshots__/itx.ts.snap b/packages/client/tests/functional/extensions/__snapshots__/itx.ts.snap
+index 76ee8a49364e..25371729a1a6 100644
+--- a/packages/client/tests/functional/extensions/__snapshots__/itx.ts.snap
++++ b/packages/client/tests/functional/extensions/__snapshots__/itx.ts.snap
+@@ -165,7 +165,7 @@ exports[`extensions.itx (provider=postgresql, js_neon) extended client in itx ca
+ Invalid \`prisma.user.create()\` invocation:
+ 
+ 
+-Unique constraint failed on the fields: (\`email\`)"
++Unique constraint failed on the constraint: \`User_email_key\`"
+ `;
+ 
+ exports[`extensions.itx (provider=postgresql, js_neon) extended client in itx can rollback via normal call 1`] = `
+@@ -177,7 +177,7 @@ Invalid \`tx.user.create()\` invocation in
+   XX })
+   XX 
+ → XX await tx.user.create(
+-Unique constraint failed on the fields: (\`email\`)"
++Unique constraint failed on the constraint: \`User_email_key\`"
+ `;
+ 
+ exports[`extensions.itx (provider=postgresql, js_pg) extended client in itx can rollback via custom call 1`] = `
+diff --git a/packages/client/tests/functional/extensions/__snapshots__/tx.ts.snap b/packages/client/tests/functional/extensions/__snapshots__/tx.ts.snap
+index 620cd1ca4fd9..5a7862e00eef 100644
+--- a/packages/client/tests/functional/extensions/__snapshots__/tx.ts.snap
++++ b/packages/client/tests/functional/extensions/__snapshots__/tx.ts.snap
+@@ -165,7 +165,7 @@ exports[`extensions.tx (provider=postgresql, js_neon) extended client in tx can
+ Invalid \`prisma.user.create()\` invocation:
+ 
+ 
+-Unique constraint failed on the fields: (\`email\`)"
++Unique constraint failed on the constraint: \`User_email_key\`"
+ `;
+ 
+ exports[`extensions.tx (provider=postgresql, js_neon) extended client in tx can rollback via normal call 1`] = `
+@@ -177,7 +177,7 @@ Invalid \`xprisma.user.create()\` invocation in
+   XX   },
+   XX }),
+ → XX xprisma.user.create(
+-Unique constraint failed on the fields: (\`email\`)"
++Unique constraint failed on the constraint: \`User_email_key\`"
+ `;
+ 
+ exports[`extensions.tx (provider=postgresql, js_pg) extended client in tx can rollback via custom call 1`] = `
+diff --git a/packages/client/tests/functional/interactive-transactions/__snapshots__/tests.ts.snap b/packages/client/tests/functional/interactive-transactions/__snapshots__/tests.ts.snap
+index d5300781e8c3..c6f9e0f512bc 100644
+--- a/packages/client/tests/functional/interactive-transactions/__snapshots__/tests.ts.snap
++++ b/packages/client/tests/functional/interactive-transactions/__snapshots__/tests.ts.snap
+@@ -361,7 +361,7 @@ Invalid \`prisma.user.create()\` invocation in
+   XX   },
+   XX }),
+ → XX prisma.user.create(
+-Unique constraint failed on the fields: (\`email\`)"
++Unique constraint failed on the constraint: \`User_email_key\`"
+ `;
+ 
+ exports[`interactive-transactions (provider=postgresql, js_neon) batching rollback within callback 1`] = `
+@@ -373,7 +373,7 @@ Invalid \`tx.user.create()\` invocation in
+   XX ])
+   XX 
+ → XX await tx.user.create(
+-Unique constraint failed on the fields: (\`email\`)"
++Unique constraint failed on the constraint: \`User_email_key\`"
+ `;
+ 
+ exports[`interactive-transactions (provider=postgresql, js_neon) rollback query 1`] = `
+@@ -385,7 +385,7 @@ Invalid \`prisma.user.create()\` invocation in
+   XX })
+   XX 
+ → XX await prisma.user.create(
+-Unique constraint failed on the fields: (\`email\`)"
++Unique constraint failed on the constraint: \`User_email_key\`"
+ `;
+ 
+ exports[`interactive-transactions (provider=postgresql, js_pg) batching raw rollback 1`] = `
+diff --git a/packages/client/tests/functional/issues/11740-transaction-stored-query/__snapshots__/tests.ts.snap b/packages/client/tests/functional/issues/11740-transaction-stored-query/__snapshots__/tests.ts.snap
+index f5e14a7d44cf..14ddde4b2f2c 100644
+--- a/packages/client/tests/functional/issues/11740-transaction-stored-query/__snapshots__/tests.ts.snap
++++ b/packages/client/tests/functional/issues/11740-transaction-stored-query/__snapshots__/tests.ts.snap
+@@ -201,7 +201,7 @@ Invalid \`prisma.resource.create()\` invocation in
+   XX 
+   XX test('stored query trigger .requestTransaction twice should fail', async () => {
+ → XX   const query = prisma.resource.create(
+-Unique constraint failed on the fields: (\`email\`)"
++Unique constraint failed on the constraint: \`Resource_email_key\`"
+ `;
+ 
+ exports[`issues.11740-transaction-stored-query (provider=postgresql, js_neon) stored query triggered twice should fail but not exit process 1`] = `
+@@ -213,7 +213,7 @@ Invalid \`prisma.resource.create()\` invocation in
+   XX   () => {
+   XX     test('stored query triggered twice should fail but not exit process', async () => {
+ → XX       const query = prisma.resource.create(
+-Unique constraint failed on the fields: (\`email\`)"
++Unique constraint failed on the constraint: \`Resource_email_key\`"
+ `;
+ 
+ exports[`issues.11740-transaction-stored-query (provider=postgresql, js_pg) stored query trigger .requestTransaction twice should fail 1`] = `
+diff --git a/packages/client/tests/functional/issues/29344-adapter-constraint-meta/_matrix.ts b/packages/client/tests/functional/issues/29344-adapter-constraint-meta/_matrix.ts
+new file mode 100644
+index 000000000000..4b27134ef1c7
+--- /dev/null
++++ b/packages/client/tests/functional/issues/29344-adapter-constraint-meta/_matrix.ts
+@@ -0,0 +1,4 @@
++import { defineMatrix } from '../../_utils/defineMatrix'
++import { sqlProviders } from '../../_utils/providers'
++
++export default defineMatrix(() => [sqlProviders])
+diff --git a/packages/client/tests/functional/issues/29344-adapter-constraint-meta/prisma/_schema.ts b/packages/client/tests/functional/issues/29344-adapter-constraint-meta/prisma/_schema.ts
+new file mode 100644
+index 000000000000..1e1576b3f7d6
+--- /dev/null
++++ b/packages/client/tests/functional/issues/29344-adapter-constraint-meta/prisma/_schema.ts
+@@ -0,0 +1,26 @@
++import { foreignKeyForProvider, idForProvider } from '../../../_utils/idForProvider'
++import testMatrix from '../_matrix'
++
++export default testMatrix.setupSchema(({ provider }) => {
++  return /* Prisma */ `
++    generator client {
++      provider = "prisma-client-js"
++    }
++
++    datasource db {
++      provider = "${provider}"
++    }
++
++    model User {
++      id    ${idForProvider(provider)}
++      email String @unique
++      posts Post[]
++    }
++
++    model Post {
++      id       ${idForProvider(provider)}
++      authorId ${foreignKeyForProvider(provider)}
++      author   User @relation(fields: [authorId], references: [id])
++    }
++  `
++})
+diff --git a/packages/client/tests/functional/issues/29344-adapter-constraint-meta/tests.ts b/packages/client/tests/functional/issues/29344-adapter-constraint-meta/tests.ts
+new file mode 100644
+index 000000000000..5d2bcf903d9c
+--- /dev/null
++++ b/packages/client/tests/functional/issues/29344-adapter-constraint-meta/tests.ts
+@@ -0,0 +1,82 @@
++import { Providers } from '../../_utils/providers'
++import testMatrix from './_matrix'
++// @ts-ignore
++import type { PrismaClient } from './generated/prisma/client'
++
++declare let prisma: PrismaClient
++
++// Regression test for https://github.com/prisma/prisma/issues/29344:
++// constraint violation errors must carry the documented meta fields
++// (`target` for P2002, `constraint` for P2003) and not only the raw
++// `driverAdapterError`.
++testMatrix.setupTestSuite(
++  (suiteConfig) => {
++    test('unique constraint violation (P2002) populates meta.target', async () => {
++      await prisma.user.create({ data: { email: 'user@example.com' } })
++
++      const result = await prisma.user.create({ data: { email: 'user@example.com' } }).catch((e) => e)
++
++      expect(result.name).toEqual('PrismaClientKnownRequestError')
++      expect(result.code).toEqual('P2002')
++
++      switch (suiteConfig.provider) {
++        // The SQLite adapters resolve the violated field names from the error message.
++        case Providers.SQLITE:
++          expect(result.meta.target).toEqual(['email'])
++          break
++        // The PostgreSQL, CockroachDB, and MySQL adapters report the name of
++        // the violated unique index rather than the field names.
++        case Providers.POSTGRESQL:
++        case Providers.COCKROACHDB:
++        case Providers.MYSQL:
++          expect(result.meta.target).toEqual('User_email_key')
++          break
++        // The SQL Server adapter also reports an index name, but its exact
++        // value depends on whether the violation comes from a unique
++        // constraint or a unique index.
++        case Providers.SQLSERVER:
++          expect(typeof result.meta.target).toEqual('string')
++          break
++        default:
++          throw new Error(`Unexpected provider ${suiteConfig.provider}`)
++      }
++    })
++
++    // SQLite adapters don't enable the `foreign_keys` pragma, so foreign keys
++    // are not enforced and the insert below succeeds there.
++    testIf(suiteConfig.provider !== Providers.SQLITE)(
++      'foreign key constraint violation (P2003) populates meta.constraint',
++      async () => {
++        const result = await prisma.post.create({ data: { authorId: 'nonexistent-user-id' } }).catch((e) => e)
++
++        expect(result.name).toEqual('PrismaClientKnownRequestError')
++        expect(result.code).toEqual('P2003')
++
++        switch (suiteConfig.provider) {
++          // Adapters for these providers report the violated constraint name.
++          case Providers.POSTGRESQL:
++          case Providers.COCKROACHDB:
++          case Providers.SQLSERVER:
++            expect(result.meta.constraint).toEqual('Post_authorId_fkey')
++            break
++          // The MySQL adapters resolve the violated field names.
++          case Providers.MYSQL:
++            expect(result.meta.constraint).toEqual(['authorId'])
++            break
++          default:
++            throw new Error(`Unexpected provider ${suiteConfig.provider}`)
++        }
++      },
++    )
++  },
++  {
++    optOut: {
++      from: ['mongodb'],
++      reason: 'the meta.target/meta.constraint mapping under test is specific to SQL driver adapters',
++    },
++    skipDriverAdapter: {
++      from: ['js_planetscale', 'js_d1'],
++      reason: 'these adapters cannot extract the violated constraint from the underlying driver error messages',
++    },
++  },
++)

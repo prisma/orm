@@ -1,0 +1,171 @@
+diff --git a/packages/adapter-pg/src/__tests__/pg.test.ts b/packages/adapter-pg/src/__tests__/pg.test.ts
+index 451005039372..8755e5fcbe30 100644
+--- a/packages/adapter-pg/src/__tests__/pg.test.ts
++++ b/packages/adapter-pg/src/__tests__/pg.test.ts
+@@ -111,6 +111,95 @@ describe('PrismaPgAdapterFactory', () => {
+     await adapter.dispose()
+   })
+ 
++  describe('releasing the connection after a transaction', () => {
++    const sql = (text: string): SqlQuery => ({ sql: text, args: [], argTypes: [] })
++
++    async function startTransaction(query: ReturnType<typeof vi.fn>) {
++      const config: pg.PoolConfig = { user: 'test', password: 'test', database: 'test', port: 5432, host: 'localhost' }
++      const adapter = await new PrismaPgAdapterFactory(config).connect()
++      const mockConnection = {
++        on: vi.fn(),
++        removeListener: vi.fn(),
++        query,
++        release: vi.fn(),
++      }
++      adapter['client'].connect = vi.fn().mockResolvedValue(mockConnection)
++      const transaction = await adapter.startTransaction()
++      return { adapter, transaction, mockConnection }
++    }
++
++    const timeoutOn = (statement: string) =>
++      vi.fn(({ text }: { text: string }) =>
++        text === statement
++          ? Promise.reject(new Error('Query read timeout'))
++          : Promise.resolve({ rows: [], rowCount: 0 }),
++      )
++
++    it('returns the connection to the pool after a ROLLBACK that resolved', async () => {
++      const { adapter, transaction, mockConnection } = await startTransaction(timeoutOn('never'))
++
++      await transaction.executeRaw(sql('ROLLBACK'))
++      await transaction.rollback()
++
++      expect(mockConnection.release).toHaveBeenCalledWith()
++      await adapter.dispose()
++    })
++
++    it('destroys the connection when the ROLLBACK did not resolve', async () => {
++      const { adapter, transaction, mockConnection } = await startTransaction(timeoutOn('ROLLBACK'))
++
++      await expect(transaction.executeRaw(sql('ROLLBACK'))).rejects.toThrow()
++      await transaction.rollback()
++
++      expect(mockConnection.release).toHaveBeenCalledWith(expect.any(Error))
++      await adapter.dispose()
++    })
++
++    it('destroys the connection when the COMMIT did not resolve', async () => {
++      const { adapter, transaction, mockConnection } = await startTransaction(timeoutOn('COMMIT'))
++
++      await expect(transaction.executeRaw(sql('COMMIT'))).rejects.toThrow()
++      await transaction.rollback()
++
++      expect(mockConnection.release).toHaveBeenCalledWith(expect.any(Error))
++      await adapter.dispose()
++    })
++
++    it('destroys the connection when a ROLLBACK sent through queryRaw did not resolve', async () => {
++      const { adapter, transaction, mockConnection } = await startTransaction(timeoutOn('ROLLBACK'))
++
++      await expect(transaction.queryRaw(sql('ROLLBACK'))).rejects.toThrow()
++      await transaction.rollback()
++
++      expect(mockConnection.release).toHaveBeenCalledWith(expect.any(Error))
++      await adapter.dispose()
++    })
++
++    it.each(['rollback work', 'ROLLBACK TRANSACTION', 'COMMIT AND NO CHAIN', 'END', 'ABORT;'])(
++      'destroys the connection when %s did not resolve',
++      async (statement) => {
++        const { adapter, transaction, mockConnection } = await startTransaction(timeoutOn(statement))
++
++        await expect(transaction.executeRaw(sql(statement))).rejects.toThrow()
++        await transaction.rollback()
++
++        expect(mockConnection.release).toHaveBeenCalledWith(expect.any(Error))
++        await adapter.dispose()
++      },
++    )
++
++    it('keeps the connection when only a ROLLBACK TO SAVEPOINT failed', async () => {
++      const { adapter, transaction, mockConnection } = await startTransaction(timeoutOn('ROLLBACK TO SAVEPOINT s1'))
++
++      await expect(transaction.rollbackToSavepoint!('s1')).rejects.toThrow()
++      await transaction.executeRaw(sql('ROLLBACK'))
++      await transaction.rollback()
++
++      expect(mockConnection.release).toHaveBeenCalledWith()
++      await adapter.dispose()
++    })
++  })
++
+   it('should pass generated name when statement name generator is provided', async () => {
+     const mockGenerator = vi.fn(() => 'test-name')
+     const factory = new PrismaPgAdapterFactory('postgresql://test:test@localhost/test', {
+diff --git a/packages/adapter-pg/src/pg.ts b/packages/adapter-pg/src/pg.ts
+index 6a677bdad614..e10ab343652f 100644
+--- a/packages/adapter-pg/src/pg.ts
++++ b/packages/adapter-pg/src/pg.ts
+@@ -131,7 +131,16 @@ class PgQueryable<ClientT extends StdClient | TransactionClient> implements SqlQ
+   }
+ }
+ 
++// `COMMIT`, `ROLLBACK` and their equivalent forms (`END`, `ABORT`, `... WORK`, `... TRANSACTION`).
++// `ROLLBACK TO SAVEPOINT` and `... AND CHAIN` leave the transaction open, so they don't match.
++const TRANSACTION_END = /^\s*(COMMIT|ROLLBACK|END|ABORT)(\s+(WORK|TRANSACTION))?(\s+AND\s+NO\s+CHAIN)?\s*;?\s*$/i
++
+ class PgTransaction extends PgQueryable<TransactionClient> implements Transaction {
++  // Set when a `COMMIT` or `ROLLBACK` sent through `queryRaw` or `executeRaw` did not resolve,
++  // e.g. after `query_timeout` rejected it. The connection may still be inside the transaction, so
++  // it must not go back to the pool.
++  #endFailed = false
++
+   constructor(
+     client: pg.PoolClient,
+     readonly options: TransactionOptions,
+@@ -141,18 +150,47 @@ class PgTransaction extends PgQueryable<TransactionClient> implements Transactio
+     super(client, pgOptions)
+   }
+ 
++  override queryRaw(query: SqlQuery): Promise<SqlResultSet> {
++    return this.trackEnd(query, () => super.queryRaw(query))
++  }
++
++  override executeRaw(query: SqlQuery): Promise<number> {
++    return this.trackEnd(query, () => super.executeRaw(query))
++  }
++
++  private async trackEnd<T>(query: SqlQuery, run: () => Promise<T>): Promise<T> {
++    if (!TRANSACTION_END.test(query.sql)) {
++      return run()
++    }
++
++    this.#endFailed = true
++    const result = await run()
++    this.#endFailed = false
++    return result
++  }
++
+   async commit(): Promise<void> {
+     debug(`[js::commit]`)
+ 
+     this.cleanup?.()
+-    this.client.release()
++    this.release()
+   }
+ 
+   async rollback(): Promise<void> {
+     debug(`[js::rollback]`)
+ 
+     this.cleanup?.()
+-    this.client.release()
++    this.release()
++  }
++
++  private release(): void {
++    if (this.#endFailed) {
++      // `pg-pool` destroys a client released with an error, and the server rolls back the open
++      // transaction when the socket closes.
++      this.client.release(new Error('the transaction did not end cleanly'))
++    } else {
++      this.client.release()
++    }
+   }
+ 
+   async createSavepoint(name: string): Promise<void> {

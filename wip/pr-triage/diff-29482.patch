@@ -1,0 +1,218 @@
+diff --git a/packages/adapter-mariadb/src/conversion.test.ts b/packages/adapter-mariadb/src/conversion.test.ts
+index 2415413d2a93..26c48cacaf41 100644
+--- a/packages/adapter-mariadb/src/conversion.test.ts
++++ b/packages/adapter-mariadb/src/conversion.test.ts
+@@ -1,7 +1,7 @@
+ import * as mariadb from 'mariadb'
+ import { describe, expect, it } from 'vitest'
+ 
+-import { mapRow } from './conversion'
++import { mapArg, mapRow } from './conversion'
+ 
+ describe('mapRow', () => {
+   it('maps datetime columns from object rows to ISO strings', () => {
+@@ -12,6 +12,16 @@ describe('mapRow', () => {
+     expect(result).toEqual(['2024-01-02T03:04:05+00:00'])
+   })
+ 
++  it('maps timestamp columns to UTC ISO strings', () => {
++    // The factory forces timezone: '+00:00', so TIMESTAMP strings from the driver
++    // are always in UTC.  mapRow must treat them as UTC (not local time).
++    const row = { happenedAt: '2025-11-24 15:26:34.887' }
++
++    const result = mapRow(row, [{ type: 'TIMESTAMP' } as unknown as mariadb.FieldInfo])
++
++    expect(result).toEqual(['2025-11-24T15:26:34.887+00:00'])
++  })
++
+   it('maps bigint columns from object rows to strings', () => {
+     const row = { id: 123n }
+ 
+@@ -36,3 +46,19 @@ describe('mapRow', () => {
+     expect(result).toEqual(['2024-01-02T03:04:05.123+00:00', '5', null])
+   })
+ })
++
++describe('mapArg datetime formatting', () => {
++  it('formats a UTC Date as a plain datetime string without offset suffix', () => {
++    const date = new Date('2025-11-24T15:26:34.887Z')
++    const result = mapArg(date, { dbType: 'DATETIME', scalarType: 'datetime', arity: 'scalar' })
++    // MariaDB rejects offset syntax in datetime literals; UTC is enforced
++    // via timezone:'UTC' on the connection config instead.
++    expect(result).toBe('2025-11-24 15:26:34.887')
++  })
++
++  it('formats a UTC Date without milliseconds', () => {
++    const date = new Date('2024-01-01T00:00:00.000Z')
++    const result = mapArg(date, { dbType: 'DATETIME', scalarType: 'datetime', arity: 'scalar' })
++    expect(result).toBe('2024-01-01 00:00:00')
++  })
++})
+diff --git a/packages/adapter-mariadb/src/conversion.ts b/packages/adapter-mariadb/src/conversion.ts
+index fa133c12da9b..08d688e0b00d 100644
+--- a/packages/adapter-mariadb/src/conversion.ts
++++ b/packages/adapter-mariadb/src/conversion.ts
+@@ -180,6 +180,10 @@ export const typeCast: mariadb.TypeCastFunction = (field, next) => {
+ function formatDateTime(date: Date): string {
+   const pad = (n: number, z = 2) => String(n).padStart(z, '0')
+   const ms = date.getUTCMilliseconds()
++  // Emit a plain UTC datetime string without an offset suffix.
++  // MariaDB rejects offset syntax in DATETIME/TIMESTAMP literals; UTC is
++  // enforced unconditionally via timezone:'UTC' on the connection config.
++  // See: https://github.com/prisma/prisma/issues/29096
+   return (
+     pad(date.getUTCFullYear(), 4) +
+     '-' +
+diff --git a/packages/adapter-mariadb/src/mariadb.test.ts b/packages/adapter-mariadb/src/mariadb.test.ts
+index f64e6d2f8b05..991bfb0b5d9e 100644
+--- a/packages/adapter-mariadb/src/mariadb.test.ts
++++ b/packages/adapter-mariadb/src/mariadb.test.ts
+@@ -14,8 +14,14 @@ vi.mock('mariadb', () => ({
+ 
+ describe('PrismaMariaDbAdapterFactory constructor', () => {
+   test.each([
+-    { config: {}, expected: expect.objectContaining({ prepareCacheLength: 0 }) },
+-    { config: 'mariadb://user:pass@localhost:3306/db', expected: expect.stringContaining('prepareCacheLength=0') },
++    {
++      config: {},
++      expected: expect.objectContaining({ prepareCacheLength: 0, timezone: 'UTC' }),
++    },
++    {
++      config: 'mariadb://user:pass@localhost:3306/db',
++      expected: expect.stringContaining('prepareCacheLength=0'),
++    },
+   ])('should set prepareCacheLength to 0 when config has no prepareCacheLength', async ({ config, expected }) => {
+     const mockCreatePool = vi.mocked(mariadb.createPool)
+     mockCreatePool.mockReturnValue({
+@@ -30,6 +36,69 @@ describe('PrismaMariaDbAdapterFactory constructor', () => {
+     mockCreatePool.mockClear()
+   })
+ 
++  test('forces timezone to UTC for object config to ensure UTC datetime strings', async () => {
++    const mockCreatePool = vi.mocked(mariadb.createPool)
++    mockCreatePool.mockReturnValue({
++      query: vi.fn().mockResolvedValue([['8.0.13']]),
++      end: vi.fn(),
++    } as unknown as mariadb.Pool)
++
++    const factory = new PrismaMariaDbAdapterFactory({ host: 'localhost', database: 'db' })
++    await factory.connect()
++
++    expect(mockCreatePool).toHaveBeenCalledWith(expect.objectContaining({ timezone: 'UTC' }))
++    mockCreatePool.mockClear()
++  })
++
++  test('forces timezone to UTC in connection string to ensure UTC datetime strings', async () => {
++    const mockCreatePool = vi.mocked(mariadb.createPool)
++    mockCreatePool.mockReturnValue({
++      query: vi.fn().mockResolvedValue([['8.0.13']]),
++      end: vi.fn(),
++    } as unknown as mariadb.Pool)
++
++    const factory = new PrismaMariaDbAdapterFactory('mariadb://user:pass@localhost:3306/db')
++    await factory.connect()
++
++    const calledWith = mockCreatePool.mock.calls[0][0] as string
++    expect(calledWith).toContain('timezone=')
++    expect(decodeURIComponent(calledWith)).toContain('timezone=UTC')
++    mockCreatePool.mockClear()
++  })
++
++  test('overrides user-supplied timezone in connection string to enforce UTC', async () => {
++    // mapRow appends 'Z' assuming UTC, so we must always enforce timezone=UTC regardless
++    // of any value the user may have specified.
++    const mockCreatePool = vi.mocked(mariadb.createPool)
++    mockCreatePool.mockReturnValue({
++      query: vi.fn().mockResolvedValue([['8.0.13']]),
++      end: vi.fn(),
++    } as unknown as mariadb.Pool)
++
++    const factory = new PrismaMariaDbAdapterFactory('mariadb://user:pass@localhost:3306/db?timezone=%2B07%3A00')
++    await factory.connect()
++
++    const calledWith = mockCreatePool.mock.calls[0][0] as string
++    expect(decodeURIComponent(calledWith)).toContain('timezone=UTC')
++    mockCreatePool.mockClear()
++  })
++
++  test('overrides user-supplied timezone in object config to enforce UTC', async () => {
++    // mapRow appends 'Z' assuming UTC, so timezone is always forced to UTC even when the
++    // caller explicitly sets a different value in the pool config.
++    const mockCreatePool = vi.mocked(mariadb.createPool)
++    mockCreatePool.mockReturnValue({
++      query: vi.fn().mockResolvedValue([['8.0.13']]),
++      end: vi.fn(),
++    } as unknown as mariadb.Pool)
++
++    const factory = new PrismaMariaDbAdapterFactory({ host: 'localhost', database: 'db', timezone: '+07:00' })
++    await factory.connect()
++
++    expect(mockCreatePool).toHaveBeenCalledWith(expect.objectContaining({ timezone: 'UTC' }))
++    mockCreatePool.mockClear()
++  })
++
+   test.each([
+     { config: { prepareCacheLength: 10 }, expected: expect.objectContaining({ prepareCacheLength: 10 }) },
+     {
+@@ -284,7 +353,7 @@ describe('PrismaMariaDbAdapterFactory', () => {
+     const adapter1 = await factory.connect()
+     expect(adapter1).toBeDefined()
+     expect(mariadb.createPool).toHaveBeenCalledTimes(1)
+-    expect(mariadb.createPool).toHaveBeenCalledWith({ ...config, prepareCacheLength: 0 })
++    expect(mariadb.createPool).toHaveBeenCalledWith({ ...config, prepareCacheLength: 0, timezone: 'UTC' })
+ 
+     await adapter1.dispose()
+     expect(mockPool.end).toHaveBeenCalledTimes(1)
+@@ -315,7 +384,9 @@ describe('PrismaMariaDbAdapterFactory', () => {
+     expect(adapter1).toBeDefined()
+     expect(mariadb.createPool).toHaveBeenCalledTimes(1)
+     // Should have converted mysql:// to mariadb://
+-    expect(mariadb.createPool).toHaveBeenCalledWith('mariadb://user:pass@localhost:3306/db?prepareCacheLength=0')
++    expect(mariadb.createPool).toHaveBeenCalledWith(
++      'mariadb://user:pass@localhost:3306/db?prepareCacheLength=0&timezone=UTC',
++    )
+ 
+     await adapter1.dispose()
+     expect(mockPool.end).toHaveBeenCalledTimes(1)
+diff --git a/packages/adapter-mariadb/src/mariadb.ts b/packages/adapter-mariadb/src/mariadb.ts
+index 7fc318cd3aa7..2c1b9c88553c 100644
+--- a/packages/adapter-mariadb/src/mariadb.ts
++++ b/packages/adapter-mariadb/src/mariadb.ts
+@@ -237,7 +237,8 @@ export class PrismaMariaDbAdapterFactory implements SqlDriverAdapterFactory {
+   /**
+    * Accepts either connection settings for a pool the adapter creates and owns, or an existing
+    * pool. Settings the adapter would normally apply to its own pool (such as defaulting
+-   * `prepareCacheLength` to 0) are not applied to an externally created pool.
++   * `prepareCacheLength` to 0 and forcing `timezone` to UTC) are not applied to an externally
++   * created pool.
+    */
+   constructor(poolOrConfig: mariadb.Pool | mariadb.PoolConfig | string, options?: PrismaMariadbOptions) {
+     this.#poolOrConfig = isPool(poolOrConfig)
+@@ -295,6 +296,11 @@ function normalizeConfig(config: mariadb.PoolConfig | string): mariadb.PoolConfi
+       if (!url.searchParams.has('prepareCacheLength')) {
+         url.searchParams.set('prepareCacheLength', '0')
+       }
++      // Force UTC so TIMESTAMP strings the driver returns with `dateStrings: true` are in UTC,
++      // which `mapRow` relies on when it appends 'Z' to treat them as UTC. A user-supplied
++      // value is overridden, since a non-UTC session would silently corrupt those reads.
++      // See: https://github.com/prisma/prisma/issues/29096
++      url.searchParams.set('timezone', 'UTC')
+       return rewriteConnectionString(url).toString()
+     } catch {
+       // The error is deliberately not logged: `ERR_INVALID_URL` carries the rejected string in
+@@ -307,10 +313,11 @@ function normalizeConfig(config: mariadb.PoolConfig | string): mariadb.PoolConfi
+     }
+   }
+ 
+-  if (config.prepareCacheLength === undefined) {
+-    return { ...config, prepareCacheLength: 0 }
+-  }
+-  return config
++  // `timezone` is placed after the spread so it always wins: `mapRow` treats TIMESTAMP strings
++  // as UTC, so a non-UTC session would silently corrupt those reads. `prepareCacheLength`
++  // defaults to 0 but keeps any user-supplied value.
++  // See: https://github.com/prisma/prisma/issues/29096
++  return { ...config, prepareCacheLength: config.prepareCacheLength ?? 0, timezone: 'UTC' }
+ }
+ 
+ function createPool(config: mariadb.PoolConfig | string): mariadb.Pool {

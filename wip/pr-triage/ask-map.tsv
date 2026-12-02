@@ -1,0 +1,74 @@
+01a09228-1d54-7768-889c-ed8008ee611c	29944	executing	contract infer against a non-public Postgres schema
+01a0ef13-8398-701f-bbea-927a65427416	30581	executing	Prisma 7 batch plan cache grows until the process runs out of memory
+01a0ef13-8398-701f-bbea-927a65427416	31205	executing	Prisma 7 batch plan cache grows until the process runs out of memory
+01a0f0c6-1978-739b-ae52-374ce24b8fef	30131	executing	Typed temporary tables inside transactions
+01a10b2d-bb2f-76fe-af91-e57c131e4c1a	30716	executing	A write conflict at COMMIT of an interactive transaction must surface as P2034 on driver adapters
+01a10b2d-bb2f-76fe-af91-e57c131e4c1a	31023	executing	A write conflict at COMMIT of an interactive transaction must surface as P2034 on driver adapters
+01a10b2e-6a68-7558-b907-eb5206e2ad9d	29481	executing	adapter-pg must store and read timestamptz values as the same instant whatever the session time zone
+01a10b30-9387-707b-8aa7-96ace131d418	29956	executing	adapter-pg should accept any pg-compatible pool, such as YugabyteDB's smart driver
+01a11a81-5f17-713a-8de6-5d7199186385	30701	executing	adapter-better-sqlite3 keeps other callers' queries out of an open transaction
+01a11a85-4968-77aa-9083-ed9a5fcd9c1a	30650	investigating	A timed-out transaction can still write part of a query
+01a11c1d-3062-76fb-9dc7-309283e4f68f	30413	investigating	adapter-pg returns other queries' results after a database error in an interactive transaction
+01a12fcc-4950-705f-b4f0-d2b0bfc4ad61	29979	investigating	Serialize adapter-pg queries on single-connection transactions
+01a12fcd-2cf9-770a-bd0b-709815525b1a	30685	investigating	Concurrent migrations on a fresh database fail
+01a12fe2-7978-7522-a11b-328346164e8f	29769	investigating	Atomic rollback on $transaction timeout
+01a12fe7-06e8-76c6-9c4e-d7e9f7fb5e4e	30486	investigating	Select-only to-one include refinement stays non-null
+01a13070-8021-76e5-9c90-4d9944908731	30412	todo	adapter-pg expanded-year timestamps become Invalid Date
+01a130d4-b62c-704a-8167-9a1eddbda8c5	30120	investigating	SQLite concurrent interactive transactions deadlock
+01a130d9-4a40-727a-97d7-cb82180c7951	29845	investigating	Schema engine error empty message fallback
+01a130e3-816b-708f-9c8e-c59087cad75a	29468	investigating	adapter-pg concurrent queries on single pg client
+01a130e3-816b-708f-9c8e-c59087cad75a	30930	investigating	adapter-pg concurrent queries on single pg client
+01a130e6-1c4d-734b-a6f2-5b271c73cce6	29544	executing	Deduplicate IN values in relational queries
+01a130e6-1c4d-734b-a6f2-5b271c73cce6	31160	executing	Deduplicate IN values in relational queries
+01a130e6-1c4d-734b-a6f2-5b271c73cce6	31171	executing	Deduplicate IN values in relational queries
+01a130e7-f4d4-776e-b9a5-bc8c6ceb6bf3	31247	investigating	Batched findUnique returns null for case-differing string keys
+01a130f0-1bf2-772f-80d4-f17c0f0cddfe	29955	investigating	SQLITE_BUSY at COMMIT poisons sqlite adapter transactions
+01a130f0-1bf2-772f-80d4-f17c0f0cddfe	30911	investigating	SQLITE_BUSY at COMMIT poisons sqlite adapter transactions
+01a130f7-5fed-721b-9eb9-5f945b5bcbfc	29953	investigating	Bulk upsert (upsertAll) in sql-orm-client
+01a130f9-0a00-715a-85bb-f65e3f09e0a7	29948	investigating	Escape raw control characters and lint for them
+01a130f9-f0b9-704e-9752-99788761d783	29946	investigating	Windows paths in public shell build
+01a13f7a-35d5-72c4-aa45-b3a1ab07ca2e	30766	executing	Retry Accelerate requests on transient failures
+01a13f83-7363-73f8-a200-ca945fcfdd4c	28813	investigating	MSSQL adapter pool options in connection string
+01a13f84-6c61-730d-827c-47d990e4380c	29575	investigating	server.address and server.port otel attributes
+01a13f9b-47e6-757d-a0be-1ba26aba87f7	28925	investigating	$connect() should fail when DB unreachable (adapter-pg)
+01a13fb3-0d96-777d-9903-0030b662ec64	29586	investigating	--no-hints for migrate deploy/status
+01a13fb5-f8fd-7378-9773-2cb62c8b5a1e	29349	investigating	meta.target for P2002/P2011 with driver adapters
+01a144af-cebd-7038-8d56-0a190d26fde0	29539	investigating	migrate diff flaky "Error in Schema engine" failure
+01a144b4-dd2f-737a-8ff3-e200f19912d7	29488	investigating	orderBy on a to-many relation's scalar field
+01a144ba-bda8-764a-9c72-49161c647c04	29470	investigating	adapter-mariadb SET columns return arrays, P2023 in v7
+01a144c1-cdfa-76fa-9d9b-85b4b009836a	29315	investigating	Print usage instructions below each generator's generate output
+01a144c5-be41-7309-a25e-0c393f7e6811	31017	investigating	Support nested transactions in interactive transactions
+01a14507-671f-73ca-8e81-5b5298f3962e	30957	investigating	Option to disable prepared statements
+01a14514-21f9-726d-85c2-1ccce02cc353	28269	investigating	Approve workflows on pnpm catalog engine versioning PR
+01a14579-066e-7688-b0d0-2453335e599e	31248	investigating	Nested selected relation field missing from update result type
+01a1459c-d5a6-706f-b539-a4eab1f38b3c	31227	investigating	Constraint violations thrown as unknown error instead of known P2004 error
+01a145d0-7c08-72c9-bf0d-be5a22a91ef8	31249	investigating	Aggregation query types un-reduced when any client extension is on
+01a14602-0ca0-75df-9adc-fa38c715844e	31023	investigating	MySQL: after the server rolls back an interactive transaction (deadlock victim), the transaction client keeps running statements and $transaction() resolves
+01a14a26-f834-76ef-a5cc-dc67c6a9add6	31159	todo	Negative (BC) DateTime values rejected on create
+01a17369-bddd-72b9-ac6a-b9b45d763c4f	31163	todo	createAll() on Postgres fails past 65,535 bind parameters with misleading SqlConnectionError
+01a18b73-e191-71f8-8356-9a83ce6570a8	31156	executing	Query compiler: emulated cascade delete of multiple parents with one-to-one children throws "Expected zero or one element, got N"
+01a18c62-67c2-726a-b3f1-46f7f225810a	30915	investigating	adapter-pg: connection back to the pool still in a transaction when COMMIT/ROLLBACK times out unsent
+01a18c62-67c2-726a-b3f1-46f7f225810a	30947	investigating	adapter-pg: connection back to the pool still in a transaction when COMMIT/ROLLBACK times out unsent
+01a18c62-67c2-726a-b3f1-46f7f225810a	31209	investigating	adapter-pg: connection back to the pool still in a transaction when COMMIT/ROLLBACK times out unsent
+01a1968c-793a-720f-be32-dc27e63dd020	31164	executing	SQLite driver opens a connection per transaction and recompiles every statement
+01a1b9fa-b3a0-709c-97b7-df60b079fc3c	30975	investigating	SQL-builder projections lose column output types (aliases, joins, raw results)
+01a1c65a-5ec7-7576-8bd2-746162147c61	30993	investigating	Add Claude Code and Codex plugin marketplaces for the agent skill
+01a1e85e-7836-770c-aec6-0ed6afed6e4a	31165	executing	Document public entry points for SQL errors, pool factory, AST builders, target descriptor and migration reader
+01a1eb1b-fb88-72ca-8072-96745655e1b8	31074	investigating	adapter-d1: log performIO errors with debug instead of console.error
+01a1ec52-3bf1-737c-a389-9011b27634d3	31089	investigating	commit() after rollback() on an untimed transaction sends COMMIT
+01a1ec52-3bf1-737c-a389-9011b27634d3	31175	investigating	commit() after rollback() on an untimed transaction sends COMMIT
+01a1ee1b-4e4f-73fd-be36-67892c9b00f7	31250	investigating	Relation to a single-table variant emits an FK to a table that does not exist
+01a1f3c6-199c-757c-a429-e3a711ce5f3c	31170	investigating	db init skips tables when a Postgres role shares the namespace name
+01a1f593-774e-727b-b676-cedade99e1e0	29484	investigating	Review and merge PR #29484: P2011 reports the violating column for Postgres NOT NULL
+01a1f593-8297-705e-a3d7-faea7322ffb6	29491	investigating	Review and merge PR #29491: mssql adapter socket errors as typed MappedError
+01a1f704-6bf6-71ad-bca0-b5ad4eee180b	31129	investigating	libsql adapter doesn't report SQLite's bind parameter limit, so queries over 999 params fail with P2029
+01a1f765-d363-7114-8062-0edc2fd4b397	28122	executing	Review and merge PR #28122: reusable CI build-artifact workflow on v7
+01a1f834-4bd6-7578-bad9-2fd77f1b2daf	31145	investigating	Decide the fix for the {bin} left in CLI --json output
+01a1fe00-80f1-70b6-8c8b-704414d61f0d	31162	investigating	Type-check time grows exponentially with chained .include() calls
+01a20297-e15d-77a6-9289-0b2d9abf9288	31177	investigating	Compile distinctOn with includes into a derived table so includes run only for the rows DISTINCT ON keeps
+01a20d39-9437-759a-8df9-76d88af6a8ad	31202	investigating	adapter-neon and adapter-ppg should honor ?schema= from the connection URL
+01a21001-fb9b-76c9-bce6-1052be2eed71	31199	executing	adapter-pg: shadow database pool connects to the main database
+01a2182b-33b7-72cc-87f6-2c0a3937c830	31243	investigating	arktype-json: record schemas emit arktype notation, not TypeScript, in contract.d.ts
+01a21c4d-0870-73cc-b78a-98ca6b98f755	31230	executing	Remote libSQL connections report P2039 instead of P2002/P2011/P2003 for constraint violations
+01a21edf-8451-7061-95a1-2759e06585dc	31239	executing	batchRequestIdx undefined on driver adapter batch transaction errors
+01a226b5-f3d1-7616-beb1-9aa0111deb0e	31265	investigating	Bound Postgres migration table lock waits with a default lock_timeout

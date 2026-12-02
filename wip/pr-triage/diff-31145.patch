@@ -1,0 +1,983 @@
+diff --git a/packages/1-framework/3-tooling/cli/src/orm/migration/status-findings.ts b/packages/1-framework/3-tooling/cli/src/orm/migration/status-findings.ts
+index 394c0f6adfb4..1e7979634386 100644
+--- a/packages/1-framework/3-tooling/cli/src/orm/migration/status-findings.ts
++++ b/packages/1-framework/3-tooling/cli/src/orm/migration/status-findings.ts
+@@ -29,7 +29,7 @@ export function contractUnreadableFinding(reason: string): StatusFinding {
+       code: 'CONTRACT.UNREADABLE',
+       severity: 'warn',
+       message,
+-      hints: ["Run '{bin} contract emit' to generate a valid contract"],
++      hints: ["Run 'contract emit' to generate a valid contract"],
+     },
+     diagnostic: {
+       code: 'CONTRACT.UNREADABLE',
+@@ -76,8 +76,8 @@ export function markerNotInHistoryFinding(
+   const reconciles = change.includes('reconcile');
+   const hints = reconciles
+     ? [
+-        "Run '{bin} db sign' to overwrite the marker if the database already matches the contract",
+-        "Run '{bin} db update' to push the current contract to the database",
++        "Run 'db sign' to overwrite the marker if the database already matches the contract",
++        "Run 'db update' to push the current contract to the database",
+       ]
+     : [AUTHOR_MIGRATIONS_BACK];
+   return {
+diff --git a/packages/1-framework/3-tooling/cli/src/orm/migration/status.ts b/packages/1-framework/3-tooling/cli/src/orm/migration/status.ts
+index 7eac9a404770..989474167788 100644
+--- a/packages/1-framework/3-tooling/cli/src/orm/migration/status.ts
++++ b/packages/1-framework/3-tooling/cli/src/orm/migration/status.ts
+@@ -13,13 +13,13 @@ import {
+   type ContractMarkerRecordLike,
+   contractHashAtMarker,
+ } from '@internal/migration-tools/aggregate';
+-import { isInSpaceHistory } from '@internal/migration-tools/migration-graph';
++import { isGraphNode, isInSpaceHistory } from '@internal/migration-tools/migration-graph';
+ import type { ContractRef } from '@internal/migration-tools/ref-resolution';
+ import type { RefEntry, Refs } from '@internal/migration-tools/refs';
+ import { ifDefined } from '@internal/utils/defined';
+ import type { Block, Presentations, Text } from '@prisma/cli-engine';
+ import { flag } from '@prisma/cli-engine';
+-import type { Diagnostic, Result } from '@prisma/cli-engine/protocol';
++import type { Diagnostic, NextAction, Result } from '@prisma/cli-engine/protocol';
+ import { type CliStructuredError, notOk, ok } from '@prisma/cli-engine/protocol';
+ import type {
+   MigrationStatusResult,
+@@ -73,10 +73,13 @@ import { createToneMigrationListStyler } from '../../utils/formatters/migration-
+ import type { MigrationListEntry } from '../../utils/formatters/migration-list-types';
+ import { toneDrawing } from '../../utils/formatters/tone-markup';
+ import type { GlyphMode } from '../../utils/glyph-mode';
++import { chooseAction, runCommandAction } from '../../utils/next-actions';
+ import {
++  type CliInvocation,
+   cliCommand,
+   cliInvocation,
+   type PrintedPlan,
++  planAction,
+   printedPlan,
+ } from '../../utils/printed-command';
+ import { dataLine } from '../data-lines';
+@@ -183,37 +186,13 @@ function statusPlanEnd(refName: string | undefined, targetHash: string): PlanEnd
+     : { kind: 'ref', name: refName };
+ }
+ 
+-/** The summary with no migrations: the `migration plan` that writes the first, or why none can. */
+-function firstPlanText(plan: PrintedPlan | undefined): string {
+-  if (plan === undefined) return 'No migrations found';
+-  switch (plan.kind) {
+-    case 'runs':
+-      return `No migrations found. Run \`${plan.command}\` to author the first.`;
+-    case 'fill':
+-      return `No migrations found. Run \`${plan.command}\` to author the first. ${plan.fill}.`;
+-    case 'none':
+-      return `No migrations found, and no migration plan can author the first. ${plan.reason}.`;
+-  }
+-}
+-
+-/** How the summary says to author the missing path, or why no `migration plan` can. */
+-function authorText(target: { readonly plan: PrintedPlan; readonly listCommand: string }): string {
+-  const { plan } = target;
+-  switch (plan.kind) {
+-    case 'runs':
+-      return `Run \`${plan.command}\` to author one`;
+-    case 'fill':
+-      return `Run \`${plan.command}\` to author one. ${plan.fill}`;
+-    case 'none':
+-      return `No migration plan can author one. ${plan.reason}. Inspect the graph with \`${target.listCommand}\``;
+-  }
+-}
+-
+-export function buildNoPathSummary(args: {
++export interface StatusNoPath {
+   readonly origin: StatusOrigin;
+   readonly targetHash: string;
+   readonly target: StatusTarget;
+-}): string {
++}
++
++export function buildNoPathSummary(args: StatusNoPath): string {
+   const markerPart = describeOrigin(args.origin);
+   const targetShort = shortDisplayHash(args.targetHash);
+   const { target } = args;
+@@ -221,20 +200,17 @@ export function buildNoPathSummary(args: {
+     return `No migration path from ${markerPart} to the head of extension space \`${target.spaceId}\` (${targetShort}).`;
+   }
+   if (!target.explicitTarget) {
+-    return `No migration path from ${markerPart} to the application's contract (${targetShort}). ${authorText(target)}.`;
++    return `No migration path from ${markerPart} to the application's contract (${targetShort}).`;
+   }
+   const targetLabel =
+     target.refName !== undefined
+       ? `the target (${targetShort} via \`${target.refName}\`)`
+       : `the target (${targetShort})`;
+-  return `No migration path from ${markerPart} to ${targetLabel}. ${authorText(target)}, or pass \`--to <contract>\` to pick a reachable target.`;
++  return `No migration path from ${markerPart} to ${targetLabel}.`;
+ }
+ 
+ export function buildStatusHeadline(args: {
+   readonly pendingCount: number;
+-  readonly targetHash: string;
+-  /** The ref `--to` named, which the suggested run names too, so it checks the ref's policies. */
+-  readonly refName?: string | undefined;
+   readonly markerDiverged: boolean;
+   readonly markerHash: string | undefined;
+ }): string {
+@@ -244,9 +220,69 @@ export function buildStatusHeadline(args: {
+   if (args.pendingCount === 0) {
+     return 'Up to date';
+   }
++  return `${args.pendingCount} pending`;
++}
++
++/**
++ * The commands that follow from the headline. They live here rather than in the summary because
++ * only next actions get `{bin}` replaced with the name of the CLI that ran, and the `--json`
++ * document should not carry shell commands.
++ */
++export function buildStatusNextActions(args: {
++  readonly everySpaceEmpty: boolean;
++  /** The `migration plan` that authors the first migration, when the app space has none. */
++  readonly firstPlan: PrintedPlan | undefined;
++  readonly markerDiverged: boolean;
++  readonly noPath: StatusNoPath | undefined;
++  readonly pendingCount: number;
++  readonly targetHash: string;
++  /** The ref `--to` named, which the suggested run names too, so it checks the ref's policies. */
++  readonly refName: string | undefined;
++  /** What `db migrate --to` takes to reach the target: the ref `--to` named, or its hash when it is in the graph. */
++  readonly toArgument: string | undefined;
++  readonly invocation: CliInvocation;
++}): readonly NextAction[] {
++  const { noPath, invocation } = args;
++  if (args.everySpaceEmpty) {
++    return args.firstPlan === undefined
++      ? []
++      : [planAction('Plan the first migration', args.firstPlan)];
++  }
++  // A diverged marker in any space leaves nothing safe to plan or apply until it is resolved.
++  if (args.markerDiverged) {
++    return [];
++  }
++  if (noPath !== undefined) {
++    if (noPath.target.kind === 'extension') {
++      return [];
++    }
++    const { plan, listCommand, explicitTarget } = noPath.target;
++    if (plan.kind === 'none') {
++      return [
++        planAction('Plan the missing migration', plan),
++        runCommandAction('Inspect the graph', listCommand),
++      ];
++    }
++    const to = args.toArgument === undefined ? [] : ['--to', shellQuoted(args.toArgument)];
++    return [
++      planAction('Plan the missing migration', plan),
++      runCommandAction('Then apply it', cliCommand(invocation, 'db migrate', to)),
++      ...(explicitTarget
++        ? [chooseAction('Or pass `--to <contract>` to pick a reachable target')]
++        : []),
++    ];
++  }
++  if (args.pendingCount === 0) {
++    return [];
++  }
+   const to =
+     args.refName === undefined ? shortDisplayHash(args.targetHash) : shellQuoted(args.refName);
+-  return `${args.pendingCount} pending — run \`{bin} db migrate --to ${to}\``;
++  return [
++    runCommandAction(
++      'Apply the pending migrations',
++      cliCommand(invocation, 'db migrate', ['--to', to]),
++    ),
++  ];
+ }
+ 
+ interface SpaceSection {
+@@ -305,6 +341,7 @@ function statusPresentations(inputs: {
+   readonly from: string | undefined;
+   readonly space: string | undefined;
+   readonly legend: string | undefined;
++  readonly next: readonly NextAction[];
+ }): Presentations {
+   const legend = inputs.legend;
+   return {
+@@ -321,7 +358,7 @@ function statusPresentations(inputs: {
+           ]),
+         ),
+       ),
+-    next: () => [],
++    next: () => inputs.next,
+     human: (): readonly Block[] => [
+       {
+         kind: 'fields',
+@@ -428,7 +465,7 @@ export const migrationStatusCommand = defineOrmCommand({
+     }
+ 
+     const appGraph = aggregate.app.graph();
+-    const invocation = cliInvocation(ctx, undefined);
++    const invocation = cliInvocation(ctx, args.flags.db);
+     const refContext = { graph: appGraph, refs, contractHash };
+ 
+     let toRef: ContractRef | undefined;
+@@ -505,13 +542,7 @@ export const migrationStatusCommand = defineOrmCommand({
+       [];
+     const emptySpaces: string[] = [];
+     let divergedMarker: { readonly space: string; readonly markerHash: string } | undefined;
+-    let noPath:
+-      | {
+-          readonly origin: StatusOrigin;
+-          readonly targetHash: string;
+-          readonly target: StatusTarget;
+-        }
+-      | undefined;
++    let noPath: StatusNoPath | undefined;
+     let firstPlan: PrintedPlan | undefined;
+     let headlineTargetHash = activeRefHash ?? contractHash;
+     let totalPending = 0;
+@@ -690,16 +721,29 @@ export const migrationStatusCommand = defineOrmCommand({
+ 
+     const everySpaceEmpty = scopedSpaces.every((entry) => entry.migrations.length === 0);
+     const pathSummary = everySpaceEmpty
+-      ? firstPlanText(firstPlan)
++      ? 'No migrations found'
+       : noPath !== undefined
+         ? buildNoPathSummary(noPath)
+         : buildStatusHeadline({
+             pendingCount: totalPending,
+-            targetHash: headlineTargetHash,
+-            refName: activeRefName,
+             markerDiverged: divergedMarker !== undefined,
+             markerHash: divergedMarker?.markerHash,
+           });
++    const next = buildStatusNextActions({
++      everySpaceEmpty,
++      firstPlan,
++      markerDiverged: divergedMarker !== undefined,
++      noPath,
++      pendingCount: totalPending,
++      targetHash: headlineTargetHash,
++      refName: activeRefName,
++      toArgument:
++        to === undefined
++          ? undefined
++          : (activeRefName ??
++            (isGraphNode(headlineTargetHash, appGraph) ? headlineTargetHash : undefined)),
++      invocation,
++    });
+ 
+     const summary =
+       differences !== undefined && differences.length > 0 && activeRefName !== undefined
+@@ -745,6 +789,7 @@ export const migrationStatusCommand = defineOrmCommand({
+                 palette: TONE_MIGRATION_GRAPH_PALETTE,
+               })
+             : undefined,
++          next,
+         }),
+       ),
+     );
+diff --git a/packages/1-framework/3-tooling/cli/test/orm/migration-status-contract-refs.test.ts b/packages/1-framework/3-tooling/cli/test/orm/migration-status-contract-refs.test.ts
+index 3fc420df0e30..d5f96f33598a 100644
+--- a/packages/1-framework/3-tooling/cli/test/orm/migration-status-contract-refs.test.ts
++++ b/packages/1-framework/3-tooling/cli/test/orm/migration-status-contract-refs.test.ts
+@@ -133,7 +133,7 @@ describe('migration status with reserved contract references', () => {
+     expect(run.exitCode).toBe(0);
+     expect(db.counters.connections).toBe(1);
+     expect(run.presented?.data).toMatchObject({
+-      summary: `1 pending — run \`{bin} db migrate --to ${HASH_HEAD.slice(0, 12)}\``,
++      summary: '1 pending',
+       spaces: [
+         {
+           currentContract: HASH_BASE,
+@@ -223,7 +223,7 @@ describe('migration status with reserved contract references', () => {
+ 
+     expect(run.exitCode).toBe(0);
+     expect(run.presented?.data).toMatchObject({
+-      summary: `No migration path from the --from contract (${HASH_HEAD.slice(0, 12)}) to the target (${HASH_BASE.slice(0, 12)}). Run \`{bin} migration plan --from ${HASH_HEAD} --to ${HASH_BASE} --name <name>\` to author one, or pass \`--to <contract>\` to pick a reachable target.`,
++      summary: `No migration path from the --from contract (${HASH_HEAD.slice(0, 12)}) to the target (${HASH_BASE.slice(0, 12)}).`,
+     });
+   });
+ 
+diff --git a/packages/1-framework/3-tooling/cli/test/orm/migration-status-json.test.ts b/packages/1-framework/3-tooling/cli/test/orm/migration-status-json.test.ts
+new file mode 100644
+index 000000000000..850375123819
+--- /dev/null
++++ b/packages/1-framework/3-tooling/cli/test/orm/migration-status-json.test.ts
+@@ -0,0 +1,115 @@
++import { rm } from 'node:fs/promises';
++import { afterEach, describe, expect, it } from 'vitest';
++import { removeOfflineProjects } from './fixtures/offline-project';
++import {
++  driverConfig,
++  fakeDatabase,
++  HASH_BASE,
++  HASH_HEAD,
++  HASH_UNKNOWN,
++  harness,
++  markersAt,
++  projectWithOneMigration,
++  projectWithTwoMigrations,
++} from './fixtures/status-database';
++
++afterEach(removeOfflineProjects);
++
++async function pending() {
++  const project = await projectWithOneMigration();
++  return harness(driverConfig(project)).run(['migration', 'status', '--json'], {
++    cwd: project.dir,
++  });
++}
++
++async function noPath() {
++  const project = await projectWithTwoMigrations();
++  const db = fakeDatabase({
++    markers: markersAt(HASH_BASE),
++    ledger: [{ migrationHash: project.baseMigrationHash }],
++  });
++  return harness(driverConfig(project, db)).run(
++    ['migration', 'status', '--from', '@contract', '--to', '@db', '--json'],
++    { cwd: project.dir },
++  );
++}
++
++async function markerOffGraph() {
++  const project = await projectWithOneMigration();
++  const db = fakeDatabase({ markers: markersAt(HASH_UNKNOWN) });
++  return harness(driverConfig(project, db)).run(['migration', 'status', '--json'], {
++    cwd: project.dir,
++  });
++}
++
++async function contractUnreadable() {
++  const project = await projectWithOneMigration();
++  await rm(project.contractPath);
++  const db = fakeDatabase({ markers: markersAt(HASH_HEAD) });
++  return harness(driverConfig(project, db)).run(['migration', 'status', '--json'], {
++    cwd: project.dir,
++  });
++}
++
++describe('migration status --json', () => {
++  it.each([
++    ['migrations are pending', pending],
++    ['no path reaches the target', noPath],
++    ['the marker is off the graph', markerOffGraph],
++    ['the contract is unreadable', contractUnreadable],
++  ])('leaves no {bin} placeholder in the output when %s', async (_, scenario) => {
++    const run = await scenario();
++
++    expect(run.exitCode).toBe(0);
++    expect(run.json.length).toBeGreaterThan(0);
++    expect(JSON.stringify(run.json)).not.toContain('{bin}');
++  });
++
++  it('states the pending count in the summary and the migrate command as a next action', async () => {
++    const run = await pending();
++
++    expect(run.presented?.data).toMatchObject({ summary: '1 pending' });
++    expect(run.presented?.presentation.next).toEqual([
++      {
++        kind: 'run-command',
++        label: 'Apply the pending migrations',
++        command: `prisma-test db migrate --to ${HASH_HEAD.slice(0, 12)}`,
++      },
++    ]);
++  });
++
++  it('repeats --db in the migrate command when status was given --db', async () => {
++    const project = await projectWithOneMigration();
++    const run = await harness(driverConfig(project)).run(
++      ['migration', 'status', '--db', 'postgresql://localhost/app', '--json'],
++      { cwd: project.dir },
++    );
++
++    expect(run.presented?.presentation.next).toEqual([
++      expect.objectContaining({
++        command: `prisma-test db migrate --to ${HASH_HEAD.slice(0, 12)} --db <url>`,
++      }),
++    ]);
++  });
++
++  it('plans the missing migration from the --from contract to the --to target', async () => {
++    const run = await noPath();
++
++    expect(run.presented?.data).toMatchObject({
++      summary: `No migration path from the --from contract (${HASH_HEAD.slice(0, 12)}) to the target (${HASH_BASE.slice(0, 12)}).`,
++    });
++    expect(run.presented?.presentation.next).toEqual([
++      {
++        kind: 'run-command',
++        label: 'Plan the missing migration',
++        command: `prisma-test migration plan --from ${HASH_HEAD} --to ${HASH_BASE} --name <name>`,
++      },
++      {
++        kind: 'run-command',
++        label: 'Then apply it',
++        command: `prisma-test db migrate --to ${HASH_BASE}`,
++      },
++      { kind: 'user-choice', label: 'Or pass `--to <contract>` to pick a reachable target' },
++    ]);
++  });
++});
+diff --git a/packages/1-framework/3-tooling/cli/test/orm/migration-status.test.ts b/packages/1-framework/3-tooling/cli/test/orm/migration-status.test.ts
+index f2c2d26d52c3..f6f7d2fb45f5 100644
+--- a/packages/1-framework/3-tooling/cli/test/orm/migration-status.test.ts
++++ b/packages/1-framework/3-tooling/cli/test/orm/migration-status.test.ts
+@@ -333,7 +333,7 @@ describe('migration status', () => {
+     expect(run.presented?.presentation.human.at(-1)).toEqual({
+       kind: 'summary',
+       status: 'warn',
+-      text: `1 pending — run \`prisma-test db migrate --to ${HASH_HEAD.slice(0, 12)}\``,
++      text: '1 pending',
+     });
+   });
+ 
+diff --git a/packages/1-framework/3-tooling/cli/test/orm/status-summary.test.ts b/packages/1-framework/3-tooling/cli/test/orm/status-summary.test.ts
+index 12c81204c3f1..c708f00fc011 100644
+--- a/packages/1-framework/3-tooling/cli/test/orm/status-summary.test.ts
++++ b/packages/1-framework/3-tooling/cli/test/orm/status-summary.test.ts
+@@ -1,5 +1,10 @@
+ import { describe, expect, it } from 'vitest';
+-import { buildNoPathSummary, buildStatusHeadline } from '../../src/orm/migration/status';
++import {
++  buildNoPathSummary,
++  buildStatusHeadline,
++  buildStatusNextActions,
++} from '../../src/orm/migration/status';
++import type { PrintedPlan } from '../../src/utils/printed-command';
+ 
+ const PLAN = { kind: 'runs', command: '{bin} migration plan --from aaaa --name <name>' } as const;
+ const PLAN_TO_PROD = {
+@@ -23,7 +28,7 @@ describe('buildNoPathSummary', () => {
+         },
+       }),
+     ).toBe(
+-      "No migration path from the database state (aaaaaaaaaaaa) to the application's contract (bbbbbbbbbbbb). Run `{bin} migration plan --from aaaa --name <name>` to author one.",
++      "No migration path from the database state (aaaaaaaaaaaa) to the application's contract (bbbbbbbbbbbb).",
+     );
+   });
+ 
+@@ -41,7 +46,7 @@ describe('buildNoPathSummary', () => {
+         },
+       }),
+     ).toBe(
+-      'No migration path from the database state (aaaaaaaaaaaa) to the target (bbbbbbbbbbbb via `prod`). Run `{bin} migration plan --from aaaa --to prod --name <name>` to author one, or pass `--to <contract>` to pick a reachable target.',
++      'No migration path from the database state (aaaaaaaaaaaa) to the target (bbbbbbbbbbbb via `prod`).',
+     );
+   });
+ 
+@@ -59,7 +64,7 @@ describe('buildNoPathSummary', () => {
+         },
+       }),
+     ).toBe(
+-      'No migration path from the database state (aaaaaaaaaaaa) to the target (bbbbbbbbbbbb). Run `{bin} migration plan --from aaaa --name <name>` to author one, or pass `--to <contract>` to pick a reachable target.',
++      'No migration path from the database state (aaaaaaaaaaaa) to the target (bbbbbbbbbbbb).',
+     );
+   });
+ 
+@@ -77,7 +82,7 @@ describe('buildNoPathSummary', () => {
+         },
+       }),
+     ).toBe(
+-      "No migration path from the database state to the application's contract (bbbbbbbbbbbb). Run `{bin} migration plan --from aaaa --name <name>` to author one.",
++      "No migration path from the database state to the application's contract (bbbbbbbbbbbb).",
+     );
+   });
+ 
+@@ -95,7 +100,7 @@ describe('buildNoPathSummary', () => {
+         },
+       }),
+     ).toBe(
+-      'No migration path from the --from contract (aaaaaaaaaaaa) to the target (bbbbbbbbbbbb). Run `{bin} migration plan --from aaaa --name <name>` to author one, or pass `--to <contract>` to pick a reachable target.',
++      'No migration path from the --from contract (aaaaaaaaaaaa) to the target (bbbbbbbbbbbb).',
+     );
+   });
+ 
+@@ -112,44 +117,26 @@ describe('buildNoPathSummary', () => {
+   });
+ });
+ 
+-describe('buildNoPathSummary when no migration plan can author the path', () => {
+-  it('says why and points at the graph', () => {
+-    expect(
+-      buildNoPathSummary({
+-        origin: { kind: 'database', marker: { storageHash: 'a'.repeat(64), invariants: [] } },
+-        targetHash: 'empty',
+-        target: {
+-          kind: 'app',
+-          explicitTarget: true,
+-          refName: undefined,
+-          plan: { kind: 'none', reason: 'No reason' },
+-          listCommand: LIST,
+-        },
+-      }),
+-    ).toBe(
+-      'No migration path from the database state (aaaaaaaaaaaa) to the target (empty). No migration plan can author one. No reason. Inspect the graph with `{bin} migration list`, or pass `--to <contract>` to pick a reachable target.',
+-    );
+-  });
+-
+-  it('says what the placeholder takes', () => {
++describe('buildNoPathSummary when the plan is not a plain command', () => {
++  it.each([
++    ['no plan can author the path', { kind: 'none', reason: 'No reason' }],
++    [
++      'the plan has a placeholder',
++      {
++        kind: 'fill',
++        command: '{bin} migration plan --from <contract> --name <name>',
++        fill: 'Two ends, so replace <contract> with one of `x`, `y`',
++      },
++    ],
++  ] as const)('leaves the advice to next actions when %s', (_, plan) => {
+     expect(
+       buildNoPathSummary({
+         origin: { kind: 'database', marker: undefined },
+         targetHash: 'b'.repeat(64),
+-        target: {
+-          kind: 'app',
+-          explicitTarget: false,
+-          refName: undefined,
+-          plan: {
+-            kind: 'fill',
+-            command: '{bin} migration plan --from <contract> --name <name>',
+-            fill: 'Two ends, so replace <contract> with one of `x`, `y`',
+-          },
+-          listCommand: LIST,
+-        },
++        target: { kind: 'app', explicitTarget: false, refName: undefined, plan, listCommand: LIST },
+       }),
+     ).toBe(
+-      "No migration path from the database state to the application's contract (bbbbbbbbbbbb). Run `{bin} migration plan --from <contract> --name <name>` to author one. Two ends, so replace <contract> with one of `x`, `y`.",
++      "No migration path from the database state to the application's contract (bbbbbbbbbbbb).",
+     );
+   });
+ });
+@@ -159,44 +146,173 @@ describe('buildStatusHeadline', () => {
+     expect(
+       buildStatusHeadline({
+         pendingCount: 0,
+-        targetHash: 'abc',
+         markerDiverged: false,
+         markerHash: 'abc',
+       }),
+     ).toBe('Up to date');
+   });
+ 
+-  it('names the migrate target when migrations are pending', () => {
+-    expect(
+-      buildStatusHeadline({
+-        pendingCount: 2,
+-        targetHash: 'deadbeef',
+-        markerDiverged: false,
+-        markerHash: 'marker',
+-      }),
+-    ).toBe('2 pending — run `{bin} db migrate --to deadbeef`');
+-  });
+-
+-  it('names the ref the user gave as the migrate target, so the run compares its policies', () => {
++  it('counts the pending migrations', () => {
+     expect(
+       buildStatusHeadline({
+         pendingCount: 2,
+-        targetHash: 'deadbeef',
+-        refName: 'production',
+         markerDiverged: false,
+         markerHash: 'marker',
+       }),
+-    ).toBe('2 pending — run `{bin} db migrate --to production`');
++    ).toBe('2 pending');
+   });
+ 
+   it('reports divergence when the marker is not in the on-disk graph', () => {
+     expect(
+       buildStatusHeadline({
+         pendingCount: 1,
+-        targetHash: 'b'.repeat(64),
+         markerDiverged: true,
+         markerHash: 'a'.repeat(64),
+       }),
+     ).toBe('Database marker aaaaaaaaaaaa is not in the on-disk migration graph');
+   });
+ });
++
++describe('buildStatusNextActions', () => {
++  const invocation = { cwd: '/project', configPath: undefined, dbGiven: false };
++  const settled = {
++    everySpaceEmpty: false,
++    firstPlan: undefined,
++    markerDiverged: false,
++    noPath: undefined,
++    pendingCount: 0,
++    targetHash: 'b'.repeat(64),
++    refName: undefined,
++    toArgument: undefined,
++    invocation,
++  };
++  const origin = {
++    kind: 'database' as const,
++    marker: { storageHash: 'a'.repeat(64), invariants: [] },
++  };
++  const appNoPath = (plan: PrintedPlan, explicitTarget = false) => ({
++    origin,
++    targetHash: 'b'.repeat(64),
++    target: {
++      kind: 'app' as const,
++      explicitTarget,
++      refName: explicitTarget ? 'prod' : undefined,
++      plan,
++      listCommand: LIST,
++    },
++  });
++
++  it('plans the missing migration, then applies, when no path reaches the application contract', () => {
++    expect(buildStatusNextActions({ ...settled, noPath: appNoPath(PLAN) })).toEqual([
++      { kind: 'run-command', label: 'Plan the missing migration', command: PLAN.command },
++      { kind: 'run-command', label: 'Then apply it', command: '{bin} db migrate' },
++    ]);
++  });
++
++  it('names the --to target when applying and offers another target', () => {
++    expect(
++      buildStatusNextActions({
++        ...settled,
++        noPath: appNoPath(PLAN_TO_PROD, true),
++        toArgument: 'prod',
++      }),
++    ).toEqual([
++      { kind: 'run-command', label: 'Plan the missing migration', command: PLAN_TO_PROD.command },
++      { kind: 'run-command', label: 'Then apply it', command: '{bin} db migrate --to prod' },
++      { kind: 'user-choice', label: 'Or pass `--to <contract>` to pick a reachable target' },
++    ]);
++  });
++
++  it('leaves the --from choice to the user when the plan has a placeholder', () => {
++    const fill = {
++      kind: 'fill',
++      command: '{bin} migration plan --from <contract> --name <name>',
++      fill: 'The history has more than one end, so replace <contract> with one of `x`, `y`',
++    } as const;
++    expect(buildStatusNextActions({ ...settled, noPath: appNoPath(fill) })[0]).toEqual({
++      kind: 'user-choice',
++      label: `Plan the missing migration with \`${fill.command}\`. ${fill.fill}.`,
++    });
++  });
++
++  it('says why no plan can author the path and points at the graph', () => {
++    expect(
++      buildStatusNextActions({
++        ...settled,
++        noPath: appNoPath({ kind: 'none', reason: 'No reason' }),
++      }),
++    ).toEqual([
++      { kind: 'user-choice', label: 'No reason' },
++      { kind: 'run-command', label: 'Inspect the graph', command: LIST },
++    ]);
++  });
++
++  it('suggests nothing for an extension space, whose migrations ship with the extension', () => {
++    expect(
++      buildStatusNextActions({
++        ...settled,
++        noPath: {
++          origin,
++          targetHash: 'b'.repeat(64),
++          target: { kind: 'extension', spaceId: 'pgvector' },
++        },
++      }),
++    ).toEqual([]);
++  });
++
++  it('plans the first migration when none exist', () => {
++    expect(buildStatusNextActions({ ...settled, everySpaceEmpty: true, firstPlan: PLAN })).toEqual([
++      { kind: 'run-command', label: 'Plan the first migration', command: PLAN.command },
++    ]);
++  });
++
++  it('applies pending migrations to the target hash', () => {
++    expect(buildStatusNextActions({ ...settled, pendingCount: 2, targetHash: 'deadbeef' })).toEqual(
++      [
++        {
++          kind: 'run-command',
++          label: 'Apply the pending migrations',
++          command: '{bin} db migrate --to deadbeef',
++        },
++      ],
++    );
++  });
++
++  it('applies pending migrations to the ref the user gave, so the run compares its policies', () => {
++    expect(buildStatusNextActions({ ...settled, pendingCount: 2, refName: 'production' })).toEqual([
++      expect.objectContaining({ command: '{bin} db migrate --to production' }),
++    ]);
++  });
++
++  it('repeats --config and --db so the command runs against the same project and database', () => {
++    expect(
++      buildStatusNextActions({
++        ...settled,
++        pendingCount: 1,
++        targetHash: 'deadbeef',
++        invocation: { cwd: '/project', configPath: 'prisma.config.ts', dbGiven: true },
++      }),
++    ).toEqual([
++      expect.objectContaining({
++        command: '{bin} db migrate --to deadbeef --config prisma.config.ts --db <url>',
++      }),
++    ]);
++  });
++
++  it('suggests no plan or apply while an extension marker diverges and the app has no path', () => {
++    expect(
++      buildStatusNextActions({ ...settled, markerDiverged: true, noPath: appNoPath(PLAN) }),
++    ).toEqual([]);
++  });
++
++  it.each([
++    ['nothing is pending', settled],
++    [
++      'no migrations exist and no plan was worked out',
++      { ...settled, everySpaceEmpty: true, pendingCount: 1 },
++    ],
++    ['the marker is off the graph', { ...settled, markerDiverged: true, pendingCount: 1 }],
++  ])('suggests nothing when %s', (_, args) => {
++    expect(buildStatusNextActions(args)).toEqual([]);
++  });
++});
+diff --git a/skills/prisma-8/references/migration-review.md b/skills/prisma-8/references/migration-review.md
+index abaad344623e..d1e1445194a1 100644
+--- a/skills/prisma-8/references/migration-review.md
++++ b/skills/prisma-8/references/migration-review.md
+@@ -54,7 +54,7 @@ The graph is a static, committed artifact. Several branch tips may coexist, roll
+ 
+ ### Diagnostic codes
+ 
+-`migration status` answers with a document (`--json`): `spaces[]`, each with `currentContract` (the marker hash, or `null` when the database has no marker for that space), `targetContract`, and `migrations[]` carrying the `applied` / `pending` / `null` status above; a `summary` line; and `diagnostics[]`. The ordinary states — up to date, N pending, no marker yet, marker on another branch, no path to the target — are read from `spaces[]` and the summary, not from diagnostic codes. The three diagnostics it can attach are all `warn`, and each carries a `message` and `hints` — the same hints the CLI prints under the summary line:
++`migration status` answers with a document (`--json`): `spaces[]`, each with `currentContract` (the marker hash, or `null` when the database has no marker for that space), `targetContract`, and `migrations[]` carrying the `applied` / `pending` / `null` status above; a `summary` line; and `diagnostics[]`. The ordinary states — up to date, N pending, no marker yet, marker on another branch, no path to the target — are read from `spaces[]` and the summary, not from diagnostic codes. The summary states the condition only; the command that follows from it (`db migrate --to <target>` for pending migrations, `migration plan` then `db migrate` for a missing path) is in the envelope's `next` actions, with the CLI's name filled in. The three diagnostics it can attach are all `warn`, and each carries a `message` and `hints` — the same hints the CLI prints under the summary line:
+ 
+ | Code | Meaning in the navigation model | Next move |
+ |---|---|---|
+diff --git a/test/integration/test/cli-journeys/migration-status-diagnostics.e2e.test.ts b/test/integration/test/cli-journeys/migration-status-diagnostics.e2e.test.ts
+index 52ee7673bd96..ed4bb2749627 100644
+--- a/test/integration/test/cli-journeys/migration-status-diagnostics.e2e.test.ts
++++ b/test/integration/test/cli-journeys/migration-status-diagnostics.e2e.test.ts
+@@ -282,9 +282,7 @@ withTempDir(({ createTempDir }) => {
+           expect(status.exitCode).toBe(0);
+           expect(out).toContain('@contract');
+           expect(out).toContain("to the application's contract");
+-          expect(out).toContain(
+-            `Run \`prisma-test migration plan --from ${baseHash} --name <name>\` to author one.`,
+-          );
++          expect(out).toContain(`prisma-test migration plan --from ${baseHash} --name <name>`);
+         },
+         timeouts.spinUpPpgDev,
+       );
+@@ -508,11 +506,12 @@ withTempDir(({ createTempDir }) => {
+           expect(status.exitCode).toBe(0);
+           const json = parseMigrationStatusJson(status);
+           expect(json.summary).toContain("to the application's contract");
+-          expect(json.summary).toContain(
+-            `Run \`{bin} migration plan --from <contract> --name <name>\` to author one. The migration history that continues from where the database is has more than one end, so replace <contract> with one of ${ends
++          expect(JSON.stringify(json)).not.toContain('{bin}');
++          expect(JSON.stringify(status.presented?.presentation.next)).toContain(
++            `replace <contract> with one of ${ends
+               .sort()
+               .map((end) => `\`${end}\``)
+-              .join(', ')}.`,
++              .join(', ')}`,
+           );
+         },
+         timeouts.spinUpPpgDev,
+diff --git a/test/integration/test/cli.migration-status-no-path.e2e.test.ts b/test/integration/test/cli.migration-status-no-path.e2e.test.ts
+index 010f5ba1229b..808f29f6a191 100644
+--- a/test/integration/test/cli.migration-status-no-path.e2e.test.ts
++++ b/test/integration/test/cli.migration-status-no-path.e2e.test.ts
+@@ -33,14 +33,32 @@ async function statusSummary(ctx: JourneyContext, args: readonly string[] = []):
+ }
+ 
+ /**
+- * The arguments the summary's `migration plan` command gives the command, with `<name>` filled in
++ * The summary and the next actions that follow it, as one text: commands in backticks, the way a
++ * reader sees them. The summary says where things stand; the commands live in the next actions.
++ */
++async function statusAdvice(ctx: JourneyContext, args: readonly string[] = []): Promise<string> {
++  const status = await runMigrationStatus(ctx, [...args, '--json']);
++  expect(status.exitCode, status.stderr).toBe(0);
++  const next = status.presented?.presentation.next ?? [];
++  return [
++    parseJsonOutput<StatusJson>(status).summary,
++    ...next.map((action) =>
++      'command' in action && action.command !== undefined
++        ? `${action.label}: \`${action.command}\``
++        : action.label,
++    ),
++  ].join('\n');
++}
++
++/**
++ * The arguments the advised `migration plan` command gives the command, with `<name>` filled in
+  * and `<contract>` replaced by `from`.
+  */
+-function advisedPlanArgs(summary: string, from?: string): string[] {
+-  const command = [...summary.matchAll(/`([^`]*)`/g)]
++function advisedPlanArgs(advice: string, from?: string): string[] {
++  const command = [...advice.matchAll(/`([^`]*)`/g)]
+     .map((match) => match[1] ?? '')
+     .find((quoted) => quoted.startsWith('{bin} migration plan '));
+-  expect(command, `the summary names a \`migration plan\` command: ${summary}`).toBeDefined();
++  expect(command, `the advice names a \`migration plan\` command: ${advice}`).toBeDefined();
+   return command!
+     .slice('{bin} migration plan '.length)
+     .split(/\s+/)
+@@ -51,11 +69,11 @@ function advisedPlanArgs(summary: string, from?: string): string[] {
+ 
+ async function planAsAdvised(
+   ctx: JourneyContext,
+-  summary: string,
++  advice: string,
+   extra: readonly string[] = [],
+   from?: string,
+ ) {
+-  const plan = await planMigrationAndSelfEmit(ctx, [...advisedPlanArgs(summary, from), ...extra]);
++  const plan = await planMigrationAndSelfEmit(ctx, [...advisedPlanArgs(advice, from), ...extra]);
+   expect(plan.exitCode, plan.stderr).toBe(0);
+ }
+ 
+@@ -70,10 +88,10 @@ async function emit(ctx: JourneyContext, variant: Parameters<typeof swapContract
+   expect((await runContractEmit(ctx)).exitCode).toBe(0);
+ }
+ 
+-/** The summary prints no `migration plan`, says why, and each command it prints runs. */
+-async function expectNoPlanAndRunnableCommands(ctx: JourneyContext, summary: string) {
+-  expect(summary).toContain('No migration plan can author one.');
+-  const commands = [...summary.matchAll(/`\{bin\} ([^`]*)`/g)].map((match) =>
++/** The advice prints no `migration plan`, says why, and each command it prints runs. */
++async function expectNoPlanAndRunnableCommands(ctx: JourneyContext, advice: string) {
++  expect(advice).toContain('Inspect the graph');
++  const commands = [...advice.matchAll(/`\{bin\} ([^`]*)`/g)].map((match) =>
+     (match[1] ?? '').split(/\s+/),
+   );
+   expect(commands.map((words) => words.slice(0, 2).join(' '))).toEqual(['migration list']);
+@@ -98,7 +116,7 @@ withTempDir(({ createTempDir }) => {
+         expect((await runMigrate(ctx)).exitCode).toBe(0);
+         await emit(ctx, 'contract-additive');
+ 
+-        await planAsAdvised(ctx, await statusSummary(ctx));
++        await planAsAdvised(ctx, await statusAdvice(ctx));
+ 
+         expect((await runMigrate(ctx)).exitCode).toBe(0);
+         expect(await statusSummary(ctx)).toBe('Up to date');
+@@ -118,7 +136,7 @@ withTempDir(({ createTempDir }) => {
+         const bio = await planned(ctx, ['--from', initial, '--name', 'add-bio']);
+         await emit(ctx, 'contract-additive');
+ 
+-        const summary = await statusSummary(ctx);
++        const summary = await statusAdvice(ctx);
+         expect(summary).toContain(
+           `has more than one end, so replace <contract> with one of \`${phone}\`, \`${bio}\``,
+         );
+@@ -140,7 +158,7 @@ withTempDir(({ createTempDir }) => {
+         const addName = await planned(ctx, ['--from', initial, '--name', 'add-name']);
+         await emit(ctx, 'contract-v3');
+ 
+-        const summary = await statusSummary(ctx);
++        const summary = await statusAdvice(ctx);
+         expect(advisedPlanArgs(summary)).toEqual([
+           '--from',
+           addName,
+@@ -186,7 +204,7 @@ withTempDir(({ createTempDir }) => {
+         expect((await runMigrate(ctx, ['--to', initial])).exitCode).toBe(0);
+         await emit(ctx, 'contract-phone');
+ 
+-        const summary = await statusSummary(ctx);
++        const summary = await statusAdvice(ctx);
+         expect(advisedPlanArgs(summary)).toEqual([
+           '--from',
+           initial,
+@@ -208,7 +226,7 @@ withTempDir(({ createTempDir }) => {
+         await planned(ctx, ['--name', 'initial']);
+         await emit(ctx, 'contract-additive');
+ 
+-        await planAsAdvised(ctx, await statusSummary(ctx));
++        await planAsAdvised(ctx, await statusAdvice(ctx));
+ 
+         expect((await runMigrate(ctx)).exitCode).toBe(0);
+         expect(await statusSummary(ctx)).toBe('Up to date');
+@@ -226,7 +244,7 @@ withTempDir(({ createTempDir }) => {
+         expect((await runMigrate(ctx)).exitCode).toBe(0);
+         expect((await runRef(ctx, ['set', 'production', initial])).exitCode).toBe(0);
+ 
+-        const summary = await statusSummary(ctx, ['--to', 'production']);
++        const summary = await statusAdvice(ctx, ['--to', 'production']);
+         await planAsAdvised(ctx, summary, ['--delete', 'User.name']);
+ 
+         expect((await runMigrate(ctx, ['--to', 'production'])).exitCode).toBe(0);
+@@ -244,7 +262,7 @@ withTempDir(({ createTempDir }) => {
+         await emit(ctx, 'contract-additive');
+         expect((await runDbUpdate(ctx)).exitCode).toBe(0);
+ 
+-        const summary = await statusSummary(ctx, ['--from', 'db', '--to', initial]);
++        const summary = await statusAdvice(ctx, ['--from', 'db', '--to', initial]);
+         await expectNoPlanAndRunnableCommands(ctx, summary);
+       }),
+       timeouts.spinUpPpgDev,
+@@ -257,7 +275,7 @@ withTempDir(({ createTempDir }) => {
+         await planned(ctx, ['--name', 'initial']);
+         expect((await runMigrate(ctx)).exitCode).toBe(0);
+ 
+-        await expectNoPlanAndRunnableCommands(ctx, await statusSummary(ctx, ['--to', '@empty']));
++        await expectNoPlanAndRunnableCommands(ctx, await statusAdvice(ctx, ['--to', '@empty']));
+       }),
+       timeouts.spinUpPpgDev,
+     );
+@@ -266,9 +284,10 @@ withTempDir(({ createTempDir }) => {
+       'with no migrations, prints the plan that authors the first, which runs',
+       inJourney(async (ctx) => {
+         expect((await runContractEmit(ctx)).exitCode).toBe(0);
+-        const summary = await statusSummary(ctx);
+-        expect(summary).toBe(
+-          'No migrations found. Run `{bin} migration plan --from @empty --name <name>` to author the first. The database has no marker, so a plan from `@empty` fits only an empty database. A database that is not empty needs adopting first: emit the contract that describes it as it is, before your change, and record it with `{bin} db sign`, then plan from there.',
++        expect(await statusSummary(ctx)).toBe('No migrations found');
++        const summary = await statusAdvice(ctx);
++        expect(summary).toContain(
++          'Plan the first migration with `{bin} migration plan --from @empty --name <name>`. The database has no marker, so a plan from `@empty` fits only an empty database. A database that is not empty needs adopting first: emit the contract that describes it as it is, before your change, and record it with `{bin} db sign`, then plan from there.',
+         );
+         await planAsAdvised(ctx, summary);
+         expect((await runMigrate(ctx)).exitCode).toBe(0);
+@@ -288,7 +307,7 @@ withTempDir(({ createTempDir }) => {
+             'create table "user" (id int4 primary key, email text not null)',
+           );
+ 
+-          const summary = await statusSummary(ctx);
++          const summary = await statusAdvice(ctx);
+           expect(summary).toContain(
+             'A database that is not empty needs adopting first: emit the contract that describes it as it is, before your change, and record it with `{bin} db sign`',
+           );
+@@ -296,8 +315,8 @@ withTempDir(({ createTempDir }) => {
+           expect(sign.exitCode, sign.stderr).toBe(0);
+           await emit(ctx, 'contract-additive');
+ 
+-          const afterSign = await statusSummary(ctx);
+-          expect(afterSign).toContain('No migrations found. Run `{bin} migration plan --from db');
++          const afterSign = await statusAdvice(ctx);
++          expect(afterSign).toContain('`{bin} migration plan --from db');
+           await planAsAdvised(ctx, afterSign);
+           expect((await runMigrate(ctx)).exitCode).toBe(0);
+           expect(await statusSummary(ctx)).toBe('Up to date');
+@@ -316,7 +335,7 @@ withTempDir(({ createTempDir }) => {
+         expect((await runDbUpdate(ctx)).exitCode).toBe(0);
+         await emit(ctx, 'contract-v3');
+ 
+-        const summary = await statusSummary(ctx, ['--to', 'production']);
++        const summary = await statusAdvice(ctx, ['--to', 'production']);
+         expect(advisedPlanArgs(summary)).toEqual([
+           '--from',
+           'db',
+@@ -339,8 +358,8 @@ withTempDir(({ createTempDir }) => {
+         expect((await runContractEmit(ctx)).exitCode).toBe(0);
+         expect((await runDbUpdate(ctx)).exitCode).toBe(0);
+         await emit(ctx, 'contract-additive');
+-        const summary = await statusSummary(ctx);
+-        expect(summary).toContain('No migrations found. Run `{bin} migration plan --from db');
++        const summary = await statusAdvice(ctx);
++        expect(summary).toContain('`{bin} migration plan --from db');
+         await planAsAdvised(ctx, summary);
+       }),
+       timeouts.spinUpPpgDev,

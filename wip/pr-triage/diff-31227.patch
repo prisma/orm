@@ -1,0 +1,526 @@
+diff --git a/AGENTS.md b/AGENTS.md
+index 0621e7d3ff30..e244f84ae650 100644
+--- a/AGENTS.md
++++ b/AGENTS.md
+@@ -105,7 +105,7 @@
+ - **Driver adapter error handling**:
+   - Database errors are mapped in each adapter's `errors.ts` (e.g., `packages/adapter-pg/src/errors.ts`).
+   - `MappedError` type in `packages/driver-adapter-utils/src/types.ts` defines all known error kinds.
+-  - Known error kinds include: `GenericJs`, `UnsupportedNativeDataType`, `InvalidIsolationLevel`, `LengthMismatch`, `UniqueConstraintViolation`, `NullConstraintViolation`, `ForeignKeyConstraintViolation`, `DatabaseNotReachable`, `DatabaseDoesNotExist`, `DatabaseAlreadyExists`, `DatabaseAccessDenied`, `ConnectionClosed`, `TlsConnectionError`, `AuthenticationFailed`, `TransactionWriteConflict`, `TableDoesNotExist`, `ColumnNotFound`, `TooManyConnections`, `ValueOutOfRange`, `InvalidInputValue`, `MissingFullTextSearchIndex`, `SocketTimeout`, `InconsistentColumnData`, `TransactionAlreadyClosed`, and database-specific kinds (`postgres`, `mysql`, `sqlite`, `mssql`).
++  - Known error kinds include: `GenericJs`, `UnsupportedNativeDataType`, `InvalidIsolationLevel`, `LengthMismatch`, `UniqueConstraintViolation`, `NullConstraintViolation`, `ForeignKeyConstraintViolation`, `CheckConstraintViolation`, `DatabaseNotReachable`, `DatabaseDoesNotExist`, `DatabaseAlreadyExists`, `DatabaseAccessDenied`, `ConnectionClosed`, `TlsConnectionError`, `AuthenticationFailed`, `TransactionWriteConflict`, `TableDoesNotExist`, `ColumnNotFound`, `TooManyConnections`, `ValueOutOfRange`, `InvalidInputValue`, `MissingFullTextSearchIndex`, `SocketTimeout`, `InconsistentColumnData`, `TransactionAlreadyClosed`, and database-specific kinds (`postgres`, `mysql`, `sqlite`, `mssql`).
+   - `convertDriverError()` in each adapter maps database-specific error codes to `MappedError` kinds.
+   - `rethrowAsUserFacing()` in `packages/client-engine-runtime/src/user-facing-error.ts` maps `MappedError` kinds to Prisma error codes (P2xxx).
+   - To add a new error mapping: (1) add kind to `MappedError` in driver-adapter-utils, (2) map database error code in relevant adapter(s), (3) add Prisma code mapping in `getErrorCode()` and message in `renderErrorMessage()`.
+diff --git a/packages/adapter-better-sqlite3/src/errors.test.ts b/packages/adapter-better-sqlite3/src/errors.test.ts
+index e41b51f15bc1..4e06752e2b2b 100644
+--- a/packages/adapter-better-sqlite3/src/errors.test.ts
++++ b/packages/adapter-better-sqlite3/src/errors.test.ts
+@@ -4,7 +4,7 @@ import { convertDriverError } from './errors'
+ 
+ describe('convertDriverError', () => {
+   it.each([
+-    ['SQLITE_CONSTRAINT_CHECK', 'CHECK constraint failed: age > 0'],
++    ['SQLITE_CONSTRAINT_DATATYPE', 'cannot store TEXT value in INTEGER column t.age'],
+     ['SQLITE_MISMATCH', 'datatype mismatch'],
+     ['SQLITE_ERROR', 'table t already exists'],
+   ])('should map the unhandled code %s to a typed sqlite error', (code, message) => {
+@@ -77,4 +77,17 @@ describe('convertDriverError', () => {
+     }
+     expect(thrown).toBe(error)
+   })
++
++  it.each([
++    ['a named constraint', 'CHECK constraint failed: t_sum_check', 't_sum_check'],
++    ['an unnamed constraint', 'CHECK constraint failed: v > 0', 'v > 0'],
++  ])('should handle CheckConstraintViolation for %s', (_description, message, index) => {
++    const code = 'SQLITE_CONSTRAINT_CHECK'
++    expect(convertDriverError({ code, message })).toEqual({
++      kind: 'CheckConstraintViolation',
++      constraint: { index },
++      originalCode: code,
++      originalMessage: message,
++    })
++  })
+ })
+diff --git a/packages/adapter-better-sqlite3/src/errors.ts b/packages/adapter-better-sqlite3/src/errors.ts
+index 771f25e1d153..99550be400e1 100644
+--- a/packages/adapter-better-sqlite3/src/errors.ts
++++ b/packages/adapter-better-sqlite3/src/errors.ts
+@@ -42,6 +42,13 @@ function mapDriverError(error: DriverError): DriverAdapterErrorObject {
+         constraint: fields !== undefined ? { fields } : undefined,
+       }
+     }
++    case 'SQLITE_CONSTRAINT_CHECK': {
++      const index = error.message.split('CHECK constraint failed: ').at(1)
++      return {
++        kind: 'CheckConstraintViolation',
++        constraint: index !== undefined ? { index } : undefined,
++      }
++    }
+     case 'SQLITE_CONSTRAINT_FOREIGNKEY':
+     case 'SQLITE_CONSTRAINT_TRIGGER':
+       return {
+diff --git a/packages/adapter-d1/src/errors.test.ts b/packages/adapter-d1/src/errors.test.ts
+new file mode 100644
+index 000000000000..20b42567b531
+--- /dev/null
++++ b/packages/adapter-d1/src/errors.test.ts
+@@ -0,0 +1,23 @@
++import { describe, expect, test } from 'vitest'
++
++import { convertDriverError } from './errors'
++
++describe('D1 error handling', () => {
++  test('check constraint violation reports the constraint name', () => {
++    const message = 'D1_ERROR: CHECK constraint failed: t_sum_check'
++    expect(convertDriverError({ message })).toEqual({
++      kind: 'CheckConstraintViolation',
++      constraint: { index: 't_sum_check' },
++      originalMessage: message,
++    })
++  })
++
++  test('foreign key constraint violation is still a foreign key violation', () => {
++    const message = 'D1_ERROR: FOREIGN KEY constraint failed'
++    expect(convertDriverError({ message })).toEqual({
++      kind: 'ForeignKeyConstraintViolation',
++      constraint: { foreignKey: {} },
++      originalMessage: message,
++    })
++  })
++})
+diff --git a/packages/adapter-d1/src/errors.ts b/packages/adapter-d1/src/errors.ts
+index 5da3b90794c6..22186865e042 100644
+--- a/packages/adapter-d1/src/errors.ts
++++ b/packages/adapter-d1/src/errors.ts
+@@ -41,11 +41,17 @@ export function mapDriverError(error: DriverError): DriverAdapterErrorObject {
+       kind: 'NullConstraintViolation',
+       constraint: fields !== undefined ? { fields } : undefined,
+     }
+-  } else if (stripped.startsWith('FOREIGN KEY constraint failed') || stripped.startsWith('CHECK constraint failed')) {
++  } else if (stripped.startsWith('FOREIGN KEY constraint failed')) {
+     return {
+       kind: 'ForeignKeyConstraintViolation',
+       constraint: { foreignKey: {} },
+     }
++  } else if (stripped.startsWith('CHECK constraint failed')) {
++    const index = stripped.split(': ').at(1)
++    return {
++      kind: 'CheckConstraintViolation',
++      constraint: index !== undefined ? { index } : undefined,
++    }
+   } else if (stripped.startsWith('no such table')) {
+     return {
+       kind: 'TableDoesNotExist',
+diff --git a/packages/adapter-libsql/src/errors.test.ts b/packages/adapter-libsql/src/errors.test.ts
+index 14d5b0e8f855..01ee0023ec01 100644
+--- a/packages/adapter-libsql/src/errors.test.ts
++++ b/packages/adapter-libsql/src/errors.test.ts
+@@ -41,4 +41,24 @@ describe('LibSQL error handling', () => {
+       originalMessage: "UNIQUE constraint failed: index 'users_email_idx'",
+     })
+   })
++
++  test('check constraint violation reports the constraint name', () => {
++    const message = 'SQLITE_CONSTRAINT: CHECK constraint failed: t_sum_check'
++    expect(convertDriverError({ code: 'SQLITE_CONSTRAINT', message, rawCode: 275 })).toEqual({
++      kind: 'CheckConstraintViolation',
++      constraint: { index: 't_sum_check' },
++      originalCode: '275',
++      originalMessage: message,
++    })
++  })
++
++  test('check constraint violation from a remote connection without a numeric code', () => {
++    const message = 'SQLITE_CONSTRAINT: SQLite error: CHECK constraint failed: t_sum_check'
++    expect(convertDriverError({ code: 'SQLITE_CONSTRAINT', message, cause: { code: 'SQLITE_CONSTRAINT' } })).toEqual({
++      kind: 'CheckConstraintViolation',
++      constraint: { index: 't_sum_check' },
++      originalCode: undefined,
++      originalMessage: message,
++    })
++  })
+ })
+diff --git a/packages/adapter-libsql/src/errors.ts b/packages/adapter-libsql/src/errors.ts
+index 0e400590bd44..86a145c9686f 100644
+--- a/packages/adapter-libsql/src/errors.ts
++++ b/packages/adapter-libsql/src/errors.ts
+@@ -3,6 +3,7 @@ import { Error as DriverAdapterErrorObject, MappedError } from '@prisma/driver-a
+ 
+ const SQLITE_BUSY = 5
+ const PRIMARY_ERROR_CODE_MASK = 0xff
++const CHECK_CONSTRAINT_FAILED = 'CHECK constraint failed: '
+ 
+ export function convertDriverError(error: unknown): DriverAdapterErrorObject {
+   if (isDriverError(error)) {
+@@ -43,6 +44,8 @@ export function mapDriverError(error: LibsqlError): MappedError {
+         constraint: fields !== undefined ? { fields } : undefined,
+       }
+     }
++    case 275:
++      return mapCheckConstraintViolation(error.message)
+     case 787:
+     case 1811:
+       return {
+@@ -54,6 +57,8 @@ export function mapDriverError(error: LibsqlError): MappedError {
+         return {
+           kind: 'SocketTimeout',
+         }
++      } else if (error.message.includes(CHECK_CONSTRAINT_FAILED)) {
++        return mapCheckConstraintViolation(error.message)
+       } else if (error.message.startsWith('no such table')) {
+         return {
+           kind: 'TableDoesNotExist',
+@@ -79,6 +84,14 @@ export function mapDriverError(error: LibsqlError): MappedError {
+   }
+ }
+ 
++function mapCheckConstraintViolation(message: string): MappedError {
++  const index = message.split(CHECK_CONSTRAINT_FAILED).at(1)
++  return {
++    kind: 'CheckConstraintViolation',
++    constraint: index !== undefined ? { index } : undefined,
++  }
++}
++
+ function isDriverError(error: any): error is LibsqlError {
+   return (
+     typeof error.code === 'string' &&
+diff --git a/packages/adapter-mariadb/src/errors.test.ts b/packages/adapter-mariadb/src/errors.test.ts
+index 5e98daf043b4..a2ad29ba1586 100644
+--- a/packages/adapter-mariadb/src/errors.test.ts
++++ b/packages/adapter-mariadb/src/errors.test.ts
+@@ -55,4 +55,24 @@ describe('MariaDB adapter error handling', () => {
+     // important: we want `cause` to be truly absent/undefined to keep payload minimal/stable
+     expect((mapped as any).cause).toBeUndefined()
+   })
++
++  test('MySQL check constraint violation (3819) reports the constraint name', () => {
++    const err = { errno: 3819, sqlMessage: "Check constraint 't_sum_check' is violated.", sqlState: 'HY000' }
++    expect(convertDriverError(err)).toEqual({
++      kind: 'CheckConstraintViolation',
++      constraint: { index: 't_sum_check' },
++      originalCode: '3819',
++      originalMessage: err.sqlMessage,
++    })
++  })
++
++  test('MariaDB check constraint violation (4025) reports the constraint name', () => {
++    const err = { errno: 4025, sqlMessage: 'CONSTRAINT `t_sum_check` failed for `db`.`t`', sqlState: '23000' }
++    expect(convertDriverError(err)).toEqual({
++      kind: 'CheckConstraintViolation',
++      constraint: { index: 't_sum_check' },
++      originalCode: '4025',
++      originalMessage: err.sqlMessage,
++    })
++  })
+ })
+diff --git a/packages/adapter-mariadb/src/errors.ts b/packages/adapter-mariadb/src/errors.ts
+index 00def57f036b..1525ea551db8 100644
+--- a/packages/adapter-mariadb/src/errors.ts
++++ b/packages/adapter-mariadb/src/errors.ts
+@@ -36,6 +36,22 @@ export function mapDriverError(error: DriverError): MappedError {
+       }
+     }
+ 
++    case 3819: {
++      const index = error.sqlMessage?.split("'").at(1)
++      return {
++        kind: 'CheckConstraintViolation',
++        constraint: index !== undefined ? { index } : undefined,
++      }
++    }
++
++    case 4025: {
++      const index = error.sqlMessage?.split('`').at(1)
++      return {
++        kind: 'CheckConstraintViolation',
++        constraint: index !== undefined ? { index } : undefined,
++      }
++    }
++
+     case 1263: {
+       const index = error.sqlMessage?.split(' ').pop()?.split("'").at(1)
+       return {
+diff --git a/packages/adapter-mssql/src/errors.test.ts b/packages/adapter-mssql/src/errors.test.ts
+index 7510ce297f72..333ed8cb15c4 100644
+--- a/packages/adapter-mssql/src/errors.test.ts
++++ b/packages/adapter-mssql/src/errors.test.ts
+@@ -44,3 +44,29 @@ describe('unique constraint violations', () => {
+     })
+   })
+ })
++
++describe('constraint conflicts (547)', () => {
++  test('a CHECK constraint conflict is a check constraint violation', () => {
++    const message =
++      'The INSERT statement conflicted with the CHECK constraint "t_sum_check". ' +
++      'The conflict occurred in database "db", table "dbo.t".'
++    expect(convertDriverError({ code: 'EREQUEST', number: 547, message })).toEqual({
++      kind: 'CheckConstraintViolation',
++      constraint: { index: 't_sum_check' },
++      originalCode: 'EREQUEST',
++      originalMessage: message,
++    })
++  })
++
++  test('a FOREIGN KEY constraint conflict is still a foreign key violation', () => {
++    const message =
++      'The INSERT statement conflicted with the FOREIGN KEY constraint "Post_authorId_fkey". ' +
++      'The conflict occurred in database "db", table "dbo.User", column \'id\'.'
++    expect(convertDriverError({ code: 'EREQUEST', number: 547, message })).toEqual({
++      kind: 'ForeignKeyConstraintViolation',
++      constraint: { index: 'Post_authorId_fkey' },
++      originalCode: 'EREQUEST',
++      originalMessage: message,
++    })
++  })
++})
+diff --git a/packages/adapter-mssql/src/errors.ts b/packages/adapter-mssql/src/errors.ts
+index ac8cf0877e60..da090cf8507d 100644
+--- a/packages/adapter-mssql/src/errors.ts
++++ b/packages/adapter-mssql/src/errors.ts
+@@ -68,9 +68,16 @@ export function mapDriverError(error: DriverError): MappedError {
+     }
+     case 547: {
+       const index = error.message.split('.').at(0)?.split(' ').pop()?.split('"').at(1)
++      const constraint = index ? { index } : undefined
++      if (error.message.includes(' CHECK constraint ')) {
++        return {
++          kind: 'CheckConstraintViolation',
++          constraint,
++        }
++      }
+       return {
+         kind: 'ForeignKeyConstraintViolation',
+-        constraint: index ? { index } : undefined,
++        constraint,
+       }
+     }
+     case 1505: {
+diff --git a/packages/adapter-neon/src/__tests__/errors.test.ts b/packages/adapter-neon/src/__tests__/errors.test.ts
+index 363a434f864d..e232a32ff91f 100644
+--- a/packages/adapter-neon/src/__tests__/errors.test.ts
++++ b/packages/adapter-neon/src/__tests__/errors.test.ts
+@@ -11,4 +11,20 @@ describe('convertDriverError', () => {
+       originalMessage: error.message,
+     })
+   })
++
++  it('should handle CheckConstraintViolation (23514)', () => {
++    const error = {
++      code: '23514',
++      message: 'new row for relation "t" violates check constraint "t_sum_check"',
++      severity: 'ERROR',
++      detail: 'Failing row contains (1, 1).',
++      constraint: 't_sum_check',
++    }
++    expect(convertDriverError(error)).toEqual({
++      kind: 'CheckConstraintViolation',
++      constraint: { index: 't_sum_check' },
++      originalCode: error.code,
++      originalMessage: error.message,
++    })
++  })
+ })
+diff --git a/packages/adapter-neon/src/errors.ts b/packages/adapter-neon/src/errors.ts
+index fcb08684c88e..47807e5b1606 100644
+--- a/packages/adapter-neon/src/errors.ts
++++ b/packages/adapter-neon/src/errors.ts
+@@ -79,6 +79,11 @@ function mapDriverError(error: DatabaseError): MappedError {
+         constraint,
+       }
+     }
++    case '23514':
++      return {
++        kind: 'CheckConstraintViolation',
++        constraint: error.constraint ? { index: error.constraint } : undefined,
++      }
+     case '3D000':
+       return {
+         kind: 'DatabaseDoesNotExist',
+diff --git a/packages/adapter-pg/src/__tests__/errors.test.ts b/packages/adapter-pg/src/__tests__/errors.test.ts
+index 1fa56bc8232c..f5a51e9323aa 100644
+--- a/packages/adapter-pg/src/__tests__/errors.test.ts
++++ b/packages/adapter-pg/src/__tests__/errors.test.ts
+@@ -313,4 +313,20 @@ describe('convertDriverError', () => {
+   it('should throw if not a db error', () => {
+     expect(() => convertDriverError({ message: 'Unknown driver message' })).toThrow()
+   })
++
++  it('should handle CheckConstraintViolation (23514)', () => {
++    const error = {
++      code: '23514',
++      message: 'new row for relation "t" violates check constraint "t_sum_check"',
++      severity: 'ERROR',
++      detail: 'Failing row contains (1, 1).',
++      constraint: 't_sum_check',
++    }
++    expect(convertDriverError(error)).toEqual({
++      kind: 'CheckConstraintViolation',
++      constraint: { index: 't_sum_check' },
++      originalCode: error.code,
++      originalMessage: error.message,
++    })
++  })
+ })
+diff --git a/packages/adapter-pg/src/errors.ts b/packages/adapter-pg/src/errors.ts
+index 3fcc2a990e86..a5e0fbcb1722 100644
+--- a/packages/adapter-pg/src/errors.ts
++++ b/packages/adapter-pg/src/errors.ts
+@@ -147,6 +147,11 @@ function mapDriverError(error: DatabaseError): MappedError {
+         constraint,
+       }
+     }
++    case '23514':
++      return {
++        kind: 'CheckConstraintViolation',
++        constraint: error.constraint ? { index: error.constraint } : undefined,
++      }
+     case '3D000':
+       return {
+         kind: 'DatabaseDoesNotExist',
+diff --git a/packages/adapter-planetscale/src/errors.test.ts b/packages/adapter-planetscale/src/errors.test.ts
+new file mode 100644
+index 000000000000..f531b6dce562
+--- /dev/null
++++ b/packages/adapter-planetscale/src/errors.test.ts
+@@ -0,0 +1,15 @@
++import { describe, expect, test } from 'vitest'
++
++import { convertDriverError } from './errors'
++
++describe('PlanetScale error handling', () => {
++  test('check constraint violation (3819) reports the constraint name', () => {
++    const error = { code: 3819, message: "Check constraint 't_sum_check' is violated.", state: 'HY000' }
++    expect(convertDriverError(error)).toEqual({
++      kind: 'CheckConstraintViolation',
++      constraint: { index: 't_sum_check' },
++      originalCode: '3819',
++      originalMessage: error.message,
++    })
++  })
++})
+diff --git a/packages/adapter-planetscale/src/errors.ts b/packages/adapter-planetscale/src/errors.ts
+index a1593cca0e73..e4e7a776ee7e 100644
+--- a/packages/adapter-planetscale/src/errors.ts
++++ b/packages/adapter-planetscale/src/errors.ts
+@@ -33,6 +33,14 @@ export function mapDriverError(error: ParsedDatabaseError): MappedError {
+       }
+     }
+ 
++    case 3819: {
++      const index = error.message.split("'").at(1)
++      return {
++        kind: 'CheckConstraintViolation',
++        constraint: index !== undefined ? { index } : undefined,
++      }
++    }
++
+     case 1263: {
+       const index = error.message.split(' ').pop()?.split("'").at(1)
+       return {
+diff --git a/packages/adapter-ppg/src/errors.test.ts b/packages/adapter-ppg/src/errors.test.ts
+index a78fb00aa48c..a50f62515984 100644
+--- a/packages/adapter-ppg/src/errors.test.ts
++++ b/packages/adapter-ppg/src/errors.test.ts
+@@ -92,4 +92,18 @@ describe('convertDriverError', () => {
+       originalMessage: error.message,
+     })
+   })
++
++  it('should handle CheckConstraintViolation (23514)', () => {
++    const error = {
++      code: '23514',
++      message: 'new row for relation "t" violates check constraint "t_sum_check"',
++      details: { severity: 'ERROR', constraint: 't_sum_check' },
++    }
++    expect(convertDriverError(error)).toEqual({
++      kind: 'CheckConstraintViolation',
++      constraint: { index: 't_sum_check' },
++      originalCode: error.code,
++      originalMessage: error.message,
++    })
++  })
+ })
+diff --git a/packages/adapter-ppg/src/errors.ts b/packages/adapter-ppg/src/errors.ts
+index b75dcff753c1..0267a8c8429f 100644
+--- a/packages/adapter-ppg/src/errors.ts
++++ b/packages/adapter-ppg/src/errors.ts
+@@ -88,6 +88,11 @@ function mapDriverError(error: DatabaseError): MappedError {
+         constraint,
+       }
+     }
++    case '23514':
++      return {
++        kind: 'CheckConstraintViolation',
++        constraint: error.details.constraint ? { index: error.details.constraint } : undefined,
++      }
+     case '3D000':
+       return {
+         kind: 'DatabaseDoesNotExist',
+diff --git a/packages/client-engine-runtime/src/user-facing-error.test.ts b/packages/client-engine-runtime/src/user-facing-error.test.ts
+index bbc988f9e726..14cf61410a81 100644
+--- a/packages/client-engine-runtime/src/user-facing-error.test.ts
++++ b/packages/client-engine-runtime/src/user-facing-error.test.ts
+@@ -210,3 +210,23 @@ test('rethrowAsUserFacing forwards the violated table for unique constraint viol
+     }),
+   )
+ })
++
++test('rethrowAsUserFacing maps a check constraint violation to P2004', () => {
++  const error = makeDriverAdapterError({
++    kind: 'CheckConstraintViolation',
++    constraint: { index: 't_sum_check' },
++    originalCode: '23514',
++    originalMessage: 'new row for relation "t" violates check constraint "t_sum_check"',
++  })
++
++  expect(() => rethrowAsUserFacing(error)).toThrow(UserFacingError)
++
++  try {
++    rethrowAsUserFacing(error)
++  } catch (e) {
++    const userFacing = e as UserFacingError
++    expect(userFacing.code).toBe('P2004')
++    expect(userFacing.message).toBe('Check constraint failed on the constraint: `t_sum_check`')
++    expect(userFacing.meta).toMatchObject({ driverAdapterError: error })
++  }
++})
+diff --git a/packages/client-engine-runtime/src/user-facing-error.ts b/packages/client-engine-runtime/src/user-facing-error.ts
+index 5ccb0d44e7e7..81a141aec89d 100644
+--- a/packages/client-engine-runtime/src/user-facing-error.ts
++++ b/packages/client-engine-runtime/src/user-facing-error.ts
+@@ -149,6 +149,8 @@ function getErrorCode(err: DriverAdapterError): string | undefined {
+       return 'P2000'
+     case 'UniqueConstraintViolation':
+       return 'P2002'
++    case 'CheckConstraintViolation':
++      return 'P2004'
+     case 'ForeignKeyConstraintViolation':
+     case 'RestrictViolation':
+       return 'P2003'
+@@ -223,6 +225,8 @@ function renderErrorMessage(err: DriverAdapterError): string | undefined {
+     }
+     case 'UniqueConstraintViolation':
+       return `Unique constraint failed on the ${renderConstraint(err.cause.constraint)}`
++    case 'CheckConstraintViolation':
++      return `Check constraint failed on the ${renderConstraint(err.cause.constraint)}`
+     case 'ForeignKeyConstraintViolation':
+     case 'RestrictViolation':
+       return `Foreign key constraint violated on the ${renderConstraint(err.cause.constraint)}`
+diff --git a/packages/driver-adapter-utils/src/types.ts b/packages/driver-adapter-utils/src/types.ts
+index bb6b77472b67..4e4476c7a2ea 100644
+--- a/packages/driver-adapter-utils/src/types.ts
++++ b/packages/driver-adapter-utils/src/types.ts
+@@ -95,6 +95,10 @@ export type MappedError =
+       kind: 'ForeignKeyConstraintViolation'
+       constraint?: { fields: string[] } | { index: string } | { foreignKey: {} }
+     }
++  | {
++      kind: 'CheckConstraintViolation'
++      constraint?: { index: string }
++    }
+   | {
+       kind: 'RestrictViolation'
+       constraint?: { fields: string[] } | { index: string } | { foreignKey: {} }

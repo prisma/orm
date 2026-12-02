@@ -1,0 +1,904 @@
+diff --git a/packages/2-sql-family/4-lanes/sql-builder/src/resolve.ts b/packages/2-sql-family/4-lanes/sql-builder/src/resolve.ts
+index 4a7cc46b5d9e..f9e87afb1a4a 100644
+--- a/packages/2-sql-family/4-lanes/sql-builder/src/resolve.ts
++++ b/packages/2-sql-family/4-lanes/sql-builder/src/resolve.ts
+@@ -1,14 +1,23 @@
+-import type { Expand, ScopeField } from './scope';
++import type { Expand, fieldOutput, ScopeField } from './scope';
+ 
+-type ResolveField<
++type CodecFieldOutput<
+   F extends ScopeField,
+   CodecTypes extends Record<string, { readonly output: unknown }>,
+ > = F['codecId'] extends keyof CodecTypes
+-  ? F['nullable'] extends true
+-    ? CodecTypes[F['codecId']]['output'] | null
++  ? F extends { many: true }
++    ? readonly CodecTypes[F['codecId']]['output'][]
+     : CodecTypes[F['codecId']]['output']
+   : unknown;
+ 
++type ResolveField<
++  F extends ScopeField,
++  CodecTypes extends Record<string, { readonly output: unknown }>,
++> = typeof fieldOutput extends keyof F
++  ? NonNullable<F[typeof fieldOutput & keyof F]> extends { readonly output: infer Output }
++    ? ApplyNullable<Output, F>
++    : never
++  : ApplyNullable<CodecFieldOutput<F, CodecTypes>, F>;
++
+ type ApplyNullable<T, F extends ScopeField> = F['nullable'] extends true ? T | null : T;
+ 
+ export type ResolveRow<
+@@ -19,6 +28,6 @@ export type ResolveRow<
+   -readonly [K in keyof Row]: string extends keyof PreResolved
+     ? ResolveField<Row[K], CodecTypes>
+     : K extends keyof PreResolved
+-      ? ApplyNullable<NonNullable<PreResolved[K & keyof PreResolved]>, Row[K]>
++      ? ApplyNullable<PreResolved[K & keyof PreResolved], Row[K]>
+       : ResolveField<Row[K], CodecTypes>;
+ }>;
+diff --git a/packages/2-sql-family/4-lanes/sql-builder/src/runtime/mutation-impl.ts b/packages/2-sql-family/4-lanes/sql-builder/src/runtime/mutation-impl.ts
+index eb6f55a0044b..c637860a96dd 100644
+--- a/packages/2-sql-family/4-lanes/sql-builder/src/runtime/mutation-impl.ts
++++ b/packages/2-sql-family/4-lanes/sql-builder/src/runtime/mutation-impl.ts
+@@ -259,7 +259,7 @@ export class InsertQueryImpl<
+     );
+   }
+ 
+-  build(): SqlQueryPlan<ResolveRow<RowType, QC['codecTypes'], QC['resolvedColumnOutputTypes']>> {
++  build(): SqlQueryPlan<ResolveRow<RowType, QC['codecTypes']>> {
+     if (this.#rows.length === 0) {
+       throw structuredError(
+         'ORM.MUTATION_DATA_MISSING',
+@@ -291,11 +291,7 @@ export class InsertQueryImpl<
+       );
+     }
+ 
+-    return buildQueryPlan<ResolveRow<RowType, QC['codecTypes'], QC['resolvedColumnOutputTypes']>>(
+-      ast,
+-      this.ctx,
+-      this.#annotations,
+-    );
++    return buildQueryPlan<ResolveRow<RowType, QC['codecTypes']>>(ast, this.ctx, this.#annotations);
+   }
+ }
+ 
+@@ -402,7 +398,7 @@ export class UpdateQueryImpl<
+     );
+   }
+ 
+-  build(): SqlQueryPlan<ResolveRow<RowType, QC['codecTypes'], QC['resolvedColumnOutputTypes']>> {
++  build(): SqlQueryPlan<ResolveRow<RowType, QC['codecTypes']>> {
+     let ast = UpdateAst.table(this.#tableSource)
+       .withSet(this.#setExpressions)
+       .withWhere(combineWhereExprs(this.#whereExprs));
+@@ -418,11 +414,7 @@ export class UpdateQueryImpl<
+       );
+     }
+ 
+-    return buildQueryPlan<ResolveRow<RowType, QC['codecTypes'], QC['resolvedColumnOutputTypes']>>(
+-      ast,
+-      this.ctx,
+-      this.#annotations,
+-    );
++    return buildQueryPlan<ResolveRow<RowType, QC['codecTypes']>>(ast, this.ctx, this.#annotations);
+   }
+ }
+ 
+@@ -519,7 +511,7 @@ export class DeleteQueryImpl<
+     );
+   }
+ 
+-  build(): SqlQueryPlan<ResolveRow<RowType, QC['codecTypes'], QC['resolvedColumnOutputTypes']>> {
++  build(): SqlQueryPlan<ResolveRow<RowType, QC['codecTypes']>> {
+     const whereExpr = combineWhereExprs(
+       this.#whereCallbacks.map((cb) =>
+         evaluateWhere(cb, this.#scope, this.ctx.queryOperationTypes, this.ctx.rawCodecInferer),
+@@ -539,10 +531,6 @@ export class DeleteQueryImpl<
+       );
+     }
+ 
+-    return buildQueryPlan<ResolveRow<RowType, QC['codecTypes'], QC['resolvedColumnOutputTypes']>>(
+-      ast,
+-      this.ctx,
+-      this.#annotations,
+-    );
++    return buildQueryPlan<ResolveRow<RowType, QC['codecTypes']>>(ast, this.ctx, this.#annotations);
+   }
+ }
+diff --git a/packages/2-sql-family/4-lanes/sql-builder/src/runtime/query-impl.ts b/packages/2-sql-family/4-lanes/sql-builder/src/runtime/query-impl.ts
+index 94e7df7cc5a1..42f5f4c85957 100644
+--- a/packages/2-sql-family/4-lanes/sql-builder/src/runtime/query-impl.ts
++++ b/packages/2-sql-family/4-lanes/sql-builder/src/runtime/query-impl.ts
+@@ -176,11 +176,8 @@ abstract class QueryBase<
+     return buildSelectAst(this.state);
+   }
+ 
+-  build(): SqlQueryPlan<ResolveRow<RowType, QC['codecTypes'], QC['resolvedColumnOutputTypes']>> {
+-    return buildPlan<ResolveRow<RowType, QC['codecTypes'], QC['resolvedColumnOutputTypes']>>(
+-      this.state,
+-      this.ctx,
+-    );
++  build(): SqlQueryPlan<ResolveRow<RowType, QC['codecTypes']>> {
++    return buildPlan<ResolveRow<RowType, QC['codecTypes']>>(this.state, this.ctx);
+   }
+ }
+ 
+diff --git a/packages/2-sql-family/4-lanes/sql-builder/src/runtime/table-proxy-impl.ts b/packages/2-sql-family/4-lanes/sql-builder/src/runtime/table-proxy-impl.ts
+index b99c7c6a506d..8d3e2ee8a728 100644
+--- a/packages/2-sql-family/4-lanes/sql-builder/src/runtime/table-proxy-impl.ts
++++ b/packages/2-sql-family/4-lanes/sql-builder/src/runtime/table-proxy-impl.ts
+@@ -26,9 +26,8 @@ import type {
+   Scope,
+   ScopeField,
+   ScopeTable,
+-  StorageTableToScopeTable,
+ } from '../scope';
+-import type { NamespaceTable, TableProxyContract } from '../types/db';
++import type { TableProxyContract } from '../types/db';
+ import type { JoinedTables } from '../types/joined-tables';
+ import type { DeleteQuery, InsertQuery, UpdateQuery } from '../types/mutation-query';
+ import type { SelectQuery } from '../types/select-query';
+@@ -59,9 +58,13 @@ export class TableProxyImpl<
+   extends BuilderBase<C['capabilities']>
+   implements TableProxy<C, NsId, Name, Alias, AvailableScope, QC>
+ {
+-  declare readonly [JoinOuterScope]: JoinSource<
+-    StorageTableToScopeTable<NamespaceTable<C, NsId, Name>>,
+-    Alias
++  declare readonly [JoinOuterScope]: TableProxy<
++    C,
++    NsId,
++    Name,
++    Alias,
++    AvailableScope,
++    QC
+   >[typeof JoinOuterScope];
+ 
+   readonly #tableName: string;
+diff --git a/packages/2-sql-family/4-lanes/sql-builder/src/scope.ts b/packages/2-sql-family/4-lanes/sql-builder/src/scope.ts
+index 85c5d4a25e75..00f993bc0568 100644
+--- a/packages/2-sql-family/4-lanes/sql-builder/src/scope.ts
++++ b/packages/2-sql-family/4-lanes/sql-builder/src/scope.ts
+@@ -21,6 +21,9 @@ export type GatedMethod<Capabilities, Required, Method> = Capabilities extends R
+ 
+ export declare const JoinOuterScope: unique symbol;
+ 
++/** Contract-resolved output carried by a field, independent of its projection alias. */
++export declare const fieldOutput: unique symbol;
++
+ export type Expand<T> = { [K in keyof T]: T[K] } & unknown;
+ export type EmptyRow = Record<never, ScopeField>;
+ 
+@@ -41,15 +44,27 @@ export type JoinSource<Row extends ScopeTable, Alias extends string> = {
+   buildAst(): AnyFromSource;
+ };
+ 
+-export type DefaultScope<Name extends string, Table extends StorageTable> = {
+-  topLevel: StorageTableToScopeTable<Table>;
++export type DefaultScope<
++  Name extends string,
++  Table extends StorageTable,
++  Outputs extends Record<string, unknown> = Record<string, never>,
++> = {
++  topLevel: StorageTableToScopeTable<Table, Outputs>;
+   namespaces: {
+-    [K in Name]: StorageTableToScopeTable<Table>;
++    [K in Name]: StorageTableToScopeTable<Table, Outputs>;
+   };
+ };
+ 
+-export type StorageTableToScopeTable<T extends StorageTable> = {
+-  [K in keyof T['columns']]: StorageColumnScopeField<T['columns'][K]>;
++export type StorageTableToScopeTable<
++  T extends StorageTable,
++  Outputs extends Record<string, unknown> = Record<string, never>,
++> = {
++  [K in keyof T['columns']]: StorageColumnScopeField<T['columns'][K]> &
++    (string extends keyof Outputs
++      ? Record<never, never>
++      : K extends keyof Outputs
++        ? { readonly [fieldOutput]?: { readonly output: Outputs[K] } }
++        : Record<never, never>);
+ };
+ 
+ export type MergeScopes<A extends Scope, B extends Scope> = {
+@@ -65,7 +80,12 @@ export type RebindScope<S extends Scope, OldKey extends string, NewKey extends s
+ };
+ 
+ export type NullableScopeTable<S extends ScopeTable> = {
+-  [K in keyof S]: { codecId: S[K]['codecId']; nullable: true };
++  [K in keyof S]: {
++    codecId: S[K]['codecId'];
++    nullable: true;
++  } & (typeof fieldOutput extends keyof S[K]
++    ? Pick<S[K], typeof fieldOutput & keyof S[K]>
++    : Record<never, never>);
+ };
+ 
+ export type NullableScope<S extends Scope> = {
+diff --git a/packages/2-sql-family/4-lanes/sql-builder/src/types/mutation-query.ts b/packages/2-sql-family/4-lanes/sql-builder/src/types/mutation-query.ts
+index 83dd5bfbb237..d5052be93afb 100644
+--- a/packages/2-sql-family/4-lanes/sql-builder/src/types/mutation-query.ts
++++ b/packages/2-sql-family/4-lanes/sql-builder/src/types/mutation-query.ts
+@@ -48,7 +48,7 @@ export interface InsertQuery<
+       ...columns: Columns
+     ) => InsertQuery<QC, AvailableScope, WithFields<EmptyRow, AvailableScope['topLevel'], Columns>>
+   >;
+-  build(): SqlQueryPlan<ResolveRow<RowType, QC['codecTypes'], QC['resolvedColumnOutputTypes']>>;
++  build(): SqlQueryPlan<ResolveRow<RowType, QC['codecTypes']>>;
+ }
+ 
+ export interface UpdateQuery<
+@@ -71,7 +71,7 @@ export interface UpdateQuery<
+       ...columns: Columns
+     ) => UpdateQuery<QC, AvailableScope, WithFields<EmptyRow, AvailableScope['topLevel'], Columns>>
+   >;
+-  build(): SqlQueryPlan<ResolveRow<RowType, QC['codecTypes'], QC['resolvedColumnOutputTypes']>>;
++  build(): SqlQueryPlan<ResolveRow<RowType, QC['codecTypes']>>;
+ }
+ 
+ export interface DeleteQuery<
+@@ -94,5 +94,5 @@ export interface DeleteQuery<
+       ...columns: Columns
+     ) => DeleteQuery<QC, AvailableScope, WithFields<EmptyRow, AvailableScope['topLevel'], Columns>>
+   >;
+-  build(): SqlQueryPlan<ResolveRow<RowType, QC['codecTypes'], QC['resolvedColumnOutputTypes']>>;
++  build(): SqlQueryPlan<ResolveRow<RowType, QC['codecTypes']>>;
+ }
+diff --git a/packages/2-sql-family/4-lanes/sql-builder/src/types/raw-query.ts b/packages/2-sql-family/4-lanes/sql-builder/src/types/raw-query.ts
+index 11307a914e14..9fa2d32679d5 100644
+--- a/packages/2-sql-family/4-lanes/sql-builder/src/types/raw-query.ts
++++ b/packages/2-sql-family/4-lanes/sql-builder/src/types/raw-query.ts
+@@ -1,4 +1,5 @@
+ import type { ExtractCodecTypes } from '@internal/sql-contract/types';
++import type { CodecRef } from '@internal/sql-relational-core/ast';
+ import type {
+   Expression,
+   NoReservedRowColumn,
+@@ -33,7 +34,7 @@ export interface ContractColumnRef<
+ > {
+   readonly codecId: CodecId;
+   readonly nullable: Nullable;
+-  readonly [columnOutput]?: Output;
++  readonly [columnOutput]?: { readonly output: Output };
+ }
+ 
+ /**
+@@ -49,7 +50,11 @@ export interface ContractColumnRef<
+  */
+ export type ContractRawSpecEntry<CT extends Record<string, { readonly output: unknown }>> =
+   | (keyof CT & string)
+-  | { readonly codecId: keyof CT & string; readonly nullable?: boolean }
++  | {
++      readonly codecId: keyof CT & string;
++      readonly nullable?: boolean;
++      readonly codec?: CodecRef;
++    }
+   | ContractColumnRef;
+ 
+ /**
+@@ -75,17 +80,80 @@ type SpecScopeFields<
+   [K in keyof Spec]: EntryScopeField<Spec[K]> extends infer F extends ScopeField ? F : never;
+ };
+ 
++/** Distribute over codec bindings before combining their possible shapes. */
++type BindingHasArray<Binding> = Binding extends { readonly many?: infer Many }
++  ? true extends Many
++    ? true
++    : false
++  : false;
++
++/** Whether any complete runtime codec binding can describe an array. */
++type HasArrayCodec<Entry> = Entry extends { readonly codec?: infer Binding }
++  ? true extends BindingHasArray<NonNullable<Binding>>
++    ? true
++    : false
++  : false;
++
++/** A union needs pre-resolution when any member carries richer output. */
++type NeedsPreResolved<Entry> = Entry extends unknown
++  ? typeof columnOutput extends keyof Entry
++    ? true
++    : HasArrayCodec<Entry>
++  : never;
++
++/**
++ * Standalone descriptors have no storage-column element constraint. Their
++ * complete binding controls scalar versus array output. Distributing over
++ * entries also retains a string codec-id member in a mixed spec union.
++ */
++type StandaloneEntryOutput<
++  Entry,
++  CT extends Record<string, { readonly output: unknown }>,
++> = Entry extends keyof CT
++  ? CT[Entry]['output']
++  : Entry extends { readonly codecId: infer Id extends keyof CT }
++    ? HasArrayCodec<Entry> extends true
++      ? Entry extends { readonly codec: { readonly many: true } }
++        ? readonly (CT[Id]['output'] | null)[]
++        : CT[Id]['output'] | readonly (CT[Id]['output'] | null)[]
++      : CT[Id]['output']
++    : never;
++
++/**
++ * Resolve each union member independently so a generated column keeps its
++ * precise output and a nullable alternative keeps its SQL NULL possibility.
++ * The ordinary non-pre-resolved scalar route remains unchanged.
++ */
++type PreResolvedEntryOutput<
++  Entry,
++  CT extends Record<string, { readonly output: unknown }>,
++> = Entry extends unknown
++  ? typeof columnOutput extends keyof Entry
++    ? NonNullable<Entry[typeof columnOutput & keyof Entry]> extends {
++        readonly output: infer Output;
++      }
++      ? Output
++      : never
++    : 'nullable' extends keyof Entry
++      ? true extends Entry['nullable' & keyof Entry]
++        ? StandaloneEntryOutput<Entry, CT> | null
++        : StandaloneEntryOutput<Entry, CT>
++      : StandaloneEntryOutput<Entry, CT>
++  : never;
++
+ /**
+- * The entries whose type the contract already resolved — column references.
+- * Everything else resolves from its codec id through the codec-type map, the
+- * same route the query builders take.
++ * Column references retain their precise generated output. Standalone array
++ * descriptors resolve through their actual complete codec binding instead
++ * of borrowing another table's column. Ordinary scalar entries keep the
++ * existing codec-id route through ResolveRow.
+  */
+ type SpecPreResolved<
+   Spec extends ContractRawRowSpec<CT>,
+   CT extends Record<string, { readonly output: unknown }>,
+ > = {
+-  [K in keyof Spec as typeof columnOutput extends keyof Spec[K] ? K : never]: NonNullable<
+-    Spec[K][typeof columnOutput & keyof Spec[K]]
++  [K in keyof Spec as true extends NeedsPreResolved<Spec[K]> ? K : never]: PreResolvedEntryOutput<
++    Spec[K],
++    CT
+   >;
+ };
+ 
+@@ -100,9 +168,9 @@ export type RawRowFor<
+  * one column reference. The reference carries the codec id and nullability the
+  * entry stated, plus the type the row resolves for that key.
+  *
+- * A column reference keeps nullability in its own field rather than in the
+- * type it carries. These references do the same, so a ref fed back into a row
+- * spec resolves the type it came from, whichever form the inner entry took.
++ * A column reference carries its full output type and separately records SQL
++ * nullability. Keep the payload intact: JSON null can be a value even when
++ * SQL NULL is disallowed. A round trip preserves both parts of that contract.
+  */
+ export type ContractRawRefs<
+   Spec extends ContractRawRowSpec<CodecTypes>,
+@@ -111,7 +179,7 @@ export type ContractRawRefs<
+   readonly [K in keyof Spec]: ContractColumnRef<
+     EntryScopeField<Spec[K]>['codecId'],
+     EntryScopeField<Spec[K]>['nullable'],
+-    NonNullable<RawRowFor<Spec, CodecTypes>[K]>
++    RawRowFor<Spec, CodecTypes>[K]
+   >;
+ };
+ 
+diff --git a/packages/2-sql-family/4-lanes/sql-builder/src/types/shared.ts b/packages/2-sql-family/4-lanes/sql-builder/src/types/shared.ts
+index fab45e1f08eb..dfe59bc58478 100644
+--- a/packages/2-sql-family/4-lanes/sql-builder/src/types/shared.ts
++++ b/packages/2-sql-family/4-lanes/sql-builder/src/types/shared.ts
+@@ -134,5 +134,5 @@ export interface WithAlias<RowType extends Record<string, ScopeField>> {
+ }
+ 
+ export interface WithBuild<QC extends QueryContext, RowType extends Record<string, ScopeField>> {
+-  build(): SqlQueryPlan<ResolveRow<RowType, QC['codecTypes'], QC['resolvedColumnOutputTypes']>>;
++  build(): SqlQueryPlan<ResolveRow<RowType, QC['codecTypes']>>;
+ }
+diff --git a/packages/2-sql-family/4-lanes/sql-builder/src/types/table-proxy.ts b/packages/2-sql-family/4-lanes/sql-builder/src/types/table-proxy.ts
+index 74f9dcb94f8a..eb203b029c66 100644
+--- a/packages/2-sql-family/4-lanes/sql-builder/src/types/table-proxy.ts
++++ b/packages/2-sql-family/4-lanes/sql-builder/src/types/table-proxy.ts
+@@ -144,7 +144,7 @@ export type WhereFilter<
+   NsId extends keyof C['storage']['namespaces'] & string,
+   Name extends TableNamesInNamespace<C, NsId>,
+ > = ExpressionBuilder<
+-  DefaultScope<Name, NamespaceTable<C, NsId, Name>>,
++  DefaultScope<Name, NamespaceTable<C, NsId, Name>, ResolvedColumnTypes<C, NsId, Name>>,
+   ContractToQC<C, NsId, Name>
+ >;
+ 
+@@ -153,9 +153,16 @@ export interface TableProxy<
+   NsId extends string,
+   Name extends string,
+   Alias extends string = Name,
+-  AvailableScope extends Scope = DefaultScope<Name, NamespaceTable<C, NsId, Name>>,
++  AvailableScope extends Scope = DefaultScope<
++    Name,
++    NamespaceTable<C, NsId, Name>,
++    ResolvedColumnTypes<C, NsId, Name>
++  >,
+   QC extends QueryContext = ContractToQC<C, NsId, Name>,
+-> extends JoinSource<StorageTableToScopeTable<NamespaceTable<C, NsId, Name>>, Alias>,
++> extends JoinSource<
++      StorageTableToScopeTable<NamespaceTable<C, NsId, Name>, ResolvedColumnTypes<C, NsId, Name>>,
++      Alias
++    >,
+     WithSelect<QC, AvailableScope, EmptyRow>,
+     WithJoin<QC, AvailableScope, C['capabilities']> {
+   /** The table's columns, for naming in a raw statement's row spec. */
+diff --git a/packages/2-sql-family/4-lanes/sql-builder/test/types/projection-field-output.types.test-d.ts b/packages/2-sql-family/4-lanes/sql-builder/test/types/projection-field-output.types.test-d.ts
+new file mode 100644
+index 000000000000..24793799fb1f
+--- /dev/null
++++ b/packages/2-sql-family/4-lanes/sql-builder/test/types/projection-field-output.types.test-d.ts
+@@ -0,0 +1,466 @@
++import type { Contract, StorageHashBase } from '@internal/contract/types';
++import type { ResultType } from '@internal/framework-components/runtime';
++import type { ContractWithTypeMaps, TypeMaps } from '@internal/sql-contract/types';
++import { expectTypeOf, test } from 'vitest';
++import type { ResolveRow } from '../../src/resolve';
++import type { Db } from '../../src/types/db';
++import type { RawLane } from '../../src/types/raw-query';
++
++type JsonValue =
++  | null
++  | string
++  | number
++  | boolean
++  | readonly JsonValue[]
++  | { readonly [key: string]: JsonValue };
++
++type Codecs = {
++  'pg/uuid@1': { input: string; output: string; traits: 'equality' | 'order' };
++  'sql/varchar@1': { input: string; output: string; traits: 'equality' | 'order' | 'textual' };
++  'pg/jsonb@1': { input: JsonValue; output: JsonValue; traits: 'equality' };
++  'pg/int4@1': { input: number; output: number; traits: 'equality' | 'order' | 'numeric' };
++  'pg/text@1': { input: string; output: string; traits: 'equality' | 'order' | 'textual' };
++  'pg/enum@1': { input: string; output: string; traits: 'equality' | 'order' };
++  'pg/bool@1': { input: boolean; output: boolean; traits: 'equality' };
++};
++type Column<Id extends keyof Codecs, Nullable extends boolean = false, Many = false> = {
++  readonly dataType: string;
++  readonly codecId: Id;
++  readonly nullable: Nullable;
++  readonly many: Many;
++};
++type Table<Columns> = {
++  readonly columns: Columns;
++  readonly primaryKey: { readonly columns: readonly ['id'] };
++  readonly uniques: readonly [];
++  readonly indexes: readonly [];
++  readonly foreignKeys: readonly [];
++};
++type Storage = {
++  readonly storageHash: StorageHashBase<string>;
++  readonly namespaces: {
++    readonly public: {
++      readonly id: 'public';
++      readonly kind: 'test-sql-namespace';
++      readonly entries: {
++        readonly table: {
++          readonly alpha: Table<{
++            readonly id: Column<'pg/int4@1'>;
++            readonly label: Column<'pg/text@1'>;
++            readonly payload: Column<'pg/jsonb@1'>;
++            readonly status: Column<'pg/enum@1'>;
++            readonly optional_status: Column<'pg/enum@1', true>;
++            readonly tags: Column<'pg/text@1', false, { readonly elementNullable: true }>;
++            readonly strict_tags: Column<'pg/text@1', false, { readonly elementNullable: false }>;
++            readonly optional_tags: Column<'pg/text@1', true, { readonly elementNullable: true }>;
++          }>;
++          readonly beta: Table<{
++            readonly id: Column<'pg/int4@1'>;
++            readonly status: Column<'pg/enum@1'>;
++          }>;
++        };
++      };
++    };
++  };
++};
++type Outputs = {
++  public: {
++    alpha: {
++      id: number;
++      label: string;
++      payload: JsonValue;
++      status: 'ALPHA' | 'OMEGA';
++      optional_status: 'ALPHA' | 'OMEGA' | null;
++      tags: readonly (string | null)[];
++      strict_tags: readonly string[];
++      optional_tags: readonly (string | null)[] | null;
++    };
++    beta: { id: number; status: 'BETA' | 'GAMMA' };
++  };
++};
++type Maps = TypeMaps<
++  Codecs,
++  Record<string, never>,
++  Record<string, never>,
++  Record<string, never>,
++  Outputs,
++  Outputs
++>;
++type Base = Omit<Contract<Storage>, 'domain'> & {
++  readonly domain: {
++    readonly namespaces: { readonly public: { readonly models: Record<string, never> } };
++  };
++};
++type ProjectionContract = ContractWithTypeMaps<Base, Maps> & {
++  readonly capabilities: { readonly sql: { readonly returning: true; readonly lateral: true } };
++  readonly roots: Record<string, never>;
++};
++declare const db: Db<ProjectionContract>;
++declare const raw: RawLane<ProjectionContract>;
++type Tags = Outputs['public']['alpha']['tags'];
++type AlphaStatus = Outputs['public']['alpha']['status'];
++type BetaStatus = Outputs['public']['beta']['status'];
++
++test('direct and renamed fields retain their own array and nullable enum types', () => {
++  const direct = db.public.alpha.select('tags', 'strict_tags', 'optional_tags', 'status').build();
++  const renamed = db.public.alpha
++    .select((row) => ({
++      values: row.tags,
++      strict: row.strict_tags,
++      optional: row.optional_tags,
++      state: row.status,
++      optional_state: row.optional_status,
++    }))
++    .build();
++  expectTypeOf<ResultType<typeof direct>['tags']>().toEqualTypeOf<Tags>();
++  expectTypeOf<ResultType<typeof direct>['strict_tags']>().toEqualTypeOf<readonly string[]>();
++  expectTypeOf<ResultType<typeof direct>['optional_tags']>().toEqualTypeOf<Tags | null>();
++  expectTypeOf<ResultType<typeof renamed>>().toEqualTypeOf<{
++    values: Tags;
++    strict: readonly string[];
++    optional: Tags | null;
++    state: AlphaStatus;
++    optional_state: AlphaStatus | null;
++  }>();
++});
++
++test('repeated table aliases do not change projected field provenance', () => {
++  const plan = db.public.alpha
++    .as('first')
++    .as('second')
++    .select(({ second }) => ({ values: second.tags, state: second.optional_status }))
++    .build();
++  expectTypeOf<ResultType<typeof plan>>().toEqualTypeOf<{
++    values: Tags;
++    state: AlphaStatus | null;
++  }>();
++});
++
++test('joined fields with a base-table name retain the joined table output', () => {
++  const plan = db.public.alpha
++    .as('a')
++    .innerJoin(db.public.beta.as('b'), ({ a, b }, fns) => fns.eq(a.id, b.id))
++    .select(({ a, b }) => ({ status: b.status, renamed: b.status, values: a.tags }))
++    .build();
++  expectTypeOf<ResultType<typeof plan>>().toEqualTypeOf<{
++    status: BetaStatus;
++    renamed: BetaStatus;
++    values: Tags;
++  }>();
++});
++
++test('a scalar aliased to an array column name stays scalar', () => {
++  const plan = db.public.alpha.select((row) => ({ tags: row.label, status: row.id })).build();
++  expectTypeOf<ResultType<typeof plan>>().toEqualTypeOf<{ tags: string; status: number }>();
++});
++
++test('left joins preserve array element nullability and add row nullability', () => {
++  const plan = db.public.beta
++    .as('b')
++    .outerLeftJoin(db.public.alpha.as('a'), ({ a, b }, fns) => fns.eq(a.id, b.id))
++    .select(({ a, b }) => ({
++      values: a.tags,
++      strict: a.strict_tags,
++      state: a.status,
++      base: b.status,
++    }))
++    .build();
++  expectTypeOf<ResultType<typeof plan>>().toEqualTypeOf<{
++    values: Tags | null;
++    strict: readonly string[] | null;
++    state: AlphaStatus | null;
++    base: BetaStatus;
++  }>();
++});
++
++test('right and full joins carry the nullable source field output', () => {
++  const right = db.public.alpha
++    .as('a')
++    .outerRightJoin(db.public.beta.as('b'), ({ a, b }, fns) => fns.eq(a.id, b.id))
++    .select(({ a, b }) => ({ values: a.tags, state: b.status }))
++    .build();
++  const full = db.public.alpha
++    .as('a')
++    .outerFullJoin(db.public.beta.as('b'), ({ a, b }, fns) => fns.eq(a.id, b.id))
++    .select(({ a, b }) => ({ values: a.tags, state: b.status }))
++    .build();
++  expectTypeOf<ResultType<typeof right>>().toEqualTypeOf<{
++    values: Tags | null;
++    state: BetaStatus;
++  }>();
++  expectTypeOf<ResultType<typeof full>>().toEqualTypeOf<{
++    values: Tags | null;
++    state: BetaStatus | null;
++  }>();
++});
++
++test('a derived table keeps outputs through a second projection alias', () => {
++  const derived = db.public.alpha
++    .select((row) => ({ id: row.id, values: row.tags, state: row.optional_status }))
++    .as('selected');
++  const plan = db.public.beta
++    .as('b')
++    .innerJoin(derived, ({ b, selected }, fns) => fns.eq(b.id, selected.id))
++    .select(({ selected }) => ({ final_values: selected.values, final_state: selected.state }))
++    .build();
++  expectTypeOf<ResultType<typeof plan>>().toEqualTypeOf<{
++    final_values: Tags;
++    final_state: AlphaStatus | null;
++  }>();
++});
++
++test('outer lateral subqueries retain their selected output and nullability', () => {
++  const plan = db.public.beta
++    .as('b')
++    .outerLateralJoin('selected', (lateral) =>
++      lateral
++        .from(db.public.alpha.as('a'))
++        .where(({ a, b }, fns) => fns.eq(a.id, b.id))
++        .select(({ a }) => ({ values: a.tags, state: a.optional_status }))
++        .limit(1),
++    )
++    .select(({ selected }) => ({ values: selected.values, state: selected.state }))
++    .build();
++  expectTypeOf<ResultType<typeof plan>>().toEqualTypeOf<{
++    values: Tags | null;
++    state: AlphaStatus | null;
++  }>();
++});
++
++test('mutation RETURNING keeps generated array and enum outputs', () => {
++  const plan = db.public.alpha.update({ label: 'next' }).returning('tags', 'status').build();
++  expectTypeOf<ResultType<typeof plan>>().toEqualTypeOf<{ tags: Tags; status: AlphaStatus }>();
++});
++
++test('raw row specs keep their separately keyed column-reference output map', () => {
++  const inner = raw.sql`SELECT tags AS values, optional_status AS state FROM alpha`.returnsRow({
++    values: db.public.alpha.columns.tags,
++    state: db.public.alpha.columns.optional_status,
++  });
++  const plan =
++    raw.sql`WITH selected AS (${inner}) SELECT values AS result, state AS status FROM selected`
++      .returnsRow({
++        result: inner.returns.values,
++        status: inner.returns.state,
++      })
++      .build();
++  expectTypeOf<ResultType<typeof plan>>().toEqualTypeOf<{
++    result: Tags;
++    status: AlphaStatus | null;
++  }>();
++});
++
++test('codec-only list descriptors preserve array and container nullability', () => {
++  type Rows = ResolveRow<
++    {
++      present: { codecId: 'pg/text@1'; nullable: false; many: true };
++      optional: { codecId: 'pg/text@1'; nullable: true; many: true };
++      scalar: { codecId: 'pg/text@1'; nullable: true };
++    },
++    Codecs
++  >;
++  expectTypeOf<Rows>().toEqualTypeOf<{
++    present: readonly string[];
++    optional: readonly string[] | null;
++    scalar: string | null;
++  }>();
++});
++
++test('required JSON keeps valid JSON null through direct and renamed projections', () => {
++  const direct = db.public.alpha.select('payload').build();
++  const renamed = db.public.alpha.select((row) => ({ document: row.payload })).build();
++  expectTypeOf<ResultType<typeof direct>['payload']>().toEqualTypeOf<JsonValue>();
++  expectTypeOf<ResultType<typeof renamed>['document']>().toEqualTypeOf<JsonValue>();
++});
++
++test('required JSON raw column references retain JSON null through a returns round trip', () => {
++  const inner = raw.sql`SELECT payload FROM alpha`.returnsRow({
++    payload: db.public.alpha.columns.payload,
++  });
++  const direct = inner.build();
++  const nested = raw.sql`WITH source AS (${inner}) SELECT payload FROM source`
++    .returnsRow({ payload: inner.returns.payload })
++    .build();
++  expectTypeOf<ResultType<typeof direct>['payload']>().toEqualTypeOf<JsonValue>();
++  expectTypeOf<ResultType<typeof nested>['payload']>().toEqualTypeOf<JsonValue>();
++  type Explicit = ResolveRow<
++    { payload: { codecId: 'pg/jsonb@1'; nullable: false } },
++    Codecs,
++    { payload: JsonValue }
++  >;
++  expectTypeOf<Explicit['payload']>().toEqualTypeOf<JsonValue>();
++});
++
++test('standalone complete raw codec bindings distinguish arrays and container NULL', () => {
++  const required = raw.sql`SELECT ARRAY['x', NULL]::text[] AS value`
++    .returnsRow({
++      value: { codecId: 'pg/text@1', codec: { codecId: 'pg/text@1', many: true } },
++    })
++    .build();
++  const nullable = raw.sql`SELECT NULL::text[] AS value`
++    .returnsRow({
++      value: { codecId: 'pg/text@1', nullable: true, codec: { codecId: 'pg/text@1', many: true } },
++    })
++    .build();
++  const scalar = raw.sql`SELECT 'x'::text AS value`
++    .returnsRow({
++      value: { codecId: 'pg/text@1', codec: { codecId: 'pg/text@1', many: false } },
++    })
++    .build();
++  const integers = raw.sql`SELECT ARRAY[1, NULL]::int4[] AS value`
++    .returnsRow({
++      value: { codecId: 'pg/int4@1', codec: { codecId: 'pg/int4@1', many: true } },
++    })
++    .build();
++  expectTypeOf<ResultType<typeof required>['value']>().toEqualTypeOf<readonly (string | null)[]>();
++  expectTypeOf<ResultType<typeof nullable>['value']>().toEqualTypeOf<
++    readonly (string | null)[] | null
++  >();
++  expectTypeOf<ResultType<typeof scalar>['value']>().toEqualTypeOf<string>();
++  expectTypeOf<ResultType<typeof integers>['value']>().toEqualTypeOf<readonly (number | null)[]>();
++});
++
++test('standalone arrays survive raw reference composition while storage outputs stay precise', () => {
++  const inner = raw.sql`SELECT ARRAY['x']::text[] AS value`.returnsRow({
++    value: { codecId: 'pg/text@1', codec: { codecId: 'pg/text@1', many: true } },
++  });
++  const nested = raw.sql`WITH source AS (${inner}) SELECT value FROM source`
++    .returnsRow({ value: inner.returns.value })
++    .build();
++  const strict = raw.sql`SELECT strict_tags AS value FROM alpha`
++    .returnsRow({ value: db.public.alpha.columns.strict_tags })
++    .build();
++  expectTypeOf<ResultType<typeof nested>['value']>().toEqualTypeOf<readonly (string | null)[]>();
++  expectTypeOf<ResultType<typeof strict>['value']>().toEqualTypeOf<readonly string[]>();
++});
++
++declare const dynamicMany: boolean;
++declare const optionalBinding: { readonly codecId: 'pg/text@1'; readonly many?: boolean };
++test('dynamic array codec flags conservatively retain scalar and array alternatives', () => {
++  const dynamic = raw.sql`SELECT NULL AS value`
++    .returnsRow({
++      value: {
++        codecId: 'pg/text@1',
++        nullable: true,
++        codec: { codecId: 'pg/text@1', many: dynamicMany },
++      },
++    })
++    .build();
++  const optional = raw.sql`SELECT 'x' AS value`
++    .returnsRow({
++      value: { codecId: 'pg/text@1', codec: optionalBinding },
++    })
++    .build();
++  expectTypeOf<ResultType<typeof dynamic>['value']>().toEqualTypeOf<
++    string | readonly (string | null)[] | null
++  >();
++  expectTypeOf<ResultType<typeof optional>['value']>().toEqualTypeOf<
++    string | readonly (string | null)[]
++  >();
++});
++
++test('parameterized and JSON standalone array descriptors preserve element output', () => {
++  const parameterized = raw.sql`SELECT ARRAY['x', NULL]::varchar(16)[] AS value`
++    .returnsRow({
++      value: {
++        codecId: 'sql/varchar@1',
++        codec: { codecId: 'sql/varchar@1', typeParams: { length: 16 }, many: true },
++      },
++    })
++    .build();
++  const json = raw.sql`SELECT ARRAY['null'::jsonb, NULL::jsonb] AS value`
++    .returnsRow({
++      value: { codecId: 'pg/jsonb@1', codec: { codecId: 'pg/jsonb@1', many: true } },
++    })
++    .build();
++  expectTypeOf<ResultType<typeof parameterized>['value']>().toEqualTypeOf<
++    readonly (string | null)[]
++  >();
++  expectTypeOf<ResultType<typeof json>['value']>().toEqualTypeOf<readonly JsonValue[]>();
++});
++
++declare const mixedRawEntry:
++  | 'pg/uuid@1'
++  | {
++      readonly codecId: 'pg/uuid@1';
++      readonly codec: { readonly codecId: 'pg/uuid@1'; readonly many: true };
++    };
++test('a string codec-id or standalone array entry keeps both output alternatives', () => {
++  const query = raw.sql`SELECT NULL AS value`.returnsRow({ value: mixedRawEntry }).build();
++  expectTypeOf<ResultType<typeof query>['value']>().toEqualTypeOf<
++    string | readonly (string | null)[]
++  >();
++});
++
++declare const mixedRawBinding:
++  | { readonly codecId: 'pg/uuid@1'; readonly many: true }
++  | { readonly codecId: 'pg/uuid@1'; readonly many: false };
++declare const mixedRawObject:
++  | {
++      readonly codecId: 'pg/uuid@1';
++      readonly codec: { readonly codecId: 'pg/uuid@1'; readonly many: true };
++    }
++  | {
++      readonly codecId: 'pg/uuid@1';
++      readonly codec: { readonly codecId: 'pg/uuid@1'; readonly many: false };
++    };
++test('unions of array and scalar bindings preserve both physical shapes', () => {
++  const binding = raw.sql`SELECT NULL AS value`
++    .returnsRow({
++      value: { codecId: 'pg/uuid@1', codec: mixedRawBinding },
++    })
++    .build();
++  const objects = raw.sql`SELECT NULL AS value`.returnsRow({ value: mixedRawObject }).build();
++  expectTypeOf<ResultType<typeof binding>['value']>().toEqualTypeOf<
++    string | readonly (string | null)[]
++  >();
++  expectTypeOf<ResultType<typeof objects>['value']>().toEqualTypeOf<
++    string | readonly (string | null)[]
++  >();
++});
++
++declare const nullableMixedRawEntry:
++  | 'pg/uuid@1'
++  | {
++      readonly codecId: 'pg/uuid@1';
++      readonly nullable: true;
++      readonly codec: { readonly codecId: 'pg/uuid@1'; readonly many: true };
++    };
++declare const strictStorageOrScalar: typeof db.public.alpha.columns.strict_tags | 'pg/text@1';
++test('union members retain their own container nullability and precise storage output', () => {
++  const nullable = raw.sql`SELECT NULL AS value`
++    .returnsRow({ value: nullableMixedRawEntry })
++    .build();
++  const strict = raw.sql`SELECT NULL AS value`.returnsRow({ value: strictStorageOrScalar }).build();
++  expectTypeOf<ResultType<typeof nullable>['value']>().toEqualTypeOf<
++    string | readonly (string | null)[] | null
++  >();
++  expectTypeOf<ResultType<typeof strict>['value']>().toEqualTypeOf<string | readonly string[]>();
++});
++
++declare const arrayOrImplicitScalarBinding:
++  | { readonly codecId: 'pg/uuid@1'; readonly many: true }
++  | { readonly codecId: 'pg/uuid@1' };
++declare const arrayMayBeSqlNull: boolean;
++test('omitted-many binding unions and dynamic array nullability retain every possibility', () => {
++  const mixed = raw.sql`SELECT NULL AS value`
++    .returnsRow({
++      value: { codecId: 'pg/uuid@1', codec: arrayOrImplicitScalarBinding },
++    })
++    .build();
++  const nullable = raw.sql`SELECT NULL AS value`
++    .returnsRow({
++      value: {
++        codecId: 'pg/uuid@1',
++        nullable: arrayMayBeSqlNull,
++        codec: { codecId: 'pg/uuid@1', many: true },
++      },
++    })
++    .build();
++  expectTypeOf<ResultType<typeof mixed>['value']>().toEqualTypeOf<
++    string | readonly (string | null)[]
++  >();
++  expectTypeOf<ResultType<typeof nullable>['value']>().toEqualTypeOf<
++    readonly (string | null)[] | null
++  >();
++});

@@ -1,0 +1,166 @@
+diff --git a/packages/client-engine-runtime/src/utils.test.ts b/packages/client-engine-runtime/src/utils.test.ts
+index fba021e09679..a083ca2843a2 100644
+--- a/packages/client-engine-runtime/src/utils.test.ts
++++ b/packages/client-engine-runtime/src/utils.test.ts
+@@ -72,3 +72,25 @@ describe('doKeysMatch with cross-realm values', () => {
+     expect(doKeysMatch({ at: foreignDate(1000) }, { at: new Date(2000) })).toBe(false)
+   })
+ })
++
++describe('doKeysMatch with UUID values', () => {
++  const uuid = 'd9d1a9a4-0b4c-4d4f-9d38-1b5c1b6c1b7e'
++
++  test('matches the upper case form of a UUID', () => {
++    expect(doKeysMatch({ id: uuid.toUpperCase() }, { id: uuid })).toBe(true)
++    expect(doKeysMatch({ id: uuid }, { id: uuid.toUpperCase() })).toBe(true)
++  })
++
++  test('matches a UUID written without hyphens or wrapped in braces', () => {
++    expect(doKeysMatch({ id: uuid.replaceAll('-', '') }, { id: uuid })).toBe(true)
++    expect(doKeysMatch({ id: `{${uuid}}` }, { id: uuid })).toBe(true)
++  })
++
++  test('does not match different UUIDs', () => {
++    expect(doKeysMatch({ id: 'd9d1a9a4-0b4c-4d4f-9d38-1b5c1b6c1b7f' }, { id: uuid })).toBe(false)
++  })
++
++  test('does not match non-UUID strings that only differ in case', () => {
++    expect(doKeysMatch({ name: 'ABC' }, { name: 'abc' })).toBe(false)
++  })
++})
+diff --git a/packages/client-engine-runtime/src/utils.ts b/packages/client-engine-runtime/src/utils.ts
+index 732d94d00cb7..acbb578f304a 100644
+--- a/packages/client-engine-runtime/src/utils.ts
++++ b/packages/client-engine-runtime/src/utils.ts
+@@ -69,7 +69,7 @@ export function doKeysMatch(lhs: {}, rhs: {}): boolean {
+   return smallerKeyList.every((key) => {
+     if (typeof lhs[key] === typeof rhs[key] && typeof lhs[key] !== 'object') {
+       // fast path for primitive types
+-      return lhs[key] === rhs[key]
++      return lhs[key] === rhs[key] || doUuidsMatch(lhs[key], rhs[key])
+     }
+ 
+     if (Decimal.isDecimal(lhs[key]) || Decimal.isDecimal(rhs[key])) {
+@@ -92,6 +92,34 @@ export function doKeysMatch(lhs: {}, rhs: {}): boolean {
+   })
+ }
+ 
++/**
++ * Checks if two values are the same UUID written in different ways. PostgreSQL accepts a UUID in
++ * any case and with or without hyphens, but always returns it in its canonical form (lower case,
++ * with hyphens), so the same UUID can be a different string on the way in and on the way out.
++ */
++function doUuidsMatch(lhs: unknown, rhs: unknown): boolean {
++  const lhsUuid = asCanonicalUuid(lhs)
++  return lhsUuid !== undefined && lhsUuid === asCanonicalUuid(rhs)
++}
++
++/**
++ * Converts a UUID string to its canonical form (lower case, with hyphens), as returned by
++ * PostgreSQL, or returns `undefined` if the value is not a UUID string.
++ */
++function asCanonicalUuid(value: unknown): string | undefined {
++  if (typeof value !== 'string') {
++    return
++  }
++
++  const match = /^\{?([\da-f]{8})-?([\da-f]{4})-?([\da-f]{4})-?([\da-f]{4})-?([\da-f]{12})\}?$/i.exec(value)
++
++  if (match === null) {
++    return
++  }
++
++  return match.slice(1).join('-').toLowerCase()
++}
++
+ function asDecimal(value: unknown): Decimal | undefined {
+   if (Decimal.isDecimal(value)) {
+     return value
+diff --git a/packages/client/tests/functional/issues/25484-batching-uuid-case/_matrix.ts b/packages/client/tests/functional/issues/25484-batching-uuid-case/_matrix.ts
+new file mode 100644
+index 000000000000..5acc862139da
+--- /dev/null
++++ b/packages/client/tests/functional/issues/25484-batching-uuid-case/_matrix.ts
+@@ -0,0 +1,14 @@
++import { defineMatrix } from '../../_utils/defineMatrix'
++import { Providers } from '../../_utils/providers'
++
++export default defineMatrix(() => [
++  [
++    {
++      provider: Providers.POSTGRESQL,
++    },
++
++    {
++      provider: Providers.COCKROACHDB,
++    },
++  ],
++])
+diff --git a/packages/client/tests/functional/issues/25484-batching-uuid-case/prisma/_schema.ts b/packages/client/tests/functional/issues/25484-batching-uuid-case/prisma/_schema.ts
+new file mode 100644
+index 000000000000..a17e29b75b73
+--- /dev/null
++++ b/packages/client/tests/functional/issues/25484-batching-uuid-case/prisma/_schema.ts
+@@ -0,0 +1,18 @@
++import testMatrix from '../_matrix'
++
++export default testMatrix.setupSchema(({ provider }) => {
++  return /* Prisma */ `
++    generator client {
++      provider = "prisma-client-js"
++      output   = "../generated/prisma/client"
++    }
++
++    datasource db {
++      provider = "${provider}"
++    }
++
++    model Cup {
++      id String @id @db.Uuid
++    }
++  `
++})
+diff --git a/packages/client/tests/functional/issues/25484-batching-uuid-case/tests.ts b/packages/client/tests/functional/issues/25484-batching-uuid-case/tests.ts
+new file mode 100644
+index 000000000000..bacca6bb061e
+--- /dev/null
++++ b/packages/client/tests/functional/issues/25484-batching-uuid-case/tests.ts
+@@ -0,0 +1,38 @@
++import testMatrix from './_matrix'
++// @ts-ignore
++import type { PrismaClient } from './generated/prisma/client'
++
++declare let prisma: PrismaClient
++
++// https://github.com/prisma/orm/issues/25484
++testMatrix.setupTestSuite(
++  () => {
++    const ids = ['b54e6d56-8134-4e01-8450-91b0080ba4bc', '2576212f-ff76-4b52-934b-fa639c7bdf45']
++
++    beforeAll(async () => {
++      await prisma.cup.createMany({ data: ids.map((id) => ({ id })) })
++    })
++
++    test('batched findUnique with uppercase uuid values returns the rows', async () => {
++      const cups = await Promise.all(ids.map((id) => prisma.cup.findUnique({ where: { id: id.toUpperCase() } })))
++
++      expect(cups).toEqual(ids.map((id) => ({ id })))
++    })
++
++    test('batched findUnique with the same uuid in different cases returns the row', async () => {
++      const [lower, upper] = await Promise.all([
++        prisma.cup.findUnique({ where: { id: ids[0] } }),
++        prisma.cup.findUnique({ where: { id: ids[0].toUpperCase() } }),
++      ])
++
++      expect(lower).toEqual({ id: ids[0] })
++      expect(upper).toEqual({ id: ids[0] })
++    })
++  },
++  {
++    optOut: {
++      from: ['mongodb', 'sqlserver', 'mysql', 'sqlite'],
++      reason: '@db.Uuid is not supported by these providers',
++    },
++  },
++)

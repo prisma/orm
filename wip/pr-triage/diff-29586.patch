@@ -1,0 +1,262 @@
+diff --git a/packages/migrate/src/__tests__/MigrateDeploy.test.ts b/packages/migrate/src/__tests__/MigrateDeploy.test.ts
+index d36d6c6d3029..f8ed58d0d777 100644
+--- a/packages/migrate/src/__tests__/MigrateDeploy.test.ts
++++ b/packages/migrate/src/__tests__/MigrateDeploy.test.ts
+@@ -1,6 +1,8 @@
+ import fs from 'fs-jetpack'
+ 
++import { MigrateCommand } from '../commands/MigrateCommand'
+ import { MigrateDeploy } from '../commands/MigrateDeploy'
++import { MigrateStatus } from '../commands/MigrateStatus'
+ import type { SetupParams } from '../utils/setupPostgres'
+ import { setupPostgres, tearDownPostgres } from '../utils/setupPostgres'
+ import { describeMatrix, postgresOnly, sqliteOnly } from './__helpers__/conditionalTests'
+@@ -59,6 +61,61 @@ describeMatrix(sqliteOnly, 'SQLite', () => {
+     expect(ctx.mocked['console.error'].mock.calls.join('\n')).toMatchInlineSnapshot('""')
+   })
+ 
++  it('no unapplied migrations with --no-hints', async () => {
++    ctx.fixture('schema-only-sqlite')
++    ctx.setConfigFile('empty.config.ts')
++
++    const result = MigrateDeploy.new().parse(['--no-hints'], await ctx.config(), ctx.configDir())
++    await expect(result).resolves.toMatchInlineSnapshot(`"No pending migrations to apply."`)
++
++    expect(ctx.normalizedCapturedStdout()).toMatchInlineSnapshot(`
++      "
++      No migration found in prisma/migrations
++
++
++      "
++    `)
++    expect(ctx.normalizedCapturedStderr()).toMatchInlineSnapshot(`""`)
++  })
++
++  it('--no-hints forwarded via MigrateCommand parent', async () => {
++    ctx.fixture('schema-only-sqlite')
++    ctx.setConfigFile('empty.config.ts')
++
++    const result = MigrateCommand.new({ deploy: MigrateDeploy.new() }).parse(
++      ['deploy', '--no-hints'],
++      await ctx.config(),
++      ctx.configDir(),
++    )
++    await expect(result).resolves.toMatchInlineSnapshot(`"No pending migrations to apply."`)
++
++    expect(ctx.normalizedCapturedStdout()).toMatchInlineSnapshot(`
++      "
++      No migration found in prisma/migrations
++
++
++      "
++    `)
++    expect(ctx.normalizedCapturedStderr()).toMatchInlineSnapshot(`""`)
++  })
++
++  it('migrate status respects --no-hints', async () => {
++    ctx.fixture('schema-only-sqlite')
++    ctx.setConfigFile('empty.config.ts')
++
++    const result = MigrateStatus.new().parse(['--no-hints'], await ctx.config(), ctx.configDir())
++    await expect(result).resolves.toMatchInlineSnapshot(`"Database schema is up to date!"`)
++
++    expect(ctx.normalizedCapturedStdout()).toMatchInlineSnapshot(`
++      "
++      No migration found in prisma/migrations
++
++
++      "
++    `)
++    expect(ctx.normalizedCapturedStderr()).toMatchInlineSnapshot(`""`)
++  })
++
+   it('should work with nested config and schema', async () => {
+     ctx.fixture('prisma-config-nested-sqlite')
+     ctx.setConfigFile('config/prisma.config.ts')
+@@ -173,6 +230,28 @@ describeMatrix(sqliteOnly, 'SQLite', () => {
+     expect(ctx.mocked['console.log'].mock.calls).toMatchInlineSnapshot('[]')
+     expect(ctx.mocked['console.error'].mock.calls.join('\n')).toMatchInlineSnapshot('""')
+   })
++
++  it('should throw if database is not empty with --no-hints', async () => {
++    ctx.fixture('existing-db-1-migration-conflict')
++
++    const result = MigrateDeploy.new().parse(['--no-hints'], await ctx.config(), ctx.configDir())
++    await expect(result).rejects.toMatchInlineSnapshot(`
++      "P3005
++
++      The database schema is not empty. Read more about how to baseline an existing production database: https://pris.ly/d/migrate-baseline
++      "
++    `)
++
++    expect(ctx.normalizedCapturedStdout()).toMatchInlineSnapshot(`
++      "
++      1 migration found in prisma/migrations
++
++      "
++    `)
++    expect(ctx.normalizedCapturedStderr()).toMatchInlineSnapshot(`""`)
++    expect(ctx.mocked['console.log'].mock.calls).toMatchInlineSnapshot('[]')
++    expect(ctx.mocked['console.error'].mock.calls.join('\n')).toMatchInlineSnapshot('""')
++  })
+ })
+ 
+ describeMatrix(postgresOnly, 'postgres', () => {
+diff --git a/packages/migrate/src/commands/MigrateCommand.ts b/packages/migrate/src/commands/MigrateCommand.ts
+index e3388acf3994..8741cfd3080b 100644
+--- a/packages/migrate/src/commands/MigrateCommand.ts
++++ b/packages/migrate/src/commands/MigrateCommand.ts
+@@ -36,6 +36,7 @@ ${bold('Options')}
+   -h, --help   Display this help message
+     --config   Custom path to your Prisma config file
+     --schema   Custom path to your Prisma schema
++  --no-hints   Hides the hint messages but still outputs errors and warnings
+ 
+ ${bold('Examples')}
+ 
+@@ -69,6 +70,7 @@ ${bold('Examples')}
+       '-h': '--help',
+       '--config': String,
+       '--preview-feature': Boolean,
++      '--no-hints': Boolean,
+       '--telemetry-information': String,
+     })
+ 
+@@ -95,6 +97,10 @@ ${bold('Examples')}
+         argsForCmd = filteredArgs.slice(1)
+       }
+ 
++      if (args['--no-hints'] && (commandName === 'deploy' || commandName === 'status')) {
++        argsForCmd.push('--no-hints')
++      }
++
+       return cmd.parse(argsForCmd, config, baseDir)
+     }
+ 
+diff --git a/packages/migrate/src/commands/MigrateDeploy.ts b/packages/migrate/src/commands/MigrateDeploy.ts
+index ee05c330782e..50869a59301c 100644
+--- a/packages/migrate/src/commands/MigrateDeploy.ts
++++ b/packages/migrate/src/commands/MigrateDeploy.ts
+@@ -42,6 +42,7 @@ ${bold('Options')}
+   -h, --help   Display this help message
+     --config   Custom path to your Prisma config file
+     --schema   Custom path to your Prisma schema
++  --no-hints   Hides the hint messages but still outputs errors and warnings
+ 
+ ${bold('Examples')}
+ 
+@@ -61,6 +62,7 @@ ${bold('Examples')}
+         '-h': '--help',
+         '--schema': String,
+         '--config': String,
++        '--no-hints': Boolean,
+         '--telemetry-information': String,
+       },
+       false,
+@@ -74,12 +76,15 @@ ${bold('Examples')}
+       return this.help()
+     }
+ 
++    const hideHints = args['--no-hints'] ?? false
++
+     const schemaContext = await loadSchemaContext({
+       schemaPath: createSchemaPathInput({
+         schemaPathFromArgs: args['--schema'],
+         schemaPathFromConfig: config.schema,
+         baseDir,
+       }),
++      printLoadMessage: !hideHints,
+     })
+     const { migrationsDirPath } = inferDirectoryConfig(schemaContext, config)
+ 
+@@ -88,7 +93,9 @@ ${bold('Examples')}
+ 
+     checkUnsupportedDataProxy({ cmd, validatedConfig })
+ 
+-    printDatasource({ datasourceInfo: parseDatasourceInfo(schemaContext.primaryDatasource, validatedConfig) })
++    if (!hideHints) {
++      printDatasource({ datasourceInfo: parseDatasourceInfo(schemaContext.primaryDatasource, validatedConfig) })
++    }
+ 
+     const schemaFilter: MigrateTypes.SchemaFilter = {
+       externalTables: config.tables?.external ?? [],
+diff --git a/packages/migrate/src/commands/MigrateStatus.ts b/packages/migrate/src/commands/MigrateStatus.ts
+index 5cce5506624c..f22e32f2e052 100644
+--- a/packages/migrate/src/commands/MigrateStatus.ts
++++ b/packages/migrate/src/commands/MigrateStatus.ts
+@@ -43,6 +43,7 @@ Check the status of your database migrations
+   -h, --help   Display this help message
+     --config   Custom path to your Prisma config file
+     --schema   Custom path to your Prisma schema
++  --no-hints   Hides the hint messages but still outputs errors and warnings
+ 
+   ${bold('Examples')}
+ 
+@@ -61,6 +62,7 @@ Check the status of your database migrations
+         '-h': '--help',
+         '--schema': String,
+         '--config': String,
++        '--no-hints': Boolean,
+         '--telemetry-information': String,
+       },
+       false,
+@@ -74,12 +76,15 @@ Check the status of your database migrations
+       return this.help()
+     }
+ 
++    const hideHints = args['--no-hints'] ?? false
++
+     const schemaContext = await loadSchemaContext({
+       schemaPath: createSchemaPathInput({
+         schemaPathFromArgs: args['--schema'],
+         schemaPathFromConfig: config.schema,
+         baseDir,
+       }),
++      printLoadMessage: !hideHints,
+     })
+     const { migrationsDirPath } = inferDirectoryConfig(schemaContext, config)
+ 
+@@ -88,7 +93,9 @@ Check the status of your database migrations
+ 
+     checkUnsupportedDataProxy({ cmd, validatedConfig })
+ 
+-    printDatasource({ datasourceInfo: parseDatasourceInfo(schemaContext.primaryDatasource, validatedConfig) })
++    if (!hideHints) {
++      printDatasource({ datasourceInfo: parseDatasourceInfo(schemaContext.primaryDatasource, validatedConfig) })
++    }
+ 
+     const schemaFilter: MigrateTypes.SchemaFilter = {
+       externalTables: config.tables?.external ?? [],
+diff --git a/packages/migrate/src/commands/migrate-command-completion.ts b/packages/migrate/src/commands/migrate-command-completion.ts
+index cd07a7de184b..40574689f572 100644
+--- a/packages/migrate/src/commands/migrate-command-completion.ts
++++ b/packages/migrate/src/commands/migrate-command-completion.ts
+@@ -8,5 +8,6 @@ export const migrateCompletion: CommandCompletion = {
+     { name: 'help', alias: 'h', description: 'Display this help message' },
+     { name: 'config', description: 'Custom path to your Prisma config file', values: completionConfigPaths },
+     { name: 'schema', description: 'Custom path to your Prisma schema', values: completionSchemaPaths },
++    { name: 'no-hints', description: 'Hides the hint messages but still outputs errors and warnings' },
+   ],
+ }
+diff --git a/packages/migrate/src/commands/migrate-deploy-completion.ts b/packages/migrate/src/commands/migrate-deploy-completion.ts
+index 54b4dc5d9665..d4df918b3d51 100644
+--- a/packages/migrate/src/commands/migrate-deploy-completion.ts
++++ b/packages/migrate/src/commands/migrate-deploy-completion.ts
+@@ -8,5 +8,6 @@ export const migrateDeployCompletion: CommandCompletion = {
+     { name: 'help', alias: 'h', description: 'Display this help message' },
+     { name: 'schema', description: 'Custom path to your Prisma schema', values: completionSchemaPaths },
+     { name: 'config', description: 'Custom path to your Prisma config file', values: completionConfigPaths },
++    { name: 'no-hints', description: 'Hides the hint messages but still outputs errors and warnings' },
+   ],
+ }
+diff --git a/packages/migrate/src/commands/migrate-status-completion.ts b/packages/migrate/src/commands/migrate-status-completion.ts
+index c42d147b74af..8c304a157b91 100644
+--- a/packages/migrate/src/commands/migrate-status-completion.ts
++++ b/packages/migrate/src/commands/migrate-status-completion.ts
+@@ -8,5 +8,6 @@ export const migrateStatusCompletion: CommandCompletion = {
+     { name: 'help', alias: 'h', description: 'Display this help message' },
+     { name: 'schema', description: 'Custom path to your Prisma schema', values: completionSchemaPaths },
+     { name: 'config', description: 'Custom path to your Prisma config file', values: completionConfigPaths },
++    { name: 'no-hints', description: 'Hides the hint messages but still outputs errors and warnings' },
+   ],
+ }

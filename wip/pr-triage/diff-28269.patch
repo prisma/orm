@@ -1,0 +1,252 @@
+diff --git a/packages/client-generator-js/package.json b/packages/client-generator-js/package.json
+index df9502d3aadb..efc6c49c03a6 100644
+--- a/packages/client-generator-js/package.json
++++ b/packages/client-generator-js/package.json
+@@ -28,7 +28,7 @@
+     "@prisma/client-common": "workspace:*",
+     "@prisma/debug": "workspace:*",
+     "@prisma/dmmf": "workspace:*",
+-    "@prisma/engines-version": "6.18.0-2.ba2627112b75424f26505fb83167ce78db40fc57",
++    "@prisma/engines-version": "catalog:",
+     "@prisma/fetch-engine": "workspace:*",
+     "@prisma/generator": "workspace:*",
+     "@prisma/get-platform": "workspace:*",
+diff --git a/packages/client-generator-ts/package.json b/packages/client-generator-ts/package.json
+index cf34d4d848f6..457b4d4353f9 100644
+--- a/packages/client-generator-ts/package.json
++++ b/packages/client-generator-ts/package.json
+@@ -28,7 +28,7 @@
+     "@prisma/client-common": "workspace:*",
+     "@prisma/debug": "workspace:*",
+     "@prisma/dmmf": "workspace:*",
+-    "@prisma/engines-version": "6.18.0-2.ba2627112b75424f26505fb83167ce78db40fc57",
++    "@prisma/engines-version": "catalog:",
+     "@prisma/fetch-engine": "workspace:*",
+     "@prisma/generator": "workspace:*",
+     "@prisma/get-platform": "workspace:*",
+diff --git a/packages/client/package.json b/packages/client/package.json
+index 68d53c12b3c7..f7b823c6f551 100644
+--- a/packages/client/package.json
++++ b/packages/client/package.json
+@@ -248,7 +248,7 @@
+     "@prisma/dmmf": "workspace:*",
+     "@prisma/driver-adapter-utils": "workspace:*",
+     "@prisma/engines": "workspace:*",
+-    "@prisma/engines-version": "6.18.0-2.ba2627112b75424f26505fb83167ce78db40fc57",
++    "@prisma/engines-version": "catalog:",
+     "@prisma/fetch-engine": "workspace:*",
+     "@prisma/generator": "workspace:*",
+     "@prisma/generator-helper": "workspace:*",
+@@ -257,8 +257,8 @@
+     "@prisma/internals": "workspace:*",
+     "@prisma/migrate": "workspace:*",
+     "@prisma/mini-proxy": "catalog:",
+-    "@prisma/query-compiler-wasm": "6.18.0-2.ba2627112b75424f26505fb83167ce78db40fc57",
+-    "@prisma/query-engine-wasm": "6.18.0-2.ba2627112b75424f26505fb83167ce78db40fc57",
++    "@prisma/query-compiler-wasm": "catalog:",
++    "@prisma/query-engine-wasm": "catalog:",
+     "@prisma/query-plan-executor": "workspace:*",
+     "@prisma/ts-builders": "workspace:*",
+     "@snaplet/copycat": "6.0.0",
+diff --git a/packages/engines/package.json b/packages/engines/package.json
+index 3f628a8d12c4..ea2369ee8477 100644
+--- a/packages/engines/package.json
++++ b/packages/engines/package.json
+@@ -21,7 +21,7 @@
+   },
+   "dependencies": {
+     "@prisma/debug": "workspace:*",
+-    "@prisma/engines-version": "6.18.0-2.ba2627112b75424f26505fb83167ce78db40fc57",
++    "@prisma/engines-version": "catalog:",
+     "@prisma/fetch-engine": "workspace:*",
+     "@prisma/get-platform": "workspace:*"
+   },
+diff --git a/packages/fetch-engine/package.json b/packages/fetch-engine/package.json
+index 9c5b58a10101..d28676a56ea4 100644
+--- a/packages/fetch-engine/package.json
++++ b/packages/fetch-engine/package.json
+@@ -37,7 +37,7 @@
+   },
+   "dependencies": {
+     "@prisma/debug": "workspace:*",
+-    "@prisma/engines-version": "6.18.0-2.ba2627112b75424f26505fb83167ce78db40fc57",
++    "@prisma/engines-version": "catalog:",
+     "@prisma/get-platform": "workspace:*"
+   },
+   "scripts": {
+diff --git a/packages/internals/package.json b/packages/internals/package.json
+index 409feebe2e54..a23e410c1193 100644
+--- a/packages/internals/package.json
++++ b/packages/internals/package.json
+@@ -83,8 +83,8 @@
+     "@prisma/generator": "workspace:*",
+     "@prisma/generator-helper": "workspace:*",
+     "@prisma/get-platform": "workspace:*",
+-    "@prisma/prisma-schema-wasm": "6.18.0-2.ba2627112b75424f26505fb83167ce78db40fc57",
+-    "@prisma/schema-engine-wasm": "6.18.0-2.ba2627112b75424f26505fb83167ce78db40fc57",
++    "@prisma/prisma-schema-wasm": "catalog:",
++    "@prisma/schema-engine-wasm": "catalog:",
+     "@prisma/schema-files-loader": "workspace:*",
+     "arg": "catalog:",
+     "prompts": "2.4.2"
+diff --git a/packages/migrate/package.json b/packages/migrate/package.json
+index 86102cb28978..cea1cb98df61 100644
+--- a/packages/migrate/package.json
++++ b/packages/migrate/package.json
+@@ -54,7 +54,7 @@
+     "@prisma/config": "workspace:*",
+     "@prisma/debug": "workspace:*",
+     "@prisma/driver-adapter-utils": "workspace:*",
+-    "@prisma/engines-version": "6.18.0-2.ba2627112b75424f26505fb83167ce78db40fc57",
++    "@prisma/engines-version": "catalog:",
+     "@prisma/generator": "workspace:*",
+     "@prisma/get-platform": "workspace:*",
+     "@prisma/internals": "workspace:*",
+diff --git a/packages/schema-files-loader/package.json b/packages/schema-files-loader/package.json
+index 4c4703c0d874..c92394224e5f 100644
+--- a/packages/schema-files-loader/package.json
++++ b/packages/schema-files-loader/package.json
+@@ -22,7 +22,7 @@
+   ],
+   "sideEffects": false,
+   "dependencies": {
+-    "@prisma/prisma-schema-wasm": "6.18.0-2.ba2627112b75424f26505fb83167ce78db40fc57",
++    "@prisma/prisma-schema-wasm": "catalog:",
+     "fs-extra": "catalog:"
+   }
+ }
+diff --git a/pnpm-lock.yaml b/pnpm-lock.yaml
+index c69398d647c5..35cdcb419f37 100644
+--- a/pnpm-lock.yaml
++++ b/pnpm-lock.yaml
+@@ -36,9 +36,24 @@ catalogs:
+     '@planetscale/database':
+       specifier: ^1.15.0
+       version: 1.19.0
++    '@prisma/engines-version':
++      specifier: 6.18.0-2.ba2627112b75424f26505fb83167ce78db40fc57
++      version: 6.18.0-2.ba2627112b75424f26505fb83167ce78db40fc57
+     '@prisma/mini-proxy':
+       specifier: 0.9.5
+       version: 0.9.5
++    '@prisma/prisma-schema-wasm':
++      specifier: 6.18.0-2.ba2627112b75424f26505fb83167ce78db40fc57
++      version: 6.18.0-2.ba2627112b75424f26505fb83167ce78db40fc57
++    '@prisma/query-compiler-wasm':
++      specifier: 6.18.0-2.ba2627112b75424f26505fb83167ce78db40fc57
++      version: 6.18.0-2.ba2627112b75424f26505fb83167ce78db40fc57
++    '@prisma/query-engine-wasm':
++      specifier: 6.18.0-2.ba2627112b75424f26505fb83167ce78db40fc57
++      version: 6.18.0-2.ba2627112b75424f26505fb83167ce78db40fc57
++    '@prisma/schema-engine-wasm':
++      specifier: 6.18.0-2.ba2627112b75424f26505fb83167ce78db40fc57
++      version: 6.18.0-2.ba2627112b75424f26505fb83167ce78db40fc57
+     '@sindresorhus/slugify':
+       specifier: 2.2.1
+       version: 2.2.1
+@@ -837,7 +852,7 @@ importers:
+         specifier: workspace:*
+         version: link:../engines
+       '@prisma/engines-version':
+-        specifier: 6.18.0-2.ba2627112b75424f26505fb83167ce78db40fc57
++        specifier: 'catalog:'
+         version: 6.18.0-2.ba2627112b75424f26505fb83167ce78db40fc57
+       '@prisma/fetch-engine':
+         specifier: workspace:*
+@@ -864,10 +879,10 @@ importers:
+         specifier: 'catalog:'
+         version: 0.9.5
+       '@prisma/query-compiler-wasm':
+-        specifier: 6.18.0-2.ba2627112b75424f26505fb83167ce78db40fc57
++        specifier: 'catalog:'
+         version: 6.18.0-2.ba2627112b75424f26505fb83167ce78db40fc57
+       '@prisma/query-engine-wasm':
+-        specifier: 6.18.0-2.ba2627112b75424f26505fb83167ce78db40fc57
++        specifier: 'catalog:'
+         version: 6.18.0-2.ba2627112b75424f26505fb83167ce78db40fc57
+       '@prisma/query-plan-executor':
+         specifier: workspace:*
+@@ -1102,7 +1117,7 @@ importers:
+         specifier: workspace:*
+         version: link:../dmmf
+       '@prisma/engines-version':
+-        specifier: 6.18.0-2.ba2627112b75424f26505fb83167ce78db40fc57
++        specifier: 'catalog:'
+         version: 6.18.0-2.ba2627112b75424f26505fb83167ce78db40fc57
+       '@prisma/fetch-engine':
+         specifier: workspace:*
+@@ -1175,7 +1190,7 @@ importers:
+         specifier: workspace:*
+         version: link:../dmmf
+       '@prisma/engines-version':
+-        specifier: 6.18.0-2.ba2627112b75424f26505fb83167ce78db40fc57
++        specifier: 'catalog:'
+         version: 6.18.0-2.ba2627112b75424f26505fb83167ce78db40fc57
+       '@prisma/fetch-engine':
+         specifier: workspace:*
+@@ -1288,7 +1303,7 @@ importers:
+         specifier: workspace:*
+         version: link:../debug
+       '@prisma/engines-version':
+-        specifier: 6.18.0-2.ba2627112b75424f26505fb83167ce78db40fc57
++        specifier: 'catalog:'
+         version: 6.18.0-2.ba2627112b75424f26505fb83167ce78db40fc57
+       '@prisma/fetch-engine':
+         specifier: workspace:*
+@@ -1322,7 +1337,7 @@ importers:
+         specifier: workspace:*
+         version: link:../debug
+       '@prisma/engines-version':
+-        specifier: 6.18.0-2.ba2627112b75424f26505fb83167ce78db40fc57
++        specifier: 'catalog:'
+         version: 6.18.0-2.ba2627112b75424f26505fb83167ce78db40fc57
+       '@prisma/get-platform':
+         specifier: workspace:*
+@@ -1599,10 +1614,10 @@ importers:
+         specifier: workspace:*
+         version: link:../get-platform
+       '@prisma/prisma-schema-wasm':
+-        specifier: 6.18.0-2.ba2627112b75424f26505fb83167ce78db40fc57
++        specifier: 'catalog:'
+         version: 6.18.0-2.ba2627112b75424f26505fb83167ce78db40fc57
+       '@prisma/schema-engine-wasm':
+-        specifier: 6.18.0-2.ba2627112b75424f26505fb83167ce78db40fc57
++        specifier: 'catalog:'
+         version: 6.18.0-2.ba2627112b75424f26505fb83167ce78db40fc57
+       '@prisma/schema-files-loader':
+         specifier: workspace:*
+@@ -1765,7 +1780,7 @@ importers:
+         specifier: workspace:*
+         version: link:../driver-adapter-utils
+       '@prisma/engines-version':
+-        specifier: 6.18.0-2.ba2627112b75424f26505fb83167ce78db40fc57
++        specifier: 'catalog:'
+         version: 6.18.0-2.ba2627112b75424f26505fb83167ce78db40fc57
+       '@prisma/generator':
+         specifier: workspace:*
+@@ -1916,7 +1931,7 @@ importers:
+   packages/schema-files-loader:
+     dependencies:
+       '@prisma/prisma-schema-wasm':
+-        specifier: 6.18.0-2.ba2627112b75424f26505fb83167ce78db40fc57
++        specifier: 'catalog:'
+         version: 6.18.0-2.ba2627112b75424f26505fb83167ce78db40fc57
+       fs-extra:
+         specifier: 'catalog:'
+diff --git a/pnpm-workspace.yaml b/pnpm-workspace.yaml
+index 9c2edc0ce241..e0faae827598 100644
+--- a/pnpm-workspace.yaml
++++ b/pnpm-workspace.yaml
+@@ -9,7 +9,12 @@ catalog:
+   '@opentelemetry/api': 1.9.0
+   '@opentelemetry/context-async-hooks': 2.0.1
+   '@planetscale/database': ^1.15.0
++  '@prisma/engines-version': 6.18.0-2.ba2627112b75424f26505fb83167ce78db40fc57
+   '@prisma/mini-proxy': 0.9.5
++  '@prisma/query-compiler-wasm': 6.18.0-2.ba2627112b75424f26505fb83167ce78db40fc57
++  '@prisma/query-engine-wasm': 6.18.0-2.ba2627112b75424f26505fb83167ce78db40fc57
++  '@prisma/prisma-schema-wasm': 6.18.0-2.ba2627112b75424f26505fb83167ce78db40fc57
++  '@prisma/schema-engine-wasm': 6.18.0-2.ba2627112b75424f26505fb83167ce78db40fc57
+   '@sindresorhus/slugify': 2.2.1
+   '@swc/core': 1.11.5
+   '@swc/jest': 0.2.37

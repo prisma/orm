@@ -1,0 +1,444 @@
+diff --git a/packages/adapter-mariadb/src/mariadb.test.ts b/packages/adapter-mariadb/src/mariadb.test.ts
+index e08fe7b2c413..3ead2f50b676 100644
+--- a/packages/adapter-mariadb/src/mariadb.test.ts
++++ b/packages/adapter-mariadb/src/mariadb.test.ts
+@@ -531,3 +531,79 @@ describe('transaction connection management', () => {
+     expect(connNoRelease.end).toHaveBeenCalledTimes(1)
+   })
+ })
++
++describe('transaction rolled back by the server', () => {
++  const sqlError = (errno: number, sqlMessage: string) =>
++    Object.assign(new Error(sqlMessage), { errno, sqlMessage, sqlState: '40001' })
++
++  function setup(failure: Error) {
++    const conn = {
++      on: vi.fn(),
++      off: vi.fn(),
++      release: vi.fn().mockResolvedValue(undefined),
++      query: vi.fn().mockResolvedValue({ meta: [], affectedRows: 0 }),
++      execute: vi.fn().mockRejectedValueOnce(failure).mockResolvedValue({ meta: [], affectedRows: 1 }),
++    }
++    const pool = { getConnection: vi.fn().mockResolvedValue(conn) } as unknown as mariadb.Pool
++    const adapter = new PrismaMariaDbAdapter(pool, { supportsRelationJoins: true })
++    const sentQueries = () => conn.query.mock.calls.map(([req]) => req.sql)
++    return { adapter, conn, sentQueries }
++  }
++
++  const update = { sql: 'UPDATE account SET balance = balance - 10 WHERE id = 2', args: [], argTypes: [] }
++  const insert = { sql: 'INSERT INTO item (name) VALUES ("after")', args: [], argTypes: [] }
++
++  test.each([
++    [1213, 'Deadlock found when trying to get lock; try restarting transaction'],
++    [1206, 'The total number of locks exceeds the lock table size'],
++  ])('after error %i, refuses further statements and fails the commit', async (errno, message) => {
++    const { adapter, conn, sentQueries } = setup(sqlError(errno, message))
++    const tx = await adapter.startTransaction()
++
++    await expect(tx.executeRaw(update)).rejects.toMatchObject({ cause: { originalCode: String(errno) } })
++    await expect(tx.executeRaw(insert)).rejects.toMatchObject({ cause: { originalCode: String(errno) } })
++    await expect(tx.createSavepoint?.('s1')).rejects.toMatchObject({ cause: { originalCode: String(errno) } })
++    await expect(tx.commit()).rejects.toMatchObject({ cause: { originalCode: String(errno) } })
++
++    expect(conn.execute).toHaveBeenCalledTimes(1)
++    expect(sentQueries()).toEqual(['BEGIN'])
++    expect(conn.release).toHaveBeenCalledTimes(1)
++  })
++
++  test('a statement sent while a deadlocking statement is running is not executed', async () => {
++    const { adapter, conn } = setup(
++      sqlError(1213, 'Deadlock found when trying to get lock; try restarting transaction'),
++    )
++    const tx = await adapter.startTransaction()
++
++    const [first, second] = await Promise.allSettled([tx.executeRaw(update), tx.executeRaw(insert)])
++
++    expect(first).toMatchObject({ status: 'rejected', reason: { cause: { originalCode: '1213' } } })
++    expect(second).toMatchObject({ status: 'rejected', reason: { cause: { originalCode: '1213' } } })
++    expect(conn.execute).toHaveBeenCalledTimes(1)
++  })
++
++  test('a statement-level error leaves the transaction usable', async () => {
++    const { adapter, conn, sentQueries } = setup(sqlError(1062, "Duplicate entry '1' for key 'PRIMARY'"))
++    const tx = await adapter.startTransaction()
++
++    await expect(tx.executeRaw(update)).rejects.toMatchObject({ cause: { kind: 'UniqueConstraintViolation' } })
++    await expect(tx.executeRaw(insert)).resolves.toBe(1)
++    await tx.commit()
++
++    expect(conn.execute).toHaveBeenCalledTimes(2)
++    expect(sentQueries()).toEqual(['BEGIN', 'COMMIT'])
++  })
++
++  test('rollback after the server rolled back still releases the connection', async () => {
++    const { adapter, conn } = setup(
++      sqlError(1213, 'Deadlock found when trying to get lock; try restarting transaction'),
++    )
++    const tx = await adapter.startTransaction()
++
++    await expect(tx.executeRaw(update)).rejects.toMatchObject({ cause: { kind: 'TransactionWriteConflict' } })
++    await tx.rollback()
++
++    expect(conn.release).toHaveBeenCalledTimes(1)
++  })
++})
+diff --git a/packages/adapter-mariadb/src/mariadb.ts b/packages/adapter-mariadb/src/mariadb.ts
+index 461934ffc34a..97fa1fc5ec8c 100644
+--- a/packages/adapter-mariadb/src/mariadb.ts
++++ b/packages/adapter-mariadb/src/mariadb.ts
+@@ -82,6 +82,14 @@ class MariaDbQueryable<Connection extends mariadb.Pool | mariadb.Connection> imp
+   }
+ }
+ 
++/**
++ * Server errors after which InnoDB has rolled back the whole transaction, not
++ * only the failing statement: a deadlock (1213) and a full lock table (1206).
++ * A lock wait timeout (1205) does so only with `innodb_rollback_on_timeout=ON`,
++ * so it is not included.
++ */
++const TRANSACTION_ROLLED_BACK_ERRNOS = new Set(['1213', '1206'])
++
+ // All transaction operations use `client.query` instead of `client.execute` to avoid using the
+ // binary protocol, which does not support transactions in the MariaDB driver.
+ class MariaDbTransaction extends MariaDbQueryable<mariadb.Connection> implements Transaction {
+@@ -93,6 +101,19 @@ class MariaDbTransaction extends MariaDbQueryable<mariadb.Connection> implements
+    */
+   private closed = false
+ 
++  /**
++   * The error with which the server rolled back this transaction. Once set, the connection is no
++   * longer in a transaction: further statements would each commit on their own, so they are
++   * refused, and `commit()` fails with it.
++   */
++  private rolledBackBy: DriverAdapterError | undefined
++
++  /**
++   * The last statement or command sent on this transaction. They run one at a time, so each one
++   * sees whether the previous one ended the transaction before it is sent.
++   */
++  private lastOperation: Promise<unknown> = Promise.resolve()
++
+   constructor(
+     readonly conn: mariadb.Connection,
+     mariadbOptions: PrismaMariadbOptions | undefined,
+@@ -102,9 +123,21 @@ class MariaDbTransaction extends MariaDbQueryable<mariadb.Connection> implements
+     super(conn, mariadbOptions)
+   }
+ 
+-  protected override async performIO(query: SqlQuery): Promise<ArrayModeResult> {
+-    this.assertOpen()
+-    return await super.performIO(query)
++  protected override performIO(query: SqlQuery): Promise<ArrayModeResult> {
++    return this.serialize(async () => {
++      this.assertOpen()
++      try {
++        return await super.performIO(query)
++      } catch (error) {
++        if (
++          error instanceof DriverAdapterError &&
++          TRANSACTION_ROLLED_BACK_ERRNOS.has(String(error.cause.originalCode))
++        ) {
++          this.rolledBackBy = error
++        }
++        throw error
++      }
++    })
+   }
+ 
+   async commit(): Promise<void> {
+@@ -136,10 +169,18 @@ class MariaDbTransaction extends MariaDbQueryable<mariadb.Connection> implements
+       return
+     }
+     this.closed = true
++    // Let a statement that is still running finish, so a server rollback it causes is known here.
++    await this.lastOperation
+ 
+     try {
++      if (sql === 'COMMIT' && this.rolledBackBy) {
++        throw this.rolledBackBy
++      }
+       await this.client.query({ sql })
+     } catch (err) {
++      if (err === this.rolledBackBy) {
++        throw err
++      }
+       this.onError(err)
+     } finally {
+       try {
+@@ -150,9 +191,17 @@ class MariaDbTransaction extends MariaDbQueryable<mariadb.Connection> implements
+     }
+   }
+ 
+-  private async sendTransactionControl(sql: string): Promise<void> {
+-    this.assertOpen()
+-    await this.client.query({ sql }).catch(this.onError.bind(this))
++  private sendTransactionControl(sql: string): Promise<void> {
++    return this.serialize(async () => {
++      this.assertOpen()
++      await this.client.query({ sql }).catch(this.onError.bind(this))
++    })
++  }
++
++  private serialize<T>(operation: () => Promise<T>): Promise<T> {
++    const result = this.lastOperation.then(operation)
++    this.lastOperation = result.catch(() => undefined)
++    return result
+   }
+ 
+   private assertOpen(): void {
+@@ -162,6 +211,9 @@ class MariaDbTransaction extends MariaDbQueryable<mariadb.Connection> implements
+         cause: 'The transaction has already been committed or rolled back',
+       })
+     }
++    if (this.rolledBackBy) {
++      throw this.rolledBackBy
++    }
+   }
+ }
+ 
+diff --git a/packages/client-engine-runtime/src/transaction-manager/transaction-manager.test.ts b/packages/client-engine-runtime/src/transaction-manager/transaction-manager.test.ts
+index 1fb487780743..ac184c4eb435 100644
+--- a/packages/client-engine-runtime/src/transaction-manager/transaction-manager.test.ts
++++ b/packages/client-engine-runtime/src/transaction-manager/transaction-manager.test.ts
+@@ -1,5 +1,6 @@
+ import timers from 'node:timers/promises'
+ 
++import { DriverAdapterError } from '@prisma/driver-adapter-utils'
+ import { expect, test, vi } from 'vitest'
+ 
+ import { noopTracingHelper } from '../tracing'
+@@ -442,6 +443,71 @@ test('when driver adapter requires phantom queries does not execute transaction
+   await expect(transactionManager.rollbackTransaction(id)).rejects.toBeInstanceOf(TransactionClosedError)
+ })
+ 
++test.each([
++  { usePhantomQuery: true, fails: 'commit()' },
++  { usePhantomQuery: false, fails: 'the COMMIT statement' },
++])('a driver adapter error from $fails is rethrown as a user-facing error', async ({ usePhantomQuery }) => {
++  const driverAdapter = new MockDriverAdapter({ usePhantomQuery })
++  const conflict = new DriverAdapterError({ kind: 'TransactionWriteConflict' })
++  if (usePhantomQuery) {
++    driverAdapter.commitMock.mockRejectedValueOnce(conflict)
++  } else {
++    driverAdapter.executeRawMock.mockRejectedValueOnce(conflict)
++  }
++  const transactionManager = new TransactionManager({
++    driverAdapter,
++    transactionOptions: TRANSACTION_OPTIONS,
++    tracingHelper: noopTracingHelper,
++  })
++
++  const id = await startTransaction(transactionManager)
++
++  await expect(transactionManager.commitTransaction(id)).rejects.toMatchObject({
++    name: 'UserFacingError',
++    code: 'P2034',
++  })
++})
++
++test.each([
++  { operation: 'commit', fails: 'releaseSavepoint' },
++  { operation: 'rollback', fails: 'rollbackToSavepoint' },
++] as const)(
++  'a driver adapter error from $fails in a nested $operation is rethrown as a user-facing error',
++  async ({ operation, fails }) => {
++    const conflict = new DriverAdapterError({ kind: 'TransactionWriteConflict' })
++    const driverAdapter = new MockDriverAdapter({ [fails]: () => Promise.reject(conflict) })
++    const transactionManager = new TransactionManager({
++      driverAdapter,
++      transactionOptions: TRANSACTION_OPTIONS,
++      tracingHelper: noopTracingHelper,
++    })
++
++    const id = await startTransaction(transactionManager)
++    await transactionManager.startTransaction({ ...TRANSACTION_OPTIONS, newTxId: id })
++
++    const close =
++      operation === 'commit' ? transactionManager.commitTransaction(id) : transactionManager.rollbackTransaction(id)
++    await expect(close).rejects.toMatchObject({ name: 'UserFacingError', code: 'P2034' })
++  },
++)
++
++test('a driver adapter error from createSavepoint is rethrown as a user-facing error', async () => {
++  const conflict = new DriverAdapterError({ kind: 'TransactionWriteConflict' })
++  const driverAdapter = new MockDriverAdapter({ createSavepoint: () => Promise.reject(conflict) })
++  const transactionManager = new TransactionManager({
++    driverAdapter,
++    transactionOptions: TRANSACTION_OPTIONS,
++    tracingHelper: noopTracingHelper,
++  })
++
++  const id = await startTransaction(transactionManager)
++
++  await expect(transactionManager.startTransaction({ ...TRANSACTION_OPTIONS, newTxId: id })).rejects.toMatchObject({
++    name: 'UserFacingError',
++    code: 'P2034',
++  })
++})
++
+ test('with explicit isolation level', async () => {
+   const driverAdapter = new MockDriverAdapter()
+   const transactionManager = new TransactionManager({
+diff --git a/packages/client-engine-runtime/src/transaction-manager/transaction-manager.ts b/packages/client-engine-runtime/src/transaction-manager/transaction-manager.ts
+index fb6ea1a24540..bdeba8c38b19 100644
+--- a/packages/client-engine-runtime/src/transaction-manager/transaction-manager.ts
++++ b/packages/client-engine-runtime/src/transaction-manager/transaction-manager.ts
+@@ -520,7 +520,8 @@ export class TransactionManager {
+ 
+   #requiredCreateSavepoint(transaction: Transaction): (name: string) => Promise<void> {
+     if (transaction.createSavepoint) {
+-      return transaction.createSavepoint.bind(transaction)
++      const createSavepoint = transaction.createSavepoint.bind(transaction)
++      return (name) => createSavepoint(name).catch(rethrowAsUserFacing)
+     }
+ 
+     throw new TransactionManagerError(
+@@ -530,7 +531,8 @@ export class TransactionManager {
+ 
+   #requiredRollbackToSavepoint(transaction: Transaction): (name: string) => Promise<void> {
+     if (transaction.rollbackToSavepoint) {
+-      return transaction.rollbackToSavepoint.bind(transaction)
++      const rollbackToSavepoint = transaction.rollbackToSavepoint.bind(transaction)
++      return (name) => rollbackToSavepoint(name).catch(rethrowAsUserFacing)
+     }
+ 
+     throw new TransactionManagerError(
+@@ -540,7 +542,7 @@ export class TransactionManager {
+ 
+   async #releaseSavepoint(transaction: Transaction, name: string): Promise<void> {
+     if (transaction.releaseSavepoint) {
+-      await transaction.releaseSavepoint(name)
++      await transaction.releaseSavepoint(name).catch(rethrowAsUserFacing)
+     }
+   }
+ 
+@@ -653,6 +655,8 @@ export class TransactionManager {
+             }
+           }
+         }
++      } catch (error) {
++        rethrowAsUserFacing(error)
+       } finally {
+         tx.status = outcome
+         clearTimeout(tx.timer)
+diff --git a/packages/client/tests/functional/issues/30756-mysql-deadlock-ends-transaction/_matrix.ts b/packages/client/tests/functional/issues/30756-mysql-deadlock-ends-transaction/_matrix.ts
+new file mode 100644
+index 000000000000..3585f7b579f9
+--- /dev/null
++++ b/packages/client/tests/functional/issues/30756-mysql-deadlock-ends-transaction/_matrix.ts
+@@ -0,0 +1,4 @@
++import { defineMatrix } from '../../_utils/defineMatrix'
++import { Providers } from '../../_utils/providers'
++
++export default defineMatrix(() => [[{ provider: Providers.MYSQL }]])
+diff --git a/packages/client/tests/functional/issues/30756-mysql-deadlock-ends-transaction/prisma/_schema.ts b/packages/client/tests/functional/issues/30756-mysql-deadlock-ends-transaction/prisma/_schema.ts
+new file mode 100644
+index 000000000000..16b53c68fc75
+--- /dev/null
++++ b/packages/client/tests/functional/issues/30756-mysql-deadlock-ends-transaction/prisma/_schema.ts
+@@ -0,0 +1,23 @@
++import testMatrix from '../_matrix'
++
++export default testMatrix.setupSchema(({ provider }) => {
++  return /* Prisma */ `
++generator client {
++  provider = "prisma-client-js"
++}
++
++datasource db {
++  provider = "${provider}"
++}
++
++model Account {
++  id      Int @id
++  balance Int
++}
++
++model Item {
++  id   Int    @id @default(autoincrement())
++  name String
++}
++  `
++})
+diff --git a/packages/client/tests/functional/issues/30756-mysql-deadlock-ends-transaction/tests.ts b/packages/client/tests/functional/issues/30756-mysql-deadlock-ends-transaction/tests.ts
+new file mode 100644
+index 000000000000..27ff834e9de5
+--- /dev/null
++++ b/packages/client/tests/functional/issues/30756-mysql-deadlock-ends-transaction/tests.ts
+@@ -0,0 +1,76 @@
++import { AdapterProviders, Providers } from '../../_utils/providers'
++import testMatrix from './_matrix'
++
++// @ts-ignore this is just for type checks
++declare let prisma: import('./generated/prisma/client').PrismaClient
++
++// https://github.com/prisma/orm/issues/30756
++testMatrix.setupTestSuite(
++  () => {
++    beforeEach(async () => {
++      await prisma.item.deleteMany()
++      await prisma.account.deleteMany()
++      await prisma.account.createMany({
++        data: [
++          { id: 1, balance: 100 },
++          { id: 2, balance: 100 },
++        ],
++      })
++    })
++
++    test('the deadlock victim rejects and none of its writes are committed', async () => {
++      // Both transactions take their first lock before either asks for its second one,
++      // so A (1 then 2) and B (2 then 1) always deadlock and InnoDB rolls back one of them.
++      let arrived = 0
++      let bothHoldFirstLock!: () => void
++      const barrier = new Promise<void>((resolve) => (bothHoldFirstLock = resolve))
++      const waitForTheOther = () => {
++        arrived += 1
++        if (arrived === 2) bothHoldFirstLock()
++        return barrier
++      }
++
++      // The callback catches the deadlock and carries on, which is the case the issue is about.
++      const run = (name: string, first: number, second: number) =>
++        prisma.$transaction(
++          async (tx) => {
++            await tx.account.update({ where: { id: first }, data: { balance: { decrement: 10 } } })
++            await tx.item.create({ data: { name: `${name}: before the deadlock` } })
++            await waitForTheOther()
++            try {
++              await tx.account.update({ where: { id: second }, data: { balance: { decrement: 10 } } })
++            } catch {
++              await tx.item.create({ data: { name: `${name}: after catching the deadlock` } }).catch(() => {})
++            }
++          },
++          { timeout: 15_000, maxWait: 5_000 },
++        )
++
++      const results = await Promise.allSettled([run('A', 1, 2), run('B', 2, 1)])
++
++      const rejected = results.filter((r): r is PromiseRejectedResult => r.status === 'rejected')
++      expect(rejected).toHaveLength(1)
++      expect(rejected[0].reason).toMatchObject({ code: 'P2034' })
++
++      const winner = results[0].status === 'fulfilled' ? 'A' : 'B'
++      const items = await prisma.item.findMany({ select: { name: true }, orderBy: { id: 'asc' } })
++      expect(items).toEqual([{ name: `${winner}: before the deadlock` }])
++
++      const accounts = await prisma.account.findMany({ orderBy: { id: 'asc' } })
++      expect(accounts).toEqual([
++        { id: 1, balance: 90 },
++        { id: 2, balance: 90 },
++      ])
++    })
++  },
++  {
++    optOut: {
++      from: [Providers.POSTGRESQL, Providers.COCKROACHDB, Providers.SQLITE, Providers.SQLSERVER, Providers.MONGODB],
++      reason: 'The issue is about InnoDB rolling back a deadlock victim, so it only applies to MySQL',
++    },
++    skipDriverAdapter: {
++      from: [AdapterProviders.JS_PLANETSCALE],
++      reason: 'The fix is in @prisma/adapter-mariadb',
++    },
++  },
++)

@@ -1,0 +1,322 @@
+diff --git a/packages/client-engine-runtime/src/transaction-manager/transaction-manager.test.ts b/packages/client-engine-runtime/src/transaction-manager/transaction-manager.test.ts
+index 8b032aa73c1c..028d0506e79f 100644
+--- a/packages/client-engine-runtime/src/transaction-manager/transaction-manager.test.ts
++++ b/packages/client-engine-runtime/src/transaction-manager/transaction-manager.test.ts
+@@ -134,6 +134,12 @@ async function startTransaction(transactionManager: TransactionManager, options:
+   return id
+ }
+ 
++const INSERT_QUERY: SqlQuery = { sql: 'INSERT INTO "User" ("id") VALUES (1)', args: [], argTypes: [] }
++
++function sentStatements(driverAdapter: MockDriverAdapter): string[] {
++  return driverAdapter.executeRawMock.mock.calls.map(([query]) => query.sql)
++}
++
+ test('transaction executes normally', async () => {
+   const driverAdapter = new MockDriverAdapter()
+   const transactionManager = new TransactionManager({
+@@ -895,6 +901,67 @@ test('transaction times out during execution', async () => {
+   await expect(transactionManager.rollbackTransaction(id)).rejects.toBeInstanceOf(TransactionExecutionTimeoutError)
+ })
+ 
++test('a statement sent while a timed-out transaction is rolling back is refused', async () => {
++  // A query keeps the transaction it was given while it runs. When the timeout fires in the
++  // middle of a multi-statement query, its next statement must not reach the connection: the
++  // ROLLBACK is already on its way and the connection is released right after, so the statement
++  // would run outside the transaction and commit on its own.
++  const driverAdapter = new MockDriverAdapter()
++  let finishRollback!: () => void
++  driverAdapter.executeRawMock = vi.fn().mockImplementation(async ({ sql }: SqlQuery) => {
++    if (sql === 'ROLLBACK') {
++      await new Promise<void>((resolve) => {
++        finishRollback = resolve
++      })
++    }
++    return 1
++  })
++
++  const transactionManager = new TransactionManager({
++    driverAdapter,
++    transactionOptions: TRANSACTION_OPTIONS,
++    tracingHelper: noopTracingHelper,
++  })
++
++  const id = await startTransaction(transactionManager)
++  const transaction = await transactionManager.getTransaction({ id }, 'query')
++
++  await expect(transaction.executeRaw(INSERT_QUERY)).resolves.toBe(1)
++
++  await vi.advanceTimersByTimeAsync(TRANSACTION_EXECUTION_TIMEOUT)
++  expect(sentStatements(driverAdapter)).toEqual([INSERT_QUERY.sql, 'ROLLBACK'])
++
++  await expect(transaction.executeRaw(INSERT_QUERY)).rejects.toBeInstanceOf(TransactionExecutionTimeoutError)
++  await expect(transaction.queryRaw(INSERT_QUERY)).rejects.toBeInstanceOf(TransactionExecutionTimeoutError)
++
++  finishRollback()
++  await vi.waitFor(() => expect(driverAdapter.rollbackMock).toHaveBeenCalledOnce())
++
++  expect(sentStatements(driverAdapter)).toEqual([INSERT_QUERY.sql, 'ROLLBACK'])
++})
++
++test('a statement sent on a closed transaction is refused', async () => {
++  const driverAdapter = new MockDriverAdapter()
++  const transactionManager = new TransactionManager({
++    driverAdapter,
++    transactionOptions: TRANSACTION_OPTIONS,
++    tracingHelper: noopTracingHelper,
++  })
++
++  const committedId = await startTransaction(transactionManager)
++  const committed = await transactionManager.getTransaction({ id: committedId }, 'query')
++  await transactionManager.commitTransaction(committedId)
++
++  const rolledBackId = await startTransaction(transactionManager)
++  const rolledBack = await transactionManager.getTransaction({ id: rolledBackId }, 'query')
++  await transactionManager.rollbackTransaction(rolledBackId)
++
++  await expect(committed.executeRaw(INSERT_QUERY)).rejects.toBeInstanceOf(TransactionClosedError)
++  await expect(rolledBack.executeRaw(INSERT_QUERY)).rejects.toBeInstanceOf(TransactionRolledBackError)
++
++  expect(sentStatements(driverAdapter)).toEqual(['COMMIT', 'ROLLBACK'])
++})
++
+ test('execution timeout does not produce an unhandled rejection when rollback fails on a dead connection', async () => {
+   // Regression test: when the database kills the backend connection before the execution timeout
+   // fires, the timeout-driven ROLLBACK rejects. Since nothing awaits the timer callback's promise,
+diff --git a/packages/client-engine-runtime/src/transaction-manager/transaction-manager.ts b/packages/client-engine-runtime/src/transaction-manager/transaction-manager.ts
+index 5e4bddab6fcf..feb612c02ca4 100644
+--- a/packages/client-engine-runtime/src/transaction-manager/transaction-manager.ts
++++ b/packages/client-engine-runtime/src/transaction-manager/transaction-manager.ts
+@@ -351,6 +351,11 @@ export class TransactionManager {
+     })
+   }
+ 
++  /**
++   * Returns the running transaction to execute a query on. Statements sent on it are refused
++   * once the transaction starts closing. A transaction that is already closing is awaited, and
++   * then rejected with the error for how it closed.
++   */
+   async getTransaction(txInfo: TransactionInfo, operation: string): Promise<Transaction> {
+     let tx = this.#getActiveOrClosingTransaction(txInfo.id, operation)
+     if (tx.status === 'closing') {
+@@ -359,9 +364,82 @@ export class TransactionManager {
+       tx = this.#getActiveOrClosingTransaction(txInfo.id, operation)
+     }
+     if (!tx.transaction) throw new TransactionNotFoundError()
+-    return tx.transaction
++    return this.#refuseStatementsOnceClosing(tx, tx.transaction, operation)
++  }
++
++  /**
++   * Wraps a transaction so that it refuses statements once it has started closing.
++   *
++   * A query holds on to the transaction it was given for as long as it runs, so it can still
++   * send statements after the transaction has timed out or been closed. Adapters that close a
++   * transaction by sending `COMMIT` or `ROLLBACK` and then releasing the connection would run
++   * those statements outside the transaction, where each one commits on its own.
++   */
++  #refuseStatementsOnceClosing(tx: TransactionWrapper, transaction: Transaction, operation: string): Transaction {
++    const assertRunning = () => {
++      switch (tx.status) {
++        case 'running':
++          return
++        case 'closing':
++          throw this.#closedTransactionError(tx, tx.reason, operation)
++        case 'committed':
++        case 'rolled_back':
++        case 'timed_out':
++          throw this.#closedTransactionError(tx, tx.status, operation)
++        case 'waiting':
++          throw new TransactionInternalConsistencyError('Statement sent on a transaction that has not started.')
++        default:
++          assertNever(tx['status'], 'Unknown transaction status.')
++      }
++    }
++
++    return {
++      adapterName: transaction.adapterName,
++      provider: transaction.provider,
++      options: transaction.options,
++      queryRaw: async (query) => {
++        assertRunning()
++        return await transaction.queryRaw(query)
++      },
++      executeRaw: async (query) => {
++        assertRunning()
++        return await transaction.executeRaw(query)
++      },
++      commit: () => transaction.commit(),
++      rollback: () => transaction.rollback(),
++      createSavepoint: transaction.createSavepoint?.bind(transaction),
++      rollbackToSavepoint: transaction.rollbackToSavepoint?.bind(transaction),
++      releaseSavepoint: transaction.releaseSavepoint?.bind(transaction),
++    }
++  }
++
++  /**
++   * Returns the error a query gets on a transaction that closed with `status`.
++   */
++  #closedTransactionError(
++    tx: TransactionWrapper,
++    status: 'committed' | 'rolled_back' | 'timed_out',
++    operation: string,
++  ): TransactionManagerError {
++    switch (status) {
++      case 'committed':
++        return new TransactionClosedError(operation)
++      case 'rolled_back':
++        return new TransactionRolledBackError(operation)
++      case 'timed_out':
++        return new TransactionExecutionTimeoutError(operation, {
++          timeout: tx.timeout!,
++          timeTaken: Date.now() - tx.startedAt,
++        })
++      default:
++        return assertNever(status, 'Unknown transaction status.')
++    }
+   }
+ 
++  /**
++   * Returns the transaction if it is running or closing. Throws the matching error if it has
++   * already closed or does not exist.
++   */
+   #getActiveOrClosingTransaction(transactionId: string, operation: string): TransactionWrapper {
+     const transaction = this.transactions.get(transactionId)
+ 
+@@ -375,14 +453,9 @@ export class TransactionManager {
+           case 'running':
+             throw new TransactionInternalConsistencyError('Active transaction found in closed transactions list.')
+           case 'committed':
+-            throw new TransactionClosedError(operation)
+           case 'rolled_back':
+-            throw new TransactionRolledBackError(operation)
+           case 'timed_out':
+-            throw new TransactionExecutionTimeoutError(operation, {
+-              timeout: closedTransaction.timeout!,
+-              timeTaken: Date.now() - closedTransaction.startedAt,
+-            })
++            throw this.#closedTransactionError(closedTransaction, closedTransaction.status, operation)
+         }
+       } else {
+         debug(`Transaction not found.`, transactionId)
+diff --git a/packages/client/tests/functional/issues/29762-timed-out-transaction-nested-write/_matrix.ts b/packages/client/tests/functional/issues/29762-timed-out-transaction-nested-write/_matrix.ts
+new file mode 100644
+index 000000000000..e0b8310fd2b4
+--- /dev/null
++++ b/packages/client/tests/functional/issues/29762-timed-out-transaction-nested-write/_matrix.ts
+@@ -0,0 +1,4 @@
++import { defineMatrix } from '../../_utils/defineMatrix'
++import { Providers } from '../../_utils/providers'
++
++export default defineMatrix(() => [[{ provider: Providers.POSTGRESQL }]])
+diff --git a/packages/client/tests/functional/issues/29762-timed-out-transaction-nested-write/prisma/_schema.ts b/packages/client/tests/functional/issues/29762-timed-out-transaction-nested-write/prisma/_schema.ts
+new file mode 100644
+index 000000000000..c97f2f1800eb
+--- /dev/null
++++ b/packages/client/tests/functional/issues/29762-timed-out-transaction-nested-write/prisma/_schema.ts
+@@ -0,0 +1,27 @@
++import { idForProvider } from '../../../_utils/idForProvider'
++import testMatrix from '../_matrix'
++
++export default testMatrix.setupSchema(({ provider }) => {
++  return /* Prisma */ `
++    generator client {
++      provider = "prisma-client-js"
++    }
++
++    datasource db {
++      provider = "${provider}"
++    }
++
++    model User {
++      id    ${idForProvider(provider)}
++      name  String?
++      posts Post[]
++    }
++
++    model Post {
++      id       ${idForProvider(provider)}
++      title    String
++      authorId String
++      author   User   @relation(fields: [authorId], references: [id])
++    }
++  `
++})
+diff --git a/packages/client/tests/functional/issues/29762-timed-out-transaction-nested-write/tests.ts b/packages/client/tests/functional/issues/29762-timed-out-transaction-nested-write/tests.ts
+new file mode 100644
+index 000000000000..49170fdd8a00
+--- /dev/null
++++ b/packages/client/tests/functional/issues/29762-timed-out-transaction-nested-write/tests.ts
+@@ -0,0 +1,72 @@
++import { NewPrismaClient } from '../../_utils/types'
++import testMatrix from './_matrix'
++// @ts-ignore
++import type { PrismaClient } from './generated/prisma/client'
++
++declare let prisma: PrismaClient
++declare const newPrismaClient: NewPrismaClient<PrismaClient, typeof PrismaClient>
++
++const TRANSACTION_TIMEOUT = 1_000
++const LOCK_HOLD_TIME = 3_000
++
++const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
++
++testMatrix.setupTestSuite(
++  () => {
++    beforeEach(async () => {
++      await prisma.post.deleteMany()
++      await prisma.user.deleteMany()
++    })
++
++    // A nested write runs as several statements. When the transaction times out while one of
++    // them is blocked, the statements after it must not run outside the transaction.
++    test('a nested write that outlives the transaction timeout commits nothing', async () => {
++      const user = await prisma.user.create({ data: {} })
++
++      // FOR NO KEY UPDATE blocks the UPDATE of the user, but not the foreign key checks of the
++      // post inserts, so the nested write is still running when the timeout fires.
++      const lockHolder = newPrismaClient()
++      let markLocked!: () => void
++      const locked = new Promise<void>((resolve) => {
++        markLocked = resolve
++      })
++      const lock = lockHolder.$transaction(
++        async (tx) => {
++          await tx.$queryRaw`SELECT 1 FROM "User" WHERE "id" = ${user.id} FOR NO KEY UPDATE`
++          markLocked()
++          await delay(LOCK_HOLD_TIME)
++        },
++        { timeout: LOCK_HOLD_TIME * 2 },
++      )
++      await locked
++
++      // A batch of one operation does not open a batch transaction, so it needs a second one.
++      const write = prisma.$transaction(
++        [
++          prisma.user.create({ data: { name: 'created' } }),
++          prisma.user.update({
++            where: { id: user.id },
++            data: {
++              name: 'updated',
++              posts: { createMany: { data: [{ title: 'first' }, { title: 'second' }] } },
++            },
++          }),
++        ],
++        { timeout: TRANSACTION_TIMEOUT },
++      )
++
++      await expect(write).rejects.toMatchObject({ code: 'P2028' })
++      await lock
++      await lockHolder.$disconnect()
++
++      expect(await prisma.post.count()).toBe(0)
++      expect(await prisma.user.findMany()).toEqual([{ id: user.id, name: null }])
++    }, 30_000)
++  },
++  {
++    optOut: {
++      from: ['cockroachdb', 'mongodb', 'mysql', 'sqlite', 'sqlserver'],
++      reason: 'Uses a Postgres row lock to hold the nested write past the timeout',
++    },
++  },
++)

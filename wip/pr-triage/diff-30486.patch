@@ -1,0 +1,602 @@
+diff --git a/docs/reference/model-and-result-types.md b/docs/reference/model-and-result-types.md
+index dae82ceda4db..3f4e949f9aa4 100644
+--- a/docs/reference/model-and-result-types.md
++++ b/docs/reference/model-and-result-types.md
+@@ -176,7 +176,7 @@ const narrowed = db.orm.public.User.include('posts', (posts) =>
+ type UserWithNarrowedPosts = ResultType<typeof narrowed>; // Shape<Models.public_User, { posts: { '+': 'id' | 'title' | 'author' } }>
+ ```
+ 
+-One rule of the query builder is not in the type: a refined to-one include (`include('reviewer', (r) => r.where(...))`) is `| null` even on a required relation, because the refinement can exclude the row.
++One rule of the query builder is not in the type: a refined to-one include (`include('reviewer', (r) => r.where(...))`) is `| null` even on a required relation, because the refinement can exclude the row. That applies to `where`, `variant`, `limit`, `offset` and `cursor`; a refinement that only selects, orders or nests includes keeps the relation's own nullability.
+ 
+ To name a model plus some of its relations, use `Shape`, not `Pick`. `Pick<Models.public_User, 'id' | 'posts'>` demands `posts: Models.public_Post[]` with every post carrying its own `author` and `comments`, and no query returns that. Write `Shape<Models.public_User, { '+': 'id' | 'posts' }>` instead.
+ 
+diff --git a/examples/prisma-8-demo/test/collection-chaining.types.test-d.ts b/examples/prisma-8-demo/test/collection-chaining.types.test-d.ts
+index d3404e2724dd..a7d97da8736d 100644
+--- a/examples/prisma-8-demo/test/collection-chaining.types.test-d.ts
++++ b/examples/prisma-8-demo/test/collection-chaining.types.test-d.ts
+@@ -1,6 +1,7 @@
+ import type {
+   Filtered,
+   Ordered,
++  Paged,
+   QueryFragment,
+   UniquelyFiltered,
+ } from '@prisma/orm-postgres/orm-client';
+@@ -36,7 +37,7 @@ test('class methods chain with each other and with the built-in methods', () =>
+     Filtered<Ordered<UserCollection>>
+   >();
+   expectTypeOf(db.Post.forUser('u1').withTitle('t').newestFirst().limit(5)).toEqualTypeOf<
+-    Filtered<Ordered<PostCollection>>
++    Paged<Filtered<Ordered<PostCollection>>>
+   >();
+   expectTypeOf(db.Post.with(titled).newestFirst()).toEqualTypeOf<
+     Filtered<Ordered<PostCollection>>
+diff --git a/examples/prisma-8-demo/test/fixtures/declaration-consumer.ts b/examples/prisma-8-demo/test/fixtures/declaration-consumer.ts
+index dc1abf599a53..a8f82553fee7 100644
+--- a/examples/prisma-8-demo/test/fixtures/declaration-consumer.ts
++++ b/examples/prisma-8-demo/test/fixtures/declaration-consumer.ts
+@@ -10,6 +10,7 @@ import type {
+   DeclaredFieldsFragment,
+   Filtered,
+   Ordered,
++  Paged,
+   UniquelyFiltered,
+ } from '@prisma/orm-postgres/orm-client';
+ import { expectTypeOf } from 'vitest';
+@@ -71,10 +72,10 @@ export async function chainingMethods() {
+   expectTypeOf(posts.with(searched('zebra'))).toEqualTypeOf<
+     ReturnType<ReturnType<typeof searched>>
+   >();
+-  expectTypeOf(posts.paged()).toEqualTypeOf<PostLibrary>();
++  expectTypeOf(posts.paged()).toEqualTypeOf<Paged<PostLibrary>>();
+   expectTypeOf(posts.distinctTitles()).toEqualTypeOf<PostLibrary>();
+   expectTypeOf(posts.distinctOnTitle()).toEqualTypeOf<Ordered<PostLibrary>>();
+-  expectTypeOf(posts.after('p1')).toEqualTypeOf<Ordered<PostLibrary>>();
++  expectTypeOf(posts.after('p1')).toEqualTypeOf<Paged<Ordered<PostLibrary>>>();
+   expectTypeOf(posts.applied()).toEqualTypeOf<Filtered<Ordered<PostLibrary>>>();
+   expectTypeOf(posts.filteredAndOrdered()).toEqualTypeOf<Filtered<Ordered<PostLibrary>>>();
+   expectTypeOf<keyof CollectionRowOf<ReturnType<PostLibrary['titles']>>>().toEqualTypeOf<
+@@ -112,7 +113,7 @@ export async function includedRows() {
+   expectTypeOf(withUser!.user.email).toEqualTypeOf<string>();
+ 
+   const withUserEmail = await posts.firstWithUserEmail();
+-  expectTypeOf(withUserEmail!.user).toEqualTypeOf<{ id: string; email: string } | null>();
++  expectTypeOf(withUserEmail!.user).toEqualTypeOf<{ id: string; email: string }>();
+ 
+   const withTagCount = await posts.firstWithTagCount();
+   expectTypeOf(withTagCount!.tags).toEqualTypeOf<number>();
+@@ -202,7 +203,7 @@ export function queryFragments(now: Temporal.Instant) {
+   expectTypeOf(posts.with(unexpired(now))).toEqualTypeOf<Ordered<Filtered<PostLibrary>>>();
+   // @ts-expect-error User has no expiresAt field
+   users.with(unexpired(now));
+-  expectTypeOf(posts.with(firstPage)).toEqualTypeOf<PostLibrary>();
++  expectTypeOf(posts.with(firstPage)).toEqualTypeOf<Paged<PostLibrary>>();
+   // @ts-expect-error firstPage applied no filter, so delete is refused
+   posts.with(firstPage).deleteAll();
+   expectTypeOf(unexpiredPosts(now)).not.toBeAny();
+diff --git a/packages/3-extensions/sql-orm-client/src/collection-internal-types.ts b/packages/3-extensions/sql-orm-client/src/collection-internal-types.ts
+index 09d16356be8c..9a080cbf47ac 100644
+--- a/packages/3-extensions/sql-orm-client/src/collection-internal-types.ts
++++ b/packages/3-extensions/sql-orm-client/src/collection-internal-types.ts
+@@ -1,7 +1,7 @@
+ import type { Contract } from '@internal/contract/types';
+ import type { ExtractAggregateTypes, SqlStorage } from '@internal/sql-contract/types';
+ import type { Collection } from './collection';
+-import type { CollectionRowOf, HasRow, RowType } from './collection-types';
++import type { CollectionRowOf, HasRow, HasTypeState, RowType } from './collection-types';
+ import type {
+   CollectionContext,
+   CollectionTypeState,
+@@ -130,22 +130,30 @@ export type IncludeRefinementValue<
+           ParentModelName,
+           RelName,
+           CollectionRowOf<HasRow<V>>,
++          RefinedResult extends
++            | HasTypeState<{ readonly hasWhere: true }>
++            | HasTypeState<{ readonly hasPaging: true }>
++            ? true
++            : false,
+           NsId
+         >
+     : IncludeRelationValue<TContract, ParentModelName, RelName, DefaultIncludedRow, NsId>;
+ 
+ /**
+  * A refined to-one include is nullable whatever the relation's `nullable` flag
+- * says: the refinement's filter can exclude the related row.
++ * says when the refinement's filter or paging can exclude the related row;
++ * otherwise it follows the flag like a plain include.
+  */
+ type RefinedIncludeRelationValue<
+   TContract extends Contract<SqlStorage>,
+   ParentModelName extends string,
+   RelName extends string,
+   IncludedRow,
++  CanExcludeRow extends boolean,
+   NsId extends string = never,
+-> =
+-  RelationCardinality<TContract, ParentModelName, RelName, NsId> extends '1:1' | 'N:1'
++> = CanExcludeRow extends false
++  ? IncludeRelationValue<TContract, ParentModelName, RelName, IncludedRow, NsId>
++  : RelationCardinality<TContract, ParentModelName, RelName, NsId> extends '1:1' | 'N:1'
+     ? IncludedRow | null
+     : IncludedRow[];
+ 
+diff --git a/packages/3-extensions/sql-orm-client/src/collection-types.ts b/packages/3-extensions/sql-orm-client/src/collection-types.ts
+index 2eabb89d8d89..e66d10106bbd 100644
+--- a/packages/3-extensions/sql-orm-client/src/collection-types.ts
++++ b/packages/3-extensions/sql-orm-client/src/collection-types.ts
+@@ -22,6 +22,9 @@ export interface HasWhere extends HasTypeState<{ readonly hasWhere: true }> {}
+ /** The fact that an order has been applied: the type-state flag `hasOrderBy` is `true`. Write `Ordered<C>` for an ordered collection; error messages print `HasOrderBy`. */
+ export interface HasOrderBy extends HasTypeState<{ readonly hasOrderBy: true }> {}
+ 
++/** The fact that `limit`, `offset` or `cursor` has been applied: the type-state flag `hasPaging` is `true`. Write `Paged<C>` for a paged collection; error messages print `HasPaging`. */
++export interface HasPaging extends HasTypeState<{ readonly hasPaging: true }> {}
++
+ /** The fact that no variant has been selected: the type-state field `variantValue` is `undefined`. `variant()` needs it; error messages print `HasNoVariant`. */
+ export interface HasNoVariant extends HasTypeState<{ readonly variantValue: undefined }> {}
+ 
+@@ -50,6 +53,9 @@ export type UniquelyFiltered<C> = C & HasWhere & HasUniqueFilter;
+ /** A collection with an order applied: `C & HasOrderBy`. */
+ export type Ordered<C> = C & HasOrderBy;
+ 
++/** A collection with paging applied: `C & HasPaging`. */
++export type Paged<C> = C & HasPaging;
++
+ /** A collection whose rows also have the fields of `Added`, such as an included relation. */
+ export type Including<C extends HasRow, Added> = C & HasRow<CollectionRowOf<C> & Added>;
+ 
+diff --git a/packages/3-extensions/sql-orm-client/src/collection.ts b/packages/3-extensions/sql-orm-client/src/collection.ts
+index 655dc0d666ee..0de98c2a51f4 100644
+--- a/packages/3-extensions/sql-orm-client/src/collection.ts
++++ b/packages/3-extensions/sql-orm-client/src/collection.ts
+@@ -93,6 +93,7 @@ import type {
+   HasNoUniqueFilter,
+   HasNoVariant,
+   HasOrderBy,
++  HasPaging,
+   HasRow,
+   HasTypeState,
+   HasUniqueFilter,
+@@ -100,6 +101,7 @@ import type {
+   Including,
+   ModelFragmentReceiver,
+   Ordered,
++  Paged,
+   QueryFragment,
+   RowType,
+   TypeState,
+@@ -1310,18 +1312,18 @@ export class CollectionBase<
+     cursorValues: Partial<
+       Record<keyof DefaultModelRow<TContract, ModelName, State['nsId']> & string, unknown>
+     >,
+-  ): Self;
++  ): Paged<Self>;
+   cursor<Self extends HasOrderBy>(
+     this: Self & HasNoUniqueFilter,
+     cursorValues: Partial<
+       Record<keyof DefaultModelRow<TContract, ModelName, State['nsId']> & string, unknown>
+     >,
+-  ): Self;
++  ): Paged<Self>;
+   cursor(
+     cursorValues: Partial<
+       Record<keyof DefaultModelRow<TContract, ModelName, State['nsId']> & string, unknown>
+     >,
+-  ): this {
++  ): Paged<this> {
+     assertCursorCompatibleOrder(this.state.orderBy);
+     const mappedCursor = mapCursorValuesToColumns(
+       this.contract,
+@@ -1331,10 +1333,13 @@ export class CollectionBase<
+     );
+ 
+     if (Object.keys(mappedCursor).length === 0) {
+-      return this;
++      return blindCast<
++        Paged<this>,
++        'cursor() records its static state even when no cursor value maps to a column'
++      >(this);
+     }
+ 
+-    return this.#cloneSelf({
++    return this.#cloneSelf<HasPaging>({
+       cursor: mappedCursor,
+     });
+   }
+@@ -1505,15 +1510,15 @@ export class CollectionBase<
+   limit<Self extends WithoutUniqueFilter<Self>>(
+     this: Self,
+     n: number | TraitExpression<readonly ['numeric'], false, ExtractCodecTypes<TContract>>,
+-  ): Self;
++  ): Paged<Self>;
+   limit<Self>(
+     this: Self & HasNoUniqueFilter,
+     n: number | TraitExpression<readonly ['numeric'], false, ExtractCodecTypes<TContract>>,
+-  ): Self;
++  ): Paged<Self>;
+   limit(
+     n: number | TraitExpression<readonly ['numeric'], false, ExtractCodecTypes<TContract>>,
+-  ): this {
+-    return this.#cloneSelf({ limit: typeof n === 'number' ? n : toExpr(n) });
++  ): Paged<this> {
++    return this.#cloneSelf<HasPaging>({ limit: typeof n === 'number' ? n : toExpr(n) });
+   }
+ 
+   /**
+@@ -1530,15 +1535,15 @@ export class CollectionBase<
+   offset<Self extends WithoutUniqueFilter<Self>>(
+     this: Self,
+     n: number | TraitExpression<readonly ['numeric'], false, ExtractCodecTypes<TContract>>,
+-  ): Self;
++  ): Paged<Self>;
+   offset<Self>(
+     this: Self & HasNoUniqueFilter,
+     n: number | TraitExpression<readonly ['numeric'], false, ExtractCodecTypes<TContract>>,
+-  ): Self;
++  ): Paged<Self>;
+   offset(
+     n: number | TraitExpression<readonly ['numeric'], false, ExtractCodecTypes<TContract>>,
+-  ): this {
+-    return this.#cloneSelf({ offset: typeof n === 'number' ? n : toExpr(n) });
++  ): Paged<this> {
++    return this.#cloneSelf<HasPaging>({ offset: typeof n === 'number' ? n : toExpr(n) });
+   }
+ 
+   /**
+diff --git a/packages/3-extensions/sql-orm-client/src/exports/index.ts b/packages/3-extensions/sql-orm-client/src/exports/index.ts
+index 2db3d7e950f9..c207d5dfe02a 100644
+--- a/packages/3-extensions/sql-orm-client/src/exports/index.ts
++++ b/packages/3-extensions/sql-orm-client/src/exports/index.ts
+@@ -14,12 +14,14 @@ export type {
+   Filtered,
+   HasNoVariant,
+   HasOrderBy,
++  HasPaging,
+   HasRow,
+   HasTypeState,
+   HasUniqueFilter,
+   HasWhere,
+   Including,
+   Ordered,
++  Paged,
+   QueryFragment,
+   RowType,
+   TypeState,
+diff --git a/packages/3-extensions/sql-orm-client/src/fragments.ts b/packages/3-extensions/sql-orm-client/src/fragments.ts
+index a925fde63d16..cfe1c2799924 100644
+--- a/packages/3-extensions/sql-orm-client/src/fragments.ts
++++ b/packages/3-extensions/sql-orm-client/src/fragments.ts
+@@ -12,7 +12,7 @@ import {
+ import type { ExecutionContext } from '@internal/sql-relational-core/query-lane-context';
+ import { blindCast } from '@internal/utils/casts';
+ import { getModelFields, modelOf } from './collection-contract';
+-import type { Filtered, HasTypeState, Ordered } from './collection-types';
++import type { Filtered, HasTypeState, Ordered, Paged } from './collection-types';
+ import { hasTrait, resolveColumn } from './column-codec';
+ import { ormError } from './orm-errors';
+ import type {
+@@ -108,6 +108,7 @@ export declare const FragmentFactsType: unique symbol;
+ export interface FragmentFacts {
+   readonly hasWhere: boolean;
+   readonly hasOrderBy: boolean;
++  readonly hasPaging?: boolean | undefined;
+ }
+ 
+ /** The second argument of a `where` or `orderBy` callback in the body of a fragment for any model: every function, and no index, as the body does not know its model. */
+@@ -121,6 +122,17 @@ type OrderSelector<Row, TContract extends Contract<SqlStorage>> = (
+   tools: DeclaredFieldsFragmentCallbackTools<TContract>,
+ ) => OrderByItem;
+ 
++type PagedFacts<Facts extends FragmentFacts> = {
++  readonly hasWhere: Facts['hasWhere'];
++  readonly hasOrderBy: Facts['hasOrderBy'];
++  readonly hasPaging: true;
++};
++
++type KeepPaging<
++  Facts extends FragmentFacts,
++  Next extends FragmentFacts,
++> = Facts['hasPaging'] extends true ? Next & { readonly hasPaging: true } : Next;
++
+ /** The collection the body of a fragment for any model receives: the methods that keep the row, on the declared fields, and what has been established so far. */
+ export interface DeclaredFieldsFragmentCollection<
+   Row,
+@@ -132,18 +144,18 @@ export interface DeclaredFieldsFragmentCollection<
+     fn: (row: Row, tools: DeclaredFieldsFragmentCallbackTools<TContract>) => WhereCallbackResult,
+   ): DeclaredFieldsFragmentCollection<
+     Row,
+-    { readonly hasWhere: true; readonly hasOrderBy: Facts['hasOrderBy'] },
++    KeepPaging<Facts, { readonly hasWhere: true; readonly hasOrderBy: Facts['hasOrderBy'] }>,
+     TContract
+   >;
+   orderBy(
+     selection: OrderSelector<Row, TContract> | ReadonlyArray<OrderSelector<Row, TContract>>,
+   ): DeclaredFieldsFragmentCollection<
+     Row,
+-    { readonly hasWhere: Facts['hasWhere']; readonly hasOrderBy: true },
++    KeepPaging<Facts, { readonly hasWhere: Facts['hasWhere']; readonly hasOrderBy: true }>,
+     TContract
+   >;
+-  limit(n: number): DeclaredFieldsFragmentCollection<Row, Facts, TContract>;
+-  offset(n: number): DeclaredFieldsFragmentCollection<Row, Facts, TContract>;
++  limit(n: number): DeclaredFieldsFragmentCollection<Row, PagedFacts<Facts>, TContract>;
++  offset(n: number): DeclaredFieldsFragmentCollection<Row, PagedFacts<Facts>, TContract>;
+ }
+ 
+ type ContractFieldMultiplicity<Field> = Field extends { readonly many: infer Many }
+@@ -195,12 +207,14 @@ export type DeclaredFieldsFragmentFieldsCheck<
+         >;
+       };
+ 
+-/** A collection plus the filter and order a fragment's body established. */
++type WithPaging<C, Facts extends FragmentFacts> = Facts['hasPaging'] extends true ? Paged<C> : C;
++
++/** A collection plus the filter, order and paging a fragment's body established. */
+ export type WithFacts<C, Facts extends FragmentFacts> = Facts['hasOrderBy'] extends true
+-  ? Ordered<Facts['hasWhere'] extends true ? Filtered<C> : C>
++  ? Ordered<Facts['hasWhere'] extends true ? Filtered<WithPaging<C, Facts>> : WithPaging<C, Facts>>
+   : Facts['hasWhere'] extends true
+-    ? Filtered<C>
+-    : C;
++    ? Filtered<WithPaging<C, Facts>>
++    : WithPaging<C, Facts>;
+ 
+ /**
+  * A fragment made by the client's `fragment` method: it accepts a collection of any model that has the declared fields, checked against the collection's own contract, model and namespace, and returns that collection with what the body established. `with` reads the result from the receiver's type and the fragment's facts.
+diff --git a/packages/3-extensions/sql-orm-client/test/collection-chaining.types.test-d.ts b/packages/3-extensions/sql-orm-client/test/collection-chaining.types.test-d.ts
+index 5d5c6d1576c7..2b7729786c7d 100644
+--- a/packages/3-extensions/sql-orm-client/test/collection-chaining.types.test-d.ts
++++ b/packages/3-extensions/sql-orm-client/test/collection-chaining.types.test-d.ts
+@@ -5,6 +5,7 @@ import type {
+   CollectionTypeStateOf,
+   Filtered,
+   Ordered,
++  Paged,
+   QueryFragment,
+ } from '../src/collection-types';
+ import { createChainingOrm, type PostCollection } from './collection-chaining-fixture';
+@@ -47,7 +48,7 @@ describe('class methods keep the class', () => {
+ 
+   test('after limit, offset and distinct', () => {
+     const posts = Post.limit(10).offset(1).distinct('title').published();
+-    expectTypeOf(posts).toEqualTypeOf<Filtered<PostCollection>>();
++    expectTypeOf(posts).toEqualTypeOf<Filtered<Paged<PostCollection>>>();
+   });
+ 
+   test('after include, with the widened row', async () => {
+@@ -61,7 +62,7 @@ describe('class methods keep the class', () => {
+ 
+   test('after cursor and distinctOn', () => {
+     expectTypeOf(Post.recent().cursor({ id: 1 }).distinctOn('title').published()).toEqualTypeOf<
+-      Filtered<Ordered<PostCollection>>
++      Filtered<Paged<Ordered<PostCollection>>>
+     >();
+   });
+ 
+diff --git a/packages/3-extensions/sql-orm-client/test/collection-variant-chaining.types.test-d.ts b/packages/3-extensions/sql-orm-client/test/collection-variant-chaining.types.test-d.ts
+index 779c0a204d04..24900caba0b0 100644
+--- a/packages/3-extensions/sql-orm-client/test/collection-variant-chaining.types.test-d.ts
++++ b/packages/3-extensions/sql-orm-client/test/collection-variant-chaining.types.test-d.ts
+@@ -1,6 +1,11 @@
+ import { describe, expectTypeOf, test } from 'vitest';
+ import { Collection } from '../src/collection';
+-import type { CollectionRowOf, CollectionTypeStateOf, Ordered } from '../src/collection-types';
++import type {
++  CollectionRowOf,
++  CollectionTypeStateOf,
++  Ordered,
++  Paged,
++} from '../src/collection-types';
+ import type { Contract as PolyContract } from './fixtures/polymorphism/generated/contract';
+ 
+ class TaskCollection extends Collection<PolyContract, 'Task'> {
+@@ -33,7 +38,7 @@ describe('variant', () => {
+   test('keeps the established order', () => {
+     const bugs = tasks.newestFirst().variant('bug');
+     expectTypeOf<CollectionTypeStateOf<typeof bugs>['hasOrderBy']>().toEqualTypeOf<true>();
+-    expectTypeOf(bugs.cursor({ id: 1 })).toEqualTypeOf(bugs);
++    expectTypeOf(bugs.cursor({ id: 1 })).toEqualTypeOf<Paged<typeof bugs>>();
+   });
+ 
+   test('without an order, cursor stays refused', () => {
+@@ -76,7 +81,9 @@ describe('variant', () => {
+   });
+ 
+   test('the class survives cursor', () => {
+-    expectTypeOf(tasks.newestFirst().cursor({ id: 1 })).toEqualTypeOf<Ordered<TaskCollection>>();
++    expectTypeOf(tasks.newestFirst().cursor({ id: 1 })).toEqualTypeOf<
++      Paged<Ordered<TaskCollection>>
++    >();
+   });
+ });
+ 
+diff --git a/packages/3-extensions/sql-orm-client/test/declared-fields-fragment.types.test-d.ts b/packages/3-extensions/sql-orm-client/test/declared-fields-fragment.types.test-d.ts
+index e83a6173612a..7ab448a72bc8 100644
+--- a/packages/3-extensions/sql-orm-client/test/declared-fields-fragment.types.test-d.ts
++++ b/packages/3-extensions/sql-orm-client/test/declared-fields-fragment.types.test-d.ts
+@@ -7,7 +7,7 @@ import {
+ import { field } from '@internal/sql-contract-ts/contract-builder';
+ import { describe, expectTypeOf, test } from 'vitest';
+ import { Collection } from '../src/collection';
+-import type { Filtered, Ordered } from '../src/collection-types';
++import type { Filtered, Ordered, Paged } from '../src/collection-types';
+ import type {
+   DeclaredField,
+   DeclaredFieldsFragmentFieldsCheck,
+@@ -113,7 +113,7 @@ describe('client.fragment', () => {
+   });
+ 
+   test('records the filter and the order the body applied', () => {
+-    expectTypeOf(plain.Post.with(deletedLast)).toEqualTypeOf<Ordered<typeof plain.Post>>();
++    expectTypeOf(plain.Post.with(deletedLast)).toEqualTypeOf<Paged<Ordered<typeof plain.Post>>>();
+     expectTypeOf(plain.Post.with(liveNewestFirst)).toEqualTypeOf<
+       Ordered<Filtered<typeof plain.Post>>
+     >();
+@@ -125,6 +125,17 @@ describe('client.fragment', () => {
+     plain.Post.with(notDeleted).cursor({ id: 1 });
+   });
+ 
++  test('records the paging the body applied, so a refined to-one include stays nullable', async () => {
++    const paged = await plain.Comment.include('post', (post) => post.with(deletedLast)).first();
++    expectTypeOf(paged!.post).toBeNullable();
++    const deletedFirst = client.fragment(
++      { deletedAt: field.column(timestamptzTemporalColumn).optional() },
++      (rows) => rows.orderBy((r) => r.deletedAt.asc()),
++    );
++    const ordered = await plain.Comment.include('post', (post) => post.with(deletedFirst)).first();
++    expectTypeOf(ordered!.post).not.toBeNullable();
++  });
++
+   test('a fragment with a parameter is a function that returns a fragment', () => {
+     expectTypeOf(plain.Post.with(titled('orm'))).toEqualTypeOf<Filtered<typeof plain.Post>>();
+     // @ts-expect-error Comment has no title field
+@@ -317,7 +328,7 @@ describe('client.fragment', () => {
+     const labels = client.fragment({ labels: field.column(textColumn).many() }, (rows) =>
+       rows.limit(1),
+     );
+-    expectTypeOf(plain.Tag.with(labels)).toEqualTypeOf<typeof plain.Tag>();
++    expectTypeOf(plain.Tag.with(labels)).toEqualTypeOf<Paged<typeof plain.Tag>>();
+     const notes = client.fragment({ notes: field.column(textColumn).many() }, (rows) =>
+       rows.limit(1),
+     );
+@@ -330,7 +341,7 @@ describe('client.fragment', () => {
+       { notes: field.column(textColumn).many({ elementsNullable: true }) },
+       (rows) => rows.limit(1),
+     );
+-    expectTypeOf(plain.Tag.with(notes)).toEqualTypeOf<typeof plain.Tag>();
++    expectTypeOf(plain.Tag.with(notes)).toEqualTypeOf<Paged<typeof plain.Tag>>();
+     const labels = client.fragment(
+       { labels: field.column(textColumn).many({ elementsNullable: true }) },
+       (rows) => rows.limit(1),
+@@ -373,12 +384,12 @@ describe('client.fragment', () => {
+     const asList = client.fragment({ addresses: field.column(jsonbColumn).many() }, (rows) =>
+       rows.limit(1),
+     );
+-    expectTypeOf(plain.Tag.with(asList)).toEqualTypeOf<typeof plain.Tag>();
++    expectTypeOf(plain.Tag.with(asList)).toEqualTypeOf<Paged<typeof plain.Tag>>();
+     const asDeclaredList = client.fragment(
+       { addresses: { codecId: 'pg/jsonb@1', nullable: false, many: { elementNullable: false } } },
+       (rows) => rows.limit(1),
+     );
+-    expectTypeOf(plain.Tag.with(asDeclaredList)).toEqualTypeOf<typeof plain.Tag>();
++    expectTypeOf(plain.Tag.with(asDeclaredList)).toEqualTypeOf<Paged<typeof plain.Tag>>();
+     const asOneValue = client.fragment({ addresses: field.column(jsonbColumn) }, (rows) =>
+       rows.limit(1),
+     );
+diff --git a/packages/3-extensions/sql-orm-client/test/model-types.test-d.ts b/packages/3-extensions/sql-orm-client/test/model-types.test-d.ts
+index 5a8e00505f2d..0709e31f3d35 100644
+--- a/packages/3-extensions/sql-orm-client/test/model-types.test-d.ts
++++ b/packages/3-extensions/sql-orm-client/test/model-types.test-d.ts
+@@ -235,6 +235,48 @@ test('a refined to-one include is nullable even when the relation is not', () =>
+   >().toEqualTypeOf<Scalars<Models.public_User> | null>();
+ });
+ 
++test('a refined required to-one include that only selects equals a nested Shape spec', () => {
++  const refined = db.Article.include('reviewer', (reviewer) => reviewer.select('id'));
++  expectTypeOf<ResultType<typeof refined>>().toEqualTypeOf<
++    Shape<Models.public_Article, { reviewer: { '+': 'id' } }>
++  >();
++});
++
++test('a refined required to-one include that only orders is not nullable', () => {
++  const refined = db.Article.include('reviewer', (reviewer) => reviewer.orderBy((r) => r.id.asc()));
++  expectTypeOf<ResultType<typeof refined>['reviewer']>().toEqualTypeOf<
++    Scalars<Models.public_User>
++  >();
++});
++
++test('a refined to-one include with paging is nullable even when the relation is not', () => {
++  const offset = db.Article.include('reviewer', (reviewer) => reviewer.offset(1));
++  expectTypeOf<
++    ResultType<typeof offset>['reviewer']
++  >().toEqualTypeOf<Scalars<Models.public_User> | null>();
++  const limit = db.Article.include('reviewer', (reviewer) => reviewer.limit(0));
++  expectTypeOf<
++    ResultType<typeof limit>['reviewer']
++  >().toEqualTypeOf<Scalars<Models.public_User> | null>();
++  const cursor = db.Article.include('reviewer', (reviewer) =>
++    reviewer.orderBy((r) => r.id.asc()).cursor({ id: 1 }),
++  );
++  expectTypeOf<
++    ResultType<typeof cursor>['reviewer']
++  >().toEqualTypeOf<Scalars<Models.public_User> | null>();
++});
++
++declare const narrowToOne: boolean;
++
++test('a conditionally filtered to-one refinement follows the relation, as a conditional filter is not known', () => {
++  const refined = db.Article.include('reviewer', (reviewer) =>
++    narrowToOne ? reviewer.where({ id: 1 }) : reviewer,
++  );
++  expectTypeOf<ResultType<typeof refined>['reviewer']>().toEqualTypeOf<
++    Scalars<Models.public_User>
++  >();
++});
++
+ test('ResultType of a variant collection equals Scalars of the variant member', () => {
+   const bugs = poly.Task.variant('bug');
+   expectTypeOf<ResultType<typeof bugs>>().toEqualTypeOf<Scalars<PolyModels.public_Bug>>();
+@@ -293,7 +335,7 @@ test('prepared terminals preserve complete emitted ordinary result types', () =>
+   >();
+   const refined = db.Article.select('id').include('reviewer', (reviewer) => reviewer.select('id'));
+   expectTypeOf(refined.prepared.first().consume).returns.toEqualTypeOf<
+-    Promise<{ id: number; reviewer: { id: number } | null } | null>
++    Promise<{ id: number; reviewer: { id: number } } | null>
+   >();
+ 
+   const bugs = poly.Task.variant('bug').include('assignee');
+diff --git a/packages/3-extensions/sql-orm-client/test/order-by-field.types.test-d.ts b/packages/3-extensions/sql-orm-client/test/order-by-field.types.test-d.ts
+index 81e2320bfe21..3c67c78e7870 100644
+--- a/packages/3-extensions/sql-orm-client/test/order-by-field.types.test-d.ts
++++ b/packages/3-extensions/sql-orm-client/test/order-by-field.types.test-d.ts
+@@ -1,7 +1,7 @@
+ import type { OrderByItem } from '@internal/sql-relational-core/ast';
+ import { describe, expectTypeOf, test } from 'vitest';
+ import { Collection } from '../src/collection';
+-import type { Ordered } from '../src/collection-types';
++import type { Ordered, Paged } from '../src/collection-types';
+ import { orderByField } from '../src/fragments';
+ import type { Orderable, OrderableFieldNames } from '../src/types';
+ import { createChainingOrm, type PostCollection } from './collection-chaining-fixture';
+@@ -45,7 +45,7 @@ describe('orderByField', () => {
+       orderByField(db.Post, input.orderBy, input.direction, ['title', 'views']),
+     );
+     expectTypeOf(posts).toEqualTypeOf<Ordered<PostCollection>>();
+-    expectTypeOf(posts.cursor({ id: 1 })).toEqualTypeOf<Ordered<PostCollection>>();
++    expectTypeOf(posts.cursor({ id: 1 })).toEqualTypeOf<Paged<Ordered<PostCollection>>>();
+   });
+ 
+   test('fits a plain root collection', () => {
+diff --git a/packages/3-extensions/sql-orm-client/test/where-unique.types.test-d.ts b/packages/3-extensions/sql-orm-client/test/where-unique.types.test-d.ts
+index a3227c0236fa..9d4a8856df08 100644
+--- a/packages/3-extensions/sql-orm-client/test/where-unique.types.test-d.ts
++++ b/packages/3-extensions/sql-orm-client/test/where-unique.types.test-d.ts
+@@ -5,6 +5,7 @@ import type {
+   CollectionRowOf,
+   CollectionTypeStateOf,
+   Ordered,
++  Paged,
+   UniquelyFiltered,
+ } from '../src/collection-types';
+ import type { PreparedCollection } from '../src/prepared-collection';
+@@ -816,8 +817,8 @@ describe('whereUnique on this inside a class body', () => {
+   });
+ 
+   test('many-record calls on this keep their types', () => {
+-    expectTypeOf(inClass.top()).toEqualTypeOf<Ordered<ClassBodyPostCollection>>();
+-    expectTypeOf(inClass.after(1)).toEqualTypeOf<Ordered<ClassBodyPostCollection>>();
++    expectTypeOf(inClass.top()).toEqualTypeOf<Paged<Ordered<ClassBodyPostCollection>>>();
++    expectTypeOf(inClass.after(1)).toEqualTypeOf<Paged<Ordered<ClassBodyPostCollection>>>();
+     expectTypeOf(inClass.everything()).toEqualTypeOf<AsyncIterableResult<Row>>();
+     expectTypeOf(inClass.total()).resolves.toEqualTypeOf<{ n: number }>();
+     expectTypeOf(inClass.purge()).toEqualTypeOf<AsyncIterableResult<Row>>();
+diff --git a/upgrade-instructions/pending/refined-to-one-include-nullability/extension/instructions.md b/upgrade-instructions/pending/refined-to-one-include-nullability/extension/instructions.md
+new file mode 100644
+index 000000000000..8e1cc0ebe668
+--- /dev/null
++++ b/upgrade-instructions/pending/refined-to-one-include-nullability/extension/instructions.md
+@@ -0,0 +1,3 @@
++---
++changes: []
++---

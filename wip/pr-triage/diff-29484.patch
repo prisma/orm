@@ -1,0 +1,282 @@
+diff --git a/packages/adapter-neon/src/__tests__/errors.test.ts b/packages/adapter-neon/src/__tests__/errors.test.ts
+index 363a434f864d..e87364ea973d 100644
+--- a/packages/adapter-neon/src/__tests__/errors.test.ts
++++ b/packages/adapter-neon/src/__tests__/errors.test.ts
+@@ -11,4 +11,34 @@ describe('convertDriverError', () => {
+       originalMessage: error.message,
+     })
+   })
++
++  it('should handle NullConstraintViolation (23502) using error.column', () => {
++    const error = {
++      code: '23502',
++      message: 'null value in column "foo" of relation "User" violates not-null constraint',
++      severity: 'ERROR',
++      detail: 'Failing row contains (null, null, null).',
++      column: 'foo',
++    }
++    expect(convertDriverError(error)).toEqual({
++      kind: 'NullConstraintViolation',
++      constraint: { fields: ['foo'] },
++      originalCode: error.code,
++      originalMessage: error.message,
++    })
++  })
++
++  it('should return undefined constraint for NullConstraintViolation (23502) without error.column', () => {
++    const error = {
++      code: '23502',
++      message: 'null value in column "foo" violates not-null constraint',
++      severity: 'ERROR',
++    }
++    expect(convertDriverError(error)).toEqual({
++      kind: 'NullConstraintViolation',
++      constraint: undefined,
++      originalCode: error.code,
++      originalMessage: error.message,
++    })
++  })
+ })
+diff --git a/packages/adapter-neon/src/errors.ts b/packages/adapter-neon/src/errors.ts
+index 31efbcb5bf24..83d9a26181a8 100644
+--- a/packages/adapter-neon/src/errors.ts
++++ b/packages/adapter-neon/src/errors.ts
+@@ -41,13 +41,12 @@ function mapDriverError(error: DatabaseError): MappedError {
+       }
+     }
+     case '23502': {
+-      const fields = error.detail
+-        ?.match(/Key \(([^)]+)\)/)
+-        ?.at(1)
+-        ?.split(', ')
++      // Unlike 23505 above, a 23502 `detail` holds "Failing row contains (...)" rather
++      // than the parseable "Key (...)" list. PostgreSQL reports the offending column
++      // in `error.column` instead.
+       return {
+         kind: 'NullConstraintViolation',
+-        constraint: fields !== undefined ? { fields } : undefined,
++        constraint: error.column !== undefined ? { fields: [error.column] } : undefined,
+       }
+     }
+     case '23503': {
+diff --git a/packages/adapter-pg/src/__tests__/errors.test.ts b/packages/adapter-pg/src/__tests__/errors.test.ts
+index aedad0b99033..95c28f663ecd 100644
+--- a/packages/adapter-pg/src/__tests__/errors.test.ts
++++ b/packages/adapter-pg/src/__tests__/errors.test.ts
+@@ -63,8 +63,14 @@ describe('convertDriverError', () => {
+     })
+   })
+ 
+-  it('should handle NullConstraintViolation (23502)', () => {
+-    const error = { code: '23502', message: 'msg', severity: 'ERROR', detail: 'Key (foo)' }
++  it('should handle NullConstraintViolation (23502) using error.column', () => {
++    const error = {
++      code: '23502',
++      message: 'null value in column "foo" of relation "User" violates not-null constraint',
++      severity: 'ERROR',
++      detail: 'Failing row contains (null, null, null)',
++      column: 'foo',
++    }
+     expect(convertDriverError(error)).toEqual({
+       kind: 'NullConstraintViolation',
+       constraint: { fields: ['foo'] },
+@@ -73,6 +79,35 @@ describe('convertDriverError', () => {
+     })
+   })
+ 
++  it('should handle NullConstraintViolation (23502) with error.column and no detail', () => {
++    const error = {
++      code: '23502',
++      message: 'null value in column "foo" violates not-null constraint',
++      severity: 'ERROR',
++      column: 'foo',
++    }
++    expect(convertDriverError(error)).toEqual({
++      kind: 'NullConstraintViolation',
++      constraint: { fields: ['foo'] },
++      originalCode: error.code,
++      originalMessage: error.message,
++    })
++  })
++
++  it('should return undefined constraint for NullConstraintViolation (23502) without error.column', () => {
++    const error = {
++      code: '23502',
++      message: 'null value in column "foo" violates not-null constraint',
++      severity: 'ERROR',
++    }
++    expect(convertDriverError(error)).toEqual({
++      kind: 'NullConstraintViolation',
++      constraint: undefined,
++      originalCode: error.code,
++      originalMessage: error.message,
++    })
++  })
++
+   it('should handle ForeignKeyConstraintViolation (23503) with column', () => {
+     const error = { code: '23503', message: 'msg', severity: 'ERROR', column: 'bar' }
+     expect(convertDriverError(error)).toEqual({
+diff --git a/packages/adapter-pg/src/errors.ts b/packages/adapter-pg/src/errors.ts
+index d536c1ba9230..b3cb3763d3c5 100644
+--- a/packages/adapter-pg/src/errors.ts
++++ b/packages/adapter-pg/src/errors.ts
+@@ -95,13 +95,12 @@ function mapDriverError(error: DatabaseError): MappedError {
+       }
+     }
+     case '23502': {
+-      const fields = error.detail
+-        ?.match(/Key \(([^)]+)\)/)
+-        ?.at(1)
+-        ?.split(', ')
++      // Unlike 23505 above, a 23502 `detail` holds "Failing row contains (...)" rather
++      // than the parseable "Key (...)" list. PostgreSQL reports the offending column
++      // in `error.column` instead.
+       return {
+         kind: 'NullConstraintViolation',
+-        constraint: fields !== undefined ? { fields } : undefined,
++        constraint: error.column !== undefined ? { fields: [error.column] } : undefined,
+       }
+     }
+     case '23503': {
+diff --git a/packages/adapter-ppg/src/errors.test.ts b/packages/adapter-ppg/src/errors.test.ts
+index 3afda9513ce3..939c8b598183 100644
+--- a/packages/adapter-ppg/src/errors.test.ts
++++ b/packages/adapter-ppg/src/errors.test.ts
+@@ -32,4 +32,32 @@ describe('convertDriverError', () => {
+       originalMessage: error.message,
+     })
+   })
++
++  it('should handle NullConstraintViolation (23502) using the reported column', () => {
++    const error = {
++      code: '23502',
++      message: 'null value in column "foo" of relation "User" violates not-null constraint',
++      details: { severity: 'ERROR', detail: 'Failing row contains (null, null, null).', column: 'foo' },
++    }
++    expect(convertDriverError(error)).toEqual({
++      kind: 'NullConstraintViolation',
++      constraint: { fields: ['foo'] },
++      originalCode: error.code,
++      originalMessage: error.message,
++    })
++  })
++
++  it('should return undefined constraint for NullConstraintViolation (23502) without a reported column', () => {
++    const error = {
++      code: '23502',
++      message: 'null value in column "foo" violates not-null constraint',
++      details: { severity: 'ERROR' },
++    }
++    expect(convertDriverError(error)).toEqual({
++      kind: 'NullConstraintViolation',
++      constraint: undefined,
++      originalCode: error.code,
++      originalMessage: error.message,
++    })
++  })
+ })
+diff --git a/packages/adapter-ppg/src/errors.ts b/packages/adapter-ppg/src/errors.ts
+index 0541eec95f10..91de02105dbd 100644
+--- a/packages/adapter-ppg/src/errors.ts
++++ b/packages/adapter-ppg/src/errors.ts
+@@ -41,13 +41,12 @@ function mapDriverError(error: DatabaseError): MappedError {
+       }
+     }
+     case '23502': {
+-      const fields = error.details.detail
+-        ?.match(/Key \(([^)]+)\)/)
+-        ?.at(1)
+-        ?.split(', ')
++      // Unlike 23505 above, a 23502 `detail` holds "Failing row contains (...)" rather
++      // than the parseable "Key (...)" list. PostgreSQL reports the offending column
++      // in `error.details.column` instead.
+       return {
+         kind: 'NullConstraintViolation',
+-        constraint: fields !== undefined ? { fields } : undefined,
++        constraint: error.details.column !== undefined ? { fields: [error.details.column] } : undefined,
+       }
+     }
+     case '23503': {
+diff --git a/packages/client/tests/functional/driver-adapters/null-constraint-target/_matrix.ts b/packages/client/tests/functional/driver-adapters/null-constraint-target/_matrix.ts
+new file mode 100644
+index 000000000000..e0b8310fd2b4
+--- /dev/null
++++ b/packages/client/tests/functional/driver-adapters/null-constraint-target/_matrix.ts
+@@ -0,0 +1,4 @@
++import { defineMatrix } from '../../_utils/defineMatrix'
++import { Providers } from '../../_utils/providers'
++
++export default defineMatrix(() => [[{ provider: Providers.POSTGRESQL }]])
+diff --git a/packages/client/tests/functional/driver-adapters/null-constraint-target/prisma/_schema.ts b/packages/client/tests/functional/driver-adapters/null-constraint-target/prisma/_schema.ts
+new file mode 100644
+index 000000000000..42876d1d1774
+--- /dev/null
++++ b/packages/client/tests/functional/driver-adapters/null-constraint-target/prisma/_schema.ts
+@@ -0,0 +1,19 @@
++import { idForProvider } from '../../../_utils/idForProvider'
++import testMatrix from '../_matrix'
++
++export default testMatrix.setupSchema(({ provider }) => {
++  return /* Prisma */ `
++    generator client {
++      provider = "prisma-client-js"
++    }
++
++    datasource db {
++      provider = "${provider}"
++    }
++
++    model Article {
++      id    ${idForProvider(provider)}
++      title String?
++    }
++  `
++})
+diff --git a/packages/client/tests/functional/driver-adapters/null-constraint-target/tests.ts b/packages/client/tests/functional/driver-adapters/null-constraint-target/tests.ts
+new file mode 100644
+index 000000000000..799e17936b94
+--- /dev/null
++++ b/packages/client/tests/functional/driver-adapters/null-constraint-target/tests.ts
+@@ -0,0 +1,42 @@
++import { Providers } from '../../_utils/providers'
++import testMatrix from './_matrix'
++// @ts-ignore
++import type { PrismaClient } from './generated/prisma/client'
++
++declare let prisma: PrismaClient
++
++/**
++ * PostgreSQL reports the offending column of a NOT NULL violation (23502) in
++ * `error.column` rather than in the `Key (...)` detail used by unique violations,
++ * so the rendered P2011 has to name the column instead of `(not available)`.
++ *
++ * `title` is nullable in the Prisma schema and made NOT NULL in the database
++ * afterwards: were it required in the schema, client-side validation would reject
++ * the write before any SQL reached the database.
++ */
++testMatrix.setupTestSuite(
++  () => {
++    beforeAll(async () => {
++      await prisma.$executeRawUnsafe(`ALTER TABLE "Article" ALTER COLUMN "title" SET NOT NULL`)
++    })
++
++    test('P2011 names the violating column, sourced from error.column', async () => {
++      const result = prisma.article.create({ data: { title: null } })
++
++      await expect(result).rejects.toMatchObject({
++        name: 'PrismaClientKnownRequestError',
++        code: 'P2011',
++        message: expect.stringContaining('Null constraint violation on the fields: (`title`)'),
++      })
++    })
++  },
++  {
++    optOut: {
++      from: [Providers.MYSQL, Providers.SQLITE, Providers.SQLSERVER, Providers.MONGODB, Providers.COCKROACHDB],
++      reason: 'Tests PostgreSQL-specific NOT NULL error mapping via error.column',
++    },
++    skip(when, { clientEngineExecutor }) {
++      when(clientEngineExecutor === 'remote', 'Driver adapter error mapping is exercised through the local executor')
++    },
++  },
++)

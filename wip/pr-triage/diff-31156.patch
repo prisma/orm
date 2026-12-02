@@ -1,0 +1,308 @@
+diff --git a/packages/client-engine-runtime/src/interpreter/query-interpreter.test.ts b/packages/client-engine-runtime/src/interpreter/query-interpreter.test.ts
+index d0f3d3acd32d..6558b68acf72 100644
+--- a/packages/client-engine-runtime/src/interpreter/query-interpreter.test.ts
++++ b/packages/client-engine-runtime/src/interpreter/query-interpreter.test.ts
+@@ -290,6 +290,75 @@ test('runs chunked statements directly when already inside an interactive transa
+   expect(adapter.executeRawMock).toHaveBeenCalledTimes(2)
+ })
+ 
++test('unique returns a batch of to-one rows instead of throwing', async () => {
++  const rows = {
++    columnNames: ['id', 'parentId'],
++    columnTypes: [ColumnTypeEnum.Text, ColumnTypeEnum.Text],
++    rows: [
++      ['c1', 'p1'],
++      ['c2', 'p2'],
++    ],
++  }
++  const expected = [
++    { id: 'c1', parentId: 'p1' },
++    { id: 'c2', parentId: 'p2' },
++  ]
++  const queryable = {
++    provider: 'postgres' as const,
++    adapterName: 'mock',
++    queryRaw: vi.fn().mockResolvedValue(rows),
++    executeRaw: vi.fn(),
++  }
++
++  const interpreter = QueryInterpreter.forSql({ tracingHelper: noopTracingHelper })
++  const options: QueryRuntimeOptions = {
++    queryable,
++    transactionManager: { enabled: false },
++    scope: {},
++  }
++  const read: QueryPlanNode = {
++    type: 'unique',
++    args: queryNode('SELECT "id", "parentId" FROM "Child" WHERE "parentId" IN ($1, $2)'),
++  }
++
++  await expect(interpreter.run(read, options)).resolves.toEqual(expected)
++  await expect(interpreter.run({ type: 'transaction', args: read }, options)).resolves.toEqual(expected)
++})
++
++test('unique still unwraps zero or one row', async () => {
++  const queryable = {
++    provider: 'postgres' as const,
++    adapterName: 'mock',
++    queryRaw: vi
++      .fn()
++      .mockResolvedValueOnce({
++        columnNames: ['id'],
++        columnTypes: [ColumnTypeEnum.Text],
++        rows: [],
++      })
++      .mockResolvedValueOnce({
++        columnNames: ['id'],
++        columnTypes: [ColumnTypeEnum.Text],
++        rows: [['c1']],
++      }),
++    executeRaw: vi.fn(),
++  }
++
++  const interpreter = QueryInterpreter.forSql({ tracingHelper: noopTracingHelper })
++  const plan: QueryPlanNode = {
++    type: 'unique',
++    args: queryNode('SELECT "id" FROM "Child" WHERE "id" = $1'),
++  }
++  const options: QueryRuntimeOptions = {
++    queryable,
++    transactionManager: { enabled: false },
++    scope: {},
++  }
++
++  await expect(interpreter.run(plan, options)).resolves.toBeNull()
++  await expect(interpreter.run(plan, options)).resolves.toEqual({ id: 'c1' })
++})
++
+ test('run() leaves a shared query plan intact between runs', async () => {
+   const plan: QueryPlanNode = {
+     type: 'unique',
+diff --git a/packages/client-engine-runtime/src/interpreter/query-interpreter.ts b/packages/client-engine-runtime/src/interpreter/query-interpreter.ts
+index f12a4bf1d282..0ccea2404995 100644
+--- a/packages/client-engine-runtime/src/interpreter/query-interpreter.ts
++++ b/packages/client-engine-runtime/src/interpreter/query-interpreter.ts
+@@ -226,13 +226,7 @@ export class QueryInterpreter {
+ 
+       case 'unique': {
+         const { value, lastInsertId } = await this.interpretNode(node.args, context)
+-        if (!Array.isArray(value)) {
+-          return { value, lastInsertId }
+-        }
+-        if (value.length > 1) {
+-          throw new Error(`Expected zero or one element, got ${value.length}`)
+-        }
+-        return { value: value[0] ?? null, lastInsertId }
++        return { value: unwrapUniqueRows(value), lastInsertId }
+       }
+ 
+       case 'required': {
+@@ -403,13 +397,7 @@ export class QueryInterpreter {
+ 
+       case 'unique': {
+         const { value, lastInsertId } = this.#interpretPureNode(node.args, scope, generators)
+-        if (!Array.isArray(value)) {
+-          return { value, lastInsertId }
+-        }
+-        if (value.length > 1) {
+-          throw new Error(`Expected zero or one element, got ${value.length}`)
+-        }
+-        return { value: value[0] ?? null, lastInsertId }
++        return { value: unwrapUniqueRows(value), lastInsertId }
+       }
+ 
+       case 'required': {
+@@ -638,6 +626,18 @@ function asRecord(value: Value): PrismaObject {
+   throw new Error(`Expected object, got ${typeof value}`)
+ }
+ 
++// The query compiler wraps a to-one related-records read in `unique` even when that
++// read is a batch: relationMode emulation loads every parent's child with one
++// `IN` query. More than one row is then one child per parent, and the delete/update
++// that consumes it is list-shaped. Zero or one row still unwraps, which is what
++// findUnique and findFirst rely on. https://github.com/prisma/orm/issues/30912
++function unwrapUniqueRows(value: Value): Value {
++  if (!Array.isArray(value) || value.length > 1) {
++    return value
++  }
++  return value[0] ?? null
++}
++
+ function mapField(value: Value, field: string): Value {
+   if (Array.isArray(value)) {
+     return value.map((element) => mapField(element, field))
+diff --git a/packages/client/tests/functional/issues/30912-relation-mode-prisma-delete-many-to-one/_matrix.ts b/packages/client/tests/functional/issues/30912-relation-mode-prisma-delete-many-to-one/_matrix.ts
+new file mode 100644
+index 000000000000..65e3b724091f
+--- /dev/null
++++ b/packages/client/tests/functional/issues/30912-relation-mode-prisma-delete-many-to-one/_matrix.ts
+@@ -0,0 +1,19 @@
++import { defineMatrix } from '../../_utils/defineMatrix'
++import { Providers } from '../../_utils/providers'
++
++export default defineMatrix(() => [
++  [
++    {
++      provider: Providers.SQLITE,
++      relationMode: 'prisma',
++    },
++    {
++      provider: Providers.MYSQL,
++      relationMode: 'prisma',
++    },
++    {
++      provider: Providers.POSTGRESQL,
++      relationMode: 'prisma',
++    },
++  ],
++])
+diff --git a/packages/client/tests/functional/issues/30912-relation-mode-prisma-delete-many-to-one/prisma/_schema.ts b/packages/client/tests/functional/issues/30912-relation-mode-prisma-delete-many-to-one/prisma/_schema.ts
+new file mode 100644
+index 000000000000..d0531d3c5a31
+--- /dev/null
++++ b/packages/client/tests/functional/issues/30912-relation-mode-prisma-delete-many-to-one/prisma/_schema.ts
+@@ -0,0 +1,43 @@
++import testMatrix from '../_matrix'
++
++export default testMatrix.setupSchema(({ provider, relationMode }) => {
++  return /* Prisma */ `
++    generator client {
++      provider = "prisma-client-js"
++    }
++
++    datasource db {
++      provider = "${provider}"
++      relationMode = "${relationMode}"
++    }
++
++    model Group {
++      id      String   @id
++      parents Parent[]
++    }
++
++    model Parent {
++      id      String  @id
++      child   Child?
++      groupId String?
++      group   Group?  @relation(fields: [groupId], references: [id], onDelete: Cascade)
++    }
++
++    model Child {
++      id       String @id
++      parentId String @unique
++      parent   Parent @relation(fields: [parentId], references: [id], onDelete: Cascade)
++    }
++
++    model NullableParent {
++      id    String @id
++      child NullableChild?
++    }
++
++    model NullableChild {
++      id       String          @id
++      parentId String?         @unique
++      parent   NullableParent? @relation(fields: [parentId], references: [id], onDelete: SetNull)
++    }
++  `
++})
+diff --git a/packages/client/tests/functional/issues/30912-relation-mode-prisma-delete-many-to-one/tests.ts b/packages/client/tests/functional/issues/30912-relation-mode-prisma-delete-many-to-one/tests.ts
+new file mode 100644
+index 000000000000..3483abd20c03
+--- /dev/null
++++ b/packages/client/tests/functional/issues/30912-relation-mode-prisma-delete-many-to-one/tests.ts
+@@ -0,0 +1,95 @@
++import testMatrix from './_matrix'
++// @ts-ignore
++import type { PrismaClient } from './generated/prisma/client'
++
++declare let prisma: PrismaClient
++
++testMatrix.setupTestSuite(
++  () => {
++    beforeEach(async () => {
++      await prisma.child.deleteMany()
++      await prisma.parent.deleteMany()
++      await prisma.group.deleteMany()
++      await prisma.nullableChild.deleteMany()
++      await prisma.nullableParent.deleteMany()
++    })
++
++    test('deleteMany removes every one-to-one child when several parents cascade', async () => {
++      await prisma.parent.createMany({ data: [{ id: 'p1' }, { id: 'p2' }] })
++      await prisma.child.createMany({
++        data: [
++          { id: 'c1', parentId: 'p1' },
++          { id: 'c2', parentId: 'p2' },
++        ],
++      })
++
++      await expect(prisma.parent.deleteMany({ where: { id: { in: ['p1', 'p2'] } } })).resolves.toEqual({ count: 2 })
++
++      expect(await prisma.parent.findMany()).toEqual([])
++      expect(await prisma.child.findMany()).toEqual([])
++    })
++
++    test('deleting one group cascades through each parent one-to-one child', async () => {
++      await prisma.group.create({ data: { id: 'g1' } })
++      await prisma.parent.createMany({
++        data: [
++          { id: 'p1', groupId: 'g1' },
++          { id: 'p2', groupId: 'g1' },
++        ],
++      })
++      await prisma.child.createMany({
++        data: [
++          { id: 'c1', parentId: 'p1' },
++          { id: 'c2', parentId: 'p2' },
++        ],
++      })
++
++      await prisma.group.delete({ where: { id: 'g1' } })
++
++      expect(await prisma.group.findMany()).toEqual([])
++      expect(await prisma.parent.findMany()).toEqual([])
++      expect(await prisma.child.findMany()).toEqual([])
++    })
++
++    test('deleteMany still cascades when only one of the parents has a child', async () => {
++      await prisma.parent.createMany({ data: [{ id: 'p1' }, { id: 'p2' }] })
++      await prisma.child.create({ data: { id: 'c1', parentId: 'p1' } })
++
++      await expect(prisma.parent.deleteMany({ where: { id: { in: ['p1', 'p2'] } } })).resolves.toEqual({ count: 2 })
++
++      expect(await prisma.child.findMany()).toEqual([])
++    })
++
++    test('deleteMany of one parent still cascades its one child', async () => {
++      await prisma.parent.create({ data: { id: 'p1' } })
++      await prisma.child.create({ data: { id: 'c1', parentId: 'p1' } })
++
++      await expect(prisma.parent.deleteMany({ where: { id: 'p1' } })).resolves.toEqual({ count: 1 })
++
++      expect(await prisma.child.findMany()).toEqual([])
++    })
++
++    test('setNull on a one-to-one clears every child when several parents are deleted', async () => {
++      await prisma.nullableParent.createMany({ data: [{ id: 'p1' }, { id: 'p2' }] })
++      await prisma.nullableChild.createMany({
++        data: [
++          { id: 'c1', parentId: 'p1' },
++          { id: 'c2', parentId: 'p2' },
++        ],
++      })
++
++      await expect(prisma.nullableParent.deleteMany()).resolves.toEqual({ count: 2 })
++
++      expect(await prisma.nullableChild.findMany({ orderBy: { id: 'asc' } })).toEqual([
++        { id: 'c1', parentId: null },
++        { id: 'c2', parentId: null },
++      ])
++    })
++  },
++  {
++    optOut: {
++      from: ['mongodb', 'sqlserver', 'cockroachdb'],
++      reason: 'relationMode = "prisma" cascade emulation is covered on sqlite, mysql, and postgresql',
++    },
++  },
++)

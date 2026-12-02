@@ -1,0 +1,73 @@
+diff --git a/packages/3-extensions/sql-orm-client/src/collection-types.ts b/packages/3-extensions/sql-orm-client/src/collection-types.ts
+index 2eabb89d8d89..dd092ee6de5e 100644
+--- a/packages/3-extensions/sql-orm-client/src/collection-types.ts
++++ b/packages/3-extensions/sql-orm-client/src/collection-types.ts
+@@ -51,7 +51,7 @@ export type UniquelyFiltered<C> = C & HasWhere & HasUniqueFilter;
+ export type Ordered<C> = C & HasOrderBy;
+ 
+ /** A collection whose rows also have the fields of `Added`, such as an included relation. */
+-export type Including<C extends HasRow, Added> = C & HasRow<CollectionRowOf<C> & Added>;
++export type Including<C extends HasRow, Added> = C & HasRow<Added>;
+ 
+ /** A query fragment: a function from one collection to another. `collection.with(fragment)` runs it. A fragment that only adds conditions is also called a scope. */
+ export type QueryFragment<In, Out> = (collection: In) => Out;
+diff --git a/packages/3-extensions/sql-orm-client/test/include-chain-length.types.test-d.ts b/packages/3-extensions/sql-orm-client/test/include-chain-length.types.test-d.ts
+new file mode 100644
+index 000000000000..f87df1b0d5f3
+--- /dev/null
++++ b/packages/3-extensions/sql-orm-client/test/include-chain-length.types.test-d.ts
+@@ -0,0 +1,54 @@
++import { describe, expectTypeOf, test } from 'vitest';
++import { Collection } from '../src/collection';
++import type { CollectionRowOf } from '../src/collection-types';
++import { orm } from '../src/orm';
++import { createMockRuntime, getTestContext, type TestContract } from './helpers';
++
++class UserCollection extends Collection<TestContract, 'User'> {
++  named(name: string) {
++    return this.where({ name });
++  }
++}
++
++const db = orm({
++  runtime: createMockRuntime(),
++  context: getTestContext(),
++  collections: { User: UserCollection },
++}).public;
++
++const longChain = db.User.include('posts')
++  .include('profile')
++  .include('tags')
++  .include('roles')
++  .include('invitedBy')
++  .include('invitedUsers')
++  .include('posts')
++  .include('profile')
++  .include('tags')
++  .include('roles')
++  .include('invitedBy')
++  .include('invitedUsers')
++  .include('posts')
++  .include('profile')
++  .include('tags')
++  .include('roles');
++
++const shortChain = db.User.include('posts')
++  .include('profile')
++  .include('tags')
++  .include('roles')
++  .include('invitedBy')
++  .include('invitedUsers');
++
++describe('a chain of sixteen includes', () => {
++  test('has the same row as the chain that includes each relation once', async () => {
++    expectTypeOf(await longChain.all().toArray()).toEqualTypeOf<
++      CollectionRowOf<typeof shortChain>[]
++    >();
++  });
++
++  test('keeps the collection class', () => {
++    expectTypeOf(longChain).toExtend<UserCollection>();
++    expectTypeOf(longChain.named('Ada')).toExtend<UserCollection>();
++  });
++});

@@ -1,0 +1,312 @@
+diff --git a/packages/client/src/runtime/RequestHandler.ts b/packages/client/src/runtime/RequestHandler.ts
+index af5fa7fd5574..76e83a626d98 100644
+--- a/packages/client/src/runtime/RequestHandler.ts
++++ b/packages/client/src/runtime/RequestHandler.ts
+@@ -34,7 +34,7 @@ import { CallSite } from './utils/CallSite'
+ import { createErrorMessageWithContext } from './utils/createErrorMessageWithContext'
+ import { deepGet } from './utils/deep-set'
+ import { deserializeRawResult, RawResponse } from './utils/deserializeRawResults'
+-import { modelNameForTable } from './utils/modelNameForTable'
++import { resolveErrorMeta } from './utils/resolveErrorMeta'
+ 
+ const debug = Debug('prisma:client:request_handler')
+ 
+@@ -234,7 +234,7 @@ export class RequestHandler {
+     message = this.sanitizeMessage(message)
+     // TODO: Do request with callsite instead, so we don't need to rethrow
+     if (error.code) {
+-      const meta = this.resolveErrorMeta(error.meta, error.code, modelName)
++      const meta = resolveErrorMeta(this.client._runtimeDataModel, error.meta, error.code, modelName)
+       throw new PrismaClientKnownRequestError(message, {
+         code: error.code,
+         clientVersion: this.client._clientVersion,
+@@ -259,35 +259,6 @@ export class RequestHandler {
+     throw error
+   }
+ 
+-  /**
+-   * Builds the `meta` object for a `PrismaClientKnownRequestError`.
+-   *
+-   * P2002 errors carry the physical name of the table the violated constraint
+-   * belongs to (`meta.table`, extracted by the driver adapters). It is mapped
+-   * back to the Prisma model name so that `meta.modelName` points at the model
+-   * where the violation actually occurred — which for nested writes is not
+-   * necessarily the model of the top-level operation — and the internal
+-   * `table` key is dropped from the user-facing meta.
+-   */
+-  private resolveErrorMeta(
+-    errorMeta: Record<string, unknown> | undefined,
+-    errorCode: string,
+-    topLevelModelName: string | undefined,
+-  ): Record<string, unknown> | undefined {
+-    if (errorCode !== 'P2002' || typeof errorMeta?.table !== 'string') {
+-      return topLevelModelName ? { modelName: topLevelModelName, ...errorMeta } : errorMeta
+-    }
+-
+-    const meta: Record<string, unknown> = { ...errorMeta }
+-    delete meta.table
+-
+-    const modelName =
+-      modelNameForTable(this.client._runtimeDataModel, errorMeta.table) ??
+-      (typeof meta.modelName === 'string' ? meta.modelName : topLevelModelName)
+-
+-    return modelName !== undefined ? { ...meta, modelName } : meta
+-  }
+-
+   sanitizeMessage(message) {
+     if (this.client._errorFormat && this.client._errorFormat !== 'pretty') {
+       return stripAnsi(message)
+diff --git a/packages/client/src/runtime/core/engines/client/ClientEngine.ts b/packages/client/src/runtime/core/engines/client/ClientEngine.ts
+index 483efd109a97..2ed2f9b6763c 100644
+--- a/packages/client/src/runtime/core/engines/client/ClientEngine.ts
++++ b/packages/client/src/runtime/core/engines/client/ClientEngine.ts
+@@ -26,6 +26,7 @@ import { ParamGraph } from '@prisma/param-graph'
+ 
+ import { version as clientVersion } from '../../../../../package.json'
+ import { deserializeRawParameters } from '../../../utils/deserializeRawParameters'
++import { resolveErrorMeta } from '../../../utils/resolveErrorMeta'
+ import type { BatchQueryEngineResult, EngineConfig, RequestBatchOptions, RequestOptions } from '../common/Engine'
+ import { Engine } from '../common/Engine'
+ import { LogEmitter, QueryEvent as ClientQueryEvent } from '../common/types/Events'
+@@ -323,6 +324,19 @@ export class ClientEngine implements Engine {
+     }
+   }
+ 
++  /**
++   * Gives an error the query interpreter raised for one query of a batch that query's position in the
++   * batch, as `RemoteExecutor` does for its errors, and resolves its `meta` against that query's model.
++   */
++  #indexBatchError(error: UserFacingError, batchIndex: number, modelName: string | undefined): Error {
++    return new PrismaClientKnownRequestError(error.message, {
++      code: error.code,
++      meta: resolveErrorMeta(this.config.runtimeDataModel, error.meta, error.code, modelName),
++      clientVersion: this.config.clientVersion,
++      batchRequestIdx: batchIndex,
++    })
++  }
++
+   #transformCompileError(error: any): any {
+     if (error instanceof PrismaClientRustPanicError) {
+       return error
+@@ -645,7 +659,21 @@ export class ClientEngine implements Engine {
+               await this.transaction('commit', {}, txInfo)
+             }
+           }
+-          return results as BatchQueryEngineResult<T>[]
++          if (!rollback) {
++            return results as BatchQueryEngineResult<T>[]
++          }
++
++          // The queries skipped after a failure share its error, so they share its position too.
++          const indexed = new Map<UserFacingError, Error>()
++          return results.map((result, batchIndex) => {
++            if (!(result instanceof UserFacingError)) return result
++            let error = indexed.get(result)
++            if (error === undefined) {
++              error = this.#indexBatchError(result, batchIndex, queries[batchIndex].modelName)
++              indexed.set(result, error)
++            }
++            return error
++          }) as BatchQueryEngineResult<T>[]
+         }
+         case 'compacted': {
+           if (!queries.every((q) => q.action === firstAction && q.modelName === firstModelName)) {
+@@ -681,7 +709,11 @@ export class ClientEngine implements Engine {
+           })
+ 
+           const results = convertCompactedRows(rows as {}[], batchResponse, placeholderValues)
+-          return results.map((result) => ({ data: { [firstAction]: result } }) as BatchQueryEngineResult<T>)
++          return results.map((result, batchIndex) =>
++            result instanceof UserFacingError
++              ? this.#indexBatchError(result, batchIndex, firstModelName)
++              : ({ data: { [firstAction]: result } } as BatchQueryEngineResult<T>),
++          )
+         }
+       }
+     } catch (e: any) {
+diff --git a/packages/client/src/runtime/utils/resolveErrorMeta.ts b/packages/client/src/runtime/utils/resolveErrorMeta.ts
+new file mode 100644
+index 000000000000..bc32987e8f94
+--- /dev/null
++++ b/packages/client/src/runtime/utils/resolveErrorMeta.ts
+@@ -0,0 +1,33 @@
++import type { RuntimeDataModel } from '@prisma/client-common'
++
++import { modelNameForTable } from './modelNameForTable'
++
++/**
++ * Builds the `meta` object for a `PrismaClientKnownRequestError`.
++ *
++ * P2002 errors carry the physical name of the table the violated constraint
++ * belongs to (`meta.table`, extracted by the driver adapters). It is mapped
++ * back to the Prisma model name so that `meta.modelName` points at the model
++ * where the violation actually occurred — which for nested writes is not
++ * necessarily the model of the top-level operation — and the internal
++ * `table` key is dropped from the user-facing meta.
++ */
++export function resolveErrorMeta(
++  runtimeDataModel: RuntimeDataModel,
++  errorMeta: Record<string, unknown> | undefined,
++  errorCode: string,
++  topLevelModelName: string | undefined,
++): Record<string, unknown> | undefined {
++  if (errorCode !== 'P2002' || typeof errorMeta?.table !== 'string') {
++    return topLevelModelName ? { modelName: topLevelModelName, ...errorMeta } : errorMeta
++  }
++
++  const meta: Record<string, unknown> = { ...errorMeta }
++  delete meta.table
++
++  const modelName =
++    modelNameForTable(runtimeDataModel, errorMeta.table) ??
++    (typeof meta.modelName === 'string' ? meta.modelName : topLevelModelName)
++
++  return modelName !== undefined ? { ...meta, modelName } : meta
++}
+diff --git a/packages/client/tests/functional/issues/14373-batch-tx-error/prisma/_schema.ts b/packages/client/tests/functional/issues/14373-batch-tx-error/prisma/_schema.ts
+index 7fe282cd1099..ff41bff84006 100644
+--- a/packages/client/tests/functional/issues/14373-batch-tx-error/prisma/_schema.ts
++++ b/packages/client/tests/functional/issues/14373-batch-tx-error/prisma/_schema.ts
+@@ -17,5 +17,10 @@ export default testMatrix.setupSchema(({ provider }) => {
+     memo      String?
+     createdAt DateTime @default(now())
+   }
++
++  model Post {
++    id ${idForProvider(provider)}
++    title String
++  }
+   `
+ })
+diff --git a/packages/client/tests/functional/issues/14373-batch-tx-error/tests.ts b/packages/client/tests/functional/issues/14373-batch-tx-error/tests.ts
+index de1177b4028b..70b911d220f9 100644
+--- a/packages/client/tests/functional/issues/14373-batch-tx-error/tests.ts
++++ b/packages/client/tests/functional/issues/14373-batch-tx-error/tests.ts
+@@ -4,7 +4,7 @@ import type { PrismaClient } from './generated/prisma/client'
+ 
+ declare let prisma: PrismaClient
+ 
+-testMatrix.setupTestSuite(() => {
++testMatrix.setupTestSuite(({ clientEngineExecutor }) => {
+   test('correctly reports location of a batch error', async () => {
+     const result = prisma.$transaction([
+       prisma.user.findMany({}),
+@@ -20,4 +20,118 @@ testMatrix.setupTestSuite(() => {
+ 
+     await expect(result).rejects.toThrow('Invalid `prisma.user.update()` invocation')
+   })
++
++  test('reports the index of the failed query in a batch', async () => {
++    const error = await prisma
++      .$transaction([
++        prisma.user.findMany({}),
++        prisma.user.update({
++          where: {
++            email: 'notthere@example.com',
++          },
++          data: {
++            memo: 'id is 1',
++          },
++        }),
++        prisma.user.findMany({}),
++      ])
++      .catch((error) => error)
++
++    expect(error.name).toBe('PrismaClientKnownRequestError')
++    expect(error.code).toBe('P2025')
++    expect(error.batchRequestIdx).toBe(1)
++    expect(error.message).toContain('Invalid `prisma.user.update()` invocation')
++  })
++
++  test('reports the index of a record not found in a batch of findUniqueOrThrow', async () => {
++    await prisma.user.create({ data: { email: 'found@example.com' } })
++
++    const error = await prisma
++      .$transaction([
++        prisma.user.findUniqueOrThrow({ where: { email: 'found@example.com' } }),
++        prisma.user.findUniqueOrThrow({ where: { email: 'notthere@example.com' } }),
++      ])
++      .catch((error) => error)
++
++    expect(error.name).toBe('PrismaClientKnownRequestError')
++    expect(error.code).toBe('P2025')
++    expect(error.batchRequestIdx).toBe(1)
++  })
++
++  test('reports the failed query even when a query skipped after it rejects first', async () => {
++    await prisma.user.create({ data: { email: 'taken@example.com' } })
++
++    let openGate!: () => void
++    const gate = new Promise<void>((resolve) => (openGate = resolve))
++    const seen: { operation: string; code: string; batchRequestIdx: unknown }[] = []
++    const xprisma = prisma.$extends({
++      query: {
++        $allOperations: async ({ operation, args, query }) => {
++          try {
++            return await query(args)
++          } catch (error) {
++            seen.push({
++              operation,
++              code: error.code,
++              batchRequestIdx: error.batchRequestIdx,
++            })
++            // the failed create rejects only after the skipped findMany has rejected
++            if (operation === 'create') await gate
++            else openGate()
++            throw error
++          }
++        },
++      },
++    })
++
++    const error = await xprisma
++      .$transaction([
++        xprisma.user.findMany({}),
++        xprisma.user.create({ data: { email: 'taken@example.com' } }),
++        xprisma.user.findMany({}),
++      ])
++      .catch((error) => error)
++
++    expect(error.name).toBe('PrismaClientKnownRequestError')
++    expect(error.code).toBe('P2002')
++    expect(error.batchRequestIdx).toBe(1)
++    expect(error.message).toContain('.user.create()` invocation')
++    expect(seen).toEqual([
++      { operation: 'create', code: 'P2002', batchRequestIdx: 1 },
++      { operation: 'findMany', code: 'P2002', batchRequestIdx: 1 },
++    ])
++  })
++
++  // the remote executor rethrows the error Accelerate returned, which has no model for the skipped queries
++  testIf(clientEngineExecutor !== 'remote')('gives the queries skipped after the failed one its model', async () => {
++    const seen: { model: unknown; code: string; modelName: unknown }[] = []
++    const xprisma = prisma.$extends({
++      query: {
++        $allOperations: async ({ model, args, query }) => {
++          try {
++            return await query(args)
++          } catch (error) {
++            seen.push({ model, code: error.code, modelName: error.meta?.modelName })
++            throw error
++          }
++        },
++      },
++    })
++
++    const error = await xprisma
++      .$transaction([
++        xprisma.user.findMany({}),
++        xprisma.user.update({ where: { email: 'notthere@example.com' }, data: { memo: 'id is 1' } }),
++        xprisma.post.findMany({}),
++      ])
++      .catch((error) => error)
++
++    expect(error.code).toBe('P2025')
++    expect(error.batchRequestIdx).toBe(1)
++    expect(error.meta.modelName).toBe('User')
++    expect(seen).toEqual([
++      { model: 'User', code: 'P2025', modelName: 'User' },
++      { model: 'Post', code: 'P2025', modelName: 'User' },
++    ])
++  })
+ })

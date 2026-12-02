@@ -1,0 +1,262 @@
+[
+  {
+    "ask": "01a09228-1d54-7768-889c-ed8008ee611c",
+    "text": "Triage of open outside pull requests on 2026-11-30. Pull request #29944 on main: Makes the CLI control client pass the requested Postgres schema to introspection instead of dropping it; we promised to finish it ourselves in August and have not. Verdict: Blocked on us. Waiting on us since 2026-08-18. Needs a decision from Will: The fix needs a change to a framework interface or to the framework CLI's public IntrospectOptions; the framework-domain rule says to bring that to Will Next step: Will picks between an opaque passthrough on ControlFamilyInstance.introspect and moving schema off the framework IntrospectOptions; we then land it as our own change crediting veksa. Nothing has been posted to GitHub yet."
+  },
+  {
+    "ask": "01a0ef13-8398-701f-bbea-927a65427416",
+    "text": "Triage of open outside pull requests on 2026-11-30. Pull request #30581 on v7: Stops `$transaction([...])` batches that contain createMany from filling the query plan cache (gigabytes in production); it needs a test and a small conflict resolved. Verdict: Approve CI and review. Waiting on us since 2026-11-20. Next step: Merge v7 into the branch, combine the raw-query and createMany conditions, add a unit test, then approve CI. Related: [{\"number\":31205,\"how\":\"limits the batch plan cache by bytes, a broader limit\"}] | Pull request #31205 on v7: Caps the memory of Prisma 7's batch query plan cache at 64 MiB, which fixes the out-of-memory case that the already accepted createMany fix does not. Verdict: Blocked on us. Waiting on us since 2026-11-24. Needs a decision from Will: Needs a decision whether to bound the batch cache by size in addition to #30581, given the team's earlier closure of a cache-bounding pull request. Next step: Will decides whether a size bound (or not caching large batches) is wanted beyond #30581. Related: [{\"number\":30581,\"how\":\"same issue #30487; stops caching createMany batches, accepted by the team; complementary\"}] Nothing has been posted to GitHub yet."
+  },
+  {
+    "ask": "01a0f0c6-1978-739b-ae52-374ce24b8fef",
+    "text": "Triage of open outside pull requests on 2026-11-30. Pull request #30131 on main: Adds typed temporary tables inside transactions across the SQL runtime and both facades; large, stale, and it also renames existing public ORM methods. Verdict: Blocked on us. Waiting on us since 2026-08-25. Needs a decision from Will: Whether temp tables and transaction pre-commit hooks go in the core runtime or an extension is a product decision Next step: Will and aqrln decide core versus extension, then ask for a split rebuild on main without the unrelated method renames. Nothing has been posted to GitHub yet."
+  },
+  {
+    "ask": "01a10b2d-bb2f-76fe-af91-e57c131e4c1a",
+    "text": "Triage of open outside pull requests on 2026-11-30. Pull request #30716 on v7: Makes a write conflict at COMMIT surface as P2034; correct but covered by the broader runtime change in #31023. Verdict: Close. Waiting on us since 2026-10-13. Next step: Close with thanks once #31023 merges; if #31023 stalls, reapply the one-line fix on current v7 instead. Related: [{\"number\":31023,\"how\":\"maps the same errors inside #closeTransaction and savepoints, covering this fix\"}] | Pull request #31023 on v7: After a MySQL deadlock rolls back a transaction, the mariadb adapter now refuses further statements and fails the commit, and commit/rollback errors map to P2034. Verdict: Approve CI and review. Waiting on us since 2026-11-12. Next step: Approve CI and ask the contributor to check adapter-planetscale and adapter-mssql for the same server-rollback problem. Related: [{\"number\":30716,\"how\":\"runtime half covers the same commit-time P2034 mapping\"}] Nothing has been posted to GitHub yet."
+  },
+  {
+    "ask": "01a10b2e-6a68-7558-b907-eb5206e2ad9d",
+    "text": "Triage of open outside pull requests on 2026-11-30. Pull request #29481 on v7: Fixes pg adapter timestamps on non-UTC servers, but drops seconds from historical offsets (its own test fails), skips Neon, and changes how existing data reads. Verdict: Blocked on contributor. Waiting on contributor since 2026-11-19. Needs a decision from Will: Fixing both bugs makes existing Prisma 7 rows on non-UTC servers read back shifted; how to ship that is a product decision (shared with #29482). Also: LMT-offset defect fails its own test, adapter-neon not fixed Next step: Will decides how to ship the read-back change; meanwhile post the DCO reminder. Related: [29482,30412,31159] Nothing has been posted to GitHub yet."
+  },
+  {
+    "ask": "01a10b30-9387-707b-8aa7-96ace131d418",
+    "text": "Triage of open outside pull requests on 2026-11-30. Pull request #29956 on v7: Lets the pg adapter accept a pool from another copy or a fork of `pg` instead of quietly ignoring it; ready for CI, with two small review points. Verdict: Approve CI and review. Waiting on us since 2026-08-11. Next step: Approve CI, then review the underlyingDriver() return type and ask for or add the planetscale fix. Nothing has been posted to GitHub yet."
+  },
+  {
+    "ask": "01a11a81-5f17-713a-8de6-5d7199186385",
+    "text": "Triage of open outside pull requests on 2026-11-30. Pull request #30701 on v7: Stops better-sqlite3 base-adapter queries from running inside another caller's open transaction by sharing the transaction lock, as libsql does; also releases the lock when BEGIN fails. Verdict: Approve CI and review. Waiting on us since 2026-10-12. Next step: Merge v7 into the branch to resolve the getConnectionInfo conflict, approve CI and review. Related: [{\"number\":30911,\"how\":\"same BEGIN lock-leak fix, subset of this PR\"},{\"number\":29955,\"how\":\"also fixes the BEGIN lock leak\"}] Nothing has been posted to GitHub yet."
+  },
+  {
+    "ask": "01a11a85-4968-77aa-9083-ed9a5fcd9c1a",
+    "text": "Triage of open outside pull requests on 2026-11-30. Pull request #30650 on v7: A correct fix for statements committing after a timed-out transaction's rollback, but #30995, already merged on v7, makes the same fix more completely. Verdict: Close. Waiting on us since 2026-10-17. Next step: Close as superseded by #30995, thanking the author for the diagnosis. Related: [{\"number\":29769,\"how\":\"same issue #29762, guard at the wrong layer\"},{\"number\":30995,\"how\":\"merged fix on v7 that supersedes it\"}] Nothing has been posted to GitHub yet."
+  },
+  {
+    "ask": "01a11c1d-3062-76fb-9dc7-309283e4f68f",
+    "text": "Triage of open outside pull requests on 2026-11-30. Pull request #30413 on 7.9.x: Destroys every pg connection after any error in a transaction to hide a data-mixing bug whose cause is unknown; that is the wrong fix, on a branch we no longer take. Verdict: Close. Waiting on us since 2026-09-25. Next step: Close with the explanation, and point the author to #30374 for a reproduction at the adapter level. Related: [{\"number\":30947,\"how\":\"discards the connection only after non-server errors\"},{\"number\":30915,\"how\":\"destroys the connection when COMMIT or ROLLBACK did not resolve\"},{\"number\":31209,\"how\":\"evicts the connection on a failed close or a query timeout\"},{\"number\":29979,\"how\":\"may fix a cause of #30374 (overlapping queries on one connection)\"}] Nothing has been posted to GitHub yet."
+  },
+  {
+    "ask": "01a12fcc-4950-705f-b4f0-d2b0bfc4ad61",
+    "text": "Triage of open outside pull requests on 2026-11-30. Pull request #29979 on v7: Stops the pg adapter sending overlapping queries on one transaction connection (a warning in pg 8, an error in pg 9); it has waited on us since August and needs a conflict resolved. Verdict: Approve CI and review. Waiting on us since 2026-08-13. Next step: Merge v7 into the branch, keeping #30995's PgTransaction.performIO override and putting the lock in the base method, then approve CI. Related: [{\"number\":29468,\"how\":\"original fix for the same bug, superseded by this one\"},{\"number\":30930,\"how\":\"duplicate fix for the same bug, later\"},{\"number\":30413,\"how\":\"#30374, which #30413 targets, may share the cause (overlapping queries on one connection)\"}] Nothing has been posted to GitHub yet."
+  },
+  {
+    "ask": "01a12fcd-2cf9-770a-bd0b-709815525b1a",
+    "text": "Triage of open outside pull requests on 2026-11-30. Pull request #30685 on main: One-line change meant to stop concurrent first migrations failing, but it would also stop db update from repairing a drifted database. Verdict: Close. Waiting on us since 2026-10-11. Next step: Close with the drafted reply; issue #30658 needs our own fix across Postgres, SQLite and MySQL runners. Nothing has been posted to GitHub yet."
+  },
+  {
+    "ask": "01a12fe2-7978-7522-a11b-328346164e8f",
+    "text": "Triage of open outside pull requests on 2026-11-30. Pull request #29769 on v7: Tried to stop statements committing after a timed-out transaction's rollback; #30995, already merged on v7, fixes this properly. Verdict: Close. Waiting on us since 2026-08-05. Next step: Close as superseded by #30995, which ships in the next Prisma 7 release. Related: [{\"number\":30650,\"how\":\"same issue #29762, fixed in the transaction manager\"},{\"number\":30995,\"how\":\"merged fix on v7 that supersedes both\"}] Nothing has been posted to GitHub yet."
+  },
+  {
+    "ask": "01a12fe7-06e8-76c6-9c4e-d7e9f7fb5e4e",
+    "text": "Triage of open outside pull requests on 2026-11-30. Pull request #30486 on main: Stops a select-only refinement of a required to-one include from being typed as possibly null, which since rc.10 caused hundreds of false type errors. Verdict: Approve CI and review. Waiting on us since 2026-11-22. Next step: Approve CI and run the drive code review. Related: [31162] Nothing has been posted to GitHub yet."
+  },
+  {
+    "ask": "01a13070-8021-76e5-9c90-4d9944908731",
+    "text": "Triage of open outside pull requests on 2026-11-30. Pull request #30412 on v7: Fixes PostgreSQL timestamps with years above 9999 reading as Invalid Date; the author did their part, and we owe the same fix for dates and the neon and ppg adapters. Verdict: Blocked on us. Waiting on us since 2026-11-21. Next step: Push the normalize_date, neon and ppg changes with tests to the branch, coordinate with #31159, then approve CI. Related: [{\"number\":31159,\"how\":\"changes the same conversion functions for BC dates\"}] Nothing has been posted to GitHub yet."
+  },
+  {
+    "ask": "01a130d4-b62c-704a-8167-9a1eddbda8c5",
+    "text": "Triage of open outside pull requests on 2026-11-30. Pull request #30120 on main: Queues SQLite transactions on the same file so they do not block the event loop waiting for the write lock, but ordinary writes during a transaction still can. Verdict: Blocked on us. Waiting on us since 2026-08-25. Needs a decision from Will: Where SQLite write serialisation lives (facade, driver, one write connection) is a design decision that overlaps #31164 Next step: Decide where SQLite serialises writers, then ask the contributor to cover writes outside a transaction and add a test that reproduces the stall. Related: [31164] Nothing has been posted to GitHub yet."
+  },
+  {
+    "ask": "01a130d9-4a40-727a-97d7-cb82180c7951",
+    "text": "Triage of open outside pull requests on 2026-11-30. Pull request #29845 on v7: Makes an empty 'Schema engine error:' show the engine's raw output instead; good, but it first needs redaction that removes every copy of the database password. Verdict: Approve CI and review. Waiting on us since 2026-11-20. Next step: Push a commit that redacts every copy of the connection string from stderr, with a test, change 'Closes' to 'Refs #29838', then approve CI. Related: [{\"number\":29539,\"how\":\"also about empty or unclear schema engine errors\"}] Nothing has been posted to GitHub yet."
+  },
+  {
+    "ask": "01a130e3-816b-708f-9c8e-c59087cad75a",
+    "text": "Triage of open outside pull requests on 2026-11-30. Pull request #29468 on v7: Serializes queries on a pg transaction client to stop a deprecation warning, superseded by #29979, which puts the lock where our admin asked. Verdict: Close. Waiting on contributor since 2026-07-28. Next step: Close in favour of #29979 with the drafted reply. Related: [29979,30930] | Pull request #30930 on v7: Serializes queries on a pg transaction connection to stop the pg 8.20+ deprecation warning; duplicates #29979 and #29468. Verdict: Close. Waiting on us since 2026-10-31. Next step: Close as a duplicate of #29979 with a warm note. Related: [{\"number\":29979,\"how\":\"same serialization, earlier, follows admin review; the one to carry\"},{\"number\":29468,\"how\":\"same serialization with async-mutex, earliest\"}] Nothing has been posted to GitHub yet."
+  },
+  {
+    "ask": "01a130e6-1c4d-734b-a6f2-5b271c73cce6",
+    "text": "Triage of open outside pull requests on 2026-11-30. Pull request #29544 on v7: Removes repeated values from SQL IN lists; #31160 makes the same change with sign-off, and this author has not answered our sign-off request. Verdict: Close. Waiting on contributor since 2026-11-19. Next step: Close in favour of #31160, thanking the author and saying they found the bug first. Related: [{\"number\":31160,\"how\":\"same deduplication in the same function, signed off, with a test that INSERT rows are left alone\"}] | Pull request #31160 on v7: Removes repeated values from the IN lists Prisma 7 sends for includes and batched lookups, and is the better of two pull requests that do this. Verdict: Approve CI and review. Waiting on us since 2026-11-21. Next step: Approve CI, check in the query compiler that parameterTuple is only used for IN lists, then review; close #29544 with credit once this lands. Related: [{\"number\":29544,\"how\":\"same fix in the same function, older, no DCO reply for 11 days, and it would break composite-key IN lists\"},{\"number\":31171,\"how\":\"same idea for Prisma 8 on main, different code\"}] | Pull request #31171 on main: Dedupes IN-list keys on main for a bug that only exists in Prisma 7, and its fallback could merge distinct object-valued keys. Verdict: Close. Waiting on us since 2026-11-22. Next step: Close with a kind comment pointing to the v7 fix in #31160. Related: [31160,29544] Nothing has been posted to GitHub yet."
+  },
+  {
+    "ask": "01a130e7-f4d4-776e-b9a5-bc8c6ceb6bf3",
+    "text": "Triage of open outside pull requests on 2026-11-30. Pull request #31247 on v7: Makes batched findUnique calls with upper-case UUIDs find their rows on Postgres, but by a rule that can mismatch rows in other string columns and leaves the wider collation bug. Verdict: Blocked on us. Waiting on us since 2026-11-28. Needs a decision from Will: Fixes one symptom of client-side key matching; choosing the mechanism (type-aware matching or no JavaScript re-check) is a design decision. Next step: Will decides whether to accept UUID canonicalisation, limit it to UUID-typed columns, or ask for a different attribution mechanism. Nothing has been posted to GitHub yet."
+  },
+  {
+    "ask": "01a130f0-1bf2-772f-80d4-f17c0f0cddfe",
+    "text": "Triage of open outside pull requests on 2026-11-30. Pull request #29955 on v7: A better-sqlite3 fix for transactions broken by a failed COMMIT; a maintainer asked for a different approach in August and the author never replied. Verdict: Close. Waiting on contributor since 2026-08-11. Next step: Close warmly, saying what SevInf asked for and that a reworked PR for the failed-COMMIT part is welcome. Related: [{\"number\":30911,\"how\":\"fixes the same mutex leak when BEGIN throws (#30881)\"},{\"number\":30701,\"how\":\"another better-sqlite3 transaction fix\"}] | Pull request #30911 on v7: Releases the better-sqlite3 transaction lock when BEGIN throws; the same change is part of #30701. Verdict: Close. Waiting on us since 2026-10-30. Next step: Close with thanks once #30701 merges; keep as the fallback for #30881 if #30701 is not taken. Related: [{\"number\":30701,\"how\":\"contains this exact fix plus the base-query lock\"},{\"number\":29955,\"how\":\"also fixes the BEGIN lock leak\"}] Nothing has been posted to GitHub yet."
+  },
+  {
+    "ask": "01a130f7-5fed-721b-9eb9-5f945b5bcbfc",
+    "text": "Triage of open outside pull requests on 2026-11-30. Pull request #29953 on main: Adds a bulk upsert method to the ORM client; wanted by users, but three months stale and shaped differently from today's single-row upsert. Verdict: Blocked on us. Waiting on us since 2026-08-10. Needs a decision from Will: A new public ORM method whose options and empty-update behaviour need a product decision Next step: Will decides whether we want upsertAll; if yes, ask for a rebuild on main matching upsert()'s conflictOn and update semantics, with MySQL and MariaDB coverage. Nothing has been posted to GitHub yet."
+  },
+  {
+    "ask": "01a130f9-0a00-715a-85bb-f65e3f09e0a7",
+    "text": "Triage of open outside pull requests on 2026-11-30. Pull request #29948 on main: Adds a CI check that fails when a source file contains a raw control byte; one fixed file is already fixed on main and a new raw byte has landed since. Verdict: Blocked on us. Waiting on us since 2026-08-10. Needs a decision from Will: Adds a new lint step to the CI workflow, which is Will's call Next step: Will decides whether to add the lint; if yes, ask the contributor to merge main, drop the already-fixed validators.ts hunk and escape the new raw byte in tone-markup.ts. Nothing has been posted to GitHub yet."
+  },
+  {
+    "ask": "01a130f9-f0b9-704e-9752-99788761d783",
+    "text": "Triage of open outside pull requests on 2026-11-30. Pull request #29946 on main: Lets the repository's package build run on Windows by fixing two path-handling bugs that are still in the shell build script. Verdict: Approve CI and review. Waiting on us since 2026-08-10. Next step: Merge main into the branch, drop the bin-entry hunk that main no longer needs, and approve CI. Nothing has been posted to GitHub yet."
+  },
+  {
+    "ask": "01a13f7a-35d5-72c4-aa45-b3a1ab07ca2e",
+    "text": "Triage of open outside pull requests on 2026-11-30. Pull request #30766 on v7: Restores Prisma 6 retries for transient Accelerate network errors and 5xx responses, which Prisma 7 dropped; open question is whether to replay writes. Verdict: Blocked on us. Waiting on us since 2026-10-19. Needs a decision from Will: Needs a product decision on replaying non-idempotent Accelerate requests (writes, transaction start) after ambiguous failures; the contributor asked us to choose. Next step: Decide between Prisma 6 parity (retry everything, recommended) and retrying only reads, commit and rollback, then answer the contributor and approve CI. Nothing has been posted to GitHub yet."
+  },
+  {
+    "ask": "01a13f83-7363-73f8-a200-ca945fcfdd4c",
+    "text": "Triage of open outside pull requests on 2026-11-30. Pull request #28813 on v7: Adds three SQL Server connection-string settings for the connection pool, a small, tested convenience that mirrors settings already parsed. Verdict: Blocked on us. Waiting on us since 2026-07-24. Needs a decision from Will: A contributed feature on Prisma 7 needs a maintainer's fit call; recommendation is to accept Next step: Will decides whether the feature fits Prisma 7; on yes, post the DCO request and rerun CI. Nothing has been posted to GitHub yet."
+  },
+  {
+    "ask": "01a13f84-6c61-730d-827c-47d990e4380c",
+    "text": "Triage of open outside pull requests on 2026-11-30. Pull request #29575 on v7: Adds OpenTelemetry server.address and server.port span attributes on Prisma 7, for the pg adapter only; it needs a maintainer decision on whether Prisma 7 takes features like this. Verdict: Blocked on us. Waiting on us since 2026-07-23. Needs a decision from Will: A feature on the maintenance line that adds a public type field and a dependency, and covers only one of nine adapters; whether Prisma 7 takes it is a product call Next step: Will decides whether Prisma 7 takes the feature; the recommendation is to decline it for Prisma 7 and point the author to Prisma 8. Nothing has been posted to GitHub yet."
+  },
+  {
+    "ask": "01a13f9b-47e6-757d-a0be-1ba26aba87f7",
+    "text": "Triage of open outside pull requests on 2026-11-30. Pull request #28925 on v7: Makes $connect() fail when PostgreSQL is unreachable by running SELECT 1 in the pg adapter; correct, but misses the same bug in the Neon pool adapter and never got a reply from us. Verdict: Blocked on us. Waiting on us since 2025-12-19. Next step: Post one comment asking for DCO sign-off, a v7 update, the same check in adapter-neon's pool factory, and keeping existing tests as mocks. Nothing has been posted to GitHub yet."
+  },
+  {
+    "ask": "01a13fb3-0d96-777d-9903-0030b662ec64",
+    "text": "Triage of open outside pull requests on 2026-11-30. Pull request #29586 on v7: Adds `--no-hints` to `prisma migrate deploy` and `migrate status` to quiet CI logs; we want it, but sign-off is missing and the July CI run failed in the Migrate tests. Verdict: Blocked on contributor. Waiting on contributor since 2026-11-19. Next step: Tell the author to sign off only their four commits while we sign tensordreams' commit, then re-run CI and fix the Migrate failures. Nothing has been posted to GitHub yet."
+  },
+  {
+    "ask": "01a13fb5-f8fd-7378-9773-2cb62c8b5a1e",
+    "text": "Triage of open outside pull requests on 2026-11-30. Pull request #29349 on v7: Restores meta.target (and meta.constraint) on driver-adapter constraint errors, as Prisma 6 had; done but blocked on a sign-off from a contributor silent since March. Verdict: Blocked on contributor. Waiting on contributor since 2026-11-19. Next step: Post one reminder; if silent for a week, close with thanks and fix #29344 in a team pull request. Related: [29484,31227] Nothing has been posted to GitHub yet."
+  },
+  {
+    "ask": "01a144af-cebd-7038-8d56-0a190d26fde0",
+    "text": "Triage of open outside pull requests on 2026-11-30. Pull request #29539 on v7: A one-line fix so `prisma migrate diff` works when the config has no datasource; we want it, but the commits are not signed off and the author has not replied in 11 days. Verdict: Blocked on contributor. Waiting on contributor since 2026-11-19. Next step: Tell the author to sign off only their own commit while we sign tensordreams' commit; if there is no reply in a week, close warmly and land the one-line fix in a team PR that credits them. Related: [{\"number\":29845,\"how\":\"also about empty or unclear schema engine errors\"}] Nothing has been posted to GitHub yet."
+  },
+  {
+    "ask": "01a144b4-dd2f-737a-8ff3-e200f19912d7",
+    "text": "Triage of open outside pull requests on 2026-11-30. Pull request #29488 on v7: Tests for a new 'order by a field of a to-many relation' feature that exists only in an open prisma-engines PR; a feature decision for Prisma 7, not a test change. Verdict: Blocked on us. Waiting on us since 2026-04-18. Needs a decision from Will: A new public query shape on a maintenance line needs a direction call; recommendation is to decline for Prisma 7 Next step: Will decides on the feature for Prisma 7; recommended answer is to close with the drafted reply. Nothing has been posted to GitHub yet."
+  },
+  {
+    "ask": "01a144ba-bda8-764a-9c72-49161c647c04",
+    "text": "Triage of open outside pull requests on 2026-11-30. Pull request #29470 on v7: Lets the MariaDB adapter read SET columns, which today throw; done apart from the contributor's DCO sign-off. Verdict: Blocked on contributor. Waiting on contributor since 2026-11-19. Next step: Post one short reminder about the DCO sign-off; close with thanks if there is no answer within a week. Related: [29482] Nothing has been posted to GitHub yet."
+  },
+  {
+    "ask": "01a144c1-cdfa-76fa-9d9b-85b4b009836a",
+    "text": "Triage of open outside pull requests on 2026-11-30. Pull request #29315 on v7: Prints the 'Start by importing your Prisma Client' hint right after the client generator's line; done apart from the contributor's DCO sign-off. Verdict: Blocked on contributor. Waiting on contributor since 2026-11-19. Next step: Post one short reminder about the DCO sign-off; close with thanks if there is no answer within a week. Nothing has been posted to GitHub yet."
+  },
+  {
+    "ask": "01a144c5-be41-7309-a25e-0c393f7e6811",
+    "text": "Triage of open outside pull requests on 2026-11-30. Pull request #31017 on v7: Makes tx.$transaction([...]) inside an interactive transaction run as a savepoint on the same connection instead of as a separate, independently committed transaction. Verdict: Approve CI and review. Waiting on us since 2026-11-12. Next step: Approve CI and review. Nothing has been posted to GitHub yet."
+  },
+  {
+    "ask": "01a14507-671f-73ca-8e81-5b5298f3962e",
+    "text": "Triage of open outside pull requests on 2026-11-30. Pull request #30957 on main: Adds a prepare: 'client' | 'database' option to the Postgres clients so apps behind poolers without prepared-statement support still get statement reuse. Verdict: Blocked on us. Waiting on us since 2026-11-19. Next step: Approve CI and ask SevInf to re-review the reworked tests. Nothing has been posted to GitHub yet."
+  },
+  {
+    "ask": "01a14514-21f9-726d-85c2-1ccce02cc353",
+    "text": "Triage of open outside pull requests on 2026-11-30. Pull request #28269 on v7: A draft that moves engine versions into a pnpm catalog, which no longer exists on Prisma 7 and cannot be restored without changing prisma-engines' build. Verdict: Close. Waiting on us since 2026-11-20. Next step: Close with the drafted reply, saying plainly it reverses our 2026-11-20 comment. Nothing has been posted to GitHub yet."
+  },
+  {
+    "ask": "01a14579-066e-7688-b0d0-2453335e599e",
+    "text": "Triage of open outside pull requests on 2026-11-30. Pull request #31248 on v7: Gives correct TypeScript result types to conditional nested selects in Prisma 7, which can make some fields optional in code that compiles today. Verdict: Blocked on us. Waiting on us since 2026-11-28. Needs a decision from Will: Needs a decision whether Prisma 7 takes a result-type change that can make required fields optional in users' code. Next step: Approve CI for the type benchmark numbers, then Will decides on the type change. Related: [{\"number\":31249,\"how\":\"same author, same file, different type\"}] Nothing has been posted to GitHub yet."
+  },
+  {
+    "ask": "01a1459c-d5a6-706f-b539-a4eab1f38b3c",
+    "text": "Triage of open outside pull requests on 2026-11-30. Pull request #31227 on v7: Makes check constraint violations on every Prisma 7 adapter return the documented error P2004 instead of a generic or wrong error code. Verdict: Approve CI and review. Waiting on us since 2026-11-27. Next step: Approve CI and review, settling the P2004 message text. Related: [{\"number\":31230,\"how\":\"same author, overlapping remote libSQL message mapping in the same file\"},{\"number\":29484,\"how\":\"edits adapter errors.ts files; possible merge conflicts\"}] Nothing has been posted to GitHub yet."
+  },
+  {
+    "ask": "01a145d0-7c08-72c9-bf0d-be5a22a91ef8",
+    "text": "Triage of open outside pull requests on 2026-11-30. Pull request #31249 on v7: Makes editors show the actual shape of aggregate and groupBy results on extended Prisma 7 clients instead of an unresolved type name. Verdict: Approve CI and review. Waiting on us since 2026-11-28. Next step: Approve CI and review for merge. Related: [{\"number\":31248,\"how\":\"same author, same file, different hunk\"}] Nothing has been posted to GitHub yet."
+  },
+  {
+    "ask": "01a14602-0ca0-75df-9adc-fa38c715844e",
+    "text": "Triage of open outside pull requests on 2026-11-30. Pull request #31023 on v7: After a MySQL deadlock rolls back a transaction, the mariadb adapter now refuses further statements and fails the commit, and commit/rollback errors map to P2034. Verdict: Approve CI and review. Waiting on us since 2026-11-12. Next step: Approve CI and ask the contributor to check adapter-planetscale and adapter-mssql for the same server-rollback problem. Related: [{\"number\":30716,\"how\":\"runtime half covers the same commit-time P2034 mapping\"}] Nothing has been posted to GitHub yet."
+  },
+  {
+    "ask": "01a14a26-f834-76ef-a5cc-dc67c6a9add6",
+    "text": "Triage of open outside pull requests on 2026-11-30. Pull request #31159 on v7: Makes adapter-pg read and write PostgreSQL dates before year 1 correctly, but only for date columns and only in adapter-pg, and its commit lacks a DCO sign-off. Verdict: Blocked on contributor. Waiting on us since 2026-11-20. Next step: Post one comment asking for DCO sign-off and the timestamp, Neon and PPG cases. Related: [{\"number\":30412,\"how\":\"same adapter-pg year formatting, for years above 9999 in timestamps\"}] Nothing has been posted to GitHub yet."
+  },
+  {
+    "ask": "01a17369-bddd-72b9-ac6a-b9b45d763c4f",
+    "text": "Triage of open outside pull requests on 2026-11-30. Pull request #31163 on main: Adds a clear error when an INSERT would exceed Postgres's 65,535 bind parameters, but decides an open direction question and puts target facts in shared SQL code. Verdict: Blocked on us. Waiting on us since 2026-11-21. Needs a decision from Will: Needs a product call: should createAll() split rows like Prisma 7 or refuse, and where the bind-parameter limit lives Next step: Will answers #30873 (recommend: refuse with a clear error, limit declared by each adapter and checked once for every statement), then ask the contributor to move the check. Nothing has been posted to GitHub yet."
+  },
+  {
+    "ask": "01a18b73-e191-71f8-8356-9a83ce6570a8",
+    "text": "Triage of open outside pull requests on 2026-11-30. Pull request #31156 on v7: Stops relationMode=prisma cascades on several one-to-one children from failing by removing the interpreter's at-most-one-row check, which hides a compiler bug. Verdict: Blocked on us. Waiting on us since 2026-11-20. Needs a decision from Will: Fixes a symptom: removes the interpreter's unique-row check everywhere instead of fixing the compiler emission tracked in prisma/prisma-engines#5837. Next step: Decide whether to fix the compiler in prisma-engines (recommended) and close this, or accept a narrower interpreter stopgap. Nothing has been posted to GitHub yet."
+  },
+  {
+    "ask": "01a18c62-67c2-726a-b3f1-46f7f225810a",
+    "text": "Triage of open outside pull requests on 2026-11-30. Pull request #30915 on v7: Destroys a pg connection whose COMMIT or ROLLBACK did not resolve; superseded by the broader rule in #30947. Verdict: Close. Waiting on us since 2026-10-30. Next step: Close in favour of #30947 with a warm note. Related: [{\"number\":30947,\"how\":\"same bug, more general rule; the one to carry\"},{\"number\":31209,\"how\":\"same bug, relies on pg private activeQuery\"},{\"number\":30413,\"how\":\"same bug on 7.9.x, drops connections after server errors too\"}] | Pull request #30947 on v7: Drops a pg connection after any client-side error inside a transaction, so a timed-out statement cannot leave it in the pool still inside the transaction. Verdict: Approve CI and review. Waiting on us since 2026-11-04. Next step: Merge v7 into the branch and resolve close(), add the same change to adapter-neon or ask the contributor, then approve CI. Related: [{\"number\":30915,\"how\":\"same bug, narrower rule\"},{\"number\":31209,\"how\":\"same bug, relies on pg private field and message text\"},{\"number\":30413,\"how\":\"same bug on 7.9.x, wrong premise\"}] | Pull request #31209 on v7: Stops adapter-pg from returning a connection to the pool while it is still inside a timed-out transaction; one of three competing fixes for the same bug, and the only one that applies to current v7. Verdict: Approve CI and review. Waiting on us since 2026-11-25. Next step: Approve CI, compare with #30947 and #30915, pick one to land (and extend it to adapter-neon), and close the other two with thanks. Related: [{\"number\":30915,\"how\":\"same bug (#30914), conflicts with current v7\"},{\"number\":30947,\"how\":\"same bug (#30946), simpler rule without pg internals, conflicts with current v7\"},{\"number\":29468,\"how\":\"different adapter-pg transaction bug in the same class\"},{\"number\":29979,\"how\":\"different adapter-pg transaction bug in the same class\"},{\"number\":30930,\"how\":\"different adapter-pg transaction bug in the same class\"}] Nothing has been posted to GitHub yet."
+  },
+  {
+    "ask": "01a1968c-793a-720f-be32-dc27e63dd020",
+    "text": "Triage of open outside pull requests on 2026-11-30. Pull request #31164 on main: Speeds up the SQLite driver by reusing one connection and caching compiled statements; the reuse is fine, the implicit cache conflicts with the prepared-statement design. Verdict: Blocked on us. Waiting on us since 2026-11-21. Needs a decision from Will: Needs a reading of ADR 210: does it forbid a driver-internal compile cache keyed by SQL text Next step: Will decides on ADR 210 (recommend: keep connection reuse, replace the text cache with a statement per preparedStatementHandle), then reply. Related: [30120] Nothing has been posted to GitHub yet."
+  },
+  {
+    "ask": "01a1b9fa-b3a0-709c-97b7-df60b079fc3c",
+    "text": "Triage of open outside pull requests on 2026-11-30. Pull request #30975 on main: Keeps each column's output type through aliases and joins in SQL builder results; we asked for a rebase on 18 November and have had no reply. Verdict: Blocked on contributor. Waiting on contributor since 2026-11-18. Next step: Close warmly as stale with what is outstanding, and open an issue so the wanted type fix is not lost. Nothing has been posted to GitHub yet."
+  },
+  {
+    "ask": "01a1c65a-5ec7-7576-8bd2-746162147c61",
+    "text": "Triage of open outside pull requests on 2026-11-30. Pull request #30993 on main: Adds Claude Code and Codex plugin marketplace files so agents can install the Prisma 8 skill straight from main, bypassing the version-matched install. Verdict: Blocked on us. Waiting on us since 2026-11-10. Needs a decision from Will: Publishing a plugin marketplace under Prisma's name is a product decision, and the skills README argues against unpinned installs Next step: Will decides; recommendation is to decline and record the decision as a steering-list ADR. Nothing has been posted to GitHub yet."
+  },
+  {
+    "ask": "01a1e85e-7836-770c-aec6-0ed6afed6e4a",
+    "text": "Triage of open outside pull requests on 2026-11-30. Pull request #31165 on main: Documents five internal-looking import paths as public; one (SQL errors) is clearly public, the rest would become stability promises we may not want. Verdict: Blocked on us. Waiting on us since 2026-11-21. Needs a decision from Will: Documenting five subpaths commits us to supporting them after 8.0; which ones is a product decision Next step: Will decides which subpaths are public (recommend: errors only; AST classes no; driver, target and migration reader as extension-author docs), then ask the contributor to trim and merge main. Nothing has been posted to GitHub yet."
+  },
+  {
+    "ask": "01a1eb1b-fb88-72ca-8072-96745655e1b8",
+    "text": "Triage of open outside pull requests on 2026-11-30. Pull request #31074 on v7: Logs D1 adapter query errors through debug instead of console.error; correct and wanted, but the commit lacks the DCO sign-off we asked for 11 days ago. Verdict: Blocked on contributor. Waiting on contributor since 2026-11-19. Next step: Close warmly with reopening welcome, since 11 days passed without the requested sign-off; the team may make the same two-line change itself with credit. Nothing has been posted to GitHub yet."
+  },
+  {
+    "ask": "01a1ec52-3bf1-737c-a389-9011b27634d3",
+    "text": "Triage of open outside pull requests on 2026-11-30. Pull request #31089 on main: Makes commit() after rollback() on a transaction without a timeout refuse with TRANSACTION_CLOSED instead of silently sending COMMIT. Verdict: Approve CI and review. Waiting on us since 2026-11-18. Next step: Approve CI, run the drive code review, merge, then close #31175 as a duplicate. Related: [31175] | Pull request #31175 on main: Makes commit() after rollback() reject, identical to the earlier #31089, which also updates the test this one would break. Verdict: Close. Waiting on us since 2026-11-22. Next step: Close as a duplicate of #31089 with a thank-you. Related: [31089] Nothing has been posted to GitHub yet."
+  },
+  {
+    "ask": "01a1ee1b-4e4f-73fd-be36-67892c9b00f7",
+    "text": "Triage of open outside pull requests on 2026-11-30. Pull request #31250 on main: Points relations, @@rls and policies on a single-table variant at the base table and refuses the cases the database cannot enforce, with two design choices for Will. Verdict: Blocked on us. Waiting on us since 2026-11-28. Needs a decision from Will: Makes two design decisions: refuse @@rls and policies on variants, and leave inherited-field references unsupported pending a framework binder change Next step: Will confirms refusing RLS and policies on variants and decides whether inherited references justify a framework change, then approve CI and review. Nothing has been posted to GitHub yet."
+  },
+  {
+    "ask": "01a1f3c6-199c-757c-a429-e3a711ce5f3c",
+    "text": "Triage of open outside pull requests on 2026-11-30. Pull request #31170 on main: Fixes db init skipping tables when a Postgres role shares a schema's name by changing a coalescing rule, while the colliding paths that cause it remain. Verdict: Blocked on us. Waiting on us since 2026-11-22. Needs a decision from Will: Fixes the symptom (coalescing rule) rather than the colliding paths Next step: Reply asking for kind-qualified issue paths for root-level roles and extensions, keeping the new e2e test and dropping the coalescing change. Nothing has been posted to GitHub yet."
+  },
+  {
+    "ask": "01a1f593-774e-727b-b676-cedade99e1e0",
+    "text": "Triage of open outside pull requests on 2026-11-30. Pull request #29484 on v7: Makes PostgreSQL NOT NULL errors (P2011) name the column in all three PostgreSQL adapters; done apart from the contributor's DCO sign-off. Verdict: Blocked on contributor. Waiting on contributor since 2026-11-19. Next step: Post one short reminder about the DCO sign-off; close with thanks if there is no answer within a week. Related: [29349,31227] Nothing has been posted to GitHub yet."
+  },
+  {
+    "ask": "01a1f593-8297-705e-a3d7-faea7322ffb6",
+    "text": "Triage of open outside pull requests on 2026-11-30. Pull request #29491 on v7: Turns SQL Server network failures into typed Prisma errors instead of raw ones; useful but maps every ESOCKET to 'not reachable' and misses mssql's own timeout codes. Verdict: Blocked on contributor. Waiting on contributor since 2026-11-19. Next step: Post one short reminder about the DCO sign-off; after it, split ESOCKET by cause and map mssql's ETIMEOUT and ECONNCLOSED. Related: [31227] Nothing has been posted to GitHub yet."
+  },
+  {
+    "ask": "01a1f704-6bf6-71ad-bca0-b5ad4eee180b",
+    "text": "Triage of open outside pull requests on 2026-11-30. Pull request #31129 on v7: Makes adapter-libsql report SQLite's real bind-parameter limit so large queries stop failing with P2029, as #30867 did for better-sqlite3. Verdict: Approve CI and review. Waiting on us since 2026-11-20. Next step: Approve CI and review, deciding whether the pragma round trip at connect is acceptable for remote libSQL. Nothing has been posted to GitHub yet."
+  },
+  {
+    "ask": "01a1f765-d363-7114-8062-0edc2fd4b397",
+    "text": "Triage of open outside pull requests on 2026-11-30. Pull request #28122 on v7: A CI caching change for Prisma 7 that cannot work, because a workflow_run trigger runs from the default branch (now Prisma 8). Verdict: Close. Waiting on contributor since 2026-11-20. Next step: Close with the drafted reply, inviting a same-workflow caching design as a new PR. Nothing has been posted to GitHub yet."
+  },
+  {
+    "ask": "01a1f834-4bd6-7578-bad9-2fd77f1b2daf",
+    "text": "Triage of open outside pull requests on 2026-11-30. Pull request #31145 on main: Moves the commands migration status prints out of its JSON summary into next actions so --json no longer shows a literal {bin}; right fix, a few sites left and a merge conflict. Verdict: Approve CI and review. Waiting on us since 2026-11-20. Next step: Ask the contributor to merge main (conflicts with #31214 and #31200) and cover the remaining {bin} hints, then approve CI. Nothing has been posted to GitHub yet."
+  },
+  {
+    "ask": "01a1fe00-80f1-70b6-8c8b-704414d61f0d",
+    "text": "Triage of open outside pull requests on 2026-11-30. Pull request #31162 on main: A one-line type change stops chained .include() calls from re-embedding the row, cutting type-check time from exponential to linear. Verdict: Approve CI and review. Waiting on us since 2026-11-21. Next step: Approve CI and push or request the regenerated api.txt line for Including. Nothing has been posted to GitHub yet."
+  },
+  {
+    "ask": "01a20297-e15d-77a6-9289-0b2d9abf9288",
+    "text": "Triage of open outside pull requests on 2026-11-30. Pull request #31177 on main: Stops distinctOn reads with includes from running every include subquery for rows DISTINCT ON then throws away, by deduping in a derived table first. Verdict: Approve CI and review. Waiting on us since 2026-11-22. Next step: Approve CI, run the integration suite on the branch, and review the planner rewrite with drive-code-review. Nothing has been posted to GitHub yet."
+  },
+  {
+    "ask": "01a20d39-9437-759a-8df9-76d88af6a8ad",
+    "text": "Triage of open outside pull requests on 2026-11-30. Pull request #31202 on v7: Makes the Neon and Prisma Postgres adapters use the schema named in the connection URL, as migrate does, but waits on the team's matching change for adapter-pg. Verdict: Blocked on us. Waiting on us since 2026-11-24. Next step: Land #31197, then ask the contributor to match its parsing rules and cover PrismaNeonHttp. Related: [{\"number\":31197,\"how\":\"team pull request with the same rule for adapter-pg, still open; this one should follow its parsing\"}] Nothing has been posted to GitHub yet."
+  },
+  {
+    "ask": "01a21001-fb9b-76c9-bce6-1052be2eed71",
+    "text": "Triage of open outside pull requests on 2026-11-30. Pull request #31199 on v7: Makes adapter-pg's shadow database connection actually connect to the temporary shadow database instead of the main database when built from a connection string. Verdict: Approve CI and review. Waiting on us since 2026-11-25. Next step: Approve CI and review for merge. Nothing has been posted to GitHub yet."
+  },
+  {
+    "ask": "01a2182b-33b7-72cc-87f6-2c0a3937c830",
+    "text": "Triage of open outside pull requests on 2026-11-30. Pull request #31243 on main: Fixes record-shaped arktype JSON columns emitting invalid TypeScript and adds a missing codec type member, by patching the display string for index signatures only. Verdict: Approve CI and review. Waiting on us since 2026-11-28. Next step: Approve CI and ask whether constraint notation also reaches contract.d.ts, preferring a renderer built from jsonIr. Nothing has been posted to GitHub yet."
+  },
+  {
+    "ask": "01a21c4d-0870-73cc-b78a-98ca6b98f755",
+    "text": "Triage of open outside pull requests on 2026-11-30. Pull request #31230 on v7: Makes unique, not-null and foreign key violations from remote libSQL (Turso) connections return their proper Prisma error codes instead of a generic one. Verdict: Approve CI and review. Waiting on us since 2026-11-27. Next step: Approve CI and review, and fold #31227's remote check case into this table when the second of the two lands. Related: [{\"number\":31227,\"how\":\"same author, adds remote check-violation handling in the same file by a second path\"}] Nothing has been posted to GitHub yet."
+  },
+  {
+    "ask": "01a21edf-8451-7061-95a1-2759e06585dc",
+    "text": "Triage of open outside pull requests on 2026-11-30. Pull request #31239 on v7: Makes a failed query inside $transaction([...]) on driver adapters say which query of the batch failed, as Prisma 6 and Accelerate do. Verdict: Approve CI and review. Waiting on us since 2026-11-27. Next step: Approve CI and review the batch error flow. Related: [{\"number\":30581,\"how\":\"also edits requestBatch in ClientEngine.ts; merge conflict risk\"}] Nothing has been posted to GitHub yet."
+  },
+  {
+    "ask": "01a226b5-f3d1-7616-beb1-9aa0111deb0e",
+    "text": "Triage of open outside pull requests on 2026-11-30. Pull request #31265 on main: Gives Postgres migrations a 5-second lock wait limit after the marker lock and a clear lock-timeout error, as the team's issue proposed; docs are missing. Verdict: Approve CI and review. Waiting on us since 2026-11-29. Next step: Approve CI and ask for the error-reference entry, an upgrade fragment and a skill line. Nothing has been posted to GitHub yet."
+  }
+]

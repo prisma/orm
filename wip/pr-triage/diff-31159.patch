@@ -1,0 +1,51 @@
+diff --git a/packages/adapter-pg/src/__tests__/conversion.test.ts b/packages/adapter-pg/src/__tests__/conversion.test.ts
+index f8b09079681b..9fe6b55a3d5a 100644
+--- a/packages/adapter-pg/src/__tests__/conversion.test.ts
++++ b/packages/adapter-pg/src/__tests__/conversion.test.ts
+@@ -4,6 +4,15 @@ import { describe, expect, it } from 'vitest'
+ import { customParsers, mapArg } from '../conversion'
+ 
+ describe('mapArg', () => {
++  it.each([
++    ['0000-01-02', '0001-01-02 BC'],
++    ['-000001-01-02', '0002-01-02 BC'],
++  ])('converts ISO date %s to PostgreSQL date %s', (iso, postgres) => {
++    const date = new Date(`${iso}T00:00:00.000Z`)
++    expect(mapArg(date, { dbType: 'DATE', scalarType: 'datetime', arity: 'scalar' })).toBe(postgres)
++    expect(customParsers[pg.types.builtins.DATE](postgres)).toBe(iso)
++  })
++
+   it('converts a date with a 4-digit year (value >= 1000-01-01) to the correct date', () => {
+     const date = new Date('1999-12-31T23:59:59.999Z')
+     const result = mapArg(date, { dbType: 'DATE', scalarType: 'datetime', arity: 'scalar' })
+diff --git a/packages/adapter-pg/src/conversion.ts b/packages/adapter-pg/src/conversion.ts
+index a859b086f400..e9888618a5ff 100644
+--- a/packages/adapter-pg/src/conversion.ts
++++ b/packages/adapter-pg/src/conversion.ts
+@@ -299,7 +299,13 @@ function normalize_numeric(numeric: string): string {
+  */
+ 
+ function normalize_date(date: string): string {
+-  return date
++  const bc = /^(\d+)(-\d{2}-\d{2}) BC$/.exec(date)
++  if (!bc) {
++    return date
++  }
++  const year = Number(bc[1]) - 1
++  const isoYear = year === 0 ? '0000' : `-${String(year).padStart(6, '0')}`
++  return isoYear + bc[2]
+ }
+ 
+ /*
+@@ -482,7 +488,10 @@ function formatDateTime(date: Date): string {
+ 
+ function formatDate(date: Date): string {
+   const pad = (n: number, z = 2) => String(n).padStart(z, '0')
+-  return pad(date.getUTCFullYear(), 4) + '-' + pad(date.getUTCMonth() + 1) + '-' + pad(date.getUTCDate())
++  const year = date.getUTCFullYear()
++  const pgYear = year <= 0 ? 1 - year : year
++  const suffix = year <= 0 ? ' BC' : ''
++  return `${pad(pgYear, 4)}-${pad(date.getUTCMonth() + 1)}-${pad(date.getUTCDate())}${suffix}`
+ }
+ 
+ function formatTime(date: Date): string {

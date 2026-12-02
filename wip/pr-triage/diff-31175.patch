@@ -1,0 +1,35 @@
+diff --git a/packages/2-sql-family/5-runtime/src/runtime-transaction.ts b/packages/2-sql-family/5-runtime/src/runtime-transaction.ts
+index a7bcd6e42878..a448529f6273 100644
+--- a/packages/2-sql-family/5-runtime/src/runtime-transaction.ts
++++ b/packages/2-sql-family/5-runtime/src/runtime-transaction.ts
+@@ -279,7 +279,7 @@ export class OuterTransaction extends TransactionBase {
+   }
+ 
+   async commit(): Promise<void> {
+-    if (this.timeout !== undefined) this.assertOpen();
++    this.assertOpen();
+     this.assertAcceptsStatements();
+     this.stopDeadline();
+     this.commitAttempted = true;
+diff --git a/packages/2-sql-family/5-runtime/test/transaction-closed-statements.test.ts b/packages/2-sql-family/5-runtime/test/transaction-closed-statements.test.ts
+index 665a6db3c160..c094be1e20ef 100644
+--- a/packages/2-sql-family/5-runtime/test/transaction-closed-statements.test.ts
++++ b/packages/2-sql-family/5-runtime/test/transaction-closed-statements.test.ts
+@@ -192,6 +192,17 @@ describe('withTransaction when the callback returns', () => {
+ });
+ 
+ describe('a transaction from connection.transaction()', () => {
++  it('refuses commit() after rollback() on an untimed transaction', async () => {
++    const setup = createSetup();
++    const connection = await setup.runtime.connection();
++    const transaction = await connection.transaction();
++
++    await transaction.rollback();
++    await expect(transaction.commit()).rejects.toMatchObject(transactionClosed);
++    expect(setup.driver.execute).not.toHaveBeenCalled();
++    await connection.release();
++  });
++
+   it.each(['commit', 'rollback'] as const)(
+     'refuses a statement sent after %s() is called',
+     async (end) => {

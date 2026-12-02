@@ -1,0 +1,533 @@
+diff --git a/packages/adapter-pg/package.json b/packages/adapter-pg/package.json
+index 18c99696018f..108737f39983 100644
+--- a/packages/adapter-pg/package.json
++++ b/packages/adapter-pg/package.json
+@@ -38,6 +38,7 @@
+   "dependencies": {
+     "@prisma/driver-adapter-utils": "workspace:*",
+     "pg": "^8.16.3",
++    "pg-connection-string": "^2.9.1",
+     "postgres-array": "3.0.4",
+     "@types/pg": "^8.16.0"
+   },
+diff --git a/packages/adapter-pg/src/__tests__/pg.test.ts b/packages/adapter-pg/src/__tests__/pg.test.ts
+index 451005039372..3dc84a30bed7 100644
+--- a/packages/adapter-pg/src/__tests__/pg.test.ts
++++ b/packages/adapter-pg/src/__tests__/pg.test.ts
+@@ -152,4 +152,76 @@ describe('PrismaPgAdapterFactory', () => {
+ 
+     await adapter.dispose()
+   })
++
++  it('should extract server address and port from connection config', async () => {
++    const config: pg.PoolConfig = { user: 'test', password: 'test', database: 'test', port: 5432, host: 'localhost' }
++    const factory = new PrismaPgAdapterFactory(config)
++    const adapter = await factory.connect()
++
++    const connectionInfo = adapter.getConnectionInfo()
++
++    expect(connectionInfo.serverAddress).toBe('localhost')
++    expect(connectionInfo.serverPort).toBe(5432)
++    expect(connectionInfo.supportsRelationJoins).toBe(true)
++
++    await adapter.dispose()
++  })
++
++  it('should extract server address and port from connection string', async () => {
++    const connectionString = 'postgresql://test:test@db.example.com:3456/test'
++    const factory = new PrismaPgAdapterFactory(connectionString)
++    const adapter = await factory.connect()
++
++    const connectionInfo = adapter.getConnectionInfo()
++
++    expect(connectionInfo.serverAddress).toBe('db.example.com')
++    expect(connectionInfo.serverPort).toBe(3456)
++    expect(connectionInfo.supportsRelationJoins).toBe(true)
++
++    await adapter.dispose()
++  })
++
++  it('should handle connection info without host and port', async () => {
++    const config: pg.PoolConfig = { user: 'test', password: 'test', database: 'test' }
++    const factory = new PrismaPgAdapterFactory(config)
++    const adapter = await factory.connect()
++
++    const connectionInfo = adapter.getConnectionInfo()
++
++    expect(connectionInfo.serverAddress).toBeUndefined()
++    expect(connectionInfo.serverPort).toBeUndefined()
++    expect(connectionInfo.supportsRelationJoins).toBe(true)
++
++    await adapter.dispose()
++  })
++
++  it('should include schema name in connection info when provided', async () => {
++    const config: pg.PoolConfig = { user: 'test', password: 'test', database: 'test', port: 5432, host: 'localhost' }
++    const factory = new PrismaPgAdapterFactory(config, { schema: 'custom_schema' })
++    const adapter = await factory.connect()
++
++    const connectionInfo = adapter.getConnectionInfo()
++
++    expect(connectionInfo.schemaName).toBe('custom_schema')
++    expect(connectionInfo.serverAddress).toBe('localhost')
++    expect(connectionInfo.serverPort).toBe(5432)
++    expect(connectionInfo.supportsRelationJoins).toBe(true)
++
++    await adapter.dispose()
++  })
++
++  it('should extract connection info from external Pool', async () => {
++    const pool = new pg.Pool({ user: 'test', password: 'test', database: 'test', port: 9999, host: 'external-host' })
++    const factory = new PrismaPgAdapterFactory(pool)
++    const adapter = await factory.connect()
++
++    const connectionInfo = adapter.getConnectionInfo()
++
++    expect(connectionInfo.serverAddress).toBe('external-host')
++    expect(connectionInfo.serverPort).toBe(9999)
++    expect(connectionInfo.supportsRelationJoins).toBe(true)
++
++    await adapter.dispose()
++    await pool.end()
++  })
+ })
+diff --git a/packages/adapter-pg/src/pg.ts b/packages/adapter-pg/src/pg.ts
+index 6a677bdad614..883f275284b7 100644
+--- a/packages/adapter-pg/src/pg.ts
++++ b/packages/adapter-pg/src/pg.ts
+@@ -15,6 +15,7 @@ import type {
+ import { Debug, DriverAdapterError } from '@prisma/driver-adapter-utils'
+ // @ts-ignore: this is used to avoid the `Module '"<path>/node_modules/@types/pg/index"' has no default export.` error.
+ import pg from 'pg'
++import { parse as parseConnectionString } from 'pg-connection-string'
+ 
+ import { name as packageName } from '../package.json'
+ import { FIRST_NORMAL_OBJECT_ID } from './constants'
+@@ -197,12 +198,15 @@ export type UserDefinedTypeParser = (oid: number, value: unknown, adapter: SqlQu
+ export type StatementNameGenerator = (query: SqlQuery) => string
+ 
+ export class PrismaPgAdapter extends PgQueryable<StdClient> implements SqlDriverAdapter {
++  readonly #connectionInfo: ConnectionInfo
++
+   constructor(
+     client: StdClient,
+     protected readonly pgOptions?: PrismaPgOptions,
+     private readonly release?: () => Promise<void>,
+   ) {
+     super(client)
++    this.#connectionInfo = this.#extractConnectionInfo()
+   }
+ 
+   async startTransaction(isolationLevel?: IsolationLevel): Promise<Transaction> {
+@@ -259,11 +263,47 @@ export class PrismaPgAdapter extends PgQueryable<StdClient> implements SqlDriver
+     }
+   }
+ 
+-  getConnectionInfo(): ConnectionInfo {
+-    return {
++  #extractConnectionInfo(): ConnectionInfo {
++    const info: ConnectionInfo = {
+       schemaName: this.pgOptions?.schema,
+       supportsRelationJoins: true,
+     }
++
++    const { host, port, connectionString } = this.client.options
++
++    if (host) {
++      info.serverAddress = host
++    }
++
++    if (port) {
++      info.serverPort = port
++    }
++
++    if (connectionString && (info.serverAddress === undefined || info.serverPort === undefined)) {
++      try {
++        const parsed = parseConnectionString(connectionString)
++
++        if (info.serverAddress === undefined && parsed.host) {
++          info.serverAddress = parsed.host
++        }
++
++        if (info.serverPort === undefined && parsed.port) {
++          const parsedPort = Number(parsed.port)
++          if (Number.isInteger(parsedPort)) {
++            info.serverPort = parsedPort
++          }
++        }
++      } catch {
++        // A malformed connection string fails later when connecting; it must
++        // not prevent the adapter from being constructed.
++      }
++    }
++
++    return info
++  }
++
++  getConnectionInfo(): ConnectionInfo {
++    return this.#connectionInfo
+   }
+ 
+   async dispose(): Promise<void> {
+diff --git a/packages/client-engine-runtime/src/interpreter/query-interpreter.ts b/packages/client-engine-runtime/src/interpreter/query-interpreter.ts
+index 4de234cb66fb..b6f829b33bbb 100644
+--- a/packages/client-engine-runtime/src/interpreter/query-interpreter.ts
++++ b/packages/client-engine-runtime/src/interpreter/query-interpreter.ts
+@@ -548,6 +548,7 @@ export class QueryInterpreter {
+       provider: this.#provider ?? queryable.provider,
+       tracingHelper: this.#tracingHelper,
+       onQuery: this.#onQuery,
++      connectionInfo: this.#connectionInfo,
+     })
+   }
+ }
+diff --git a/packages/client-engine-runtime/src/tracing.test.ts b/packages/client-engine-runtime/src/tracing.test.ts
+new file mode 100644
+index 000000000000..29ccb6261e50
+--- /dev/null
++++ b/packages/client-engine-runtime/src/tracing.test.ts
+@@ -0,0 +1,166 @@
++import { SpanKind } from '@opentelemetry/api'
++import type { ConnectionInfo } from '@prisma/driver-adapter-utils'
++import { describe, expect, it, vi } from 'vitest'
++
++import type { TracingHelper } from './tracing'
++import { withQuerySpanAndEvent } from './tracing'
++
++describe('withQuerySpanAndEvent', () => {
++  it('should add server.address and server.port attributes when connectionInfo is provided', async () => {
++    const spanOptions = vi.fn()
++    const mockTracingHelper: TracingHelper = {
++      isEnabled: () => true,
++      runInChildSpan: vi.fn((options, callback) => {
++        spanOptions(options)
++        return callback()
++      }),
++    }
++
++    const connectionInfo: ConnectionInfo = {
++      supportsRelationJoins: true,
++      serverAddress: 'localhost',
++      serverPort: 5432,
++    }
++
++    await withQuerySpanAndEvent({
++      query: { sql: 'SELECT 1', args: [], argTypes: [] },
++      tracingHelper: mockTracingHelper,
++      provider: 'postgres',
++      execute: () => Promise.resolve('result'),
++      connectionInfo,
++    })
++
++    expect(spanOptions).toHaveBeenCalledWith({
++      name: 'db_query',
++      kind: SpanKind.CLIENT,
++      attributes: {
++        'db.query.text': 'SELECT 1',
++        'db.system.name': 'postgresql',
++        'server.address': 'localhost',
++        'server.port': 5432,
++      },
++    })
++  })
++
++  it('should not add server.address and server.port attributes when connectionInfo is not provided', async () => {
++    const spanOptions = vi.fn()
++    const mockTracingHelper: TracingHelper = {
++      isEnabled: () => true,
++      runInChildSpan: vi.fn((options, callback) => {
++        spanOptions(options)
++        return callback()
++      }),
++    }
++
++    await withQuerySpanAndEvent({
++      query: { sql: 'SELECT 1', args: [], argTypes: [] },
++      tracingHelper: mockTracingHelper,
++      provider: 'postgres',
++      execute: () => Promise.resolve('result'),
++    })
++
++    expect(spanOptions).toHaveBeenCalledWith({
++      name: 'db_query',
++      kind: SpanKind.CLIENT,
++      attributes: {
++        'db.query.text': 'SELECT 1',
++        'db.system.name': 'postgresql',
++      },
++    })
++  })
++
++  it('should add only server.address when only address is provided', async () => {
++    const spanOptions = vi.fn()
++    const mockTracingHelper: TracingHelper = {
++      isEnabled: () => true,
++      runInChildSpan: vi.fn((options, callback) => {
++        spanOptions(options)
++        return callback()
++      }),
++    }
++
++    const connectionInfo: ConnectionInfo = {
++      supportsRelationJoins: true,
++      serverAddress: 'localhost',
++    }
++
++    await withQuerySpanAndEvent({
++      query: { sql: 'SELECT 1', args: [], argTypes: [] },
++      tracingHelper: mockTracingHelper,
++      provider: 'postgres',
++      execute: () => Promise.resolve('result'),
++      connectionInfo,
++    })
++
++    expect(spanOptions).toHaveBeenCalledWith({
++      name: 'db_query',
++      kind: SpanKind.CLIENT,
++      attributes: {
++        'db.query.text': 'SELECT 1',
++        'db.system.name': 'postgresql',
++        'server.address': 'localhost',
++      },
++    })
++  })
++
++  it('should add only server.port when only port is provided', async () => {
++    const spanOptions = vi.fn()
++    const mockTracingHelper: TracingHelper = {
++      isEnabled: () => true,
++      runInChildSpan: vi.fn((options, callback) => {
++        spanOptions(options)
++        return callback()
++      }),
++    }
++
++    const connectionInfo: ConnectionInfo = {
++      supportsRelationJoins: true,
++      serverPort: 5432,
++    }
++
++    await withQuerySpanAndEvent({
++      query: { sql: 'SELECT 1', args: [], argTypes: [] },
++      tracingHelper: mockTracingHelper,
++      provider: 'postgres',
++      execute: () => Promise.resolve('result'),
++      connectionInfo,
++    })
++
++    expect(spanOptions).toHaveBeenCalledWith({
++      name: 'db_query',
++      kind: SpanKind.CLIENT,
++      attributes: {
++        'db.query.text': 'SELECT 1',
++        'db.system.name': 'postgresql',
++        'server.port': 5432,
++      },
++    })
++  })
++
++  it('should not add attributes when tracing is disabled', async () => {
++    const spanOptions = vi.fn()
++    const mockTracingHelper: TracingHelper = {
++      isEnabled: () => false,
++      runInChildSpan: vi.fn((options, callback) => {
++        spanOptions(options)
++        return callback()
++      }),
++    }
++
++    const connectionInfo: ConnectionInfo = {
++      supportsRelationJoins: true,
++      serverAddress: 'localhost',
++      serverPort: 5432,
++    }
++
++    await withQuerySpanAndEvent({
++      query: { sql: 'SELECT 1', args: [], argTypes: [] },
++      tracingHelper: mockTracingHelper,
++      provider: 'postgres',
++      execute: () => Promise.resolve('result'),
++      connectionInfo,
++    })
++
++    expect(spanOptions).not.toHaveBeenCalled()
++  })
++})
+diff --git a/packages/client-engine-runtime/src/tracing.ts b/packages/client-engine-runtime/src/tracing.ts
+index 5be434403c3d..62f9bd3a4c8a 100644
+--- a/packages/client-engine-runtime/src/tracing.ts
++++ b/packages/client-engine-runtime/src/tracing.ts
+@@ -1,5 +1,5 @@
+ import { type Context, type Span, SpanKind, type SpanOptions } from '@opentelemetry/api'
+-import type { SqlQuery } from '@prisma/driver-adapter-utils'
++import type { ConnectionInfo, SqlQuery } from '@prisma/driver-adapter-utils'
+ 
+ import { QueryEvent } from './events'
+ import type { SchemaProvider } from './schema'
+@@ -50,12 +50,14 @@ export async function withQuerySpanAndEvent<T>({
+   provider,
+   onQuery,
+   execute,
++  connectionInfo,
+ }: {
+   query: DeepReadonly<SqlQuery>
+   tracingHelper: TracingHelper
+   provider: SchemaProvider
+   onQuery?: (event: QueryEvent) => void
+   execute: () => Promise<T>
++  connectionInfo?: ConnectionInfo
+ }): Promise<T> {
+   const callback =
+     onQuery === undefined
+@@ -80,14 +82,24 @@ export async function withQuerySpanAndEvent<T>({
+     return callback()
+   }
+ 
++  const attributes: Record<string, string | number> = {
++    'db.query.text': query.sql,
++    'db.system.name': providerToOtelSystem(provider),
++  }
++
++  if (connectionInfo?.serverAddress) {
++    attributes['server.address'] = connectionInfo.serverAddress
++  }
++
++  if (connectionInfo?.serverPort) {
++    attributes['server.port'] = connectionInfo.serverPort
++  }
++
+   return await tracingHelper.runInChildSpan(
+     {
+       name: 'db_query',
+       kind: SpanKind.CLIENT,
+-      attributes: {
+-        'db.query.text': query.sql,
+-        'db.system.name': providerToOtelSystem(provider),
+-      },
++      attributes,
+     },
+     callback,
+   )
+diff --git a/packages/client-engine-runtime/src/transaction-manager/transaction-manager.ts b/packages/client-engine-runtime/src/transaction-manager/transaction-manager.ts
+index 70b96403406d..123b7a84a643 100644
+--- a/packages/client-engine-runtime/src/transaction-manager/transaction-manager.ts
++++ b/packages/client-engine-runtime/src/transaction-manager/transaction-manager.ts
+@@ -1,5 +1,5 @@
+ import { Debug } from '@prisma/debug'
+-import { SqlDriverAdapter, SqlQuery, SqlQueryable, Transaction } from '@prisma/driver-adapter-utils'
++import { ConnectionInfo, SqlDriverAdapter, SqlQuery, SqlQueryable, Transaction } from '@prisma/driver-adapter-utils'
+ 
+ import { randomUUID } from '../crypto'
+ import { QueryEvent } from '../events'
+@@ -103,6 +103,7 @@ export class TransactionManager {
+   private readonly tracingHelper: TracingHelper
+   readonly #onQuery?: (event: QueryEvent) => void
+   readonly #provider?: SchemaProvider
++  readonly #connectionInfo?: ConnectionInfo
+ 
+   constructor({
+     driverAdapter,
+@@ -122,6 +123,7 @@ export class TransactionManager {
+     this.tracingHelper = tracingHelper
+     this.#onQuery = onQuery
+     this.#provider = provider
++    this.#connectionInfo = driverAdapter.getConnectionInfo?.()
+   }
+ 
+   /**
+@@ -595,6 +597,7 @@ export class TransactionManager {
+       provider: this.#provider ?? queryable.provider,
+       tracingHelper: this.tracingHelper,
+       onQuery: this.#onQuery,
++      connectionInfo: this.#connectionInfo,
+     })
+   }
+ }
+diff --git a/packages/client/tests/functional/tracing/tests.ts b/packages/client/tests/functional/tracing/tests.ts
+index 469b0086417f..669f113ef36c 100644
+--- a/packages/client/tests/functional/tracing/tests.ts
++++ b/packages/client/tests/functional/tracing/tests.ts
+@@ -127,6 +127,16 @@ testMatrix.setupTestSuite(
+         ['js_d1', 'js_libsql', 'js_planetscale', 'js_mssql', 'js_mariadb'].includes(driverAdapter)) ||
+       (clientEngineExecutor === 'remote' && [Providers.SQLSERVER, Providers.MYSQL].includes(provider))
+ 
++    // The pg driver adapter reports the server address and port on the
++    // connection info, which surface as `server.address` / `server.port`
++    // attributes on `db_query` spans. It backs the `js_pg` and
++    // `js_pg_cockroachdb` flavors as well as the remote executor for
++    // PostgreSQL and CockroachDB.
++    const usesPgAdapter =
++      driverAdapter === AdapterProviders.JS_PG ||
++      driverAdapter === AdapterProviders.JS_PG_COCKROACHDB ||
++      (clientEngineExecutor === 'remote' && [Providers.POSTGRESQL, Providers.COCKROACHDB].includes(provider))
++
+     beforeEach(async () => {
+       await prisma.$connect()
+       inMemorySpanExporter.reset()
+@@ -161,6 +171,11 @@ testMatrix.setupTestSuite(
+         span.attributes['db.operation.name'] = expect.toBeString()
+       }
+ 
++      if (usesPgAdapter) {
++        span.attributes['server.address'] = expect.toBeString()
++        span.attributes['server.port'] = expect.toBeNumber()
++      }
++
+       return span
+     }
+ 
+diff --git a/packages/driver-adapter-utils/src/types.ts b/packages/driver-adapter-utils/src/types.ts
+index 21979fb7beab..08b399278db1 100644
+--- a/packages/driver-adapter-utils/src/types.ts
++++ b/packages/driver-adapter-utils/src/types.ts
+@@ -197,6 +197,8 @@ export type ConnectionInfo = {
+   schemaName?: string
+   maxBindValues?: number
+   supportsRelationJoins: boolean
++  serverAddress?: string
++  serverPort?: number
+ }
+ 
+ export type Provider = 'mysql' | 'postgres' | 'sqlite' | 'sqlserver'
+diff --git a/pnpm-lock.yaml b/pnpm-lock.yaml
+index 329dc31e3b16..dcf93d6ec141 100644
+--- a/pnpm-lock.yaml
++++ b/pnpm-lock.yaml
+@@ -318,6 +318,9 @@ importers:
+       pg:
+         specifier: ^8.16.3
+         version: 8.16.3
++      pg-connection-string:
++        specifier: ^2.9.1
++        version: 2.9.1
+       postgres-array:
+         specifier: 3.0.4
+         version: 3.0.4
+@@ -7557,9 +7560,6 @@ packages:
+   pg-cloudflare@1.2.7:
+     resolution: {integrity: sha512-YgCtzMH0ptvZJslLM1ffsY4EuGaU0cx4XSdXLRFae8bPP4dS5xL1tNB3k2o/N64cHJpwU7dxKli/nZ2lUa5fLg==}
+ 
+-  pg-connection-string@2.7.0:
+-    resolution: {integrity: sha512-PI2W9mv53rXJQEOb8xNR8lH7Hr+EKa6oJa38zsK0S/ky2er16ios1wLKhZyxzD7jUReiWokc9WK5nxSnC7W1TA==}
+-
+   pg-connection-string@2.9.1:
+     resolution: {integrity: sha512-nkc6NpDcvPVpZXxrreI/FOtX3XemeLl8E0qFr6F2Lrm/I8WOnaWNhIPK2Z7OHpw7gh5XJThi6j6ppgNoaT1w4w==}
+ 
+@@ -15081,8 +15081,6 @@ snapshots:
+   pg-cloudflare@1.2.7:
+     optional: true
+ 
+-  pg-connection-string@2.7.0: {}
+-
+   pg-connection-string@2.9.1: {}
+ 
+   pg-int8@1.0.1: {}
+@@ -15125,7 +15123,7 @@ snapshots:
+ 
+   pg@8.14.1:
+     dependencies:
+-      pg-connection-string: 2.7.0
++      pg-connection-string: 2.9.1
+       pg-pool: 3.8.0(pg@8.14.1)
+       pg-protocol: 1.8.0
+       pg-types: 2.2.0

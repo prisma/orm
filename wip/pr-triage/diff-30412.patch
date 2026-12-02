@@ -1,0 +1,72 @@
+diff --git a/packages/adapter-pg/src/__tests__/conversion.test.ts b/packages/adapter-pg/src/__tests__/conversion.test.ts
+index f8b09079681b..f7a7a217e36f 100644
+--- a/packages/adapter-pg/src/__tests__/conversion.test.ts
++++ b/packages/adapter-pg/src/__tests__/conversion.test.ts
+@@ -1,7 +1,7 @@
+ import pg from 'pg'
+ import { describe, expect, it } from 'vitest'
+ 
+-import { customParsers, mapArg } from '../conversion'
++import { customParsers, mapArg, normalize_timestamp, normalize_timestamptz } from '../conversion'
+ 
+ describe('mapArg', () => {
+   it('converts a date with a 4-digit year (value >= 1000-01-01) to the correct date', () => {
+@@ -66,3 +66,35 @@ describe('customParsers', () => {
+     },
+   )
+ })
++
++describe('normalize_timestamp', () => {
++  it('leaves standard 4-digit years unaffected', () => {
++    expect(normalize_timestamp('2026-09-02 05:00:00')).toBe('2026-09-02T05:00:00+00:00')
++  })
++
++  it.each([
++    ['10000-01-01 00:00:00', '+010000-01-01T00:00:00+00:00'],
++    ['99999-12-31 23:59:59', '+099999-12-31T23:59:59+00:00'],
++    ['202609-02-05 05:00:00', '+202609-02-05T05:00:00+00:00'],
++  ])('formats expanded year %s as %s', (input, expected) => {
++    const result = normalize_timestamp(input)
++    expect(result).toBe(expected)
++    expect(Number.isNaN(new Date(result).getTime())).toBe(false)
++  })
++})
++
++describe('normalize_timestamptz', () => {
++  it('leaves standard 4-digit years unaffected', () => {
++    expect(normalize_timestamptz('2026-09-02 05:00:00+00')).toBe('2026-09-02T05:00:00+00:00')
++  })
++
++  it.each([
++    ['10000-01-01 00:00:00+00', '+010000-01-01T00:00:00+00:00'],
++    ['99999-12-31 23:59:59+00', '+099999-12-31T23:59:59+00:00'],
++    ['202609-02-05 05:00:00+00', '+202609-02-05T05:00:00+00:00'],
++  ])('formats expanded year %s as %s', (input, expected) => {
++    const result = normalize_timestamptz(input)
++    expect(result).toBe(expected)
++    expect(Number.isNaN(new Date(result).getTime())).toBe(false)
++  })
++})
+diff --git a/packages/adapter-pg/src/conversion.ts b/packages/adapter-pg/src/conversion.ts
+index a859b086f400..94f4f5e3c740 100644
+--- a/packages/adapter-pg/src/conversion.ts
++++ b/packages/adapter-pg/src/conversion.ts
+@@ -307,12 +307,14 @@ function normalize_date(date: string): string {
+  * ex: 1996-12-19T16:39:57-08:00
+  */
+ 
+-function normalize_timestamp(time: string): string {
+-  return `${time.replace(' ', 'T')}+00:00`
++export function normalize_timestamp(time: string): string {
++  const iso = `${time.replace(' ', 'T')}+00:00`
++  return iso.replace(/^(\d{5,})(?=-)/, (_, year: string) => `+${year.padStart(6, '0')}`)
+ }
+ 
+-function normalize_timestamptz(time: string): string {
+-  return time.replace(' ', 'T').replace(/[+-]\d{2}(:\d{2})?$/, '+00:00')
++export function normalize_timestamptz(time: string): string {
++  const iso = time.replace(' ', 'T').replace(/[+-]\d{2}(:\d{2})?$/, '+00:00')
++  return iso.replace(/^(\d{5,})(?=-)/, (_, year: string) => `+${year.padStart(6, '0')}`)
+ }
+ 
+ /*

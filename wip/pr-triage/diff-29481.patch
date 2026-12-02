@@ -1,0 +1,239 @@
+diff --git a/packages/adapter-pg/src/__tests__/conversion.test.ts b/packages/adapter-pg/src/__tests__/conversion.test.ts
+index e438c2e405df..87c629c67168 100644
+--- a/packages/adapter-pg/src/__tests__/conversion.test.ts
++++ b/packages/adapter-pg/src/__tests__/conversion.test.ts
+@@ -1,6 +1,9 @@
+ import { describe, expect, it } from 'vitest'
+ 
+-import { mapArg } from '../conversion'
++import { customParsers, mapArg } from '../conversion'
++
++const TIMESTAMPTZ_OID = 1184 // pg ScalarColumnType.TIMESTAMPTZ
++const TIMESTAMPTZ_ARRAY_OID = 1185 // pg ArrayColumnType.TIMESTAMPTZ_ARRAY
+ 
+ describe('mapArg', () => {
+   it('converts a date with a 4-digit year (value >= 1000-01-01) to the correct date', () => {
+@@ -24,18 +27,67 @@ describe('mapArg', () => {
+   it('converts a date with a 4-digit year (value >= 1000-01-01) to the correct datetime', () => {
+     const date = new Date('1999-12-31T23:59:59.999Z')
+     const result = mapArg(date, { dbType: 'DATETIME', scalarType: 'datetime', arity: 'scalar' })
+-    expect(result).toBe('1999-12-31 23:59:59.999')
++    expect(result).toBe('1999-12-31 23:59:59.999+00:00')
+   })
+ 
+   it('converts a date with a 3-digit year (0100-01-01 <= value < 1000-01-01) to the correct datetime', () => {
+     const date = new Date('0999-12-31T23:59:59.999Z')
+     const result = mapArg(date, { dbType: 'DATETIME', scalarType: 'datetime', arity: 'scalar' })
+-    expect(result).toBe('0999-12-31 23:59:59.999')
++    expect(result).toBe('0999-12-31 23:59:59.999+00:00')
+   })
+ 
+   it('converts a date with a 2-digit year (0000-01-01 <= value < 0100-01-01) to the correct datetime', () => {
+     const date = new Date('0099-12-31T23:59:59.999Z')
+     const result = mapArg(date, { dbType: 'DATETIME', scalarType: 'datetime', arity: 'scalar' })
+-    expect(result).toBe('0099-12-31 23:59:59.999')
++    expect(result).toBe('0099-12-31 23:59:59.999+00:00')
++  })
++})
++
++describe('normalize_timestamptz', () => {
++  const parse = customParsers[TIMESTAMPTZ_OID] as (s: string) => string
++
++  it('converts a UTC-6 session offset to UTC', () => {
++    // PostgreSQL returns '2025-11-24 09:26:34.887-06' in a UTC-6 session;
++    // the actual instant is 15:26:34.887 UTC.  The previous implementation just
++    // swapped the offset label to '+00:00' without adjusting the time, producing
++    // the wrong instant.  See: https://github.com/prisma/prisma/issues/26786
++    expect(parse('2025-11-24 09:26:34.887-06')).toBe('2025-11-24T15:26:34.887+00:00')
++  })
++
++  it('converts a UTC+5:30 session offset to UTC', () => {
++    // '2024-01-01 20:30:00+05:30' represents 15:00:00 UTC.
++    expect(parse('2024-01-01 20:30:00+05:30')).toBe('2024-01-01T15:00:00.000+00:00')
++  })
++
++  it('is a no-op for values already in UTC (bare +00 suffix)', () => {
++    expect(parse('2024-06-15 12:00:00+00')).toBe('2024-06-15T12:00:00.000+00:00')
++  })
++
++  it('preserves sub-second precision when converting across midnight', () => {
++    expect(parse('2024-03-10 23:59:59.123-01')).toBe('2024-03-11T00:59:59.123+00:00')
++  })
++
++  it('preserves microsecond (6-digit) precision that JavaScript Date cannot represent', () => {
++    // PostgreSQL supports up to 6 fractional digits; JS Date only handles 3.
++    // The extra digits must survive the UTC conversion unchanged.
++    expect(parse('2025-11-24 09:26:34.887654-06')).toBe('2025-11-24T15:26:34.887654+00:00')
++  })
++
++  it('normalises LMT-era offsets with seconds component (e.g. +05:53:20)', () => {
++    // Some historical timezone abbreviations include a seconds component that
++    // JS Date.parse cannot handle. The seconds component should be dropped and
++    // the remaining ±HH:MM offset used for the conversion.
++    expect(parse('1900-01-01 10:00:00+05:53:20')).toBe('1900-01-01T04:06:40.000+00:00')
++  })
++})
++
++describe('normalize_timestamptz array path', () => {
++  const parseArray = customParsers[TIMESTAMPTZ_ARRAY_OID] as (s: string) => string[]
++
++  it('converts each element of a timestamptz[] literal to UTC', () => {
++    expect(parseArray('{"2025-11-24 09:26:34.887-06","2024-06-15 12:00:00+00"}')).toEqual([
++      '2025-11-24T15:26:34.887+00:00',
++      '2024-06-15T12:00:00.000+00:00',
++    ])
+   })
+ })
+diff --git a/packages/adapter-pg/src/conversion.ts b/packages/adapter-pg/src/conversion.ts
+index 2bf2183a9578..62388ffd05c5 100644
+--- a/packages/adapter-pg/src/conversion.ts
++++ b/packages/adapter-pg/src/conversion.ts
+@@ -310,7 +310,38 @@ function normalize_timestamp(time: string): string {
+ }
+ 
+ function normalize_timestamptz(time: string): string {
+-  return time.replace(' ', 'T').replace(/[+-]\d{2}(:\d{2})?$/, '+00:00')
++  // PostgreSQL returns TIMESTAMPTZ values in the session timezone (e.g. '2024-01-01 09:26:34-06').
++  // We must convert to UTC rather than merely swapping the offset label.
++  const withSeparator = time.replace(' ', 'T')
++  // Normalise bare hour offsets (e.g. '-06') and hour-with-seconds offsets
++  // (e.g. '+05:53:20', emitted for LMT-era historical timezones) to ±HH:MM so
++  // that Date.parse can handle them. The seconds component is dropped because
++  // JS Date does not support sub-minute offsets and the fractional-second error
++  // is negligible for real-world timestamps.
++  const withFullOffset = withSeparator
++    .replace(/([+-]\d{2}):(\d{2}):\d{2}$/, '$1:$2')
++    .replace(/([+-]\d{2})$/, '$1:00')
++  // JavaScript Date only handles millisecond (3-digit) precision. Extract any extra fractional
++  // digits and reattach after conversion — fractional seconds are unchanged by a timezone shift.
++  const fracMatch = withFullOffset.match(/\.(\d{4,})/)
++  if (fracMatch) {
++    const fullFrac = fracMatch[1]
++    const trimmed = withFullOffset.replace(/\.(\d{4,})/, '.' + fullFrac.slice(0, 3))
++    const d = new Date(trimmed)
++    if (!isNaN(d.getTime())) {
++      return d.toISOString().replace(/\.\d{3}Z$/, '.' + fullFrac + '+00:00')
++    }
++  } else {
++    const d = new Date(withFullOffset)
++    if (!isNaN(d.getTime())) {
++      return d.toISOString().replace(/Z$/, '+00:00')
++    }
++  }
++  // Fallback for any input that Date.parse cannot handle: preserve the
++  // original string with the separator normalised to 'T' and the offset
++  // label rewritten to '+00:00'. This matches the old behaviour and avoids
++  // a thrown RangeError propagating to the caller.
++  return withSeparator.replace(/[+-]\d{2}(:\d{2})?(:\d{2})?$/, '+00:00')
+ }
+ 
+ /*
+@@ -446,6 +477,11 @@ export function mapArg<A>(arg: A | Date, argType: ArgType): null | unknown[] | s
+ function formatDateTime(date: Date): string {
+   const pad = (n: number, z = 2) => String(n).padStart(z, '0')
+   const ms = date.getUTCMilliseconds()
++  // The '+00:00' suffix tells PostgreSQL that the value is UTC.
++  // For TIMESTAMP WITHOUT TIME ZONE columns PostgreSQL silently ignores the offset,
++  // so this suffix is a safe no-op for those columns while being critical for TIMESTAMPTZ
++  // columns when the database server is not running in the UTC timezone.
++  // See: https://github.com/prisma/prisma/issues/28629
+   return (
+     pad(date.getUTCFullYear(), 4) +
+     '-' +
+@@ -458,7 +494,8 @@ function formatDateTime(date: Date): string {
+     pad(date.getUTCMinutes()) +
+     ':' +
+     pad(date.getUTCSeconds()) +
+-    (ms ? '.' + String(ms).padStart(3, '0') : '')
++    (ms ? '.' + String(ms).padStart(3, '0') : '') +
++    '+00:00'
+   )
+ }
+ 
+diff --git a/packages/client/tests/functional/issues/26786-pg-timestamptz-non-utc/_matrix.ts b/packages/client/tests/functional/issues/26786-pg-timestamptz-non-utc/_matrix.ts
+new file mode 100644
+index 000000000000..e0b8310fd2b4
+--- /dev/null
++++ b/packages/client/tests/functional/issues/26786-pg-timestamptz-non-utc/_matrix.ts
+@@ -0,0 +1,4 @@
++import { defineMatrix } from '../../_utils/defineMatrix'
++import { Providers } from '../../_utils/providers'
++
++export default defineMatrix(() => [[{ provider: Providers.POSTGRESQL }]])
+diff --git a/packages/client/tests/functional/issues/26786-pg-timestamptz-non-utc/prisma/_schema.ts b/packages/client/tests/functional/issues/26786-pg-timestamptz-non-utc/prisma/_schema.ts
+new file mode 100644
+index 000000000000..3d7fe78444a1
+--- /dev/null
++++ b/packages/client/tests/functional/issues/26786-pg-timestamptz-non-utc/prisma/_schema.ts
+@@ -0,0 +1,18 @@
++import testMatrix from '../_matrix'
++
++export default testMatrix.setupSchema(({ provider }) => {
++  return /* Prisma */ `
++    generator client {
++      provider = "prisma-client-js"
++    }
++
++    datasource db {
++      provider = "${provider}"
++    }
++
++    model Event {
++      id          Int      @id @default(autoincrement())
++      happenedAt  DateTime @db.Timestamptz
++    }
++  `
++})
+diff --git a/packages/client/tests/functional/issues/26786-pg-timestamptz-non-utc/test.ts b/packages/client/tests/functional/issues/26786-pg-timestamptz-non-utc/test.ts
+new file mode 100644
+index 000000000000..f2cc7c4a5dd9
+--- /dev/null
++++ b/packages/client/tests/functional/issues/26786-pg-timestamptz-non-utc/test.ts
+@@ -0,0 +1,47 @@
++import testMatrix from './_matrix'
++// @ts-ignore
++import type { PrismaClient } from './generated/prisma/client'
++
++declare let prisma: PrismaClient
++
++// Regression test for:
++//   https://github.com/prisma/prisma/issues/26786 (read: offset swapped instead of UTC-converted)
++//   https://github.com/prisma/prisma/issues/28629 (write: no UTC marker on stored value)
++testMatrix.setupTestSuite(
++  () => {
++    // A fixed UTC instant used throughout this suite.
++    const UTC_ISO = '2025-11-24T15:26:34.887Z'
++    const utcDate = new Date(UTC_ISO)
++
++    test('round-trips a @db.Timestamptz value correctly with a non-UTC session', async () => {
++      // Wrap in a transaction so SET LOCAL affects every query on the same connection.
++      await prisma.$transaction(async (tx) => {
++        // Force a non-UTC session timezone so both bugs manifest:
++        //   - write bug: without '+00:00' the DB would store local time, not UTC
++        //   - read bug:  without proper conversion the returned string would shift by the offset
++        await tx.$executeRawUnsafe(`SET LOCAL timezone = 'America/New_York'`)
++        const created = await tx.event.create({ data: { happenedAt: utcDate } })
++
++        expect(created.happenedAt).toBeInstanceOf(Date)
++        expect(created.happenedAt.toISOString()).toBe(UTC_ISO)
++      })
++    })
++
++    test('reads back the correct UTC instant via findFirst', async () => {
++      await prisma.$transaction(async (tx) => {
++        await tx.$executeRawUnsafe(`SET LOCAL timezone = 'America/New_York'`)
++        await tx.event.create({ data: { happenedAt: utcDate } })
++        const found = await tx.event.findFirst({ orderBy: { id: 'desc' } })
++
++        expect(found?.happenedAt.toISOString()).toBe(UTC_ISO)
++      })
++    })
++  },
++  {
++    skipDriverAdapter: {
++      from: ['js_neon'],
++      reason:
++        'adapter-neon has the same TIMESTAMPTZ bugs; the fix is tracked in a separate PR. Remove this skip once that PR is merged.',
++    },
++  },
++)

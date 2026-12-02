@@ -1,0 +1,721 @@
+diff --git a/packages/3-targets/sqlite/3-driver/README.md b/packages/3-targets/sqlite/3-driver/README.md
+index 7356147c8a41..226439adeff8 100644
+--- a/packages/3-targets/sqlite/3-driver/README.md
++++ b/packages/3-targets/sqlite/3-driver/README.md
+@@ -31,7 +31,8 @@ Provide SQLite transport and connection management. Execute SQL statements and m
+ - **Statement Release**: When a read stops part-way, because reading a row raises an error or the reader stops early, `query()` resets its statement, so no read lock stays behind. A statement that SQLite itself fails on is reset by SQLite
+ - **Query Explanation**: Execute `EXPLAIN QUERY PLAN` queries for query analysis
+ - **Persistent Connection**: Top-level `execute()`/`query()`/`explain()` reuse a persistent connection opened at `connect()` time
+-- **Scoped Connections**: `acquireConnection()` opens fresh `DatabaseSync` handles for isolated scopes (transactions)
++- **Connection Reuse**: `acquireConnection()` hands out the idle connection released by the previous scope when one is available, and opens a fresh `DatabaseSync` otherwise, so concurrent transactions never share a session. `release()` returns a clean connection to the driver's idle slot; a connection released with an open transaction, an unfinished read, or a failed `COMMIT` is closed instead. `destroy()` always closes and evicts. `close()` closes the idle slot beside the persistent connection
++- **Statement Reuse**: Every connection keeps its own cache of compiled statements keyed by SQL text, so repeated SQL skips `db.prepare`'s compile step across transactions. A statement with an unfinished read is not shared; a second concurrent reader of the same SQL compiles its own
+ - **Transaction Support**: `BEGIN`/`COMMIT`/`ROLLBACK` via `SqliteTransactionImpl`
+ - **PRAGMA Configuration**: Enables `PRAGMA foreign_keys = ON` and `PRAGMA busy_timeout = 5000` on every opened connection
+ - **Error Normalization**: Maps SQLite extended error codes to SQL state codes (23505 unique, 23503 FK, 23502 NOT NULL) and distinguishes transient (BUSY/LOCKED) from permanent errors
+@@ -53,7 +54,7 @@ flowchart TD
+     subgraph "SQLite Driver"
+         DRIVER[Driver]
+         CONN[Persistent Connection]
+-        SCOPED[Scoped Connection]
++        IDLE[Idle Connection]
+     end
+ 
+     subgraph "SQLite"
+@@ -63,9 +64,9 @@ flowchart TD
+     RT --> ADAPTER
+     ADAPTER --> DRIVER
+     DRIVER --> CONN
+-    DRIVER --> SCOPED
++    DRIVER --> IDLE
+     CONN --> DB
+-    SCOPED --> DB
++    IDLE --> DB
+     DB --> DRIVER
+     DRIVER --> RT
+ ```
+@@ -73,11 +74,14 @@ flowchart TD
+ ## Components
+ 
+ ### Driver (`sqlite-driver.ts`)
+-- `SqliteBoundDriver`: main driver implementation wrapping `DatabaseSync`
+-- `SqliteConnectionImpl`: connection wrapper with `execute()`, `query()`, `explain()`, `beginTransaction()`
++- `SqliteBoundDriver`: main driver implementation wrapping `DatabaseSync`, holding the idle connection slot
++- `SqliteConnectionImpl`: connection wrapper with `execute()`, `query()`, `explain()`, `beginTransaction()`; `release()` returns it to the idle slot, `destroy()` closes it
+ - `SqliteTransactionImpl`: transaction wrapper adding `commit()` and `rollback()`
+ - `createBoundDriverFromBinding()`: factory that creates and immediately connects a driver
+ 
++### Statement cache (`statement-cache.ts`)
++- `SqliteStatementCache`: per-connection cache of compiled `StatementSync` objects keyed by SQL text (least-recently-used, 256 entries); refuses to share a statement with an unfinished read
++
+ ### Error Normalization (`normalize-error.ts`)
+ - Maps SQLite extended `errcode` to structured `SqlQueryError` / `SqlConnectionError`
+ - Handles constraint types individually (UNIQUE, FK, NOT NULL, CHECK)
+diff --git a/packages/3-targets/sqlite/3-driver/src/sqlite-driver.ts b/packages/3-targets/sqlite/3-driver/src/sqlite-driver.ts
+index dd3bfbedb173..be8e5f270e32 100644
+--- a/packages/3-targets/sqlite/3-driver/src/sqlite-driver.ts
++++ b/packages/3-targets/sqlite/3-driver/src/sqlite-driver.ts
+@@ -1,4 +1,4 @@
+-import { DatabaseSync, type SQLOutputValue } from 'node:sqlite';
++import { DatabaseSync, type SQLOutputValue, type StatementSync } from 'node:sqlite';
+ import type { RuntimeDriverInstance } from '@internal/framework-components/execution';
+ import type {
+   SqlConnection,
+@@ -15,9 +15,10 @@ import { validateSqliteIsolationLevel } from '@internal/target-sqlite/runtime';
+ import { blindCast } from '@internal/utils/casts';
+ import { InternalError } from '@internal/utils/internal-error';
+ import { closeDatabase, wasClosedByDriver } from './database-state';
+-import { prepareExact, safeIntegersAsNumbers } from './exact-integers';
++import { safeIntegersAsNumbers } from './exact-integers';
+ import { normalizeSqliteError } from './normalize-error';
+ import { sqliteParams } from './sqlite-params';
++import { SqliteStatementCache } from './statement-cache';
+ 
+ export type SqliteBinding = { readonly kind: 'path'; readonly path: string };
+ 
+@@ -65,17 +66,38 @@ function openConnection(path: string): DatabaseSync {
+   }
+ }
+ 
++/** Takes a released connection's database for reuse instead of closing it. */
++interface SqliteConnectionHome {
++  /**
++   * Takes the database into the idle slot when it belongs to the binding generation the
++   * connection was created for; false means the caller must close it.
++   */
++  reclaim(db: DatabaseSync, statements: SqliteStatementCache, generation: number): boolean;
++  /** Drops the database from the idle slot when its connection closes it some other way. */
++  discard(db: DatabaseSync): void;
++}
++
++interface IdleSqliteConnection {
++  readonly db: DatabaseSync;
++  readonly statements: SqliteStatementCache;
++}
++
+ abstract class SqliteQueryable implements SqlQueryable {
+   protected readonly db: DatabaseSync;
++  protected readonly statements: SqliteStatementCache;
+ 
+-  constructor(db: DatabaseSync) {
++  constructor(db: DatabaseSync, statements: SqliteStatementCache) {
+     this.db = db;
++    this.statements = statements;
+   }
+ 
+   async *query<Row = Record<string, unknown>>(request: SqlExecuteRequest): AsyncIterable<Row> {
+     let rows: Iterator<Record<string, SQLOutputValue>> | undefined;
++    let statement: StatementSync | undefined;
+     try {
+-      rows = prepareExact(this.db, request.sql).iterate(...sqliteParams(request.params));
++      statement = this.statements.prepare(this.db, request.sql);
++      this.statements.beginRead(statement);
++      rows = statement.iterate(...sqliteParams(request.params));
+       for (let next = rows.next(); next.done !== true; next = rows.next()) {
+         yield blindCast<Row, 'SQLite rows follow the caller query shape'>(
+           safeIntegersAsNumbers(next.value),
+@@ -84,13 +106,16 @@ abstract class SqliteQueryable implements SqlQueryable {
+     } catch (error) {
+       throw normalizeSqliteError(error, wasClosedByDriver(this.db));
+     } finally {
++      if (statement !== undefined) {
++        this.statements.endRead(statement);
++      }
+       if (this.db.isOpen) rows?.return?.();
+     }
+   }
+ 
+   async execute(request: SqlExecuteRequest): Promise<SqlStatementStats> {
+     try {
+-      const stmt = prepareExact(this.db, request.sql);
++      const stmt = this.statements.prepare(this.db, request.sql);
+       if (stmt.columns().length !== 0) {
+         throw new InternalError('SQLite cannot execute statements that return rows.');
+       }
+@@ -106,7 +131,7 @@ abstract class SqliteQueryable implements SqlQueryable {
+ 
+   async explain(request: SqlExecuteRequest): Promise<SqlExplainResult> {
+     try {
+-      const stmt = prepareExact(this.db, `EXPLAIN QUERY PLAN ${request.sql}`);
++      const stmt = this.statements.prepare(this.db, `EXPLAIN QUERY PLAN ${request.sql}`);
+       const rows = stmt.all(...sqliteParams(request.params)).map(safeIntegersAsNumbers);
+       return { rows };
+     } catch (error) {
+@@ -116,24 +141,50 @@ abstract class SqliteQueryable implements SqlQueryable {
+ }
+ 
+ export class SqliteConnectionImpl extends SqliteQueryable implements SqlConnection {
++  readonly #home: SqliteConnectionHome | undefined;
++  /** The binding generation this connection was created under, so a stale release cannot pool it. */
++  readonly #generation: number;
++  /** Set when a terminal operation (COMMIT or ROLLBACK) failed; the connection never pools after that. */
++  #terminalOperationFailed = false;
++
++  constructor(
++    db: DatabaseSync,
++    home?: SqliteConnectionHome,
++    statements?: SqliteStatementCache,
++    generation = 0,
++  ) {
++    super(db, statements ?? new SqliteStatementCache());
++    this.#home = home;
++    this.#generation = generation;
++  }
++
+   async beginTransaction(start?: SqlTransactionOptions): Promise<SqlTransaction> {
+     if (start?.isolationLevel !== undefined) {
+       validateSqliteIsolationLevel(start.isolationLevel);
+     }
+     try {
+       this.db.exec('BEGIN');
+-      return new SqliteTransactionImpl(this.db);
++      return new SqliteTransactionImpl(this.db, this.statements, () => {
++        this.#terminalOperationFailed = true;
++      });
+     } catch (error) {
+       throw normalizeSqliteError(error, wasClosedByDriver(this.db));
+     }
+   }
+ 
+   async release(): Promise<void> {
++    if (
++      this.#terminalOperationFailed === false &&
++      this.#home?.reclaim(this.db, this.statements, this.#generation) === true
++    ) {
++      return;
++    }
+     return this.destroy();
+   }
+ 
+   async destroy(_reason?: unknown): Promise<void> {
+     try {
++      this.#home?.discard(this.db);
+       closeDatabase(this.db);
+     } catch (error) {
+       throw normalizeSqliteError(error, wasClosedByDriver(this.db));
+@@ -142,10 +193,18 @@ export class SqliteConnectionImpl extends SqliteQueryable implements SqlConnecti
+ }
+ 
+ class SqliteTransactionImpl extends SqliteQueryable implements SqlTransaction {
++  readonly #onTerminalFailure: () => void;
++
++  constructor(db: DatabaseSync, statements: SqliteStatementCache, onTerminalFailure: () => void) {
++    super(db, statements);
++    this.#onTerminalFailure = onTerminalFailure;
++  }
++
+   async commit(): Promise<void> {
+     try {
+       this.db.exec('COMMIT');
+     } catch (error) {
++      this.#onTerminalFailure();
+       throw normalizeSqliteError(error, wasClosedByDriver(this.db));
+     }
+   }
+@@ -154,21 +213,23 @@ class SqliteTransactionImpl extends SqliteQueryable implements SqlTransaction {
+     try {
+       this.db.exec('ROLLBACK');
+     } catch (error) {
++      this.#onTerminalFailure();
+       throw normalizeSqliteError(error, wasClosedByDriver(this.db));
+     }
+   }
+ 
+   async savepoint(name: string): Promise<SqlTransaction> {
+-    return openSqliteSavepoint(this.db, name);
++    return openSqliteSavepoint(this.db, this.statements, name);
+   }
+ }
+ 
+ class SqliteSavepointImpl extends SqliteQueryable implements SqlTransaction {
+   constructor(
+     db: DatabaseSync,
++    statements: SqliteStatementCache,
+     private readonly name: string,
+   ) {
+-    super(db);
++    super(db, statements);
+   }
+ 
+   async commit(): Promise<void> {
+@@ -180,7 +241,7 @@ class SqliteSavepointImpl extends SqliteQueryable implements SqlTransaction {
+   }
+ 
+   async savepoint(name: string): Promise<SqlTransaction> {
+-    return openSqliteSavepoint(this.db, name);
++    return openSqliteSavepoint(this.db, this.statements, name);
+   }
+ }
+ 
+@@ -192,9 +253,13 @@ function execSavepointStatement(db: DatabaseSync, sql: string): void {
+   }
+ }
+ 
+-function openSqliteSavepoint(db: DatabaseSync, name: string): SqliteSavepointImpl {
++function openSqliteSavepoint(
++  db: DatabaseSync,
++  statements: SqliteStatementCache,
++  name: string,
++): SqliteSavepointImpl {
+   execSavepointStatement(db, `SAVEPOINT ${name}`);
+-  return new SqliteSavepointImpl(db, name);
++  return new SqliteSavepointImpl(db, statements, name);
+ }
+ 
+ interface ConnectedState {
+@@ -222,9 +287,17 @@ export class SqliteDriver implements SqliteRuntimeDriver {
+   readonly targetId = 'sqlite' as const;
+ 
+   #state: DriverState;
++  readonly #home: SqliteConnectionHome;
++  #idle: IdleSqliteConnection | undefined;
++  /** Counts connect() calls, so a connection's reclamation is judged against its own binding. */
++  #generation = 0;
+ 
+   constructor(initialState?: ConnectedState) {
+     this.#state = initialState ?? { kind: 'unbound' };
++    this.#home = {
++      reclaim: (db, statements, generation) => this.#reclaim(db, statements, generation),
++      discard: (db) => this.#discard(db),
++    };
+   }
+ 
+   #requireConnected(): ConnectedState {
+@@ -244,6 +317,7 @@ export class SqliteDriver implements SqliteRuntimeDriver {
+         bindingKind: binding.kind,
+       });
+     }
++    this.#generation += 1;
+     this.#state = {
+       kind: 'connected',
+       path: binding.path,
+@@ -253,13 +327,67 @@ export class SqliteDriver implements SqliteRuntimeDriver {
+ 
+   async acquireConnection(): Promise<SqliteConnectionImpl> {
+     const { path } = this.#requireConnected();
+-    return new SqliteConnectionImpl(openConnection(path));
++    const idle = this.#idle;
++    if (idle === undefined) {
++      return new SqliteConnectionImpl(
++        openConnection(path),
++        this.#home,
++        undefined,
++        this.#generation,
++      );
++    }
++    this.#idle = undefined;
++    return new SqliteConnectionImpl(idle.db, this.#home, idle.statements, this.#generation);
++  }
++
++  #reclaim(db: DatabaseSync, statements: SqliteStatementCache, generation: number): boolean {
++    // A connection created for an earlier binding never joins this binding's idle slot: after a
++    // reconnect it would serve the new binding while still reading and writing the old database.
++    if (generation !== this.#generation) {
++      return false;
++    }
++    // A driver that closed pools nothing: no later acquisition can hand the database out again,
++    // and a further close() returns without draining the idle slot.
++    if (this.#state.kind !== 'connected') {
++      return false;
++    }
++    if (this.#idle !== undefined) {
++      return false;
++    }
++    // A database still inside a transaction, or still serving an unfinished read, is not in a
++    // reusable state; closing it is what release() did before reuse existed.
++    if (db.isTransaction !== false) {
++      return false;
++    }
++    if (statements.hasActiveRead()) {
++      return false;
++    }
++    this.#idle = { db, statements };
++    return true;
++  }
++
++  #discard(db: DatabaseSync): void {
++    if (this.#idle?.db === db) {
++      this.#idle = undefined;
++    }
++  }
++
++  #drainIdle(): void {
++    const idle = this.#idle;
++    if (idle === undefined) return;
++    this.#idle = undefined;
++    try {
++      closeDatabase(idle.db);
++    } catch (error) {
++      throw normalizeSqliteError(error, wasClosedByDriver(idle.db));
++    }
+   }
+ 
+   async close(): Promise<void> {
+     if (this.#state.kind !== 'connected') return;
+     const { conn } = this.#state;
+     this.#state = { kind: 'closed' };
++    this.#drainIdle();
+     await conn.release();
+   }
+ 
+diff --git a/packages/3-targets/sqlite/3-driver/src/statement-cache.ts b/packages/3-targets/sqlite/3-driver/src/statement-cache.ts
+new file mode 100644
+index 000000000000..b3d1f7734269
+--- /dev/null
++++ b/packages/3-targets/sqlite/3-driver/src/statement-cache.ts
+@@ -0,0 +1,51 @@
++import type { DatabaseSync, StatementSync } from 'node:sqlite';
++import { prepareExact } from './exact-integers';
++
++const STATEMENT_CACHE_LIMIT = 256;
++
++/**
++ * Keeps a connection's compiled statements so repeated SQL skips `db.prepare`'s compile step.
++ *
++ * SQLite compiles a statement per `prepare` call on the connection it belongs to, so the cache
++ * lives and dies with one `DatabaseSync`. A statement handed to `iterate()` stays in use until the
++ * read finishes; a second reader of the same SQL gets a fresh compile instead, because two live
++ * cursors cannot share one statement.
++ */
++export class SqliteStatementCache {
++  readonly #statements = new Map<string, StatementSync>();
++  readonly #reading = new Set<StatementSync>();
++
++  prepare(db: DatabaseSync, sql: string): StatementSync {
++    const cached = this.#statements.get(sql);
++    if (cached !== undefined) {
++      if (this.#reading.has(cached)) {
++        return prepareExact(db, sql);
++      }
++      this.#statements.delete(sql);
++      this.#statements.set(sql, cached);
++      return cached;
++    }
++    const statement = prepareExact(db, sql);
++    if (this.#statements.size >= STATEMENT_CACHE_LIMIT) {
++      const oldest = this.#statements.keys().next();
++      if (oldest.done !== true) {
++        this.#statements.delete(oldest.value);
++      }
++    }
++    this.#statements.set(sql, statement);
++    return statement;
++  }
++
++  beginRead(statement: StatementSync): void {
++    this.#reading.add(statement);
++  }
++
++  endRead(statement: StatementSync): void {
++    this.#reading.delete(statement);
++  }
++
++  /** Whether a statement on this connection still has an unfinished read. */
++  hasActiveRead(): boolean {
++    return this.#reading.size > 0;
++  }
++}
+diff --git a/packages/3-targets/sqlite/3-driver/test/connection-reuse.test.ts b/packages/3-targets/sqlite/3-driver/test/connection-reuse.test.ts
+new file mode 100644
+index 000000000000..d68ec4959363
+--- /dev/null
++++ b/packages/3-targets/sqlite/3-driver/test/connection-reuse.test.ts
+@@ -0,0 +1,286 @@
++import { mkdtempSync, rmSync } from 'node:fs';
++import { tmpdir } from 'node:os';
++import { join } from 'node:path';
++import { DatabaseSync } from 'node:sqlite';
++import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest';
++import {
++  createBoundDriverFromBinding,
++  type SqliteBinding,
++  SqliteDriver,
++} from '../src/sqlite-driver';
++import { executeSql, queryRows } from './sql-queryable-test-utils';
++
++let testDir: string;
++let testPath: string;
++
++beforeEach(() => {
++  testDir = mkdtempSync(join(tmpdir(), 'prisma-sqlite-test-'));
++  testPath = join(testDir, 'test.db');
++});
++
++afterEach(() => {
++  vi.restoreAllMocks();
++  rmSync(testDir, { recursive: true, force: true });
++});
++
++function createDriver() {
++  const binding: SqliteBinding = { kind: 'path', path: testPath };
++  return createBoundDriverFromBinding(binding);
++}
++
++function spyExec(): MockInstance {
++  return vi.spyOn(DatabaseSync.prototype, 'exec');
++}
++
++function openedDatabases(execSpy: MockInstance): DatabaseSync[] {
++  return execSpy.mock.calls.flatMap((call, index) => {
++    const context = execSpy.mock.contexts[index];
++    return call[0] === 'PRAGMA foreign_keys = ON' && context instanceof DatabaseSync
++      ? [context]
++      : [];
++  });
++}
++
++function spyPrepare(): MockInstance {
++  return vi.spyOn(DatabaseSync.prototype, 'prepare');
++}
++
++function prepareCallsOf(prepareSpy: MockInstance, sql: string): number {
++  return prepareSpy.mock.calls.filter((call) => call[0] === sql).length;
++}
++
++describe('SQLite connection reuse', () => {
++  it('reuses one connection across sequential transactions', async () => {
++    const driver = createDriver();
++    await executeSql(driver, 'CREATE TABLE t(id INTEGER PRIMARY KEY, val TEXT)');
++
++    const execSpy = spyExec();
++    for (const [index, value] of ['a', 'b', 'c'].entries()) {
++      const conn = await driver.acquireConnection();
++      const tx = await conn.beginTransaction();
++      await executeSql(tx, 'INSERT INTO t VALUES (?, ?)', [index + 1, value]);
++      await tx.commit();
++      await conn.release();
++    }
++
++    const opened = openedDatabases(execSpy);
++    expect(opened).toHaveLength(1);
++    expect(new Set(opened).size).toBe(1);
++    expect(
++      await queryRows<{ id: number; val: string }>(driver, 'SELECT * FROM t ORDER BY id'),
++    ).toEqual([
++      { id: 1, val: 'a' },
++      { id: 2, val: 'b' },
++      { id: 3, val: 'c' },
++    ]);
++    await driver.close();
++  });
++
++  it('compiles a repeated statement once, not once per transaction', async () => {
++    const driver = createDriver();
++    await executeSql(driver, 'CREATE TABLE t(id INTEGER PRIMARY KEY, val TEXT)');
++
++    const prepareSpy = spyPrepare();
++    for (const [index, value] of ['a', 'b', 'c'].entries()) {
++      const conn = await driver.acquireConnection();
++      const tx = await conn.beginTransaction();
++      await executeSql(tx, 'INSERT INTO t VALUES (?, ?)', [index + 1, value]);
++      await tx.commit();
++      await conn.release();
++    }
++
++    expect(prepareCallsOf(prepareSpy, 'INSERT INTO t VALUES (?, ?)')).toBe(1);
++    await driver.close();
++  });
++
++  it('opens a second connection while the first still holds a transaction', async () => {
++    const driver = createDriver();
++    await executeSql(driver, 'CREATE TABLE t(id INTEGER PRIMARY KEY, val TEXT)');
++
++    const execSpy = spyExec();
++    const conn1 = await driver.acquireConnection();
++    const tx1 = await conn1.beginTransaction();
++    await executeSql(tx1, 'INSERT INTO t VALUES (?, ?)', [1, 'tx1']);
++
++    const conn2 = await driver.acquireConnection();
++    const tx2 = await conn2.beginTransaction();
++    await tx1.commit();
++    await executeSql(tx2, 'INSERT INTO t VALUES (?, ?)', [2, 'tx2']);
++    await tx2.commit();
++    await conn1.release();
++    await conn2.release();
++
++    expect(await queryRows<{ id: number }>(driver, 'SELECT COUNT(*) AS n FROM t')).toEqual([
++      { n: 2 },
++    ]);
++    expect(openedDatabases(execSpy)).toHaveLength(2);
++    await driver.close();
++  });
++
++  it('closes the pooled connection when the driver closes', async () => {
++    const driver = createDriver();
++    const conn = await driver.acquireConnection();
++    await conn.release();
++
++    const closeSpy = vi.spyOn(DatabaseSync.prototype, 'close');
++    await driver.close();
++    expect(closeSpy).toHaveBeenCalledTimes(2);
++  });
++
++  it('opens a fresh connection once the pooled one is destroyed', async () => {
++    const driver = createDriver();
++    const execSpy = spyExec();
++    const conn = await driver.acquireConnection();
++    await conn.release();
++    const reused = await driver.acquireConnection();
++    expect(openedDatabases(execSpy)).toHaveLength(1);
++
++    await reused.destroy();
++    const fresh = await driver.acquireConnection();
++    expect(openedDatabases(execSpy)).toHaveLength(2);
++    const tx = await fresh.beginTransaction();
++    await tx.rollback();
++    await fresh.release();
++    await driver.close();
++  });
++
++  it('closes rather than pools a connection released with a transaction still open', async () => {
++    const driver = createDriver();
++    const conn = await driver.acquireConnection();
++    await conn.beginTransaction();
++    const closeSpy = vi.spyOn(DatabaseSync.prototype, 'close');
++
++    await conn.release();
++    expect(closeSpy).toHaveBeenCalledTimes(1);
++
++    const execSpy = spyExec();
++    const next = await driver.acquireConnection();
++    const tx = await next.beginTransaction();
++    await tx.rollback();
++    expect(openedDatabases(execSpy)).toHaveLength(1);
++    await next.release();
++    await driver.close();
++  });
++
++  it('does not reuse a connection whose COMMIT failed, even when a later rollback ends the transaction', async () => {
++    const driver = createDriver();
++    await executeSql(driver, 'CREATE TABLE p(id INTEGER PRIMARY KEY)');
++    await executeSql(
++      driver,
++      'CREATE TABLE c(id INTEGER, pid INTEGER REFERENCES p(id) DEFERRABLE INITIALLY DEFERRED)',
++    );
++
++    const execSpy = spyExec();
++    const conn = await driver.acquireConnection();
++    const tx = await conn.beginTransaction();
++    await executeSql(tx, 'INSERT INTO c VALUES (?, ?)', [1, 99]);
++    await expect(tx.commit()).rejects.toThrow();
++    // The failed COMMIT leaves the transaction open; a successful rollback ends it, so only the
++    // terminal-operation failure history can keep this connection out of the idle slot.
++    await tx.rollback();
++
++    await conn.release();
++    const retry = await driver.acquireConnection();
++    expect(openedDatabases(execSpy)).toHaveLength(2);
++    const fresh = await retry.beginTransaction();
++    await fresh.rollback();
++    await retry.release();
++    await driver.close();
++  });
++
++  it('does not reuse a connection whose ROLLBACK failed', async () => {
++    const driver = createDriver();
++    const originalExec = DatabaseSync.prototype.exec;
++    const conn = await driver.acquireConnection();
++    const tx = await conn.beginTransaction();
++    const execMock = vi.spyOn(DatabaseSync.prototype, 'exec').mockImplementation(function (
++      this: DatabaseSync,
++      sql: string,
++    ) {
++      originalExec.call(this, sql);
++      if (sql === 'ROLLBACK') {
++        // The rollback applies, then the operation still reports failure.
++        throw new Error('rollback confirmation lost');
++      }
++      return;
++    });
++    await expect(tx.rollback()).rejects.toThrow('rollback confirmation lost');
++    execMock.mockRestore();
++
++    await conn.release();
++    const execSpy = spyExec();
++    const next = await driver.acquireConnection();
++    // The failed-rollback connection was closed, so this acquisition opens a fresh database.
++    expect(openedDatabases(execSpy)).toHaveLength(1);
++    const fresh = await next.beginTransaction();
++    await fresh.rollback();
++    await next.release();
++    await driver.close();
++  });
++
++  it('closes rather than pools a connection released after the driver closed', async () => {
++    const driver = createDriver();
++    const conn = await driver.acquireConnection();
++    const closeSpy = vi.spyOn(DatabaseSync.prototype, 'close');
++
++    await driver.close();
++    expect(closeSpy).toHaveBeenCalledTimes(1);
++    await conn.release();
++    expect(closeSpy).toHaveBeenCalledTimes(2);
++
++    // The idle slot holds nothing, so a reconnect opens a fresh database instead of the released one.
++    const execSpy = spyExec();
++    await driver.connect({ kind: 'path', path: testPath });
++    const next = await driver.acquireConnection();
++    expect(openedDatabases(execSpy)).toHaveLength(2);
++    await next.release();
++    await driver.close();
++  });
++
++  it('does not hand a released connection from a replaced binding to the new binding', async () => {
++    const driver = new SqliteDriver();
++    const closeSpy = vi.spyOn(DatabaseSync.prototype, 'close');
++    await driver.connect({ kind: 'path', path: join(testDir, 'gen-a.db') });
++    const stale = await driver.acquireConnection();
++    await executeSql(stale, 'CREATE TABLE in_a(id INTEGER)');
++
++    await driver.close();
++    expect(closeSpy).toHaveBeenCalledTimes(1);
++    await driver.connect({ kind: 'path', path: join(testDir, 'gen-b.db') });
++    await stale.release();
++    // The late release belongs to the replaced binding, so it closes instead of pooling.
++    expect(closeSpy).toHaveBeenCalledTimes(2);
++
++    const conn = await driver.acquireConnection();
++    await executeSql(conn, 'CREATE TABLE in_b(id INTEGER)');
++    await expect(queryRows(conn, 'SELECT * FROM in_a')).rejects.toThrow();
++    await conn.release();
++    await driver.close();
++  });
++
++  it('gives concurrent readers of the same SQL their own compiled statements', async () => {
++    const driver = createDriver();
++    await executeSql(driver, 'CREATE TABLE t(id INTEGER PRIMARY KEY, val TEXT)');
++    await executeSql(driver, 'INSERT INTO t VALUES (?, ?)', [1, 'a']);
++    await executeSql(driver, 'INSERT INTO t VALUES (?, ?)', [2, 'b']);
++
++    const stream1 = driver.query<{ id: number }>({ sql: 'SELECT id FROM t ORDER BY id' });
++    const reader1 = stream1[Symbol.asyncIterator]();
++    const stream2 = driver.query<{ id: number }>({ sql: 'SELECT id FROM t ORDER BY id' });
++    const reader2 = stream2[Symbol.asyncIterator]();
++
++    const first1 = await reader1.next();
++    const first2 = await reader2.next();
++    expect(first1.value).toEqual({ id: 1 });
++    expect(first2.value).toEqual({ id: 1 });
++
++    const second1 = await reader1.next();
++    const second2 = await reader2.next();
++    expect(second1.value).toEqual({ id: 2 });
++    expect(second2.value).toEqual({ id: 2 });
++
++    await reader1.return?.();
++    await reader2.return?.();
++    await driver.close();
++  });
++});
+diff --git a/skills/prisma-8/references/queries.md b/skills/prisma-8/references/queries.md
+index 9a958948b7e6..96545f66584b 100644
+--- a/skills/prisma-8/references/queries.md
++++ b/skills/prisma-8/references/queries.md
+@@ -151,7 +151,7 @@ There is no `.stream()` method on a client or on a connection.
+ 
+ This section covers the SQL clients. MongoDB's `db.prepare` has the same shape, takes query-builder plans and ORM `.prepared` reads, and runs against `await db.runtime()`; see *Workflow — Prepared statements* in [`queries-mongo.md`](queries-mongo.md).
+ 
+-`db.prepare(declaration, (params) => plan)` builds a statement once and binds it per call. The declaration names each parameter's codec (`{ email: 'pg/text@1' }`); the callback receives typed `params`, builds the plan with `db.sql` (or an ORM `.prepared` description), and returns it. A row-returning plan gives a `PreparedStatement` you run with `ps.query(target, params)`; a plan whose result is an affected count gives a `PreparedExecution` you run with `ps.execute(target, params)`. A prepared statement runs on what it is given: the runtime, a connection, a transaction's `tx`, or a Supabase role-bound client, which runs it under its role. `ps.query(tx, params)` runs inside the transaction. Preparing sends nothing to the database. Inside a transaction, `tx.prepare(...)` prepares without the outer client. Declaring a parameter the plan never references throws `RUNTIME.PREPARE_UNUSED_PARAM`. `runtime.prepare(declaration, (params) => plan)` is the same thing on a `Runtime`.
++`db.prepare(declaration, (params) => plan)` builds a statement once and binds it per call. The declaration names each parameter's codec (`{ email: 'pg/text@1' }`); the callback receives typed `params`, builds the plan with `db.sql` (or an ORM `.prepared` description), and returns it. A row-returning plan gives a `PreparedStatement` you run with `ps.query(target, params)`; a plan whose result is an affected count gives a `PreparedExecution` you run with `ps.execute(target, params)`. A prepared statement runs on what it is given: the runtime, a connection, a transaction's `tx`, or a Supabase role-bound client, which runs it under its role. `ps.query(tx, params)` runs inside the transaction. Preparing sends nothing to the database. Inside a transaction, `tx.prepare(...)` prepares without the outer client. Declaring a parameter the plan never references throws `RUNTIME.PREPARE_UNUSED_PARAM`. `runtime.prepare(declaration, (params) => plan)` is the same thing on a `Runtime`. On SQLite, the driver compiles a statement's SQL the first time it runs on a connection and keeps it in a per-connection cache, and sequential transactions reuse one connection, so a prepared statement — and any repeated SQL — compiles once per connection rather than once per transaction; concurrent transactions each get their own connection.
+ 
+ ```typescript
+ // examples/prisma-8-demo/src/queries/get-user-by-email-prepared.ts

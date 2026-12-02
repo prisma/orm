@@ -1,0 +1,71 @@
+diff --git a/packages/2-sql/4-lanes/query-builder/src/type-atoms.ts b/packages/2-sql/4-lanes/query-builder/src/type-atoms.ts
+index 84e2b47935cf..b9ec6da4d86e 100644
+--- a/packages/2-sql/4-lanes/query-builder/src/type-atoms.ts
++++ b/packages/2-sql/4-lanes/query-builder/src/type-atoms.ts
+@@ -47,3 +47,14 @@ export type IsNever<TThing> = [TThing] extends [never] ? true : false;
+ export type Simplify<TObject extends object> = DrainOuterGeneric<
+   { [K in keyof TObject]: TObject[K] } & {}
+ >;
++
++/**
++ * A utility type to enforce strict excess property checking on object literals.
++ * When T specifies properties not present in U, the invalid keys evaluate to never.
++ *
++ * @template T The input object type to check.
++ * @template U The allowed target object shape.
++ */
++export type Exact<T extends object, U extends object> = DrainOuterGeneric<
++  { [K in keyof T]: K extends keyof U ? T[K] : never }
++>;
+diff --git a/packages/2-sql/4-lanes/query-builder/test/type-atoms.types.test-d.ts b/packages/2-sql/4-lanes/query-builder/test/type-atoms.types.test-d.ts
+new file mode 100644
+index 000000000000..bbbcb11e89af
+--- /dev/null
++++ b/packages/2-sql/4-lanes/query-builder/test/type-atoms.types.test-d.ts
+@@ -0,0 +1,46 @@
++import { expectTypeOf, test } from 'vitest';
++import type { Exact } from '../src/type-atoms';
++
++interface UserSelect {
++  id?: boolean;
++  name?: boolean;
++}
++
++interface UserFindArgs<T extends object = UserSelect> {
++  select?: Exact<T, UserSelect>;
++}
++
++declare function findFirst<T extends object>(args?: UserFindArgs<T>): Promise<T>;
++declare function findUnique<T extends object>(args?: UserFindArgs<T>): Promise<T>;
++declare function findMany<T extends object>(args?: UserFindArgs<T>): Promise<T>;
++
++test('Exact enforces excess property checking on object literals with invalid properties', () => {
++  type Valid = Exact<{ id: true }, UserSelect>;
++  type Invalid = Exact<{ id: true; created_at: true }, UserSelect>;
++
++  expectTypeOf<Valid>().toEqualTypeOf<{ id: true }>();
++  expectTypeOf<Invalid>().toEqualTypeOf<{ id: true; created_at: never }>();
++});
++
++test('satisfies-based select verifies valid selections and rejects excess properties', () => {
++  const validSelect = {
++    id: true,
++  } satisfies UserSelect;
++  expectTypeOf(validSelect).toMatchTypeOf<UserSelect>();
++
++  // @ts-expect-error excess property 'created_at' does not exist in UserSelect
++  const _invalidSelect = {
++    id: true,
++    created_at: true,
++  } satisfies UserSelect;
++});
++
++test('query-builder call sites (findFirst, findUnique, findMany) enforce Exact select type coverage', () => {
++  type ValidQuery = Exact<{ id: true }, UserSelect>;
++  type InvalidQuery = Exact<{ id: true; created_at: true }, UserSelect>;
++
++  expectTypeOf<ValidQuery>().toEqualTypeOf<{ id: true }>();
++  expectTypeOf<InvalidQuery['created_at']>().toEqualTypeOf<never>();
++
++  expectTypeOf<UserFindArgs<{ id: true }>>().not.toBeNever();
++});

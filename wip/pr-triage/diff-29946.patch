@@ -1,0 +1,127 @@
+diff --git a/packages/0-config/tsdown/package.json b/packages/0-config/tsdown/package.json
+index 5115321ecde6..dd48a08c348a 100644
+--- a/packages/0-config/tsdown/package.json
++++ b/packages/0-config/tsdown/package.json
+@@ -17,6 +17,7 @@
+     "lint": "biome check . --error-on-warnings",
+     "lint:fix": "biome check --write .",
+     "lint:fix:unsafe": "biome check --write --unsafe .",
++    "test": "vitest run",
+     "typecheck": "tsc --noEmit"
+   },
+   "exports": {
+diff --git a/packages/0-config/tsdown/shell-build.ts b/packages/0-config/tsdown/shell-build.ts
+index 4691f7da2cb0..b3ce8cd71c78 100644
+--- a/packages/0-config/tsdown/shell-build.ts
++++ b/packages/0-config/tsdown/shell-build.ts
+@@ -1,5 +1,5 @@
+ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+-import { dirname, join, resolve } from 'node:path';
++import { dirname, join, resolve, win32 } from 'node:path';
+ import { platformEntrypointOf } from '@internal/publish-surface/import-roots';
+ import {
+   excludedSubpaths,
+@@ -191,7 +191,9 @@ export async function defineShellConfig(shellName: ShellName): Promise<UserConfi
+     const binPath = resolve(repoRoot, binFile);
+     binFiles.add(binPath);
+     const entryFile = addEntry(`bin/${binName}`, `bin/${binName}.mjs`);
+-    writeFileSync(entryFile, `import '${binPath}';\n`);
++    // `JSON.stringify`, not quotes: a Windows path carries backslashes, and
++    // `import 'C:\repo\1-framework\...'` reads `\1` as an octal escape.
++    writeFileSync(entryFile, `import ${JSON.stringify(binPath)};\n`);
+   }
+   for (const [binName, specifier] of Object.entries(shell.forwardedBins ?? {})) {
+     const entryFile = addEntry(`bin/${binName}`, `bin/${binName}.mjs`);
+@@ -203,9 +205,9 @@ export async function defineShellConfig(shellName: ShellName): Promise<UserConfi
+ 
+   return defineConfig({
+     entry,
+-    copy: (shell.copy ?? []).map((pattern) => ({ from: resolve(repoRoot, pattern) })),
++    copy: (shell.copy ?? []).map((pattern) => ({ from: copyGlobFrom(repoRoot, pattern) })),
+     skipNodeModulesBundle: false,
+-    external: (id: string) => /^[@a-zA-Z]/.test(id) && !id.startsWith('@internal/'),
++    external: isExternalSpecifier,
+     dts: { enabled: true, sourcemap: true },
+     exports: {
+       enabled: 'local-only',
+@@ -331,6 +333,29 @@ function publicSpecifier(source: string, shellName: ShellName): { shell: ShellNa
+   }
+ }
+ 
++/**
++ * Every bare specifier stays external except the internal packages this shell
++ * bundles. An absolute id is a resolved module rather than a specifier, so it
++ * is never external: on Windows it opens with a drive letter (`C:\...`), which
++ * a leading-letter test reads as a bare specifier and would leave every
++ * internal module unbundled, emitted as a raw path whose backslashes the
++ * output string then swallows. Windows rules also accept POSIX absolutes, so
++ * one test classifies an id the same way whatever host the build runs on.
++ */
++export function isExternalSpecifier(id: string): boolean {
++  if (win32.isAbsolute(id)) return false;
++  return /^[@a-zA-Z]/.test(id) && !id.startsWith('@internal/');
++}
++
++/**
++ * A shell's copy entries are globs rooted at the repository, and glob syntax
++ * reads `\` as an escape — so a Windows-resolved path stops matching the file
++ * it names. Separators go back to `/`, which globs accept on every platform.
++ */
++export function copyGlobFrom(repoRoot: string, pattern: string): string {
++  return resolve(repoRoot, pattern).replaceAll('\\', '/');
++}
++
+ function crossShellRewritePlugin(shellName: ShellName) {
+   return {
+     name: 'prisma-public-shell-rewrite',
+diff --git a/packages/0-config/tsdown/test/shell-build.test.ts b/packages/0-config/tsdown/test/shell-build.test.ts
+new file mode 100644
+index 000000000000..75ab0fc9358d
+--- /dev/null
++++ b/packages/0-config/tsdown/test/shell-build.test.ts
+@@ -0,0 +1,30 @@
++import { describe, expect, it } from 'vitest';
++import { copyGlobFrom, isExternalSpecifier } from '../shell-build';
++
++describe('isExternalSpecifier', () => {
++  it('keeps third-party and sibling-shell specifiers external', () => {
++    expect(isExternalSpecifier('tsdown')).toBe(true);
++    expect(isExternalSpecifier('@prisma/orm-postgres')).toBe(true);
++  });
++
++  it('bundles the internal packages a shell owns', () => {
++    expect(isExternalSpecifier('@internal/contract/types')).toBe(false);
++  });
++
++  it('bundles resolved ids, whichever platform resolved them', () => {
++    expect(isExternalSpecifier('/repo/packages/1-framework/contract/dist/types.mjs')).toBe(false);
++    expect(
++      isExternalSpecifier(String.raw`C:\repo\packages\1-framework\contract\dist\types.mjs`),
++    ).toBe(false);
++    expect(isExternalSpecifier('C:/repo/packages/1-framework/contract/dist/types.mjs')).toBe(false);
++  });
++});
++
++describe('copyGlobFrom', () => {
++  it('roots the glob at the repository without platform separators', () => {
++    const from = copyGlobFrom(process.cwd(), 'packages/1-framework/3-tooling/cli/dist/*.md');
++
++    expect(from).not.toContain('\\');
++    expect(from.endsWith('/packages/1-framework/3-tooling/cli/dist/*.md')).toBe(true);
++  });
++});
+diff --git a/packages/0-config/tsdown/vitest.config.ts b/packages/0-config/tsdown/vitest.config.ts
+new file mode 100644
+index 000000000000..c5f36b4614e7
+--- /dev/null
++++ b/packages/0-config/tsdown/vitest.config.ts
+@@ -0,0 +1,9 @@
++import { defineConfig } from 'vitest/config';
++
++export default defineConfig({
++  test: {
++    globals: true,
++    environment: 'node',
++    include: ['test/**/*.test.ts'],
++  },
++});

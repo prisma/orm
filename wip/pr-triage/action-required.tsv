@@ -1,0 +1,470 @@
+46373450814	API changes	fix/postgres-data-transform-end-contract	semanym/orm	8f1255b42486569d6965d6c5405e4008a1ab2922	pull_request	2026-11-30T07:24:18Z
+46373272758	CI (PR)	fix/postgres-data-transform-end-contract	semanym/orm	8f1255b42486569d6965d6c5405e4008a1ab2922	pull_request	2026-11-30T07:22:53Z
+46373273627	PR Code Security	fix/postgres-data-transform-end-contract	semanym/orm	8f1255b42486569d6965d6c5405e4008a1ab2922	pull_request	2026-11-30T07:22:53Z
+46373272739	API changes	fix/postgres-data-transform-end-contract	semanym/orm	8f1255b42486569d6965d6c5405e4008a1ab2922	pull_request	2026-11-30T07:22:53Z
+46373272903	Bundle Size	fix/postgres-data-transform-end-contract	semanym/orm	8f1255b42486569d6965d6c5405e4008a1ab2922	pull_request	2026-11-30T07:22:53Z
+46373272650	Preview Release	fix/postgres-data-transform-end-contract	semanym/orm	8f1255b42486569d6965d6c5405e4008a1ab2922	pull_request	2026-11-30T07:22:53Z
+46370142258	API changes	fix/sql-fk-ir-compare-constraint-name	semanym/orm	ef11881fe7b9c4043a2f6fbac869e13d1285b653	pull_request	2026-11-30T06:57:56Z
+46369687221	API changes	fix/sql-fk-ir-compare-constraint-name	semanym/orm	ef11881fe7b9c4043a2f6fbac869e13d1285b653	pull_request	2026-11-30T06:54:12Z
+46369687166	CI (PR)	fix/sql-fk-ir-compare-constraint-name	semanym/orm	ef11881fe7b9c4043a2f6fbac869e13d1285b653	pull_request	2026-11-30T06:54:12Z
+46369687718	PR Code Security	fix/sql-fk-ir-compare-constraint-name	semanym/orm	ef11881fe7b9c4043a2f6fbac869e13d1285b653	pull_request	2026-11-30T06:54:12Z
+46369687200	Bundle Size	fix/sql-fk-ir-compare-constraint-name	semanym/orm	ef11881fe7b9c4043a2f6fbac869e13d1285b653	pull_request	2026-11-30T06:54:12Z
+46369687187	Preview Release	fix/sql-fk-ir-compare-constraint-name	semanym/orm	ef11881fe7b9c4043a2f6fbac869e13d1285b653	pull_request	2026-11-30T06:54:12Z
+46367855159	API changes	fix/postgres-data-transform-end-contract	semanym/orm	d89aeac36182bdc4045dd26f43f53b9a5b5309a7	pull_request	2026-11-30T06:39:10Z
+46367658697	CI (PR)	fix/postgres-data-transform-end-contract	semanym/orm	d89aeac36182bdc4045dd26f43f53b9a5b5309a7	pull_request	2026-11-30T06:37:29Z
+46367658901	Preview Release	fix/postgres-data-transform-end-contract	semanym/orm	d89aeac36182bdc4045dd26f43f53b9a5b5309a7	pull_request	2026-11-30T06:37:29Z
+46367658950	API changes	fix/postgres-data-transform-end-contract	semanym/orm	d89aeac36182bdc4045dd26f43f53b9a5b5309a7	pull_request	2026-11-30T06:37:29Z
+46367658740	Bundle Size	fix/postgres-data-transform-end-contract	semanym/orm	d89aeac36182bdc4045dd26f43f53b9a5b5309a7	pull_request	2026-11-30T06:37:29Z
+46367659696	PR Code Security	fix/postgres-data-transform-end-contract	semanym/orm	d89aeac36182bdc4045dd26f43f53b9a5b5309a7	pull_request	2026-11-30T06:37:29Z
+46356304516	CI	uw/prisma-generator-dmmf	jasonkuhrt/orm	8bae006a49a38d87fb479e0633f4da1a9e3b29a4	pull_request	2026-11-30T04:55:50Z
+46356304802	PR Code Security	uw/prisma-generator-dmmf	jasonkuhrt/orm	8bae006a49a38d87fb479e0633f4da1a9e3b29a4	pull_request	2026-11-30T04:55:50Z
+46356304283	Benchmark	uw/prisma-generator-dmmf	jasonkuhrt/orm	8bae006a49a38d87fb479e0633f4da1a9e3b29a4	pull_request	2026-11-30T04:55:50Z
+46356304230	Bundle size	uw/prisma-generator-dmmf	jasonkuhrt/orm	8bae006a49a38d87fb479e0633f4da1a9e3b29a4	pull_request	2026-11-30T04:55:50Z
+46352118756	API changes	fix/postgres-data-transform-end-contract	semanym/orm	7ad5b32104cf293068cdf721ffa4e6e9fa101a89	pull_request	2026-11-30T04:15:42Z
+46351833477	Bundle Size	fix/postgres-data-transform-end-contract	semanym/orm	7ad5b32104cf293068cdf721ffa4e6e9fa101a89	pull_request	2026-11-30T04:13:07Z
+46351832358	Preview Release	fix/postgres-data-transform-end-contract	semanym/orm	7ad5b32104cf293068cdf721ffa4e6e9fa101a89	pull_request	2026-11-30T04:13:06Z
+46351832742	PR Code Security	fix/postgres-data-transform-end-contract	semanym/orm	7ad5b32104cf293068cdf721ffa4e6e9fa101a89	pull_request	2026-11-30T04:13:06Z
+46351832329	CI (PR)	fix/postgres-data-transform-end-contract	semanym/orm	7ad5b32104cf293068cdf721ffa4e6e9fa101a89	pull_request	2026-11-30T04:13:06Z
+46351832363	API changes	fix/postgres-data-transform-end-contract	semanym/orm	7ad5b32104cf293068cdf721ffa4e6e9fa101a89	pull_request	2026-11-30T04:13:06Z
+46349238242	API changes	fix/sql-fk-ir-compare-constraint-name	semanym/orm	007b7f1cbdbadcaf6e6e1bd028b53628a06086b7	pull_request	2026-11-30T03:47:24Z
+46348939371	PR Code Security	fix/sql-fk-ir-compare-constraint-name	semanym/orm	007b7f1cbdbadcaf6e6e1bd028b53628a06086b7	pull_request	2026-11-30T03:44:29Z
+46348938819	Preview Release	fix/sql-fk-ir-compare-constraint-name	semanym/orm	007b7f1cbdbadcaf6e6e1bd028b53628a06086b7	pull_request	2026-11-30T03:44:29Z
+46348939012	API changes	fix/sql-fk-ir-compare-constraint-name	semanym/orm	007b7f1cbdbadcaf6e6e1bd028b53628a06086b7	pull_request	2026-11-30T03:44:29Z
+46348938903	CI (PR)	fix/sql-fk-ir-compare-constraint-name	semanym/orm	007b7f1cbdbadcaf6e6e1bd028b53628a06086b7	pull_request	2026-11-30T03:44:29Z
+46348938821	Bundle Size	fix/sql-fk-ir-compare-constraint-name	semanym/orm	007b7f1cbdbadcaf6e6e1bd028b53628a06086b7	pull_request	2026-11-30T03:44:29Z
+46259245399	Preview Release	fix/arktype-json-record-types	vjymisal0/orm	89947cb17ca6108639342bf076d939c90e36964e	pull_request	2026-11-29T11:50:51Z
+46259245350	Bundle Size	fix/arktype-json-record-types	vjymisal0/orm	89947cb17ca6108639342bf076d939c90e36964e	pull_request	2026-11-29T11:50:51Z
+46259245354	CI (PR)	fix/arktype-json-record-types	vjymisal0/orm	89947cb17ca6108639342bf076d939c90e36964e	pull_request	2026-11-29T11:50:51Z
+46259245906	PR Code Security	fix/arktype-json-record-types	vjymisal0/orm	89947cb17ca6108639342bf076d939c90e36964e	pull_request	2026-11-29T11:50:51Z
+46259245526	API changes	fix/arktype-json-record-types	vjymisal0/orm	89947cb17ca6108639342bf076d939c90e36964e	pull_request	2026-11-29T11:50:51Z
+46255305338	API changes	fix/postgres-migration-lock-timeout-31182	IMRANDIL/orm	412b57e4519c20a1bd936c6afa1c577032ba0ea1	pull_request	2026-11-29T11:03:11Z
+46254147377	API changes	fix/postgres-migration-lock-timeout-31182	IMRANDIL/orm	412b57e4519c20a1bd936c6afa1c577032ba0ea1	pull_request	2026-11-29T10:48:55Z
+46253914630	Bundle Size	fix/postgres-migration-lock-timeout-31182	IMRANDIL/orm	412b57e4519c20a1bd936c6afa1c577032ba0ea1	pull_request	2026-11-29T10:45:58Z
+46253914610	API changes	fix/postgres-migration-lock-timeout-31182	IMRANDIL/orm	412b57e4519c20a1bd936c6afa1c577032ba0ea1	pull_request	2026-11-29T10:45:58Z
+46253914550	Preview Release	fix/postgres-migration-lock-timeout-31182	IMRANDIL/orm	412b57e4519c20a1bd936c6afa1c577032ba0ea1	pull_request	2026-11-29T10:45:58Z
+46253914881	PR Code Security	fix/postgres-migration-lock-timeout-31182	IMRANDIL/orm	412b57e4519c20a1bd936c6afa1c577032ba0ea1	pull_request	2026-11-29T10:45:58Z
+46253914553	CI (PR)	fix/postgres-migration-lock-timeout-31182	IMRANDIL/orm	412b57e4519c20a1bd936c6afa1c577032ba0ea1	pull_request	2026-11-29T10:45:58Z
+46249959816	API changes	fix/postgres-migration-lock-timeout-31182	IMRANDIL/orm	518ff3eb4e8a74c8e61ee09b221b18ff2535c76a	pull_request	2026-11-29T09:58:04Z
+46249342367	API changes	fix/postgres-migration-lock-timeout-31182	IMRANDIL/orm	518ff3eb4e8a74c8e61ee09b221b18ff2535c76a	pull_request	2026-11-29T09:50:12Z
+46249169364	Preview Release	fix/postgres-migration-lock-timeout-31182	IMRANDIL/orm	518ff3eb4e8a74c8e61ee09b221b18ff2535c76a	pull_request	2026-11-29T09:48:00Z
+46249169383	API changes	fix/postgres-migration-lock-timeout-31182	IMRANDIL/orm	518ff3eb4e8a74c8e61ee09b221b18ff2535c76a	pull_request	2026-11-29T09:48:00Z
+46249169415	Bundle Size	fix/postgres-migration-lock-timeout-31182	IMRANDIL/orm	518ff3eb4e8a74c8e61ee09b221b18ff2535c76a	pull_request	2026-11-29T09:48:00Z
+46249169367	CI (PR)	fix/postgres-migration-lock-timeout-31182	IMRANDIL/orm	518ff3eb4e8a74c8e61ee09b221b18ff2535c76a	pull_request	2026-11-29T09:48:00Z
+46249169691	PR Code Security	fix/postgres-migration-lock-timeout-31182	IMRANDIL/orm	518ff3eb4e8a74c8e61ee09b221b18ff2535c76a	pull_request	2026-11-29T09:48:00Z
+46167040240	API changes	fix/31094-sti-variant-relation-target	vsolano9/orm	39eef9a011f501ec5aab4af9e49a495bd3e82dc5	pull_request	2026-11-28T16:47:38Z
+46166756945	Preview Release	fix/31094-sti-variant-relation-target	vsolano9/orm	39eef9a011f501ec5aab4af9e49a495bd3e82dc5	pull_request	2026-11-28T16:44:29Z
+46166757374	PR Code Security	fix/31094-sti-variant-relation-target	vsolano9/orm	39eef9a011f501ec5aab4af9e49a495bd3e82dc5	pull_request	2026-11-28T16:44:29Z
+46166756948	Bundle Size	fix/31094-sti-variant-relation-target	vsolano9/orm	39eef9a011f501ec5aab4af9e49a495bd3e82dc5	pull_request	2026-11-28T16:44:29Z
+46166756990	CI (PR)	fix/31094-sti-variant-relation-target	vsolano9/orm	39eef9a011f501ec5aab4af9e49a495bd3e82dc5	pull_request	2026-11-28T16:44:29Z
+46166757001	API changes	fix/31094-sti-variant-relation-target	vsolano9/orm	39eef9a011f501ec5aab4af9e49a495bd3e82dc5	pull_request	2026-11-28T16:44:29Z
+46158236582	PR Code Security	fix/23973-aggregate-types-with-extensions	Pra-j/orm	809fbca5a388b24cd2222ca4070a3ff18854f90e	pull_request	2026-11-28T15:08:02Z
+46158236166	Bundle size	fix/23973-aggregate-types-with-extensions	Pra-j/orm	809fbca5a388b24cd2222ca4070a3ff18854f90e	pull_request	2026-11-28T15:08:01Z
+46158236218	Benchmark	fix/23973-aggregate-types-with-extensions	Pra-j/orm	809fbca5a388b24cd2222ca4070a3ff18854f90e	pull_request	2026-11-28T15:08:01Z
+46158236332	CI	fix/23973-aggregate-types-with-extensions	Pra-j/orm	809fbca5a388b24cd2222ca4070a3ff18854f90e	pull_request	2026-11-28T15:08:01Z
+46158232656	Bundle size	fix/26370-conditional-nested-select-types	Pra-j/orm	4782b046f884d0f40ecd4c08fb0e01841cca4d74	pull_request	2026-11-28T15:07:59Z
+46158232683	CI	fix/26370-conditional-nested-select-types	Pra-j/orm	4782b046f884d0f40ecd4c08fb0e01841cca4d74	pull_request	2026-11-28T15:07:59Z
+46158232638	Benchmark	fix/26370-conditional-nested-select-types	Pra-j/orm	4782b046f884d0f40ecd4c08fb0e01841cca4d74	pull_request	2026-11-28T15:07:59Z
+46158233275	PR Code Security	fix/26370-conditional-nested-select-types	Pra-j/orm	4782b046f884d0f40ecd4c08fb0e01841cca4d74	pull_request	2026-11-28T15:07:59Z
+46153191096	Bundle size	fix/batched-findunique-uuid-case	akasakariko/orm	7cdff1388202ba2b0922d770e1c2d3cef6f0f412	pull_request	2026-11-28T14:09:22Z
+46153190906	Benchmark	fix/batched-findunique-uuid-case	akasakariko/orm	7cdff1388202ba2b0922d770e1c2d3cef6f0f412	pull_request	2026-11-28T14:09:22Z
+46153191339	PR Code Security	fix/batched-findunique-uuid-case	akasakariko/orm	7cdff1388202ba2b0922d770e1c2d3cef6f0f412	pull_request	2026-11-28T14:09:22Z
+46153191087	CI	fix/batched-findunique-uuid-case	akasakariko/orm	7cdff1388202ba2b0922d770e1c2d3cef6f0f412	pull_request	2026-11-28T14:09:22Z
+46153114789	PR Code Security	fix/batched-findunique-uuid-case	akasakariko/orm	f3955866276ae5e950aaee70cfa2a0899403f918	pull_request	2026-11-28T14:08:29Z
+46153114359	Bundle size	fix/batched-findunique-uuid-case	akasakariko/orm	f3955866276ae5e950aaee70cfa2a0899403f918	pull_request	2026-11-28T14:08:28Z
+46153114510	CI	fix/batched-findunique-uuid-case	akasakariko/orm	f3955866276ae5e950aaee70cfa2a0899403f918	pull_request	2026-11-28T14:08:28Z
+46153114431	Benchmark	fix/batched-findunique-uuid-case	akasakariko/orm	f3955866276ae5e950aaee70cfa2a0899403f918	pull_request	2026-11-28T14:08:28Z
+46144226009	PR Code Security	fix/postgres-client-preparation	aditya-rai-5/orm	679fe282e4aff586b67e653cd842ef7ef8d33127	pull_request	2026-11-28T12:21:10Z
+46144225552	API changes	fix/postgres-client-preparation	aditya-rai-5/orm	679fe282e4aff586b67e653cd842ef7ef8d33127	pull_request	2026-11-28T12:21:09Z
+46144225532	Preview Release	fix/postgres-client-preparation	aditya-rai-5/orm	679fe282e4aff586b67e653cd842ef7ef8d33127	pull_request	2026-11-28T12:21:09Z
+46144225546	Bundle Size	fix/postgres-client-preparation	aditya-rai-5/orm	679fe282e4aff586b67e653cd842ef7ef8d33127	pull_request	2026-11-28T12:21:09Z
+46144225627	CI (PR)	fix/postgres-client-preparation	aditya-rai-5/orm	679fe282e4aff586b67e653cd842ef7ef8d33127	pull_request	2026-11-28T12:21:09Z
+46131772359	API changes	fix/arktype-json-record-types	vjymisal0/orm	f5b45cf89481effd550bb2f01c9025bbb3f4bad4	pull_request	2026-11-28T09:43:08Z
+46131610996	Preview Release	fix/arktype-json-record-types	vjymisal0/orm	f5b45cf89481effd550bb2f01c9025bbb3f4bad4	pull_request	2026-11-28T09:41:03Z
+46131611301	PR Code Security	fix/arktype-json-record-types	vjymisal0/orm	f5b45cf89481effd550bb2f01c9025bbb3f4bad4	pull_request	2026-11-28T09:41:03Z
+46131611038	CI (PR)	fix/arktype-json-record-types	vjymisal0/orm	f5b45cf89481effd550bb2f01c9025bbb3f4bad4	pull_request	2026-11-28T09:41:03Z
+46131610981	Bundle Size	fix/arktype-json-record-types	vjymisal0/orm	f5b45cf89481effd550bb2f01c9025bbb3f4bad4	pull_request	2026-11-28T09:41:03Z
+46131610964	API changes	fix/arktype-json-record-types	vjymisal0/orm	f5b45cf89481effd550bb2f01c9025bbb3f4bad4	pull_request	2026-11-28T09:41:03Z
+46130694637	API changes	fix/arktype-json-record-types	vjymisal0/orm	278b0fd367aff3e6171b0da83ca48b8787b7db8c	pull_request	2026-11-28T09:29:20Z
+46130668423	API changes	fix/arktype-json-record-types	vjymisal0/orm	278b0fd367aff3e6171b0da83ca48b8787b7db8c	pull_request	2026-11-28T09:28:57Z
+46130568396	API changes	fix/arktype-json-record-types	vjymisal0/orm	278b0fd367aff3e6171b0da83ca48b8787b7db8c	pull_request	2026-11-28T09:27:33Z
+46130568397	Preview Release	fix/arktype-json-record-types	vjymisal0/orm	278b0fd367aff3e6171b0da83ca48b8787b7db8c	pull_request	2026-11-28T09:27:33Z
+46130568364	CI (PR)	fix/arktype-json-record-types	vjymisal0/orm	278b0fd367aff3e6171b0da83ca48b8787b7db8c	pull_request	2026-11-28T09:27:33Z
+46130568400	Bundle Size	fix/arktype-json-record-types	vjymisal0/orm	278b0fd367aff3e6171b0da83ca48b8787b7db8c	pull_request	2026-11-28T09:27:33Z
+46130568679	PR Code Security	fix/arktype-json-record-types	vjymisal0/orm	278b0fd367aff3e6171b0da83ca48b8787b7db8c	pull_request	2026-11-28T09:27:33Z
+46069365703	PR Code Security	fix-client-batch-request-idx	jasonkuhrt/orm	2e84f3e8816022246e4c3f1fa1d813a2acac9d06	pull_request	2026-11-27T21:17:53Z
+46069365299	Bundle size	fix-client-batch-request-idx	jasonkuhrt/orm	2e84f3e8816022246e4c3f1fa1d813a2acac9d06	pull_request	2026-11-27T21:17:52Z
+46069365519	CI	fix-client-batch-request-idx	jasonkuhrt/orm	2e84f3e8816022246e4c3f1fa1d813a2acac9d06	pull_request	2026-11-27T21:17:52Z
+46069365310	Benchmark	fix-client-batch-request-idx	jasonkuhrt/orm	2e84f3e8816022246e4c3f1fa1d813a2acac9d06	pull_request	2026-11-27T21:17:52Z
+46069245896	CI	fix-client-batch-request-idx	jasonkuhrt/orm	216a30eec9be3b39ed04d8b791d0fbf51e55d8a4	pull_request	2026-11-27T21:16:47Z
+46069246275	PR Code Security	fix-client-batch-request-idx	jasonkuhrt/orm	216a30eec9be3b39ed04d8b791d0fbf51e55d8a4	pull_request	2026-11-27T21:16:47Z
+46069245656	Bundle size	fix-client-batch-request-idx	jasonkuhrt/orm	216a30eec9be3b39ed04d8b791d0fbf51e55d8a4	pull_request	2026-11-27T21:16:47Z
+46069245693	Benchmark	fix-client-batch-request-idx	jasonkuhrt/orm	216a30eec9be3b39ed04d8b791d0fbf51e55d8a4	pull_request	2026-11-27T21:16:47Z
+46005257003	Bundle Size	fix/sqlite-itx-worker-starvation	webdevsamran/prisma	7d1eac77ffd365c85c042c8117140f83911b6726	pull_request	2026-11-27T13:13:31Z
+46005257089	Preview Release	fix/sqlite-itx-worker-starvation	webdevsamran/prisma	7d1eac77ffd365c85c042c8117140f83911b6726	pull_request	2026-11-27T13:13:31Z
+46005257194	CI (PR)	fix/sqlite-itx-worker-starvation	webdevsamran/prisma	7d1eac77ffd365c85c042c8117140f83911b6726	pull_request	2026-11-27T13:13:31Z
+46005257614	PR Code Security	fix/sqlite-itx-worker-starvation	webdevsamran/prisma	7d1eac77ffd365c85c042c8117140f83911b6726	pull_request	2026-11-27T13:13:31Z
+46005100124	Preview Release	fix/sqlite-itx-worker-starvation	webdevsamran/prisma	8d4539091aa01668b913af31711f09d9d18373fe	pull_request	2026-11-27T13:12:26Z
+46005100141	API changes	fix/sqlite-itx-worker-starvation	webdevsamran/prisma	8d4539091aa01668b913af31711f09d9d18373fe	pull_request	2026-11-27T13:12:26Z
+46005100164	CI (PR)	fix/sqlite-itx-worker-starvation	webdevsamran/prisma	8d4539091aa01668b913af31711f09d9d18373fe	pull_request	2026-11-27T13:12:26Z
+46005101063	PR Code Security	fix/sqlite-itx-worker-starvation	webdevsamran/prisma	8d4539091aa01668b913af31711f09d9d18373fe	pull_request	2026-11-27T13:12:26Z
+46005100123	Bundle Size	fix/sqlite-itx-worker-starvation	webdevsamran/prisma	8d4539091aa01668b913af31711f09d9d18373fe	pull_request	2026-11-27T13:12:26Z
+45984393442	PR Code Security	fix/libsql-remote-constraint-errors	ravitejas-tech/orm	5cbc24e935ce566d63ad8554dc5920bd4d00a3b5	pull_request	2026-11-27T10:42:44Z
+45984391636	Bundle size	fix/libsql-remote-constraint-errors	ravitejas-tech/orm	5cbc24e935ce566d63ad8554dc5920bd4d00a3b5	pull_request	2026-11-27T10:42:43Z
+45984391626	Benchmark	fix/libsql-remote-constraint-errors	ravitejas-tech/orm	5cbc24e935ce566d63ad8554dc5920bd4d00a3b5	pull_request	2026-11-27T10:42:43Z
+45984391797	CI	fix/libsql-remote-constraint-errors	ravitejas-tech/orm	5cbc24e935ce566d63ad8554dc5920bd4d00a3b5	pull_request	2026-11-27T10:42:43Z
+45972228067	PR Code Security	fix/libsql-remote-constraint-errors	ravitejas-tech/orm	1cf1e2fb8acea012b903cc2f4048c1a040991e64	pull_request	2026-11-27T09:15:42Z
+45972226770	Benchmark	fix/libsql-remote-constraint-errors	ravitejas-tech/orm	1cf1e2fb8acea012b903cc2f4048c1a040991e64	pull_request	2026-11-27T09:15:41Z
+45972227137	Bundle size	fix/libsql-remote-constraint-errors	ravitejas-tech/orm	1cf1e2fb8acea012b903cc2f4048c1a040991e64	pull_request	2026-11-27T09:15:41Z
+45972227335	CI	fix/libsql-remote-constraint-errors	ravitejas-tech/orm	1cf1e2fb8acea012b903cc2f4048c1a040991e64	pull_request	2026-11-27T09:15:41Z
+45966068857	Benchmark	fix/check-constraint-violation	ravitejas-tech/orm	dc6d32aa385fe49e16b663b39c4a545bc4d50e47	pull_request	2026-11-27T08:29:33Z
+45966069461	PR Code Security	fix/check-constraint-violation	ravitejas-tech/orm	dc6d32aa385fe49e16b663b39c4a545bc4d50e47	pull_request	2026-11-27T08:29:33Z
+45966068948	CI	fix/check-constraint-violation	ravitejas-tech/orm	dc6d32aa385fe49e16b663b39c4a545bc4d50e47	pull_request	2026-11-27T08:29:33Z
+45966068727	Bundle size	fix/check-constraint-violation	ravitejas-tech/orm	dc6d32aa385fe49e16b663b39c4a545bc4d50e47	pull_request	2026-11-27T08:29:32Z
+45966068658	CI for auxiliary files	fix/check-constraint-violation	ravitejas-tech/orm	dc6d32aa385fe49e16b663b39c4a545bc4d50e47	pull_request	2026-11-27T08:29:32Z
+45958977428	CI	fix/check-constraint-violation	ravitejas-tech/orm	a83c0525b2364899f631e7ff9426c634df263017	pull_request	2026-11-27T07:30:56Z
+45958977145	CI for auxiliary files	fix/check-constraint-violation	ravitejas-tech/orm	a83c0525b2364899f631e7ff9426c634df263017	pull_request	2026-11-27T07:30:56Z
+45958977110	Bundle size	fix/check-constraint-violation	ravitejas-tech/orm	a83c0525b2364899f631e7ff9426c634df263017	pull_request	2026-11-27T07:30:56Z
+45958978751	PR Code Security	fix/check-constraint-violation	ravitejas-tech/orm	a83c0525b2364899f631e7ff9426c634df263017	pull_request	2026-11-27T07:30:56Z
+45958977093	Benchmark	fix/check-constraint-violation	ravitejas-tech/orm	a83c0525b2364899f631e7ff9426c634df263017	pull_request	2026-11-27T07:30:56Z
+45938400153	PR Code Security	fix-31220-typeparams-preserve	shu-chen-dot-ca/orm	620c4af9b95e9f3ba1982c05bacabd712734d673	pull_request	2026-11-27T04:10:40Z
+45938399568	CI (PR)	fix-31220-typeparams-preserve	shu-chen-dot-ca/orm	620c4af9b95e9f3ba1982c05bacabd712734d673	pull_request	2026-11-27T04:10:40Z
+45938399621	Preview Release	fix-31220-typeparams-preserve	shu-chen-dot-ca/orm	620c4af9b95e9f3ba1982c05bacabd712734d673	pull_request	2026-11-27T04:10:40Z
+45938399481	Bundle Size	fix-31220-typeparams-preserve	shu-chen-dot-ca/orm	620c4af9b95e9f3ba1982c05bacabd712734d673	pull_request	2026-11-27T04:10:40Z
+45838214233	PR Code Security	fix/sqlite-itx-worker-starvation	webdevsamran/prisma	1b04675a98eac0f0aa8bbec4ccf65849c4249e23	pull_request	2026-11-26T14:21:40Z
+45838213547	Preview Release	fix/sqlite-itx-worker-starvation	webdevsamran/prisma	1b04675a98eac0f0aa8bbec4ccf65849c4249e23	pull_request	2026-11-26T14:21:39Z
+45838213246	Bundle Size	fix/sqlite-itx-worker-starvation	webdevsamran/prisma	1b04675a98eac0f0aa8bbec4ccf65849c4249e23	pull_request	2026-11-26T14:21:39Z
+45838213371	CI (PR)	fix/sqlite-itx-worker-starvation	webdevsamran/prisma	1b04675a98eac0f0aa8bbec4ccf65849c4249e23	pull_request	2026-11-26T14:21:39Z
+45838029781	CI (PR)	fix/sqlite-itx-worker-starvation	webdevsamran/prisma	bd3d3ef9a1ca5bfdae538433242dfbddb89ff208	pull_request	2026-11-26T14:20:34Z
+45838029897	Preview Release	fix/sqlite-itx-worker-starvation	webdevsamran/prisma	bd3d3ef9a1ca5bfdae538433242dfbddb89ff208	pull_request	2026-11-26T14:20:34Z
+45838030889	PR Code Security	fix/sqlite-itx-worker-starvation	webdevsamran/prisma	bd3d3ef9a1ca5bfdae538433242dfbddb89ff208	pull_request	2026-11-26T14:20:34Z
+45838030194	Bundle Size	fix/sqlite-itx-worker-starvation	webdevsamran/prisma	bd3d3ef9a1ca5bfdae538433242dfbddb89ff208	pull_request	2026-11-26T14:20:34Z
+45835896464	PR Code Security	fix/sqlite-itx-worker-starvation	webdevsamran/prisma	29954a2c02706eea0be6c156df83e3f16d348a43	pull_request	2026-11-26T14:07:52Z
+45835895835	Preview Release	fix/sqlite-itx-worker-starvation	webdevsamran/prisma	29954a2c02706eea0be6c156df83e3f16d348a43	pull_request	2026-11-26T14:07:52Z
+45835895712	Bundle Size	fix/sqlite-itx-worker-starvation	webdevsamran/prisma	29954a2c02706eea0be6c156df83e3f16d348a43	pull_request	2026-11-26T14:07:51Z
+45835895733	CI (PR)	fix/sqlite-itx-worker-starvation	webdevsamran/prisma	29954a2c02706eea0be6c156df83e3f16d348a43	pull_request	2026-11-26T14:07:51Z
+45620999721	PR Code Security	docs/31063-public-entry-points	Inf1mum/orm	6799421ea6e591ecc0024c5ad10adbdb93a5c933	pull_request	2026-11-25T13:11:08Z
+45620996212	Preview Release	docs/31063-public-entry-points	Inf1mum/orm	6799421ea6e591ecc0024c5ad10adbdb93a5c933	pull_request	2026-11-25T13:11:07Z
+45620996409	Bundle Size	docs/31063-public-entry-points	Inf1mum/orm	6799421ea6e591ecc0024c5ad10adbdb93a5c933	pull_request	2026-11-25T13:11:07Z
+45620996207	CI (PR)	docs/31063-public-entry-points	Inf1mum/orm	6799421ea6e591ecc0024c5ad10adbdb93a5c933	pull_request	2026-11-25T13:11:07Z
+45613822408	CI	fix/adapter-pg-release-timed-out-tx	Asadshah7950/orm	ccbb9275643013ff0f25d326bf2e562f17b3820a	pull_request	2026-11-25T12:26:47Z
+45613822282	Benchmark	fix/adapter-pg-release-timed-out-tx	Asadshah7950/orm	ccbb9275643013ff0f25d326bf2e562f17b3820a	pull_request	2026-11-25T12:26:47Z
+45613822070	Bundle size	fix/adapter-pg-release-timed-out-tx	Asadshah7950/orm	ccbb9275643013ff0f25d326bf2e562f17b3820a	pull_request	2026-11-25T12:26:47Z
+45613822702	PR Code Security	fix/adapter-pg-release-timed-out-tx	Asadshah7950/orm	ccbb9275643013ff0f25d326bf2e562f17b3820a	pull_request	2026-11-25T12:26:47Z
+45608913263	CI	fix/adapter-pg-release-timed-out-tx	Asadshah7950/orm	81b42b1ed654e99a1d1b0e452dd77a27019f97e8	pull_request	2026-11-25T11:55:34Z
+45608912911	Benchmark	fix/adapter-pg-release-timed-out-tx	Asadshah7950/orm	81b42b1ed654e99a1d1b0e452dd77a27019f97e8	pull_request	2026-11-25T11:55:34Z
+45608913573	PR Code Security	fix/adapter-pg-release-timed-out-tx	Asadshah7950/orm	81b42b1ed654e99a1d1b0e452dd77a27019f97e8	pull_request	2026-11-25T11:55:34Z
+45608912859	Bundle size	fix/adapter-pg-release-timed-out-tx	Asadshah7950/orm	81b42b1ed654e99a1d1b0e452dd77a27019f97e8	pull_request	2026-11-25T11:55:34Z
+45541494886	PR Code Security	fix/adapter-pg-shadow-db-url	cestercian/orm	bb875bf2a5007e0cf013d1cdbf30f1583fb34122	pull_request	2026-11-25T03:39:35Z
+45541494199	Bundle size	fix/adapter-pg-shadow-db-url	cestercian/orm	bb875bf2a5007e0cf013d1cdbf30f1583fb34122	pull_request	2026-11-25T03:39:35Z
+45541494206	Benchmark	fix/adapter-pg-shadow-db-url	cestercian/orm	bb875bf2a5007e0cf013d1cdbf30f1583fb34122	pull_request	2026-11-25T03:39:35Z
+45541494421	CI	fix/adapter-pg-shadow-db-url	cestercian/orm	bb875bf2a5007e0cf013d1cdbf30f1583fb34122	pull_request	2026-11-25T03:39:35Z
+45434399477	Benchmark	fix-batch-plan-cache-bound	draarivpatel-ui/orm	9e46b9b00942dc88959c2a23562dab5ce9932a4a	pull_request	2026-11-24T16:12:28Z
+45434399700	Bundle size	fix-batch-plan-cache-bound	draarivpatel-ui/orm	9e46b9b00942dc88959c2a23562dab5ce9932a4a	pull_request	2026-11-24T16:12:28Z
+45434399838	CI	fix-batch-plan-cache-bound	draarivpatel-ui/orm	9e46b9b00942dc88959c2a23562dab5ce9932a4a	pull_request	2026-11-24T16:12:28Z
+45434401575	PR Code Security	fix-batch-plan-cache-bound	draarivpatel-ui/orm	9e46b9b00942dc88959c2a23562dab5ce9932a4a	pull_request	2026-11-24T16:12:28Z
+45430583584	Benchmark	fix-batch-plan-cache-bound	draarivpatel-ui/orm	1e26e9ca2b09461b0976b5255ea670c5a6f8ebe4	pull_request	2026-11-24T15:52:45Z
+45430583448	Bundle size	fix-batch-plan-cache-bound	draarivpatel-ui/orm	1e26e9ca2b09461b0976b5255ea670c5a6f8ebe4	pull_request	2026-11-24T15:52:45Z
+45430584508	PR Code Security	fix-batch-plan-cache-bound	draarivpatel-ui/orm	1e26e9ca2b09461b0976b5255ea670c5a6f8ebe4	pull_request	2026-11-24T15:52:45Z
+45427087835	PR Code Security	docs/31063-public-entry-points	Inf1mum/orm	e00763084aa7602a23912427727ca4d6e50a44d2	pull_request	2026-11-24T15:34:30Z
+45427085430	Bundle Size	docs/31063-public-entry-points	Inf1mum/orm	e00763084aa7602a23912427727ca4d6e50a44d2	pull_request	2026-11-24T15:34:29Z
+45427085552	CI (PR)	docs/31063-public-entry-points	Inf1mum/orm	e00763084aa7602a23912427727ca4d6e50a44d2	pull_request	2026-11-24T15:34:29Z
+45427085466	Preview Release	docs/31063-public-entry-points	Inf1mum/orm	e00763084aa7602a23912427727ca4d6e50a44d2	pull_request	2026-11-24T15:34:29Z
+45381915750	CI	fix/adapter-neon-ppg-honor-schema	Asadshah7950/orm	fcfe9760cbf3c50c1f51fc438ce8ede828b62d80	pull_request	2026-11-24T11:11:42Z
+45381916016	PR Code Security	fix/adapter-neon-ppg-honor-schema	Asadshah7950/orm	fcfe9760cbf3c50c1f51fc438ce8ede828b62d80	pull_request	2026-11-24T11:11:42Z
+45381915098	Benchmark	fix/adapter-neon-ppg-honor-schema	Asadshah7950/orm	fcfe9760cbf3c50c1f51fc438ce8ede828b62d80	pull_request	2026-11-24T11:11:41Z
+45381915363	Bundle size	fix/adapter-neon-ppg-honor-schema	Asadshah7950/orm	fcfe9760cbf3c50c1f51fc438ce8ede828b62d80	pull_request	2026-11-24T11:11:41Z
+45380224298	Bundle size	fix/adapter-neon-ppg-honor-schema	Asadshah7950/orm	18230b071fa3732f207b9784126aa5a8aad737be	pull_request	2026-11-24T11:01:06Z
+45380224523	Benchmark	fix/adapter-neon-ppg-honor-schema	Asadshah7950/orm	18230b071fa3732f207b9784126aa5a8aad737be	pull_request	2026-11-24T11:01:06Z
+45380225206	CI	fix/adapter-neon-ppg-honor-schema	Asadshah7950/orm	18230b071fa3732f207b9784126aa5a8aad737be	pull_request	2026-11-24T11:01:06Z
+45380226436	PR Code Security	fix/adapter-neon-ppg-honor-schema	Asadshah7950/orm	18230b071fa3732f207b9784126aa5a8aad737be	pull_request	2026-11-24T11:01:06Z
+45348058791	CI	fix/adapter-pg-shadow-db-url	cestercian/orm	11524215ebc769897a7c409609cafa5ad4e62927	pull_request	2026-11-24T07:26:53Z
+45348058526	Benchmark	fix/adapter-pg-shadow-db-url	cestercian/orm	11524215ebc769897a7c409609cafa5ad4e62927	pull_request	2026-11-24T07:26:53Z
+45348059369	PR Code Security	fix/adapter-pg-shadow-db-url	cestercian/orm	11524215ebc769897a7c409609cafa5ad4e62927	pull_request	2026-11-24T07:26:53Z
+45348058618	Bundle size	fix/adapter-pg-shadow-db-url	cestercian/orm	11524215ebc769897a7c409609cafa5ad4e62927	pull_request	2026-11-24T07:26:53Z
+45255555487	Preview Release	fix/cli-bin-in-json-results	seyiogunjuyigbe/orm	6d8c0dfc96945cb5a84a22e18dad8c959ef8eec4	pull_request	2026-11-23T20:04:41Z
+45255556375	PR Code Security	fix/cli-bin-in-json-results	seyiogunjuyigbe/orm	6d8c0dfc96945cb5a84a22e18dad8c959ef8eec4	pull_request	2026-11-23T20:04:41Z
+45255555666	Bundle Size	fix/cli-bin-in-json-results	seyiogunjuyigbe/orm	6d8c0dfc96945cb5a84a22e18dad8c959ef8eec4	pull_request	2026-11-23T20:04:41Z
+45255555623	CI (PR)	fix/cli-bin-in-json-results	seyiogunjuyigbe/orm	6d8c0dfc96945cb5a84a22e18dad8c959ef8eec4	pull_request	2026-11-23T20:04:41Z
+45219242236	Bundle Size	fix/31172-distinct-on-derived-table	Inf1mum/orm	389b88b9c7d40d2e43cfd51ddc3cae852f927284	pull_request	2026-11-23T16:40:58Z
+45219243056	PR Code Security	fix/31172-distinct-on-derived-table	Inf1mum/orm	389b88b9c7d40d2e43cfd51ddc3cae852f927284	pull_request	2026-11-23T16:40:58Z
+45219242257	CI (PR)	fix/31172-distinct-on-derived-table	Inf1mum/orm	389b88b9c7d40d2e43cfd51ddc3cae852f927284	pull_request	2026-11-23T16:40:58Z
+45217467901	Preview Release	docs/31063-public-entry-points	Inf1mum/orm	3586c6b6fef489775899e626ecebcd2caa295723	pull_request	2026-11-23T16:31:27Z
+45217468016	CI (PR)	docs/31063-public-entry-points	Inf1mum/orm	3586c6b6fef489775899e626ecebcd2caa295723	pull_request	2026-11-23T16:31:27Z
+45217468412	Bundle Size	docs/31063-public-entry-points	Inf1mum/orm	3586c6b6fef489775899e626ecebcd2caa295723	pull_request	2026-11-23T16:31:27Z
+45217469297	PR Code Security	docs/31063-public-entry-points	Inf1mum/orm	3586c6b6fef489775899e626ecebcd2caa295723	pull_request	2026-11-23T16:31:27Z
+45209395943	Bundle Size	fix/30873-createall-bind-limit	Inf1mum/orm	7e964ce32f773ae1c77c34bff8b4e1489bb298a8	pull_request	2026-11-23T15:48:44Z
+45209396567	PR Code Security	fix/30873-createall-bind-limit	Inf1mum/orm	7e964ce32f773ae1c77c34bff8b4e1489bb298a8	pull_request	2026-11-23T15:48:44Z
+45209395816	CI (PR)	fix/30873-createall-bind-limit	Inf1mum/orm	7e964ce32f773ae1c77c34bff8b4e1489bb298a8	pull_request	2026-11-23T15:48:44Z
+45209395904	Preview Release	fix/30873-createall-bind-limit	Inf1mum/orm	7e964ce32f773ae1c77c34bff8b4e1489bb298a8	pull_request	2026-11-23T15:48:44Z
+45194125049	PR Code Security	fix/cli-bin-in-json-results	seyiogunjuyigbe/orm	043c2f07e202295941b72a75e0f837256dcf7677	pull_request	2026-11-23T14:25:55Z
+45194123639	CI (PR)	fix/cli-bin-in-json-results	seyiogunjuyigbe/orm	043c2f07e202295941b72a75e0f837256dcf7677	pull_request	2026-11-23T14:25:55Z
+45194123619	Preview Release	fix/cli-bin-in-json-results	seyiogunjuyigbe/orm	043c2f07e202295941b72a75e0f837256dcf7677	pull_request	2026-11-23T14:25:55Z
+45194123548	Bundle Size	fix/cli-bin-in-json-results	seyiogunjuyigbe/orm	043c2f07e202295941b72a75e0f837256dcf7677	pull_request	2026-11-23T14:25:55Z
+45186687265	Preview Release	fix/31080-commit-after-rollback	rome-xi/orm	0f67c156b3a2aa28b5a6bc27623b546cea95a8dd	pull_request	2026-11-23T13:43:08Z
+45186687161	Bundle Size	fix/31080-commit-after-rollback	rome-xi/orm	0f67c156b3a2aa28b5a6bc27623b546cea95a8dd	pull_request	2026-11-23T13:43:08Z
+45186687178	CI (PR)	fix/31080-commit-after-rollback	rome-xi/orm	0f67c156b3a2aa28b5a6bc27623b546cea95a8dd	pull_request	2026-11-23T13:43:08Z
+45186688060	PR Code Security	fix/31080-commit-after-rollback	rome-xi/orm	0f67c156b3a2aa28b5a6bc27623b546cea95a8dd	pull_request	2026-11-23T13:43:08Z
+45166067907	PR Code Security	docs/31063-public-entry-points	Inf1mum/orm	4c645cc8faabb16abea75dc5e713751be1dd12ca	pull_request	2026-11-23T11:32:04Z
+45166067379	Bundle Size	docs/31063-public-entry-points	Inf1mum/orm	4c645cc8faabb16abea75dc5e713751be1dd12ca	pull_request	2026-11-23T11:32:04Z
+45166067333	Preview Release	docs/31063-public-entry-points	Inf1mum/orm	4c645cc8faabb16abea75dc5e713751be1dd12ca	pull_request	2026-11-23T11:32:04Z
+45166067394	CI (PR)	docs/31063-public-entry-points	Inf1mum/orm	4c645cc8faabb16abea75dc5e713751be1dd12ca	pull_request	2026-11-23T11:32:04Z
+45119385484	PR Code Security	fix/31080-commit-after-rollback	rome-xi/orm	12567f0c80817f990255b86f0fda81c70550b1fd	pull_request	2026-11-23T05:41:44Z
+45119384821	Preview Release	fix/31080-commit-after-rollback	rome-xi/orm	12567f0c80817f990255b86f0fda81c70550b1fd	pull_request	2026-11-23T05:41:44Z
+45119384862	Bundle Size	fix/31080-commit-after-rollback	rome-xi/orm	12567f0c80817f990255b86f0fda81c70550b1fd	pull_request	2026-11-23T05:41:44Z
+45119384843	CI (PR)	fix/31080-commit-after-rollback	rome-xi/orm	12567f0c80817f990255b86f0fda81c70550b1fd	pull_request	2026-11-23T05:41:44Z
+45078576008	PR Code Security	fix/refined-to-one-include-nullability	bellstrand/orm	a9a9935de081fe2d5c17c211107a50097b3f2700	pull_request	2026-11-22T22:35:27Z
+45078575665	Preview Release	fix/refined-to-one-include-nullability	bellstrand/orm	a9a9935de081fe2d5c17c211107a50097b3f2700	pull_request	2026-11-22T22:35:26Z
+45078575623	Bundle Size	fix/refined-to-one-include-nullability	bellstrand/orm	a9a9935de081fe2d5c17c211107a50097b3f2700	pull_request	2026-11-22T22:35:26Z
+45078575760	CI (PR)	fix/refined-to-one-include-nullability	bellstrand/orm	a9a9935de081fe2d5c17c211107a50097b3f2700	pull_request	2026-11-22T22:35:26Z
+45075819264	Bundle Size	fix/refined-to-one-include-nullability	bellstrand/orm	1066060a0e6bae1e98b6e8869c2bc6f8c272570c	pull_request	2026-11-22T22:06:28Z
+45075819246	CI (PR)	fix/refined-to-one-include-nullability	bellstrand/orm	1066060a0e6bae1e98b6e8869c2bc6f8c272570c	pull_request	2026-11-22T22:06:28Z
+45075819261	Preview Release	fix/refined-to-one-include-nullability	bellstrand/orm	1066060a0e6bae1e98b6e8869c2bc6f8c272570c	pull_request	2026-11-22T22:06:28Z
+45054382999	PR Code Security	fix/30933-sqlite-connection-reuse	Inf1mum/orm	d8f4cbe7355aabeb05ff722a22a86173debce43e	pull_request	2026-11-22T18:19:09Z
+45054382664	Bundle Size	fix/30933-sqlite-connection-reuse	Inf1mum/orm	d8f4cbe7355aabeb05ff722a22a86173debce43e	pull_request	2026-11-22T18:19:08Z
+45054382641	Preview Release	fix/30933-sqlite-connection-reuse	Inf1mum/orm	d8f4cbe7355aabeb05ff722a22a86173debce43e	pull_request	2026-11-22T18:19:08Z
+45054382612	CI (PR)	fix/30933-sqlite-connection-reuse	Inf1mum/orm	d8f4cbe7355aabeb05ff722a22a86173debce43e	pull_request	2026-11-22T18:19:08Z
+45053158944	PR Code Security	fix/30873-createall-bind-limit	Inf1mum/orm	c4c1bd750b952d08ceeb9e53eb3d850c11186c3d	pull_request	2026-11-22T18:06:21Z
+45053158430	Bundle Size	fix/30873-createall-bind-limit	Inf1mum/orm	c4c1bd750b952d08ceeb9e53eb3d850c11186c3d	pull_request	2026-11-22T18:06:21Z
+45053158499	CI (PR)	fix/30873-createall-bind-limit	Inf1mum/orm	c4c1bd750b952d08ceeb9e53eb3d850c11186c3d	pull_request	2026-11-22T18:06:21Z
+45053158471	Preview Release	fix/30873-createall-bind-limit	Inf1mum/orm	c4c1bd750b952d08ceeb9e53eb3d850c11186c3d	pull_request	2026-11-22T18:06:21Z
+45052989260	PR Code Security	fix/31172-distinct-on-derived-table	Inf1mum/orm	a1a7f67d35e8b755729efce231a70b02b01a79eb	pull_request	2026-11-22T18:04:38Z
+45052988943	Bundle Size	fix/31172-distinct-on-derived-table	Inf1mum/orm	a1a7f67d35e8b755729efce231a70b02b01a79eb	pull_request	2026-11-22T18:04:37Z
+45052988909	Preview Release	fix/31172-distinct-on-derived-table	Inf1mum/orm	a1a7f67d35e8b755729efce231a70b02b01a79eb	pull_request	2026-11-22T18:04:37Z
+45052988870	CI (PR)	fix/31172-distinct-on-derived-table	Inf1mum/orm	a1a7f67d35e8b755729efce231a70b02b01a79eb	pull_request	2026-11-22T18:04:37Z
+45050875200	PR Code Security	docs/31063-public-entry-points	Inf1mum/orm	dabb3df9a20634fb6ee3c7564aded0c8cff24f8b	pull_request	2026-11-22T17:41:39Z
+45050874717	CI (PR)	docs/31063-public-entry-points	Inf1mum/orm	dabb3df9a20634fb6ee3c7564aded0c8cff24f8b	pull_request	2026-11-22T17:41:39Z
+45050874704	Preview Release	docs/31063-public-entry-points	Inf1mum/orm	dabb3df9a20634fb6ee3c7564aded0c8cff24f8b	pull_request	2026-11-22T17:41:39Z
+45050874611	Bundle Size	docs/31063-public-entry-points	Inf1mum/orm	dabb3df9a20634fb6ee3c7564aded0c8cff24f8b	pull_request	2026-11-22T17:41:39Z
+45024387672	PR Code Security	fix/31172-distinct-on-derived-table	Inf1mum/orm	4759553dbd188c18449d2b611265d7fa82203bd1	pull_request	2026-11-22T12:50:51Z
+45024387351	Preview Release	fix/31172-distinct-on-derived-table	Inf1mum/orm	4759553dbd188c18449d2b611265d7fa82203bd1	pull_request	2026-11-22T12:50:50Z
+45024387446	CI (PR)	fix/31172-distinct-on-derived-table	Inf1mum/orm	4759553dbd188c18449d2b611265d7fa82203bd1	pull_request	2026-11-22T12:50:50Z
+45024387467	Bundle Size	fix/31172-distinct-on-derived-table	Inf1mum/orm	4759553dbd188c18449d2b611265d7fa82203bd1	pull_request	2026-11-22T12:50:50Z
+45015164760	CI (PR)	fix/refuse-commit-after-rollback-31080	abhi-byte62/orm	884086ab1566711622fe51661e9ef4d241aa8784	pull_request	2026-11-22T11:00:34Z
+45015164808	Bundle Size	fix/refuse-commit-after-rollback-31080	abhi-byte62/orm	884086ab1566711622fe51661e9ef4d241aa8784	pull_request	2026-11-22T11:00:34Z
+45015164999	Preview Release	fix/refuse-commit-after-rollback-31080	abhi-byte62/orm	884086ab1566711622fe51661e9ef4d241aa8784	pull_request	2026-11-22T11:00:34Z
+45015165574	PR Code Security	fix/refuse-commit-after-rollback-31080	abhi-byte62/orm	884086ab1566711622fe51661e9ef4d241aa8784	pull_request	2026-11-22T11:00:34Z
+44988329567	Preview Release	fix/deduplicate-include-foreign-keys-31122	JonathanHerSa/orm	9acddf118dac6e0c0c457ba7b750fd7819660b4a	pull_request	2026-11-22T05:11:40Z
+44988329860	PR Code Security	fix/deduplicate-include-foreign-keys-31122	JonathanHerSa/orm	9acddf118dac6e0c0c457ba7b750fd7819660b4a	pull_request	2026-11-22T05:11:40Z
+44988329546	CI (PR)	fix/deduplicate-include-foreign-keys-31122	JonathanHerSa/orm	9acddf118dac6e0c0c457ba7b750fd7819660b4a	pull_request	2026-11-22T05:11:40Z
+44988329569	Bundle Size	fix/deduplicate-include-foreign-keys-31122	JonathanHerSa/orm	9acddf118dac6e0c0c457ba7b750fd7819660b4a	pull_request	2026-11-22T05:11:40Z
+44972834234	PR Code Security	fm/prisma-31114	azizu06/orm	044229fdd8d3ea32a8e00540693d0bd6ccc6573d	pull_request	2026-11-22T01:44:08Z
+44972833885	Preview Release	fm/prisma-31114	azizu06/orm	044229fdd8d3ea32a8e00540693d0bd6ccc6573d	pull_request	2026-11-22T01:44:08Z
+44972833861	Bundle Size	fm/prisma-31114	azizu06/orm	044229fdd8d3ea32a8e00540693d0bd6ccc6573d	pull_request	2026-11-22T01:44:08Z
+44972833980	CI (PR)	fm/prisma-31114	azizu06/orm	044229fdd8d3ea32a8e00540693d0bd6ccc6573d	pull_request	2026-11-22T01:44:08Z
+44917968585	CI (PR)	docs/31063-public-entry-points	Inf1mum/orm	e0444f2727a05b4eacc7170620224f45aaa0db7e	pull_request	2026-11-21T15:12:44Z
+44917968637	Bundle Size	docs/31063-public-entry-points	Inf1mum/orm	e0444f2727a05b4eacc7170620224f45aaa0db7e	pull_request	2026-11-21T15:12:44Z
+44917968768	PR Code Security	docs/31063-public-entry-points	Inf1mum/orm	e0444f2727a05b4eacc7170620224f45aaa0db7e	pull_request	2026-11-21T15:12:44Z
+44917968359	Preview Release	docs/31063-public-entry-points	Inf1mum/orm	e0444f2727a05b4eacc7170620224f45aaa0db7e	pull_request	2026-11-21T15:12:44Z
+44916214348	CI (PR)	fix/30933-sqlite-connection-reuse	Inf1mum/orm	50425504ada8a7d78165ce3c8a97f79ed019e33a	pull_request	2026-11-21T14:52:56Z
+44916199961	PR Code Security	fix/30933-sqlite-connection-reuse	Inf1mum/orm	50425504ada8a7d78165ce3c8a97f79ed019e33a	pull_request	2026-11-21T14:52:45Z
+44916199498	Preview Release	fix/30933-sqlite-connection-reuse	Inf1mum/orm	50425504ada8a7d78165ce3c8a97f79ed019e33a	pull_request	2026-11-21T14:52:45Z
+44916199567	Bundle Size	fix/30933-sqlite-connection-reuse	Inf1mum/orm	50425504ada8a7d78165ce3c8a97f79ed019e33a	pull_request	2026-11-21T14:52:45Z
+44912974847	PR Code Security	fix/30873-createall-bind-limit	Inf1mum/orm	eb565c9537a843c42808efbf3d74d6c1e880c5dd	pull_request	2026-11-21T14:15:18Z
+44912974540	Preview Release	fix/30873-createall-bind-limit	Inf1mum/orm	eb565c9537a843c42808efbf3d74d6c1e880c5dd	pull_request	2026-11-21T14:15:18Z
+44912974424	Bundle Size	fix/30873-createall-bind-limit	Inf1mum/orm	eb565c9537a843c42808efbf3d74d6c1e880c5dd	pull_request	2026-11-21T14:15:18Z
+44912974475	CI (PR)	fix/30873-createall-bind-limit	Inf1mum/orm	eb565c9537a843c42808efbf3d74d6c1e880c5dd	pull_request	2026-11-21T14:15:18Z
+44904286191	PR Code Security	fix/include-chain-type-cost	SiKreuz/orm	a7d560ceaff4d15bd5e676d8dc5aec216f8e1c2a	pull_request	2026-11-21T12:30:53Z
+44904286007	Preview Release	fix/include-chain-type-cost	SiKreuz/orm	a7d560ceaff4d15bd5e676d8dc5aec216f8e1c2a	pull_request	2026-11-21T12:30:53Z
+44904285994	CI (PR)	fix/include-chain-type-cost	SiKreuz/orm	a7d560ceaff4d15bd5e676d8dc5aec216f8e1c2a	pull_request	2026-11-21T12:30:53Z
+44895580991	Benchmark	fix/dedupe-in-list-params	utsxvrai/orm	f92e28a2c8937682eab341d6d0113498194d4a68	pull_request	2026-11-21T10:42:03Z
+44895581000	Bundle size	fix/dedupe-in-list-params	utsxvrai/orm	f92e28a2c8937682eab341d6d0113498194d4a68	pull_request	2026-11-21T10:42:03Z
+44895581390	PR Code Security	fix/dedupe-in-list-params	utsxvrai/orm	f92e28a2c8937682eab341d6d0113498194d4a68	pull_request	2026-11-21T10:42:03Z
+44895581098	CI	fix/dedupe-in-list-params	utsxvrai/orm	f92e28a2c8937682eab341d6d0113498194d4a68	pull_request	2026-11-21T10:42:03Z
+44893775112	PR Code Security	fix/dedupe-in-list-params	utsxvrai/orm	fe282b779dfe15ec14a7e7aaa8dc6c502a9dc528	pull_request	2026-11-21T10:19:18Z
+44893774988	CI	fix/dedupe-in-list-params	utsxvrai/orm	fe282b779dfe15ec14a7e7aaa8dc6c502a9dc528	pull_request	2026-11-21T10:19:18Z
+44893774739	Benchmark	fix/dedupe-in-list-params	utsxvrai/orm	fe282b779dfe15ec14a7e7aaa8dc6c502a9dc528	pull_request	2026-11-21T10:19:17Z
+44893774765	Bundle size	fix/dedupe-in-list-params	utsxvrai/orm	fe282b779dfe15ec14a7e7aaa8dc6c502a9dc528	pull_request	2026-11-21T10:19:17Z
+44864347057	CI	fix/pg-expanded-years	AbhilashG12/orm	6d2de0c5565ffcd558dff1b2fd45d1f4dd770036	pull_request	2026-11-21T04:05:22Z
+44864346879	Benchmark	fix/pg-expanded-years	AbhilashG12/orm	6d2de0c5565ffcd558dff1b2fd45d1f4dd770036	pull_request	2026-11-21T04:05:22Z
+44864346930	Bundle size	fix/pg-expanded-years	AbhilashG12/orm	6d2de0c5565ffcd558dff1b2fd45d1f4dd770036	pull_request	2026-11-21T04:05:22Z
+44864347316	PR Code Security	fix/pg-expanded-years	AbhilashG12/orm	6d2de0c5565ffcd558dff1b2fd45d1f4dd770036	pull_request	2026-11-21T04:05:22Z
+44828949861	CI	fix/pg-bc-date	mxschmitt/orm	057c36aea8f5d9f7c503cfa0d438840ca2b081b4	pull_request	2026-11-20T22:26:19Z
+44828949717	Benchmark	fix/pg-bc-date	mxschmitt/orm	057c36aea8f5d9f7c503cfa0d438840ca2b081b4	pull_request	2026-11-20T22:26:19Z
+44828949665	Bundle size	fix/pg-bc-date	mxschmitt/orm	057c36aea8f5d9f7c503cfa0d438840ca2b081b4	pull_request	2026-11-20T22:26:19Z
+44828950338	PR Code Security	fix/pg-bc-date	mxschmitt/orm	057c36aea8f5d9f7c503cfa0d438840ca2b081b4	pull_request	2026-11-20T22:26:19Z
+44781922277	PR Code Security	fm/prisma-30912	azizu06/orm	a28c3bd6a3a40391c055f1ad0ce5bdfed50c0843	pull_request	2026-11-20T17:17:54Z
+44781921856	Bundle size	fm/prisma-30912	azizu06/orm	a28c3bd6a3a40391c055f1ad0ce5bdfed50c0843	pull_request	2026-11-20T17:17:54Z
+44781921684	Benchmark	fm/prisma-30912	azizu06/orm	a28c3bd6a3a40391c055f1ad0ce5bdfed50c0843	pull_request	2026-11-20T17:17:53Z
+44727728310	CI (PR)	fix/postgres-client-preparation	aditya-rai-5/orm	34f3dcb67e4bed20108509b7847ebf2bff140c56	pull_request	2026-11-20T11:27:13Z
+44727728928	PR Code Security	fix/postgres-client-preparation	aditya-rai-5/orm	34f3dcb67e4bed20108509b7847ebf2bff140c56	pull_request	2026-11-20T11:27:13Z
+44727728368	Bundle Size	fix/postgres-client-preparation	aditya-rai-5/orm	34f3dcb67e4bed20108509b7847ebf2bff140c56	pull_request	2026-11-20T11:27:13Z
+44727728275	Preview Release	fix/postgres-client-preparation	aditya-rai-5/orm	34f3dcb67e4bed20108509b7847ebf2bff140c56	pull_request	2026-11-20T11:27:13Z
+44720582691	PR Code Security	fix/cli-bin-in-json-results	seyiogunjuyigbe/orm	8af203bb85c5cd4395f1adab7125914307a26984	pull_request	2026-11-20T10:35:50Z
+44720582288	CI (PR)	fix/cli-bin-in-json-results	seyiogunjuyigbe/orm	8af203bb85c5cd4395f1adab7125914307a26984	pull_request	2026-11-20T10:35:50Z
+44720582069	Bundle Size	fix/cli-bin-in-json-results	seyiogunjuyigbe/orm	8af203bb85c5cd4395f1adab7125914307a26984	pull_request	2026-11-20T10:35:49Z
+44720582011	Preview Release	fix/cli-bin-in-json-results	seyiogunjuyigbe/orm	8af203bb85c5cd4395f1adab7125914307a26984	pull_request	2026-11-20T10:35:49Z
+44716270332	CI (PR)	fix/cli-bin-in-json-results	seyiogunjuyigbe/orm	bb905b1e3e187051d4f3cde082bbc7bec79ed819	pull_request	2026-11-20T10:05:46Z
+44716271097	PR Code Security	fix/cli-bin-in-json-results	seyiogunjuyigbe/orm	bb905b1e3e187051d4f3cde082bbc7bec79ed819	pull_request	2026-11-20T10:05:46Z
+44716270421	Bundle Size	fix/cli-bin-in-json-results	seyiogunjuyigbe/orm	bb905b1e3e187051d4f3cde082bbc7bec79ed819	pull_request	2026-11-20T10:05:46Z
+44716270387	Preview Release	fix/cli-bin-in-json-results	seyiogunjuyigbe/orm	bb905b1e3e187051d4f3cde082bbc7bec79ed819	pull_request	2026-11-20T10:05:46Z
+44671902258	Benchmark	fix/adapter-libsql-max-bind-values	yabdelhamed/orm	11ec0b9eb12087017577694b89e173748d3938fd	pull_request	2026-11-20T04:04:11Z
+44671902463	Bundle size	fix/adapter-libsql-max-bind-values	yabdelhamed/orm	11ec0b9eb12087017577694b89e173748d3938fd	pull_request	2026-11-20T04:04:11Z
+44671902569	CI	fix/adapter-libsql-max-bind-values	yabdelhamed/orm	11ec0b9eb12087017577694b89e173748d3938fd	pull_request	2026-11-20T04:04:11Z
+44671902657	PR Code Security	fix/adapter-libsql-max-bind-values	yabdelhamed/orm	11ec0b9eb12087017577694b89e173748d3938fd	pull_request	2026-11-20T04:04:11Z
+44668192790	CI	fix/adapter-libsql-max-bind-values	yabdelhamed/orm	0c9fd84b6e9898fe13364d6cbe05ac6c215baa7d	pull_request	2026-11-20T03:30:32Z
+44668192992	PR Code Security	fix/adapter-libsql-max-bind-values	yabdelhamed/orm	0c9fd84b6e9898fe13364d6cbe05ac6c215baa7d	pull_request	2026-11-20T03:30:32Z
+44668192539	Benchmark	fix/adapter-libsql-max-bind-values	yabdelhamed/orm	0c9fd84b6e9898fe13364d6cbe05ac6c215baa7d	pull_request	2026-11-20T03:30:31Z
+44668192586	Bundle size	fix/adapter-libsql-max-bind-values	yabdelhamed/orm	0c9fd84b6e9898fe13364d6cbe05ac6c215baa7d	pull_request	2026-11-20T03:30:31Z
+44649759902	CI	fix/schema-engine-empty-error-fallback	santichausis/prisma	304b2145adf5c1cedaa650d92f686bbccba7b9b6	pull_request	2026-11-20T00:55:59Z
+44649759527	Benchmark	fix/schema-engine-empty-error-fallback	santichausis/prisma	304b2145adf5c1cedaa650d92f686bbccba7b9b6	pull_request	2026-11-20T00:55:59Z
+44649759491	Bundle size	fix/schema-engine-empty-error-fallback	santichausis/prisma	304b2145adf5c1cedaa650d92f686bbccba7b9b6	pull_request	2026-11-20T00:55:59Z
+44649760258	PR Code Security	fix/schema-engine-empty-error-fallback	santichausis/prisma	304b2145adf5c1cedaa650d92f686bbccba7b9b6	pull_request	2026-11-20T00:55:59Z
+44649722143	Bundle size	fix/better-sqlite3-base-queries-respect-tx-lock	santichausis/prisma	40eb253f725a69e7dc615c5573e66de4274482c4	pull_request	2026-11-20T00:55:42Z
+44649722091	Benchmark	fix/better-sqlite3-base-queries-respect-tx-lock	santichausis/prisma	40eb253f725a69e7dc615c5573e66de4274482c4	pull_request	2026-11-20T00:55:42Z
+44649722694	PR Code Security	fix/better-sqlite3-base-queries-respect-tx-lock	santichausis/prisma	40eb253f725a69e7dc615c5573e66de4274482c4	pull_request	2026-11-20T00:55:42Z
+44649722483	CI	fix/better-sqlite3-base-queries-respect-tx-lock	santichausis/prisma	40eb253f725a69e7dc615c5573e66de4274482c4	pull_request	2026-11-20T00:55:42Z
+44537293981	PR Code Security	fix/postgres-client-preparation	aditya-rai-5/orm	3517b7939c9d4bf2069dfac0b548758fc245189e	pull_request	2026-11-19T13:49:28Z
+44537293450	Bundle Size	fix/postgres-client-preparation	aditya-rai-5/orm	3517b7939c9d4bf2069dfac0b548758fc245189e	pull_request	2026-11-19T13:49:27Z
+44537293431	CI (PR)	fix/postgres-client-preparation	aditya-rai-5/orm	3517b7939c9d4bf2069dfac0b548758fc245189e	pull_request	2026-11-19T13:49:27Z
+44440215886	PR Code Security	fix/31080-commit-after-rollback	rome-xi/orm	6a03bd26a3607f38796775510b65ed381c656d87	pull_request	2026-11-19T01:53:04Z
+44440215288	CI (PR)	fix/31080-commit-after-rollback	rome-xi/orm	6a03bd26a3607f38796775510b65ed381c656d87	pull_request	2026-11-19T01:53:03Z
+44440215163	Bundle Size	fix/31080-commit-after-rollback	rome-xi/orm	6a03bd26a3607f38796775510b65ed381c656d87	pull_request	2026-11-19T01:53:03Z
+44245361079	PR Code Security	fix/31080-commit-after-rollback	rome-xi/orm	04fe46e9ab836b341f48ecfe53f341ee178d3c18	pull_request	2026-11-18T05:35:54Z
+44245360080	Bundle Size	fix/31080-commit-after-rollback	rome-xi/orm	04fe46e9ab836b341f48ecfe53f341ee178d3c18	pull_request	2026-11-18T05:35:53Z
+44245359470	CI (PR)	fix/31080-commit-after-rollback	rome-xi/orm	04fe46e9ab836b341f48ecfe53f341ee178d3c18	pull_request	2026-11-18T05:35:53Z
+44164902206	PR Code Security	fix/adapter-d1-debug-perform-io	dzontak/orm	2dda10ad15da4ecb987136ccf6bef17c78ab90aa	pull_request	2026-11-17T20:01:45Z
+44164899873	CI	fix/adapter-d1-debug-perform-io	dzontak/orm	2dda10ad15da4ecb987136ccf6bef17c78ab90aa	pull_request	2026-11-17T20:01:44Z
+44164899084	Benchmark	fix/adapter-d1-debug-perform-io	dzontak/orm	2dda10ad15da4ecb987136ccf6bef17c78ab90aa	pull_request	2026-11-17T20:01:44Z
+44164899201	Bundle size	fix/adapter-d1-debug-perform-io	dzontak/orm	2dda10ad15da4ecb987136ccf6bef17c78ab90aa	pull_request	2026-11-17T20:01:44Z
+44067154941	Bundle Size	fix/blank-user-host-in-database-url	zonglinc00-debug/orm	0b054aacb3927dddc0aaad1ebcf8cc0b96aa9a86	pull_request	2026-11-17T10:41:28Z
+44067154882	CI (PR)	fix/blank-user-host-in-database-url	zonglinc00-debug/orm	0b054aacb3927dddc0aaad1ebcf8cc0b96aa9a86	pull_request	2026-11-17T10:41:28Z
+44067155045	PR Code Security	fix/blank-user-host-in-database-url	zonglinc00-debug/orm	0b054aacb3927dddc0aaad1ebcf8cc0b96aa9a86	pull_request	2026-11-17T10:41:28Z
+44067154857	Preview Release	fix/blank-user-host-in-database-url	zonglinc00-debug/orm	0b054aacb3927dddc0aaad1ebcf8cc0b96aa9a86	pull_request	2026-11-17T10:41:28Z
+43872382513	PR Code Security	fix/postgres-client-preparation	aditya-rai-5/orm	8fd81a191750454fe6f6b1356e65332d7f09ed04	pull_request	2026-11-16T13:04:56Z
+43872381443	Preview Release	fix/postgres-client-preparation	aditya-rai-5/orm	8fd81a191750454fe6f6b1356e65332d7f09ed04	pull_request	2026-11-16T13:04:55Z
+43872381324	CI (PR)	fix/postgres-client-preparation	aditya-rai-5/orm	8fd81a191750454fe6f6b1356e65332d7f09ed04	pull_request	2026-11-16T13:04:55Z
+43872381450	Bundle Size	fix/postgres-client-preparation	aditya-rai-5/orm	8fd81a191750454fe6f6b1356e65332d7f09ed04	pull_request	2026-11-16T13:04:55Z
+43586656121	Bundle size	fix/mariadb-deadlock-ends-transaction	hassanabrar202/orm	7ceb567aa991a10f19e839d46a1a708a9187d6d5	pull_request	2026-11-14T10:43:55Z
+43586656228	Benchmark	fix/mariadb-deadlock-ends-transaction	hassanabrar202/orm	7ceb567aa991a10f19e839d46a1a708a9187d6d5	pull_request	2026-11-14T10:43:55Z
+43586656496	PR Code Security	fix/mariadb-deadlock-ends-transaction	hassanabrar202/orm	7ceb567aa991a10f19e839d46a1a708a9187d6d5	pull_request	2026-11-14T10:43:55Z
+43586656309	CI	fix/mariadb-deadlock-ends-transaction	hassanabrar202/orm	7ceb567aa991a10f19e839d46a1a708a9187d6d5	pull_request	2026-11-14T10:43:55Z
+43563529907	Preview Release	fix/postgres-client-preparation	aditya-rai-5/orm	0d1528bc234fe463e0b2751e9c2646f8120c1871	pull_request	2026-11-14T05:51:32Z
+43563529916	Bundle Size	fix/postgres-client-preparation	aditya-rai-5/orm	0d1528bc234fe463e0b2751e9c2646f8120c1871	pull_request	2026-11-14T05:51:32Z
+43563529910	CI (PR)	fix/postgres-client-preparation	aditya-rai-5/orm	0d1528bc234fe463e0b2751e9c2646f8120c1871	pull_request	2026-11-14T05:51:32Z
+43563530164	PR Code Security	fix/postgres-client-preparation	aditya-rai-5/orm	0d1528bc234fe463e0b2751e9c2646f8120c1871	pull_request	2026-11-14T05:51:32Z
+43358133797	CI	fix/mariadb-deadlock-ends-transaction	hassanabrar202/orm	8d41004ca54f856f6f1be3c53d87f8051a40175d	pull_request	2026-11-13T03:19:01Z
+43358134212	PR Code Security	fix/mariadb-deadlock-ends-transaction	hassanabrar202/orm	8d41004ca54f856f6f1be3c53d87f8051a40175d	pull_request	2026-11-13T03:19:01Z
+43358133501	Benchmark	fix/mariadb-deadlock-ends-transaction	hassanabrar202/orm	8d41004ca54f856f6f1be3c53d87f8051a40175d	pull_request	2026-11-13T03:19:01Z
+43358133440	Bundle size	fix/mariadb-deadlock-ends-transaction	hassanabrar202/orm	8d41004ca54f856f6f1be3c53d87f8051a40175d	pull_request	2026-11-13T03:19:01Z
+43303881896	CI	fix/mariadb-deadlock-ends-transaction	hassanabrar202/orm	f5c09af7043c865ca8bf19c76fe479bd74ab88e4	pull_request	2026-11-12T20:48:05Z
+43303881771	Bundle size	fix/mariadb-deadlock-ends-transaction	hassanabrar202/orm	f5c09af7043c865ca8bf19c76fe479bd74ab88e4	pull_request	2026-11-12T20:48:05Z
+43303881699	Benchmark	fix/mariadb-deadlock-ends-transaction	hassanabrar202/orm	f5c09af7043c865ca8bf19c76fe479bd74ab88e4	pull_request	2026-11-12T20:48:05Z
+43303882387	PR Code Security	fix/mariadb-deadlock-ends-transaction	hassanabrar202/orm	f5c09af7043c865ca8bf19c76fe479bd74ab88e4	pull_request	2026-11-12T20:48:05Z
+43300003582	Benchmark	fix/mariadb-deadlock-ends-transaction	hassanabrar202/orm	fc6b16b3d655d714aa92f2b543cdf005b4ca3a31	pull_request	2026-11-12T20:24:30Z
+43300003855	Bundle size	fix/mariadb-deadlock-ends-transaction	hassanabrar202/orm	fc6b16b3d655d714aa92f2b543cdf005b4ca3a31	pull_request	2026-11-12T20:24:30Z
+43300004154	PR Code Security	fix/mariadb-deadlock-ends-transaction	hassanabrar202/orm	fc6b16b3d655d714aa92f2b543cdf005b4ca3a31	pull_request	2026-11-12T20:24:30Z
+43300003746	CI	fix/mariadb-deadlock-ends-transaction	hassanabrar202/orm	fc6b16b3d655d714aa92f2b543cdf005b4ca3a31	pull_request	2026-11-12T20:24:30Z
+43285481756	Benchmark	fix/nested-array-transaction	hassanabrar202/orm	d675761b571b098ce919aa3d4f2eb1502e5dc016	pull_request	2026-11-12T18:59:20Z
+43285482860	PR Code Security	fix/nested-array-transaction	hassanabrar202/orm	d675761b571b098ce919aa3d4f2eb1502e5dc016	pull_request	2026-11-12T18:59:20Z
+43285482248	CI	fix/nested-array-transaction	hassanabrar202/orm	d675761b571b098ce919aa3d4f2eb1502e5dc016	pull_request	2026-11-12T18:59:20Z
+43285481871	Bundle size	fix/nested-array-transaction	hassanabrar202/orm	d675761b571b098ce919aa3d4f2eb1502e5dc016	pull_request	2026-11-12T18:59:20Z
+43281080223	Benchmark	fix/nested-array-transaction	hassanabrar202/orm	061938b94af798a5ba27bfb0f986f8fc16ca8602	pull_request	2026-11-12T18:33:34Z
+43281080941	PR Code Security	fix/nested-array-transaction	hassanabrar202/orm	061938b94af798a5ba27bfb0f986f8fc16ca8602	pull_request	2026-11-12T18:33:34Z
+43281080124	Bundle size	fix/nested-array-transaction	hassanabrar202/orm	061938b94af798a5ba27bfb0f986f8fc16ca8602	pull_request	2026-11-12T18:33:34Z
+43151666417	Preview Release	fix/allow-blank-user-host-in-database-url	alic3mai10ve6dec-ops/orm	8113eb88fc907b16cf51c1e9ca647a26d207b8a0	pull_request	2026-11-12T03:58:09Z
+43151666913	PR Code Security	fix/allow-blank-user-host-in-database-url	alic3mai10ve6dec-ops/orm	8113eb88fc907b16cf51c1e9ca647a26d207b8a0	pull_request	2026-11-12T03:58:09Z
+43151666475	Bundle Size	fix/allow-blank-user-host-in-database-url	alic3mai10ve6dec-ops/orm	8113eb88fc907b16cf51c1e9ca647a26d207b8a0	pull_request	2026-11-12T03:58:09Z
+43151666460	CI (PR)	fix/allow-blank-user-host-in-database-url	alic3mai10ve6dec-ops/orm	8113eb88fc907b16cf51c1e9ca647a26d207b8a0	pull_request	2026-11-12T03:58:09Z
+42931938645	PR Code Security	feat/claude-codex-plugin-marketplaces	GamerDubz/orm	896b8b4f155eeae35d02ac495c360a94a22289c3	pull_request	2026-11-11T00:30:51Z
+42931938252	Preview Release	feat/claude-codex-plugin-marketplaces	GamerDubz/orm	896b8b4f155eeae35d02ac495c360a94a22289c3	pull_request	2026-11-11T00:30:50Z
+42931938255	CI (PR)	feat/claude-codex-plugin-marketplaces	GamerDubz/orm	896b8b4f155eeae35d02ac495c360a94a22289c3	pull_request	2026-11-11T00:30:50Z
+42931938258	Bundle Size	feat/claude-codex-plugin-marketplaces	GamerDubz/orm	896b8b4f155eeae35d02ac495c360a94a22289c3	pull_request	2026-11-11T00:30:50Z
+42909530412	PR Code Security	feat/claude-codex-plugin-marketplaces	GamerDubz/orm	2e3bb88821c968e81b01befae19407216685263d	pull_request	2026-11-10T21:54:28Z
+42909529404	Preview Release	feat/claude-codex-plugin-marketplaces	GamerDubz/orm	2e3bb88821c968e81b01befae19407216685263d	pull_request	2026-11-10T21:54:28Z
+42909529408	Bundle Size	feat/claude-codex-plugin-marketplaces	GamerDubz/orm	2e3bb88821c968e81b01befae19407216685263d	pull_request	2026-11-10T21:54:28Z
+42909529426	CI (PR)	feat/claude-codex-plugin-marketplaces	GamerDubz/orm	2e3bb88821c968e81b01befae19407216685263d	pull_request	2026-11-10T21:54:28Z
+42906804103	Preview Release	feat/claude-codex-plugin-marketplaces	GamerDubz/orm	008b9b8f97d844c616844dd6d3264768b6b7d238	pull_request	2026-11-10T21:37:13Z
+42906804051	Bundle Size	feat/claude-codex-plugin-marketplaces	GamerDubz/orm	008b9b8f97d844c616844dd6d3264768b6b7d238	pull_request	2026-11-10T21:37:13Z
+42906804178	CI (PR)	feat/claude-codex-plugin-marketplaces	GamerDubz/orm	008b9b8f97d844c616844dd6d3264768b6b7d238	pull_request	2026-11-10T21:37:13Z
+42906804924	PR Code Security	feat/claude-codex-plugin-marketplaces	GamerDubz/orm	008b9b8f97d844c616844dd6d3264768b6b7d238	pull_request	2026-11-10T21:37:13Z
+42906630090	Bundle Size	feat/claude-codex-plugin-marketplaces	GamerDubz/orm	4915dacb6d9a7c9309fdd439142d5b8d3638b59f	pull_request	2026-11-10T21:36:06Z
+42906630073	CI (PR)	feat/claude-codex-plugin-marketplaces	GamerDubz/orm	4915dacb6d9a7c9309fdd439142d5b8d3638b59f	pull_request	2026-11-10T21:36:06Z
+42906630065	Preview Release	feat/claude-codex-plugin-marketplaces	GamerDubz/orm	4915dacb6d9a7c9309fdd439142d5b8d3638b59f	pull_request	2026-11-10T21:36:06Z
+42906630779	PR Code Security	feat/claude-codex-plugin-marketplaces	GamerDubz/orm	4915dacb6d9a7c9309fdd439142d5b8d3638b59f	pull_request	2026-11-10T21:36:06Z
+42904786678	Bundle Size	feat/claude-codex-plugin-marketplaces	GamerDubz/orm	f27e144ccab57d173a1dc279b88e614a0ca2c469	pull_request	2026-11-10T21:24:45Z
+42904786623	Preview Release	feat/claude-codex-plugin-marketplaces	GamerDubz/orm	f27e144ccab57d173a1dc279b88e614a0ca2c469	pull_request	2026-11-10T21:24:45Z
+42904787367	PR Code Security	feat/claude-codex-plugin-marketplaces	GamerDubz/orm	f27e144ccab57d173a1dc279b88e614a0ca2c469	pull_request	2026-11-10T21:24:45Z
+42904787106	CI (PR)	feat/claude-codex-plugin-marketplaces	GamerDubz/orm	f27e144ccab57d173a1dc279b88e614a0ca2c469	pull_request	2026-11-10T21:24:44Z
+42904577607	Bundle Size	feat/claude-codex-plugin-marketplaces	GamerDubz/orm	456d2f3f6ac018f0523a2c430f1b715ae855d8ed	pull_request	2026-11-10T21:23:29Z
+42904577679	CI (PR)	feat/claude-codex-plugin-marketplaces	GamerDubz/orm	456d2f3f6ac018f0523a2c430f1b715ae855d8ed	pull_request	2026-11-10T21:23:29Z
+42904577551	Preview Release	feat/claude-codex-plugin-marketplaces	GamerDubz/orm	456d2f3f6ac018f0523a2c430f1b715ae855d8ed	pull_request	2026-11-10T21:23:29Z
+42904119619	PR Code Security	feat/claude-codex-plugin-marketplaces	GamerDubz/orm	556d5fdd6333c36f63f91db3c2e2ba7902420137	pull_request	2026-11-10T21:20:42Z
+42904118221	CI (PR)	feat/claude-codex-plugin-marketplaces	GamerDubz/orm	556d5fdd6333c36f63f91db3c2e2ba7902420137	pull_request	2026-11-10T21:20:41Z
+42904118212	Bundle Size	feat/claude-codex-plugin-marketplaces	GamerDubz/orm	556d5fdd6333c36f63f91db3c2e2ba7902420137	pull_request	2026-11-10T21:20:41Z
+42904118350	Preview Release	feat/claude-codex-plugin-marketplaces	GamerDubz/orm	556d5fdd6333c36f63f91db3c2e2ba7902420137	pull_request	2026-11-10T21:20:41Z
+42902726568	CI (PR)	feat/claude-codex-plugin-marketplaces	GamerDubz/orm	aada8128cd4e7d6171ca7a94f8a742f2aeb1c506	pull_request	2026-11-10T21:12:17Z
+42902727386	PR Code Security	feat/claude-codex-plugin-marketplaces	GamerDubz/orm	aada8128cd4e7d6171ca7a94f8a742f2aeb1c506	pull_request	2026-11-10T21:12:17Z
+42902726218	Bundle Size	feat/claude-codex-plugin-marketplaces	GamerDubz/orm	aada8128cd4e7d6171ca7a94f8a742f2aeb1c506	pull_request	2026-11-10T21:12:16Z
+42902726316	Preview Release	feat/claude-codex-plugin-marketplaces	GamerDubz/orm	aada8128cd4e7d6171ca7a94f8a742f2aeb1c506	pull_request	2026-11-10T21:12:16Z
+42862284703	PR Code Security	feat/claude-codex-plugin-marketplaces	GamerDubz/orm	95df66ac51183298c36fb9e5b349577dee39b4c5	pull_request	2026-11-10T17:11:06Z
+42862283314	Preview Release	feat/claude-codex-plugin-marketplaces	GamerDubz/orm	95df66ac51183298c36fb9e5b349577dee39b4c5	pull_request	2026-11-10T17:11:05Z
+42862283358	CI (PR)	feat/claude-codex-plugin-marketplaces	GamerDubz/orm	95df66ac51183298c36fb9e5b349577dee39b4c5	pull_request	2026-11-10T17:11:05Z
+42862283535	Bundle Size	feat/claude-codex-plugin-marketplaces	GamerDubz/orm	95df66ac51183298c36fb9e5b349577dee39b4c5	pull_request	2026-11-10T17:11:05Z
+42861947272	PR Code Security	feat/claude-codex-plugin-marketplaces	GamerDubz/orm	029458708d151c7b0a9069aff203966f4269059c	pull_request	2026-11-10T17:09:15Z
+42861944735	Preview Release	feat/claude-codex-plugin-marketplaces	GamerDubz/orm	029458708d151c7b0a9069aff203966f4269059c	pull_request	2026-11-10T17:09:14Z
+42861944746	Bundle Size	feat/claude-codex-plugin-marketplaces	GamerDubz/orm	029458708d151c7b0a9069aff203966f4269059c	pull_request	2026-11-10T17:09:14Z
+42861944985	CI (PR)	feat/claude-codex-plugin-marketplaces	GamerDubz/orm	029458708d151c7b0a9069aff203966f4269059c	pull_request	2026-11-10T17:09:14Z
+42858457594	CI (PR)	feat/claude-codex-plugin-marketplaces	GamerDubz/orm	036485ad4912c4e33046eced72dd8848f008b0b6	pull_request	2026-11-10T16:49:18Z
+42858458016	Bundle Size	feat/claude-codex-plugin-marketplaces	GamerDubz/orm	036485ad4912c4e33046eced72dd8848f008b0b6	pull_request	2026-11-10T16:49:18Z
+42858457847	Preview Release	feat/claude-codex-plugin-marketplaces	GamerDubz/orm	036485ad4912c4e33046eced72dd8848f008b0b6	pull_request	2026-11-10T16:49:18Z
+42858458374	PR Code Security	feat/claude-codex-plugin-marketplaces	GamerDubz/orm	036485ad4912c4e33046eced72dd8848f008b0b6	pull_request	2026-11-10T16:49:18Z
+42521859918	PR Code Security	fix/8230-blank-authority	irishbel7-cmyk/orm	15cd2cb441e73bfafe0ca2d85bedb8a4359f16a4	pull_request	2026-11-08T20:46:57Z
+42521859593	Preview Release	fix/8230-blank-authority	irishbel7-cmyk/orm	15cd2cb441e73bfafe0ca2d85bedb8a4359f16a4	pull_request	2026-11-08T20:46:56Z
+42521859580	CI (PR)	fix/8230-blank-authority	irishbel7-cmyk/orm	15cd2cb441e73bfafe0ca2d85bedb8a4359f16a4	pull_request	2026-11-08T20:46:56Z
+42521859590	Bundle Size	fix/8230-blank-authority	irishbel7-cmyk/orm	15cd2cb441e73bfafe0ca2d85bedb8a4359f16a4	pull_request	2026-11-08T20:46:56Z
+42520168712	Bundle Size	fix/8230-blank-authority	irishbel7-cmyk/orm	beb9e2ddf37159c0dc266d64df50870d018aa4c3	pull_request	2026-11-08T20:26:58Z
+42520168728	CI (PR)	fix/8230-blank-authority	irishbel7-cmyk/orm	beb9e2ddf37159c0dc266d64df50870d018aa4c3	pull_request	2026-11-08T20:26:58Z
+42520168663	Preview Release	fix/8230-blank-authority	irishbel7-cmyk/orm	beb9e2ddf37159c0dc266d64df50870d018aa4c3	pull_request	2026-11-08T20:26:58Z
+42520169101	PR Code Security	fix/8230-blank-authority	irishbel7-cmyk/orm	beb9e2ddf37159c0dc266d64df50870d018aa4c3	pull_request	2026-11-08T20:26:58Z
+42457324318	PR Code Security	fix/sql-projection-output-types	wh1teee/orm	bbd3a2ff210f0d3769c37e0995a4ec5082d9bc10	pull_request	2026-11-08T07:05:09Z
+42457324072	Bundle Size	fix/sql-projection-output-types	wh1teee/orm	bbd3a2ff210f0d3769c37e0995a4ec5082d9bc10	pull_request	2026-11-08T07:05:09Z
+42457324107	Preview Release	fix/sql-projection-output-types	wh1teee/orm	bbd3a2ff210f0d3769c37e0995a4ec5082d9bc10	pull_request	2026-11-08T07:05:09Z
+42457324094	CI (PR)	fix/sql-projection-output-types	wh1teee/orm	bbd3a2ff210f0d3769c37e0995a4ec5082d9bc10	pull_request	2026-11-08T07:05:09Z
+42457192333	Bundle Size	fix/sql-projection-output-types	wh1teee/orm	9368b4b01de6933adb7879bb74c9006dcb203eca	pull_request	2026-11-08T07:03:21Z
+42457192365	CI (PR)	fix/sql-projection-output-types	wh1teee/orm	9368b4b01de6933adb7879bb74c9006dcb203eca	pull_request	2026-11-08T07:03:21Z
+42457192718	PR Code Security	fix/sql-projection-output-types	wh1teee/orm	9368b4b01de6933adb7879bb74c9006dcb203eca	pull_request	2026-11-08T07:03:21Z
+42457192436	Preview Release	fix/sql-projection-output-types	wh1teee/orm	9368b4b01de6933adb7879bb74c9006dcb203eca	pull_request	2026-11-08T07:03:21Z
+42404708302	PR Code Security	pr-pgvector	ryangarber/prisma-orm	579dafc7a43255840236846733e39557b9d88aa9	pull_request	2026-11-07T19:08:03Z
+42404707909	Bundle Size	pr-pgvector	ryangarber/prisma-orm	579dafc7a43255840236846733e39557b9d88aa9	pull_request	2026-11-07T19:08:02Z
+42404707871	CI (PR)	pr-pgvector	ryangarber/prisma-orm	579dafc7a43255840236846733e39557b9d88aa9	pull_request	2026-11-07T19:08:02Z
+42404707873	Preview Release	pr-pgvector	ryangarber/prisma-orm	579dafc7a43255840236846733e39557b9d88aa9	pull_request	2026-11-07T19:08:02Z
+42334873872	CI (PR)	fix/postgres-client-preparation	aditya-rai-5/orm	169d5156a3eeaf86530f972efcfe52b11b1245c8	pull_request	2026-11-07T03:37:43Z
+42334873914	Preview Release	fix/postgres-client-preparation	aditya-rai-5/orm	169d5156a3eeaf86530f972efcfe52b11b1245c8	pull_request	2026-11-07T03:37:43Z
+42334873950	Bundle Size	fix/postgres-client-preparation	aditya-rai-5/orm	169d5156a3eeaf86530f972efcfe52b11b1245c8	pull_request	2026-11-07T03:37:43Z
+42334874273	PR Code Security	fix/postgres-client-preparation	aditya-rai-5/orm	169d5156a3eeaf86530f972efcfe52b11b1245c8	pull_request	2026-11-07T03:37:43Z
+42283830961	Bundle size	fix/generator-generic-args-queue	gwkline/orm	5e503e385ed19190f5613405a97df031ca7b6be7	pull_request	2026-11-06T19:55:11Z
+42283831869	PR Code Security	fix/generator-generic-args-queue	gwkline/orm	5e503e385ed19190f5613405a97df031ca7b6be7	pull_request	2026-11-06T19:55:11Z
+42283831384	CI	fix/generator-generic-args-queue	gwkline/orm	5e503e385ed19190f5613405a97df031ca7b6be7	pull_request	2026-11-06T19:55:11Z
+42283830732	Benchmark	fix/generator-generic-args-queue	gwkline/orm	5e503e385ed19190f5613405a97df031ca7b6be7	pull_request	2026-11-06T19:55:10Z
+42230116884	Bundle Size	fix/postgres-client-preparation	aditya-rai-5/orm	481a85776a6d40602f18094eeeb7aeac42140ef0	pull_request	2026-11-06T14:00:33Z
+42230118079	PR Code Security	fix/postgres-client-preparation	aditya-rai-5/orm	481a85776a6d40602f18094eeeb7aeac42140ef0	pull_request	2026-11-06T14:00:33Z
+42230116618	CI (PR)	fix/postgres-client-preparation	aditya-rai-5/orm	481a85776a6d40602f18094eeeb7aeac42140ef0	pull_request	2026-11-06T14:00:32Z
+42230116684	Preview Release	fix/postgres-client-preparation	aditya-rai-5/orm	481a85776a6d40602f18094eeeb7aeac42140ef0	pull_request	2026-11-06T14:00:32Z
+42209734831	PR Code Security	fix/better-sqlite3-mutex-leak-30881	praveen-kumary/orm	f360463efd6919a9be005b7543524c60c1d049de	pull_request	2026-11-06T11:22:11Z
+42209734762	Benchmark	fix/better-sqlite3-mutex-leak-30881	praveen-kumary/orm	f360463efd6919a9be005b7543524c60c1d049de	pull_request	2026-11-06T11:22:11Z
+42209734597	CI	fix/better-sqlite3-mutex-leak-30881	praveen-kumary/orm	f360463efd6919a9be005b7543524c60c1d049de	pull_request	2026-11-06T11:22:11Z
+42209734431	Bundle size	fix/better-sqlite3-mutex-leak-30881	praveen-kumary/orm	f360463efd6919a9be005b7543524c60c1d049de	pull_request	2026-11-06T11:22:10Z
+42170242553	CI	fix/adapter-pg-transaction-serialize-30925	praveen-kumary/orm	9489aa52c0073a1b7b0441c330f55f5e699a65b5	pull_request	2026-11-06T05:45:01Z
+42170242949	PR Code Security	fix/adapter-pg-transaction-serialize-30925	praveen-kumary/orm	9489aa52c0073a1b7b0441c330f55f5e699a65b5	pull_request	2026-11-06T05:45:01Z
+42170242399	Bundle size	fix/adapter-pg-transaction-serialize-30925	praveen-kumary/orm	9489aa52c0073a1b7b0441c330f55f5e699a65b5	pull_request	2026-11-06T05:45:00Z
+42170242402	Benchmark	fix/adapter-pg-transaction-serialize-30925	praveen-kumary/orm	9489aa52c0073a1b7b0441c330f55f5e699a65b5	pull_request	2026-11-06T05:45:00Z
+41853219175	CI	fix/adapter-pg-discard-connection-on-client-error	Kyte4/orm	50a55dbc801ae7287c8a7bdc967b4e4d71eb57e9	pull_request	2026-11-04T15:00:14Z
+41853220219	PR Code Security	fix/adapter-pg-discard-connection-on-client-error	Kyte4/orm	50a55dbc801ae7287c8a7bdc967b4e4d71eb57e9	pull_request	2026-11-04T15:00:14Z
+41853219205	Benchmark	fix/adapter-pg-discard-connection-on-client-error	Kyte4/orm	50a55dbc801ae7287c8a7bdc967b4e4d71eb57e9	pull_request	2026-11-04T15:00:14Z
+41853218292	Bundle size	fix/adapter-pg-discard-connection-on-client-error	Kyte4/orm	50a55dbc801ae7287c8a7bdc967b4e4d71eb57e9	pull_request	2026-11-04T15:00:14Z
+41479049490	CI	fix/migrate-dev-name-prompt-non-tty	sodic/orm	37e6aebf36bc3140055b16b49c3973bc661b2381	pull_request	2026-11-02T16:11:41Z
+41479049063	Benchmark	fix/migrate-dev-name-prompt-non-tty	sodic/orm	37e6aebf36bc3140055b16b49c3973bc661b2381	pull_request	2026-11-02T16:11:41Z
+41479049005	Bundle size	fix/migrate-dev-name-prompt-non-tty	sodic/orm	37e6aebf36bc3140055b16b49c3973bc661b2381	pull_request	2026-11-02T16:11:41Z
+41479050213	PR Code Security	fix/migrate-dev-name-prompt-non-tty	sodic/orm	37e6aebf36bc3140055b16b49c3973bc661b2381	pull_request	2026-11-02T16:11:41Z
+41454048654	Preview Release	fix/postgres-prepared-statements-option	aditya-rai-5/orm	bb5c6cead8694da333423b6be053b3ffc76c3602	pull_request	2026-11-02T13:33:48Z
+41454048487	CI (PR)	fix/postgres-prepared-statements-option	aditya-rai-5/orm	bb5c6cead8694da333423b6be053b3ffc76c3602	pull_request	2026-11-02T13:33:48Z
+41454049256	PR Code Security	fix/postgres-prepared-statements-option	aditya-rai-5/orm	bb5c6cead8694da333423b6be053b3ffc76c3602	pull_request	2026-11-02T13:33:48Z
+41454049553	Bundle Size	fix/postgres-prepared-statements-option	aditya-rai-5/orm	bb5c6cead8694da333423b6be053b3ffc76c3602	pull_request	2026-11-02T13:33:48Z
+41329324124	CI (PR)	fix/postgres-prepared-statements-option	aditya-rai-5/orm	6cdcb36b450b7edf6e9e46ae58cdeffe434137a7	pull_request	2026-11-01T17:01:44Z
+41329324435	PR Code Security	fix/postgres-prepared-statements-option	aditya-rai-5/orm	6cdcb36b450b7edf6e9e46ae58cdeffe434137a7	pull_request	2026-11-01T17:01:44Z
+41329324064	Bundle Size	fix/postgres-prepared-statements-option	aditya-rai-5/orm	6cdcb36b450b7edf6e9e46ae58cdeffe434137a7	pull_request	2026-11-01T17:01:44Z
+41329324141	Preview Release	fix/postgres-prepared-statements-option	aditya-rai-5/orm	6cdcb36b450b7edf6e9e46ae58cdeffe434137a7	pull_request	2026-11-01T17:01:44Z
+41227467013	Preview Release	pr-pgvector	ryangarber/prisma-orm	ae6ca96b67dce695a4aba69d97ab1ace335bd89b	pull_request	2026-10-31T18:02:59Z
+41227467383	PR Code Security	pr-pgvector	ryangarber/prisma-orm	ae6ca96b67dce695a4aba69d97ab1ace335bd89b	pull_request	2026-10-31T18:02:59Z
+41227466704	CI (PR)	pr-pgvector	ryangarber/prisma-orm	ae6ca96b67dce695a4aba69d97ab1ace335bd89b	pull_request	2026-10-31T18:02:58Z
+41227466677	Bundle Size	pr-pgvector	ryangarber/prisma-orm	ae6ca96b67dce695a4aba69d97ab1ace335bd89b	pull_request	2026-10-31T18:02:58Z

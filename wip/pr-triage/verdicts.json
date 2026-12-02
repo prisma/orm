@@ -1,0 +1,1645 @@
+{
+  "28122": {
+    "number": 28122,
+    "base": "v7",
+    "author": "dulmandakh",
+    "title": "chore: CI - build - reusable workflow artifacts",
+    "verdict": "Close",
+    "direction": "not_applicable",
+    "direction_basis": "Tooling on v7 is in scope (ADR 295, amended 2026-11-20); rejected on correctness, not direction",
+    "fix_quality": "wrong",
+    "waiting_on": "contributor",
+    "waiting_since": "2026-11-20",
+    "effort": "trivial",
+    "handler": "agent",
+    "handler_reason": "Team account already posted the technical reasons; closing needs no new decision",
+    "related": [],
+    "next_step": "Close with the drafted reply, inviting a same-workflow caching design as a new PR.",
+    "summary": "A CI caching change for Prisma 7 that cannot work, because a workflow_run trigger runs from the default branch (now Prisma 8)."
+  },
+  "28269": {
+    "number": 28269,
+    "base": "v7",
+    "author": "dulmandakh",
+    "title": "chore: engine version as catalog",
+    "verdict": "Close",
+    "direction": "rejected",
+    "direction_basis": "The pnpm catalog it builds on was reverted from v7 in #28271 (commit 423b585078); v7 has no catalog at all",
+    "fix_quality": "n/a",
+    "waiting_on": "us",
+    "waiting_since": "2026-11-20",
+    "effort": "trivial",
+    "handler": "agent",
+    "handler_reason": "The revert is the recorded decision; closing reverses only our own 'leave open' comment, which the reply should acknowledge",
+    "related": [],
+    "next_step": "Close with the drafted reply, saying plainly it reverses our 2026-11-20 comment.",
+    "summary": "A draft that moves engine versions into a pnpm catalog, which no longer exists on Prisma 7 and cannot be restored without changing prisma-engines' build."
+  },
+  "28813": {
+    "number": 28813,
+    "base": "v7",
+    "author": "beejjacobs",
+    "title": "feat(adapter-mssql): support pool idle timeout and min connections",
+    "verdict": "Blocked on us",
+    "direction": "unclear",
+    "direction_basis": "Community feature on v7: a maintainer decides fit (docs/oss/versioning.md, ADR 295 amended 2026-10-23); it completes the existing connectionLimit/poolTimeout mapping in connection-string.ts:185-233",
+    "fix_quality": "n/a",
+    "waiting_on": "us",
+    "waiting_since": "2026-07-24",
+    "effort": "small",
+    "handler": "will",
+    "handler_reason": "A contributed feature on Prisma 7 needs a maintainer's fit call; recommendation is to accept",
+    "related": [],
+    "next_step": "Will decides whether the feature fits Prisma 7; on yes, post the DCO request and rerun CI.",
+    "summary": "Adds three SQL Server connection-string settings for the connection pool, a small, tested convenience that mirrors settings already parsed."
+  },
+  "28925": {
+    "number": 28925,
+    "base": "v7",
+    "author": "CHOIJEWON",
+    "title": "fix(adapter-pg): validate database connection during connect",
+    "verdict": "Blocked on us",
+    "direction": "aligned",
+    "direction_basis": "Fix on v7 (docs/oss/versioning.md); matches adapter-mssql and adapter-mariadb, which already reach the database in connect()",
+    "fix_quality": "partial",
+    "waiting_on": "us",
+    "waiting_since": "2025-12-19",
+    "effort": "small",
+    "handler": "agent",
+    "handler_reason": "A clear fix; needs one maintainer comment asking for sign-off, an update to v7, the adapter-neon pool and mock-based tests",
+    "related": [],
+    "next_step": "Post one comment asking for DCO sign-off, a v7 update, the same check in adapter-neon's pool factory, and keeping existing tests as mocks.",
+    "summary": "Makes $connect() fail when PostgreSQL is unreachable by running SELECT 1 in the pg adapter; correct, but misses the same bug in the Neon pool adapter and never got a reply from us."
+  },
+  "29315": {
+    "number": 29315,
+    "base": "v7",
+    "author": "Felipeness",
+    "title": "fix(generate): place usage instructions directly after generator output",
+    "verdict": "Blocked on contributor",
+    "direction": "aligned",
+    "direction_basis": "Fix on v7 for open issue #1737; shape requested by a Prisma engineer in review",
+    "fix_quality": "sound",
+    "waiting_on": "contributor",
+    "waiting_since": "2026-11-19",
+    "effort": "small",
+    "handler": "agent",
+    "handler_reason": "Only the DCO sign-off is missing; tensordreams must also sign off his two non-merge commits",
+    "related": [],
+    "next_step": "Post one short reminder about the DCO sign-off; close with thanks if there is no answer within a week.",
+    "summary": "Prints the 'Start by importing your Prisma Client' hint right after the client generator's line; done apart from the contributor's DCO sign-off."
+  },
+  "29349": {
+    "number": 29349,
+    "base": "v7",
+    "author": "Yashsingh045",
+    "title": "fix(client-engine-runtime): populate standard meta fields in rethrowAsUserFacing",
+    "verdict": "Blocked on contributor",
+    "direction": "aligned",
+    "direction_basis": "Fix on v7 for open confirmed issue #29344",
+    "fix_quality": "sound",
+    "waiting_on": "contributor",
+    "waiting_since": "2026-11-19",
+    "effort": "medium",
+    "handler": "agent",
+    "handler_reason": "Fix is wanted; contributor appears gone, so the path is reminder, then close and fix it ourselves. Check the P2003 meta key name against prisma-engines before merge",
+    "related": [
+      29484,
+      31227
+    ],
+    "next_step": "Post one reminder; if silent for a week, close with thanks and fix #29344 in a team pull request.",
+    "summary": "Restores meta.target (and meta.constraint) on driver-adapter constraint errors, as Prisma 6 had; done but blocked on a sign-off from a contributor silent since March."
+  },
+  "29468": {
+    "number": 29468,
+    "base": "v7",
+    "author": "matingathani",
+    "title": "fix(adapter-pg): serialize queries within a transaction",
+    "verdict": "Close",
+    "direction": "aligned",
+    "direction_basis": "Fix on v7 for open issue #29407; admin aqrln asked on 2026-07-28 for the lock in base PgQueryable",
+    "fix_quality": "partial",
+    "waiting_on": "contributor",
+    "waiting_since": "2026-07-28",
+    "effort": "trivial",
+    "handler": "agent",
+    "handler_reason": "Superseded by #29979, which implements the admin's requested design and credits this PR",
+    "related": [
+      29979,
+      30930
+    ],
+    "next_step": "Close in favour of #29979 with the drafted reply.",
+    "summary": "Serializes queries on a pg transaction client to stop a deprecation warning, superseded by #29979, which puts the lock where our admin asked."
+  },
+  "29470": {
+    "number": 29470,
+    "base": "v7",
+    "author": "matingathani",
+    "title": "fix(adapter-mariadb): handle SET column type in mapColumnType and mapRow",
+    "verdict": "Blocked on contributor",
+    "direction": "aligned",
+    "direction_basis": "Fix on v7 for open issue #29398",
+    "fix_quality": "sound",
+    "waiting_on": "contributor",
+    "waiting_since": "2026-11-19",
+    "effort": "small",
+    "handler": "agent",
+    "handler_reason": "Only the DCO sign-off is missing; tensordreams must sign off his two commits",
+    "related": [
+      29482
+    ],
+    "next_step": "Post one short reminder about the DCO sign-off; close with thanks if there is no answer within a week.",
+    "summary": "Lets the MariaDB adapter read SET columns, which today throw; done apart from the contributor's DCO sign-off."
+  },
+  "29481": {
+    "number": 29481,
+    "base": "v7",
+    "author": "matingathani",
+    "title": "fix(adapter-pg): correctly handle TIMESTAMPTZ reads and writes on non-UTC servers",
+    "verdict": "Blocked on contributor",
+    "direction": "aligned",
+    "direction_basis": "Fix on v7 for open issues #26786 and #28629",
+    "fix_quality": "partial",
+    "waiting_on": "contributor",
+    "waiting_since": "2026-11-19",
+    "effort": "medium",
+    "handler": "will",
+    "handler_reason": "Fixing both bugs makes existing Prisma 7 rows on non-UTC servers read back shifted; how to ship that is a product decision (shared with #29482). Also: LMT-offset defect fails its own test, adapter-neon not fixed",
+    "related": [
+      29482,
+      30412,
+      31159
+    ],
+    "next_step": "Will decides how to ship the read-back change; meanwhile post the DCO reminder.",
+    "summary": "Fixes pg adapter timestamps on non-UTC servers, but drops seconds from historical offsets (its own test fails), skips Neon, and changes how existing data reads."
+  },
+  "29482": {
+    "number": 29482,
+    "base": "v7",
+    "author": "matingathani",
+    "title": "fix(adapter-mariadb): ensure TIMESTAMP reads and writes use UTC regardless of server timezone",
+    "verdict": "Blocked on us",
+    "direction": "unclear",
+    "direction_basis": "Fix on v7 for open issue #29096, but it overrides a user-set timezone option and changes raw-SQL NOW() results",
+    "fix_quality": "partial",
+    "waiting_on": "us",
+    "waiting_since": "2026-07-24",
+    "effort": "medium",
+    "handler": "will",
+    "handler_reason": "Overriding the user's timezone setting and the read-back change for existing rows are product decisions (shared with #29481); external pools stay unfixed",
+    "related": [
+      29481,
+      29470
+    ],
+    "next_step": "Will decides the shipping question for both timestamp fixes; then post the DCO request and add a non-UTC functional test.",
+    "summary": "Forces the MariaDB session to UTC to fix shifted TIMESTAMP values, which overrides user settings, leaves external pools unfixed, and changes how existing rows read."
+  },
+  "29484": {
+    "number": 29484,
+    "base": "v7",
+    "author": "matingathani",
+    "title": "fix(adapters): use the reported column for NullConstraintViolation meta (P2011)",
+    "verdict": "Blocked on contributor",
+    "direction": "aligned",
+    "direction_basis": "Fix on v7; bug visible at adapter-pg/src/errors.ts:112-120",
+    "fix_quality": "sound",
+    "waiting_on": "contributor",
+    "waiting_since": "2026-11-19",
+    "effort": "small",
+    "handler": "agent",
+    "handler_reason": "Only the DCO sign-off is missing; tensordreams must sign off his two commits",
+    "related": [
+      29349,
+      31227
+    ],
+    "next_step": "Post one short reminder about the DCO sign-off; close with thanks if there is no answer within a week.",
+    "summary": "Makes PostgreSQL NOT NULL errors (P2011) name the column in all three PostgreSQL adapters; done apart from the contributor's DCO sign-off."
+  },
+  "29488": {
+    "number": 29488,
+    "base": "v7",
+    "author": "DevFigueiredo",
+    "title": "test(client): add functional tests for orderBy on to-many relation scalar fields",
+    "verdict": "Blocked on us",
+    "direction": "unclear",
+    "direction_basis": "New query feature on v7 (ADR 295 amended 2026-10-23: maintainer decides); depends on open prisma/prisma-engines#5807; semantics with several related rows undecided",
+    "fix_quality": "n/a",
+    "waiting_on": "us",
+    "waiting_since": "2026-04-18",
+    "effort": "small",
+    "handler": "will",
+    "handler_reason": "A new public query shape on a maintenance line needs a direction call; recommendation is to decline for Prisma 7",
+    "related": [],
+    "next_step": "Will decides on the feature for Prisma 7; recommended answer is to close with the drafted reply.",
+    "summary": "Tests for a new 'order by a field of a to-many relation' feature that exists only in an open prisma-engines PR; a feature decision for Prisma 7, not a test change."
+  },
+  "29491": {
+    "number": 29491,
+    "base": "v7",
+    "author": "matingathani",
+    "title": "fix(adapter-mssql): surface socket errors as typed MappedError instead of throwing raw",
+    "verdict": "Blocked on contributor",
+    "direction": "aligned",
+    "direction_basis": "Fix on v7; bug visible at adapter-mssql/src/errors.ts:3-13",
+    "fix_quality": "partial",
+    "waiting_on": "contributor",
+    "waiting_since": "2026-11-19",
+    "effort": "medium",
+    "handler": "agent",
+    "handler_reason": "Fix is wanted; remaining gaps (ESOCKET by cause, ETIMEOUT/ECONNCLOSED, e2e job) are engineering work",
+    "related": [
+      31227
+    ],
+    "next_step": "Post one short reminder about the DCO sign-off; after it, split ESOCKET by cause and map mssql's ETIMEOUT and ECONNCLOSED.",
+    "summary": "Turns SQL Server network failures into typed Prisma errors instead of raw ones; useful but maps every ESOCKET to 'not reachable' and misses mssql's own timeout codes."
+  },
+  "29539": {
+    "number": 29539,
+    "base": "v7",
+    "author": "narcilee7",
+    "title": "fix(migrate): stabilize migrate diff when config has no datasource",
+    "verdict": "Blocked on contributor",
+    "direction": "not_applicable",
+    "direction_basis": "Bug fix on Prisma 7; docs/oss/pr-triage.md step 2",
+    "fix_quality": "partial",
+    "fix_quality_note": "Matches the reporters' workaround and fixes the case where there is no datasource, but does not explain why the issue fails only some of the time",
+    "waiting_on": "contributor",
+    "waiting_since": "2026-11-19",
+    "effort": "small",
+    "handler": "agent",
+    "handler_reason": "The team already said it wants the fix; what remains is sign-off and a merge",
+    "related": [
+      {
+        "number": 29845,
+        "how": "also about empty or unclear schema engine errors"
+      }
+    ],
+    "next_step": "Tell the author to sign off only their own commit while we sign tensordreams' commit; if there is no reply in a week, close warmly and land the one-line fix in a team PR that credits them.",
+    "summary": "A one-line fix so `prisma migrate diff` works when the config has no datasource; we want it, but the commits are not signed off and the author has not replied in 11 days."
+  },
+  "29544": {
+    "number": 29544,
+    "base": "v7",
+    "author": "wahajahmed010",
+    "title": "fix(query-engine): deduplicate IN clause values in relational queries (#29478)",
+    "verdict": "Close",
+    "direction": "not_applicable",
+    "direction_basis": "Bug fix on Prisma 7; docs/oss/pr-triage.md step 2",
+    "fix_quality": "sound",
+    "waiting_on": "contributor",
+    "waiting_since": "2026-11-19",
+    "effort": "trivial",
+    "handler": "agent",
+    "handler_reason": "Duplicate of a newer signed-off PR; the choice between them needs no direction call",
+    "related": [
+      {
+        "number": 31160,
+        "how": "same deduplication in the same function, signed off, with a test that INSERT rows are left alone"
+      }
+    ],
+    "next_step": "Close in favour of #31160, thanking the author and saying they found the bug first.",
+    "summary": "Removes repeated values from SQL IN lists; #31160 makes the same change with sign-off, and this author has not answered our sign-off request."
+  },
+  "29575": {
+    "number": 29575,
+    "base": "v7",
+    "author": "jsumners-nr",
+    "title": "feat: Added server.address and server.port otel attributes",
+    "verdict": "Blocked on us",
+    "direction": "unclear",
+    "direction_basis": "docs/oss/versioning.md and ADR 295 (amended 2026-10-23): a community feature on Prisma 7 needs a maintainer to decide it fits Prisma 7's design; no maintainer has",
+    "fix_quality": "n/a",
+    "waiting_on": "us",
+    "waiting_since": "2026-07-23",
+    "effort": "medium",
+    "handler": "will",
+    "handler_reason": "A feature on the maintenance line that adds a public type field and a dependency, and covers only one of nine adapters; whether Prisma 7 takes it is a product call",
+    "related": [],
+    "next_step": "Will decides whether Prisma 7 takes the feature; the recommendation is to decline it for Prisma 7 and point the author to Prisma 8.",
+    "summary": "Adds OpenTelemetry server.address and server.port span attributes on Prisma 7, for the pg adapter only; it needs a maintainer decision on whether Prisma 7 takes features like this."
+  },
+  "29586": {
+    "number": 29586,
+    "base": "v7",
+    "author": "Leestex",
+    "title": "feat(migrate): add --no-hints flag to migrate deploy and migrate status",
+    "verdict": "Blocked on contributor",
+    "direction": "aligned",
+    "direction_basis": "wmadden-electric said on 2026-11-19 that we want it; it mirrors `prisma generate --no-hints` (packages/cli/src/Generate.ts:109 on v7)",
+    "fix_quality": "partial",
+    "fix_quality_note": "Still prints 'Loaded Prisma config from prisma.config.ts.' (packages/config/src/loadConfigFromFile.ts:186), one of the three lines the PR lists; all three Migrate CI jobs failed in July for a reason that can no longer be read",
+    "waiting_on": "contributor",
+    "waiting_since": "2026-11-19",
+    "effort": "small",
+    "handler": "agent",
+    "handler_reason": "The team has already said it wants it; what remains is sign-off and CI",
+    "related": [],
+    "next_step": "Tell the author to sign off only their four commits while we sign tensordreams' commit, then re-run CI and fix the Migrate failures.",
+    "summary": "Adds `--no-hints` to `prisma migrate deploy` and `migrate status` to quiet CI logs; we want it, but sign-off is missing and the July CI run failed in the Migrate tests."
+  },
+  "29769": {
+    "number": 29769,
+    "base": "v7",
+    "author": "namdamdoi68-oss",
+    "title": "fix(client): enforce transaction state guard on timeout rollback to guarantee atomicity",
+    "verdict": "Close",
+    "direction": "not_applicable",
+    "direction_basis": "Bug fix on Prisma 7; docs/oss/pr-triage.md step 2",
+    "fix_quality": "wrong",
+    "fix_quality_note": "The guard in the binder comes too late, because the transaction manager sends ROLLBACK through executeRaw before rollback() runs; no tests",
+    "waiting_on": "us",
+    "waiting_since": "2026-08-05",
+    "effort": "trivial",
+    "handler": "agent",
+    "handler_reason": "Superseded by a merged team fix",
+    "related": [
+      {
+        "number": 30650,
+        "how": "same issue #29762, fixed in the transaction manager"
+      },
+      {
+        "number": 30995,
+        "how": "merged fix on v7 that supersedes both"
+      }
+    ],
+    "next_step": "Close as superseded by #30995, which ships in the next Prisma 7 release.",
+    "summary": "Tried to stop statements committing after a timed-out transaction's rollback; #30995, already merged on v7, fixes this properly."
+  },
+  "29845": {
+    "number": 29845,
+    "base": "v7",
+    "author": "santichausis",
+    "title": "fix(internals): fall back to raw stderr when schema engine error has no message",
+    "verdict": "Approve CI and review",
+    "direction": "not_applicable",
+    "direction_basis": "Bug fix on Prisma 7; docs/oss/pr-triage.md step 2",
+    "fix_quality": "partial",
+    "fix_quality_note": "Raw stderr is now shown to users, but connection-string redaction (String.replace) removes only the first copy and misses JSON-escaped copies, so a password can leak; it also does not fix the MariaDB failure itself, so it should not close #29838",
+    "waiting_on": "us",
+    "waiting_since": "2026-11-20",
+    "effort": "small",
+    "handler": "agent",
+    "handler_reason": "Intent is clear and the remaining work is a mechanical redaction fix we promised to handle",
+    "related": [
+      {
+        "number": 29539,
+        "how": "also about empty or unclear schema engine errors"
+      }
+    ],
+    "next_step": "Push a commit that redacts every copy of the connection string from stderr, with a test, change 'Closes' to 'Refs #29838', then approve CI.",
+    "summary": "Makes an empty 'Schema engine error:' show the engine's raw output instead; good, but it first needs redaction that removes every copy of the database password."
+  },
+  "29955": {
+    "number": 29955,
+    "base": "v7",
+    "author": "wehamed",
+    "title": "fix(adapter-better-sqlite3): recover from failed transactions",
+    "verdict": "Close",
+    "direction": "not_applicable",
+    "direction_basis": "Bug fix on Prisma 7; docs/oss/pr-triage.md step 2",
+    "fix_quality": "partial",
+    "fix_quality_note": "An admin (SevInf) judged the best-effort ROLLBACK unreliable and asked for the connection to be re-created instead",
+    "waiting_on": "contributor",
+    "waiting_since": "2026-08-11",
+    "effort": "trivial",
+    "handler": "agent",
+    "handler_reason": "Stale for more than three months after a maintainer requested changes",
+    "related": [
+      {
+        "number": 30911,
+        "how": "fixes the same mutex leak when BEGIN throws (#30881)"
+      },
+      {
+        "number": 30701,
+        "how": "another better-sqlite3 transaction fix"
+      }
+    ],
+    "next_step": "Close warmly, saying what SevInf asked for and that a reworked PR for the failed-COMMIT part is welcome.",
+    "summary": "A better-sqlite3 fix for transactions broken by a failed COMMIT; a maintainer asked for a different approach in August and the author never replied."
+  },
+  "29956": {
+    "number": 29956,
+    "base": "v7",
+    "author": "SnowingFox",
+    "title": "fix(adapter-pg): accept pg-compatible pool implementations structurally",
+    "verdict": "Approve CI and review",
+    "direction": "aligned",
+    "direction_basis": "Prisma 7 takes fixes (docs/oss/versioning.md); pg is a dependency, not a peer dependency, so `instanceof pg.Pool` fails for a user's own pg copy; adapter-mariadb already checks pools by shape (mariadb.ts:319)",
+    "fix_quality": "partial",
+    "fix_quality_note": "adapter-planetscale has the same instanceof check (planetscale.ts:264); underlyingDriver() now returns a narrower type than pg.Pool, which may break code that reads other pool members",
+    "waiting_on": "us",
+    "waiting_since": "2026-08-11",
+    "effort": "small",
+    "handler": "agent",
+    "handler_reason": "A clear fix with an existing precedent in another adapter; the remaining review points are technical",
+    "related": [],
+    "next_step": "Approve CI, then review the underlyingDriver() return type and ask for or add the planetscale fix.",
+    "summary": "Lets the pg adapter accept a pool from another copy or a fork of `pg` instead of quietly ignoring it; ready for CI, with two small review points."
+  },
+  "29979": {
+    "number": 29979,
+    "base": "v7",
+    "author": "gadcam",
+    "title": "fix(adapter-pg): serialize queries on single-connection clients",
+    "verdict": "Approve CI and review",
+    "direction": "not_applicable",
+    "direction_basis": "Bug fix on Prisma 7; follows aqrln's (admin) review on #29468",
+    "fix_quality": "sound",
+    "fix_quality_note": "adapter-neon's transaction may have the same overlap; check in review",
+    "waiting_on": "us",
+    "waiting_since": "2026-08-13",
+    "effort": "medium",
+    "handler": "agent",
+    "handler_reason": "Follows a maintainer's earlier review; the remaining work is resolving a conflict our own #30995 caused",
+    "related": [
+      {
+        "number": 29468,
+        "how": "original fix for the same bug, superseded by this one"
+      },
+      {
+        "number": 30930,
+        "how": "duplicate fix for the same bug, later"
+      },
+      {
+        "number": 30413,
+        "how": "#30374, which #30413 targets, may share the cause (overlapping queries on one connection)"
+      }
+    ],
+    "next_step": "Merge v7 into the branch, keeping #30995's PgTransaction.performIO override and putting the lock in the base method, then approve CI.",
+    "summary": "Stops the pg adapter sending overlapping queries on one transaction connection (a warning in pg 8, an error in pg 9); it has waited on us since August and needs a conflict resolved."
+  },
+  "30412": {
+    "number": 30412,
+    "base": "v7",
+    "author": "AbhilashG12",
+    "title": "fix(adapter-pg): prepend + to expanded years in timestamps to prevent invalid date",
+    "verdict": "Blocked on us",
+    "direction": "not_applicable",
+    "direction_basis": "Bug fix on Prisma 7; docs/oss/pr-triage.md step 2",
+    "fix_quality": "partial",
+    "fix_quality_note": "Misses normalize_date (adapter-pg conversion.ts:301) and the same normalizers in adapter-neon and adapter-ppg, which we said we would add",
+    "waiting_on": "us",
+    "waiting_since": "2026-11-21",
+    "effort": "small",
+    "handler": "agent",
+    "handler_reason": "We already said we want it and listed the remaining work",
+    "related": [
+      {
+        "number": 31159,
+        "how": "changes the same conversion functions for BC dates"
+      }
+    ],
+    "next_step": "Push the normalize_date, neon and ppg changes with tests to the branch, coordinate with #31159, then approve CI.",
+    "summary": "Fixes PostgreSQL timestamps with years above 9999 reading as Invalid Date; the author did their part, and we owe the same fix for dates and the neon and ppg adapters."
+  },
+  "30413": {
+    "number": 30413,
+    "base": "7.9.x",
+    "author": "AbhilashG12",
+    "title": "fix(adapter-pg): destroy pg connections after transaction database errors to prevent response leaking",
+    "verdict": "Close",
+    "direction": "not_applicable",
+    "direction_basis": "Bug fix on Prisma 7, but 7.9.x no longer takes changes (wmadden-electric on #30412, 2026-11-19)",
+    "fix_quality": "symptom-only",
+    "fix_quality_note": "Destroys the connection after every query error in a transaction, though an ordinary server error leaves pg in sync; the cause of #30374 is not shown",
+    "waiting_on": "us",
+    "waiting_since": "2026-09-25",
+    "effort": "trivial",
+    "handler": "agent",
+    "handler_reason": "A technical judgement that the fix hides a symptom; the intent (fix #30374) is not in question",
+    "related": [
+      {
+        "number": 30947,
+        "how": "discards the connection only after non-server errors"
+      },
+      {
+        "number": 30915,
+        "how": "destroys the connection when COMMIT or ROLLBACK did not resolve"
+      },
+      {
+        "number": 31209,
+        "how": "evicts the connection on a failed close or a query timeout"
+      },
+      {
+        "number": 29979,
+        "how": "may fix a cause of #30374 (overlapping queries on one connection)"
+      }
+    ],
+    "next_step": "Close with the explanation, and point the author to #30374 for a reproduction at the adapter level.",
+    "summary": "Destroys every pg connection after any error in a transaction to hide a data-mixing bug whose cause is unknown; that is the wrong fix, on a branch we no longer take."
+  },
+  "30581": {
+    "number": 30581,
+    "base": "v7",
+    "author": "lpbonomi",
+    "title": "fix(client): do not cache batch query plans that contain createMany",
+    "verdict": "Approve CI and review",
+    "direction": "not_applicable",
+    "direction_basis": "Bug fix on Prisma 7 (memory growth); applies the rule the single-query path already has",
+    "fix_quality": "partial",
+    "fix_quality_note": "No test; conflicts with #31025's raw-query condition",
+    "waiting_on": "us",
+    "waiting_since": "2026-11-20",
+    "effort": "small",
+    "handler": "agent",
+    "handler_reason": "A small change that is consistent with existing code; we promised to finish it",
+    "related": [
+      {
+        "number": 31205,
+        "how": "limits the batch plan cache by bytes, a broader limit"
+      }
+    ],
+    "next_step": "Merge v7 into the branch, combine the raw-query and createMany conditions, add a unit test, then approve CI.",
+    "summary": "Stops `$transaction([...])` batches that contain createMany from filling the query plan cache (gigabytes in production); it needs a test and a small conflict resolved."
+  },
+  "30650": {
+    "number": 30650,
+    "base": "v7",
+    "author": "kensac",
+    "title": "fix(client-engine-runtime): refuse statements on a transaction once it starts closing",
+    "verdict": "Close",
+    "direction": "not_applicable",
+    "direction_basis": "Bug fix on Prisma 7; docs/oss/pr-triage.md step 2",
+    "fix_quality": "sound",
+    "waiting_on": "us",
+    "waiting_since": "2026-10-17",
+    "effort": "trivial",
+    "handler": "agent",
+    "handler_reason": "Superseded by a merged team fix",
+    "related": [
+      {
+        "number": 29769,
+        "how": "same issue #29762, guard at the wrong layer"
+      },
+      {
+        "number": 30995,
+        "how": "merged fix on v7 that supersedes it"
+      }
+    ],
+    "next_step": "Close as superseded by #30995, thanking the author for the diagnosis.",
+    "summary": "A correct fix for statements committing after a timed-out transaction's rollback, but #30995, already merged on v7, makes the same fix more completely."
+  },
+  "30701": {
+    "number": 30701,
+    "base": "v7",
+    "author": "santichausis",
+    "title": "fix(adapter-better-sqlite3): make base adapter queries wait for an open transaction",
+    "verdict": "Approve CI and review",
+    "direction": "not_applicable",
+    "direction_basis": "versioning.md: Prisma 7 accepts bug fixes; direction fit not needed for a fix",
+    "fix_quality": "sound",
+    "waiting_on": "us",
+    "waiting_since": "2026-10-12",
+    "effort": "small",
+    "handler": "agent",
+    "handler_reason": "Reported bug, fixed the way adapter-libsql already does it; only a v7 merge and review remain.",
+    "related": [
+      {
+        "number": 30911,
+        "how": "same BEGIN lock-leak fix, subset of this PR"
+      },
+      {
+        "number": 29955,
+        "how": "also fixes the BEGIN lock leak"
+      }
+    ],
+    "next_step": "Merge v7 into the branch to resolve the getConnectionInfo conflict, approve CI and review.",
+    "summary": "Stops better-sqlite3 base-adapter queries from running inside another caller's open transaction by sharing the transaction lock, as libsql does; also releases the lock when BEGIN fails."
+  },
+  "30716": {
+    "number": 30716,
+    "base": "v7",
+    "author": "Karl-maker",
+    "title": "fix(adapter-pg): map commit-time write conflicts to P2034",
+    "verdict": "Close",
+    "direction": "not_applicable",
+    "direction_basis": "versioning.md: Prisma 7 accepts bug fixes; direction fit not needed for a fix",
+    "fix_quality": "partial",
+    "fix_quality_note": "covers commit only; rollback and savepoint paths still pass adapter errors raw, which #31023 covers",
+    "waiting_on": "us",
+    "waiting_since": "2026-10-13",
+    "effort": "trivial",
+    "handler": "agent",
+    "handler_reason": "Duplicate of a broader open PR; closing with thanks needs no product decision.",
+    "related": [
+      {
+        "number": 31023,
+        "how": "maps the same errors inside #closeTransaction and savepoints, covering this fix"
+      }
+    ],
+    "next_step": "Close with thanks once #31023 merges; if #31023 stalls, reapply the one-line fix on current v7 instead.",
+    "summary": "Makes a write conflict at COMMIT surface as P2034; correct but covered by the broader runtime change in #31023."
+  },
+  "30766": {
+    "number": 30766,
+    "base": "v7",
+    "author": "SahinurDEV",
+    "title": "fix(client): retry transient Accelerate failures in RemoteExecutor",
+    "verdict": "Blocked on us",
+    "direction": "not_applicable",
+    "direction_basis": "versioning.md: Prisma 7 accepts bug fixes; direction fit not needed for a fix; restores Prisma 6 DataProxyEngine retry behaviour",
+    "fix_quality": "sound",
+    "waiting_on": "us",
+    "waiting_since": "2026-10-19",
+    "effort": "medium",
+    "handler": "will",
+    "handler_reason": "Needs a product decision on replaying non-idempotent Accelerate requests (writes, transaction start) after ambiguous failures; the contributor asked us to choose.",
+    "related": [],
+    "next_step": "Decide between Prisma 6 parity (retry everything, recommended) and retrying only reads, commit and rollback, then answer the contributor and approve CI.",
+    "summary": "Restores Prisma 6 retries for transient Accelerate network errors and 5xx responses, which Prisma 7 dropped; open question is whether to replay writes."
+  },
+  "30875": {
+    "number": 30875,
+    "base": "v7",
+    "author": "pjeweb",
+    "title": "test(client): cover atomic MySQL upserts and fallbacks",
+    "verdict": "Blocked on us",
+    "direction": "unclear",
+    "direction_basis": "ADR 295 as amended 2026-10-23 and versioning.md: a community feature on Prisma 7 needs a maintainer decision on design fit",
+    "fix_quality": "n/a",
+    "waiting_on": "us",
+    "waiting_since": "2026-10-26",
+    "effort": "large",
+    "handler": "will",
+    "handler_reason": "A new MySQL upsert strategy for Prisma 7, implemented in the query compiler in an unreviewed prisma-engines draft; whether Prisma 7 takes it is a product decision.",
+    "related": [],
+    "next_step": "Decide whether Prisma 7 takes native MySQL upserts and who reviews prisma/prisma-engines#5872; if not, point the contributor to main.",
+    "summary": "Draft test suite for native atomic MySQL upsert whose implementation lives in an unreviewed prisma-engines draft; a Prisma 7 feature needing a decision."
+  },
+  "30911": {
+    "number": 30911,
+    "base": "v7",
+    "author": "praveen-kumary",
+    "title": "fix(adapter-better-sqlite3): release transaction mutex when BEGIN throws (#30881)",
+    "verdict": "Close",
+    "direction": "not_applicable",
+    "direction_basis": "versioning.md: Prisma 7 accepts bug fixes; direction fit not needed for a fix",
+    "fix_quality": "sound",
+    "waiting_on": "us",
+    "waiting_since": "2026-10-30",
+    "effort": "trivial",
+    "handler": "agent",
+    "handler_reason": "Duplicate of #30701, which contains the same change.",
+    "related": [
+      {
+        "number": 30701,
+        "how": "contains this exact fix plus the base-query lock"
+      },
+      {
+        "number": 29955,
+        "how": "also fixes the BEGIN lock leak"
+      }
+    ],
+    "next_step": "Close with thanks once #30701 merges; keep as the fallback for #30881 if #30701 is not taken.",
+    "summary": "Releases the better-sqlite3 transaction lock when BEGIN throws; the same change is part of #30701."
+  },
+  "30915": {
+    "number": 30915,
+    "base": "v7",
+    "author": "RagedPanda",
+    "title": "fix(adapter-pg): destroy the connection when a transaction's COMMIT or ROLLBACK did not resolve",
+    "verdict": "Close",
+    "direction": "not_applicable",
+    "direction_basis": "versioning.md: Prisma 7 accepts bug fixes; direction fit not needed for a fix",
+    "fix_quality": "partial",
+    "fix_quality_note": "keys on COMMIT/ROLLBACK SQL text, so misses a timed-out ordinary statement; adapter-neon not covered; first commit lacks DCO",
+    "waiting_on": "us",
+    "waiting_since": "2026-10-30",
+    "effort": "trivial",
+    "handler": "agent",
+    "handler_reason": "Engineering choice between four PRs for one bug; #30947 has the more general rule.",
+    "related": [
+      {
+        "number": 30947,
+        "how": "same bug, more general rule; the one to carry"
+      },
+      {
+        "number": 31209,
+        "how": "same bug, relies on pg private activeQuery"
+      },
+      {
+        "number": 30413,
+        "how": "same bug on 7.9.x, drops connections after server errors too"
+      }
+    ],
+    "next_step": "Close in favour of #30947 with a warm note.",
+    "summary": "Destroys a pg connection whose COMMIT or ROLLBACK did not resolve; superseded by the broader rule in #30947."
+  },
+  "30930": {
+    "number": 30930,
+    "base": "v7",
+    "author": "praveen-kumary",
+    "title": "fix(adapter-pg): serialize queries within transactions to prevent concurrent client query deprecation (#30925)",
+    "verdict": "Close",
+    "direction": "not_applicable",
+    "direction_basis": "versioning.md: Prisma 7 accepts bug fixes; direction fit not needed for a fix",
+    "fix_quality": "sound",
+    "waiting_on": "us",
+    "waiting_since": "2026-10-31",
+    "effort": "trivial",
+    "handler": "agent",
+    "handler_reason": "Duplicate of earlier reviewed PRs for the same bug.",
+    "related": [
+      {
+        "number": 29979,
+        "how": "same serialization, earlier, follows admin review; the one to carry"
+      },
+      {
+        "number": 29468,
+        "how": "same serialization with async-mutex, earliest"
+      }
+    ],
+    "next_step": "Close as a duplicate of #29979 with a warm note.",
+    "summary": "Serializes queries on a pg transaction connection to stop the pg 8.20+ deprecation warning; duplicates #29979 and #29468."
+  },
+  "30947": {
+    "number": 30947,
+    "base": "v7",
+    "author": "Kyte4",
+    "title": "fix(adapter-pg): discard the connection when a transaction query fails with a non-server error",
+    "verdict": "Approve CI and review",
+    "direction": "not_applicable",
+    "direction_basis": "versioning.md: Prisma 7 accepts bug fixes; direction fit not needed for a fix",
+    "fix_quality": "partial",
+    "fix_quality_note": "adapter-neon NeonTransaction.close() has the same shape and is not covered",
+    "waiting_on": "us",
+    "waiting_since": "2026-11-04",
+    "effort": "small",
+    "handler": "agent",
+    "handler_reason": "Clear bug with a reproduction; remaining work is a small rebase and the neon twin.",
+    "related": [
+      {
+        "number": 30915,
+        "how": "same bug, narrower rule"
+      },
+      {
+        "number": 31209,
+        "how": "same bug, relies on pg private field and message text"
+      },
+      {
+        "number": 30413,
+        "how": "same bug on 7.9.x, wrong premise"
+      }
+    ],
+    "next_step": "Merge v7 into the branch and resolve close(), add the same change to adapter-neon or ask the contributor, then approve CI.",
+    "summary": "Drops a pg connection after any client-side error inside a transaction, so a timed-out statement cannot leave it in the pool still inside the transaction."
+  },
+  "31017": {
+    "number": 31017,
+    "base": "v7",
+    "author": "hassanabrar202",
+    "title": "fix(client): run array $transaction inside the outer interactive transaction",
+    "verdict": "Approve CI and review",
+    "direction": "not_applicable",
+    "direction_basis": "versioning.md: Prisma 7 accepts bug fixes; direction fit not needed for a fix",
+    "fix_quality": "sound",
+    "waiting_on": "us",
+    "waiting_since": "2026-11-12",
+    "effort": "small",
+    "handler": "agent",
+    "handler_reason": "Reported bug fixed by reusing the existing nested-transaction code.",
+    "related": [],
+    "next_step": "Approve CI and review.",
+    "summary": "Makes tx.$transaction([...]) inside an interactive transaction run as a savepoint on the same connection instead of as a separate, independently committed transaction."
+  },
+  "31023": {
+    "number": 31023,
+    "base": "v7",
+    "author": "hassanabrar202",
+    "title": "fix(adapter-mariadb): end the transaction when the server rolls it back",
+    "verdict": "Approve CI and review",
+    "direction": "not_applicable",
+    "direction_basis": "versioning.md: Prisma 7 accepts bug fixes; direction fit not needed for a fix",
+    "fix_quality": "partial",
+    "fix_quality_note": "adapter-planetscale (1213) and adapter-mssql (deadlock victim 1205) likely have the same problem and are not covered; not verified",
+    "waiting_on": "us",
+    "waiting_since": "2026-11-12",
+    "effort": "medium",
+    "handler": "agent",
+    "handler_reason": "Reported bug with a careful fix already rebased; the open point is engineering, not intent.",
+    "related": [
+      {
+        "number": 30716,
+        "how": "runtime half covers the same commit-time P2034 mapping"
+      }
+    ],
+    "next_step": "Approve CI and ask the contributor to check adapter-planetscale and adapter-mssql for the same server-rollback problem.",
+    "summary": "After a MySQL deadlock rolls back a transaction, the mariadb adapter now refuses further statements and fails the commit, and commit/rollback errors map to P2034."
+  },
+  "31074": {
+    "number": 31074,
+    "base": "v7",
+    "author": "dzontak",
+    "title": "fix(adapter-d1): log performIO errors with debug instead of console.error",
+    "verdict": "Blocked on contributor",
+    "direction": "not_applicable",
+    "direction_basis": "versioning.md: Prisma 7 accepts bug fixes; direction fit not needed for a fix",
+    "fix_quality": "sound",
+    "waiting_on": "contributor",
+    "waiting_since": "2026-11-19",
+    "effort": "trivial",
+    "handler": "agent",
+    "handler_reason": "Only the DCO sign-off is missing; we already told the contributor we want the change.",
+    "related": [],
+    "next_step": "Close warmly with reopening welcome, since 11 days passed without the requested sign-off; the team may make the same two-line change itself with credit.",
+    "summary": "Logs D1 adapter query errors through debug instead of console.error; correct and wanted, but the commit lacks the DCO sign-off we asked for 11 days ago."
+  },
+  "31129": {
+    "number": 31129,
+    "base": "v7",
+    "author": "yabdelhamed",
+    "title": "fix(adapter-libsql): report SQLite's bind parameter limit",
+    "verdict": "Approve CI and review",
+    "direction": "not_applicable",
+    "direction_basis": "versioning.md: Prisma 7 accepts bug fixes; direction fit not needed for a fix",
+    "fix_quality": "sound",
+    "waiting_on": "us",
+    "waiting_since": "2026-11-20",
+    "effort": "small",
+    "handler": "agent",
+    "handler_reason": "Same pattern as the better-sqlite3 fix merged in #30867.",
+    "related": [],
+    "next_step": "Approve CI and review, deciding whether the pragma round trip at connect is acceptable for remote libSQL.",
+    "summary": "Makes adapter-libsql report SQLite's real bind-parameter limit so large queries stop failing with P2029, as #30867 did for better-sqlite3."
+  },
+  "31156": {
+    "number": 31156,
+    "base": "v7",
+    "author": "azizu06",
+    "title": "fix(client): keep batched to-one cascades when relationMode is prisma",
+    "verdict": "Blocked on us",
+    "direction": "not_applicable",
+    "direction_basis": "versioning.md: Prisma 7 accepts bug fixes; direction fit not needed for a fix",
+    "fix_quality": "symptom-only",
+    "waiting_on": "us",
+    "waiting_since": "2026-11-20",
+    "effort": "medium",
+    "handler": "will",
+    "handler_reason": "Fixes a symptom: removes the interpreter's unique-row check everywhere instead of fixing the compiler emission tracked in prisma/prisma-engines#5837.",
+    "related": [],
+    "next_step": "Decide whether to fix the compiler in prisma-engines (recommended) and close this, or accept a narrower interpreter stopgap.",
+    "summary": "Stops relationMode=prisma cascades on several one-to-one children from failing by removing the interpreter's at-most-one-row check, which hides a compiler bug."
+  },
+  "31159": {
+    "number": 31159,
+    "base": "v7",
+    "author": "mxschmitt",
+    "title": "fix(adapter-pg): round-trip PostgreSQL BC dates",
+    "verdict": "Blocked on contributor",
+    "direction": "not_applicable",
+    "direction_basis": "Bug fix on Prisma 7; docs/oss/versioning.md and docs/oss/pr-triage.md step 2 accept fixes on v7.",
+    "fix_quality": "partial",
+    "fix_quality_note": "Fixes date columns on adapter-pg only; BC values in timestamp/timestamptz (normalize_timestamp, normalize_timestamptz, formatDateTime) and the same code in adapter-neon and adapter-ppg are left broken.",
+    "waiting_on": "us",
+    "waiting_since": "2026-11-20",
+    "effort": "small",
+    "handler": "agent",
+    "handler_reason": "Clear bug with a known scope gap and missing DCO; no intent question.",
+    "related": [
+      {
+        "number": 30412,
+        "how": "same adapter-pg year formatting, for years above 9999 in timestamps"
+      }
+    ],
+    "next_step": "Post one comment asking for DCO sign-off and the timestamp, Neon and PPG cases.",
+    "summary": "Makes adapter-pg read and write PostgreSQL dates before year 1 correctly, but only for date columns and only in adapter-pg, and its commit lacks a DCO sign-off."
+  },
+  "31160": {
+    "number": 31160,
+    "base": "v7",
+    "author": "utsxvrai",
+    "title": "fix(client-engine-runtime): deduplicate values in IN lists",
+    "verdict": "Approve CI and review",
+    "direction": "not_applicable",
+    "direction_basis": "Bug fix on Prisma 7 (docs/oss/versioning.md); the team already said it wants this change on #29544 (2026-11-19).",
+    "fix_quality": "sound",
+    "waiting_on": "us",
+    "waiting_since": "2026-11-21",
+    "effort": "small",
+    "handler": "agent",
+    "handler_reason": "Fix with an agreed intent; review and CI only.",
+    "related": [
+      {
+        "number": 29544,
+        "how": "same fix in the same function, older, no DCO reply for 11 days, and it would break composite-key IN lists"
+      },
+      {
+        "number": 31171,
+        "how": "same idea for Prisma 8 on main, different code"
+      }
+    ],
+    "next_step": "Approve CI, check in the query compiler that parameterTuple is only used for IN lists, then review; close #29544 with credit once this lands.",
+    "summary": "Removes repeated values from the IN lists Prisma 7 sends for includes and batched lookups, and is the better of two pull requests that do this."
+  },
+  "31199": {
+    "number": 31199,
+    "base": "v7",
+    "author": "cestercian",
+    "title": "fix(adapter-pg): connect the shadow database pool to the shadow database",
+    "verdict": "Approve CI and review",
+    "direction": "aligned",
+    "direction_basis": "Team-filed issue #31196 asks for exactly this fix.",
+    "fix_quality": "sound",
+    "waiting_on": "us",
+    "waiting_since": "2026-11-25",
+    "effort": "small",
+    "handler": "agent",
+    "handler_reason": "Team-requested fix, reviewed by reading; only CI and review remain.",
+    "related": [],
+    "next_step": "Approve CI and review for merge.",
+    "summary": "Makes adapter-pg's shadow database connection actually connect to the temporary shadow database instead of the main database when built from a connection string."
+  },
+  "31202": {
+    "number": 31202,
+    "base": "v7",
+    "author": "Asadshah7950",
+    "title": "fix(adapter-neon, adapter-ppg): use ?schema= from the connection URL for Prisma Client model queries",
+    "verdict": "Blocked on us",
+    "direction": "aligned",
+    "direction_basis": "Team-filed issue #31195 asks for this, following the team's own open #31197 for adapter-pg; ADR 295 allows contributed changes in line with Prisma 7's design.",
+    "fix_quality": "partial",
+    "fix_quality_note": "PrismaNeonHttp still ignores ?schema=, and repeated schema parameters resolve to the first value where #31197 takes the last, as pg does.",
+    "waiting_on": "us",
+    "waiting_since": "2026-11-24",
+    "effort": "small",
+    "handler": "agent",
+    "handler_reason": "Direction set by the team's issue; it only needs to match #31197 once that lands.",
+    "related": [
+      {
+        "number": 31197,
+        "how": "team pull request with the same rule for adapter-pg, still open; this one should follow its parsing"
+      }
+    ],
+    "next_step": "Land #31197, then ask the contributor to match its parsing rules and cover PrismaNeonHttp.",
+    "summary": "Makes the Neon and Prisma Postgres adapters use the schema named in the connection URL, as migrate does, but waits on the team's matching change for adapter-pg."
+  },
+  "31205": {
+    "number": 31205,
+    "base": "v7",
+    "author": "draarivpatel-ui",
+    "title": "fix(client): bound batch query plan cache by bytes",
+    "verdict": "Blocked on us",
+    "direction": "unclear",
+    "direction_basis": "On #29785 (closed 2026-11-19) the team chose #30581's narrower fix over bounding the cache, but #30581 does not cover the issue's original upsert batches.",
+    "fix_quality": "sound",
+    "fix_quality_note": "Works, but every cache miss serialises a plan of many megabytes to measure it.",
+    "waiting_on": "us",
+    "waiting_since": "2026-11-24",
+    "effort": "small",
+    "handler": "will",
+    "handler_reason": "Needs a decision whether to bound the batch cache by size in addition to #30581, given the team's earlier closure of a cache-bounding pull request.",
+    "related": [
+      {
+        "number": 30581,
+        "how": "same issue #30487; stops caching createMany batches, accepted by the team; complementary"
+      }
+    ],
+    "next_step": "Will decides whether a size bound (or not caching large batches) is wanted beyond #30581.",
+    "summary": "Caps the memory of Prisma 7's batch query plan cache at 64 MiB, which fixes the out-of-memory case that the already accepted createMany fix does not."
+  },
+  "31209": {
+    "number": 31209,
+    "base": "v7",
+    "author": "Asadshah7950",
+    "title": "fix(adapter-pg): evict connection on failed close or unsettled query_timeout",
+    "verdict": "Approve CI and review",
+    "direction": "not_applicable",
+    "direction_basis": "Bug fix on Prisma 7 (docs/oss/versioning.md).",
+    "fix_quality": "partial",
+    "fix_quality_note": "Depends on pg's private activeQuery field and its exact 'Query read timeout' message; adapter-neon has the same close() and is not covered.",
+    "waiting_on": "us",
+    "waiting_since": "2026-11-25",
+    "effort": "medium",
+    "handler": "agent",
+    "handler_reason": "Three pull requests fix the same bug; choosing one is review work, not an intent question.",
+    "related": [
+      {
+        "number": 30915,
+        "how": "same bug (#30914), conflicts with current v7"
+      },
+      {
+        "number": 30947,
+        "how": "same bug (#30946), simpler rule without pg internals, conflicts with current v7"
+      },
+      {
+        "number": 29468,
+        "how": "different adapter-pg transaction bug in the same class"
+      },
+      {
+        "number": 29979,
+        "how": "different adapter-pg transaction bug in the same class"
+      },
+      {
+        "number": 30930,
+        "how": "different adapter-pg transaction bug in the same class"
+      }
+    ],
+    "next_step": "Approve CI, compare with #30947 and #30915, pick one to land (and extend it to adapter-neon), and close the other two with thanks.",
+    "summary": "Stops adapter-pg from returning a connection to the pool while it is still inside a timed-out transaction; one of three competing fixes for the same bug, and the only one that applies to current v7."
+  },
+  "31227": {
+    "number": 31227,
+    "base": "v7",
+    "author": "ravitejas-tech",
+    "title": "fix(adapters, client-engine-runtime): map check constraint violations to P2004",
+    "verdict": "Approve CI and review",
+    "direction": "not_applicable",
+    "direction_basis": "Bug fix on Prisma 7: P2004 is the documented code for a failed constraint (issue #31215).",
+    "fix_quality": "sound",
+    "fix_quality_note": "SQL Server split matches English messages only; the message text differs from the documented P2004 template.",
+    "waiting_on": "us",
+    "waiting_since": "2026-11-27",
+    "effort": "small",
+    "handler": "agent",
+    "handler_reason": "Fix across all adapters with no intent question; review notes are mechanical.",
+    "related": [
+      {
+        "number": 31230,
+        "how": "same author, overlapping remote libSQL message mapping in the same file"
+      },
+      {
+        "number": 29484,
+        "how": "edits adapter errors.ts files; possible merge conflicts"
+      }
+    ],
+    "next_step": "Approve CI and review, settling the P2004 message text.",
+    "summary": "Makes check constraint violations on every Prisma 7 adapter return the documented error P2004 instead of a generic or wrong error code."
+  },
+  "31230": {
+    "number": 31230,
+    "base": "v7",
+    "author": "ravitejas-tech",
+    "title": "fix(adapter-libsql): map constraint violations from remote connections",
+    "verdict": "Approve CI and review",
+    "direction": "not_applicable",
+    "direction_basis": "Bug fix on Prisma 7 (docs/oss/versioning.md).",
+    "fix_quality": "sound",
+    "fix_quality_note": "Remote error shape taken from the contributor's capture; not confirmable by reading.",
+    "waiting_on": "us",
+    "waiting_since": "2026-11-27",
+    "effort": "small",
+    "handler": "agent",
+    "handler_reason": "Narrow adapter fix; review and CI only.",
+    "related": [
+      {
+        "number": 31227,
+        "how": "same author, adds remote check-violation handling in the same file by a second path"
+      }
+    ],
+    "next_step": "Approve CI and review, and fold #31227's remote check case into this table when the second of the two lands.",
+    "summary": "Makes unique, not-null and foreign key violations from remote libSQL (Turso) connections return their proper Prisma error codes instead of a generic one."
+  },
+  "31239": {
+    "number": 31239,
+    "base": "v7",
+    "author": "jasonkuhrt",
+    "title": "fix(client): report the failed query's index in a batch on driver adapters",
+    "verdict": "Approve CI and review",
+    "direction": "not_applicable",
+    "direction_basis": "Bug fix on Prisma 7: restores the public batchRequestIdx field that Prisma 6 and RemoteExecutor set (issue #31238).",
+    "fix_quality": "unverified",
+    "fix_quality_note": "Reads correctly; relies on functional tests that need CI.",
+    "waiting_on": "us",
+    "waiting_since": "2026-11-27",
+    "effort": "medium",
+    "handler": "agent",
+    "handler_reason": "Parity fix with no intent question; needs a careful review of the batch error path.",
+    "related": [
+      {
+        "number": 30581,
+        "how": "also edits requestBatch in ClientEngine.ts; merge conflict risk"
+      }
+    ],
+    "next_step": "Approve CI and review the batch error flow.",
+    "summary": "Makes a failed query inside $transaction([...]) on driver adapters say which query of the batch failed, as Prisma 6 and Accelerate do."
+  },
+  "31247": {
+    "number": 31247,
+    "base": "v7",
+    "author": "akasakariko",
+    "title": "fix(client-engine-runtime): match UUID values in any case when attributing batched results",
+    "verdict": "Blocked on us",
+    "direction": "unclear",
+    "direction_basis": "Fix in scope for Prisma 7, but #25484's comments show the cause is broader than UUIDs (case-insensitive collations), so the mechanism is a design choice.",
+    "fix_quality": "symptom-only",
+    "fix_quality_note": "Canonicalises any UUID-looking string without knowing column types, which can give one call another call's row on a case-sensitive text column; case-insensitive collations stay broken.",
+    "waiting_on": "us",
+    "waiting_since": "2026-11-28",
+    "effort": "medium",
+    "handler": "will",
+    "handler_reason": "Fixes one symptom of client-side key matching; choosing the mechanism (type-aware matching or no JavaScript re-check) is a design decision.",
+    "related": [],
+    "next_step": "Will decides whether to accept UUID canonicalisation, limit it to UUID-typed columns, or ask for a different attribution mechanism.",
+    "summary": "Makes batched findUnique calls with upper-case UUIDs find their rows on Postgres, but by a rule that can mismatch rows in other string columns and leaves the wider collation bug."
+  },
+  "31248": {
+    "number": 31248,
+    "base": "v7",
+    "author": "Pra-j",
+    "title": "fix(client): infer result types for conditional nested selections",
+    "verdict": "Blocked on us",
+    "direction": "unclear",
+    "direction_basis": "A type fix is in scope for Prisma 7 (docs/oss/versioning.md), but it changes public result types in a way that can break compilation on a maintenance line.",
+    "fix_quality": "sound",
+    "fix_quality_note": "Type performance impact on GetFindResult unknown until CI's benchmark runs.",
+    "waiting_on": "us",
+    "waiting_since": "2026-11-28",
+    "effort": "medium",
+    "handler": "will",
+    "handler_reason": "Needs a decision whether Prisma 7 takes a result-type change that can make required fields optional in users' code.",
+    "related": [
+      {
+        "number": 31249,
+        "how": "same author, same file, different type"
+      }
+    ],
+    "next_step": "Approve CI for the type benchmark numbers, then Will decides on the type change.",
+    "summary": "Gives correct TypeScript result types to conditional nested selects in Prisma 7, which can make some fields optional in code that compiles today."
+  },
+  "31249": {
+    "number": 31249,
+    "base": "v7",
+    "author": "Pra-j",
+    "title": "fix(client): show computed aggregate result types on extended clients",
+    "verdict": "Approve CI and review",
+    "direction": "not_applicable",
+    "direction_basis": "Bug fix on Prisma 7 (issue #23973), display only.",
+    "fix_quality": "sound",
+    "waiting_on": "us",
+    "waiting_since": "2026-11-28",
+    "effort": "trivial",
+    "handler": "agent",
+    "handler_reason": "One-line type display fix with a test.",
+    "related": [
+      {
+        "number": 31248,
+        "how": "same author, same file, different hunk"
+      }
+    ],
+    "next_step": "Approve CI and review for merge.",
+    "summary": "Makes editors show the actual shape of aggregate and groupBy results on extended Prisma 7 clients instead of an unresolved type name."
+  },
+  "29914": {
+    "number": 29914,
+    "base": "main",
+    "author": "Simultech369",
+    "title": "fix(client): enforce strict excess property checking for select in query builders (#29913)",
+    "verdict": "Close",
+    "direction": "not_applicable",
+    "direction_basis": "docs/oss/versioning.md: issue #29913 is a Prisma 7 @prisma/client bug; Prisma 8 has no findFirst({ select }) API",
+    "fix_quality": "wrong",
+    "waiting_on": "us",
+    "waiting_since": "2026-08-07",
+    "effort": "trivial",
+    "handler": "agent",
+    "handler_reason": "Wrong version line and the added type is unused; the docs settle it",
+    "related": [],
+    "next_step": "Close with the drafted reply pointing the contributor to the v7 client's generated types.",
+    "summary": "Adds an unused TypeScript helper to a Prisma 8 package that no longer exists, for a Prisma 7 typing bug it does not fix."
+  },
+  "29944": {
+    "number": 29944,
+    "base": "main",
+    "author": "veksa",
+    "title": "fix(cli): honor the schema option in ControlClient.introspect",
+    "verdict": "Blocked on us",
+    "direction": "aligned",
+    "direction_basis": "Will's PR comment 2026-08-11 (schema cannot live in the framework domain); .agents/rules/never-change-the-framework-domain.mdc",
+    "fix_quality": "partial",
+    "waiting_on": "us",
+    "waiting_since": "2026-08-18",
+    "effort": "small",
+    "handler": "will",
+    "handler_reason": "The fix needs a change to a framework interface or to the framework CLI's public IntrospectOptions; the framework-domain rule says to bring that to Will",
+    "related": [],
+    "next_step": "Will picks between an opaque passthrough on ControlFamilyInstance.introspect and moving schema off the framework IntrospectOptions; we then land it as our own change crediting veksa.",
+    "summary": "Makes the CLI control client pass the requested Postgres schema to introspection instead of dropping it; we promised to finish it ourselves in August and have not."
+  },
+  "29946": {
+    "number": 29946,
+    "base": "main",
+    "author": "veksa",
+    "title": "fix(build): handle Windows paths in the public shell build",
+    "verdict": "Approve CI and review",
+    "direction": "aligned",
+    "direction_basis": "Build-tooling fix on main (docs/oss/pr-triage.md step 2); no document rules out Windows builds",
+    "fix_quality": "sound",
+    "waiting_on": "us",
+    "waiting_since": "2026-08-10",
+    "effort": "small",
+    "handler": "agent",
+    "handler_reason": "Two-line build fix plus tests; an agent can merge main, drop the obsolete bin-entry hunk and run CI",
+    "related": [],
+    "next_step": "Merge main into the branch, drop the bin-entry hunk that main no longer needs, and approve CI.",
+    "summary": "Lets the repository's package build run on Windows by fixing two path-handling bugs that are still in the shell build script."
+  },
+  "29948": {
+    "number": 29948,
+    "base": "main",
+    "author": "veksa",
+    "title": "refactor: spell control characters as escapes, and lint for raw ones",
+    "verdict": "Blocked on us",
+    "direction": "unclear",
+    "direction_basis": "docs/oss/pr-triage.md step 0 (a new workflow step is a maintainer decision); CLAUDE.md Ask First on CI changes",
+    "fix_quality": "n/a",
+    "waiting_on": "us",
+    "waiting_since": "2026-08-10",
+    "effort": "small",
+    "handler": "will",
+    "handler_reason": "Adds a new lint step to the CI workflow, which is Will's call",
+    "related": [],
+    "next_step": "Will decides whether to add the lint; if yes, ask the contributor to merge main, drop the already-fixed validators.ts hunk and escape the new raw byte in tone-markup.ts.",
+    "summary": "Adds a CI check that fails when a source file contains a raw control byte; one fixed file is already fixed on main and a new raw byte has landed since."
+  },
+  "29953": {
+    "number": 29953,
+    "base": "main",
+    "author": "veksa",
+    "title": "feat(sql-orm-client): add upsertAll bulk write terminal",
+    "verdict": "Blocked on us",
+    "direction": "unclear",
+    "direction_basis": "Completes the create/createAll and upsert symmetry and keeps ADR 003 (one statement); nothing on the steering list; surface differs from main's upsert()",
+    "fix_quality": "n/a",
+    "waiting_on": "us",
+    "waiting_since": "2026-08-10",
+    "effort": "large",
+    "handler": "will",
+    "handler_reason": "A new public ORM method whose options and empty-update behaviour need a product decision",
+    "related": [],
+    "next_step": "Will decides whether we want upsertAll; if yes, ask for a rebuild on main matching upsert()'s conflictOn and update semantics, with MySQL and MariaDB coverage.",
+    "summary": "Adds a bulk upsert method to the ORM client; wanted by users, but three months stale and shaped differently from today's single-row upsert."
+  },
+  "30120": {
+    "number": 30120,
+    "base": "main",
+    "author": "webdevsamran",
+    "title": "fix(sqlite): serialize interactive transactions in-process to prevent worker thread starvation (#29870)",
+    "verdict": "Blocked on us",
+    "direction": "aligned",
+    "direction_basis": "Fix on main for SQLite (Early Access, docs/oss/versioning.md); where writers are serialised is a design choice",
+    "fix_quality": "partial",
+    "waiting_on": "us",
+    "waiting_since": "2026-08-25",
+    "effort": "medium",
+    "handler": "will",
+    "handler_reason": "Where SQLite write serialisation lives (facade, driver, one write connection) is a design decision that overlaps #31164",
+    "related": [
+      31164
+    ],
+    "next_step": "Decide where SQLite serialises writers, then ask the contributor to cover writes outside a transaction and add a test that reproduces the stall.",
+    "summary": "Queues SQLite transactions on the same file so they do not block the event loop waiting for the write lock, but ordinary writes during a transaction still can."
+  },
+  "30131": {
+    "number": 30131,
+    "base": "main",
+    "author": "paulwer",
+    "title": "feat(postgres,sqlite): add typed temp table creation in transactions",
+    "verdict": "Blocked on us",
+    "direction": "unclear",
+    "direction_basis": "aqrln supported it on prisma-next#836 (2026-07-07); project-intent.md records the 2026-10-22 thin-core statement",
+    "fix_quality": "n/a",
+    "waiting_on": "us",
+    "waiting_since": "2026-08-25",
+    "effort": "large",
+    "handler": "will",
+    "handler_reason": "Whether temp tables and transaction pre-commit hooks go in the core runtime or an extension is a product decision",
+    "related": [],
+    "next_step": "Will and aqrln decide core versus extension, then ask for a split rebuild on main without the unrelated method renames.",
+    "summary": "Adds typed temporary tables inside transactions across the SQL runtime and both facades; large, stale, and it also renames existing public ORM methods."
+  },
+  "30486": {
+    "number": 30486,
+    "base": "main",
+    "author": "bellstrand",
+    "title": "fix(sql-orm-client): select-only to-one include refinements stay non-null",
+    "verdict": "Approve CI and review",
+    "direction": "aligned",
+    "direction_basis": "wmadden-electric asked for this exact approach on 2026-11-18",
+    "fix_quality": "sound",
+    "waiting_on": "us",
+    "waiting_since": "2026-11-22",
+    "effort": "small",
+    "handler": "agent",
+    "handler_reason": "We specified the approach and the contributor followed it; ordinary review remains",
+    "related": [
+      31162
+    ],
+    "next_step": "Approve CI and run the drive code review.",
+    "summary": "Stops a select-only refinement of a required to-one include from being typed as possibly null, which since rc.10 caused hundreds of false type errors."
+  },
+  "30685": {
+    "number": 30685,
+    "base": "main",
+    "author": "Ritwikcp-ctrl",
+    "title": "Simplify skipOperations logic in runner.ts",
+    "verdict": "Close",
+    "direction": "aligned",
+    "direction_basis": "Bug fix on main for issue #30658",
+    "fix_quality": "wrong",
+    "waiting_on": "us",
+    "waiting_since": "2026-10-11",
+    "effort": "trivial",
+    "handler": "agent",
+    "handler_reason": "Technically wrong (breaks db update drift repair), no test, no DCO; closing needs no direction call",
+    "related": [],
+    "next_step": "Close with the drafted reply; issue #30658 needs our own fix across Postgres, SQLite and MySQL runners.",
+    "summary": "One-line change meant to stop concurrent first migrations failing, but it would also stop db update from repairing a drifted database."
+  },
+  "30957": {
+    "number": 30957,
+    "base": "main",
+    "author": "aditya-rai-5",
+    "title": "fix(postgres): expose client and database preparation modes",
+    "verdict": "Blocked on us",
+    "direction": "aligned",
+    "direction_basis": "Will asked for this API on #30936 (2026-11-03)",
+    "fix_quality": "sound",
+    "waiting_on": "us",
+    "waiting_since": "2026-11-19",
+    "effort": "small",
+    "handler": "agent",
+    "handler_reason": "Will set the API; it needs SevInf's re-review and CI",
+    "related": [],
+    "next_step": "Approve CI and ask SevInf to re-review the reworked tests.",
+    "summary": "Adds a prepare: 'client' | 'database' option to the Postgres clients so apps behind poolers without prepared-statement support still get statement reuse."
+  },
+  "30975": {
+    "number": 30975,
+    "base": "main",
+    "author": "wh1teee",
+    "title": "fix(sql-builder): preserve projected column output types",
+    "verdict": "Blocked on contributor",
+    "direction": "aligned",
+    "direction_basis": "wmadden-electric wrote on 2026-11-18 that we want this",
+    "fix_quality": "unverified",
+    "waiting_on": "contributor",
+    "waiting_since": "2026-11-18",
+    "effort": "medium",
+    "handler": "agent",
+    "handler_reason": "Direction settled; only staleness handling remains",
+    "related": [],
+    "next_step": "Close warmly as stale with what is outstanding, and open an issue so the wanted type fix is not lost.",
+    "summary": "Keeps each column's output type through aliases and joins in SQL builder results; we asked for a rebase on 18 November and have had no reply."
+  },
+  "30993": {
+    "number": 30993,
+    "base": "main",
+    "author": "GamerDubz",
+    "title": "docs: add an agent skills marketplace for the Prisma 8 skill",
+    "verdict": "Blocked on us",
+    "direction": "unclear",
+    "direction_basis": "skills/README.md Install and Versioning: the skill ships inside the packages so each project's copy matches its installed version, with no host-wide install",
+    "fix_quality": "n/a",
+    "waiting_on": "us",
+    "waiting_since": "2026-11-10",
+    "effort": "trivial",
+    "handler": "will",
+    "handler_reason": "Publishing a plugin marketplace under Prisma's name is a product decision, and the skills README argues against unpinned installs",
+    "related": [],
+    "next_step": "Will decides; recommendation is to decline and record the decision as a steering-list ADR.",
+    "summary": "Adds Claude Code and Codex plugin marketplace files so agents can install the Prisma 8 skill straight from main, bypassing the version-matched install."
+  },
+  "31089": {
+    "number": 31089,
+    "base": "main",
+    "author": "rome-xi",
+    "title": "fix(sql-runtime): refuse commit after rollback",
+    "verdict": "Approve CI and review",
+    "direction": "aligned",
+    "direction_basis": "Bug fix on main for issue #31080, filed by our own agent account",
+    "fix_quality": "sound",
+    "waiting_on": "us",
+    "waiting_since": "2026-11-18",
+    "effort": "trivial",
+    "handler": "agent",
+    "handler_reason": "One-line fix matching our own issue, with tests",
+    "related": [
+      31175
+    ],
+    "next_step": "Approve CI, run the drive code review, merge, then close #31175 as a duplicate.",
+    "summary": "Makes commit() after rollback() on a transaction without a timeout refuse with TRANSACTION_CLOSED instead of silently sending COMMIT."
+  },
+  "31145": {
+    "number": 31145,
+    "base": "main",
+    "author": "seyiogunjuyigbe",
+    "title": "fix(cli): keep {bin} out of migration status --json output",
+    "verdict": "Approve CI and review",
+    "direction": "aligned",
+    "direction_basis": "Team-filed issue #30496 asks for {bin} to leave migration status --json result data",
+    "fix_quality": "partial (unreadableFileFinding in status-findings.ts:33-35 still copies {bin} commands into --json hints; changed hints now name non-runnable 'db sign'; migration check and db verify left)",
+    "waiting_on": "us",
+    "waiting_since": "2026-11-20",
+    "effort": "medium",
+    "handler": "agent",
+    "handler_reason": "Intent is settled by the team's issue; remaining work is conflict resolution and two code fixes",
+    "related": [],
+    "next_step": "Ask the contributor to merge main (conflicts with #31214 and #31200) and cover the remaining {bin} hints, then approve CI.",
+    "summary": "Moves the commands migration status prints out of its JSON summary into next actions so --json no longer shows a literal {bin}; right fix, a few sites left and a merge conflict."
+  },
+  "31162": {
+    "number": 31162,
+    "base": "main",
+    "author": "SiKreuz",
+    "title": "fix(sql-orm-client): make include chains type-check in linear time",
+    "verdict": "Approve CI and review",
+    "direction": "aligned",
+    "direction_basis": "Bug fix; ADR 265 (collection keeps its class) still holds and is pinned by the new test",
+    "fix_quality": "partial (orm-family-sql api.txt:4334 not regenerated, so api:check fails; ADR 265 quotes the old type)",
+    "waiting_on": "us",
+    "waiting_since": "2026-11-21",
+    "effort": "trivial",
+    "handler": "agent",
+    "handler_reason": "Clear type-only fix; only a generated file needs updating",
+    "related": [],
+    "next_step": "Approve CI and push or request the regenerated api.txt line for Including.",
+    "summary": "A one-line type change stops chained .include() calls from re-embedding the row, cutting type-check time from exponential to linear."
+  },
+  "31163": {
+    "number": 31163,
+    "base": "main",
+    "author": "Inf1mum",
+    "title": "fix(sql-orm-client, sql-builder): refuse an INSERT past the target's bind-parameter limit with an ORM error",
+    "verdict": "Blocked on us",
+    "direction": "unclear",
+    "direction_basis": "Issue #30873 asked maintainers to choose chunking vs a clear error and was never answered; ADR 302 and ADR 003 lean to a clear error; no-target-branches.mdc forbids the target names the PR adds to relational-core",
+    "fix_quality": "wrong (limit hard-coded by target name in SQL-family lane code instead of the adapter; covers INSERT only, not UPDATE/DELETE/raw SQL)",
+    "waiting_on": "us",
+    "waiting_since": "2026-11-21",
+    "effort": "medium",
+    "handler": "will",
+    "handler_reason": "Needs a product call: should createAll() split rows like Prisma 7 or refuse, and where the bind-parameter limit lives",
+    "related": [],
+    "next_step": "Will answers #30873 (recommend: refuse with a clear error, limit declared by each adapter and checked once for every statement), then ask the contributor to move the check.",
+    "summary": "Adds a clear error when an INSERT would exceed Postgres's 65,535 bind parameters, but decides an open direction question and puts target facts in shared SQL code."
+  },
+  "31164": {
+    "number": 31164,
+    "base": "main",
+    "author": "Inf1mum",
+    "title": "perf(drivers): reuse one SQLite connection across transactions and keep compiled statements",
+    "verdict": "Blocked on us",
+    "direction": "unclear",
+    "direction_basis": "ADR 210 says statement reuse is opt-in and explicit through preparedStatementHandle; the PR adds an implicit SQL-text cache. SQLite is on the vision's path to GA, so driver performance is in scope",
+    "fix_quality": "partial (connection reuse sound; statement cache bypasses preparedStatementHandle; :memory: visibility now depends on concurrency)",
+    "waiting_on": "us",
+    "waiting_since": "2026-11-21",
+    "effort": "medium",
+    "handler": "will",
+    "handler_reason": "Needs a reading of ADR 210: does it forbid a driver-internal compile cache keyed by SQL text",
+    "related": [
+      30120
+    ],
+    "next_step": "Will decides on ADR 210 (recommend: keep connection reuse, replace the text cache with a statement per preparedStatementHandle), then reply.",
+    "summary": "Speeds up the SQLite driver by reusing one connection and caching compiled statements; the reuse is fine, the implicit cache conflicts with the prepared-statement design."
+  },
+  "31165": {
+    "number": 31165,
+    "base": "main",
+    "author": "Inf1mum",
+    "title": "docs(orm-postgres,orm-family-sql): document public entry points for SQL errors, pool factory, AST builders, target descriptor and migration reader",
+    "verdict": "Blocked on us",
+    "direction": "unclear",
+    "direction_basis": "versioning.md makes documented import paths a GA compatibility promise; ADR 242 keeps the target driver and migration tooling out of the application surface; ADR 337 already uses @prisma/orm-family-sql/errors as public",
+    "fix_quality": "n/a",
+    "waiting_on": "us",
+    "waiting_since": "2026-11-21",
+    "effort": "small",
+    "handler": "will",
+    "handler_reason": "Documenting five subpaths commits us to supporting them after 8.0; which ones is a product decision",
+    "related": [],
+    "next_step": "Will decides which subpaths are public (recommend: errors only; AST classes no; driver, target and migration reader as extension-author docs), then ask the contributor to trim and merge main.",
+    "summary": "Documents five internal-looking import paths as public; one (SQL errors) is clearly public, the rest would become stability promises we may not want."
+  },
+  "31170": {
+    "number": 31170,
+    "base": "main",
+    "author": "azizu06",
+    "title": "fix(postgres): keep tables when schemas share role names",
+    "verdict": "Blocked on us",
+    "direction": "aligned",
+    "direction_basis": "Bug fix for issue #31114",
+    "fix_quality": "symptom-only (issue paths for roles and extensions still collide with schema paths; diff-database-schema.ts:163,276 and control-policy.ts:313,334 read the same ambiguous path)",
+    "waiting_on": "us",
+    "waiting_since": "2026-11-22",
+    "effort": "small",
+    "handler": "will",
+    "handler_reason": "Fixes the symptom (coalescing rule) rather than the colliding paths",
+    "related": [],
+    "next_step": "Reply asking for kind-qualified issue paths for root-level roles and extensions, keeping the new e2e test and dropping the coalescing change.",
+    "summary": "Fixes db init skipping tables when a Postgres role shares a schema's name by changing a coalescing rule, while the colliding paths that cause it remain."
+  },
+  "31171": {
+    "number": 31171,
+    "base": "main",
+    "author": "JonathanHerSa",
+    "title": "fix(sql-orm-client): deduplicate foreign keys in include query IN clause",
+    "verdict": "Close",
+    "direction": "not_applicable",
+    "direction_basis": "Issue #31122 is a Prisma 7.10.1 bug; main already dedupes include keys in FindRelated.#uniqueKeys (find-related.ts:62-71)",
+    "fix_quality": "n/a",
+    "waiting_on": "us",
+    "waiting_since": "2026-11-22",
+    "effort": "trivial",
+    "handler": "agent",
+    "handler_reason": "The bug does not exist on main; closing needs no design call",
+    "related": [
+      31160,
+      29544
+    ],
+    "next_step": "Close with a kind comment pointing to the v7 fix in #31160.",
+    "summary": "Dedupes IN-list keys on main for a bug that only exists in Prisma 7, and its fallback could merge distinct object-valued keys."
+  },
+  "31175": {
+    "number": 31175,
+    "base": "main",
+    "author": "abhi-byte62",
+    "title": "fix(sql-runtime): assert open transaction state in commit() regardless of timeout",
+    "verdict": "Close",
+    "direction": "aligned",
+    "direction_basis": "Team-filed issue #31080",
+    "fix_quality": "partial (same one-line fix as #31089 but leaves transaction-activity.inside.test.ts:204, which expects the old behaviour and will fail)",
+    "waiting_on": "us",
+    "waiting_since": "2026-11-22",
+    "effort": "trivial",
+    "handler": "agent",
+    "handler_reason": "Exact duplicate of an earlier, more complete PR",
+    "related": [
+      31089
+    ],
+    "next_step": "Close as a duplicate of #31089 with a thank-you.",
+    "summary": "Makes commit() after rollback() reject, identical to the earlier #31089, which also updates the test this one would break."
+  },
+  "31177": {
+    "number": 31177,
+    "base": "main",
+    "author": "Inf1mum",
+    "title": "fix(sql-orm-client): distinctOn reads run includes once per kept row",
+    "verdict": "Approve CI and review",
+    "direction": "aligned",
+    "direction_basis": "Team-filed issue #31172 describes and proposes this shape; still one statement per query (ADR 003)",
+    "fix_quality": "unverified",
+    "waiting_on": "us",
+    "waiting_since": "2026-11-22",
+    "effort": "medium",
+    "handler": "agent",
+    "handler_reason": "Design comes from the team's issue; remaining work is code review and the integration suite",
+    "related": [],
+    "next_step": "Approve CI, run the integration suite on the branch, and review the planner rewrite with drive-code-review.",
+    "summary": "Stops distinctOn reads with includes from running every include subquery for rows DISTINCT ON then throws away, by deduping in a derived table first."
+  },
+  "31243": {
+    "number": 31243,
+    "base": "main",
+    "author": "vjymisal0",
+    "title": "fix(arktype-json): emit valid record types",
+    "verdict": "Approve CI and review",
+    "direction": "aligned",
+    "direction_basis": "Bug fix for issue #31219 in a GA extension",
+    "fix_quality": "partial (rewrites only index signatures in ArkType's display string; other notation such as constraints likely still emits invalid TypeScript; rendering from jsonIr would fix the class)",
+    "waiting_on": "us",
+    "waiting_since": "2026-11-28",
+    "effort": "small",
+    "handler": "agent",
+    "handler_reason": "Intent is clear; the gap is a code question an agent can raise",
+    "related": [],
+    "next_step": "Approve CI and ask whether constraint notation also reaches contract.d.ts, preferring a renderer built from jsonIr.",
+    "summary": "Fixes record-shaped arktype JSON columns emitting invalid TypeScript and adds a missing codec type member, by patching the display string for index signatures only."
+  },
+  "31250": {
+    "number": 31250,
+    "base": "main",
+    "author": "vsolano9",
+    "title": "fix(contract-psl): resolve single-table variants to their base table",
+    "verdict": "Blocked on us",
+    "direction": "aligned",
+    "direction_basis": "Team-filed issue #31094 asks for the base table or a refusing diagnostic; never-change-the-framework-domain.mdc for the inherited-reference part",
+    "fix_quality": "sound",
+    "waiting_on": "us",
+    "waiting_since": "2026-11-28",
+    "effort": "medium",
+    "handler": "will",
+    "handler_reason": "Makes two design decisions: refuse @@rls and policies on variants, and leave inherited-field references unsupported pending a framework binder change",
+    "related": [],
+    "next_step": "Will confirms refusing RLS and policies on variants and decides whether inherited references justify a framework change, then approve CI and review.",
+    "summary": "Points relations, @@rls and policies on a single-table variant at the base table and refuses the cases the database cannot enforce, with two design choices for Will."
+  },
+  "31265": {
+    "number": 31265,
+    "base": "main",
+    "author": "IMRANDIL",
+    "title": "fix(postgres): bound migration table lock waits",
+    "verdict": "Approve CI and review",
+    "direction": "aligned",
+    "direction_basis": "Team-filed issue #31182 proposes exactly this design",
+    "fix_quality": "partial (new MIGRATION.LOCK_TIMEOUT has no error-reference entry; no skill note or upgrade fragment for the 5 s default; real-Postgres test never runs in CI)",
+    "waiting_on": "us",
+    "waiting_since": "2026-11-29",
+    "effort": "small",
+    "handler": "agent",
+    "handler_reason": "Design is the team's; missing pieces are docs and a CI-run test",
+    "related": [],
+    "next_step": "Approve CI and ask for the error-reference entry, an upgrade fragment and a skill line.",
+    "summary": "Gives Postgres migrations a 5-second lock wait limit after the marker lock and a clear lock-timeout error, as the team's issue proposed; docs are missing."
+  }
+}
