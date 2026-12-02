@@ -262,6 +262,7 @@ export async function executeMigrateShowPlan(
         invocation: options.invocation,
         readLedger: (spaceId) => client.readLedger(spaceId),
         change: inForce.change,
+        prismaRecordsBroughtUpToDate: false,
       });
       if (!checked.ok) {
         return notOk(checked.failure);

@@ -280,6 +280,58 @@ withTempDir(({ createTempDir }) => {
     );
   });
 
+  describe('db migrate on a database a release candidate signed with hashes by its own rules, whose change policy permits only migrations', () => {
+    const db = useDevDatabase();
+
+    it(
+      'moves the tables, then stops and advises signing with this release, and the advice works',
+      async () => {
+        const { ctx, first } = await releaseCandidateProject(db.connectionString, createTempDir);
+        await recordReleaseCandidatePolicies(db.connectionString, MIGRATE_ONLY);
+        const hashByEarlierRules = `sha256:${'1'.repeat(64)}`;
+        await sql(db.connectionString, 'UPDATE prisma_contract.marker SET core_hash = $1', [
+          hashByEarlierRules,
+        ]);
+        await sql(
+          db.connectionString,
+          'UPDATE prisma_contract.ledger SET destination_core_hash = $1',
+          [hashByEarlierRules],
+        );
+
+        const migrate = await runMigrate(ctx, ['--json']);
+
+        expect(migrate.exitCode, 'db migrate').not.toBe(0);
+        expect(await schemas(db.connectionString)).toEqual(['prisma']);
+        expect(engineError(migrate)).toMatchObject({
+          code: 'MIGRATION.SIGNATURE_NOT_IN_GRAPH',
+          why: expect.stringContaining('Releases before 8.0.0-rc.26 computed contract hashes'),
+          nextActions: [
+            {
+              kind: 'run-command',
+              label: "Sign the database with this release's hashes",
+              command: 'prisma-test db sign --no-advance-ref --force',
+            },
+            {
+              kind: 'run-command',
+              label: 'Apply what is pending',
+              command: 'prisma-test db migrate',
+            },
+          ],
+        });
+
+        const sign = await runDbSign(ctx, ['--no-advance-ref', '--force']);
+        expect(sign.exitCode, `db sign: ${sign.stderr}`).toBe(0);
+        const again = await runMigrate(ctx);
+        expect(again.exitCode, `db migrate after signing: ${again.stderr}`).toBe(0);
+        expect(await signatures(db.connectionString)).toEqual([
+          { space: PRISMA_SPACE_ID, core_hash: PRISMA_TABLES_HEAD },
+          { space: 'app', core_hash: first.to },
+        ]);
+      },
+      timeouts.spinUpPpgDev,
+    );
+  });
+
   describe('commands that only read, on a database a release candidate set up', () => {
     const db = useDevDatabase();
 

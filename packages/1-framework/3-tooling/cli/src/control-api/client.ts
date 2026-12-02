@@ -638,6 +638,7 @@ class ControlClientImpl implements ControlClient {
       migrationsDir: options.migrationsDir,
       extensions: this.options.extensions ?? [],
       targetId: this.options.target.targetId,
+      prismaRecordsBroughtUpToDate: prismaSpace.value?.outcome === 'applied',
       ...ifDefined('target', options.target),
       ...ifDefined('permitPolicyChange', options.permitPolicyChange),
       ...ifDefined('verifySnapshotContent', this.snapshotVerifier),

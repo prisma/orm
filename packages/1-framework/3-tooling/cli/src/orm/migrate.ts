@@ -518,6 +518,7 @@ export function createMigrateCommand(
           invocation: cliInvocation(ctx, args.flags.db),
           readLedger: (spaceId) => client.readLedger(spaceId),
           change: inForce.change,
+          prismaRecordsBroughtUpToDate: prismaSpace?.outcome === 'applied',
         });
         if (!planned.ok) {
           return notOk(normalizeError(planned.failure));

@@ -94,6 +94,7 @@ function planned(args: {
   readonly signatures: ReadonlyMap<string, { storageHash: string; invariants: readonly string[] }>;
   readonly appTargetHash?: string;
   readonly readLedger?: (spaceId: string) => Promise<readonly LedgerEntryRecord[]>;
+  readonly prismaRecordsBroughtUpToDate?: boolean;
 }) {
   return planEverySpace({
     aggregate: { targetId: 'postgres', app, extensions: args.extensions },
@@ -105,6 +106,7 @@ function planned(args: {
     invocation,
     readLedger: args.readLedger ?? (async () => []),
     change: ['migrate', 'reconcile'],
+    prismaRecordsBroughtUpToDate: args.prismaRecordsBroughtUpToDate ?? false,
   });
 }
 
@@ -257,6 +259,20 @@ describe('planEverySpace', () => {
     });
   });
 
+  it("advises signing with this release when the run brought Prisma's records up to date", async () => {
+    const result = await planned({
+      extensions: [],
+      signatures: new Map([['app', signatureAt(APP_DELETED)]]),
+      prismaRecordsBroughtUpToDate: true,
+    });
+
+    expect(result.ok ? undefined : result.failure.toEnvelope().nextActions[0]).toEqual({
+      kind: 'run-command',
+      label: "Sign the database with this release's hashes",
+      command: '{bin} db sign --no-advance-ref',
+    });
+  });
+
   it('gives the recovery the change policy of the refused space permits', async () => {
     const result = await planEverySpace({
       aggregate: { targetId: 'postgres', app, extensions: [] },
@@ -268,6 +284,7 @@ describe('planEverySpace', () => {
       invocation,
       readLedger: async () => [],
       change: ['migrate'],
+      prismaRecordsBroughtUpToDate: false,
     });
 
     expect(result.ok ? undefined : result.failure.toEnvelope()).toMatchObject({

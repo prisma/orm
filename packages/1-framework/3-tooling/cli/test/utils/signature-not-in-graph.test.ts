@@ -93,6 +93,7 @@ function mismatch(
     invocation,
     change: DEFAULT_CHANGE,
     targetRefName: undefined,
+    prismaRecordsBroughtUpToDate: false,
     ...overrides,
   }).toEnvelope();
 }
@@ -433,6 +434,113 @@ describe('errorSignatureOutsideGraph', () => {
       `{bin} db update --to ${HASH_B} --dry-run --config config/prisma.config.ts`,
       `{bin} db update --to ${HASH_B} --config config/prisma.config.ts`,
     ]);
+  });
+});
+
+describe('errorSignatureOutsideGraph on a database whose records this run brought up to date', () => {
+  const HASH_OLD_INITIAL = '1'.repeat(64);
+  const HASH_OLD_LATEST = '2'.repeat(64);
+  const EARLIER_RELEASE =
+    'This run first brought the records Prisma keeps for itself in this database up to date, so an earlier release migrated it. Releases before 8.0.0-rc.26 computed contract hashes by other rules, and the signature still names the hash that release computed.';
+  const SIGN =
+    "Record this release's hashes for the contract the database is at. `db sign` checks the schema matches it and changes nothing in it:";
+  const upToDateLedger = [
+    applied('20261001T0000_initial', null, HASH_OLD_INITIAL),
+    applied('20261014T0000_request_description_again', HASH_OLD_INITIAL, HASH_OLD_LATEST),
+  ];
+
+  function signAdvice(sign: string, migrate: string) {
+    return {
+      fix: [SIGN, `  ${sign}`, 'Then apply what is pending:', `  ${migrate}`].join('\n'),
+      nextActions: [
+        {
+          kind: 'run-command',
+          label: "Sign the database with this release's hashes",
+          command: sign,
+        },
+        { kind: 'run-command', label: 'Apply what is pending', command: migrate },
+      ],
+    };
+  }
+
+  function earlierRelease(
+    ledger: readonly LedgerEntryRecord[],
+    overrides: Partial<ContractSignatureOutsideGraph> = {},
+  ) {
+    const envelope = mismatch(ledger, {
+      signatureHash: HASH_OLD_LATEST,
+      prismaRecordsBroughtUpToDate: true,
+      ...overrides,
+    });
+    return { why: envelope.why, fix: envelope.fix, nextActions: envelope.nextActions };
+  }
+
+  it('signs the emitted contract with no --to when the last migration the database applied ends at it', () => {
+    expect(earlierRelease(upToDateLedger)).toEqual({
+      why: `The database's contract signature names ${HASH_OLD_LATEST}, which no migration in migrations/app starts or ends at. ${EARLIER_RELEASE}`,
+      ...signAdvice('{bin} db sign --no-advance-ref --db <url>', '{bin} db migrate --db <url>'),
+    });
+  });
+
+  it('signs at the directory of the last migration the database applied when the emitted contract is further on', () => {
+    expect(earlierRelease(upToDateLedger.slice(0, 1))).toMatchObject(
+      signAdvice(
+        '{bin} db sign 20261001T0000_initial --no-advance-ref --db <url>',
+        '{bin} db migrate --db <url>',
+      ),
+    );
+  });
+
+  it('signs the emitted contract when the last ledger row names no migration on disk', () => {
+    expect(
+      earlierRelease([
+        ...upToDateLedger.slice(0, 1),
+        movedByDbUpdate(HASH_OLD_INITIAL, HASH_OLD_LATEST),
+      ]),
+    ).toMatchObject(
+      signAdvice('{bin} db sign --no-advance-ref --db <url>', '{bin} db migrate --db <url>'),
+    );
+  });
+
+  it('adds --force when the change policy permits only migrations', () => {
+    const forced = '{bin} db sign --no-advance-ref --force --db <url>';
+    const advice = earlierRelease(upToDateLedger, { change: ['migrate'] });
+
+    expect(advice.fix?.split('\n')[0]).toBe(
+      `${SIGN.slice(0, -1)}. This database's change policy permits only migrations, so \`db sign\` needs --force, which keeps the policy:`,
+    );
+    expect(advice.nextActions[0]).toEqual({
+      kind: 'run-command',
+      label: "Sign the database with this release's hashes",
+      command: forced,
+    });
+  });
+
+  it('runs db migrate again to the contract the command was given, by its hash', () => {
+    expect(earlierRelease(upToDateLedger, { targetHash: HASH_A }).nextActions[1]).toEqual({
+      kind: 'run-command',
+      label: 'Apply what is pending',
+      command: `{bin} db migrate --to ${HASH_A} --db <url>`,
+    });
+  });
+
+  it('runs db migrate again to the ref the command was given', () => {
+    expect(earlierRelease(upToDateLedger, { targetRefName: 'production' }).nextActions[1]).toEqual({
+      kind: 'run-command',
+      label: 'Apply what is pending',
+      command: '{bin} db migrate --to production --db <url>',
+    });
+  });
+
+  it('gives the same signing advice for an extension space', () => {
+    expect(
+      earlierRelease(upToDateLedger, { spaceId: 'pgvector', owner: { kind: 'extension' } })
+        .nextActions[0],
+    ).toEqual({
+      kind: 'run-command',
+      label: "Sign the database with this release's hashes",
+      command: '{bin} db sign --no-advance-ref --db <url>',
+    });
   });
 });
 

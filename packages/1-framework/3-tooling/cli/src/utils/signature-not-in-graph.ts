@@ -33,6 +33,8 @@ export interface ContractSignatureOutsideGraph {
   readonly change: readonly ChangeStrategy[];
   /** The ref the command was given as its target, which the advice names in place of its hash. */
   readonly targetRefName: string | undefined;
+  /** Whether the same run first brought the records Prisma keeps for itself in the database up to date. */
+  readonly prismaRecordsBroughtUpToDate: boolean;
 }
 
 /** The ledger as `read` gives it, or undefined when the read fails: the error it explains must not fail with it. */
@@ -180,6 +182,52 @@ function applicationAdvice(
   };
 }
 
+const EARLIER_RELEASE_CAUSE =
+  'This run first brought the records Prisma keeps for itself in this database up to date, so an earlier release migrated it. Releases before 8.0.0-rc.26 computed contract hashes by other rules, and the signature still names the hash that release computed.';
+
+/** The migration directory `db sign` signs at: the last migration the ledger applied, when the emitted contract is further on. */
+function signedMigrationDir(found: ContractSignatureOutsideGraph): string | undefined {
+  if (found.owner.kind !== 'application') return undefined;
+  const lastName = found.ledger?.at(-1)?.migrationName;
+  const edge = [...found.graph.migrationByHash.values()].find(
+    (migration) => migration.dirName === lastName,
+  );
+  return edge === undefined || edge.to === found.owner.emittedContractHash
+    ? undefined
+    : edge.dirName;
+}
+
+function migrateAgainArgs(found: ContractSignatureOutsideGraph): readonly string[] {
+  if (found.targetRefName !== undefined) return ['--to', found.targetRefName];
+  return found.owner.kind === 'application' && found.targetHash !== found.owner.emittedContractHash
+    ? ['--to', found.targetHash]
+    : [];
+}
+
+/** Signs the database with this release's hashes, then runs `db migrate` again. */
+function signWithThisReleaseAdvice(found: ContractSignatureOutsideGraph): Advice {
+  const forced = !found.change.includes('reconcile');
+  const dir = signedMigrationDir(found);
+  const sign = cliCommand(found.invocation, 'db sign', [
+    ...(dir === undefined ? [] : [dir]),
+    '--no-advance-ref',
+    ...(forced ? ['--force'] : []),
+  ]);
+  const migrate = cliCommand(found.invocation, 'db migrate', migrateAgainArgs(found));
+  const record =
+    "Record this release's hashes for the contract the database is at. `db sign` checks the schema matches it and changes nothing in it";
+  const intro = forced
+    ? `${record}. This database's change policy permits only migrations, so \`db sign\` needs --force, which keeps the policy:`
+    : `${record}:`;
+  return {
+    fix: [intro, `  ${sign}`, 'Then apply what is pending:', `  ${migrate}`].join('\n'),
+    nextActions: [
+      runCommandAction("Sign the database with this release's hashes", sign),
+      runCommandAction('Apply what is pending', migrate),
+    ],
+  };
+}
+
 function extensionAdvice(found: ContractSignatureOutsideGraph): Advice {
   const install = `Install a version of the extension whose migrations include the contract the database is at (${found.signatureHash}), or ask the extension's maintainers for one.`;
   const list = cliCommand(found.invocation, 'migration list', ['--space', found.spaceId]);
@@ -204,15 +252,19 @@ export function errorSignatureOutsideGraph(
   const history =
     found.ledger === undefined ? undefined : ledgerAfterGraph(found.ledger, found.graph);
   const directory = printedPath(invocation, join(found.migrationsDir, spaceId));
-  const cause =
-    owner.kind === 'extension'
+  const cause = found.prismaRecordsBroughtUpToDate
+    ? EARLIER_RELEASE_CAUSE
+    : owner.kind === 'extension'
       ? extensionCause(spaceId)
       : history === undefined
         ? CAUSE_UNKNOWN
         : historySentence(history);
   const why = `The database's contract signature names ${signatureHash}, which no migration in ${directory} starts or ends at. ${cause}`;
-  const advice =
-    owner.kind === 'extension' ? extensionAdvice(found) : applicationAdvice(found, owner, history);
+  const advice = found.prismaRecordsBroughtUpToDate
+    ? signWithThisReleaseAdvice(found)
+    : owner.kind === 'extension'
+      ? extensionAdvice(found)
+      : applicationAdvice(found, owner, history);
   return new ActionableCliError(
     'MIGRATION.SIGNATURE_NOT_IN_GRAPH',
     'The database is at a contract that is not in the migration graph',
