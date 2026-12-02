@@ -10,6 +10,7 @@ import { ifDefined } from '@internal/utils/defined';
 import { redactDatabaseUrl } from '@internal/utils/redact-db-url';
 import { suppressIdleConnectionErrors } from '@internal/utils/suppress-idle-connection-errors';
 import type { Client } from 'pg';
+import { connectionFailedFix } from '../core/connection-failed-fix';
 import { postgresDriverDescriptorMeta } from '../core/descriptor-meta';
 import { normalizePgClientError, normalizePgConnectFailure } from '../normalize-error';
 import { watchClientLoss } from '../pg-client-state';
@@ -104,7 +105,7 @@ const postgresDriverDescriptor: ControlDriverDescriptor<'sql', 'postgres', Postg
 
         throw errorRuntime('DRIVER.CONNECTION_FAILED', 'Database connection failed', {
           why: normalized.message,
-          fix: 'Verify the database URL, ensure the database is reachable, and confirm credentials/permissions',
+          fix: connectionFailedFix(redacted.host),
           meta: {
             ...ifDefined('sqlState', sqlState),
             ...redacted,
