@@ -529,8 +529,7 @@ describe.each(AUDIENCES)('the %s script, given a local binding of a renamed name
 
 describe.each(AUDIENCES)('the %s script, when TypeScript fails', (audience) => {
   const files = {
-    'src/a.ts':
-      "import { resolveDomainModel } from '@prisma/orm-framework/contract/resolve-domain-model';\nexport const r = resolveDomainModel;\n",
+    'src/a.ts': fixture('stops/a.ts.txt'),
     'src/shadow.ts': fixture('shadow/input.ts'),
   };
 
@@ -577,12 +576,9 @@ describe.each(AUDIENCES)('the %s script, when a write fails', (audience) => {
     'names the files it changed and the files it did not, and exits 1',
     () => {
       const files: Record<string, string> = {
-        'a/x.ts':
-          "import { resolveDomainModel } from '@prisma/orm-framework/contract/resolve-domain-model';\nexport const r = resolveDomainModel;\n",
-        'b/y.ts':
-          "import { resolveDomainModel } from '@prisma/orm-framework/contract/resolve-domain-model';\nexport const r = resolveDomainModel;\n",
-        'c.ts':
-          "import { resolveDomainModel } from '@prisma/orm-framework/contract/resolve-domain-model';\nexport const r = resolveDomainModel;\n",
+        'a/x.ts': fixture('stops/a.ts.txt'),
+        'b/y.ts': fixture('stops/a.ts.txt'),
+        'c.ts': fixture('stops/a.ts.txt'),
       };
       const root = project(files);
       const readOnly = join(root, 'b/y.ts');

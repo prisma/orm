@@ -304,8 +304,7 @@ describe.each(AUDIENCES)(
     const projectFiles = {
       'package.json': '{"scripts":{"verify":"prisma db verify --marker-only"}}\n',
       'scripts/a.ts': "if (e.code === 'CONTRACT.MARKER_MISSING') {}\n",
-      'src/db.ts':
-        "import { errorMarkerMissing } from '@prisma/orm-framework/errors';\nthrow errorMarkerMissing();\n",
+      'src/db.ts': readFileSync(join(here, 'fixtures/stops/db.ts.txt'), 'utf8'),
       'src/zz.ts': "if (e.code === 'CONTRACT.MARKER_MISSING') {}\n",
     };
 
