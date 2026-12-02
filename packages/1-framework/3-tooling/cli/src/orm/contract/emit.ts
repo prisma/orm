@@ -66,13 +66,15 @@ const BRING_SNAPSHOT_UP_TO_DATE =
   "Bring the snapshot to this release's form, with the upgrade guide's steps for the release it was written by, or restore it from version control, then run contract emit again.";
 const RESTORE_SNAPSHOT = 'Restore the snapshot from version control, then run contract emit again.';
 
-const SNAPSHOT_REPAIR: Readonly<Record<SnapshotLeftAlone['kind'], string>> = {
-  unreadable: RESTORE_SNAPSHOT,
-  'content-mismatch': RESTORE_SNAPSHOT,
-  'other-target': RESTORE_SNAPSHOT,
-  'no-profile': BRING_SNAPSHOT_UP_TO_DATE,
-  'fails-validation': BRING_SNAPSHOT_UP_TO_DATE,
-};
+function snapshotRepair(kind: SnapshotLeftAlone['kind']): string {
+  switch (kind) {
+    case 'no-profile':
+    case 'fails-validation':
+      return BRING_SNAPSHOT_UP_TO_DATE;
+    default:
+      return RESTORE_SNAPSHOT;
+  }
+}
 
 function snapshotLeftAloneWarning(left: SnapshotLeftAlone, cwd: string): Diagnostic {
   const snapshot = relative(cwd, left.dir);
@@ -84,7 +86,7 @@ function snapshotLeftAloneWarning(left: SnapshotLeftAlone, cwd: string): Diagnos
     severity: 'warn',
     summary: `contract emit did not give the snapshot ${snapshot} the emitted required capabilities and profile hash`,
     why: `${left.reason} ${readers}`,
-    nextActions: [chooseAction(SNAPSHOT_REPAIR[left.kind])],
+    nextActions: [chooseAction(snapshotRepair(left.kind))],
     meta: { snapshot, kind: left.kind, reason: left.reason },
   };
 }

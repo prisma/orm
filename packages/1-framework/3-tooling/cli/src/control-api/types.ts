@@ -900,12 +900,9 @@ export interface RewrittenSnapshot {
 /** The snapshot of the emitted contract that `contract emit` could not give the emitted profile, and why. */
 export interface SnapshotLeftAlone {
   readonly dir: string;
-  readonly kind:
-    | 'unreadable'
-    | 'content-mismatch'
-    | 'other-target'
-    | 'no-profile'
-    | 'fails-validation';
+  readonly kind: NonExhaustive<
+    'unreadable' | 'content-mismatch' | 'other-target' | 'no-profile' | 'fails-validation'
+  >;
   readonly reason: string;
   /** Whether commands that read the snapshot as it is stored, such as `db migrate --to <ref>`, refuse it. Those that do not refuse it sign new databases with its profile. */
   readonly refusedByReaders: boolean;

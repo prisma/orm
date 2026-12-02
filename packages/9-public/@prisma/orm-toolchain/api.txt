@@ -720,7 +720,7 @@
 ./cli/control-api: interface SchemaVerifyOptions, readonly required property contract: unknown
 ./cli/control-api: interface SnapshotLeftAlone
 ./cli/control-api: interface SnapshotLeftAlone, readonly required property dir: string
-./cli/control-api: interface SnapshotLeftAlone, readonly required property kind: 'content-mismatch' | 'fails-validation' | 'no-profile' | 'other-target' | 'unreadable'
+./cli/control-api: interface SnapshotLeftAlone, readonly required property kind: NonExhaustive<'content-mismatch' | 'fails-validation' | 'no-profile' | 'other-target' | 'unreadable'>
 ./cli/control-api: interface SnapshotLeftAlone, readonly required property reason: string
 ./cli/control-api: interface SnapshotLeftAlone, readonly required property refusedByReaders: boolean
 ./cli/control-api: interface StatementText
