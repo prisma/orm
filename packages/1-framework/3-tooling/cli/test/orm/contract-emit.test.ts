@@ -388,6 +388,56 @@ describe('contract emit', () => {
     });
   });
 
+  describe('a snapshot it could not give the emitted profile', () => {
+    const reason = 'It fails validation: execution.mutations.defaults[0].ref.table must be removed';
+    const snapshotLeftAlone = {
+      dir: join(PROJECT_DIR, 'migrations', 'snapshots', 'c'.repeat(64)),
+      reason,
+    };
+    const snapshot = `migrations/snapshots/${'c'.repeat(64)}`;
+    const warning = {
+      code: 'MIGRATION.CONTRACT_SNAPSHOT_PROFILE_NOT_UPDATED',
+      severity: 'warn',
+      summary: `contract emit did not give the snapshot ${snapshot} the emitted required capabilities and profile hash`,
+      why: `${reason} db migrate --to <ref> signs new databases with the profile in that snapshot, not the emitted one.`,
+      nextActions: [
+        {
+          kind: 'user-choice',
+          label:
+            "Bring the snapshot to this release's form, with the upgrade guide's steps for the release it was written by, or restore it from version control, then run contract emit again.",
+        },
+      ],
+      meta: { snapshot, reason },
+    };
+
+    beforeEach(() => {
+      executeContractEmit.mockResolvedValue(emitResult({ snapshotLeftAlone }));
+    });
+
+    it('is a warning of the result in --json, and the command still succeeds', async () => {
+      const run = await harness().run(['contract', 'emit', '--json'], { cwd: PROJECT_DIR });
+
+      expect(run.exitCode).toBe(0);
+      const terminal = run.json.at(-1);
+      expect(terminal?.kind === 'result' && terminal.envelope).toMatchObject({
+        ok: true,
+        diagnostics: [warning],
+      });
+    });
+
+    it('is printed to a person, naming the snapshot and the reason', async () => {
+      const run = await harness().run(['contract', 'emit'], { cwd: PROJECT_DIR });
+
+      expect(run.exitCode).toBe(0);
+      const printed = stripAnsi(run.stderr).replace(/\s+/g, ' ');
+      expect({
+        snapshot: printed.includes(snapshot),
+        reason: printed.includes(reason),
+        signs: printed.includes('db migrate --to <ref> signs new databases'),
+      }).toEqual({ snapshot: true, reason: true, signs: true });
+    });
+  });
+
   it('omits the execution hash the emitter did not produce', async () => {
     executeContractEmit.mockResolvedValue(emitResult({ executionHash: undefined }));
 

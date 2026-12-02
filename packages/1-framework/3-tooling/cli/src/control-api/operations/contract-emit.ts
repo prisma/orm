@@ -24,6 +24,7 @@ import type {
   ControlActionName,
   OnControlProgress,
 } from '../types';
+import { reasonOf } from './caught-errors';
 import { runContractSpaceSeedPhase } from './contract-space-seed-phase';
 import {
   loadContractSourceWithStack,
@@ -31,7 +32,7 @@ import {
   requireSourceProvider,
   withWarningFindings,
 } from './load-contract-source';
-import { giveSnapshotTheEmittedProfile } from './snapshot-profile';
+import { giveSnapshotTheEmittedProfile, type RenderedContractDts } from './snapshot-profile';
 import { validateLoadedContract } from './validate-loaded-contract';
 
 const EMIT_ACTION: ControlActionName = 'emit';
@@ -149,7 +150,7 @@ export async function executeContractEmit(
 
     startSpan(onProgress, 'emit', 'Emitting contract...');
     let emitResult: Awaited<ReturnType<typeof emit>>;
-    let renderContractDts: (contractJson: unknown) => Promise<string | undefined>;
+    let renderContractDts: (contractJson: unknown) => Promise<RenderedContractDts>;
     try {
       const familyInstance = config.family.create(stack);
       const deserializedContract = validateLoadedContract({ config, familyInstance, contract });
@@ -175,7 +176,7 @@ export async function executeContractEmit(
           snapshotContract = familyInstance.deserializeContract(contractJson);
         } catch (error) {
           if (isInvariantError(error)) throw error;
-          return undefined;
+          return { ok: false, reason: reasonOf(error) };
         }
         const rendered = await dependencies.emit(
           snapshotContract,
@@ -183,7 +184,7 @@ export async function executeContractEmit(
           config.family.emission,
           emitOptions,
         );
-        return rendered.contractDts;
+        return { ok: true, contractDts: rendered.contractDts };
       };
     } catch (error) {
       endSpan(onProgress, 'emit', 'error');
@@ -216,7 +217,7 @@ export async function executeContractEmit(
       publicationToken: String(process.hrtime.bigint()),
     });
 
-    const rewrittenSnapshot =
+    const snapshotProfile =
       updateSnapshotProfile && outputPath === undefined
         ? await unlessAborted(
             giveSnapshotTheEmittedProfile({
@@ -250,7 +251,14 @@ export async function executeContractEmit(
         dts: outputDtsPath,
       },
       pinnedFiles,
-      ...ifDefined('rewrittenSnapshot', rewrittenSnapshot),
+      ...ifDefined(
+        'rewrittenSnapshot',
+        snapshotProfile?.kind === 'rewritten' ? snapshotProfile.snapshot : undefined,
+      ),
+      ...ifDefined(
+        'snapshotLeftAlone',
+        snapshotProfile?.kind === 'left-alone' ? snapshotProfile.snapshot : undefined,
+      ),
       ...ifDefined('validationWarning', validationWarning),
       ...ifDefined('sourceWarnings', sourceWarnings.length > 0 ? sourceWarnings : undefined),
     };

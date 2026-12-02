@@ -2,11 +2,12 @@ import { ormConfigSection } from '@internal/config-loader';
 import { ifDefined } from '@internal/utils/defined';
 import type { Block, Presentations } from '@prisma/cli-engine';
 import { flag } from '@prisma/cli-engine';
-import { ok } from '@prisma/cli-engine/protocol';
+import { type Diagnostic, ok } from '@prisma/cli-engine/protocol';
 import { dirname, relative, resolve } from 'pathe';
 import { executeContractEmit as executeContractEmitOperation } from '../../control-api/operations/contract-emit';
 import { sourceWarningDiagnostic } from '../../control-api/operations/load-contract-source';
-import type { RewrittenSnapshot } from '../../control-api/types';
+import type { RewrittenSnapshot, SnapshotLeftAlone } from '../../control-api/types';
+import { chooseAction } from '../../utils/next-actions';
 import { valueLines } from '../data-lines';
 import { defineOrmCommand } from '../define-command';
 import { controlProgressReporter } from '../progress';
@@ -59,6 +60,21 @@ function rewrittenSnapshotBlocks(snapshot: RewrittenSnapshot, cwd: string): Bloc
       ],
     },
   ];
+}
+
+const BRING_SNAPSHOT_UP_TO_DATE =
+  "Bring the snapshot to this release's form, with the upgrade guide's steps for the release it was written by, or restore it from version control, then run contract emit again.";
+
+function snapshotLeftAloneWarning(left: SnapshotLeftAlone, cwd: string): Diagnostic {
+  const snapshot = relative(cwd, left.dir);
+  return {
+    code: 'MIGRATION.CONTRACT_SNAPSHOT_PROFILE_NOT_UPDATED',
+    severity: 'warn',
+    summary: `contract emit did not give the snapshot ${snapshot} the emitted required capabilities and profile hash`,
+    why: `${left.reason} db migrate --to <ref> signs new databases with the profile in that snapshot, not the emitted one.`,
+    nextActions: [chooseAction(BRING_SNAPSHOT_UP_TO_DATE)],
+    meta: { snapshot, reason: left.reason },
+  };
 }
 
 function emitPresentations(inputs: {
@@ -153,9 +169,14 @@ export function createContractEmitCommand({ executeContractEmit }: ContractEmitC
         ...ifDefined('outputPath', outputPath),
       });
 
-      const diagnostics = (result.sourceWarnings ?? []).flatMap(
-        (warning) => sourceWarningDiagnostic(warning, ctx.cwd) ?? [],
-      );
+      const diagnostics = [
+        ...(result.sourceWarnings ?? []).flatMap(
+          (warning) => sourceWarningDiagnostic(warning, ctx.cwd) ?? [],
+        ),
+        ...(result.snapshotLeftAlone === undefined
+          ? []
+          : [snapshotLeftAloneWarning(result.snapshotLeftAlone, ctx.cwd)]),
+      ];
       if (result.validationWarning !== undefined) {
         ctx.report({ kind: 'message', severity: 'warn', text: result.validationWarning });
       }

@@ -92,4 +92,69 @@ withTempDir(({ createTempDir }) => {
       timeouts.spinUpPpgDev,
     );
   });
+
+  describe('a snapshot with a stale profile, in a form from before 8.0.0-rc.13', () => {
+    const db = useDevDatabase();
+
+    it(
+      'is left alone by contract emit, which warns that db migrate --to <ref> signs with its profile and still exits 0',
+      async () => {
+        const ctx = setupJourney({ connectionString: db.connectionString, createTempDir });
+
+        expect((await runContractEmit(ctx)).exitCode, 'emit').toBe(0);
+        const plan = await planMigrationAndSelfEmit(ctx, ['--name', 'init', '--json']);
+        expect(plan.exitCode, 'plan init').toBe(0);
+        const storageHash = parseJsonOutput<{ to: string }>(plan).to;
+        const snapshotDir = join(ctx.testDir, 'migrations', 'snapshots', storageHash);
+        makeSnapshotProfileStale(snapshotDir);
+        const jsonPath = join(snapshotDir, 'contract.json');
+        const contract = JSON.parse(readFileSync(jsonPath, 'utf-8'));
+        writeFileSync(
+          jsonPath,
+          `${JSON.stringify({
+            ...contract,
+            execution: {
+              ...contract.execution,
+              mutations: {
+                defaults: [
+                  {
+                    ref: { namespace: 'public', table: 'user', column: 'id' },
+                    onCreate: { kind: 'generator', id: 'uuidv4' },
+                  },
+                ],
+              },
+            },
+          })}\n`,
+        );
+        const before = readFileSync(jsonPath, 'utf-8');
+
+        const emit = await runContractEmit(ctx, ['--json']);
+        const human = await runContractEmit(ctx);
+
+        expect(emit.exitCode, `emit: ${emit.stderr}`).toBe(0);
+        expect(human.exitCode, `emit: ${human.stderr}`).toBe(0);
+        const terminal = emit.json.at(-1);
+        expect(terminal?.kind === 'result' && terminal.envelope).toMatchObject({
+          ok: true,
+          diagnostics: [
+            {
+              code: 'MIGRATION.CONTRACT_SNAPSHOT_PROFILE_NOT_UPDATED',
+              severity: 'warn',
+              why: expect.stringContaining(
+                'db migrate --to <ref> signs new databases with the profile in that snapshot',
+              ),
+              meta: {
+                snapshot: `migrations/snapshots/${storageHash}`,
+                reason: expect.stringMatching(/^It fails validation: .*ref\.entry/),
+              },
+            },
+          ],
+        });
+        expect(human.stderr).toContain(`migrations/snapshots/${storageHash}`);
+        expect(parseJsonOutput(emit)).not.toHaveProperty('rewrittenSnapshot');
+        expect(readFileSync(jsonPath, 'utf-8')).toBe(before);
+      },
+      timeouts.spinUpPpgDev,
+    );
+  });
 });

@@ -184,6 +184,15 @@ describe('contract emit and the snapshot under the emitted storage hash', () => 
     expect(result.rewrittenSnapshot).toBeUndefined();
   }
 
+  async function expectLeftAloneFor(
+    result: Awaited<ReturnType<typeof emit>>,
+    before: unknown,
+    reason: unknown,
+  ) {
+    await expectLeftAlone(result, before);
+    expect(result.snapshotLeftAlone).toEqual({ dir: snapshotDir, reason });
+  }
+
   it('is written again with the emitted profile, as a fresh write of it would be', async () => {
     await writeContractSnapshot(migrationsDir, STORAGE_HASH, {
       contractJson: contractJsonWith(stale),
@@ -265,7 +274,11 @@ describe('contract emit and the snapshot under the emitted storage hash', () => 
     });
     const before = await readSnapshot();
 
-    await expectLeftAlone(await emit(), before);
+    await expectLeftAloneFor(
+      await emit(),
+      before,
+      'It is a contract for the target "other-target", and the emitted contract is for "test-target".',
+    );
   });
 
   it('leaves a snapshot of another shape alone, such as one that still has capabilities', async () => {
@@ -276,7 +289,13 @@ describe('contract emit and the snapshot under the emitted storage hash', () => 
     });
     const before = await readSnapshot();
 
-    await expectLeftAlone(await emit(), before);
+    await expectLeftAloneFor(
+      await emit(),
+      before,
+      expect.stringMatching(
+        /^It has no list of required capabilities or no profile hash: .*requiredCapabilities/,
+      ),
+    );
   });
 
   it('leaves an unreadable snapshot alone, and emits', async () => {
@@ -285,7 +304,11 @@ describe('contract emit and the snapshot under the emitted storage hash', () => 
 
     const result = await emit();
 
-    await expectLeftAlone(result, before);
+    await expectLeftAloneFor(
+      result,
+      before,
+      expect.stringMatching(/^It cannot be read: .*contract\.json/),
+    );
     expect(result.storageHash).toBe(STORAGE_HASH);
   });
 
@@ -297,7 +320,11 @@ describe('contract emit and the snapshot under the emitted storage hash', () => 
     });
     const before = await readSnapshot();
 
-    await expectLeftAlone(await emit(), before);
+    await expectLeftAloneFor(
+      await emit(),
+      before,
+      expect.stringMatching(/^Its content fails the hash check: .* recomputes to /),
+    );
   });
 
   it('leaves alone a snapshot the family cannot read', async () => {
@@ -307,12 +334,26 @@ describe('contract emit and the snapshot under the emitted storage hash', () => 
     });
     const before = await readSnapshot();
 
-    await expectLeftAlone(await emit(), before);
+    await expectLeftAloneFor(
+      await emit(),
+      before,
+      'It fails validation: The family does not read this contract',
+    );
   });
 
-  it('rewrites nothing when no snapshot has the emitted storage hash', async () => {
+  it('rewrites nothing and reports nothing when no snapshot has the emitted storage hash', async () => {
     const result = await emit();
 
-    expect(result.rewrittenSnapshot).toBeUndefined();
+    expect(result).not.toHaveProperty('rewrittenSnapshot');
+    expect(result).not.toHaveProperty('snapshotLeftAlone');
+  });
+
+  it('reports nothing for a snapshot that already has the emitted profile', async () => {
+    await writeContractSnapshot(migrationsDir, STORAGE_HASH, {
+      contractJson: contractJsonWith(current),
+      contractDts: contractDtsWith(current),
+    });
+
+    expect(await emit()).not.toHaveProperty('snapshotLeftAlone');
   });
 });
