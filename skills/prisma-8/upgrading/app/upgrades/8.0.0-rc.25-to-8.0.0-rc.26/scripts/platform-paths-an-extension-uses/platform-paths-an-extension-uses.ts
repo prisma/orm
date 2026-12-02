@@ -4,7 +4,7 @@
  *
  * Usage: node platform-paths-an-extension-uses.ts [project-root]
  *
- * The script reads each file with the TypeScript compiler of the project, so the project needs its `typescript` package installed. The project root defaults to the working directory. The script walks it, skipping `node_modules`, `dist`, `build` and directories whose name starts with a dot, and rewrites each `.ts`, `.mts`, `.cts`, `.tsx`, `.js`, `.mjs`, `.cjs` and `.jsx` file in place. It prints each file it changed, then, under `Not changed:`, each import it could not rewrite and each place it wants checked. It works out every file's new text before it writes any, so a run that stops changes no file. A second run changes nothing.
+ * The script reads each file with the TypeScript compiler of the project, so the project needs its `typescript` package installed. The project root defaults to the working directory. The script walks it, skipping `node_modules`, `dist`, `build` and directories whose name starts with a dot, and rewrites each `.ts`, `.mts`, `.cts`, `.tsx`, `.js`, `.mjs`, `.cjs` and `.jsx` file in place. It prints each file it changed, then, under `Not changed:`, each import it could not rewrite and each place it wants checked. It works out every file's new text before it writes any, so a run that stops before writing changes no file. If a write fails, it stops and names the files it did not write. A second run changes nothing.
  */
 import { readdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -1944,9 +1944,24 @@ function main(): void {
     process.exitCode = 1;
     return;
   }
-  for (const [file, rewritten] of changes) {
-    writeFileSync(file, rewritten);
-    console.log(relative(root, file));
+  let written = 0;
+  try {
+    for (const [file, rewritten] of changes) {
+      writeFileSync(file, rewritten);
+      written++;
+      console.log(relative(root, file));
+    }
+  } catch (error) {
+    console.error(
+      [
+        error instanceof Error ? error.message : String(error),
+        'The script changed the files listed above, and none of these:',
+        ...changes.slice(written).map(([file]) => `  ${relative(root, file)}`),
+        'Fix the cause and run the script again, or restore the changed files from version control.',
+      ].join('\n'),
+    );
+    process.exitCode = 1;
+    return;
   }
   if (leftovers.length === 0) return;
   console.log('Not changed: the guide says what to do with each of these.');

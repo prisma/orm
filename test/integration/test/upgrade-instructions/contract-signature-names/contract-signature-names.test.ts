@@ -1,5 +1,6 @@
 import { spawnSync } from 'node:child_process';
 import {
+  chmodSync,
   cpSync,
   mkdirSync,
   mkdtempSync,
@@ -364,3 +365,50 @@ describe.each(AUDIENCES)(
     });
   },
 );
+
+describe.each(AUDIENCES)('the %s script, when a write fails', (audience) => {
+  it.skipIf(process.getuid?.() === 0)(
+    'names the files it changed and the files it did not, and exits 1',
+    () => {
+      const files: Record<string, string> = {
+        'a/x.ts': "if (e.code === 'CONTRACT.MARKER_MISSING') {}\n",
+        'b/y.ts': "if (e.code === 'CONTRACT.MARKER_MISSING') {}\n",
+        'c.ts': "if (e.code === 'CONTRACT.MARKER_MISSING') {}\n",
+      };
+      const root = mkdtempSync(join(tmpdir(), 'contract-signature-names-'));
+      workDirs.push(root);
+      for (const [path, content] of Object.entries(files)) {
+        mkdirSync(dirname(join(root, path)), { recursive: true });
+        writeFileSync(join(root, path), content);
+      }
+      const readOnly = join(root, 'b/y.ts');
+      chmodSync(readOnly, 0o444);
+      try {
+        const result = spawnSync(process.execPath, [join(repoRoot, SCRIPT_PATHS[audience]), root], {
+          encoding: 'utf8',
+        });
+        const [, list = ''] = result.stderr.split(
+          'The script changed the files listed above, and none of these:\n',
+        );
+        const notWritten = list
+          .split('\n')
+          .filter((line) => line.startsWith('  '))
+          .map((line) => line.trim());
+        const written = result.stdout.split('\n').filter(Boolean);
+
+        expect(result.status).toBe(1);
+        expect(result.stderr).toContain(
+          'Fix the cause and run the script again, or restore the changed files from version control.',
+        );
+        expect(notWritten).toContain('b/y.ts');
+        expect([...written, ...notWritten].sort()).toEqual(Object.keys(files).sort());
+        for (const path of Object.keys(files))
+          expect(readFileSync(join(root, path), 'utf8') === files[path], path).toBe(
+            notWritten.includes(path),
+          );
+      } finally {
+        chmodSync(readOnly, 0o644);
+      }
+    },
+  );
+});

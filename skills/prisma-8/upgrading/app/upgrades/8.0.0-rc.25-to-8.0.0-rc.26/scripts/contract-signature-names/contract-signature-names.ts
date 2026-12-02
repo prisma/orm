@@ -13,7 +13,7 @@
  * - in a code file that imports from an `@prisma/orm-*` package, a renamed member of a published interface where the file reads it (`.readMarker`), writes it as a key (`{ verifyMarker: false }`) or declares it in a class or interface (`readMarker(…) {`);
  * - in a code file that runs `db verify`, `db init`, `db update` or `db migrate` with `--json`, the fields it reads from that output, `marker` and `markerHash`, as properties, as keys of an object, and in destructuring, where the project's own name is kept (`{ signature: marker }`); and the mode `'marker-only'`.
  *
- * A name of the project's own, declared, exported or passed as a parameter, is never renamed, nor a name inside a longer one. It works out every file's new text before it writes any, so a run that stops changes no file. It prints each file it changed, and a second run changes nothing.
+ * A name of the project's own, declared, exported or passed as a parameter, is never renamed, nor a name inside a longer one. It works out every file's new text before it writes any, so a run that stops before writing changes no file. If a write fails, it stops and names the files it did not write. It prints each file it changed, and a second run changes nothing.
  *
  * To tell a local binding of a renamed name, such as a parameter, from the import, the script reads a file that imports a renamed name with the TypeScript compiler of the project, so such a project needs its `typescript` package installed.
  */
@@ -632,9 +632,24 @@ function main(): void {
     process.exitCode = 1;
     return;
   }
-  for (const [file, rewritten] of changes) {
-    writeFileSync(file, rewritten);
-    console.log(relative(root, file));
+  let written = 0;
+  try {
+    for (const [file, rewritten] of changes) {
+      writeFileSync(file, rewritten);
+      written++;
+      console.log(relative(root, file));
+    }
+  } catch (error) {
+    console.error(
+      [
+        error instanceof Error ? error.message : String(error),
+        'The script changed the files listed above, and none of these:',
+        ...changes.slice(written).map(([file]) => `  ${relative(root, file)}`),
+        'Fix the cause and run the script again, or restore the changed files from version control.',
+      ].join('\n'),
+    );
+    process.exitCode = 1;
+    return;
   }
 }
 
