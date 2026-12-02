@@ -66,6 +66,20 @@ describe('MariaDB adapter error handling', () => {
     })
   })
 
+  test('NULL into a NOT NULL column (1263) reports the column, not the row number', () => {
+    const err = {
+      errno: 1263,
+      sqlMessage: "Column set to default value; NULL supplied to NOT NULL column 'name' at row 2",
+      sqlState: '22004',
+    }
+    expect(convertDriverError(err)).toEqual({
+      kind: 'NullConstraintViolation',
+      constraint: { fields: ['name'] },
+      originalCode: '1263',
+      originalMessage: err.sqlMessage,
+    })
+  })
+
   test('MariaDB check constraint violation (4025) reports the constraint name', () => {
     const err = { errno: 4025, sqlMessage: 'CONSTRAINT `t_sum_check` failed for `db`.`t`', sqlState: '23000' }
     expect(convertDriverError(err)).toEqual({
