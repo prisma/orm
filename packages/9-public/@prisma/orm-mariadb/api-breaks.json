@@ -1552,7 +1552,7 @@
     "export": "FunctionCondition",
     "test": "exists",
     "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
+    "lastRelease": "8.0.0-rc.26",
     "fingerprint": "e3b0c44298fc1c14",
     "reason": "It now takes the contract’s codec types, as `FunctionCondition<CodecTypes>`, so a use without type arguments no longer compiles."
   },
@@ -1588,7 +1588,7 @@
     "export": "BooleanCodecType",
     "test": "exists",
     "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
+    "lastRelease": "8.0.0-rc.26",
     "fingerprint": "e3b0c44298fc1c14",
     "reason": "It now takes the contract’s codec types, as `BooleanCodecType<CodecTypes>`, so a use without type arguments no longer compiles."
   },
@@ -1597,7 +1597,7 @@
     "export": "createAggregateFunctions",
     "test": "exists",
     "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
+    "lastRelease": "8.0.0-rc.26",
     "fingerprint": "e3b0c44298fc1c14",
     "reason": "Nothing outside its own package imported it, so it is no longer published; a callback of the query builder or the ORM receives the same functions as its `fns` argument."
   },
@@ -1606,7 +1606,7 @@
     "export": "createFunctions",
     "test": "exists",
     "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
+    "lastRelease": "8.0.0-rc.26",
     "fingerprint": "e3b0c44298fc1c14",
     "reason": "Nothing outside its own package imported it, so it is no longer published; a callback of the query builder or the ORM receives the same functions as its `fns` argument."
   }
