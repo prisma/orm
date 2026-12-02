@@ -85,13 +85,11 @@ export type FunctionCondition<CT extends CodecTypes, N extends boolean = boolean
   BooleanCodecType<CT, N>
 >;
 
-/** The condition type of each nullability that the comparison functions of {@link BuiltinFunctions} return. */
 export type ConditionTypes = {
   readonly nullable: unknown;
   readonly notNullable: unknown;
 };
 
-/** The default {@link ConditionTypes}: a function condition of the contract's boolean codec. */
 export type FunctionConditionTypes<CT extends CodecTypes> = {
   readonly nullable: FunctionCondition<CT, true>;
   readonly notNullable: FunctionCondition<CT, false>;

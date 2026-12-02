@@ -3,11 +3,15 @@ import type {
   TypeMapsPhantomKey,
   TypeMaps as TypeMapsType,
 } from '@internal/sql-contract/types';
-import type { AnyExpression } from '@internal/sql-relational-core/ast';
 import type { CodecExpression, Expression } from '@internal/sql-relational-core/expression';
 import type { QueryOperationTypes as PostgresOperations } from '@internal/target-postgres/operation-types';
 import { describe, expectTypeOf, test } from 'vitest';
-import type { ModelAccessor, ModelCallbackTools, Orderable } from '../src/exports/index';
+import type {
+  CodecField,
+  ModelAccessor,
+  ModelCallbackTools,
+  Orderable,
+} from '../src/exports/index';
 import type {
   AggregateTypes,
   CodecTypes,
@@ -63,7 +67,9 @@ describe('one operation name from two packages, on different codecs', () => {
   });
 
   test('leaves every other method of the target on the field', () => {
-    expectTypeOf(post.title.ilike).returns.toEqualTypeOf<AnyExpression>();
+    expectTypeOf(post.title.ilike).returns.toEqualTypeOf<
+      CodecField<TwoPackages, 'pg/bool@1', false>
+    >();
   });
 
   test('is one fns function with each package signature as an overload', () => {
@@ -82,7 +88,9 @@ declare const oldTools: ModelCallbackTools<IntersectedOperations, 'Post'>;
 describe('a contract.d.ts emitted with & before this change', () => {
   test('keeps its field methods and fns', () => {
     expectTypeOf(oldPost.views.distance).parameters.toEqualTypeOf<[other: number]>();
-    expectTypeOf(oldPost.title.ilike).returns.toEqualTypeOf<AnyExpression>();
+    expectTypeOf(oldPost.title.ilike).returns.toEqualTypeOf<
+      CodecField<IntersectedOperations, 'pg/bool@1', false>
+    >();
     expectTypeOf(oldTools.fns.distance(oldPost.views, 3)).toEqualTypeOf<Float & Orderable>();
   });
 });

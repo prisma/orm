@@ -1,7 +1,5 @@
 import type { Contract } from '@internal/contract/types';
-import type { CodecRef } from '@internal/framework-components/codec';
 import type { SqlStorage } from '@internal/sql-contract/types';
-import type { SqlOperationEntry } from '@internal/sql-operations';
 import {
   AndExpr,
   type AnyExpression,
@@ -14,16 +12,9 @@ import {
 } from '@internal/sql-relational-core/ast';
 import type { ExecutionContext } from '@internal/sql-relational-core/execution-context';
 import {
-  type Expression,
-  isExpression,
-  type ScopeField,
-} from '@internal/sql-relational-core/expression';
-import {
   codecRefForStorageColumn,
   createIndexReferences,
-  ExpressionImpl,
 } from '@internal/sql-relational-core/family-wiring';
-import { booleanCodecIdOf } from '@internal/sql-relational-core/functions';
 import type { IndexReference } from '@internal/sql-relational-core/index-reference';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
@@ -46,30 +37,26 @@ import {
 } from './collection-contract';
 import { assertModelFieldNames } from './collection-runtime';
 import type { CollectionTables } from './collection-tables';
-import { codecTraits, hasTrait, resolveColumn } from './column-codec';
+import { hasTrait, resolveColumn } from './column-codec';
 import { and, conditionExpr, not } from './filters';
 import { checkedOrderByItem } from './order-by-guards';
 import { ormError } from './orm-errors';
+import { createScalarFieldAccessor, type ScalarField } from './scalar-field';
 import { resolveTableForContract } from './storage-resolution';
 import type { AliasedTable, TableScope } from './table-scope';
-import {
-  COMPARISON_METHODS_META,
-  type ComparisonMethodFns,
-  type Condition,
-  type ModelAccessor,
-  type ModelCallbackTools,
-  type Orderable,
-  type OrderOptions,
-  type RelationFilterAccessor,
-  type VariantAwareModelAccessor,
+import type {
+  Condition,
+  ModelAccessor,
+  ModelCallbackTools,
+  Orderable,
+  OrderOptions,
+  RelationFilterAccessor,
+  VariantAwareModelAccessor,
 } from './types';
 import {
-  assertBoundOperands,
   assertFilter,
   assertReturnedCondition,
   type CallPlace,
-  type ComparisonPlace,
-  operandChecked,
   type RelationFilterMethod,
 } from './undefined-values';
 
@@ -312,8 +299,6 @@ function createModelAccessorInScope<
             `Field "${modelName}.${prop}" maps column "${columnName}", which table "${fieldStorage.tableName}" does not have`,
           );
         }
-        const traits = codecTraits(context, column.codecId);
-        const operations = context.queryOperations.byCodecId.get(column.codecId) ?? new Map();
         const codec = codecRefForStorageColumn(
           contract.storage,
           fieldStorage.namespaceId,
@@ -321,13 +306,10 @@ function createModelAccessorInScope<
           columnName,
         );
         return createScalarFieldAccessor(
-          fieldTable,
-          columnName,
+          fieldTable.column(columnName),
           column.codecId,
           column.nullable,
           codec,
-          traits,
-          operations,
           context,
           { ...place, model: modelName, field: prop },
         );
@@ -338,137 +320,6 @@ function createModelAccessorInScope<
     VariantAwareModelAccessor<TContract, ModelName, VariantValue, NsId>,
     'model accessor proxy resolves declared model fields and the selected variant fields dynamically'
   >(accessor);
-}
-
-type FieldConditionMethods = Partial<ComparisonMethodFns<unknown, never, never, string, boolean>>;
-
-function isNullableOperand(operand: unknown): boolean {
-  return operand === null || (isExpression(operand) && operand.returnType.nullable);
-}
-
-type ConditionNullability = (fieldNullable: boolean, operand: unknown) => boolean;
-
-const comparisonNullable: ConditionNullability = (fieldNullable, operand) =>
-  fieldNullable || isNullableOperand(operand);
-
-const equalityNullable: ConditionNullability = (fieldNullable, operand) =>
-  operand !== null && comparisonNullable(fieldNullable, operand);
-
-const membershipNullable: ConditionNullability = (fieldNullable) => fieldNullable;
-
-const conditionNullability: Readonly<Record<string, ConditionNullability>> = {
-  eq: equalityNullable,
-  neq: equalityNullable,
-  gt: comparisonNullable,
-  lt: comparisonNullable,
-  gte: comparisonNullable,
-  lte: comparisonNullable,
-  like: comparisonNullable,
-  in: membershipNullable,
-  notIn: membershipNullable,
-  isNull: () => false,
-  isNotNull: () => false,
-};
-
-function conditionMethod(
-  method: (...args: never[]) => unknown,
-  nullability: ConditionNullability,
-  fieldNullable: boolean,
-  context: ExecutionContext,
-) {
-  const build = blindCast<
-    (...args: unknown[]) => AnyExpression,
-    'each comparison factory takes the operands its method type names and returns a predicate node'
-  >(method);
-  return (...args: unknown[]) =>
-    new ExpressionImpl(build(...args), {
-      codecId: booleanCodecIdOf(context),
-      nullable: nullability(fieldNullable, args[0]),
-    });
-}
-
-function createScalarFieldAccessor(
-  table: AliasedTable,
-  columnName: string,
-  codecId: string,
-  nullable: boolean,
-  codec: CodecRef | undefined,
-  traits: readonly string[],
-  operations: ReadonlyMap<string, SqlOperationEntry>,
-  context: ExecutionContext,
-  place: ComparisonPlace,
-): FieldConditionMethods {
-  const column = table.column(columnName);
-  const comparisonEntries: Array<[string, unknown]> = [];
-  for (const [name, meta] of Object.entries(COMPARISON_METHODS_META)) {
-    if (meta.traits.some((t) => !traits.includes(t))) continue;
-    const method = operandChecked(name, meta.create(column, codec), place);
-    const nullability = conditionNullability[name];
-    comparisonEntries.push([
-      name,
-      nullability === undefined ? method : conditionMethod(method, nullability, nullable, context),
-    ]);
-  }
-
-  const accessor = blindCast<
-    Expression<ScopeField> & Record<string, unknown>,
-    'scalar field accessor combines the expression protocol with generated comparison methods'
-  >({
-    returnType: { codecId, nullable, codec },
-    buildAst: () => column,
-    ...Object.fromEntries(comparisonEntries),
-  });
-
-  for (const [name, entry] of operations) {
-    accessor[name] = createExtensionMethodFactory(accessor, name, entry, context, place);
-  }
-
-  return blindCast<
-    FieldConditionMethods,
-    'scalar field accessor exposes comparison methods dynamically by codec traits'
-  >(accessor);
-}
-
-function createExtensionMethodFactory(
-  selfExpr: Expression<ScopeField>,
-  name: string,
-  entry: SqlOperationEntry,
-  context: ExecutionContext,
-  place: ComparisonPlace,
-): (...args: unknown[]) => unknown {
-  return (...args: unknown[]) => {
-    // `entry.impl` is typed `(...args: never[]) => QueryOperationReturn` —
-    // `never[]` args block direct invocation with unknown values, and the
-    // declared return omits `buildAst` (sql-contract intentionally doesn't
-    // depend on relational-core). Cast here to the practical shape: authors
-    // always return Expression<ScopeField> via `buildOperation`.
-    const impl = blindCast<
-      (self: unknown, ...args: unknown[]) => Expression<ScopeField>,
-      'registered SQL operation implementations return relational-core expressions at runtime'
-    >(entry.impl);
-    const result = impl(selfExpr, ...args);
-    const resultAst = result.buildAst();
-    assertBoundOperands(resultAst, name, place);
-    const returnCodecId = result.returnType.codecId;
-    const returnTraits = codecTraits(context, returnCodecId);
-    const isPredicate = returnTraits.includes('boolean');
-
-    if (isPredicate) {
-      return resultAst;
-    }
-
-    const returnCodec: CodecRef = { codecId: returnCodecId };
-    const methods: Record<string, unknown> = {};
-    for (const [resultMethodName, meta] of Object.entries(COMPARISON_METHODS_META)) {
-      if (meta.traits.some((t) => !returnTraits.includes(t))) continue;
-      methods[resultMethodName] = operandChecked(
-        resultMethodName,
-        meta.create(resultAst, returnCodec),
-        place,
-      );
-    }
-    return methods;
-  };
 }
 
 type RelationAccessor<TContract extends Contract<SqlStorage>> = RelationFilterAccessor<
@@ -859,7 +710,7 @@ function toRelationWhereExpr<TContract extends Contract<SqlStorage>>(
   const exprs: AnyExpression[] = [];
   for (const [fieldName, value] of Object.entries(predicate)) {
     const fieldAccessors = blindCast<
-      Record<string, FieldConditionMethods>,
+      Record<string, ScalarField>,
       'relation shorthand fields are read from the dynamic model accessor proxy'
     >(accessor);
     const fieldAccessor = fieldAccessors[fieldName];

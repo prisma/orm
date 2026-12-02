@@ -1,4 +1,11 @@
-import type { ComparisonMethods, ModelAccessor } from '@internal/sql-orm-client';
+import {
+  and,
+  type CodecField,
+  type Collection,
+  type ModelAccessor,
+  not,
+  or,
+} from '@internal/sql-orm-client';
 import type { CodecTypes } from '@internal/target-postgres/codec-types';
 import {
   phrasetoTsquery,
@@ -12,6 +19,7 @@ import type { Contract } from './fixtures/generated/contract';
 
 type PostAccessor = ModelAccessor<Contract, 'Post'>;
 type UserAccessor = ModelAccessor<Contract, 'User'>;
+type UserTagAccessor = ModelAccessor<Contract, 'UserTag'>;
 
 describe('extension operations only appear on fields whose codec matches', () => {
   test('vector field exposes cosineDistance', () => {
@@ -70,13 +78,11 @@ describe('extension operation argument types', () => {
   });
 });
 
-describe('extension ops return ComparisonMethods with return-codec traits', () => {
+describe('extension ops return a field of the return codec', () => {
   type CosineDistanceResult = ReturnType<PostAccessor['embedding']['cosineDistance']>;
 
-  test('cosineDistance returns numeric comparison methods', () => {
-    expectTypeOf<CosineDistanceResult>().toEqualTypeOf<
-      ComparisonMethods<number, 'equality' | 'order' | 'numeric'>
-    >();
+  test('cosineDistance on the nullable embedding returns a nullable float8 field', () => {
+    expectTypeOf<CosineDistanceResult>().toEqualTypeOf<CodecField<Contract, 'pg/float8@1', true>>();
   });
 
   test('cosineDistance result exposes eq', () => {
@@ -113,11 +119,15 @@ describe('ilike extension operation on text fields', () => {
     expectTypeOf<PostAccessor['title']>().toHaveProperty('ilike');
   });
 
-  test('ilike returns AnyExpression (predicate)', () => {
-    type IlikeFn = PostAccessor['title']['ilike'];
-    expectTypeOf<IlikeFn>().toBeFunction();
-    expectTypeOf<ReturnType<IlikeFn>>().toExtend<
-      import('@internal/sql-relational-core/ast').AnyExpression
+  test('ilike on a non-null field returns a non-null Boolean field', () => {
+    expectTypeOf<ReturnType<PostAccessor['title']['ilike']>>().toEqualTypeOf<
+      CodecField<Contract, 'pg/bool@1', false>
+    >();
+  });
+
+  test('ilike on a nullable field returns a nullable Boolean field', () => {
+    expectTypeOf<ReturnType<UserTagAccessor['note']['ilike']>>().toEqualTypeOf<
+      CodecField<Contract, 'pg/bool@1', true>
     >();
   });
 
@@ -171,24 +181,27 @@ describe('full-text search operations on text fields', () => {
     expectTypeOf<PostAccessor['title']>().not.toHaveProperty('phrasetoTsquery');
   });
 
-  test('fullTextMatches returns a predicate expression', () => {
-    type Fn = PostAccessor['title']['fullTextMatches'];
-    expectTypeOf<Fn>().toBeFunction();
-    expectTypeOf<ReturnType<Fn>>().toExtend<
-      import('@internal/sql-relational-core/ast').AnyExpression
+  test('fullTextMatches returns a Boolean field with the nullability of the field', () => {
+    expectTypeOf<ReturnType<PostAccessor['title']['fullTextMatches']>>().toEqualTypeOf<
+      CodecField<Contract, 'pg/bool@1', false>
+    >();
+    expectTypeOf<ReturnType<UserTagAccessor['note']['fullTextMatches']>>().toEqualTypeOf<
+      CodecField<Contract, 'pg/bool@1', true>
     >();
   });
 
-  test('fullTextRank returns numeric comparison methods, so it can order results', () => {
+  test('fullTextRank returns a float4 field with the nullability of the field, so it can order results', () => {
     type RankResult = ReturnType<PostAccessor['title']['fullTextRank']>;
-    expectTypeOf<RankResult>().toEqualTypeOf<
-      ComparisonMethods<number, 'equality' | 'order' | 'numeric'>
-    >();
+    expectTypeOf<RankResult>().toEqualTypeOf<CodecField<Contract, 'pg/float4@1', false>>();
     expectTypeOf<RankResult>().toHaveProperty('desc');
+    expectTypeOf<ReturnType<UserTagAccessor['note']['fullTextRank']>>().toEqualTypeOf<
+      CodecField<Contract, 'pg/float4@1', true>
+    >();
   });
 
-  test('fullTextHeadline returns textual comparison methods', () => {
+  test('fullTextHeadline returns a text field', () => {
     type HeadlineResult = ReturnType<PostAccessor['title']['fullTextHeadline']>;
+    expectTypeOf<HeadlineResult>().toEqualTypeOf<CodecField<Contract, 'pg/text@1', false>>();
     expectTypeOf<HeadlineResult>().toHaveProperty('like');
   });
 
@@ -222,5 +235,82 @@ describe('full-text search operations on text fields', () => {
     title.fullTextMatches(query, { language: 'klingon' });
     // @ts-expect-error the parser checks its language the same way
     websearchToTsquery('alice', { language: 'klingon' });
+  });
+});
+
+describe('operation results', () => {
+  const q = websearchToTsquery('alice');
+
+  test('an operation called on a result has the type the same rule gives', () => {
+    const title = null as unknown as PostAccessor['title'];
+    const note = null as unknown as UserTagAccessor['note'];
+    expectTypeOf(title.fullTextHeadline(q).ilike('%<b>%')).toEqualTypeOf<
+      CodecField<Contract, 'pg/bool@1', false>
+    >();
+    expectTypeOf(note.fullTextHeadline(q).ilike('%<b>%')).toEqualTypeOf<
+      CodecField<Contract, 'pg/bool@1', true>
+    >();
+    expectTypeOf(note.fullTextHeadline(q).fullTextRank(q)).toEqualTypeOf<
+      CodecField<Contract, 'pg/float4@1', true>
+    >();
+  });
+
+  test('a comparison on a value result or on a predicate result is a Boolean field, nullable with the result', () => {
+    const title = null as unknown as PostAccessor['title'];
+    const note = null as unknown as UserTagAccessor['note'];
+    const embedding = null as unknown as PostAccessor['embedding'];
+    type Condition<N extends boolean> = CodecField<Contract, 'pg/bool@1', N>;
+    expectTypeOf(title.fullTextRank(q).gt(0.1)).toEqualTypeOf<Condition<false>>();
+    expectTypeOf(note.fullTextRank(q).gt(0.1)).toEqualTypeOf<Condition<true>>();
+    expectTypeOf(embedding.cosineDistance([1, 2, 3]).lt(1)).toEqualTypeOf<Condition<true>>();
+    expectTypeOf(note.fullTextRank(q).isNull()).toEqualTypeOf<Condition<false>>();
+    expectTypeOf(embedding.cosineDistance([1, 2, 3]).eq(null)).toEqualTypeOf<Condition<false>>();
+    expectTypeOf(title.ilike('%x%').eq(false)).toEqualTypeOf<Condition<false>>();
+    expectTypeOf(note.ilike('%x%').eq(false)).toEqualTypeOf<Condition<true>>();
+    expectTypeOf(note.ilike('%x%').isNull()).toEqualTypeOf<Condition<false>>();
+    embedding.cosineDistance([1, 2, 3]).asc();
+    title.fullTextRank(q).desc();
+  });
+
+  test('where refuses a value result', () => {
+    const posts = null as unknown as Collection<Contract, 'Post'>;
+    // @ts-expect-error
+    posts.where((p) => p.title.fullTextRank(q));
+  });
+
+  test('a predicate result is accepted by where, by and, or and not, and by fns.and', () => {
+    const posts = null as unknown as Collection<Contract, 'Post'>;
+    const userTags = null as unknown as Collection<Contract, 'UserTag'>;
+    posts.where((p) => p.title.ilike('%orm%'));
+    posts.where((p) => and(p.title.ilike('%orm%'), p.views.gt(1)));
+    posts.where((p) => or(p.title.ilike('%orm%'), p.title.fullTextMatches(q)));
+    posts.where((p) => not(p.title.ilike('%orm%')));
+    posts.where((p, { fns }) => fns.and(p.title.ilike('%orm%'), p.title.fullTextRank(q).gt(0.1)));
+    userTags.where((t, { fns }) => {
+      const condition = fns.and(t.note.ilike('%x%'), t.note.fullTextMatches(q));
+      expectTypeOf(condition).toEqualTypeOf<CodecField<Contract, 'pg/bool@1', true>>();
+      return condition;
+    });
+    posts.where((p, { fns }) => {
+      const condition = fns.and(p.title.ilike('%orm%'), p.title.fullTextMatches(q));
+      expectTypeOf(condition).toEqualTypeOf<CodecField<Contract, 'pg/bool@1', false>>();
+      return condition;
+    });
+  });
+
+  test('updateAll takes a value result of the field codec when its nullability fits', () => {
+    const posts = null as unknown as Collection<Contract, 'Post'>;
+    const userTags = null as unknown as Collection<Contract, 'UserTag'>;
+    posts.where({ id: 1 }).updateAll((p) => ({ title: p.title.fullTextHeadline(q) }));
+    // @ts-expect-error
+    userTags.where({ userId: 1 }).updateAll((t) => ({ createdAt: t.note.fullTextHeadline(q) }));
+    // @ts-expect-error
+    posts.where({ id: 1 }).updateAll((p) => ({ title: p.title.fullTextRank(q) }));
+  });
+
+  test('a predicate result has no node methods', () => {
+    const title = null as unknown as PostAccessor['title'];
+    // @ts-expect-error
+    title.ilike('%orm%').not();
   });
 });
