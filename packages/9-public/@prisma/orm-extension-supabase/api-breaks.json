@@ -169,5 +169,23 @@
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "192a7de67f01c3fd",
     "reason": "A column name that several joined tables share must now name its table (prisma/orm#31150)."
+  },
+  {
+    "path": "./runtime",
+    "export": "SupabaseDb",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.26",
+    "fingerprint": "0574186aacc47977",
+    "reason": "Not a change: 8.0.0-rc.27 changes nothing in this package or the packages its types come from. The check compares the type of 8.0.0-rc.26 with the current one and reports members missing from a type that prints the same on both sides, a comparison TypeScript cannot make between the two copies."
+  },
+  {
+    "path": "./runtime",
+    "export": "SupabaseSchemasDb",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.26",
+    "fingerprint": "104e7a571f55dfe5",
+    "reason": "Not a change: 8.0.0-rc.27 changes nothing in this package or the packages its types come from. The check compares the type of 8.0.0-rc.26 with the current one and reports members missing from a type that prints the same on both sides, a comparison TypeScript cannot make between the two copies."
   }
 ]
