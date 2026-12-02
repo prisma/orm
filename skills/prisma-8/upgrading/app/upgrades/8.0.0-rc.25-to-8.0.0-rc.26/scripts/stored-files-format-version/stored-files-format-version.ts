@@ -4,7 +4,7 @@
  *
  * Usage: node stored-files-format-version.ts [project-root]
  *
- * The project root defaults to the working directory. The script walks it, skipping `node_modules`, `dist`, `build`, directories whose name starts with a dot and, in a git repository, the files and folders git ignores, unless git ignores the project root itself. It recognises a contract by its content (`targetFamily`, `storage` and `schemaVersion` at the top level) in any `*.json` file, a `migration.json` by its fields and by the `ops.json` next to it, and a ref file by where Prisma writes refs or by its content. Every `*.json` file in `<migrations>/<space>/refs/` (in an application) or `<migrations>/refs/` (in an extension's own repository) is a ref, where a migrations directory is one holding the contract snapshot store (`snapshots/<hash>/contract.json`) or a migration package, whatever it is named. A `*.json` file in any other `refs` directory is a ref when its content is one: a `hash` that is `empty` or a storage hash, and an `invariants` list of strings. This finds the refs of a space with no migrations after `snapshots/` was deleted. Any other JSON file in a `refs` directory is not Prisma's and is left alone. It edits each file's text in place, so the rest of the file keeps its bytes: the version goes first, except in a contract whose top-level keys are sorted (a snapshot), where it goes in sorted position, as Prisma writes them. No hash covers the version, so no hash changes.
+ * The project root defaults to the working directory. The script walks it, skipping `node_modules`, `dist`, `build`, directories whose name starts with a dot and, in a git repository, the files and folders git ignores, unless git ignores the project root itself. It walks a migrations folder (one holding the contract snapshot store, a migration package or a ref file, directly or in a space folder) and what is in it even when git ignores them, since nothing else writes those files again. It recognises a contract by its content (`targetFamily`, `storage` and `schemaVersion` at the top level) in any `*.json` file, a `migration.json` by its fields and by the `ops.json` next to it, and a ref file by where Prisma writes refs or by its content. Every `*.json` file in `<migrations>/<space>/refs/` (in an application) or `<migrations>/refs/` (in an extension's own repository) is a ref, where a migrations directory is one holding the contract snapshot store (`snapshots/<hash>/contract.json`) or a migration package, whatever it is named. A `*.json` file in any other `refs` directory is a ref when its content is one: a `hash` that is `empty` or a storage hash, and an `invariants` list of strings. This finds the refs of a space with no migrations after `snapshots/` was deleted. Any other JSON file in a `refs` directory is not Prisma's and is left alone. It edits each file's text in place, so the rest of the file keeps its bytes: the version goes first, except in a contract whose top-level keys are sorted (a snapshot), where it goes in sorted position, as Prisma writes them. No hash covers the version, so no hash changes.
  *
  * A ref file may have fields the format does not have; earlier releases ignored them when they read a ref and dropped them when they wrote one again. The script drops them too, and lists each one it dropped.
  *
@@ -477,7 +477,42 @@ function gitIgnores(root: string): (path: string) => boolean {
   );
   if (ignored.has('.')) return () => false;
   const bases = [root, realpathSync(root)];
-  return (path) => bases.some((base) => ignored.has(relative(base, path).split(sep).join('/')));
+  return (path) =>
+    bases.some((base) => ignored.has(relative(base, path).split(sep).join('/'))) &&
+    !isInMigrationsFolder(bases, path);
+}
+
+function readsAsRef(path: string): boolean {
+  try {
+    const value: unknown = JSON.parse(readFileSync(path, 'utf8').replace(/^\uFEFF/, ''));
+    return isRecord(value) && hasRefContent(value);
+  } catch {
+    return false;
+  }
+}
+
+/** Whether `dir` holds what Prisma writes to a migrations directory or to one of its spaces: the contract snapshot store, a migration package or a ref file. */
+function holdsMigrationFiles(dir: string): boolean {
+  const refs = join(dir, 'refs');
+  const entries = listDirectory(refs);
+  const holdsRef =
+    typeof entries !== 'string' &&
+    entries.some((entry) => entry.isFile() && readsAsRef(join(refs, entry.name)));
+  return isMigrationsDirectory(dir) || holdsRef;
+}
+
+function isMigrationsFolder(dir: string): boolean {
+  return (
+    holdsMigrationFiles(dir) ||
+    hasSubdirectory(dir, (path, name) => SPACE_ID.test(name) && holdsMigrationFiles(path))
+  );
+}
+
+/** Whether `path`, or a folder it is in below the project root, is a migrations folder, whose files the script upgrades even when git ignores them: nothing else writes them again. */
+function isInMigrationsFolder(bases: readonly string[], path: string): boolean {
+  for (let dir = path; !bases.includes(dir) && dir !== dirname(dir); dir = dirname(dir))
+    if (isDirectory(dir) && isMigrationsFolder(dir)) return true;
+  return false;
 }
 
 /** Whether the walk from `realRoot` reaches `target`. */

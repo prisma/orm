@@ -1,8 +1,16 @@
 import { spawnSync } from 'node:child_process';
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  cpSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
-import { dirname, join } from 'pathe';
+import { dirname, join, relative } from 'pathe';
 import { afterAll, describe, expect, it } from 'vitest';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -140,5 +148,87 @@ describe.each(AUDIENCES)('the contract-hash-inputs script for the %s audience', 
     );
     for (const [path, content] of Object.entries(handWritten))
       expect(read(root, path), path).toBe(content);
+  });
+});
+
+function tree(dir: string): Record<string, string> {
+  return Object.fromEntries(
+    readdirSync(dir, { recursive: true, withFileTypes: true })
+      .filter((entry) => entry.isFile())
+      .map((entry) => {
+        const path = join(entry.parentPath, entry.name);
+        return [relative(dir, path), readFileSync(path, 'utf8')];
+      })
+      .sort(([a], [b]) => (a < b ? -1 : 1)),
+  );
+}
+
+const STORED_FILE_FIXTURES = {
+  'stored-files-format-version': {
+    fixtures: join(here, '../stored-files-format-version/fixtures'),
+    project: 'app',
+  },
+  'contract-hash-inputs': {
+    fixtures: join(here, '../contract-hash-inputs/fixtures'),
+    project: 'postgres-app',
+  },
+} as const;
+
+describe.each(
+  (['stored-files-format-version', 'contract-hash-inputs'] as const).flatMap((script) =>
+    AUDIENCES.map((audience) => [script, audience] as const),
+  ),
+)('the %s script for the %s audience', (script, audience) => {
+  const { fixtures, project } = STORED_FILE_FIXTURES[script];
+  const before = join(fixtures, 'before', project);
+
+  it('upgrades a migrations folder git ignores, and leaves a copy of it in an ignored folder', () => {
+    const root = workDir();
+    cpSync(before, root, { recursive: true });
+    cpSync(join(before, 'migrations'), join(root, 'wip/copy/migrations'), { recursive: true });
+    git(root, 'init', '--quiet');
+    write(root, { '.gitignore': 'migrations/\nwip/\n' });
+
+    const result = run(scriptPath(audience, script), root);
+
+    expect(result.status, result.stderr).toBe(0);
+    expect(tree(join(root, 'migrations'))).toEqual(
+      tree(join(fixtures, 'after', project, 'migrations')),
+    );
+    expect(tree(join(root, 'wip/copy/migrations'))).toEqual(tree(join(before, 'migrations')));
+  });
+});
+
+const OLD_REF = '{"hash":"empty","invariants":[]}\n';
+const NEW_REF = '{"formatVersion":1,"hash":"empty","invariants":[]}\n';
+
+describe.each(AUDIENCES)('the refs of a migrations folder, for the %s audience', (audience) => {
+  const script = scriptPath(audience, 'stored-files-format-version');
+
+  it('are upgraded when git ignores the folder and it holds nothing else', () => {
+    const root = repository({
+      'vendor/kept/README.md': '',
+      '.gitignore': 'migrations/\n',
+      'migrations/app/refs/db.json': OLD_REF,
+    });
+
+    const result = run(script, root);
+
+    expect(result.status, result.stderr).toBe(0);
+    expect(read(root, 'migrations/app/refs/db.json')).toBe(NEW_REF);
+  });
+
+  it('are upgraded when git ignores a ref file', () => {
+    const root = repository({
+      'vendor/kept/README.md': '',
+      '.gitignore': 'local.json\n',
+      'migrations/app/refs/db.json': OLD_REF,
+      'migrations/app/refs/local.json': OLD_REF,
+    });
+
+    const result = run(script, root);
+
+    expect(result.status, result.stderr).toBe(0);
+    expect(read(root, 'migrations/app/refs/local.json')).toBe(NEW_REF);
   });
 });

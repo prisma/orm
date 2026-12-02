@@ -6,7 +6,7 @@
  *
  * Usage: node contract-hash-inputs.ts [project-root]
  *
- * The project root defaults to the working directory. The script reads and writes files only; it needs no database. It walks the root, skipping `node_modules`, `dist`, `build`, directories whose name starts with a dot and, in a git repository, the files and folders git ignores, unless git ignores the root itself, and finds stored files the way the `stored-files-format-version` script does: a contract by its content (`targetFamily` and `storage`) in any `*.json` file, a `migration.json` by the `ops.json` next to it, and a ref file by where Prisma writes refs or by its content.
+ * The project root defaults to the working directory. The script reads and writes files only; it needs no database. It walks the root, skipping `node_modules`, `dist`, `build`, directories whose name starts with a dot and, in a git repository, the files and folders git ignores, unless git ignores the root itself, except a migrations folder (one holding the contract snapshot store, a migration package or a ref file, directly or in a space folder) and what is in it, since nothing else writes those files again, and finds stored files the way the `stored-files-format-version` script does: a contract by its content (`targetFamily` and `storage`) in any `*.json` file, a `migration.json` by the `ops.json` next to it, and a ref file by where Prisma writes refs or by its content.
  *
  * First it checks every contract: each stored `storageHash`, `profileHash` and `executionHash`, and each snapshot directory's name, must be the hash the old rules or the new rules give the contract's content. Two exceptions: a snapshot's profile and execution hash may come from an earlier release's rules, and a MongoDB snapshot may keep the storage hash it had before an earlier upgrade step rewrote its content; both get the hashes their content gives. Then it checks each `migration.json` against its `migrationHash`, and that each `from`, `to` and ref `hash` names a contract of the project. If any check fails, it changes no file, prints one line per problem and exits 1. A hash that does not match the content means the file was edited by hand or comes from another release; fix that first.
  *
@@ -1164,7 +1164,42 @@ function gitIgnores(root: string): (path: string) => boolean {
   );
   if (ignored.has('.')) return () => false;
   const bases = [root, realpathSync(root)];
-  return (path) => bases.some((base) => ignored.has(relative(base, path).split(sep).join('/')));
+  return (path) =>
+    bases.some((base) => ignored.has(relative(base, path).split(sep).join('/'))) &&
+    !isInMigrationsFolder(bases, path);
+}
+
+function readsAsRef(path: string): boolean {
+  try {
+    const value: unknown = JSON.parse(readFileSync(path, 'utf8').replace(/^\uFEFF/, ''));
+    return isRecord(value) && hasRefContent(value);
+  } catch {
+    return false;
+  }
+}
+
+/** Whether `dir` holds what Prisma writes to a migrations directory or to one of its spaces: the contract snapshot store, a migration package or a ref file. */
+function holdsMigrationFiles(dir: string): boolean {
+  const refs = join(dir, 'refs');
+  const entries = listDirectory(refs);
+  const holdsRef =
+    typeof entries !== 'string' &&
+    entries.some((entry) => entry.isFile() && readsAsRef(join(refs, entry.name)));
+  return isMigrationsDirectory(dir) || holdsRef;
+}
+
+function isMigrationsFolder(dir: string): boolean {
+  return (
+    holdsMigrationFiles(dir) ||
+    hasSubdirectory(dir, (path, name) => SPACE_ID.test(name) && holdsMigrationFiles(path))
+  );
+}
+
+/** Whether `path`, or a folder it is in below the project root, is a migrations folder, whose files the script upgrades even when git ignores them: nothing else writes them again. */
+function isInMigrationsFolder(bases: readonly string[], path: string): boolean {
+  for (let dir = path; !bases.includes(dir) && dir !== dirname(dir); dir = dirname(dir))
+    if (isDirectory(dir) && isMigrationsFolder(dir)) return true;
+  return false;
 }
 
 /** Whether the walk from `realRoot` reaches `target`. */
