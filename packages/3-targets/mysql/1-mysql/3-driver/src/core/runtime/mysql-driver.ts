@@ -32,6 +32,7 @@ import {
 import { SessionSettingsGuard } from '../session-settings';
 import { statementFor } from '../statement';
 import { Canceller, type CancelOutcome } from './canceller';
+import { mysqlDriverCapabilities } from '../capabilities';
 
 /** Where the runtime driver connects: a `mysql://` URL. */
 export type MysqlBinding = { readonly kind: 'url'; readonly url: string };
@@ -616,6 +617,7 @@ export class MysqlDriver<TargetId extends string = 'mysql'>
 {
   readonly familyId = 'sql' as const;
   readonly targetId: TargetId;
+  readonly capabilities = mysqlDriverCapabilities;
   protected readonly holdsClient = false;
 
   #state: DriverState = { kind: 'unbound' };

@@ -41,10 +41,10 @@ function createSqliteMutationDefaultGenerators(): ReadonlyArray<RuntimeMutationD
   ];
 }
 
-const sqliteRuntimeAdapterDescriptor: SqlRuntimeAdapterDescriptor<
-  'sqlite',
-  SqliteRuntimeAdapterInstance
-> = {
+const sqliteRuntimeAdapterDescriptor: Omit<
+  SqlRuntimeAdapterDescriptor<'sqlite', SqliteRuntimeAdapterInstance>,
+  'capabilities'
+> & { readonly capabilities: typeof sqliteAdapterCapabilities } = {
   ...sqliteAdapterDescriptorMeta,
   capabilities: sqliteAdapterCapabilities,
   codecs: () => Array.from(sqliteCodecDescriptorRegistry.values()),

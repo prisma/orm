@@ -1,7 +1,4 @@
-import {
-  mysqlAdapterCapabilities,
-  mysqlAdapterContractContributions,
-} from '@internal/adapter-mysql/adapter';
+import { mysqlAdapterContractContributions } from '@internal/adapter-mysql/adapter';
 import sqlFamilyPack from '@internal/family-sql/pack';
 import { assembleDataTypeSupport } from '@internal/framework-components/authoring';
 import type {
@@ -13,6 +10,12 @@ import type {
   ExtensionPackRef,
   TargetPackRef,
 } from '@internal/framework-components/components';
+import type { RequiredCapabilities } from '@internal/sql-contract/capability-providers';
+import {
+  type RequiredCapabilitiesFix,
+  requiredCapabilitiesFix,
+  requiredCapabilitiesFor,
+} from '@internal/sql-contract/required-capabilities';
 import type {
   AuthoredStorageTypeInstance,
   SqlNamespaceBase,
@@ -30,14 +33,13 @@ import { assembleMysqlCodecRegistry } from '@internal/target-mysql/codecs';
 import mysqlPack from '@internal/target-mysql/pack';
 import { mysqlCreateNamespace } from '@internal/target-mysql/types';
 import { blindCast } from '@internal/utils/casts';
+import { moduleBase } from '../config/module-base';
 
 type SqlFamily = typeof sqlFamilyPack;
 type SqlTargetPack = TargetPackRef<'sql', string>;
 
 /** What a target's adapter adds to every contract: its aggregate overloads. */
 type AdapterContributions = { readonly types?: ComponentMetadata['types'] };
-
-type RequiredCapabilitiesConstraint = readonly string[];
 
 type DatabaseTypesConstraint = Record<string, AuthoredStorageTypeInstance>;
 type ModelsConstraint = Record<string, ModelLike>;
@@ -47,7 +49,7 @@ type ForeignKeyDefaultsConstraint = ContractInput['foreignKeyDefaults'];
 type MysqlResult<
   Pack extends SqlTargetPack,
   Adapter extends AdapterContributions,
-  Capabilities extends RequiredCapabilitiesConstraint,
+  Required extends RequiredCapabilities,
   DatabaseTypes extends DatabaseTypesConstraint,
   Models extends ModelsConstraint,
   Extensions extends Record<string, ExtensionPackRef<'sql', string>> | undefined,
@@ -63,7 +65,7 @@ type MysqlResult<
       readonly extensions?: Extensions;
       readonly enums?: Enums;
       readonly adapter: Adapter;
-      readonly requiredCapabilities: Capabilities;
+      readonly requiredCapabilities: Required;
       readonly foreignKeyDefaults?: ForeignKeyDefaults;
       readonly createNamespace: (input: SqlNamespaceInput) => SqlNamespaceBase;
       readonly codecLookup: CodecLookupWithDescriptors;
@@ -74,6 +76,7 @@ type MysqlResult<
 
 type MysqlBaseScaffold<
   Pack extends SqlTargetPack,
+  Required extends RequiredCapabilities,
   Extensions extends Record<string, ExtensionPackRef<'sql', string>> | undefined,
   ForeignKeyDefaults extends ForeignKeyDefaultsConstraint = undefined,
 > = Omit<
@@ -91,6 +94,8 @@ type MysqlBaseScaffold<
   | 'codecLookup'
   | 'dataTypeLookup'
 > & {
+  /** Everything the contract requires of its database and its connection, each capability as its key, such as `[...mysql8_4, ...mysqlDriver]`, with what the application does not use filtered or left out. The list must not be empty. */
+  readonly requiredCapabilities: Required;
   /** Contract-wide defaults for foreign keys' `constraint` and `index`. */
   readonly foreignKeyDefaults?: ForeignKeyDefaults;
   /** Overrides the codecs of the target and the extensions. */
@@ -103,12 +108,13 @@ type MysqlBaseScaffold<
 
 type MysqlDefinition<
   Pack extends SqlTargetPack,
+  Required extends RequiredCapabilities,
   DatabaseTypes extends DatabaseTypesConstraint,
   Models extends ModelsConstraint,
   Extensions extends Record<string, ExtensionPackRef<'sql', string>> | undefined,
   Enums extends EnumsConstraint,
   ForeignKeyDefaults extends ForeignKeyDefaultsConstraint,
-> = MysqlBaseScaffold<Pack, Extensions, ForeignKeyDefaults> & {
+> = MysqlBaseScaffold<Pack, Required, Extensions, ForeignKeyDefaults> & {
   readonly databaseTypes?: DatabaseTypes;
   readonly models?: Models;
   readonly enums?: Enums;
@@ -116,10 +122,11 @@ type MysqlDefinition<
 
 type MysqlScaffold<
   Pack extends SqlTargetPack,
+  Required extends RequiredCapabilities,
   Extensions extends Record<string, ExtensionPackRef<'sql', string>> | undefined,
   Enums extends EnumsConstraint,
   ForeignKeyDefaults extends ForeignKeyDefaultsConstraint,
-> = MysqlBaseScaffold<Pack, Extensions, ForeignKeyDefaults> & {
+> = MysqlBaseScaffold<Pack, Required, Extensions, ForeignKeyDefaults> & {
   readonly enums?: Enums;
 };
 
@@ -127,9 +134,9 @@ type MysqlScaffold<
 export interface MysqlDefineContract<
   Pack extends SqlTargetPack,
   Adapter extends AdapterContributions,
-  Capabilities extends RequiredCapabilitiesConstraint,
 > {
   <
+    const Required extends RequiredCapabilities,
     const DatabaseTypes extends DatabaseTypesConstraint = Record<never, never>,
     const Models extends ModelsConstraint = Record<never, never>,
     const Extensions extends
@@ -138,11 +145,19 @@ export interface MysqlDefineContract<
     const Enums extends EnumsConstraint = Record<never, never>,
     const ForeignKeyDefaults extends ForeignKeyDefaultsConstraint = undefined,
   >(
-    definition: MysqlDefinition<Pack, DatabaseTypes, Models, Extensions, Enums, ForeignKeyDefaults>,
+    definition: MysqlDefinition<
+      Pack,
+      Required,
+      DatabaseTypes,
+      Models,
+      Extensions,
+      Enums,
+      ForeignKeyDefaults
+    >,
   ): MysqlResult<
     Pack,
     Adapter,
-    Capabilities,
+    Required,
     DatabaseTypes,
     Models,
     Extensions,
@@ -150,6 +165,7 @@ export interface MysqlDefineContract<
     ForeignKeyDefaults
   >;
   <
+    const Required extends RequiredCapabilities,
     const DatabaseTypes extends DatabaseTypesConstraint = Record<never, never>,
     const Models extends ModelsConstraint = Record<never, never>,
     const Extensions extends
@@ -159,7 +175,7 @@ export interface MysqlDefineContract<
     const FactoryEnums extends EnumsConstraint = Record<never, never>,
     const ForeignKeyDefaults extends ForeignKeyDefaultsConstraint = undefined,
   >(
-    scaffold: MysqlScaffold<Pack, Extensions, ScaffoldEnums, ForeignKeyDefaults>,
+    scaffold: MysqlScaffold<Pack, Required, Extensions, ScaffoldEnums, ForeignKeyDefaults>,
     factory: (helpers: ComposedAuthoringHelpers<SqlFamily, Pack, Extensions>) => {
       readonly databaseTypes?: DatabaseTypes;
       readonly models?: Models;
@@ -168,7 +184,7 @@ export interface MysqlDefineContract<
   ): MysqlResult<
     Pack,
     Adapter,
-    Capabilities,
+    Required,
     DatabaseTypes,
     Models,
     Extensions,
@@ -180,28 +196,25 @@ export interface MysqlDefineContract<
 export interface MysqlDefineContractOptions<
   Pack extends SqlTargetPack,
   Adapter extends AdapterContributions,
-  Capabilities extends RequiredCapabilitiesConstraint,
 > {
   /** The target's pack ref, whose id the contract carries. */
   readonly target: Pack;
   /** What the target's adapter adds to every contract. */
   readonly adapter: Adapter;
-  /** The capabilities every contract requires. */
-  readonly requiredCapabilities: Capabilities;
+  /** The line the refusal of a missing or empty list shows, with its import. */
+  readonly requiredCapabilitiesFix: RequiredCapabilitiesFix;
 }
 
 /** Builds the `defineContract` of MySQL, or of a target that extends it, for that target's pack and adapter. */
 export function createMysqlDefineContract<
   const Pack extends SqlTargetPack,
   const Adapter extends AdapterContributions,
-  const Capabilities extends RequiredCapabilitiesConstraint,
->(
-  options: MysqlDefineContractOptions<Pack, Adapter, Capabilities>,
-): MysqlDefineContract<Pack, Adapter, Capabilities> {
-  const { target, adapter, requiredCapabilities } = options;
+>(options: MysqlDefineContractOptions<Pack, Adapter>): MysqlDefineContract<Pack, Adapter> {
+  const { target, adapter } = options;
   function defineContract(
     definition: MysqlDefinition<
       SqlTargetPack,
+      RequiredCapabilities,
       DatabaseTypesConstraint,
       ModelsConstraint,
       undefined,
@@ -220,7 +233,11 @@ export function createMysqlDefineContract<
     const bound = {
       ...definition,
       adapter,
-      requiredCapabilities,
+      requiredCapabilities: requiredCapabilitiesFor(
+        definition.requiredCapabilities,
+        'in defineContract',
+        options.requiredCapabilitiesFix,
+      ),
       createNamespace: mysqlCreateNamespace,
       codecLookup: definition.codecLookup ?? assembleMysqlCodecRegistry(target, extensionPacks),
       dataTypeLookup:
@@ -234,18 +251,20 @@ export function createMysqlDefineContract<
     return buildBoundContract(sqlFamilyPack, target, bound);
   }
   return blindCast<
-    MysqlDefineContract<Pack, Adapter, Capabilities>,
-    "the implementation passes target, adapter and the required capabilities to buildBoundContract unchanged, so its result is the one the overloads name for Pack, Adapter and Capabilities; TypeScript cannot check overloads that name the outer function's type parameters against it"
+    MysqlDefineContract<Pack, Adapter>,
+    "the implementation passes target, adapter and the author's required capabilities to buildBoundContract unchanged, so its result is the one the overloads name for Pack, Adapter and Required; TypeScript cannot check overloads that name the outer function's type parameters against it"
   >(defineContract);
 }
 
 /** MySQL's `defineContract`. */
 export const defineContract: MysqlDefineContract<
   typeof mysqlPack,
-  typeof mysqlAdapterContractContributions,
-  typeof mysqlAdapterCapabilities
+  typeof mysqlAdapterContractContributions
 > = createMysqlDefineContract({
   target: mysqlPack,
   adapter: mysqlAdapterContractContributions,
-  requiredCapabilities: mysqlAdapterCapabilities,
+  requiredCapabilitiesFix: requiredCapabilitiesFix(`${moduleBase}/contract-builder`, [
+    'mysql8_4',
+    'mysqlDriver',
+  ]),
 });
