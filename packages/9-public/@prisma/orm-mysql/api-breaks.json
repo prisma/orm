@@ -1269,6 +1269,42 @@
     "reason": "The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection."
   },
   {
+    "path": "./runtime",
+    "export": "MysqlQueryMembers",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.26",
+    "fingerprint": "c9103976a8c7f6dd",
+    "reason": "A condition from `fns` now names the codec of the contract that has the `boolean` trait, and is nullable only when an operand is."
+  },
+  {
+    "path": "./runtime",
+    "export": "MysqlStaticMembers",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.26",
+    "fingerprint": "e9bc5203396187e0",
+    "reason": "A condition from `fns` now names the codec of the contract that has the `boolean` trait, and is nullable only when an operand is."
+  },
+  {
+    "path": "./runtime",
+    "export": "MysqlTransactionContext",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.26",
+    "fingerprint": "cf0b8fc3d716728e",
+    "reason": "A condition from `fns` now names the codec of the contract that has the `boolean` trait, and is nullable only when an operand is."
+  },
+  {
+    "path": "./runtime",
+    "export": "MysqlClient",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.26",
+    "fingerprint": "f289b0c3d3efdc96",
+    "reason": "A condition from `fns` now names the codec of the contract that has the `boolean` trait, and is nullable only when an operand is."
+  },
+  {
     "path": "./static",
     "export": "MysqlContractValidation",
     "test": "type",
@@ -1285,6 +1321,15 @@
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "021d8f45dc5521b6",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection."
+  },
+  {
+    "path": "./static",
+    "export": "MysqlStaticContext",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.26",
+    "fingerprint": "b172a348409741e8",
+    "reason": "A condition from `fns` now names the codec of the contract that has the `boolean` trait, and is nullable only when an operand is."
   },
   {
     "path": "./contract-types",
@@ -1827,6 +1872,15 @@
     "reason": "Removed: the ORM client returned by orm() holds only the contract's namespaces or models. `fragment` is a member of the facade's client, `db.fragment(...)`, so a namespace or model named `fragment` no longer hides it."
   },
   {
+    "path": "./orm-client",
+    "export": "FunctionCondition",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.26",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "It now takes the contract’s codec types, as `FunctionCondition<CodecTypes>`, so a use without type arguments no longer compiles."
+  },
+  {
     "path": "./relational-core/ast",
     "export": "CapabilityRequirement",
     "test": "exists",
@@ -1861,5 +1915,32 @@
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "e3b0c44298fc1c14",
     "reason": "`MysqlOpFactoryCall` is no longer published: nothing published refers to it, and the MySQL target's planner already hands out the framework's `OpFactoryCall` from `@prisma/orm-framework/components/control`, which code should use instead."
+  },
+  {
+    "path": "./builder/types",
+    "export": "BooleanCodecType",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.26",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "It now takes the contract’s codec types, as `BooleanCodecType<CodecTypes>`, so a use without type arguments no longer compiles."
+  },
+  {
+    "path": "./builder/runtime",
+    "export": "createAggregateFunctions",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.26",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "Nothing outside its own package imported it, so it is no longer published; a callback of the query builder or the ORM receives the same functions as its `fns` argument."
+  },
+  {
+    "path": "./builder/runtime",
+    "export": "createFunctions",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.26",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "Nothing outside its own package imported it, so it is no longer published; a callback of the query builder or the ORM receives the same functions as its `fns` argument."
   }
 ]

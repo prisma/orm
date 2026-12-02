@@ -22,6 +22,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { sql } from '../../src/runtime/sql';
 import { contract as contractJson } from '../fixtures/contract';
 import type { Contract } from '../fixtures/generated/contract';
+import { booleanCodecDescriptors } from './boolean-codec-descriptors';
 
 /** The one aggregate these plan-shape cases invoke; every other pair stays undeclared and is rejected. */
 const emptyAggregateRegistry = {
@@ -58,6 +59,7 @@ const stubBase = {
   operations: {},
   codecs: {},
   codecDescriptors: {
+    ...booleanCodecDescriptors,
     descriptorFor: (codecId: string) => (registeredCodecIds.has(codecId) ? {} : undefined),
   },
   queryOperations: { entries: () => ({}) },
@@ -174,7 +176,7 @@ describe('select', () => {
     const d = sql({
       context: {
         ...stubBase,
-        codecDescriptors: { descriptorFor: () => undefined },
+        codecDescriptors: { ...booleanCodecDescriptors, descriptorFor: () => undefined },
         contract: sqlContract,
       } as unknown as ExecutionContext<typeof sqlContract>,
       rawCodecInferer: stubInferer,
@@ -194,7 +196,10 @@ describe('select', () => {
     const d = sql({
       context: {
         ...stubBase,
-        codecDescriptors: { descriptorFor: () => ({ paramsSchema: requiresTypeName }) },
+        codecDescriptors: {
+          ...booleanCodecDescriptors,
+          descriptorFor: () => ({ paramsSchema: requiresTypeName }),
+        },
         contract: sqlContract,
       } as unknown as ExecutionContext<typeof sqlContract>,
       rawCodecInferer: stubInferer,
