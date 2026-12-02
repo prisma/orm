@@ -62,16 +62,16 @@ describe('update and updateAll with a callback in a relation callback', () => {
       'update of one row of a one-to-many relation',
       {
         posts: (posts) =>
-          posts.where({ id: 2 }).update((post) => ({ title: 'Published', views: post.userId })),
+          posts.where({ id: 3 }).update((post) => ({ title: 'Published', views: post.userId })),
       },
       [
         {
           sql: 'SELECT "posts"."id" AS "id" FROM "public"."posts" WHERE ("posts"."id" = $1 AND "posts"."user_id" = $2) LIMIT 1',
-          params: [2, 1],
+          params: [3, 1],
         },
         {
           sql: 'UPDATE "public"."posts" SET "title" = $1, "views" = "posts"."user_id" WHERE ("posts"."id" = $2 AND "posts"."id" = $3 AND "posts"."user_id" = $4)',
-          params: ['Published', 2, 3, 1],
+          params: ['Published', 3, 3, 1],
         },
       ],
     ],

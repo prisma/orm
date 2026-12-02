@@ -37,6 +37,7 @@ describe('update and updateAll with a callback in a relation callback', () => {
     expectTypeOf(
       posts.where({ title: 'Draft' }).updateAll((post, { fns }) => ({
         title: 'Draft',
+        id: post.views,
         views: fns.raw`${post.userId} + 1`.returns('pg/int4@1'),
       })),
     ).toEqualTypeOf<RelationMutationUpdateAll<Contract, 'Post', 'public'>>();
@@ -112,6 +113,11 @@ describe('a relation update callback refuses', () => {
   test('an unknown key', () => {
     // @ts-expect-error nope is not a field of Post
     posts.updateAll((post) => ({ title: post.title, nope: 1 }));
+  });
+
+  test('a relation callback in the returned object', () => {
+    // @ts-expect-error a nested update takes scalar fields only
+    posts.updateAll(() => ({ comments: (c: unknown) => c }));
   });
 
   test('a mismatched value on a relation the record holds the key for', () => {
