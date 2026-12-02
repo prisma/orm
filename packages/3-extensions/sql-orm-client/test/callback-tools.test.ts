@@ -157,7 +157,7 @@ describe('the callback tools', () => {
     let returnType: unknown;
 
     collection.where((u, { fns }) => {
-      const condition = fns.and(u.name.ilike('a%'), fns.eq(u.id, 1));
+      const condition = fns.and(u.posts.some(), fns.eq(u.id, 1));
       returnType = condition.returnType;
       return condition;
     });
