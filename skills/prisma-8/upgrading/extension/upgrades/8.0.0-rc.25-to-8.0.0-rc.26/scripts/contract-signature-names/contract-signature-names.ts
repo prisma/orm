@@ -356,7 +356,7 @@ function importUses(
   const shorthand = new Set<number>();
   for (const node of uses) {
     const parent = node.parent;
-    const isShorthand = ts.isShorthandPropertyAssignment(parent);
+    const isShorthand = ts.isShorthandPropertyAssignment(parent) && parent.name === node;
     const symbol = isShorthand
       ? checker.getShorthandAssignmentValueSymbol(parent)
       : ts.isExportSpecifier(parent)

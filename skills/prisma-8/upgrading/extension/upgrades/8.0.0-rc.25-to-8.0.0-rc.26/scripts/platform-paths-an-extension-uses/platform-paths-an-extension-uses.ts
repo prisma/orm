@@ -1699,6 +1699,9 @@ export function rewriteWith(
     }
   }
 
+  const isShorthandName = (parent: TS.Node, node: TS.Identifier): boolean =>
+    ts.isShorthandPropertyAssignment(parent) && parent.name === node;
+
   const isNameNotReference = (node: TS.Identifier): boolean => {
     const parent = node.parent;
     if (parent === undefined) return true;
@@ -1803,7 +1806,7 @@ export function rewriteWith(
     bindsImport = (node) => {
       const parent = node.parent;
       const symbol =
-        parent !== undefined && ts.isShorthandPropertyAssignment(parent)
+        parent !== undefined && isShorthandName(parent, node)
           ? checker.getShorthandAssignmentValueSymbol(parent)
           : parent !== undefined && ts.isExportSpecifier(parent)
             ? checker.getExportSpecifierLocalTargetSymbol(parent)
@@ -1818,7 +1821,7 @@ export function rewriteWith(
       const renamed = bound ? renamedBindings.get(node.text) : undefined;
       if (renamed !== undefined && !isNameNotReference(node)) {
         const parent = node.parent;
-        if (parent !== undefined && ts.isShorthandPropertyAssignment(parent))
+        if (parent !== undefined && isShorthandName(parent, node))
           replace(node, `${node.text}: ${renamed}`);
         else replace(node, renamed);
       }

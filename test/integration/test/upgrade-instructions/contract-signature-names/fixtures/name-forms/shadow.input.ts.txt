@@ -15,3 +15,25 @@ export function unpack(codes: Record<string, () => Error>): Error {
   const { errorMarkerMissing } = codes;
   return errorMarkerMissing();
 }
+
+export function assignDefault(codes: { a?: () => Error }): () => Error {
+  let a: (() => Error) | undefined;
+  ({ a = errorMarkerMissing } = codes);
+  return a;
+}
+
+export function declareDefault(codes: { a?: () => Error }): () => Error {
+  const { a = errorMarkerMissing } = codes;
+  return a;
+}
+
+export function localDefault(codes: { errorMarkerMissing?: number }): number {
+  const { errorMarkerMissing = 1 } = codes;
+  return errorMarkerMissing;
+}
+
+export function localAssignDefault(codes: { errorMarkerMissing?: number }): number {
+  let errorMarkerMissing: number;
+  ({ errorMarkerMissing = 1 } = codes);
+  return errorMarkerMissing;
+}
