@@ -15,7 +15,7 @@
  *
  * A name of the project's own, declared, exported or passed as a parameter, is never renamed, nor a name inside a longer one. It works out every file's new text before it writes any, so a run that stops before writing changes no file. If a write fails, it stops, names the file it failed on, which may be partly written, and names the files it did not write. It prints each file it changed, and a second run changes nothing.
  *
- * To tell a local binding of a renamed name, such as a parameter, from the import, the script reads a file that imports a renamed name with the TypeScript compiler of the project, so such a project needs its `typescript` package installed.
+ * To tell a local binding of a renamed name, or of a namespace an `@prisma/orm-*` package is imported as, such as a parameter, from the import, the script reads a file that uses a renamed name through an import with the TypeScript compiler of the project, so such a project needs its `typescript` package installed.
  */
 import { readdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -346,7 +346,8 @@ function importUses(
   const uses: TS.Identifier[] = [];
   const visit = (node: TS.Node): void => {
     if (ts.isIdentifier(node) && names.has(node.text)) {
-      if (ts.isImportSpecifier(node.parent)) imported.add(checker.getSymbolAtLocation(node));
+      if (ts.isImportSpecifier(node.parent) || ts.isNamespaceImport(node.parent))
+        imported.add(checker.getSymbolAtLocation(node));
       else uses.push(node);
     }
     ts.forEachChild(node, visit);
@@ -413,7 +414,11 @@ function renamedImports(
       `(?<![\\w$.])(?:${spaces.map(escapeRegExp).join('|')})\\s*\\.\\s*(${alternation(Object.keys(EXPORTS))})(?![\\w$])`,
       'g',
     );
-    for (const match of code.matchAll(qualified)) {
+    const matches = [...code.matchAll(qualified)];
+    const { shadowed } =
+      matches.length > 0 ? usesOf(new Set(spaces)) : { shadowed: new Set<number>() };
+    for (const match of matches) {
+      if (shadowed.has(match.index ?? 0)) continue;
       const name = match[1] ?? '';
       edits.push({
         at: (match.index ?? 0) + match[0].length - name.length,
