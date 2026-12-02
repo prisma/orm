@@ -375,18 +375,18 @@ describe.each(AUDIENCES)('the %s script, given every form of import', (audience)
   });
 });
 
-// The guide's control client example is a file the example application type-checks, so the two cannot drift apart.
-const CONTROL_CLIENT_EXAMPLE = 'examples/prisma-8-demo/prisma/control-client-example.ts';
+// A copy of `examples/prisma-8-demo/prisma/control-client-example.ts`, which the example application type-checked, as 8.0.0-rc.26 shipped this guide.
+const CONTROL_CLIENT_EXAMPLE = 'fixtures/control-client-example.ts.txt';
 
 describe.each(AUDIENCES)('the %s guide’s control client example', (audience) => {
-  it('is the file the example application type-checks', () => {
+  it('is the file the example application type-checked when the guide shipped', () => {
     const guide = readFileSync(join(repoRoot, GUIDE_PATHS[audience]), 'utf8');
     const section = guide.slice(
       guide.indexOf('Code that called the emitter or the PSL interpreter directly'),
     );
     const block = /```ts\n([\s\S]*?)```/.exec(section)?.[1];
 
-    expect(block).toBe(readFileSync(join(repoRoot, CONTROL_CLIENT_EXAMPLE), 'utf8'));
+    expect(block).toBe(readFileSync(join(here, CONTROL_CLIENT_EXAMPLE), 'utf8'));
   });
 });
 

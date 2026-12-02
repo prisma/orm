@@ -314,7 +314,7 @@ changes:
         - '(?<![\w$])fns\.(?:eq|ne|gte?|lte?|in|notIn)\('
   - id: update-all-explicit-type-argument
     summary: |
-      `updateAll` and `updateAndCount` on an ORM collection now have two type parameters, because they also take a callback. A call that passes one explicit type argument, such as `updateAll<typeof posts>({ ... })`, no longer compiles (TS2558). Remove the type argument: TypeScript infers both. Calls without a type argument do not change.
+      `updateAll` and `updateAndCount` on an ORM collection now have two type parameters, because they also take a callback. A call that passes one explicit type argument, such as `drafts.updateAll<typeof drafts>({ ... })`, no longer compiles (TS2558). Remove the type argument: TypeScript infers both. Calls without a type argument do not change.
     detection:
       glob: "**/*.{ts,mts,cts,tsx}"
       matches:
@@ -387,14 +387,14 @@ This release changes every hash Prisma stores, moves Prisma's own tables, and re
 
 Do the steps in this order, and skip a step that does not apply to the project:
 
-1. Before you upgrade, with the release you are on now, deploy every pending migration, the application's and every extension's, to every database (`contract-hash-inputs`, its step 1). On PostgreSQL, check that every database runs PostgreSQL 15 or later (`postgres-signing-refuses-servers-older-than-15`). Tell the user that every service, deploy script and pipeline that runs a `prisma` command against a database must move to this release at the same time (`prisma-tables-move-to-prisma-schema` on PostgreSQL, `sqlite-prisma-tables-renamed` on SQLite). If the contract declares a namespace `prisma` or `prisma_contract`, settle its new name with the user before anything else (`rename-a-namespace-named-prisma`). Check every database for what would stop the move of Prisma's own tables in the deploy, as `prisma-tables-move-to-prisma-schema` says under "Check each database before the deploy", and fix what it finds; where you can, run the upgrade's deploy against a staging database first. If an extension the project uses has no release for `8.0.0-rc.26`, such as `@prisma/orm-extension-paradedb`, stop and tell the user: the project cannot upgrade until the extension publishes one. On MongoDB, if a relation or a member of a composite type or value object is named `__proto__`, rename it and move its values with the release you are on (`mongo-proto-field-and-relation-names-refused`), so the upgrade carries no change of its own to what is stored.
+1. Before you upgrade, with the release you are on now, deploy every pending migration, the application's and every extension's, to every database (`contract-hash-inputs`, its step 1). On PostgreSQL, check that every database runs PostgreSQL 15 or later (`postgres-signing-refuses-servers-older-than-15`). Tell the user that every service, deploy script and pipeline that runs a `prisma` command against a database must move to this release at the same time (`prisma-tables-move-to-prisma-schema` on PostgreSQL, `sqlite-prisma-tables-renamed` on SQLite). If the contract declares a namespace `prisma` or `prisma_contract`, settle its new name with the user before anything else (`rename-a-namespace-named-prisma`). Check every database for what would stop the move of Prisma's own tables in the deploy, with the read-only queries `prisma-tables-move-to-prisma-schema` gives under "Check each database before the deploy", and fix what they find. If an extension the project uses has no release for `8.0.0-rc.26`, such as `@prisma/orm-extension-paradedb`, stop and tell the user: the project cannot upgrade until the extension publishes one. On MongoDB, if a relation or a member of a composite type or value object is named `__proto__`, rename it and move its values with the release you are on (`mongo-proto-field-and-relation-names-refused`), so the upgrade carries no change of its own to what is stored.
 2. Upgrade Prisma in a release of the application that carries no new migration of its own. Before you run the install, fix `package.json`: list the platform packages beside the database package (`list-the-platform-packages`), and change the config to import `prisma/config` and remove the `@prisma/cli-engine` line where its section says so (`config-imports-prisma-config`). Then move every `@prisma/orm-*` package, and each extension released with the ORM, to `8.0.0-rc.26` and install. This is the only step that upgrades the extensions.
 3. Run the three scripts that rewrite import paths and names, in this order, and make the changes by hand that each one lists: `facade-paths-an-application-uses`, then `platform-paths-an-extension-uses`, then `contract-signature-names` (`contract-signature-flag` and the entries after it). Each later script reads what the earlier one wrote. Then change any value imported from a database package's `contract-types` (`contract-types-exports-types-only`). A type check at this step finds the imports to fix (`TS2307`, `TS2305`, `TS1361`, `TS1362`). Until step 5 emits the contract, `contract.d.ts` still has the old shape, so expect errors that name the contract's `capabilities` or `requiredCapabilities`, and do not fix them by hand.
 4. Change the code that reads a contract's capabilities (`code-reads-required-capabilities`, `required-capabilities-as-list`, `postgres-hand-built-contract-lists-capabilities`, `postgres-capability-flags-removed`, `postgres-capability-exports-moved`). On PostgreSQL, write the list of capabilities the contract requires where the contract is written (`postgres-contract-lists-required-capabilities`, `postgres-config-without-define-config-passes-capabilities`, `postgres-transaction-needs-interactive-transactions`). Do not run `prisma contract emit` yet.
 5. Bring the stored files up to date: run the `stored-files-format-version` script, then the `contract-hash-inputs` script, then run `prisma contract emit` once, as `contract-hash-inputs` says in its steps 2 and 4 (step 2 of this order already upgraded the extensions, which is its step 3). That one emit also covers `stored-contract-needs-the-upgrade-script`, `stored-required-capabilities-as-list` and `postgres-emitted-contract-is-emitted-again`. Commit the result. If the emitted contract's storage hash differs from the one the script printed, plan the one migration `contract-hash-inputs` describes in its step 4. Rewrite a `__proto__:` key in a `migration.ts` that an earlier release generated before you run that file again (`migration-ts-proto-key-computed`).
 6. Change the rest of the application code: `fragment()` on the client (`fragment-on-the-client`), `fns` comparisons (`orm-fns-comparison-takes-field-input-type`), `updateAll` and `updateAndCount` with a type argument (`update-all-explicit-type-argument`), SQL builder joins (`sql-builder-shared-join-column-name-needs-table`), sets of values that may grow (`app-middleware-handles-later-activities`, `app-switches-over-later-values`, `app-geometry-may-gain-types`), the console logger (`default-logger-console`), and code that caught the signature read errors (`runtime-signature-check-only-warns`). On MongoDB, read what the planner now does with a changed stored name before you plan any migration (`mongo-stored-name-change-is-a-rename` and the entries after it). Then type-check and test the application.
 7. Change the project's own text that names Prisma's tables or the old commands: SQL, scripts, grants, tests and docs that name `prisma_contract`, the `marker` table, `_prisma_marker` or `_prisma_ledger` (`name-the-prisma-schema`, `marker-table-is-signatures`, `sqlite-prisma-tables-renamed`), CI commands that run `db init` or `db update` (`db-init-db-update-ref-rule`), and scripts that pass a contract argument or match on its error codes, or resolve one through the control API (`contract-argument-one-parser`, `control-api-ref-resolution-takes-migration-dir`). Planned migrations are not edited.
-8. Deploy. Against every database that existed before the deploy, run `prisma db sign --no-advance-ref` and then `prisma db migrate`, as `contract-hash-inputs` says in its step 5. That first command also moves Prisma's own tables (`prisma-tables-move-to-prisma-schema`, `sqlite-prisma-tables-renamed`); if it stops, its section says why and what to do. On PostgreSQL, right after it and before the application on the new release runs, grant a role other than the one that ran the command `SELECT` on `prisma.signatures`, and on `prisma.config` where the role runs Prisma's commands (`name-the-prisma-schema`).
+8. Where the project has a staging database set up like production, with the same roles, deploy the upgrade there first, as below. That run moves the staging database's tables for good: from then on, every tool that changes the staging database must be on `8.0.0-rc.26`, as `prisma-tables-move-to-prisma-schema` says for every database. Then deploy. Against every database that existed before the deploy, run `prisma db sign --no-advance-ref` and then `prisma db migrate`, as `contract-hash-inputs` says in its step 5. That first command also moves Prisma's own tables (`prisma-tables-move-to-prisma-schema`, `sqlite-prisma-tables-renamed`); if it stops, its section says why and what to do. On PostgreSQL, right after it and before the application on the new release runs, grant a role other than the one that ran the command `SELECT` on `prisma.signatures`, and on `prisma.config` where the role runs Prisma's commands (`name-the-prisma-schema`).
 
 ## The application lists the platform packages
 
@@ -1403,6 +1403,8 @@ Commit your work first, so the script's changes can be reviewed and undone with 
 node .agents/skills/prisma-8/upgrading/app/upgrades/8.0.0-rc.25-to-8.0.0-rc.26/scripts/stored-files-format-version/stored-files-format-version.ts
 ```
 
+The path names the copy of the `prisma-8` skill in `.agents/skills/`. Where the project has no `.agents` folder, use the copy in the agent's own skills folder instead: `.claude/skills/`, `.cursor/skills/` or `.windsurf/skills/`.
+
 Node 24 or later runs the TypeScript script directly; it needs no `tsx`. It reads and writes files only and needs no database. It walks the project, skipping `node_modules`, `dist`, `build` and directories whose name starts with a dot, and:
 
 - in every contract (any `*.json` file with `targetFamily`, `storage` and `schemaVersion` at the top level: the emitted `contract.json` and each snapshot's), replaces `"schemaVersion": "1"` with `"formatVersion": 1`;
@@ -1445,6 +1447,8 @@ Upgrade Prisma in a release of its own, with no new migration of your own in it.
 ```sh
 node .agents/skills/prisma-8/upgrading/app/upgrades/8.0.0-rc.25-to-8.0.0-rc.26/scripts/contract-hash-inputs/contract-hash-inputs.ts
 ```
+
+The path names the copy of the `prisma-8` skill in `.agents/skills/`. Where the project has no `.agents` folder, use the copy in the agent's own skills folder instead: `.claude/skills/`, `.cursor/skills/` or `.windsurf/skills/`.
 
 Node 24 or later runs the TypeScript script directly. It reads and writes files only and needs no database. It walks the project, skipping `node_modules`, `dist`, `build` and directories whose name starts with a dot, and finds the same files the format version script does: every contract (any `*.json` file with `targetFamily` and `storage`, so the emitted `contract.json` and each snapshot), every `migration.json` with an `ops.json` beside it, and every ref file.
 
@@ -1729,40 +1733,64 @@ Without `CASCADE`, PostgreSQL refuses and names the object when something outsid
 
 #### Check each database before the deploy
 
-The checks above run in the deploy of the upgrade, and several need an administrator to fix. Find them before that deploy. The best check is to run the upgrade's deploy against a staging database set up like production first, with the same roles. In addition, or where there is no such database, run these read-only queries against each PostgreSQL database, connected as the role that will run the deploy's `prisma` commands. Each one that returns a row, or `false`, names a condition from the list above; fix it as that paragraph says before you deploy.
+The checks above run in the deploy of the upgrade, and several need an administrator to fix. Find them before that deploy. Run these read-only queries against each PostgreSQL database, connected as the role that will run the deploy's `prisma` commands. Each mirrors one check of the command, and returns a row only when that check would stop it. A database with no `prisma_contract` returns no row from the queries that name it; the command creates `prisma` there.
 
 ```sql
--- The role must have the privileges of the owner of prisma_contract and of each of its tables
+-- 1. The role lacks the privileges of the owner of prisma_contract or of one of its tables
 SELECT 'schema prisma_contract' AS object, nspowner::regrole AS owner FROM pg_namespace
 WHERE nspname = 'prisma_contract' AND NOT pg_has_role(current_user, nspowner, 'USAGE')
+  AND NOT (SELECT rolsuper FROM pg_roles WHERE rolname = current_user)
 UNION ALL
-SELECT 'table ' || relname, relowner::regrole FROM pg_class
-WHERE relnamespace = to_regnamespace('prisma_contract') AND relkind = 'r' AND NOT pg_has_role(current_user, relowner, 'USAGE');
+SELECT 'table prisma_contract.' || relname, relowner::regrole FROM pg_class
+WHERE relnamespace = to_regnamespace('prisma_contract') AND relname IN ('marker', 'ledger', 'contract')
+  AND NOT pg_has_role(current_user, relowner, 'USAGE')
+  AND NOT (SELECT rolsuper FROM pg_roles WHERE rolname = current_user);
 
--- The role must have the CREATE privilege on the database (false means it does not)
-SELECT has_database_privilege(current_database(), 'CREATE');
+-- 2. The role lacks the CREATE privilege on the database, which renaming prisma_contract needs
+SELECT 'no CREATE on the database' AS problem
+WHERE to_regnamespace('prisma_contract') IS NOT NULL
+  AND NOT has_database_privilege(current_database(), 'CREATE')
+  AND NOT (SELECT rolsuper FROM pg_roles WHERE rolname = current_user);
 
--- A schema named prisma must not exist yet (a row means it does: see the paragraphs on an existing prisma schema)
-SELECT nspname FROM pg_namespace WHERE nspname = 'prisma';
+-- 3. prisma_contract holds something other than marker, ledger, contract and ledger_id_seq
+SELECT pg_describe_object(classid, objid, objsubid) AS object FROM pg_depend
+WHERE refclassid = 'pg_namespace'::regclass AND refobjid = to_regnamespace('prisma_contract') AND deptype = 'n'
+  AND NOT (classid = 'pg_class'::regclass AND objid IN (
+    to_regclass('prisma_contract.marker'), to_regclass('prisma_contract.ledger'),
+    to_regclass('prisma_contract.contract'), to_regclass('prisma_contract.ledger_id_seq')));
 
--- prisma_contract must hold only marker, ledger and contract, with their sequences, indexes and constraints
-SELECT pg_describe_object(classid, objid, objsubid) FROM pg_depend
-WHERE refclassid = 'pg_namespace'::regclass AND refobjid = to_regnamespace('prisma_contract') AND deptype = 'n';
+-- 4. An object outside marker depends on it, on its row type or on the array of its row type
+SELECT DISTINCT pg_describe_object(d.classid, d.objid, d.objsubid) AS object
+FROM pg_depend d
+JOIN pg_class c ON c.oid = to_regclass('prisma_contract.marker')
+JOIN pg_type t ON t.oid = c.reltype
+WHERE d.deptype = 'n'
+  AND ((d.refclassid = 'pg_class'::regclass AND d.refobjid = c.oid)
+    OR (d.refclassid = 'pg_type'::regclass AND d.refobjid IN (c.reltype, t.typarray)))
+  AND NOT (d.classid = 'pg_class'::regclass AND d.objid = c.oid);
 
--- No object outside marker may depend on it
-SELECT pg_describe_object(classid, objid, objsubid) FROM pg_depend
-WHERE refobjid = to_regclass('prisma_contract.marker') AND deptype = 'n';
+-- 5. Row-level security can hide rows of marker from the role
+SELECT relname FROM pg_class
+WHERE oid = to_regclass('prisma_contract.marker') AND relrowsecurity
+  AND (relforcerowsecurity OR NOT pg_has_role(current_user, relowner, 'USAGE'))
+  AND NOT (SELECT rolsuper OR rolbypassrls FROM pg_roles WHERE rolname = current_user);
 
--- Row-level security must not be forced on marker (true means it is)
-SELECT relforcerowsecurity FROM pg_class WHERE oid = to_regclass('prisma_contract.marker');
-
--- marker must have no column the project added
+-- 6. marker has a column the project added
 SELECT attname FROM pg_attribute
 WHERE attrelid = to_regclass('prisma_contract.marker') AND attnum > 0 AND NOT attisdropped
   AND attname NOT IN ('space', 'core_hash', 'profile_hash', 'contract_json', 'canonical_version', 'updated_at', 'app_tag', 'meta', 'invariants');
+
+-- 7. A schema named prisma exists, and what it holds
+SELECT n.nspname, pg_describe_object(d.classid, d.objid, d.objsubid) AS object
+FROM pg_namespace n LEFT JOIN pg_depend d
+  ON d.refclassid = 'pg_namespace'::regclass AND d.refobjid = n.oid AND d.deptype = 'n'
+WHERE n.nspname = 'prisma';
 ```
 
-The query of `prisma_contract`'s contents lists `marker`, `ledger`, `contract` and `ledger_id_seq` on every database a release candidate set up; anything else it lists stops the command. A database with no `prisma_contract` returns nothing from the queries that name it, and the command creates `prisma` there.
+What to do with each result:
+
+- Queries 1 to 6: each row is a check that stops the command. Fix it as the paragraph above on that check says, then run the query again.
+- Query 7 is different: a row is not by itself a problem. A row whose `object` is empty means an empty `prisma` schema. On a new database the command keeps Prisma's tables in it, if the role has `USAGE` and `CREATE` on it; on a database a release candidate set up, the command drops it before the rename, if the role has the privileges of its owner. Rows that name objects mean `prisma` holds something, and the paragraph on a schema named `prisma` that already exists says when that stops the command. Read those paragraphs and decide with the user. Do not drop or rename a `prisma` schema that the project or its provisioning code created on purpose, and never drop one that holds anything, without the user's approval.
 
 On SQLite, check each database for what `sqlite-prisma-tables-renamed` lists: a view or trigger that names `_prisma_marker` or `_prisma_ledger`, a foreign key to either, a column the project added to either, and an object named `prisma_signatures`, `prisma_config` or `prisma_ledger`. `sqlite3 <database file> .schema` prints all of them.
 
@@ -2218,10 +2246,11 @@ Nothing changes at run time.
 In each file the detection matches, remove the type argument. TypeScript infers both, and the call does what it did before:
 
 ```ts
-// before
-await db.orm.public.Post.where({ draft: true }).updateAll<typeof posts>({ draft: false });
+// before: the type argument named the collection the call is made on
+const drafts = db.orm.public.Post.where({ draft: true });
+await drafts.updateAll<typeof drafts>({ draft: false });
 // after
-await db.orm.public.Post.where({ draft: true }).updateAll({ draft: false });
+await drafts.updateAll({ draft: false });
 ```
 
 Nothing changes at run time.

@@ -2,7 +2,7 @@
 changes:
   - id: update-all-explicit-type-argument
     summary: |
-      `updateAll` and `updateAndCount` on an ORM collection now have two type parameters, because they also take a callback. A call that passes one explicit type argument, such as `updateAll<typeof posts>({ ... })`, no longer compiles (TS2558). Remove the type argument: TypeScript infers both. Calls without a type argument do not change.
+      `updateAll` and `updateAndCount` on an ORM collection now have two type parameters, because they also take a callback. A call that passes one explicit type argument, such as `drafts.updateAll<typeof drafts>({ ... })`, no longer compiles (TS2558). Remove the type argument: TypeScript infers both. Calls without a type argument do not change.
     detection:
       glob: "**/*.{ts,mts,cts,tsx}"
       matches:
@@ -18,10 +18,11 @@ changes:
 In each file the detection matches, remove the type argument. TypeScript infers both, and the call does what it did before:
 
 ```ts
-// before
-await db.orm.public.Post.where({ draft: true }).updateAll<typeof posts>({ draft: false });
+// before: the type argument named the collection the call is made on
+const drafts = db.orm.public.Post.where({ draft: true });
+await drafts.updateAll<typeof drafts>({ draft: false });
 // after
-await db.orm.public.Post.where({ draft: true }).updateAll({ draft: false });
+await drafts.updateAll({ draft: false });
 ```
 
 Nothing changes at run time.

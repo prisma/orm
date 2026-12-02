@@ -26,12 +26,18 @@ export const signatureRenames = surface.signatureRenames;
 export const memberNames: ReadonlySet<string> = new Set(surface.memberNames);
 export const publishedPackageNames = Object.keys(surface.packages);
 
-/** The `exports` keys of `packageName`, such as `.` and `./runtime`. */
-export function exportKeys(packageName: string): readonly string[] {
-  return surface.packages[packageName]?.exports ?? [];
+function publishedPackage(packageName: string) {
+  const found = surface.packages[packageName];
+  if (found === undefined) throw new Error(`${packageName} is not a package 8.0.0-rc.26 published`);
+  return found;
 }
 
-/** The `api.txt` lines of `packageName` that name an export. */
+/** The `exports` keys of `packageName`, such as `.` and `./runtime`. Throws for a package the snapshot does not hold. */
+export function exportKeys(packageName: string): readonly string[] {
+  return publishedPackage(packageName).exports;
+}
+
+/** The `api.txt` lines of `packageName` that name an export. Throws for a package the snapshot does not hold. */
 export function apiLines(packageName: string): readonly string[] {
-  return surface.packages[packageName]?.api ?? [];
+  return publishedPackage(packageName).api;
 }
