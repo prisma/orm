@@ -42,6 +42,7 @@
     "pathe": "^2.0.3",
     "string-width": "^8.3.0",
     "strip-ansi": "^7.2.0",
+    "typanion": "^3.14.0",
     "validate-npm-package-name": "^7.0.2",
     "wrap-ansi": "^10.0.2"
   },

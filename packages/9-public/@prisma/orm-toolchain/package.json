@@ -28,6 +28,7 @@
     "string-width": "^8.3.0",
     "strip-ansi": "^7.2.0",
     "tinyglobby": "catalog:",
+    "typanion": "^3.14.0",
     "validate-npm-package-name": "^7.0.2",
     "vscode-languageserver": "catalog:",
     "vscode-languageserver-textdocument": "catalog:",
@@ -50,14 +51,10 @@
   "peerDependencies": {
     "@prisma/cli-engine": "0.10.4",
     "@prisma/orm-framework": "workspace:8.0.0-rc.26",
-    "typescript": ">=5.9",
-    "vite": "^7.0.0 || ^8.0.0"
+    "typescript": ">=5.9"
   },
   "peerDependenciesMeta": {
     "typescript": {
-      "optional": true
-    },
-    "vite": {
       "optional": true
     }
   },
