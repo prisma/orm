@@ -78,26 +78,57 @@ type Comparison<CT extends Record<string, { readonly input: unknown }>> = <
 
 type MembershipTest<CT extends Record<string, { readonly input: unknown }>> = {
   <CodecId extends string>(
-    expr: Expression<{ codecId: CodecId; nullable: boolean }>,
+    expr: Expression<{ codecId: CodecId; nullable: boolean; many?: never }>,
     subquery: Subquery<Record<string, { codecId: CodecId; nullable: boolean }>>,
   ): Expression<BooleanCodecType>;
   <CodecId extends string, Input = CodecInput<CodecId, CT>>(
-    expr: Expression<{ codecId: CodecId; nullable: boolean; input?: Input }>,
+    expr: Expression<{ codecId: CodecId; nullable: boolean; many?: never; input?: Input }>,
     values: Array<
-      Expression<{ codecId: CodecId; nullable: boolean; many?: never }> | NoInfer<Input> | null
+      | Expression<{ codecId: NoInfer<CodecId>; nullable: boolean; many?: never }>
+      | NoInfer<Input>
+      | null
     >,
+  ): Expression<BooleanCodecType>;
+  <CodecId extends string>(
+    expr: Expression<{ codecId: CodecId; nullable: boolean; many?: never }>,
+    list: Expression<{ codecId: NoInfer<CodecId>; nullable: boolean; many: true }>,
   ): Expression<BooleanCodecType>;
 };
 
+/** Equality of two lists of one element codec: a list expression compared with another, or with an array of the element's input type. */
+type ListEquality<CT extends Record<string, { readonly input: unknown }>> = <
+  CodecId extends string,
+  Input = ReadonlyArray<CodecInput<CodecId, CT> | null>,
+>(
+  a: Expression<{ codecId: CodecId; nullable: boolean; many: true; input?: Input }>,
+  b:
+    | Expression<{ codecId: NoInfer<CodecId>; nullable: boolean; many: true }>
+    | NoInfer<Input>
+    | null,
+) => Expression<BooleanCodecType>;
+
+type Equality<CT extends Record<string, { readonly input: unknown }>> = (<
+  CodecId extends string,
+  Input = CodecInput<CodecId, CT>,
+>(
+  a: ComparisonOperand<CodecId, boolean, Input> | null,
+  b: ComparisonOperand<CodecId, boolean, Input> | null,
+) => Expression<BooleanCodecType>) &
+  ListEquality<CT>;
+
+type Inequality<CT extends Record<string, { readonly input: unknown }>> = (<
+  CodecId extends string,
+  N extends boolean,
+  Input = CodecInput<CodecId, CT>,
+>(
+  a: ComparisonOperand<CodecId, N, Input> | null,
+  b: ComparisonOperand<CodecId, N, Input> | null,
+) => Expression<BooleanCodecType>) &
+  ListEquality<CT>;
+
 export type BuiltinFunctions<CT extends Record<string, { readonly input: unknown }>> = {
-  eq: <CodecId extends string, Input = CodecInput<CodecId, CT>>(
-    a: ComparisonOperand<CodecId, boolean, Input> | null,
-    b: ComparisonOperand<CodecId, boolean, Input> | null,
-  ) => Expression<BooleanCodecType>;
-  ne: <CodecId extends string, N extends boolean, Input = CodecInput<CodecId, CT>>(
-    a: ComparisonOperand<CodecId, N, Input> | null,
-    b: ComparisonOperand<CodecId, N, Input> | null,
-  ) => Expression<BooleanCodecType>;
+  eq: Equality<CT>;
+  ne: Inequality<CT>;
   gt: Comparison<CT>;
   gte: Comparison<CT>;
   lt: Comparison<CT>;
@@ -182,20 +213,37 @@ function comparison(a: ExprOrVal, b: ExprOrVal, op: BinaryOp): ExpressionImpl<Bo
   return boolExpr(binaryWithSharedCodec(a, b, (l, r) => new BinaryExpr(op, l, r)));
 }
 
+type MembershipOperand =
+  | Subquery<Record<string, ScopeField>>
+  | Expression<ScopeField>
+  | ExprOrVal[];
+
 function inOrNotIn(
   expr: Expression<ScopeField>,
-  valuesOrSubquery: Subquery<Record<string, ScopeField>> | ExprOrVal[],
+  operand: MembershipOperand,
   op: 'in' | 'notIn',
 ): ExpressionImpl<BooleanCodecType> {
   const left = expr.buildAst();
-  const leftCodec = codecOf(expr);
   const binaryFn = op === 'in' ? BinaryExpr.in : BinaryExpr.notIn;
 
-  if (Array.isArray(valuesOrSubquery)) {
-    const refs = valuesOrSubquery.map((v) => resolveOperand(v, leftCodec));
+  if (Array.isArray(operand)) {
+    const leftCodec = codecOf(expr);
+    const refs = operand.map((v) => resolveOperand(v, leftCodec));
     return boolExpr(binaryFn(left, ListExpression.of(refs)));
   }
-  return boolExpr(binaryFn(left, SubqueryExpr.of(valuesOrSubquery.buildAst())));
+  const right = operand.buildAst();
+  if (right.kind === 'select') return boolExpr(binaryFn(left, SubqueryExpr.of(right)));
+  if (!('returnType' in operand) || operand.returnType.many !== true) {
+    throw structuredError(
+      'ORM.ARGUMENT_INVALID',
+      `\`${op}\` takes an array of values, a subquery or an expression holding an array, such as a list parameter or a list column; it was given an expression of one value.`,
+      {
+        fix: `Pass the values as an array, as in \`fns.${op}(f.id, [value])\`, or declare the prepared parameter with \`many\`.`,
+        meta: { op },
+      },
+    );
+  }
+  return boolExpr(binaryFn(left, right));
 }
 
 function createBuiltinFunctions(rawCodecInferer: RawCodecInferer) {
@@ -214,14 +262,10 @@ function createBuiltinFunctions(rawCodecInferer: RawCodecInferer) {
       boolExpr(ExistsExpr.exists(subquery.buildAst())),
     notExists: (subquery: Subquery<Record<string, ScopeField>>) =>
       boolExpr(ExistsExpr.notExists(subquery.buildAst())),
-    in: (
-      expr: Expression<ScopeField>,
-      valuesOrSubquery: Subquery<Record<string, ScopeField>> | ExprOrVal[],
-    ) => inOrNotIn(expr, valuesOrSubquery, 'in'),
-    notIn: (
-      expr: Expression<ScopeField>,
-      valuesOrSubquery: Subquery<Record<string, ScopeField>> | ExprOrVal[],
-    ) => inOrNotIn(expr, valuesOrSubquery, 'notIn'),
+    in: (expr: Expression<ScopeField>, operand: MembershipOperand) =>
+      inOrNotIn(expr, operand, 'in'),
+    notIn: (expr: Expression<ScopeField>, operand: MembershipOperand) =>
+      inOrNotIn(expr, operand, 'notIn'),
     raw: createRawSql(rawCodecInferer),
   } satisfies BuiltinFunctions<CodecTypes>;
 }

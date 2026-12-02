@@ -38,7 +38,7 @@ import type {
   UpdateAst,
   WindowFuncExpr,
 } from '@internal/sql-relational-core/ast';
-import { collectOrderedParamRefs } from '@internal/sql-relational-core/ast';
+import { collectOrderedParamRefs, isMembershipInArray } from '@internal/sql-relational-core/ast';
 import type { MysqlCodecDescriptorRegistry } from '@internal/target-mysql/codec-descriptor';
 import { mysqlError } from '@internal/target-mysql/errors';
 import type { MysqlRuntimeTargetMeta } from '@internal/target-mysql/runtime';
@@ -630,6 +630,12 @@ export class MysqlSqlRenderer {
     if (expr.right.kind === 'list' && expr.right.values.length === 0) {
       if (expr.op === 'in') return 'FALSE';
       if (expr.op === 'notIn') return 'TRUE';
+    }
+    if (isMembershipInArray(expr)) {
+      throw this.unsupported(
+        'membership-in-array',
+        `${this.target.displayName} has no arrays, so \`in\` and \`notIn\` take a fixed list of values or a subquery, not a list expression such as a list parameter`,
+      );
     }
     const left = this.grouped(expr.left, ctx);
     const right =

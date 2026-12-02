@@ -17,6 +17,7 @@ import {
   OperationExpr,
   OrExpr,
   ParamRef,
+  PreparedParamRef,
   SelectAst,
   SubqueryExpr,
   TableSource,
@@ -25,12 +26,20 @@ import type { ScopeField } from '../src/expression';
 import { ExpressionImpl } from '../src/expression-impl';
 import { type BuiltinFunctions, createFunctions, type Functions } from '../src/functions';
 
-const int4: ScopeField = { codecId: 'pg/int4@1', nullable: false, codec: { codecId: 'pg/int4@1' } };
-const text: ScopeField = { codecId: 'pg/text@1', nullable: false, codec: { codecId: 'pg/text@1' } };
+const int4 = {
+  codecId: 'pg/int4@1',
+  nullable: false,
+  codec: { codecId: 'pg/int4@1' },
+} satisfies ScopeField;
+const text = {
+  codecId: 'pg/text@1',
+  nullable: false,
+  codec: { codecId: 'pg/text@1' },
+} satisfies ScopeField;
 
-const topLevel = (name: string, field: ScopeField) =>
+const topLevel = <T extends ScopeField>(name: string, field: T) =>
   new ExpressionImpl(IdentifierRef.of(name), field);
-const column = (table: string, name: string, field: ScopeField) =>
+const column = <T extends ScopeField>(table: string, name: string, field: T) =>
   new ExpressionImpl(ColumnRef.of(table, name), field);
 
 const f = () => ({
@@ -295,6 +304,61 @@ describe('createFunctions', () => {
 
       expect(ast.op).toBe('notIn');
       expect(ast.right).toBeInstanceOf(SubqueryExpr);
+    });
+
+    describe('with a list expression', () => {
+      const id = new ExpressionImpl(IdentifierRef.of('id'), {
+        codecId: 'pg/int4@1',
+        nullable: false,
+      } as const);
+      const ids = PreparedParamRef.of('ids', { codecId: 'pg/int4@1', many: true });
+      const listParam = () =>
+        new ExpressionImpl(ids, {
+          codecId: 'pg/int4@1',
+          nullable: false,
+          many: true,
+          elementNullable: false,
+        } as const);
+
+      it('in takes the list expression as its right operand', () => {
+        expect(fns.in(id, listParam()).buildAst()).toEqual(
+          BinaryExpr.in(IdentifierRef.of('id'), ids),
+        );
+      });
+
+      it('notIn takes the list expression as its right operand', () => {
+        expect(fns.notIn(id, listParam()).buildAst()).toEqual(
+          BinaryExpr.notIn(IdentifierRef.of('id'), ids),
+        );
+      });
+
+      it.each(['in', 'notIn'] as const)(
+        '%s refuses an expression of one value with ORM.ARGUMENT_INVALID',
+        (op) => {
+          const one = new ExpressionImpl(IdentifierRef.of('other'), {
+            codecId: 'pg/int4@1',
+            nullable: false,
+          } as const);
+          expect(() => fns[op](id, one as never)).toThrow(
+            expect.objectContaining({ code: 'ORM.ARGUMENT_INVALID', meta: { op } }),
+          );
+        },
+      );
+
+      it('in takes a list column as its right operand', () => {
+        const name = new ExpressionImpl(IdentifierRef.of('name'), {
+          codecId: 'pg/text@1',
+          nullable: false,
+        } as const);
+        const tags = new ExpressionImpl(ColumnRef.of('posts', 'tags'), {
+          codecId: 'pg/text@1',
+          nullable: false,
+          many: true,
+        } as const);
+        expect(fns.in(name, tags).buildAst()).toEqual(
+          BinaryExpr.in(IdentifierRef.of('name'), ColumnRef.of('posts', 'tags')),
+        );
+      });
     });
   });
 });

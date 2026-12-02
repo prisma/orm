@@ -42,6 +42,19 @@ const rows = await db.query(plan);
 
 Run a plan that returns rows with `db.query(plan)`, and a write without `RETURNING` with `db.execute(plan)`, which resolves `{ affectedRows }`. Values go into the query as they are: there is no `param(...)` placeholder for ad-hoc queries. For a statement built once and run many times, use `db.prepare(...)`.
 
+A prepared statement can take a whole list as one parameter, for `in` and `notIn`. Declare it with `many`; one statement then serves every list length:
+
+```typescript
+const byEmail = await db.prepare(
+  { emails: { codecId: 'pg/text@1', many: { elementNullable: false } } },
+  (p) => db.sql.public.user.select('id', 'email').where((f, fns) => fns.in(f.email, p.emails)).build(),
+);
+const rows = await byEmail.query(db.runtime(), { emails: ['ada@example.com', 'grace@example.com'] });
+// SELECT "id" AS "id", "email" AS "email" FROM "public"."user" WHERE "user"."email" = ANY($1::text[])
+```
+
+The right operand of `fns.in` / `fns.notIn` can be any list expression of the left operand's codec: a list parameter, or a list column, as in `fns.in(p.tag, f.tags)` with `p.tag` a scalar parameter declared `{ tag: 'pg/text@1' }`. `fns.eq` / `fns.ne` compare a list column with a list parameter, another list of the same element type, or an array. A list parameter needs `db.scalarList` in the contract's required capabilities. Only PostgreSQL provides it, so SQLite, MySQL and MariaDB have no list parameters. The [PostgreSQL client README](../../packages/3-targets/postgres/9-facade/README.md#prepared-sql-and-orm-rows) gives the rules, and the [ORM client README](../../packages/3-extensions/sql-orm-client/README.md#prepared-row-descriptions) the ORM form `user.id.in(params.ids)`.
+
 ## Type Inference with `ResultType`
 
 **Pattern**: Use `ResultType<typeof plan>` to name the row type of a plan.

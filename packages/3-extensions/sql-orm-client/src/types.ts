@@ -30,10 +30,11 @@ import {
   type SqlTransactionOptions,
   type WhereArg,
 } from '@internal/sql-relational-core/ast';
-import type {
-  CodecExpression,
-  Expression,
-  RawSqlInterpolation,
+import {
+  type CodecExpression,
+  type Expression,
+  isExpression,
+  type RawSqlInterpolation,
 } from '@internal/sql-relational-core/expression';
 import type { BooleanCodecType, BuiltinFunctions } from '@internal/sql-relational-core/functions';
 import type {
@@ -42,11 +43,13 @@ import type {
 } from '@internal/sql-relational-core/index-reference';
 import type { ExecutionContext } from '@internal/sql-relational-core/query-lane-context';
 import type { ComputeColumnJsType, RuntimeScope } from '@internal/sql-relational-core/types';
-import type { ActivitySourceTarget } from '@internal/sql-runtime';
+import { type ActivitySourceTarget, listParameterElementsMayBeNull } from '@internal/sql-runtime';
+import { ifDefined } from '@internal/utils/defined';
 import type { NonExhaustive } from '@internal/utils/types';
 import type { CollectionTables } from './collection-tables';
 import type { HasRow } from './collection-types';
 import { checkedOrderByItem } from './order-by-guards';
+import { ormError } from './orm-errors';
 import { predicateComparison } from './predicate-comparison';
 import { predicateExpression } from './predicate-expression';
 import type { AliasedTable } from './table-scope';
@@ -233,7 +236,15 @@ type NullableColumnOperand<CodecId extends string> = Expression<{
 }> &
   HasComparisonMethods;
 
-export type ComparisonMethodFns<T, CodecId extends string = never> = {
+/** A prepared list parameter that `in` and `notIn` on a scalar field accept: of the field's codec, and neither the list nor its elements null. */
+export type ListParameterOperand<CodecId extends string> = Expression<{
+  codecId: CodecId;
+  nullable: false;
+  many: true;
+  elementNullable: false;
+}>;
+
+export type ComparisonMethodFns<T, CodecId extends string = never, ListOperand = never> = {
   eq(value: T | Expression<{ codecId: CodecId; nullable: boolean; many?: never }>): AnyExpression;
   neq(value: T | Expression<{ codecId: CodecId; nullable: boolean; many?: never }>): AnyExpression;
   gt(value: T | NullableColumnOperand<CodecId>): AnyExpression;
@@ -242,8 +253,8 @@ export type ComparisonMethodFns<T, CodecId extends string = never> = {
   lte(value: T | NullableColumnOperand<CodecId>): AnyExpression;
   // LIKE takes a non-null string pattern, even when the field type T is nullable.
   like(pattern: PredicateOperand<string, CodecId>): AnyExpression;
-  in(values: readonly T[]): AnyExpression;
-  notIn(values: readonly T[]): AnyExpression;
+  in(values: readonly T[] | ListOperand): AnyExpression;
+  notIn(values: readonly T[] | ListOperand): AnyExpression;
   isNull(): AnyExpression;
   isNotNull(): AnyExpression;
   asc: Orderable['asc'];
@@ -265,10 +276,10 @@ export type Orderable = {
  *
  * - `traits: []` → always available (isNull, isNotNull)
  */
-export type ComparisonMethods<T, Traits, CodecId extends string = never> = {
+export type ComparisonMethods<T, Traits, CodecId extends string = never, ListOperand = never> = {
   [K in keyof ComparisonMethodsMeta as [ComparisonMethodsMeta[K]['traits'][number]] extends [Traits]
     ? K
-    : never]: ComparisonMethodFns<PredicateOperand<T, CodecId>, CodecId>[K];
+    : never]: ComparisonMethodFns<PredicateOperand<T, CodecId>, CodecId, ListOperand>[K];
 };
 
 type QueryOperationReturnTraits<
@@ -432,7 +443,8 @@ export type CodecField<
   ComparisonMethods<
     CodecInput<TContract, CodecId> | (Nullable extends true ? null : never),
     CodecTraits<TContract, CodecId>,
-    CodecId
+    CodecId,
+    ListParameterOperand<CodecId>
   > &
   CodecOperations<TContract, CodecId>;
 
@@ -483,8 +495,40 @@ function scalarComparisonMethod(op: BinaryOp) {
 }
 
 function listComparisonMethod(op: BinaryOp) {
-  return ((left, codec) => (values: readonly unknown[]) =>
-    predicateComparison(op, left, paramList(codec, values))) satisfies MethodFactory;
+  return ((left, codec) => (values: unknown) => {
+    const list = predicateExpression(values);
+    if (list === undefined) {
+      if (Array.isArray(values)) return predicateComparison(op, left, paramList(codec, values));
+      throw ormError(
+        'ORM.FILTER_UNSUPPORTED',
+        `ORM ${op} takes an array of values or a list parameter`,
+        { meta: { op } },
+      );
+    }
+    if (codec?.many === true) {
+      throw ormError(
+        'ORM.FILTER_UNSUPPORTED',
+        `ORM ${op} on a list field does not take a list expression; it compares the whole list with each value of a fixed list`,
+        { meta: { op } },
+      );
+    }
+    if (!isExpression(values) || values.returnType.many !== true) {
+      throw ormError(
+        'ORM.FILTER_UNSUPPORTED',
+        `ORM ${op} takes an array of values or a list parameter; it was given an expression of one value`,
+        { meta: { op } },
+      );
+    }
+    if (listParameterElementsMayBeNull(values)) {
+      const parameter = list.kind === 'prepared-param-ref' ? list.name : undefined;
+      throw ormError(
+        'ORM.FILTER_UNSUPPORTED',
+        `ORM ${op} does not take list parameter "${parameter ?? 'unnamed'}", whose elements may be null: a null element makes notIn exclude every row`,
+        { meta: { op, ...ifDefined('parameter', parameter) } },
+      );
+    }
+    return predicateComparison(op, left, list);
+  }) satisfies MethodFactory;
 }
 
 /**
@@ -624,6 +668,27 @@ export type ToManyRelationAccessor<
   count(predicate?: RelationPredicateInput<TContract, RelatedNsId, RelatedModelName>): Orderable;
 };
 
+/** The list parameter `in` and `notIn` accept on a field: none on a list field, which compares whole lists. */
+type FieldListParameterOperand<
+  TContract extends Contract<SqlStorage>,
+  ModelName extends string,
+  FieldName extends string,
+  NsId extends string = never,
+> = [ModelFieldDef<TContract, ModelName, FieldName, NsId>] extends [
+  { readonly many: { readonly elementNullable: boolean } },
+]
+  ? never
+  : ListParameterOperand<FieldCodecId<TContract, ModelName, FieldName, NsId>>;
+
+type ModelFieldDef<
+  TContract extends Contract<SqlStorage>,
+  ModelName extends string,
+  FieldName extends string,
+  NsId extends string = never,
+> = FieldName extends keyof FieldsOf<TContract, ModelName, NsId>
+  ? FieldsOf<TContract, ModelName, NsId>[FieldName]
+  : never;
+
 type ScalarModelAccessor<
   TContract extends Contract<SqlStorage>,
   ModelName extends string,
@@ -640,7 +705,8 @@ type ScalarModelAccessor<
     ComparisonMethods<
       FieldInputJsType<TContract, ModelName, K, NsId>,
       FieldTraits<TContract, ModelName, K, NsId>,
-      FieldCodecId<TContract, ModelName, K, NsId>
+      FieldCodecId<TContract, ModelName, K, NsId>,
+      FieldListParameterOperand<TContract, ModelName, K, NsId>
     > &
     FieldOperations<TContract, NsId, ModelName, K>;
 };
