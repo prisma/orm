@@ -33,6 +33,7 @@ import {
   rmSync,
   symlinkSync,
 } from 'node:fs';
+import { availableParallelism } from 'node:os';
 import { delimiter, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
@@ -140,6 +141,7 @@ function prepareRunFolder(root, tag, runDir) {
     .split('\n')
     .filter((name) => /^tsconfig.*\.json$/.test(name));
   if (rootFiles.length > 0) extract(root, tag, rootFiles, runDir);
+  mkdirSync(join(runDir, 'examples'), { recursive: true });
   if (existsSync(join(root, 'node_modules'))) {
     symlinkSync(join(root, 'node_modules'), join(runDir, 'node_modules'));
   }
@@ -574,15 +576,36 @@ export async function checkExamples({
     .sort(compareCodeUnits);
   const records = readRecords(root).filter((record) => apps.includes(record.app));
   const runDir = startRunFolder(root);
-  const results = [];
+  const results = new Array(apps.length);
   try {
     prepareRunFolder(root, tag, runDir);
-    for (const app of apps) {
-      if (!atTag.has(app)) results.push({ app, skipped: 'it was added after the release' });
-      else if (!current.has(app)) {
-        results.push({ app, skipped: 'it was removed after the release' });
-      } else results.push(await checkApp({ root, tag, app, env, runDir, timeoutMs }));
-    }
+    const toCheck = [];
+    apps.forEach((app, index) => {
+      if (!atTag.has(app)) {
+        results[index] = { app, skipped: 'it was added after the release' };
+      } else if (!current.has(app)) {
+        results[index] = { app, skipped: 'it was removed after the release' };
+      } else {
+        toCheck.push({ app, index });
+      }
+    });
+    const envConcurrency = Number.parseInt(env.API_EXAMPLES_CONCURRENCY ?? '', 10);
+    const concurrency =
+      Number.isFinite(envConcurrency) && envConcurrency > 0
+        ? envConcurrency
+        : Math.max(1, Math.min(availableParallelism(), 4));
+    let cursor = 0;
+    const worker = async () => {
+      while (true) {
+        const slot = cursor++;
+        if (slot >= toCheck.length) return;
+        const { app, index } = toCheck[slot];
+        results[index] = await checkApp({ root, tag, app, env, runDir, timeoutMs });
+      }
+    };
+    await Promise.all(
+      Array.from({ length: Math.min(concurrency, toCheck.length) }, () => worker()),
+    );
   } finally {
     endRunFolder(runDir);
   }
