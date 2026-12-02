@@ -1,0 +1,5 @@
+import { errorMarkerMissing } from '@prisma/orm-framework/errors';
+export { errorMarkerMissing };
+export { errorMarkerMissing as missing };
+const other = 1;
+export { other as errorMarkerMissing };

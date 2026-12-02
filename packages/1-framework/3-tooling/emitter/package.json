@@ -1,7 +1,7 @@
 {
   "name": "@internal/emitter",
   "private": true,
-  "version": "8.0.0-rc.25",
+  "version": "8.0.0-rc.26",
   "license": "Apache-2.0",
   "type": "module",
   "sideEffects": false,
@@ -15,20 +15,20 @@
     "clean": "rm -rf dist dist-tsc dist-tsc-prod coverage .tmp-output"
   },
   "dependencies": {
-    "@internal/contract": "workspace:8.0.0-rc.25",
-    "@internal/framework-components": "workspace:8.0.0-rc.25",
-    "@internal/operations": "workspace:8.0.0-rc.25",
-    "@internal/ts-render": "workspace:8.0.0-rc.25",
-    "@internal/utils": "workspace:8.0.0-rc.25",
+    "@internal/contract": "workspace:8.0.0-rc.26",
+    "@internal/framework-components": "workspace:8.0.0-rc.26",
+    "@internal/operations": "workspace:8.0.0-rc.26",
+    "@internal/ts-render": "workspace:8.0.0-rc.26",
+    "@internal/utils": "workspace:8.0.0-rc.26",
     "arktype": "^2.2.9",
     "prettier": "^3.9.10"
   },
   "devDependencies": {
-    "@repo/test-utils": "workspace:8.0.0-rc.25",
-    "@internal/publish-surface": "workspace:8.0.0-rc.25",
-    "@repo/tsconfig": "workspace:8.0.0-rc.25",
+    "@repo/test-utils": "workspace:8.0.0-rc.26",
+    "@internal/publish-surface": "workspace:8.0.0-rc.26",
+    "@repo/tsconfig": "workspace:8.0.0-rc.26",
     "@types/node": "catalog:",
-    "@repo/tsdown": "workspace:8.0.0-rc.25",
+    "@repo/tsdown": "workspace:8.0.0-rc.26",
     "tsdown": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"
