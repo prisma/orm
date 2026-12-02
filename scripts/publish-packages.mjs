@@ -17,10 +17,11 @@
  *   PUBLISH_CONCURRENCY  Override the parallelism (default 8).
  *
  * Tags:
- *   A `--tag latest` publish is a release: each package goes under the tag
- *   the release plan gives it for the root version (`latest` for every
- *   package on the release candidates). Any other tag applies to every
- *   package.
+ *   A `--tag rc` publish (`RELEASE_TAG`) is a release: each package goes
+ *   under the tag the release plan gives it for the root version, with
+ *   `latest` replaced by `rc` (`rc` for every package on the release
+ *   candidates). `--tag latest` is refused: only the promotion workflow
+ *   moves `latest`. Any other tag applies to every package.
  *
  * Failure semantics:
  *   - If any package fails to publish, the script exits non-zero
@@ -45,6 +46,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { RELEASE_TAG } from './determine-version-utils.ts';
 import { classifyPublishResult, publishTagFor, releaseTagsFor } from './publish-packages-utils.mjs';
 
 const args = process.argv.slice(2);
@@ -85,7 +87,7 @@ const rootDir = dirname(dirname(fileURLToPath(import.meta.url)));
 const rootVersion = JSON.parse(readFileSync(join(rootDir, 'package.json'), 'utf-8')).version;
 
 const tags =
-  tag === 'latest'
+  tag === RELEASE_TAG
     ? releaseTagsFor({
         rootDir,
         rootVersion,
