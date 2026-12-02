@@ -278,12 +278,12 @@ type EqualityCondition<
   ConditionCodecId extends string,
   FieldNullable extends boolean,
 > = {
-  (value: Extract<T, null>): FieldCondition<ConditionCodecId, false>;
-  (value: Exclude<T, null>): FieldCondition<ConditionCodecId, FieldNullable>;
-  (
+  method(value: Extract<T, null>): FieldCondition<ConditionCodecId, false>;
+  method(value: Exclude<T, null>): FieldCondition<ConditionCodecId, FieldNullable>;
+  method(
     value: T | Expression<{ codecId: CodecId; nullable: boolean; many?: never }>,
   ): FieldCondition<ConditionCodecId, true>;
-};
+}['method'];
 
 type OrderCondition<
   T,
@@ -291,19 +291,19 @@ type OrderCondition<
   ConditionCodecId extends string,
   FieldNullable extends boolean,
 > = {
-  (value: Exclude<T, null>): FieldCondition<ConditionCodecId, FieldNullable>;
-  (value: T | NullableColumnOperand<CodecId>): FieldCondition<ConditionCodecId, true>;
-};
+  method(value: Exclude<T, null>): FieldCondition<ConditionCodecId, FieldNullable>;
+  method(value: T | NullableColumnOperand<CodecId>): FieldCondition<ConditionCodecId, true>;
+}['method'];
 
 type MembershipCondition<
   T,
   ConditionCodecId extends string,
   FieldNullable extends boolean,
   ListOperand,
-> = {
-  (values: readonly Exclude<T, null>[] | ListOperand): FieldCondition<ConditionCodecId, FieldNullable>;
-  (values: readonly T[]): FieldCondition<ConditionCodecId, true>;
-};
+> =  {
+  method(values: readonly Exclude<T, null>[] | ListOperand): FieldCondition<ConditionCodecId, FieldNullable>;
+  method(values: readonly T[]): FieldCondition<ConditionCodecId, true>;
+}['method'];
 
 export type ComparisonMethodFns<
   T,
