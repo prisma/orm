@@ -1648,7 +1648,7 @@ With the guard, the deploy of the release that upgrades Prisma signs, which is t
 
 1. Merge the upgrade. Merge nothing else until the last step.
 2. Let the deploy run. Its `prisma db migrate` stops with `MIGRATION.SIGNATURE_NOT_IN_GRAPH` and applies no migration; on PostgreSQL and SQLite it has first moved Prisma's own tables. The deploy stops there, and the application already running keeps serving.
-3. Sign the database: `prisma db sign --no-advance-ref`, with `--force` where its change policy permits only migrations.
+3. Sign the database: `prisma db sign --no-advance-ref`, with `--force` where its change policy permits only migrations. If step 4 gave the release a migration, name the directory of the migration before it, as step 4 says, so that `db migrate` then applies that migration.
 4. Run the deploy again.
 
 Do not sign before the merge. Until the upgrade is merged, any other merge deploys the earlier release, and that release does not work against a database this release signed. On PostgreSQL and SQLite its `prisma db migrate` does not see the tables `db sign` moved, creates new, empty ones and applies every migration again (`prisma-tables-move-to-prisma-schema`). On MySQL, MariaDB and MongoDB it finds a signature that none of its migrations leads to, and stops.

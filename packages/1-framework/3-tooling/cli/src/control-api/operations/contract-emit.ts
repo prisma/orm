@@ -207,6 +207,15 @@ export async function executeContractEmit(
             writtenPaths.map((path) => ({ spaceId, path })),
           )
         : [];
+    await unlessAborted(mkdir(dirname(outputJsonPath), { recursive: true }));
+    await publishContractArtifactPair({
+      outputJsonPath,
+      outputDtsPath,
+      contractJson: emitResult.contractJson,
+      contractDts: emitResult.contractDts,
+      publicationToken: String(process.hrtime.bigint()),
+    });
+
     const rewrittenSnapshot =
       updateSnapshotProfile && outputPath === undefined
         ? await unlessAborted(
@@ -219,15 +228,6 @@ export async function executeContractEmit(
             }),
           )
         : undefined;
-
-    await unlessAborted(mkdir(dirname(outputJsonPath), { recursive: true }));
-    await publishContractArtifactPair({
-      outputJsonPath,
-      outputDtsPath,
-      contractJson: emitResult.contractJson,
-      contractDts: emitResult.contractDts,
-      publicationToken: String(process.hrtime.bigint()),
-    });
 
     const validationWarning = validateContractDeps(
       [
