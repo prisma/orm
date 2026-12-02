@@ -3,7 +3,7 @@
  */
 
 import { readFileSync, writeFileSync } from 'node:fs';
-import { computeProfileHash } from '@internal/contract/hashing';
+import { computeProfileHash } from '@prisma/orm-framework/contract/hashing';
 import { join } from 'pathe';
 import { describe, expect, it } from 'vitest';
 import { withTempDir } from '../utils/cli-test-helpers';
