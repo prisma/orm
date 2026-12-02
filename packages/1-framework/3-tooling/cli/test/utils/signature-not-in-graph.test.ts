@@ -530,6 +530,25 @@ describe('errorSignatureOutsideGraph on a database an earlier release migrated, 
     });
   });
 
+  it('counts a migration its ledger records twice once, and gives the recovery of a database off its graph', () => {
+    const appliedTwice = [
+      applied('20261001T0000_initial', null, HASH_OLD_INITIAL),
+      applied('20261001T0000_initial', HASH_OLD_INITIAL, HASH_OLD_INITIAL),
+    ];
+
+    expect(earlierRelease(appliedTwice)).toEqual({
+      why: whyFor(
+        HASH_OLD_INITIAL,
+        'The one migration its ledger records, 20261001T0000_initial, is still on disk under the same name, but with another hash: either an earlier release, which computed contract hashes by other rules, applied it, or it has since been planned again with different content.',
+      ),
+      fix: [MOVE_WITH_DB_UPDATE, `  ${DRY_RUN}`, `  ${RECONCILE}`].join('\n'),
+      nextActions: [
+        { kind: 'run-command', label: 'Preview the changes', command: DRY_RUN },
+        { kind: 'run-command', label: 'Reconcile the database', command: RECONCILE },
+      ],
+    });
+  });
+
   it('gives the recovery of a database off its graph when an extension space is not at its head, since db sign would sign it there', () => {
     expect(earlierRelease(oldLedger, { everyOtherExtensionAtHead: false })).toEqual({
       why: whyFor(HASH_OLD_LATEST, EVERY_MIGRATION),
@@ -644,13 +663,28 @@ describe('errorSignatureOutsideGraph on a database an earlier release migrated, 
       );
     });
 
+    it('signs it when the one migration it ships put it at its head, since its user cannot plan that migration again', () => {
+      const installedByOneMigration = oldLedger.slice(0, 1);
+
+      expect(
+        earlierRelease(installedByOneMigration, {
+          ...extension,
+          graph: buildGraph([entry(EMPTY_CONTRACT_HASH, HASH_A, '20261001T0000_initial')]),
+          targetHash: HASH_A,
+          owner: extensionOwner(),
+        }),
+      ).toEqual({
+        why: `The database's contract signature names ${HASH_OLD_INITIAL}, which no migration in migrations/pgvector starts or ends at. The one migration its ledger records, 20261001T0000_initial, is still on disk under the same name, but with another hash: an earlier release, which computed contract hashes by other rules, applied it, and the signature names the hash that release computed.`,
+        ...signAdvice('{bin} db sign --no-advance-ref --db <url>', '{bin} db migrate --db <url>'),
+      });
+    });
+
     it.each([
       [
         'its ledger puts it behind its head',
         oldLedger,
         { graph: graphWithThird, targetHash: HASH_EMITTED },
       ],
-      ['its ledger records one migration', oldLedger.slice(0, 1), { targetHash: HASH_A }],
       [
         'the application has no signature',
         oldLedger,

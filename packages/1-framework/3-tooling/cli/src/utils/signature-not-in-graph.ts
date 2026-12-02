@@ -213,28 +213,36 @@ function appliedWithEarlierHashRules({
   return placed ? edges.at(-1) : undefined;
 }
 
-/** With one applied migration, a migration planned again after it was applied gives the same ledger, and `db sign`, which lets extra schema pass, could record a contract the database does not match. */
-function ledgerTellsHashRulesApart(ledger: readonly LedgerEntryRecord[]): boolean {
-  return ledger.length >= 2;
+function appliedMigrationNames(ledger: readonly LedgerEntryRecord[]): readonly string[] {
+  return [...new Set(ledger.map((applied) => applied.migrationName))];
 }
 
-/** Whether the space's ledger puts it at `headHash` under the earlier hash rules, on two or more applied migrations. */
+/**
+ * With one applied migration, an application migration planned again after it was applied gives the same ledger, and `db sign`, which lets extra schema pass, could record a contract the database does not match. An extension's migrations come with the extension, so its user cannot plan one again.
+ */
+function ledgerTellsHashRulesApart(
+  owner: SpaceOwner,
+  ledger: readonly LedgerEntryRecord[],
+): boolean {
+  return owner.kind === 'extension' || appliedMigrationNames(ledger).length >= 2;
+}
+
+/** Whether an extension space's ledger puts it at `headHash` under the earlier hash rules. */
 export function atHeadByEarlierHashRules(
   space: SpaceLedger & { readonly headHash: string },
 ): boolean {
-  const lastApplied = appliedWithEarlierHashRules(space);
-  return (
-    lastApplied?.to === space.headHash &&
-    space.ledger !== undefined &&
-    ledgerTellsHashRulesApart(space.ledger)
-  );
+  return appliedWithEarlierHashRules(space)?.to === space.headHash;
 }
 
-function earlierHashRulesCause(ledger: readonly LedgerEntryRecord[]): string {
-  const [only] = ledger;
-  return ledger.length === 1 && only !== undefined
-    ? `The one migration its ledger records, ${only.migrationName}, is still on disk under the same name, but with another hash: either an earlier release, which computed contract hashes by other rules, applied it, or it has since been planned again with different content.`
-    : 'Every migration its ledger records is still on disk under the same name, but with another hash: an earlier release, which computed contract hashes by other rules, applied them, and the signature names the hash that release computed.';
+function earlierHashRulesCause(owner: SpaceOwner, ledger: readonly LedgerEntryRecord[]): string {
+  const [only, ...others] = appliedMigrationNames(ledger);
+  if (only === undefined || others.length > 0) {
+    return 'Every migration its ledger records is still on disk under the same name, but with another hash: an earlier release, which computed contract hashes by other rules, applied them, and the signature names the hash that release computed.';
+  }
+  const onDisk = `The one migration its ledger records, ${only}, is still on disk under the same name, but with another hash:`;
+  return ledgerTellsHashRulesApart(owner, ledger)
+    ? `${onDisk} an earlier release, which computed contract hashes by other rules, applied it, and the signature names the hash that release computed.`
+    : `${onDisk} either an earlier release, which computed contract hashes by other rules, applied it, or it has since been planned again with different content.`;
 }
 
 /** The application space's target as the command was given it, and its emitted contract. */
@@ -320,13 +328,13 @@ export function errorSignatureOutsideGraph(
   const signingArgs =
     contractArgs !== undefined &&
     found.ledger !== undefined &&
-    ledgerTellsHashRulesApart(found.ledger) &&
+    ledgerTellsHashRulesApart(owner, found.ledger) &&
     found.everyOtherExtensionAtHead
       ? contractArgs
       : undefined;
   const cause =
     contractArgs !== undefined && found.ledger !== undefined
-      ? earlierHashRulesCause(found.ledger)
+      ? earlierHashRulesCause(owner, found.ledger)
       : owner.kind === 'extension'
         ? extensionCause(spaceId)
         : history === undefined

@@ -20,6 +20,8 @@ const APP_OLD_A = '1'.repeat(64);
 const APP_OLD_B = '2'.repeat(64);
 const EXT_OLD_MIDDLE = '3'.repeat(64);
 const EXT_OLD_HEAD = '4'.repeat(64);
+const EXT_LATER = '7'.repeat(64);
+const EXT_OLD_LATER = '5'.repeat(64);
 
 const CREATE_TABLE: MigrationPlanOperation = {
   id: 'table.post',
@@ -91,6 +93,15 @@ const pgvectorTwoMigrations = space({
   packages: [
     migration(EMPTY_CONTRACT_HASH, EXT_MIDDLE, '20260101T0000_ext_initial'),
     migration(EXT_MIDDLE, EXT_HEAD, '20260102T0000_ext_second'),
+  ],
+  head: EXT_HEAD,
+});
+const pgvectorThreeMigrations = space({
+  spaceId: 'pgvector',
+  packages: [
+    migration(EMPTY_CONTRACT_HASH, EXT_MIDDLE, '20260101T0000_ext_initial'),
+    migration(EXT_MIDDLE, EXT_LATER, '20260102T0000_ext_second'),
+    migration(EXT_LATER, EXT_HEAD, '20260103T0000_ext_third'),
   ],
   head: EXT_HEAD,
 });
@@ -301,6 +312,9 @@ describe('planEverySpace', () => {
     ledgerRow('pgvector', '20260101T0000_ext_initial', EXT_OLD_MIDDLE),
     ledgerRow('pgvector', '20260102T0000_ext_second', EXT_OLD_HEAD),
   ];
+  const extensionInstalledByEarlierRelease = [
+    ledgerRow('pgvector', '20260101T0000_ext_initial', EXT_OLD_HEAD),
+  ];
   const SIGN_AND_MIGRATE = ['{bin} db sign --no-advance-ref', '{bin} db migrate'];
   const RECONCILE = [`{bin} db update --to ${APP_B} --dry-run`, `{bin} db update --to ${APP_B}`];
 
@@ -315,17 +329,24 @@ describe('planEverySpace', () => {
   });
 
   it.each([
-    ['its signature is at its head', pgvector, signatureAt(EXT_HEAD)],
+    ['its signature is at its head', pgvector, signatureAt(EXT_HEAD), []],
     [
       'its ledger puts it at its head by the earlier rules',
       pgvectorTwoMigrations,
       signatureAt(EXT_OLD_HEAD),
+      extensionSignedByEarlierRelease,
+    ],
+    [
+      'the one migration it ships put it at its head by the earlier rules',
+      pgvector,
+      signatureAt(EXT_OLD_HEAD),
+      extensionInstalledByEarlierRelease,
     ],
   ] as const)(
     'advises signing the application space when an extension space is at its head: %s',
-    async (_, extension, signature) => {
+    async (_, extension, signature, extensionLedger) => {
       const readLedger = vi.fn(async (spaceId: string) =>
-        spaceId === 'app' ? appSignedByEarlierRelease : extensionSignedByEarlierRelease,
+        spaceId === 'app' ? appSignedByEarlierRelease : extensionLedger,
       );
 
       const result = await planned({
@@ -359,9 +380,12 @@ describe('planEverySpace', () => {
     ['has never been migrated', pgvectorTwoMigrations, undefined, []],
     [
       'is behind its head by its ledger under the earlier rules',
-      pgvectorTwoMigrations,
-      signatureAt(EXT_OLD_MIDDLE),
-      extensionSignedByEarlierRelease.slice(0, 1),
+      pgvectorThreeMigrations,
+      signatureAt(EXT_OLD_LATER),
+      [
+        ledgerRow('pgvector', '20260101T0000_ext_initial', EXT_OLD_MIDDLE),
+        ledgerRow('pgvector', '20260102T0000_ext_second', EXT_OLD_LATER),
+      ],
     ],
   ] as const)(
     'gives the recovery of a database off its graph when an extension space %s, since db sign would sign it at its head',
@@ -396,6 +420,24 @@ describe('planEverySpace', () => {
     expect(commandsOf(result)).toEqual([
       `{bin} db sign ${APP_A} --no-advance-ref`,
       '{bin} db migrate --to production',
+    ]);
+  });
+
+  it('advises signing an extension that one migration installed under the earlier rules', async () => {
+    const result = await planned({
+      extensions: [pgvector],
+      signatures: new Map([
+        ['app', signatureAt(APP_A)],
+        ['pgvector', signatureAt(EXT_OLD_HEAD)],
+      ]),
+      appTargetHash: APP_A,
+      readLedger: async (spaceId) =>
+        spaceId === 'pgvector' ? extensionInstalledByEarlierRelease : [],
+    });
+
+    expect(commandsOf(result)).toEqual([
+      `{bin} db sign ${APP_A} --no-advance-ref`,
+      `{bin} db migrate --to ${APP_A}`,
     ]);
   });
 
