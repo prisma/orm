@@ -1029,6 +1029,15 @@ function isSnapshotDirectory(dir: string): boolean {
   return HASH.test(basename(dir)) && basename(dirname(dir)) === 'snapshots';
 }
 
+/** Whether the link at `path` is a snapshot directory or its `contract.json`, and the walk would read a contract there. */
+function holdsSnapshotContract(root: string, path: string): boolean {
+  const contract = isSnapshotDirectory(path) ? join(path, 'contract.json') : path;
+  if (snapshotDirectoryHash(contract) === undefined) return false;
+  const probe = emptyFiles();
+  classify(root, contract, probe, [], relative(root, contract));
+  return probe.contracts.length > 0;
+}
+
 function isInSnapshotDirectory(root: string, path: string): boolean {
   for (let dir = path; dir !== root && isInside(root, dir); dir = dirname(dir))
     if (isSnapshotDirectory(dir)) return true;
@@ -1171,7 +1180,7 @@ function visit(
   }
 }
 
-/** Stops on a symbolic link to stored files the walk does not reach, outside the project root or inside it where the walk skips, and on a link inside the root to a place the walk reads as another kind of file than at the link, or that holds a snapshot the walk would not rename through the link, and on a link inside the root into a snapshot directory, which the rename would leave pointing at nothing; the script does not follow links. A link to the root or a folder above it leads back to the project itself and never stops the run. */
+/** Stops on a symbolic link to stored files the walk does not reach, outside the project root or inside it where the walk skips, and on a link inside the root to a place the walk reads as another kind of file than at the link, or that holds a snapshot the walk would not rename through the link, and on a link inside the root into a snapshot directory, which the rename would leave pointing at nothing; the script does not follow links. A link to the root or a folder above it leads back to the project itself and stops the run only when it is a snapshot directory or its `contract.json` and a contract is read there. */
 function checkLink(root: string, path: string, name: string, stops: string[]): void {
   let target: string;
   try {
@@ -1180,6 +1189,11 @@ function checkLink(root: string, path: string, name: string, stops: string[]): v
     return;
   }
   const realRoot = realpathSync(root);
+  const snapshotStop = `${relative(root, path)}: is a symbolic link to ${relative(realRoot, target) || '.'}, and holds a migration snapshot at the link; the script renames each snapshot directory to its new storage hash, and through a link the snapshot would keep its old name. Replace the link with what it points to`;
+  if (holdsSnapshotContract(root, path)) {
+    stops.push(snapshotStop);
+    return;
+  }
   if (isInside(target, realRoot)) return;
   const inside = isInside(realRoot, target);
   const reached =
@@ -1188,9 +1202,7 @@ function checkLink(root: string, path: string, name: string, stops: string[]): v
   const intoSnapshot = inside && isInSnapshotDirectory(realRoot, target);
   const reading = inside && reached ? linkReading(root, path, realRoot, target, name) : undefined;
   if (reading === 'snapshot') {
-    stops.push(
-      `${relative(root, path)}: is a symbolic link to ${relative(realRoot, target)}, and holds a migration snapshot at the link; the script renames each snapshot directory to its new storage hash, and through a link the snapshot would keep its old name. Replace the link with what it points to`,
-    );
+    stops.push(snapshotStop);
     return;
   }
   if (intoSnapshot) {
@@ -1226,7 +1238,7 @@ function checkLink(root: string, path: string, name: string, stops: string[]): v
   );
 }
 
-/** Whether the walk, which reaches the target of the link at `path`, reads the stored files there as it would at the link's own place. A link that holds a snapshot at the link that the target does not hold under the same hash, or that is itself a snapshot directory or its `contract.json`, reads as `snapshot`: the script renames a snapshot directory to the new hash, and renaming the target leaves the link's own name. */
+/** Whether the walk, which reaches the target of the link at `path`, reads the stored files there as it would at the link's own place. A link that holds a snapshot at the link that the target does not hold under the same hash reads as `snapshot`: the script renames a snapshot directory to the new hash, and renaming the target leaves the link's own name. */
 function linkReading(
   root: string,
   path: string,
@@ -1246,8 +1258,6 @@ function linkReading(
     classify(root, path, atLink, stopsAtLink, relative(root, path));
     classify(realRoot, target, atTarget, stopsAtTarget, relative(realRoot, target));
   }
-  const isSnapshotPlace = isSnapshotDirectory(path) || snapshotDirectoryHash(path) !== undefined;
-  if (isSnapshotPlace && atLink.contracts.length > 0) return 'snapshot';
   const snapshotAtTarget = new Map(
     atTarget.contracts.map((file) => [
       relative(target, file.path),

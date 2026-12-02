@@ -270,3 +270,30 @@ describe('a link to the snapshots folder itself', () => {
     );
   });
 });
+
+describe('a snapshot directory that links to the project root', () => {
+  it('is reported when the root holds its contract, and nothing changes', () => {
+    const root = copyFixture('before', 'postgres-app');
+    const snapshot = `migrations/snapshots/${NAMED_HASH}`;
+    for (const file of ['contract.json', 'contract.d.ts']) {
+      renameSync(join(root, snapshot, file), join(root, file));
+      withProfileAndExecutionHashesItsContentGives(root, file);
+    }
+    rmSync(join(root, snapshot), { recursive: true });
+    symlinkSync(root, join(root, snapshot));
+    const before = readTree(root);
+    const run = runScript(root);
+    expect({ status: run.status, stderr: run.stderr, tree: readTree(root) }).toEqual({
+      status: 1,
+      stderr: snapshotLinkStop(snapshot, '.'),
+      tree: before,
+    });
+  });
+
+  it('is not reported when the link is not a snapshot directory', () => {
+    const root = copyFixture('before', 'postgres-app');
+    symlinkSync(root, join(root, 'migrations/back'));
+    const run = runScript(root);
+    expect({ status: run.status, stderr: run.stderr }).toEqual({ status: 0, stderr: '' });
+  });
+});
