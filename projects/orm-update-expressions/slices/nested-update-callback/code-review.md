@@ -4,8 +4,8 @@ Maintained by the reviewer. The orchestrator writes only "Subagent IDs" and "Orc
 
 ## Subagent IDs
 
-- Implementer: (set on dispatch 1)
-- Reviewer: (set on the first review)
+- Implementer: one agent, started for dispatch 1 and resumed for every later round. Its ID is held by the orchestrator session.
+- Reviewer: one agent, started for the review of dispatch 1 and resumed for every later round. Its ID is held by the orchestrator session.
 
 ## Scoreboard
 
@@ -80,3 +80,6 @@ The probes' output (SQL, parameters and stored rows) is in the gitignored `wip/p
 
 - 2026-12-02. The operator settled the slice spec's three open questions before the build: the object form's type changes on a relation the record holds the key for; slice 7 owns a nested callback's read of a field in a variant's own table; the MySQL and MariaDB containers may be started from this worktree.
 - The Drive trace emitter is outside this worktree, which the operator's instructions put off limits, so no trace event is emitted in this session.
+- 2026-12-02, after round 1 of dispatch 1. Pull request #31299 merged, and the branch was rebased with `git rebase --onto origin/main 7203ec41c55a4`. The commit the round-1 note calls `26912e6ac02ad` is now `9ce18efb313e0`. From here the diff is measured against `origin/main`; the content is the same as against `7203ec41c55a4`.
+- R1-1 is narrowed. The implementer adds the test for a relation callback inside the returned object. It does not add a test for a field a variant keeps in the base table copied to a non-null field: that call is refused by the nullability check, which the test "a nullable expression for a non-null field" already holds in place, and the slice has a line maximum. The row stays in the spec's edge-case table as a measured fact.
+- R1-2, R1-3 and R1-4 go to the implementer as filed.
