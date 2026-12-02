@@ -1733,7 +1733,7 @@ Without `CASCADE`, PostgreSQL refuses and names the object when something outsid
 
 #### Check each database before the deploy
 
-The checks above run in the deploy of the upgrade, and several need an administrator to fix. Find them before that deploy. Run these read-only queries against each PostgreSQL database, connected as the role that will run the deploy's `prisma` commands. Each mirrors one check of the command, and returns a row only when that check would stop it. A database with no `prisma_contract` returns no row from the queries that name it; the command creates `prisma` there.
+The checks above run in the deploy of the upgrade, and several need an administrator to fix. Find them before that deploy. Run these read-only queries against each PostgreSQL database, connected as the role that will run the deploy's `prisma` commands. Queries 1 to 6 each mirror one check of the command, and return a row only when that check would stop it. Query 7 is different: it lists a schema named `prisma` and what it holds, which is not by itself a problem. A database with no `prisma_contract` returns no row from the queries that name it; the command creates `prisma` there.
 
 ```sql
 -- 1. The role lacks the privileges of the owner of prisma_contract or of one of its tables
@@ -1752,12 +1752,17 @@ WHERE to_regnamespace('prisma_contract') IS NOT NULL
   AND NOT has_database_privilege(current_database(), 'CREATE')
   AND NOT (SELECT rolsuper FROM pg_roles WHERE rolname = current_user);
 
--- 3. prisma_contract holds something other than marker, ledger, contract and ledger_id_seq
-SELECT pg_describe_object(classid, objid, objsubid) AS object FROM pg_depend
-WHERE refclassid = 'pg_namespace'::regclass AND refobjid = to_regnamespace('prisma_contract') AND deptype = 'n'
-  AND NOT (classid = 'pg_class'::regclass AND objid IN (
-    to_regclass('prisma_contract.marker'), to_regclass('prisma_contract.ledger'),
-    to_regclass('prisma_contract.contract'), to_regclass('prisma_contract.ledger_id_seq')));
+-- 3. prisma_contract holds something other than the tables marker, ledger and contract and the sequences their columns own
+SELECT pg_describe_object(d.classid, d.objid, d.objsubid) AS object FROM pg_depend d
+WHERE d.refclassid = 'pg_namespace'::regclass AND d.refobjid = to_regnamespace('prisma_contract') AND d.deptype = 'n'
+  AND NOT (d.classid = 'pg_class'::regclass AND d.objid IN (
+    SELECT c.oid FROM pg_class c
+    WHERE c.relnamespace = to_regnamespace('prisma_contract') AND c.relkind = 'r'
+      AND c.relname IN ('marker', 'ledger', 'contract')
+    UNION ALL
+    SELECT dep.objid FROM pg_depend dep JOIN pg_class t ON t.oid = dep.refobjid
+    WHERE dep.classid = 'pg_class'::regclass AND dep.refclassid = 'pg_class'::regclass
+      AND dep.deptype IN ('a', 'i') AND t.relnamespace = to_regnamespace('prisma_contract')));
 
 -- 4. An object outside marker depends on it, on its row type or on the array of its row type
 SELECT DISTINCT pg_describe_object(d.classid, d.objid, d.objsubid) AS object
