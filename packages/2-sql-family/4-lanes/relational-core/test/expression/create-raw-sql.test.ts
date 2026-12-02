@@ -183,6 +183,20 @@ describe('createRawSql factory', () => {
       expect(expr.returnType).toEqual({ codecId: 'pg/timestamptz', nullable: true });
     });
 
+    it('a list declaration carries many, its element nullability and the list codec on returnType', () => {
+      const expr = rawSql`ARRAY['a', NULL]`.returns({
+        codecId: 'pg/text@1',
+        many: { elementNullable: true },
+      });
+      expect(expr.returnType).toEqual({
+        codecId: 'pg/text@1',
+        nullable: false,
+        many: true,
+        elementNullable: true,
+        codec: { codecId: 'pg/text@1', many: true },
+      });
+    });
+
     it('returnType matches the RawExpr.returns field', () => {
       const expr = rawSql`now()`.returns({ codecId: 'pg/text', nullable: true });
       const rawExpr = expr.buildAst() as RawExpr;

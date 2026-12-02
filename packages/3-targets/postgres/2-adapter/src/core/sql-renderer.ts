@@ -25,6 +25,7 @@ import {
   type FunctionCallExpr,
   type InsertAst,
   type InsertValue,
+  isMembershipInArray,
   type JoinAst,
   type JoinOnExpr,
   type JsonArrayAggExpr,
@@ -112,6 +113,14 @@ const POSTGRES_PARAMETER_READ_AS: ReadonlyMap<string, string> = new Map([
 ]);
 
 /**
+ * Cast names for data types whose base name means a length of one: `character` is `character(1)` and `bit` is `bit(1)`, so `$1::character` would truncate the value. These names carry no length.
+ */
+const POSTGRES_LENGTHLESS_CAST_NAMES: ReadonlyMap<string, string> = new Map([
+  [pgChar.id, 'bpchar'],
+  [pgBit.id, 'varbit'],
+]);
+
+/**
  * A parameter's cast names its data type's base name, which leaves out its parameters: an explicit
  * cast to `varchar(n)` truncates and to `numeric(p,s)` rounds. A data type whose name is its catalog
  * text has no base name, so its parameter is never cast, in any position, and the column's own input
@@ -149,7 +158,9 @@ function renderTypedParam(
   const arraySuffix = many ? '[]' : '';
   if (forceCast || !POSTGRES_INFERRABLE_DATA_TYPES.has(dataType.id) || many) {
     const params = isPlainRecord(typeParams) ? typeParams : undefined;
-    const baseName = sqlBaseName(dataType, dataTypeParams(dataType, params));
+    const baseName =
+      POSTGRES_LENGTHLESS_CAST_NAMES.get(dataType.id) ??
+      sqlBaseName(dataType, dataTypeParams(dataType, params));
     const readAs = POSTGRES_PARAMETER_READ_AS.get(dataType.id);
     const readAsCast = readAs === undefined ? '' : `::${readAs}${arraySuffix}`;
     return `$${index}${readAsCast}::${baseName}${arraySuffix}`;
@@ -538,6 +549,44 @@ function isAtomicExpressionKind(kind: AnyExpression['kind']): boolean {
   }
 }
 
+/** Predicates that bind looser than a comparison, so an operand of one kind is grouped. `AND` and `OR` render their own parentheses. */
+const PREDICATE_KINDS: ReadonlySet<AnyExpression['kind']> = new Set([
+  'binary',
+  'not',
+  'null-check',
+  'exists',
+]);
+
+/** A comparison's left operand, grouped when it is a predicate, an operation or a subquery. */
+function groupedLeftOperand(node: AnyExpression, rendered: string): string {
+  return PREDICATE_KINDS.has(node.kind) || node.kind === 'operation' || node.kind === 'subquery'
+    ? `(${rendered})`
+    : rendered;
+}
+
+/** A comparison's right operand, grouped when it is a predicate. Operations and raw SQL render as written, as the stored migration checks expect. */
+function groupedRightOperand(node: AnyExpression, rendered: string): string {
+  return PREDICATE_KINDS.has(node.kind) ? `(${rendered})` : rendered;
+}
+
+function renderListOperandMembership(
+  expr: BinaryExpr,
+  contract: PostgresContract,
+  pim: ParamIndexMap,
+): string {
+  if (expr.left.kind === 'list') {
+    throw adapterError(
+      'RUNTIME.AST_UNSUPPORTED',
+      'A row value cannot be tested for membership in a list expression: `in` and `notIn` take a list expression only with a single value on the left.',
+      { meta: { target: 'postgres', feature: 'row-membership-in-array' } },
+    );
+  }
+  const left = renderExpr(expr.left, contract, pim);
+  const leftRendered = groupedLeftOperand(expr.left, left);
+  const right = renderExpr(expr.right, contract, pim);
+  return expr.op === 'in' ? `${leftRendered} = ANY(${right})` : `${leftRendered} <> ALL(${right})`;
+}
+
 function renderBinary(expr: BinaryExpr, contract: PostgresContract, pim: ParamIndexMap): string {
   if (expr.right.kind === 'list' && expr.right.values.length === 0) {
     if (expr.op === 'in') {
@@ -547,11 +596,13 @@ function renderBinary(expr: BinaryExpr, contract: PostgresContract, pim: ParamIn
       return 'TRUE';
     }
   }
+  if (isMembershipInArray(expr)) {
+    return renderListOperandMembership(expr, contract, pim);
+  }
 
   const leftExpr = expr.left;
   const left = renderExpr(leftExpr, contract, pim);
-  const leftRendered =
-    leftExpr.kind === 'operation' || leftExpr.kind === 'subquery' ? `(${left})` : left;
+  const leftRendered = groupedLeftOperand(leftExpr, left);
 
   const rightNode = expr.right;
   let right: string;
@@ -577,9 +628,11 @@ function renderBinary(expr: BinaryExpr, contract: PostgresContract, pim: ParamIn
     case 'prepared-param-ref':
       right = renderParamRef(rightNode, pim);
       break;
-    default:
-      right = renderExpr(rightNode, contract, pim);
+    default: {
+      const rendered = renderExpr(rightNode, contract, pim);
+      right = groupedRightOperand(rightNode, rendered);
       break;
+    }
   }
 
   const operatorMap: Record<BinaryExpr['op'], string> = {

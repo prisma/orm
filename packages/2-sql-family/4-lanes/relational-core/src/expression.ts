@@ -24,11 +24,10 @@ export type ScopeField = {
   codecId: string;
   nullable: boolean;
   /**
-   * Marks a list-typed (scalar-array) field. When `true`, the field is an
-   * array of `codecId`-typed elements; list operations target it and the
-   * element type is `codecId`. Absent/`false` for scalar fields. Carried so
-   * `X` and `X[]` stay distinct at the type level (a list expression is not
-   * assignable to a scalar `CodecExpression` slot).
+   * Marks an expression whose value is an array of `codecId`-typed elements, such as a list
+   * column or a prepared list parameter. Absent/`false` for one value. Carried so `X` and `X[]`
+   * stay distinct at the type level (a list expression is not assignable to a scalar
+   * `CodecExpression` slot) and so `in`, `notIn`, `eq` and `ne` can tell an array operand apart.
    */
   many?: boolean;
   /**
@@ -48,7 +47,11 @@ export type StorageColumnScopeField<
 > = {
   codecId: Column['codecId'];
   nullable: Column['nullable'];
-} & (Column extends { many: true } ? { many: true } : Record<never, never>) &
+} & (Column extends { readonly many: { readonly elementNullable: infer E extends boolean } }
+  ? { many: true; elementNullable: E }
+  : Column extends { readonly many: true }
+    ? { many: true }
+    : Record<never, never>) &
   ([Input] extends [never] ? Record<never, never> : { input?: Input });
 
 export type CodecTypesBase = Record<string, { readonly input: unknown; readonly output: unknown }>;
@@ -117,15 +120,17 @@ export type ComparisonOperand<CodecId extends string, Nullable extends boolean, 
   | NullSuffix<Nullable>;
 
 /**
- * A list-typed expression: an {@link Expression} whose element codec is
- * `CodecId` and whose `returnType` carries `many: true`. The element identity
- * is the codec id, so list operations stay generic over the element type while
- * tying any element argument back to this list's `CodecId`.
+ * A list-typed expression: an {@link Expression} whose element codec is `CodecId` and whose `returnType` carries `many: true`. The element identity is the codec id, so list operations stay generic over the element type while tying any element argument back to this list's `CodecId`. `ElementNullable` defaults to `boolean`, which reads as elements that may be `null`.
  */
-export type ScalarListExpression<CodecId extends string, Nullable extends boolean> = Expression<{
+export type ScalarListExpression<
+  CodecId extends string,
+  Nullable extends boolean,
+  ElementNullable extends boolean = boolean,
+> = Expression<{
   codecId: CodecId;
   nullable: Nullable;
   many: true;
+  elementNullable: ElementNullable;
 }>;
 
 /**
@@ -240,10 +245,20 @@ export interface RawCodecInferer {
 /** The one-method builder returned by a `RawSqlTag` template call before `.returns()` is called. */
 export interface RawSqlBuilder {
   returns<S extends string>(spec: S): Expression<{ codecId: S; nullable: false }>;
+  returns<S extends string, N extends boolean = false, E extends boolean = false>(
+    spec: RawListReturnSpec<S, N, E>,
+  ): Expression<{ codecId: S; nullable: N; many: true; elementNullable: E }>;
   returns<S extends string, N extends boolean = false>(spec: {
     readonly codecId: S;
     readonly nullable?: N;
   }): Expression<{ codecId: S; nullable: N }>;
+}
+
+/** What a raw SQL expression holding an array returns, written as a list column or a prepared list parameter is declared. */
+export interface RawListReturnSpec<S extends string, N extends boolean, E extends boolean> {
+  readonly codecId: S;
+  readonly nullable?: N;
+  readonly many: { readonly elementNullable: E };
 }
 
 /**
@@ -491,19 +506,39 @@ class RawSqlBuilderImpl implements RawSqlBuilder {
   constructor(protected readonly parts: readonly RawPart[]) {}
 
   returns<S extends string>(spec: S): Expression<{ codecId: S; nullable: false }>;
+  returns<S extends string, N extends boolean = false, E extends boolean = false>(
+    spec: RawListReturnSpec<S, N, E>,
+  ): Expression<{ codecId: S; nullable: N; many: true; elementNullable: E }>;
   returns<S extends string, N extends boolean = false>(spec: {
     readonly codecId: S;
     readonly nullable?: N;
   }): Expression<{ codecId: S; nullable: N }>;
   returns(
-    spec: string | { readonly codecId: string; readonly nullable?: boolean },
-  ): Expression<{ codecId: string; nullable: boolean }> {
+    spec:
+      | string
+      | {
+          readonly codecId: string;
+          readonly nullable?: boolean;
+          readonly many?: { readonly elementNullable: boolean };
+        },
+  ): Expression<ScopeField> {
     const codecId = typeof spec === 'string' ? spec : spec.codecId;
     const nullable = typeof spec === 'string' ? false : (spec.nullable ?? false);
     const paramSpec: ParamSpec = { codecId, nullable };
     const node = new RawExpr({ parts: this.parts, returns: paramSpec });
+    const many = typeof spec === 'string' ? undefined : spec.many;
+    const returnType: ScopeField & { readonly elementNullable?: boolean } =
+      many === undefined
+        ? { codecId, nullable }
+        : {
+            codecId,
+            nullable,
+            many: true,
+            elementNullable: many.elementNullable,
+            codec: { codecId, many: true },
+          };
     return {
-      returnType: { codecId, nullable },
+      returnType,
       buildAst: () => node,
     };
   }

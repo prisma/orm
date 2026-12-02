@@ -99,7 +99,7 @@ The runtime executes statements and nothing else, so three of the four intercept
 | Interceptor | When it runs | What it can do |
 |---|---|---|
 | `beforeCompile` | before the query tree becomes SQL (SQL family only) | return a rewritten query tree, for example to add a soft-delete filter |
-| `beforeEncode` | after lowering, before parameter values are encoded by codecs | throw to block the statement; change parameter values through the mutator, for example to encrypt them |
+| `beforeEncode` | after lowering, before parameter values are encoded by codecs | throw to block the statement; change parameter values through the mutator, for example to encrypt them. A prepared list parameter is one entry holding the whole array, under the element codec ([ADR 210](<./ADR 210 - Prepared Statements - Author Surface and Driver SPI.md#list-parameters>)) |
 | `intercept` | instead of running the activity | supply the result, so the work never runs |
 | `onRow` | for each row the database returns | observe the row, or throw to stop the stream |
 
