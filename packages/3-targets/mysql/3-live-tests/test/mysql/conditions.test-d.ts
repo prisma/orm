@@ -16,11 +16,14 @@ test('a MySQL condition in the query builder is of the boolean codec, and where 
   db.sql.Item.select('id').where((f) => f.id);
 });
 
-test('a MySQL condition in the ORM is of the boolean codec, nullable with a filter operand, and where takes a boolean column', () => {
+test('a MySQL condition in the ORM is of the boolean codec, a field comparison too, and where takes a boolean column', () => {
   db.orm.Item.where((item, { fns }) => {
+    expectTypeOf(item.id.eq(1)).toEqualTypeOf<
+      Expression<{ codecId: 'mysql/boolean@1'; nullable: false }>
+    >();
     const condition = fns.and(item.on, item.id.eq(1));
     expectTypeOf(condition).toEqualTypeOf<
-      Expression<{ codecId: 'mysql/boolean@1'; nullable: true }>
+      Expression<{ codecId: 'mysql/boolean@1'; nullable: false }>
     >();
     return condition;
   });

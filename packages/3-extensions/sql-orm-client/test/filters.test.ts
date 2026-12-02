@@ -122,10 +122,17 @@ describe('filters', () => {
       'Post',
       createCollectionTables(context.contract, 'public', 'Post'),
     );
-    const userId = post['userId']! as { eq: (v: unknown) => unknown; neq: (v: unknown) => unknown };
+    const userId = post['userId']! as {
+      eq: (v: unknown) => { buildAst(): unknown };
+      neq: (v: unknown) => { buildAst(): unknown };
+    };
 
-    expect(userId.eq(null)).toEqual(NullCheckExpr.isNull(ColumnRef.of('posts', 'user_id')));
-    expect(userId.neq(null)).toEqual(NullCheckExpr.isNotNull(ColumnRef.of('posts', 'user_id')));
+    expect(userId.eq(null).buildAst()).toEqual(
+      NullCheckExpr.isNull(ColumnRef.of('posts', 'user_id')),
+    );
+    expect(userId.neq(null).buildAst()).toEqual(
+      NullCheckExpr.isNotNull(ColumnRef.of('posts', 'user_id')),
+    );
   });
 
   it('wraps like in NotExpr', () => {
