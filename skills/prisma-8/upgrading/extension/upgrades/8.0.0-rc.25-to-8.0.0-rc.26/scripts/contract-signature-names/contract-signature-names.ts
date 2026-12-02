@@ -9,7 +9,7 @@
  * - the flag `--marker-only` of `db verify` to `--signature-only`, wherever it is written as a whole word;
  * - each of the nine renamed error codes, wherever it is written, and the published path `@prisma/orm-target-mysql/target/marker-lock`;
  * - in code, the values `'orphanMarker'`, `'markerChanged'` and `'marker-verification'`, written as strings, which only Prisma's errors and logs carry;
- * - in a code file that imports a renamed name from an `@prisma/orm-*` package, that import and the file's uses of it; a name the file re-exports keeps the name the file exports;
+ * - in a code file that imports a renamed name from an `@prisma/orm-*` package, that import and the file's uses of it; a name the file re-exports keeps the name the file exports, and an object written in shorthand keeps its key (`{ errorMarkerMissing: errorSignatureMissing }`);
  * - in a code file that imports from an `@prisma/orm-*` package, a renamed member of a published interface where the file reads it (`.readMarker`), writes it as a key (`{ verifyMarker: false }`) or declares it in a class or interface (`readMarker(…) {`);
  * - in a code file that runs `db verify`, `db init`, `db update` or `db migrate` with `--json`, the fields it reads from that output, `marker` and `markerHash`, as properties, as keys of an object, and in destructuring, where the project's own name is kept (`{ signature: marker }`); and the mode `'marker-only'`.
  *
@@ -310,13 +310,19 @@ function isMemberDeclaration(code: string, at: number, length: number): boolean 
   return /^\s*(?::|\{)/.test(code.slice(closing(code, open)));
 }
 
-/** The start of each use of `names` in `source` that refers to a binding of the file's own, such as a parameter, and not to the import of that name. */
-function shadowedUses(
+interface ImportUses {
+  /** The start of each use that refers to a binding of the file's own, such as a parameter, and not to the import of that name. */
+  readonly shadowed: ReadonlySet<number>;
+  /** The start of each use of the import written as a shorthand property, `{ name }`, whose key must keep the old name. */
+  readonly shorthand: ReadonlySet<number>;
+}
+
+function importUses(
   ts: TypeScript,
   fileName: string,
   source: string,
   names: ReadonlySet<string>,
-): ReadonlySet<number> {
+): ImportUses {
   const kind = /\.(tsx|jsx)$/.test(fileName)
     ? ts.ScriptKind.TSX
     : /\.(js|mjs|cjs)$/.test(fileName)
@@ -347,22 +353,25 @@ function shadowedUses(
   };
   visit(file);
   const shadowed = new Set<number>();
+  const shorthand = new Set<number>();
   for (const node of uses) {
     const parent = node.parent;
-    const symbol = ts.isShorthandPropertyAssignment(parent)
+    const isShorthand = ts.isShorthandPropertyAssignment(parent);
+    const symbol = isShorthand
       ? checker.getShorthandAssignmentValueSymbol(parent)
       : ts.isExportSpecifier(parent)
         ? checker.getExportSpecifierLocalTargetSymbol(parent)
         : checker.getSymbolAtLocation(node);
     if (symbol !== undefined && !imported.has(symbol)) shadowed.add(node.getStart(file));
+    else if (isShorthand) shorthand.add(node.getStart(file));
   }
-  return shadowed;
+  return { shadowed, shorthand };
 }
 
 function renamedImports(
   source: string,
   code: string,
-  shadowed: (names: ReadonlySet<string>) => ReadonlySet<number>,
+  usesOf: (names: ReadonlySet<string>) => ImportUses,
 ): Edit[] {
   const edits: Edit[] = [];
   const locals = new Map<string, string>();
@@ -418,11 +427,11 @@ function renamedImports(
       (match) => [match.index ?? 0, (match.index ?? 0) + match[0].length] as const,
     );
     const uses = new RegExp(`(?<![\\w$.])(?:${alternation([...locals.keys()])})(?![\\w$])`, 'g');
-    const local = shadowed(new Set(locals.keys()));
+    const { shadowed, shorthand } = usesOf(new Set(locals.keys()));
     for (const match of code.matchAll(uses)) {
       const at = match.index ?? 0;
       if (declarations.some(([from, to]) => at >= from && at < to)) continue;
-      if (local.has(at)) continue;
+      if (shadowed.has(at)) continue;
       const now = locals.get(match[0]) ?? match[0];
       // `export { name }` keeps the name other files import; `export { name as other }` keeps its alias.
       if (localExports.some(([from, to]) => at >= from && at < to)) {
@@ -433,7 +442,11 @@ function renamedImports(
         continue;
       }
       if (isObjectKey(code, at) && /^\s*:/.test(code.slice(at + match[0].length))) continue;
-      edits.push({ at, length: match[0].length, text: now });
+      edits.push({
+        at,
+        length: match[0].length,
+        text: shorthand.has(at) ? `${match[0]}: ${now}` : now,
+      });
     }
   }
   return edits;
@@ -545,7 +558,7 @@ export function rewriteCode(ts: () => TypeScript, fileName: string, source: stri
   const edits: Edit[] = [];
   if (IMPORTS_PRISMA.test(text))
     edits.push(
-      ...renamedImports(text, code, (names) => shadowedUses(ts(), fileName, text, names)),
+      ...renamedImports(text, code, (names) => importUses(ts(), fileName, text, names)),
       ...renamedMembers(text, code),
     );
   if (RUNS_JSON.test(text)) edits.push(...renamedJsonFields(text, code));

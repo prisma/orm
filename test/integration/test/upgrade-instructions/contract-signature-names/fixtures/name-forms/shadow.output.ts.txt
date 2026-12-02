@@ -9,4 +9,9 @@ export function report(errorMarkerMissing: string): string {
 }
 
 export const fail = () => errorSignatureMissing();
-export const wrapped = { errorSignatureMissing };
+export const wrapped = { errorMarkerMissing: errorSignatureMissing };
+
+export function unpack(codes: Record<string, () => Error>): Error {
+  const { errorMarkerMissing } = codes;
+  return errorMarkerMissing();
+}

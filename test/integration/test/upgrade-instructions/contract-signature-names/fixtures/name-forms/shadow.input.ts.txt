@@ -10,3 +10,8 @@ export function report(errorMarkerMissing: string): string {
 
 export const fail = () => errorMarkerMissing();
 export const wrapped = { errorMarkerMissing };
+
+export function unpack(codes: Record<string, () => Error>): Error {
+  const { errorMarkerMissing } = codes;
+  return errorMarkerMissing();
+}

@@ -1033,7 +1033,7 @@ With another copy, replace `.agents` with `.claude`, `.cursor` or `.windsurf`. R
 - `--marker-only` to `--signature-only` wherever it is written as a whole word, in code, `package.json`, shell scripts, YAML, TOML, Markdown, `Makefile`, `Dockerfile` and `justfile`;
 - each of the nine renamed codes, wherever it is written;
 - in code, the values `'orphanMarker'`, `'markerChanged'` and `'marker-verification'`, written as strings;
-- in a code file that imports a renamed name from an `@prisma/orm-*` package, that import and the file's uses of it, and in a file that imports from such a package, a renamed option or method where the file passes or calls it, such as `verifyMarker: false` or `.readMarker(…)`;
+- in a code file that imports a renamed name from an `@prisma/orm-*` package, that import and the file's uses of it, keeping the key of an object written in shorthand (`{ errorMarkerMissing }` becomes `{ errorMarkerMissing: errorSignatureMissing }`), and in a file that imports from such a package, a renamed option or method where the file passes or calls it, such as `verifyMarker: false` or `.readMarker(…)`;
 - in a code file that runs `db verify`, `db init`, `db update` or `db migrate` with `--json`, the fields `marker` and `markerHash` where the file reads them, writes them as keys, or destructures them (`const { marker } = …`, `const { marker }: T = …`, `({ marker }) => …`), and the mode `'marker-only'`; and in a script or CI file, `.marker` and `.markerHash` on a line that runs one of those commands with `--json`.
 
 
