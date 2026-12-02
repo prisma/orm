@@ -101,7 +101,6 @@ function runScript(script: string, root: string): string {
 
 const changed = [
   '.github/workflows/deploy.yml',
-  'docs/deploy.md',
   'package.json',
   'scripts/check.sh',
   'src/db.ts',
@@ -111,15 +110,50 @@ const changed = [
   'src/overlay.ts',
 ];
 
+const MARKDOWN_LIST =
+  'Not changed: these lines of Markdown name an old flag, error code or JSON field. Markdown can quote what an earlier release printed, so change by hand only the ones that describe this release, with the words around them, such as "marker":\n';
+const DEPLOY_MD_LINE = '  docs/deploy.md:3: --marker-only -> --signature-only\n';
+
 describe.each(AUDIENCES)('the %s script', (audience) => {
   it('renames the flag, the codes, the JSON fields and the published names, and a second run changes nothing', () => {
     const root = copyOfBefore();
 
-    expect(run(audience, root).split('\n').filter(Boolean).sort()).toEqual(changed);
+    const [written = '', listed] = run(audience, root).split(MARKDOWN_LIST);
+    expect(written.split('\n').filter(Boolean).sort()).toEqual(changed);
+    expect(listed).toBe(DEPLOY_MD_LINE);
     expect(tree(root)).toEqual(tree(after));
 
-    expect(run(audience, root)).toBe('');
+    expect(run(audience, root)).toBe(`${MARKDOWN_LIST}${DEPLOY_MD_LINE}`);
     expect(tree(root)).toEqual(tree(after));
+  });
+
+  it('lists each line of Markdown that names an old flag, code or field, and changes no Markdown file', () => {
+    const root = mkdtempSync(join(tmpdir(), 'contract-signature-names-'));
+    workDirs.push(root);
+    const log = [
+      '# Upgrade log',
+      '',
+      '2026-05-02: `db verify --marker-only` failed with `CONTRACT.MARKER_MISSING` ("Database marker is missing").',
+      'Nothing to rename here.',
+      '```sh',
+      'prisma db verify --json | jq -r .markerHash',
+      '```',
+      '',
+    ].join('\n');
+    writeFileSync(join(root, 'log.md'), log);
+    writeFileSync(join(root, 'page.mdx'), 'See `MIGRATION.MARKER_MISMATCH`.\n');
+
+    expect(run(audience, root)).toBe(
+      [
+        MARKDOWN_LIST.trimEnd(),
+        '  log.md:3: --marker-only -> --signature-only, CONTRACT.MARKER_MISSING -> CONTRACT.SIGNATURE_MISSING',
+        '  log.md:6: .markerHash -> .signatureHash',
+        '  page.mdx:1: MIGRATION.MARKER_MISMATCH -> MIGRATION.SIGNATURE_NOT_IN_GRAPH',
+        '',
+      ].join('\n'),
+    );
+    expect(readFileSync(join(root, 'log.md'), 'utf8')).toBe(log);
+    expect(readFileSync(join(root, 'page.mdx'), 'utf8')).toBe('See `MIGRATION.MARKER_MISMATCH`.\n');
   });
 
   it('leaves a project’s own marker, a removed code and an unrelated flag as they were', () => {
@@ -343,6 +377,71 @@ describe.each(AUDIENCES)(
       expect(stderr).toContain('found no `typescript` package');
       expect(stderr).toContain('The script changed no file.');
       expect(tree(root)).toEqual(projectFiles);
+    });
+
+    function writeTypeScript(dir: string, main: string): void {
+      mkdirSync(join(dir, 'node_modules/typescript'), { recursive: true });
+      writeFileSync(
+        join(dir, 'node_modules/typescript/package.json'),
+        '{"name":"typescript","main":"index.cjs"}',
+      );
+      writeFileSync(join(dir, 'node_modules/typescript/index.cjs'), main);
+    }
+
+    const TYPESCRIPT_7 = "module.exports = { version: '7.0.2' };\n";
+    const realTypeScript = createRequire(import.meta.url).resolve('typescript');
+    const withoutModules = (root: string) =>
+      Object.fromEntries(Object.entries(tree(root)).filter(([path]) => !path.startsWith('node_')));
+
+    function scriptCopy(): string {
+      const scriptDir = mkdtempSync(join(tmpdir(), 'contract-signature-names-script-'));
+      workDirs.push(scriptDir);
+      const script = join(scriptDir, 'contract-signature-names.ts');
+      cpSync(join(repoRoot, SCRIPT_PATHS[audience]), script);
+      return script;
+    }
+
+    it('changes no file, and says it needs TypeScript 5 or 6, when the `typescript` it finds has no compiler, as in TypeScript 7', () => {
+      const script = scriptCopy();
+      const root = project();
+      writeTypeScript(root, TYPESCRIPT_7);
+
+      const stderr = runFailing(script, root);
+
+      expect(stderr).toContain('the `typescript` package it found, version 7.0.2, has no compiler');
+      expect(stderr).toContain('The script needs TypeScript 5 or 6.');
+      expect(stderr).toContain('The script changed no file.');
+      expect(withoutModules(root)).toEqual(projectFiles);
+    });
+
+    it('uses the TypeScript beside the script when the project’s has no compiler', () => {
+      const script = scriptCopy();
+      writeTypeScript(
+        dirname(script),
+        `module.exports = require(${JSON.stringify(realTypeScript)});\n`,
+      );
+      const root = project();
+      writeTypeScript(root, TYPESCRIPT_7);
+
+      const result = spawnSync(process.execPath, [script, root], { encoding: 'utf8' });
+
+      expect({ status: result.status, stderr: result.stderr }).toEqual({ status: 0, stderr: '' });
+      expect(withoutModules(root)).not.toEqual(projectFiles);
+    });
+
+    it('reports an unexpected error as a fault in the script, and changes no file', () => {
+      const root = project();
+      writeTypeScript(
+        root,
+        `module.exports = { ...require(${JSON.stringify(realTypeScript)}), createProgram: () => { throw new TypeError('boom'); } };\n`,
+      );
+
+      const stderr = runFailing(join(repoRoot, SCRIPT_PATHS[audience]), root);
+
+      expect(stderr).toMatch(
+        /^The script failed on an unexpected error, before it changed any file\. This is a fault in the script; report it to Prisma with this output:\nTypeError: boom\n/,
+      );
+      expect(withoutModules(root)).toEqual(projectFiles);
     });
 
     it('changes no file when TypeScript does not take in a file', () => {
