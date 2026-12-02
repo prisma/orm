@@ -44,12 +44,17 @@ export type BooleanCodecType<CT, N extends boolean = boolean> = {
 | `gt`, `gte`, `lt`, `lte` | an operand is an expression typed nullable, or `null` |
 | `in`, `notIn` with a list | the tested expression is typed nullable, or a list element is an expression typed nullable or `null` |
 | `in`, `notIn` with a subquery | the tested expression or the subquery's column is typed nullable |
+| `in`, `notIn` with a list expression | the tested expression or the list expression is typed nullable |
+| `eq`, `ne` of a list expression and a literal `null` | never |
+| `eq`, `ne` of two list expressions | either list expression is typed nullable |
+| `eq`, `ne` of a list expression and an array value | the list expression is typed nullable |
 | `exists`, `notExists` | never |
 | `and`, `or` | an operand is an expression typed nullable, or `null`; with no operand, never |
 
 - An expression whose nullability is the wide `boolean` counts as nullable.
 - A raw operand of `eq` or `ne` typed `T | null` does not make the result nullable: at run time it is either `IS NULL` or a comparison with a non-null value.
 - Every call that compiles today still compiles. `fns.and(x, null)` and `fns.in(f.id, [1, null])` keep compiling and are typed nullable.
+- The four list-expression rows were added on 2026-12-02, when `main` gained these forms (a prepared list parameter, a list column or a raw list as an operand). They apply the rules of the rows above them. Whether the elements of a list expression may be `null` is not counted; the operator has not decided on that yet. `main`'s widest `eq`/`ne` list signature, whose second operand is typed as a list expression, an array or `null`, is typed nullable.
 - The run-time `returnType.nullable` of a condition is computed from the operands by the same table, so the value agrees with its type.
 
 ### Operands of `and` and `or`
@@ -117,7 +122,7 @@ One statement, applied where `fns` is typed and where it is built: a condition i
 - Tests: unit tests of `returnType`; type tests against a Postgres, a MySQL and a SQLite contract in the query builder and the ORM; a SQLite integration test of `where` on a boolean column and of `fns.and` with one; the changed SQLite projection test.
 - The README sentences of `sql-builder` and `sql-orm-client` that describe a condition.
 - Upgrade instructions (`app` and `extension`), regenerated `api.txt`, records in `api-breaks.json`.
-- The removal of `createFunctions` and `createAggregateFunctions` from the exports of the query builder's runtime entry, and the correction of the pending upgrade instruction `platform-paths-an-extension-uses`, which sent `createFunctions` imports to that entry.
+- The removal of `createFunctions` and `createAggregateFunctions` from the exports of the query builder's runtime entry. The upgrade instruction `platform-paths-an-extension-uses` is not changed: it was released with 8.0.0-rc.26, where `createFunctions` is published at that entry, and the branch's earlier edit to it was dropped in the rebase of 2026-12-02.
 
 **Out:**
 
@@ -152,7 +157,9 @@ One statement, applied where `fns` is typed and where it is built: a condition i
 
 The plan estimates 450 changed lines. This spec's estimate is about 600: source 230, tests 300, README, upgrade instructions and records 70. The difference is the third parameter of `createFunctions` (14 call sites in source, 26 in tests) and the ORM acceptance types, which the plan entry did not count. After dispatch 1 (442 changed lines outside `projects/`) the estimate for the slice is about 700.
 
-Measured against `origin/main` (`13ac47d1ea53d`) on 2026-12-01 after the walkthrough changes, outside `projects/` and the generated `api.txt`: 1,225 changed lines without the five `api-breaks.json` files, 1,571 with them (against `af32d5340aa48`, after the second rebase). Before those changes the counts were 875 and 1,147. The records are copied from the output of the compatibility check; only their one-line reasons are written by hand.
+Measured against `origin/main` (`13ac47d1ea53d`) on 2026-12-01 after the walkthrough changes, outside `projects/` and the generated `api.txt`: 1,225 changed lines without the five `api-breaks.json` files, 1,571 with them (against `af32d5340aa48`, after the second rebase). Before those changes the counts were 875 and 1,147.
+
+Measured against `origin/main` (`93238f150c4d4`, the release of 8.0.0-rc.26) on 2026-12-02: 1,336 changed lines without the five `api-breaks.json` files, 1,669 with them. The records were written again against 8.0.0-rc.26 (21 in `@prisma/orm-family-sql`, 4 in each target package); `main`'s records for earlier releases are unchanged. `pnpm api:compat` cannot install the release locally, so the fingerprints are computed from the committed `api.txt` and the `API compatibility` job is the check.
 
 ## Open questions
 
