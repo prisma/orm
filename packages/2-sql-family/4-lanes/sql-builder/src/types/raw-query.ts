@@ -4,6 +4,7 @@ import type {
   Expression,
   NoReservedRowColumn,
   RawAffectedCountQuery,
+  RawListReturnSpec,
   RawRowQuery,
   RawSqlBuilder,
   RawSqlInterpolation,
@@ -133,6 +134,13 @@ export interface ContractRawBuilder<CodecTypes extends Record<string, { readonly
   returns<S extends keyof CodecTypes & string>(
     spec: S,
   ): Expression<{ codecId: S; nullable: false }>;
+  returns<
+    S extends keyof CodecTypes & string,
+    N extends boolean = false,
+    E extends boolean = false,
+  >(
+    spec: RawListReturnSpec<S, N, E>,
+  ): Expression<{ codecId: S; nullable: N; many: true; elementNullable: E }>;
   returns<S extends keyof CodecTypes & string, N extends boolean = false>(spec: {
     readonly codecId: S;
     readonly nullable?: N;

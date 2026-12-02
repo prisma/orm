@@ -1362,6 +1362,15 @@ export class BinaryExpr extends Expression {
   }
 }
 
+/** Whether `expr` is `in` or `notIn` whose right operand is one expression holding an array value, such as a list parameter or a list column, rather than a fixed list or a subquery. */
+export function isMembershipInArray(expr: BinaryExpr): boolean {
+  return (
+    (expr.op === 'in' || expr.op === 'notIn') &&
+    expr.right.kind !== 'list' &&
+    expr.right.kind !== 'subquery'
+  );
+}
+
 export class AndExpr extends Expression {
   readonly kind = 'and' as const;
   readonly exprs: ReadonlyArray<AnyExpression>;
