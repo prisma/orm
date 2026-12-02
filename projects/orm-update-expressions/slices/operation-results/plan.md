@@ -14,10 +14,10 @@ pnpm typecheck
 pnpm lint:deps
 pnpm --filter @internal/sql-orm-client lint
 pnpm --filter @internal/sql-orm-client test --coverage
-pnpm --filter integration-tests lint
-pnpm --filter integration-tests test test/sql-orm-client/extension-operations.test.ts test/sql-orm-client/weighted-full-text-index-usage.test.ts test/sql-orm-client/model-accessor.pgvector.test.ts
 pnpm --filter @internal/extension-pgvector test
 pnpm fixtures:check
+cd test/integration && pnpm lint
+cd test/integration && pnpm test test/sql-orm-client/extension-operations.test.ts test/sql-orm-client/weighted-full-text-index-usage.test.ts test/sql-orm-client/model-accessor.pgvector.test.ts
 ```
 
 Plus the lint and the tests of every other package the dispatch touched, and every integration file it added or changed, run by path.
@@ -25,6 +25,7 @@ Plus the lint and the tests of every other package the dispatch touched, and eve
 - `pnpm build` comes first whenever an exported type changed: a stale `dist` makes a later gate red ([F24](../../../../drive/calibration/failure-modes.md#f24-stale-dist-makes-a-red-gate-look-like-a-broken-base)).
 - `lint` is its own CI job and is not covered by typecheck ([F14](../../../../drive/calibration/failure-modes.md#f14-dispatch-reports-validation-green-but-ci-is-red-dispatch-gates-didnt-mirror-ci)).
 - A red that looks unrelated is run on `0deb4904c360a` before it is called pre-existing ([F25](../../../../drive/calibration/failure-modes.md#f25-pre-existing-failure-claim-accepted-without-running-the-suspect-file-on-pristine-main)). Known on the base: two tests in `test/integration/test/contract-builder.test.ts` fail with `InvariantError: The stack registers no codec with the boolean trait`. They are not fixed here.
+- A hook in this worktree refuses a command that looks like a run of the whole integration or e2e suite. Integration files are run by path from inside the package.
 - A test filter is passed as `pnpm --filter <pkg> test <path>`, not after `--` at the workspace root ([F40](../../../../drive/calibration/failure-modes.md#f40-test-filters-after----are-dropped-so-a-targeted-run-executes-the-whole-suite)).
 - `pnpm fixtures:check` is expected to change nothing: no contract is emitted differently.
 
