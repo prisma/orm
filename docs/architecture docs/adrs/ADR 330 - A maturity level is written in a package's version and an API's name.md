@@ -340,7 +340,7 @@ The convention has two costs for the maintainer. A new feature of theirs that ne
 - **A user of a database below GA edits their dependency lines by hand at each new release.**
 - **There is no other word for "not finished".** "Experimental", "unstable" and "proof of concept" are not used.
 - **Old names stay after a promotion,** until the next major version.
-- **A release is not what a plain install gets until `latest` is moved to it.** Until then, a user who wants the new release installs it with the tag `next`.
+- **A release is not what a plain install gets until `latest` is moved to it.** Until then, a user who wants the new release installs it with the tag `next`; a package below GA that has had a GA version is published under its level's tag, `ea`, `preview` or `rc`, as above, and never under `next`.
 
 ## Alternatives considered
 

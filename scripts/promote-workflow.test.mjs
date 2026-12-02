@@ -10,11 +10,21 @@ const workflow = matter(
   `---\n${readFileSync(new URL('../.github/workflows/promote.yml', import.meta.url), 'utf8')}\n---`,
 ).data;
 const moveStep = workflow.jobs.promote.steps.find((step) => step.id === 'move');
+const markStep = workflow.jobs['mark-latest'].steps.at(-1);
+const semverLt = workflow.env.SEMVER_LT;
+
+function read(file) {
+  try {
+    return readFileSync(file, 'utf8');
+  } catch {
+    return '';
+  }
+}
 
 // Runs the move step against a stand-in registry client that logs its calls. `latest` gives a
 // package's current latest; `missing` lists name@version the registry lacks; `failing` lists
 // name@version whose tag move fails.
-function runMove(plan, { latest = {}, missing = [], failing = [] } = {}) {
+function runMove(plan, { latest = {}, missing = [], failing = [], allowDowngrade = false } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'promote-move-'));
   try {
     const calls = join(dir, 'calls');
@@ -50,15 +60,10 @@ function runMove(plan, { latest = {}, missing = [], failing = [] } = {}) {
         NODE_AUTH_TOKEN: 'the-token',
         RUNNER_TEMP: dir,
         GITHUB_OUTPUT: output,
+        SEMVER_LT: semverLt,
+        ALLOW_DOWNGRADE: String(allowDowngrade),
       },
     });
-    const read = (file) => {
-      try {
-        return readFileSync(file, 'utf8');
-      } catch {
-        return '';
-      }
-    };
     return {
       status: result.status,
       log: `${result.stdout}${result.stderr}`,
@@ -146,5 +151,127 @@ describe('the move step', () => {
       'dist-tag add @prisma/orm-b@8.1.0 latest',
       'dist-tag add @prisma/orm-b@8.1.0 latest',
     ]);
+  });
+});
+
+describe('semver_lt', () => {
+  it('orders versions by Semantic Versioning precedence, prerelease identifiers included', () => {
+    const ordered = [
+      '8.0.0-rc.9',
+      '8.0.0-rc.10',
+      '8.0.1-dev.40',
+      '8.0.1-ea.0',
+      '8.0.1-preview.2',
+      '8.0.1-rc.0',
+      '8.0.1',
+      '8.1.0',
+      '8.10.0',
+      '10.0.0',
+    ];
+    const pairs = ordered.flatMap((lower, index) =>
+      ordered.slice(index + 1).map((higher) => [lower, higher]),
+    );
+    const script = [
+      semverLt,
+      ...pairs.map(
+        ([lower, higher]) =>
+          `semver_lt ${lower} ${higher} && ! semver_lt ${higher} ${lower} || echo "wrong: ${lower} ${higher}"`,
+      ),
+      ...ordered.map((version) => `! semver_lt ${version} ${version} || echo "wrong: ${version}"`),
+    ].join('\n');
+    const result = spawnSync('bash', ['-c', script], { encoding: 'utf8', env: { LC_ALL: 'C' } });
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(result.stdout, '');
+  });
+});
+
+describe('the move step and a plan older than latest', () => {
+  const stale = { version: '8.1.0', packages: [{ name: '@prisma/orm-a', version: '8.1.0' }] };
+
+  it('refuses to move latest back, and moves nothing, when the plan is from an earlier run', () => {
+    const result = runMove(stale, { latest: { '@prisma/orm-a': '8.2.0' } });
+    assert.notEqual(result.status, 0);
+    assert.deepEqual(result.moves, []);
+    assert.match(result.log, /from 8\.2\.0 back to 8\.1\.0.*allow-downgrade/);
+  });
+
+  it('moves latest back with allow-downgrade on', () => {
+    const result = runMove(stale, { latest: { '@prisma/orm-a': '8.2.0' }, allowDowngrade: true });
+    assert.equal(result.status, 0, result.log);
+    assert.deepEqual(result.moves, ['dist-tag add @prisma/orm-a@8.1.0 latest']);
+  });
+
+  it('treats a latest on a development build as no release, so moving off it is not back', () => {
+    const result = runMove(stale, { latest: { '@prisma/orm-a': '8.2.0-dev.3' } });
+    assert.equal(result.status, 0, result.log);
+    assert.deepEqual(result.moves, ['dist-tag add @prisma/orm-a@8.1.0 latest']);
+  });
+});
+
+// Runs the mark-latest step against a stand-in GitHub client. `prerelease` says whether the
+// release is a pre-release; `latest` is the tag of GitHub's current Latest release, if any.
+function runMark(version, { prerelease = false, latest, allowDowngrade = false } = {}) {
+  const dir = mkdtempSync(join(tmpdir(), 'promote-mark-'));
+  try {
+    const calls = join(dir, 'calls');
+    writeFileSync(
+      join(dir, 'gh'),
+      [
+        '#!/bin/bash',
+        `echo "$*" >> "${calls}"`,
+        `if [ "$1 $2" = "release view" ]; then echo ${prerelease}; exit 0; fi`,
+        latest === undefined
+          ? 'if [ "$1" = api ]; then exit 1; fi'
+          : `if [ "$1" = api ]; then echo ${latest}; exit 0; fi`,
+        'exit 0',
+        '',
+      ].join('\n'),
+    );
+    chmodSync(join(dir, 'gh'), 0o755);
+    const result = spawnSync('bash', ['-e', '-c', markStep.run], {
+      encoding: 'utf8',
+      env: {
+        PATH: `${dir}:${process.env.PATH}`,
+        VERSION: version,
+        GITHUB_REPOSITORY: 'prisma/orm',
+        SEMVER_LT: semverLt,
+        ALLOW_DOWNGRADE: String(allowDowngrade),
+      },
+    });
+    return {
+      status: result.status,
+      log: `${result.stdout}${result.stderr}`,
+      edits: read(calls)
+        .split('\n')
+        .filter((line) => line.startsWith('release edit')),
+    };
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+describe('the mark-latest step', () => {
+  const edit = ['release edit v8.1.0 --repo prisma/orm --latest'];
+
+  it('marks a stable release Latest when it is newer than the current one, or there is none', () => {
+    assert.deepEqual(runMark('8.1.0', { latest: 'v8.0.1' }).edits, edit);
+    assert.deepEqual(runMark('8.1.0').edits, edit);
+  });
+
+  it('leaves a pre-release unmarked', () => {
+    const result = runMark('8.0.0-rc.26', { prerelease: true, latest: 'v8.0.0-rc.25' });
+    assert.equal(result.status, 0, result.log);
+    assert.deepEqual(result.edits, []);
+  });
+
+  it('refuses to mark an older release Latest, as a rerun of an earlier run would', () => {
+    const result = runMark('8.1.0', { latest: 'v8.2.0' });
+    assert.notEqual(result.status, 0);
+    assert.deepEqual(result.edits, []);
+    assert.match(result.log, /v8\.2\.0, newer than v8\.1\.0.*allow-downgrade/);
+  });
+
+  it('marks an older release Latest with allow-downgrade on', () => {
+    assert.deepEqual(runMark('8.1.0', { latest: 'v8.2.0', allowDowngrade: true }).edits, edit);
   });
 });

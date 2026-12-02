@@ -189,7 +189,7 @@ This is the procedure until release 8.0. Each release candidate is one pull requ
 3. **Review the guides and the notes, and merge.** If new upgrade fragments arrive before the merge, refresh the guides first. The merge publishes the release under `next`, creates the GitHub Release, marked as a pre-release, and publishes the matching development build.
 4. **Promote it to `latest`** once Composer and the `prisma` CLI that go with it are released, as [Promoting a release to `latest`](#promoting-a-release-to-latest) describes.
 
-A version number is used once. If a publish fails part-way and leaves a number on npm, skip that number.
+If the publish fails part-way, run it again with `dist-tag=next`, as [Publishing again](#publishing-again-or-under-beta) describes, before anything else merges to `main`. A package that is already on the registry at its version is left alone. Do not move to another version number.
 
 ## Procedure: a release after release 8.0
 

@@ -38,6 +38,41 @@ concurrency:
 
 permissions: {}
 
+# A rerun of one failed job reuses the outputs of the jobs before it, which can
+# be a plan or a version older than what is now at latest. So the promote and
+# mark-latest jobs check the direction of each move themselves, without the
+# repository's code. semver_lt A B succeeds when A sorts below B by Semantic
+# Versioning precedence.
+env:
+  SEMVER_LT: |
+    semver_lt() {
+      local a="$1" b="$2" a_pre="" b_pre="" i x y
+      [[ $a == *-* ]] && a_pre="${a#*-}"
+      [[ $b == *-* ]] && b_pre="${b#*-}"
+      local -a a_core b_core a_ids b_ids
+      IFS=. read -ra a_core <<<"${a%%-*}"
+      IFS=. read -ra b_core <<<"${b%%-*}"
+      for i in 0 1 2; do
+        x=$((10#${a_core[i]})); y=$((10#${b_core[i]}))
+        if ((x < y)); then return 0; elif ((x > y)); then return 1; fi
+      done
+      [ -z "$a_pre" ] && return 1
+      [ -z "$b_pre" ] && return 0
+      IFS=. read -ra a_ids <<<"$a_pre"
+      IFS=. read -ra b_ids <<<"$b_pre"
+      for ((i = 0; i < ${#a_ids[@]} && i < ${#b_ids[@]}; i++)); do
+        x="${a_ids[i]}"; y="${b_ids[i]}"
+        if [[ $x =~ ^[0-9]+$ && $y =~ ^[0-9]+$ ]]; then
+          if ((10#$x < 10#$y)); then return 0; elif ((10#$x > 10#$y)); then return 1; fi
+        elif [[ $x =~ ^[0-9]+$ ]]; then return 0
+        elif [[ $y =~ ^[0-9]+$ ]]; then return 1
+        elif [[ $x < $y ]]; then return 0
+        elif [[ $x > $y ]]; then return 1
+        fi
+      done
+      ((${#a_ids[@]} < ${#b_ids[@]}))
+    }
+
 jobs:
   check:
     name: Check the release
@@ -136,8 +171,11 @@ jobs:
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_PROMOTE_TOKEN }}
           PLAN: ${{ needs.check.outputs.plan }}
+          ALLOW_DOWNGRADE: ${{ inputs.allow-downgrade }}
         run: |
           set -euo pipefail
+          export LC_ALL=C
+          eval "$SEMVER_LT"
           version_re='^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?$'
           name_re='^@prisma/orm-[a-z0-9-]+$'
           release="$(jq -r '.version' <<<"$PLAN")"
@@ -153,9 +191,16 @@ jobs:
           printf '%s\n' 'registry=https://registry.npmjs.org/' "//registry.npmjs.org/:_authToken=\${NODE_AUTH_TOKEN}" > "$npmrc"
           export NPM_CONFIG_USERCONFIG="$npmrc"
 
+          # A latest on a development build, which a package's first publish
+          # leaves, is not a release, so moving off it is never a move back.
           while read -r name version <&3; do
             if [ "$(npm view "$name@$version" version 2>/dev/null || true)" != "$version" ]; then
               echo "::error::$name@$version is not on the registry. Nothing moved."
+              exit 1
+            fi
+            current="$(npm view "$name" dist-tags.latest 2>/dev/null || true)"
+            if [ -n "$current" ] && [[ ! $current =~ -dev\.[0-9]+$ ]] && semver_lt "$version" "$current" && [ "$ALLOW_DOWNGRADE" != "true" ]; then
+              echo "::error::Moving latest for $name from $current back to $version would go back to an older release. Nothing moved. The plan may be from an earlier run; to roll latest back on purpose, run the workflow with allow-downgrade on."
               exit 1
             fi
           done 3<<<"$entries"
@@ -189,9 +234,19 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ needs.promote.outputs.version }}
+          ALLOW_DOWNGRADE: ${{ inputs.allow-downgrade }}
         run: |
+          set -euo pipefail
+          export LC_ALL=C
+          eval "$SEMVER_LT"
           if [ "$(gh release view "v$VERSION" --repo "$GITHUB_REPOSITORY" --json isPrerelease --jq .isPrerelease)" = "true" ]; then
             echo "v$VERSION is a pre-release, which GitHub does not let be Latest; leaving it as it is."
-          else
-            gh release edit "v$VERSION" --repo "$GITHUB_REPOSITORY" --latest
+            exit 0
           fi
+          current="$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name 2>/dev/null || true)"
+          current="${current#v}"
+          if [ -n "$current" ] && semver_lt "$VERSION" "$current" && [ "$ALLOW_DOWNGRADE" != "true" ]; then
+            echo "::error::The Latest release is v$current, newer than v$VERSION, so it stays. To mark an older release Latest on purpose, run the workflow with allow-downgrade on."
+            exit 1
+          fi
+          gh release edit "v$VERSION" --repo "$GITHUB_REPOSITORY" --latest
