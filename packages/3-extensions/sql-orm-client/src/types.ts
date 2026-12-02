@@ -33,7 +33,11 @@ import {
   isExpression,
   type RawSqlInterpolation,
 } from '@internal/sql-relational-core/expression';
-import type { BooleanCodecType, BuiltinFunctions } from '@internal/sql-relational-core/functions';
+import type {
+  BooleanCodecId,
+  BuiltinFunctions,
+  FunctionCondition,
+} from '@internal/sql-relational-core/functions';
 import type {
   IndexReference,
   TableIndexReferences,
@@ -753,14 +757,13 @@ export type VariantAwareModelAccessor<
     : ModelAccessor<TContract, ModelName, NsId>
   : ModelAccessor<TContract, ModelName, NsId>;
 
-/** A condition from `fns`. */
-export type FunctionCondition = Expression<BooleanCodecType>;
-
 /** A condition: an ORM filter expression, or a condition from `fns`. */
-export type Condition = AnyExpression | FunctionCondition;
+export type Condition =
+  | AnyExpression
+  | Expression<{ codecId: string; nullable: boolean; many?: never }>;
 
 /** What a `where` callback may return: a filter, or a condition from `fns`. */
-export type WhereCallbackResult = WhereArg | FunctionCondition;
+export type WhereCallbackResult = WhereArg | Condition;
 
 type IsBooleanCodec<
   CodecId,
@@ -817,10 +820,20 @@ export type OrmRawSqlTag = (
   ...values: RawSqlInterpolation[]
 ) => OrmRawSqlBuilder;
 
+type OrmLogicalOperandNullable<T> = T extends AnyExpression | null
+  ? true
+  : T extends { readonly returnType: { readonly nullable: infer N } }
+    ? true extends N
+      ? true
+      : false
+    : false;
+
 /** `fns.and` and `fns.or` in the ORM: they also take ORM conditions, such as `p.title.ilike(...)`. */
-export type OrmLogicalFunction<CT extends Record<string, { readonly input: unknown }>> = (
-  ...conditions: (AnyExpression | CodecExpression<'pg/bool@1', boolean, CT>)[]
-) => FunctionCondition;
+export type OrmLogicalFunction<CT extends Record<string, { readonly input: unknown }>> = <
+  T extends (AnyExpression | CodecExpression<BooleanCodecId<CT>, boolean, CT>)[],
+>(
+  ...conditions: T
+) => FunctionCondition<CT, true extends OrmLogicalOperandNullable<T[number]> ? true : false>;
 
 /** The SQL query builder's functions over the given codec types and query operations, as the ORM's callbacks receive them. */
 export type OrmFunctionsOf<

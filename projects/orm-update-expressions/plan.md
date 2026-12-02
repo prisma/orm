@@ -53,6 +53,7 @@ In #31014 and #31096, counted file by file, tests are two thirds of the diff (65
 - **Slice 2, `field-conditions`** — `projects/orm-update-expressions/slices/field-conditions/`
    - **Outcome:** A comparison on an ORM field (`eq` … `isNotNull`) returns a typed condition, and the exported `and`, `or` and `not` return one when their operands are typed.
    - **Builds on:** Slice 1's condition type.
+   - **Carried over from slice 1:** Slice 1 left the ORM's `Condition`, `WhereCallbackResult` and the operands of the exported `and`, `or` and `not` accepting an expression of any codec, so `where((p) => p.title)` compiles in the ORM. This slice narrows them to an expression of the contract's boolean codec. Node operands stay accepted (decision 17). A callback annotated as returning `Condition` must still be accepted by `where`, `some`, `every` and `none`.
    - **Hands to:** Field conditions that carry a codec and a nullability, which a value position can accept.
    - **Focus:** `ComparisonMethodFns` and `COMPARISON_METHODS_META` in the ORM client, `filters.ts`, the existing tests that compare a comparison with a node (`model-accessor.test.ts` uses the accessor 59 times), and upgrade instructions for the changed return types. Operations on fields are slice 3; relation conditions are slice 8. Spec decisions 16 and 17.
    - **Estimate:** 750 — source 230, new tests 200, rewritten tests 200, upgrade instructions, README and public API record 120.
@@ -60,6 +61,7 @@ In #31014 and #31096, counted file by file, tests are two thirds of the diff (65
 - **Slice 8, `relation-conditions`** — `projects/orm-update-expressions/slices/relation-conditions/`
    - **Outcome:** A relation's `some`, `every` and `none` return a typed condition that is never nullable, and an update sets a boolean column from a field condition or a relation condition on Postgres, MySQL and SQLite.
    - **Builds on:** Slice 2's field conditions; slice 4's callback form.
+   - **Carried over from slice 1:** The ORM's `fns.and` and `fns.or` are its own functions, which wrap a filter node in an expression before they call the query builder's (`logical` and `asFunctionArgument` in `callback-tools.ts`, `OrmLogicalFunction` and `OrmLogicalOperandNullable` in `types.ts`). Once no callback can produce a filter node, which is after this slice and slice 3, remove the wrapper and those types, so that the ORM's `fns.and` and `fns.or` are the query builder's.
    - **Hands to:** Every condition a callback can produce is typed, and conditions are tested as update values.
    - **Focus:** `RelationFilterAccessor` types and `createRelationFilterAccessor`, the rejection test for a nullable condition in a non-null column, integration tests of `popular: p.views.gt(100)` and `hasPosts: u.posts.some()`. Spec decisions 3 and 17.
    - **Estimate:** 450 — source 80, tests 300, README and upgrade instructions 70.

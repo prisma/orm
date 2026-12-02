@@ -20,6 +20,7 @@ import { sql } from '../../src/runtime/sql';
 import type { QueryContext, ScopeField } from '../../src/scope';
 import { contract as contractJson } from '../fixtures/contract';
 import type { Contract } from '../fixtures/generated/contract';
+import { booleanCodecDescriptors } from './boolean-codec-descriptors';
 import { usersScope } from './test-helpers';
 
 const stubInferer = { inferCodec: () => 'pg/text@1' };
@@ -106,7 +107,12 @@ type ContributedQC = Omit<QueryContext, 'aggregateTypes'> & {
 const f = () => createFieldProxy(usersScope);
 
 function fns() {
-  return createAggregateFunctions<ContributedQC>({}, stubInferer, contributedRegistry());
+  return createAggregateFunctions<ContributedQC>(
+    {},
+    stubInferer,
+    contributedRegistry(),
+    'pg/bool@1',
+  );
 }
 
 const sqlContract = validateSqlContractFully<Contract>(contractJson);
@@ -116,6 +122,7 @@ function db() {
     context: {
       operations: {},
       codecs: {},
+      codecDescriptors: booleanCodecDescriptors,
       queryOperations: { entries: () => ({}) },
       aggregateDescriptors: contributedRegistry(),
       types: {},
