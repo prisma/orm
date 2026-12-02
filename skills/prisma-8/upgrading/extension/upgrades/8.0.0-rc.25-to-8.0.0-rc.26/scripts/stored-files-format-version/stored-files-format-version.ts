@@ -478,9 +478,15 @@ function handleLink(root: string, path: string, name: string, outcome: Outcome):
   const reached =
     relative(realRoot, target).split(sep).every(isWalked) &&
     (statSync(target).isDirectory() || target.endsWith('.json'));
-  if (inside && reached) return;
   const shown = relative(root, path);
   const targetShown = relative(realRoot, target);
+  if (inside && reached) {
+    if (readsAlike(root, path, realRoot, target, name)) return;
+    outcome.problems.push(
+      `${shown}: is a symbolic link to ${targetShown}, where the script does not handle what it holds as it would at the link, such as a ref file it finds only in a refs folder; the script does not follow links. Replace the link with what it points to`,
+    );
+    return;
+  }
   const probe = emptyOutcome();
   const isDirectory = statSync(target).isDirectory();
   if (isDirectory) {
@@ -497,6 +503,31 @@ function handleLink(root: string, path: string, name: string, outcome: Outcome):
         ? `${shown}: is a symbolic link to ${targetShown}, a folder outside the project that holds stored files the script would change or report; the script does not follow links. Run it on ${targetShown} as well`
         : `${shown}: is a symbolic link to ${targetShown}, a file outside the project that the script would change or report; the script does not follow links. Replace the link with the file, or add the format version to ${targetShown} by hand`,
   );
+}
+
+/** Whether the walk, which reaches the target of the link at `path`, handles the stored files there as it would at the link's own place. */
+function readsAlike(
+  root: string,
+  path: string,
+  realRoot: string,
+  target: string,
+  name: string,
+): boolean {
+  const atLink = emptyOutcome();
+  const atTarget = emptyOutcome();
+  if (statSync(target).isDirectory()) {
+    if (!isWalked(name)) return true;
+    visit(root, path, atLink, false);
+    visit(realRoot, target, atTarget, false);
+  } else if (name.endsWith('.json')) {
+    handleFile(root, path, atLink, false);
+    handleFile(realRoot, target, atTarget, false);
+  }
+  const linkShown = relative(root, path);
+  const targetShown = relative(realRoot, target);
+  const seen = (outcome: Outcome, prefix: string) =>
+    [...outcome.changed, ...outcome.problems].map((line) => line.slice(prefix.length));
+  return JSON.stringify(seen(atLink, linkShown)) === JSON.stringify(seen(atTarget, targetShown));
 }
 
 /** Walks `dir`, rewriting stored files, or, when `write` is false, only recording what it would do. A walk that only records follows no link. */

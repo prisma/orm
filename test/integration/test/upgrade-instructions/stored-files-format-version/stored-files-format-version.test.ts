@@ -367,6 +367,25 @@ describe('a symbolic link', () => {
     });
   });
 
+  it('reports a link from a refs folder to a file inside the project that the walk does not read as a ref', () => {
+    const root = copyFixture('after');
+    writeFile(
+      root,
+      'app/shared/prod.json',
+      '{"hash":"ab4b37f4e30e5935f5e9dc3b6cffb6fca4827e975950a41dfe30a10ed89f5cc3","invariants":[]}',
+    );
+    symlinkSync(
+      join(root, 'app/shared/prod.json'),
+      join(root, 'app/migrations/app/refs/prod.json'),
+    );
+    expect(runScript(join(root, 'app'))).toEqual({
+      status: 1,
+      stdout: NO_FILE_CHANGED,
+      stderr:
+        'Left unchanged:\n  migrations/app/refs/prod.json: is a symbolic link to shared/prod.json, where the script does not handle what it holds as it would at the link, such as a ref file it finds only in a refs folder; the script does not follow links. Replace the link with what it points to\n',
+    });
+  });
+
   it('ignores a link to a folder with no stored files, a link inside the project, and a link that points nowhere', () => {
     const root = copyFixture('after');
     writeFile(root, 'assets/logo.json', '{"name":"logo"}');
