@@ -775,7 +775,7 @@ The rest of `runtime` is the database package's own, with no platform owner. An 
 
 #### What changed
 
-From release 8.0 every path and name a Prisma package publishes is kept until 9.0. So the platform packages, the packages an extension builds on, stop publishing the paths that nothing outside their own package imported:
+From release 8.0 every path and name a Prisma package publishes is kept until 9.0, except a name that starts with a maturity level, `ea_`, `preview_` or `rc_`, which may still change in a later release. So the platform packages, the packages an extension builds on, stop publishing the paths that nothing outside their own package imported:
 
 - `@prisma/orm-framework`: `contract/resolve-domain-model`, `psl-parser/tokenizer`, and the package-level paths `utils`, `type-implementations` and `target-package-config`. Each module under them, such as `utils/casts`, is still published.
 - `@prisma/orm-family-sql`: `contract/authored-check-naming`, `contract/factories`, `contract/index-type-validation`, `contract/validators`, `contract-emitter`, `contract-psl`, `contract-psl/attribute-specs`, `contract-psl/default-table-name`, `contract-psl/diagnostics`, `relational-core/functions`, `relational-core/middleware`, and the package-level paths `builder`, `contract-ts`, `family` and `schema-ir`.
@@ -904,7 +904,7 @@ Every other name that is no longer published was a part of how Prisma builds its
 
 #### Check the result
 
-Type-check and test the extension. Then run the script again: once you have rewritten everything it listed, it changes nothing and lists nothing.
+Type-check and test the extension. The script renames every use of an old name in a file that imports it from a Prisma package. It does not tell such a use apart from a local binding of the same name, such as a parameter destructured as `{ InternalError }`, so it renames that binding too. The type check finds it: give the local binding its old name back. Then run the script again: once you have rewritten everything it listed, it changes nothing and lists nothing.
 
 ## `contract-types` exports types only
 
@@ -1606,7 +1606,7 @@ The same field goes in the options of `resolveContractRefToSnapshot`, `resolveFr
 
 ## Commands read the database's policies as its config
 
-A database records two policies, its change policy and its data protection policy, for the whole database. On PostgreSQL they are the one row of `prisma.config`; on SQLite, MySQL, MariaDB and MongoDB they are still under `meta.policies` in the application space's contract signature. Until this release, the framework read them from the application space's signature, and the PostgreSQL adapter presented `prisma.config` as that signature's `meta.policies`. Now a family reads them as the database's config, one record for the whole database, and a signature read carries no policies on PostgreSQL.
+A database records two policies, its change policy and its data protection policy, for the whole database. On PostgreSQL they are the one row of `prisma.config`, and on SQLite the one row of `prisma_config`; on MySQL, MariaDB and MongoDB they are still under `meta.policies` in the application space's contract signature. Until this release, the framework read them from the application space's signature, and the PostgreSQL adapter presented `prisma.config` as that signature's `meta.policies`. Now a family reads them as the database's config, one record for the whole database, and a signature read carries no policies on PostgreSQL.
 
 ### `read-the-database-config`
 
@@ -1625,7 +1625,7 @@ These changes reach code that implements a family, a target's control adapter or
 
 - **`SqlControlFamilyInstance`** and **`MongoControlFamilyInstance`** extend `ControlFamilyInstance`, so they gain the same two members. `SqlControlFamilyInstance` also gains `recordDatabasePolicies({ driver, policies })`. Code that implements either type itself, such as a test double, adds them; code that uses the family instances `@prisma/orm-family-sql` and `@prisma/orm-family-mongo` create needs no change.
 
-- **`SqlControlAdapter`** gains `databaseConfigLocation`, `readDatabaseConfig(driver)` and `recordDatabasePolicies(driver, policies)`. A target that keeps the policies in the application space's signature, as the built-in SQLite and MySQL adapters do, builds the record from that signature, names it in `databaseConfigLocation`, and sets them there, keeping the rest of its `meta` and leaving its signature as it is:
+- **`SqlControlAdapter`** gains `databaseConfigLocation`, `readDatabaseConfig(driver)` and `recordDatabasePolicies(driver, policies)`. A target that keeps the policies in the application space's signature, as the built-in MySQL adapter does, builds the record from that signature, names it in `databaseConfigLocation`, and sets them there, keeping the rest of its `meta` and leaving its signature as it is:
 
   ```ts
   import {
@@ -1781,7 +1781,7 @@ These names are newly refused. An operation named like a member every JavaScript
 
 `updateAll` and `updateAndCount` now take either the object they took before or a callback that returns it, so they have two type parameters: the collection the call is made on, which TypeScript infers from `this`, and the values the callback returns. A call that passed one explicit type argument fails to compile with `TS2558: Expected 2 type arguments, but got 1`.
 
-In each file the detection matches, remove the type argument. TypeScript infers both, and the call does what it did before:
+In each file the detection matches, first check that the call is made on a Prisma ORM collection, such as `db.orm.public.Post.where(...)` or a variable that holds one, and that it passes one type argument. Leave a method of the same name on another object alone. On such a call, remove the type argument. TypeScript infers both, and the call does what it did before:
 
 ```ts
 // before: the type argument named the collection the call is made on

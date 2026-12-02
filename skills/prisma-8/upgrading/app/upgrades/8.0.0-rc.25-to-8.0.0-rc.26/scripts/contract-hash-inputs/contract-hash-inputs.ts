@@ -1135,7 +1135,13 @@ function isInside(dir: string, path: string): boolean {
   return path === dir || path.startsWith(`${dir}${sep}`);
 }
 
-function visit(root: string, dir: string, files: ProjectFiles, stops: string[]): void {
+function visit(
+  root: string,
+  dir: string,
+  files: ProjectFiles,
+  stops: string[],
+  checkLinks = true,
+): void {
   const entries = listDirectory(dir);
   if (typeof entries === 'string') {
     stops.push(`${relative(root, dir) || '.'}: directory cannot be read (${entries})`);
@@ -1147,14 +1153,14 @@ function visit(root: string, dir: string, files: ProjectFiles, stops: string[]):
     if (entry.isDirectory()) {
       if (entry.name.startsWith('.') && entry.name.endsWith(REMOVED_SUFFIX))
         files.leftovers.push(path);
-      else if (isWalked(entry.name)) visit(root, path, files, stops);
+      else if (isWalked(entry.name)) visit(root, path, files, stops, checkLinks);
     } else if (entry.isFile() && entry.name.endsWith(TEMPORARY_SUFFIX)) {
       files.leftovers.push(path);
     } else if (entry.isFile() && entry.name.endsWith('.json')) {
       classify(root, path, files, stops, shown);
     } else if (entry.isFile() && entry.name === 'migration.ts' && isMigrationPackage(dir)) {
       files.migrationTs.push(path);
-    } else if (entry.isSymbolicLink()) {
+    } else if (checkLinks && entry.isSymbolicLink()) {
       checkLink(root, path, entry.name, stops);
     }
   }
@@ -1175,7 +1181,8 @@ function checkLink(root: string, path: string, name: string, stops: string[]): v
   const targetIsDirectory = isDirectory(target);
   if (targetIsDirectory) {
     if (!isWalked(name)) return;
-    visit(target, target, probe, probeStops);
+    // The probe reports the stored files the link reaches directly; following its own links could loop between two folders that link to each other.
+    visit(target, target, probe, probeStops, false);
   } else if (name.endsWith('.json')) {
     classify(dirname(target), target, probe, probeStops, name);
   }
@@ -1791,13 +1798,17 @@ function planContracts(
     const path = contract.file.path;
     const text = rewrittenContract(contract);
     if (text === undefined) {
-      plan.problems.push(
-        `${shown(path)}: could not be rewritten without changing other content; ${contract.sections.rewritesCapabilities ? `replace its capabilities by "requiredCapabilities": ${JSON.stringify(contract.sections.requiredCapabilities)}, and ` : ''}set its storage, profile and execution hashes by hand to ${[contract.newHashes.storage, contract.newHashes.profile, contract.newHashes.execution].filter((hash) => hash !== undefined).join(', ')}`,
-      );
+      const problem = `${shown(path)}: could not be rewritten without changing other content; ${contract.sections.rewritesCapabilities ? `replace its capabilities by "requiredCapabilities": ${JSON.stringify(contract.sections.requiredCapabilities)}, and ` : ''}set its storage, profile and execution hashes by hand to ${[contract.newHashes.storage, contract.newHashes.profile, contract.newHashes.execution].filter((hash) => hash !== undefined).join(', ')}`;
+      const renamesSnapshot =
+        contract.snapshotHash !== undefined &&
+        contract.newHashes.storage !== undefined &&
+        contract.snapshotHash !== contract.newHashes.storage;
+      // Migrations and refs would be given the new hash of a snapshot directory that keeps its old name.
+      if (renamesSnapshot) stops.push(problem);
+      else plan.problems.push(problem);
       continue;
     }
-    plan.writes.set(path, text);
-    if (contract.sections.rewritesCapabilities) plan.renamedCapabilities.push(path);
+    // The declaration is written first: until the contract is rewritten, a run that stops between the two can still read the old hashes from it.
     const dtsPath = dtsPathOf(path);
     let dtsText: string | undefined;
     if (existsSync(dtsPath)) {
@@ -1809,6 +1820,8 @@ function planContracts(
         plan.problems.push(`${shown(dtsPath)}: ${dts.problem}`);
       }
     }
+    plan.writes.set(path, text);
+    if (contract.sections.rewritesCapabilities) plan.renamedCapabilities.push(path);
     const from = contract.snapshotHash;
     const to = contract.newHashes.storage;
     if (from === undefined || to === undefined || from === to) continue;

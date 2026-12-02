@@ -7,6 +7,7 @@ import {
   renameSync,
   rmSync,
   statSync,
+  writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
@@ -266,4 +267,34 @@ describe('the guides’ detection', () => {
       expect(matches('docs/map.md')).toBe(false);
     },
   );
+});
+
+describe.each(AUDIENCES)('the %s script on a name an import renames', (audience) => {
+  function rewritten(source: string): string {
+    const root = mkdtempSync(join(tmpdir(), 'contract-signature-names-'));
+    workDirs.push(root);
+    writeFileSync(join(root, 'module.ts'), source);
+    run(audience, root);
+    return readFileSync(join(root, 'module.ts'), 'utf8');
+  }
+
+  it('renames it inside a template interpolation, and leaves the template text alone', () => {
+    expect(
+      rewritten(
+        `import { errorMarkerMissing } from '@prisma/orm-framework/errors';\nconst message = \`errorMarkerMissing: \${errorMarkerMissing()}\`;\n`,
+      ),
+    ).toBe(
+      `import { errorSignatureMissing } from '@prisma/orm-framework/errors';\nconst message = \`errorMarkerMissing: \${errorSignatureMissing()}\`;\n`,
+    );
+  });
+
+  it('keeps the name a local export gives other files', () => {
+    expect(
+      rewritten(
+        "import { errorMarkerMissing } from '@prisma/orm-framework/errors';\nexport { errorMarkerMissing };\nexport { errorMarkerMissing as missing };\n",
+      ),
+    ).toBe(
+      "import { errorSignatureMissing } from '@prisma/orm-framework/errors';\nexport { errorSignatureMissing as errorMarkerMissing };\nexport { errorSignatureMissing as missing };\n",
+    );
+  });
 });

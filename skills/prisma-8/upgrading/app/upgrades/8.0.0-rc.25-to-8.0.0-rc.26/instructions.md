@@ -748,7 +748,7 @@ A row also covers its folder's own path, with no subpath, where the database pac
 
 #### What changed
 
-From release 8.0 every path and name a Prisma package publishes is kept until 9.0. An application imports from its database package, such as `@prisma/orm-postgres`, but the `facade-paths-an-application-uses` change in the same release sends some of its imports to the platform packages, the packages a database package is built from. Those packages now stop publishing the paths that nothing outside their own package imported:
+From release 8.0 every path and name a Prisma package publishes is kept until 9.0, except a name that starts with a maturity level, `ea_`, `preview_` or `rc_`, which may still change in a later release. An application imports from its database package, such as `@prisma/orm-postgres`, but the `facade-paths-an-application-uses` change in the same release sends some of its imports to the platform packages, the packages a database package is built from. Those packages now stop publishing the paths that nothing outside their own package imported:
 
 - `@prisma/orm-framework`: `contract/resolve-domain-model`, `psl-parser/tokenizer`, and the package-level paths `utils`, `type-implementations` and `target-package-config`. Each module under them, such as `utils/casts`, is still published.
 - `@prisma/orm-family-sql`: `contract/authored-check-naming`, `contract/factories`, `contract/index-type-validation`, `contract/validators`, `contract-emitter`, `contract-psl`, `contract-psl/attribute-specs`, `contract-psl/default-table-name`, `contract-psl/diagnostics`, `relational-core/functions`, `relational-core/middleware`, and the package-level paths `builder`, `contract-ts`, `family` and `schema-ir`.
@@ -877,7 +877,7 @@ Every other name that is no longer published was a part of how Prisma builds its
 
 #### Check the result
 
-Type-check and test the application. Then run the script again: once you have rewritten everything it listed, it changes nothing and lists nothing.
+Type-check and test the application. The script renames every use of an old name in a file that imports it from a Prisma package. It does not tell such a use apart from a local binding of the same name, such as a parameter destructured as `{ InternalError }`, so it renames that binding too. The type check finds it: give the local binding its old name back. Then run the script again: once you have rewritten everything it listed, it changes nothing and lists nothing.
 
 ## `contract-types` exports types only
 
@@ -1564,7 +1564,7 @@ prisma db sign --no-advance-ref <migration directory name>
 prisma db migrate
 ```
 
-Add `--force` to the first line where the change policy permits only migrations. `db sign` takes the directory name of a migration as its contract and signs the contract that migration leads to; `db migrate` then applies the migrations after it. Give the name alone, for example `prisma db sign --no-advance-ref 20261128T0807_add_post_meta`, not a path such as `migrations/app/20261128T0807_add_post_meta`: `db sign` looks the name up among the migrations, and a path matches none of them.
+Add `--force` to the first line where the change policy permits only migrations. `db sign` takes the directory name of a migration as its contract and signs the contract that migration leads to; `db migrate` then applies the migrations after it. Give its name, for example `prisma db sign --no-advance-ref 20261128T0807_add_post_meta`. A path to the directory, such as `migrations/app/20261128T0807_add_post_meta`, works too (`contract-argument-one-parser`).
 
 The directory must be that of the migration that brought the database to the contract it is at, usually the last one it applied. On PostgreSQL, a database a release candidate set up keeps Prisma's own tables in the schema `prisma_contract`, and until a command that changes the database has moved them to `prisma` (see `prisma-tables-move-to-prisma-schema`), `migration status` and `migration log` stop with `CONTRACT.PRISMA_SPACE_BEHIND`. Run `prisma db migrate` once first: it moves Prisma's tables, then stops with `MIGRATION.SIGNATURE_NOT_IN_GRAPH` and changes nothing else. That error's advice does not apply here; follow this route. To find the directory, run two commands against the database:
 
@@ -2250,7 +2250,7 @@ Nothing changes at run time.
 
 `updateAll` and `updateAndCount` now take either the object they took before or a callback that returns it, so they have two type parameters: the collection the call is made on, which TypeScript infers from `this`, and the values the callback returns. A call that passed one explicit type argument fails to compile with `TS2558: Expected 2 type arguments, but got 1`.
 
-In each file the detection matches, remove the type argument. TypeScript infers both, and the call does what it did before:
+In each file the detection matches, first check that the call is made on a Prisma ORM collection, such as `db.orm.public.Post.where(...)` or a variable that holds one, and that it passes one type argument. Leave a method of the same name on another object alone. On such a call, remove the type argument. TypeScript infers both, and the call does what it did before:
 
 ```ts
 // before: the type argument named the collection the call is made on

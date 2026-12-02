@@ -1,0 +1,74 @@
+import { existsSync, readFileSync, symlinkSync } from 'node:fs';
+import { join } from 'pathe';
+import { afterAll, describe, expect, it } from 'vitest';
+import {
+  copyFixture,
+  editFile,
+  emptyWorkDir,
+  fixtureTree,
+  readTree,
+  removeWorkDirs,
+  runScript,
+  runScriptStoppedBefore,
+} from './test-helpers';
+
+afterAll(removeWorkDirs);
+
+const STOPPED = 70;
+const HEAD_HASH = '6c26c85a74b9429d6bb929df0c3e5035352fdb4cc2ee0e711a7a215e490041b1';
+const HEAD_SNAPSHOT = `postgres-app/migrations/snapshots/${HEAD_HASH}`;
+
+describe('a snapshot whose profile hash an earlier release wrote by other rules', () => {
+  it('is finished by the next run when a run stops between its contract.json and its contract.d.ts', () => {
+    const root = copyFixture('before');
+    const stopped = runScriptStoppedBefore(
+      root,
+      String.raw`^rename .*/snapshots/${HEAD_HASH}/contract\.(json|d\.ts)$`,
+      1,
+    );
+    expect(stopped.status).toBe(STOPPED);
+    const rerun = runScript(root);
+    expect({ status: rerun.status, stderr: rerun.stderr, tree: readTree(root) }).toEqual({
+      status: 0,
+      stderr: '',
+      tree: fixtureTree('after'),
+    });
+  });
+});
+
+describe('a snapshot the script cannot rewrite while a ref and migrations name it', () => {
+  it('leaves every ref and migration naming a snapshot directory that exists', () => {
+    const root = copyFixture('before');
+    editFile(root, `${HEAD_SNAPSHOT}/contract.json`, (text) =>
+      text.replace(`"storageHash":"${HEAD_HASH}"`, `"storageHash":"\\u0036${HEAD_HASH.slice(1)}"`),
+    );
+    const run = runScript(root);
+    const snapshots = join(root, 'postgres-app/migrations/snapshots');
+    const named = (path: string, fields: readonly string[]) => {
+      const value = JSON.parse(readFileSync(join(root, path), 'utf8'));
+      return fields
+        .map((field) => value[field])
+        .filter((hash) => typeof hash === 'string' && hash !== 'empty');
+    };
+    const missing = [
+      ...named('postgres-app/migrations/app/refs/prod.json', ['hash']),
+      ...named('postgres-app/migrations/app/20260302T1000_add_phone/migration.json', ['to']),
+      ...named('postgres-app/migrations/app/20260303T1000_add_bio/migration.json', ['from']),
+    ].filter((hash) => !existsSync(join(snapshots, hash)));
+    expect({ status: run.status, missing }).toEqual({ status: 1, missing: [] });
+    expect(run.stderr).toContain(
+      `Changed no file, because:\n  ${HEAD_SNAPSHOT}/contract.json: could not be rewritten without changing other content`,
+    );
+  });
+});
+
+describe('two folders that link to each other', () => {
+  it('are checked once each, without following the link back', () => {
+    const project = copyFixture('before', 'postgres-app');
+    const sibling = emptyWorkDir();
+    symlinkSync(sibling, join(project, 'shared'));
+    symlinkSync(project, join(sibling, 'back'));
+    const run = runScript(project);
+    expect({ status: run.status, stderr: run.stderr }).toEqual({ status: 0, stderr: '' });
+  });
+});

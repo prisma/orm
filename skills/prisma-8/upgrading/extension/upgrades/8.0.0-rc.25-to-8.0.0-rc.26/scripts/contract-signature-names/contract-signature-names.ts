@@ -174,16 +174,54 @@ function codeOnly(source: string): string {
       const stop = end === -1 ? source.length : end + 2;
       blank(i, stop);
       i = stop;
-    } else if (char === "'" || char === '"' || char === '`') {
+    } else if (char === "'" || char === '"') {
       let j = i + 1;
       while (j < source.length && source[j] !== char) j += source[j] === '\\' ? 2 : 1;
       blank(i + 1, j);
+      i = j + 1;
+    } else if (char === '`') {
+      // A template's text is blanked; each `${…}` in it is code.
+      let j = i + 1;
+      let from = j;
+      while (j < source.length && source[j] !== '`') {
+        if (source[j] === '\\') {
+          j += 2;
+        } else if (source[j] === '$' && source[j + 1] === '{') {
+          blank(from, j);
+          const end = interpolationEnd(source, j + 2);
+          const inner = codeOnly(source.slice(j + 2, end));
+          for (let k = 0; k < inner.length; k++) out[j + 2 + k] = inner[k] ?? ' ';
+          j = end + 1;
+          from = j;
+        } else {
+          j++;
+        }
+      }
+      blank(from, j);
       i = j + 1;
     } else {
       i++;
     }
   }
   return out.join('');
+}
+
+/** The position of the `}` that closes a template interpolation whose expression starts at `from`. */
+function interpolationEnd(source: string, from: number): number {
+  let depth = 0;
+  for (let i = from; i < source.length; i++) {
+    const char = source[i];
+    if (char === "'" || char === '"' || char === '`') {
+      let j = i + 1;
+      while (j < source.length && source[j] !== char) j += source[j] === '\\' ? 2 : 1;
+      i = j;
+    } else if (char === '{') depth++;
+    else if (char === '}') {
+      if (depth === 0) return i;
+      depth--;
+    }
+  }
+  return source.length;
 }
 
 /** The innermost bracket open at `at` in `code`, and its position. */
@@ -317,12 +355,22 @@ function renamedImports(source: string, code: string): Edit[] {
     }
   }
   if (locals.size > 0) {
+    const localExports = [...code.matchAll(/\bexport(?:\s+type)?\s*\{[^}]*\}(?!\s*from\b)/g)].map(
+      (match) => [match.index ?? 0, (match.index ?? 0) + match[0].length] as const,
+    );
     const uses = new RegExp(`(?<![\\w$.])(?:${alternation([...locals.keys()])})(?![\\w$])`, 'g');
     for (const match of code.matchAll(uses)) {
       const at = match.index ?? 0;
       if (declarations.some(([from, to]) => at >= from && at < to)) continue;
+      const now = locals.get(match[0]) ?? match[0];
+      // `export { name }` keeps the name other files import; `export { name as other }` keeps its alias.
+      if (localExports.some(([from, to]) => at >= from && at < to)) {
+        const aliased = /^\s+as\s/.test(code.slice(at + match[0].length));
+        edits.push({ at, length: match[0].length, text: aliased ? now : `${now} as ${match[0]}` });
+        continue;
+      }
       if (isObjectKey(code, at) && /^\s*:/.test(code.slice(at + match[0].length))) continue;
-      edits.push({ at, length: match[0].length, text: locals.get(match[0]) ?? match[0] });
+      edits.push({ at, length: match[0].length, text: now });
     }
   }
   return edits;

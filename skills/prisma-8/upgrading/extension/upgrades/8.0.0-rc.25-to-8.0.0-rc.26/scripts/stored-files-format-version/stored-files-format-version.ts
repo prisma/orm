@@ -16,6 +16,8 @@ import {
   readdirSync,
   readFileSync,
   realpathSync,
+  renameSync,
+  rmSync,
   statSync,
   writeFileSync,
 } from 'node:fs';
@@ -321,6 +323,14 @@ function rewriteRef(text: string, value: JsonRecord): Rewrite {
 
 function rewrite(text: string, value: JsonRecord, expected: StoredFileKind | undefined): Rewrite {
   if ('formatVersion' in value) {
+    if (
+      (isContract(value) || (expected !== undefined && expected !== 'contract')) &&
+      value['formatVersion'] !== 1
+    )
+      return {
+        kind: 'problem',
+        reason: `its "formatVersion" is ${JSON.stringify(value['formatVersion'])}, which no release of Prisma wrote. Restore it from version control`,
+      };
     if ('schemaVersion' in value && isContract(value))
       return {
         kind: 'problem',
@@ -361,6 +371,8 @@ function rewrite(text: string, value: JsonRecord, expected: StoredFileKind | und
 const NOT_AN_OBJECT: Partial<Record<StoredFileKind, string>> = {
   migration: 'a migration.json is a JSON object, and this one is not an object',
   ref: 'a ref file is a JSON object with "hash" and "invariants", and this one is not an object',
+  snapshot:
+    'a contract snapshot is a JSON object, and this one is not an object. Restore it from version control',
 };
 
 /** Rewrites the stored file at `path`, or, when `write` is false, only records what a rewrite would do. */
@@ -403,11 +415,23 @@ function handleFile(root: string, path: string, outcome: Outcome, write = true):
     return;
   }
   try {
-    if (write) writeFileSync(path, bom + result.text);
+    if (write) writeAtomically(path, bom + result.text);
     outcome.changed.push(shown);
     if (result.dropped.length > 0) outcome.dropped.push(`${shown}: ${quotedList(result.dropped)}`);
   } catch (error) {
     outcome.problems.push(`${shown}: cannot be written (${errorText(error)})`);
+  }
+}
+
+/** Writes `text` to a temporary file beside `path` with its mode, then renames it over `path`, so a failed write leaves `path` as it was. */
+function writeAtomically(path: string, text: string): void {
+  const temporary = `${path}.${process.pid}.format-version.tmp`;
+  try {
+    writeFileSync(temporary, text, { mode: statSync(path).mode & 0o7777 });
+    renameSync(temporary, path);
+  } catch (error) {
+    rmSync(temporary, { force: true });
+    throw error;
   }
 }
 
@@ -435,7 +459,7 @@ function isInside(dir: string, path: string): boolean {
 }
 
 /**
- * Reports a symbolic link to a file or folder outside the project root that holds a stored file the script would change or report. The script does not follow links: a link inside the root leads to files the walk reaches anyway, a link to the root or a folder above it leads back to the project itself, and any other link leads to files that may belong to another project.
+ * Reports a symbolic link to a file or folder outside the project root, or inside it where the walk skips, that holds a stored file the script would change or report. The script does not follow links: a link to a place inside the root that the walk reaches leads to files it reaches anyway, a link to the root or a folder above it leads back to the project itself, and any other link leads to files that may belong to another project or a folder the script skips.
  */
 function handleLink(root: string, path: string, name: string, outcome: Outcome): void {
   let target: string;
@@ -445,7 +469,9 @@ function handleLink(root: string, path: string, name: string, outcome: Outcome):
     return;
   }
   const realRoot = realpathSync(root);
-  if (isInside(realRoot, target) || isInside(target, realRoot)) return;
+  if (isInside(target, realRoot)) return;
+  const inside = isInside(realRoot, target);
+  if (inside && relative(realRoot, target).split(sep).every(isWalked)) return;
   const shown = relative(root, path);
   const targetShown = relative(realRoot, target);
   const probe = emptyOutcome();
@@ -458,9 +484,11 @@ function handleLink(root: string, path: string, name: string, outcome: Outcome):
   }
   if (probe.changed.length === 0 && probe.problems.length === 0) return;
   outcome.problems.push(
-    isDirectory
-      ? `${shown}: is a symbolic link to ${targetShown}, a folder outside the project that holds stored files the script would change or report; the script does not follow links. Run it on ${targetShown} as well`
-      : `${shown}: is a symbolic link to ${targetShown}, a file outside the project that the script would change or report; the script does not follow links. Replace the link with the file, or add the format version to ${targetShown} by hand`,
+    inside
+      ? `${shown}: is a symbolic link to ${targetShown}, which the script skips, and which holds stored files the script would change or report; the script does not follow links. Replace the link with what it points to, or move ${targetShown} where the script walks`
+      : isDirectory
+        ? `${shown}: is a symbolic link to ${targetShown}, a folder outside the project that holds stored files the script would change or report; the script does not follow links. Run it on ${targetShown} as well`
+        : `${shown}: is a symbolic link to ${targetShown}, a file outside the project that the script would change or report; the script does not follow links. Replace the link with the file, or add the format version to ${targetShown} by hand`,
   );
 }
 
