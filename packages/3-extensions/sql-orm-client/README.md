@@ -190,7 +190,13 @@ When the contract does not require `db.returning`, as on MySQL and MariaDB, `upd
 
 After `variant(...)`, which narrows a collection of a polymorphic model to one variant, the callback's first argument also has the variant's fields, and the returned object may set the base model's fields only; setting a variant's own field is a type error. A value that reads a field stored in the variant's own table is not supported yet: it compiles, and the database refuses the statement.
 
-In a relation callback of `update()`, a relation's `updateAll` and `update` take the same callback ([Updating and deleting related rows](#updating-and-deleting-related-rows) has an example). It receives the related model's fields and `{ fns, indexes }`; the fields of the record being updated are not reachable inside it. The fields that link the related rows to the record cannot be set in either form: setting them is a type error and is refused at run time with `ORM.ARGUMENT_INVALID` (`problem: 'parent-link-column'`). The callback runs once, when the `update()` call is executed, so an error thrown inside it rejects the promise `update()` returns and no statement is sent. A nested write reads no rows back, so it accepts a key column of the related model set by an expression also when the contract does not require `db.returning`. After `variant(...)`, with or without `where`, the callback's first argument has the variant's fields, and a value that reads a field stored in the variant's own table is not supported yet, as for the top-level form.
+In a relation callback of `update()` (see [Nested writes](#nested-writes)), a relation's `updateAll` and `update` also take a callback that returns the data, as a collection's `updateAll` does; [Updating and deleting related rows](#updating-and-deleting-related-rows) has an example.
+
+- It receives the related model's fields and the related model's `{ fns, indexes }`. The fields of the record being updated are not reachable inside it.
+- On a one-to-many and a one-to-one relation, the fields that link the related rows to the record cannot be set, by the data in either form or by an update default: setting them in the data is a type error, and either is refused at run time with `ORM.ARGUMENT_INVALID` (`problem: 'parent-link-column'`).
+- It runs once, while `update()` prepares its statements and before any is sent, so an error thrown inside it rejects the promise `update()` returns and no statement is sent. When it returns no values, no `UPDATE` is sent for the relation and its update defaults do not apply.
+- A nested write reads no rows back after it writes, so it accepts a key column of the related model set by an expression even when the contract does not require `db.returning`.
+- After `variant(...)`, and after `variant(...).where(...)`, its first argument has the variant's fields, and the object it returns sets the base model's fields only. A value that reads a field stored in the variant's own table is not supported yet, as for the top-level form.
 
 ## Collection methods packages contribute
 
@@ -512,7 +518,7 @@ await db.Project.where({ id: 1 }).updateFirst({
 
 #### Updating and deleting rows of a variant
 
-`r.variant(value).where(w).updateAll(data)`, `.deleteAll()`, and both without `where`, change only the related rows of the variant, on a one-to-many and a many-to-many relation, in `updateFirst()`. `updateAll` data takes the base model's fields only: a field of the variant is a type error and is refused with `ORM.FIELD_UNKNOWN`. `updateAll` and `updateFirst` also take a callback whose first argument has the variant's fields; the object it returns sets the base model's fields only (see [Updating with expressions](#updating-with-expressions)). Update data on a polymorphic model never takes the discriminator: setting it is a type error and is refused with `ORM.FIELD_IMMUTABLE`.
+`r.variant(value).where(w).updateAll(data)`, `.deleteAll()`, and both without `where`, change only the related rows of the variant, on a one-to-many and a many-to-many relation, in `updateFirst()`. `updateAll` data takes the base model's fields only: a field of the variant is a type error and is refused with `ORM.FIELD_UNKNOWN`. `updateAll` and `updateFirst` also take a callback whose first argument has the variant's fields; the object it returns sets the base model's fields only, and reading a field stored in the variant's own table in a value is not supported yet (see [Updating with expressions](#updating-with-expressions)). Update data on a polymorphic model never takes the discriminator: setting it is a type error and is refused with `ORM.FIELD_IMMUTABLE`.
 
 ```ts
 await db.Project.where({ id: 1 }).updateFirst({
@@ -549,7 +555,9 @@ await db.User.where({ id: 1 }).updateFirst({
 });
 ```
 
-`updateAll` data is the related model's own fields, and the related model's update defaults apply as they do for a collection's `updateAll`. On a one-to-many relation neither the data nor an update default may set the fields that link the related rows to the record; that is refused with `ORM.ARGUMENT_INVALID` (`problem: 'parent-link-column'`, with the fields in `fields`), and setting them in the data is a type error. `updateAll` with no fields to set changes no rows. Neither operation is an error when no row matches. `updateAll` also takes a callback that returns the data, with the related model's fields and `{ fns, indexes }` as its arguments (see [Updating with expressions](#updating-with-expressions)):
+`updateAll` data is the related model's own fields, and the related model's update defaults apply as they do for a collection's `updateAll`. On a one-to-many relation neither the data nor an update default may set the fields that link the related rows to the record; that is refused with `ORM.ARGUMENT_INVALID` (`problem: 'parent-link-column'`, with the fields in `fields`), and setting them in the data is a type error. `updateAll` with no fields to set changes no rows. Neither operation is an error when no row matches.
+
+`updateAll` also takes a callback that returns the data, with the related model's fields and `{ fns, indexes }` as its arguments (see [Updating with expressions](#updating-with-expressions)). For Postgres:
 
 ```ts
 await db.User.where({ id: 1 }).updateFirst({
@@ -561,7 +569,7 @@ await db.User.where({ id: 1 }).updateFirst({
 });
 ```
 
-Both operations are available only in `updateFirst()` and only on a to-many relation. Inside `create()`, or on a to-one relation, they are refused with `ORM.OPERATION_UNSUPPORTED` and are type errors.
+`updateAll` and `deleteAll` are available only in `updateFirst()` and only on a to-many relation. Inside `create()`, or on a to-one relation, they are refused with `ORM.OPERATION_UNSUPPORTED` and are type errors.
 
 On a many-to-many relation, `deleteAll` deletes the related rows and does not delete or change junction rows itself. What happens to the junction rows that link them is decided by the foreign-key action in your schema: with a cascading foreign key they are removed, and with a restricting one the database refuses the delete and the whole `updateFirst()` is rolled back. When the junction table has no foreign key to the related table, the junction rows remain and hold keys of rows that no longer exist; declare a foreign key with a cascading delete on the junction table to remove them with the rows they refer to.
 
