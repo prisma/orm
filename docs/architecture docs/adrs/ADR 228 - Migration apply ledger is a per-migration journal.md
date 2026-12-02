@@ -50,7 +50,7 @@ The ledger is exposed as a single read-only primitive on the control-family inst
 readLedger(space?: string): Promise<readonly LedgerEntryRecord[]>
 ```
 
-Pass a `space` to read one space's rows; omit it to read every space's rows in one call. The two consumers use it differently, and that difference drives the optional argument.
+Pass a `space` to read one space's rows; omit it to read the rows of every space except the Prisma space, Prisma's own tables, in one call. The two consumers use it differently, and that difference drives the optional argument.
 
 ### `migration status` — applied and pending
 
