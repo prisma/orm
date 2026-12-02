@@ -1165,7 +1165,7 @@ function visit(
   }
 }
 
-/** Stops on a symbolic link to stored files the walk does not reach, outside the project root or inside it where the walk skips, and on a link inside the root to a place the walk reads as another kind of file than at the link, or that is a snapshot directory or its `contract.json`; the script does not follow links. A link to the root or a folder above it leads back to the project itself and never stops the run. */
+/** Stops on a symbolic link to stored files the walk does not reach, outside the project root or inside it where the walk skips, and on a link inside the root to a place the walk reads as another kind of file than at the link, or that holds a snapshot the walk would not rename through the link; the script does not follow links. A link to the root or a folder above it leads back to the project itself and never stops the run. */
 function checkLink(root: string, path: string, name: string, stops: string[]): void {
   let target: string;
   try {
@@ -1180,9 +1180,12 @@ function checkLink(root: string, path: string, name: string, stops: string[]): v
     relative(realRoot, target).split(sep).every(isWalked) &&
     (isDirectory(target) || target.endsWith('.json'));
   if (inside && reached) {
-    if (readsAlike(root, path, realRoot, target, name)) return;
+    const reading = linkReading(root, path, realRoot, target, name);
+    if (reading === 'alike') return;
     stops.push(
-      `${relative(root, path)}: is a symbolic link to ${relative(realRoot, target)}, where the script does not read what it holds as it would at the link, such as a ref file it finds only in a refs folder; the script does not follow links. Replace the link with what it points to`,
+      reading === 'snapshot'
+        ? `${relative(root, path)}: is a symbolic link to ${relative(realRoot, target)}, and holds a migration snapshot at the link; the script renames each snapshot directory to its new storage hash, and through a link the snapshot would keep its old name. Replace the link with what it points to`
+        : `${relative(root, path)}: is a symbolic link to ${relative(realRoot, target)}, where the script does not read what it holds as it would at the link, such as a ref file it finds only in a refs folder; the script does not follow links. Replace the link with what it points to`,
     );
     return;
   }
@@ -1206,27 +1209,39 @@ function checkLink(root: string, path: string, name: string, stops: string[]): v
   );
 }
 
-/** Whether the walk, which reaches the target of the link at `path`, reads the stored files there as it would at the link's own place. A link that is a snapshot directory or its `contract.json` never reads alike: the script renames that directory to the new hash, and renaming the target leaves the link's own name. */
-function readsAlike(
+/** Whether the walk, which reaches the target of the link at `path`, reads the stored files there as it would at the link's own place. A link that holds a snapshot at the link that the target does not hold under the same hash, or that is itself a snapshot directory or its `contract.json`, reads as `snapshot`: the script renames a snapshot directory to the new hash, and renaming the target leaves the link's own name. */
+function linkReading(
   root: string,
   path: string,
   realRoot: string,
   target: string,
   name: string,
-): boolean {
-  if (isSnapshotDirectory(path) || snapshotDirectoryHash(path) !== undefined) return false;
+): 'alike' | 'snapshot' | 'other' {
   const atLink = emptyFiles();
   const atTarget = emptyFiles();
   const stopsAtLink: string[] = [];
   const stopsAtTarget: string[] = [];
   if (isDirectory(target)) {
-    if (!isWalked(name)) return true;
+    if (!isWalked(name)) return 'alike';
     visit(root, path, atLink, stopsAtLink, false);
     visit(realRoot, target, atTarget, stopsAtTarget, false);
   } else if (name.endsWith('.json')) {
     classify(root, path, atLink, stopsAtLink, relative(root, path));
     classify(realRoot, target, atTarget, stopsAtTarget, relative(realRoot, target));
   }
+  const isSnapshotPlace = isSnapshotDirectory(path) || snapshotDirectoryHash(path) !== undefined;
+  if (isSnapshotPlace && atLink.contracts.length > 0) return 'snapshot';
+  const snapshotAtTarget = new Map(
+    atTarget.contracts.map((file) => [
+      relative(target, file.path),
+      snapshotDirectoryHash(file.path),
+    ]),
+  );
+  const keepsSnapshot = (file: StoredText) => {
+    const hash = snapshotDirectoryHash(file.path);
+    return hash === undefined || snapshotAtTarget.get(relative(path, file.path)) === hash;
+  };
+  if (!atLink.contracts.every(keepsSnapshot)) return 'snapshot';
   const read = (files: ProjectFiles, stopped: readonly string[], prefix: string) => {
     const under = (file: string) => relative(prefix, file);
     return JSON.stringify({
@@ -1238,7 +1253,9 @@ function readsAlike(
       stops: stopped.length,
     });
   };
-  return read(atLink, stopsAtLink, path) === read(atTarget, stopsAtTarget, target);
+  return read(atLink, stopsAtLink, path) === read(atTarget, stopsAtTarget, target)
+    ? 'alike'
+    : 'other';
 }
 
 // ---------------------------------------------------------------------------
