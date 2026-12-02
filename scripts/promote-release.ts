@@ -1,95 +1,112 @@
 #!/usr/bin/env node
 
-// Moves the `latest` dist-tag of every published package to the version a release gave it. A
-// release is published under `rc`; this is the separate step that makes it what a bare install
-// gets (docs/oss/releasing.md). Run it from a checkout of the release's tag, `v<version>`, so the
-// release plan is read from the manifests the release committed. Usage:
-//   node scripts/promote-release.ts <root version> [--dry-run]
-// Before changing anything it checks every package is on the registry at its version, and stops
-// if any is not. A package whose `latest` is already there is left alone, so a second run is
-// harmless. Moving a tag needs registry write access: `NODE_AUTH_TOKEN` read through an `.npmrc`.
+// Checks a published release before the promotion workflow moves `latest` to it, and writes what
+// to move (docs/oss/releasing.md). It moves no tag and needs no token. Usage:
+//   node scripts/promote-release.ts <root version> [--release-root <dir>] [--allow-downgrade]
+//                                   [--plan-out <file>]
+// `--release-root` is a checkout of the release's tag, `v<version>`, read as data only: its root
+// `package.json` and the manifests of its published packages. It defaults to this repository.
+// Stops when any package is not on the registry at its version, and when a move would take
+// `latest` back to an older version unless `--allow-downgrade` is given.
 
-import { execFileSync, spawnSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { readFileSync, writeFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { releasePlanFor } from './publish-packages-utils.mjs';
 import {
   formatPromotion,
   type Promotion,
   PromotionError,
   planPromotion,
-  type RegistryState,
+  promotionPlan,
+  releaseRootMismatch,
+  registryStateFrom,
 } from './promote-release-utils.ts';
 import { readPublishedManifests } from './release-plan-workspace.ts';
 
-const rootDir = dirname(dirname(fileURLToPath(import.meta.url)));
+const USAGE =
+  'Usage: node scripts/promote-release.ts <root version> [--release-root <dir>] [--allow-downgrade] [--plan-out <file>]';
 
-function readRegistry(name: string): RegistryState {
-  const result = spawnSync('npm', ['view', name, 'versions', 'dist-tags', '--json'], {
-    encoding: 'utf-8',
-  });
-  if (result.status !== 0) {
-    if (/E404|404 Not Found/.test(`${result.stdout}${result.stderr}`)) {
-      return { versions: [], latest: undefined };
-    }
-    throw new Error(`Could not read ${name} from the registry:\n${result.stderr}`);
-  }
-  const view: { versions?: string | string[]; 'dist-tags'?: Record<string, string> } = JSON.parse(
-    result.stdout,
+function readRegistry(name: string) {
+  return registryStateFrom(
+    name,
+    spawnSync('npm', ['view', name, 'versions', 'dist-tags', 'time', '--json'], {
+      encoding: 'utf-8',
+    }),
   );
-  const versions = view.versions ?? [];
-  return {
-    versions: Array.isArray(versions) ? versions : [versions],
-    latest: view['dist-tags']?.latest,
-  };
+}
+
+interface Options {
+  readonly version: string;
+  readonly releaseRoot: string;
+  readonly allowDowngrade: boolean;
+  readonly planOut: string | undefined;
+}
+
+function parseArgs(args: readonly string[]): Options | undefined {
+  let version: string | undefined;
+  let releaseRoot = dirname(dirname(fileURLToPath(import.meta.url)));
+  let allowDowngrade = false;
+  let planOut: string | undefined;
+  for (let index = 0; index < args.length; index++) {
+    const arg = args[index] ?? '';
+    const value = args[index + 1];
+    if (arg === '--allow-downgrade') {
+      allowDowngrade = true;
+    } else if (arg === '--release-root' && value !== undefined) {
+      releaseRoot = resolve(value);
+      index++;
+    } else if (arg === '--plan-out' && value !== undefined) {
+      planOut = resolve(value);
+      index++;
+    } else if (!arg.startsWith('--') && version === undefined) {
+      version = arg;
+    } else {
+      return undefined;
+    }
+  }
+  return version === undefined ? undefined : { version, releaseRoot, allowDowngrade, planOut };
 }
 
 function main(args: readonly string[]): number {
-  const dryRun = args.includes('--dry-run');
-  const positional = args.filter((arg) => !arg.startsWith('--'));
-  const unknown = args.filter((arg) => arg.startsWith('--') && arg !== '--dry-run');
-  const version = positional[0];
-  if (version === undefined || positional.length > 1 || unknown.length > 0) {
-    console.error('Usage: node scripts/promote-release.ts <root version> [--dry-run]');
+  const options = parseArgs(args);
+  if (options === undefined) {
+    console.error(USAGE);
     return 2;
   }
   const rootVersion: string = JSON.parse(
-    readFileSync(join(rootDir, 'package.json'), 'utf-8'),
+    readFileSync(join(options.releaseRoot, 'package.json'), 'utf-8'),
   ).version;
-  if (rootVersion !== version) {
-    console.error(
-      `This checkout is release ${rootVersion}, not ${version}. Check out the release's tag, v${version}, and run again.`,
-    );
+  const mismatch = releaseRootMismatch(rootVersion, options.version);
+  if (mismatch !== undefined) {
+    console.error(mismatch);
     return 1;
   }
 
-  const names = [...readPublishedManifests(rootDir).values()].map(({ name }) => name);
-  const registry = new Map(names.map((name) => [name, readRegistry(name)]));
-  const plan = releasePlanFor({
-    rootDir,
-    rootVersion: version,
-    names,
-    publishedVersions: (name: string) => registry.get(name)?.versions ?? [],
-  });
-
+  const packages = [...readPublishedManifests(options.releaseRoot).values()].map(
+    ({ name, version }) => ({ name, version }),
+  );
   let promotion: Promotion;
   try {
-    promotion = planPromotion(plan, registry);
+    const registry = new Map(packages.map(({ name }) => [name, readRegistry(name)]));
+    promotion = planPromotion({
+      rootVersion,
+      packages,
+      registry,
+      allowDowngrade: options.allowDowngrade,
+    });
   } catch (error) {
     if (!(error instanceof PromotionError)) throw error;
     console.error(error.message);
     return 1;
   }
-  console.log(
-    `Promoting release ${version} to latest${dryRun ? ' (dry run: nothing changes)' : ''}.`,
-  );
-  console.log(formatPromotion(promotion, dryRun));
-  if (dryRun) return 0;
-
-  for (const { name, version: target } of promotion.moves) {
-    execFileSync('npm', ['dist-tag', 'add', `${name}@${target}`, 'latest'], { stdio: 'inherit' });
-    console.log(`Moved ${name} latest to ${target}.`);
+  console.log(`Promoting release ${options.version} to latest:`);
+  console.log(formatPromotion(promotion));
+  if (options.planOut !== undefined) {
+    writeFileSync(
+      options.planOut,
+      `${JSON.stringify(promotionPlan(options.version, promotion))}\n`,
+    );
   }
   return 0;
 }

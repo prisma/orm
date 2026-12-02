@@ -384,9 +384,16 @@ function levelRange(input: ReleasePlanInput, user: string, named: string): strin
 }
 
 function tagOf(input: ReleasePlanInput, name: string): string {
-  const level = input.levels.get(name);
+  return tagOfLevel(input.levels.get(name), input.everGa.has(name));
+}
+
+/**
+ * The tag a release on the levels line gives a package at `level`: `latest` for a GA package and
+ * for one below GA that has never been GA, otherwise its level's name.
+ */
+export function tagOfLevel(level: Level | undefined, everGa: boolean): string {
   if (level === 'ga') return 'latest';
-  return input.everGa.has(name) && level !== undefined ? level : 'latest';
+  return everGa && level !== undefined ? level : 'latest';
 }
 
 function isCount(value: number): boolean {
