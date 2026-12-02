@@ -5,3 +5,9 @@ export function read({ InternalError }: Record<string, string>): string | undefi
 }
 
 export const fail = () => new InvariantError('x');
+
+export class Failing extends InvariantError {
+  check(): never {
+    throw new InvariantError('y');
+  }
+}

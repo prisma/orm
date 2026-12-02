@@ -3,6 +3,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'pathe';
+import ts from 'typescript';
 import { afterAll, describe, expect, it } from 'vitest';
 import { detectionPatterns } from '../guide-detections';
 import { apiLines, exportKeys } from '../published-surface';
@@ -501,4 +502,18 @@ describe.each(AUDIENCES)('the %s script, given a local binding of a renamed name
     run(SCRIPT_PATHS[audience], root);
     expect(readFileSync(join(root, 'src/shadow.ts'), 'utf8')).toBe(fixture('shadow/output.ts'));
   });
+
+  it.each(['C:\\project\\src\\shadow.ts', '/project/src/lib/../shadow.ts'])(
+    'does the same for a file named %s',
+    async (fileName) => {
+      const {
+        rewriteWith,
+      }: {
+        rewriteWith: (compiler: typeof ts, fileName: string, source: string) => { source: string };
+      } = await import(join(repoRoot, SCRIPT_PATHS[audience]));
+      expect(rewriteWith(ts, fileName, fixture('shadow/input.ts')).source).toBe(
+        fixture('shadow/output.ts'),
+      );
+    },
+  );
 });

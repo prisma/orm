@@ -5,3 +5,9 @@ export function read({ InternalError }: Record<string, string>): string | undefi
 }
 
 export const fail = () => new InternalError('x');
+
+export class Failing extends InternalError {
+  check(): never {
+    throw new InternalError('y');
+  }
+}

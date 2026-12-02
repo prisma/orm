@@ -1787,15 +1787,18 @@ export function rewriteWith(
   let bindsImport = (_node: TS.Identifier): boolean => true;
   if (renamedImportNames.length > 0) {
     const host = ts.createCompilerHost({});
-    host.getSourceFile = (name) => (name === fileName ? file : undefined);
-    host.fileExists = (name) => name === fileName;
-    const checker = ts
-      .createProgram({
-        rootNames: [fileName],
-        options: { noLib: true, noResolve: true, allowJs: true },
-        host,
-      })
-      .getTypeChecker();
+    host.getSourceFile = (name) => (name === file.fileName ? file : undefined);
+    host.fileExists = (name) => name === file.fileName;
+    const program = ts.createProgram({
+      rootNames: [file.fileName],
+      options: { noLib: true, noResolve: true, allowJs: true },
+      host,
+    });
+    if (program.getSourceFile(file.fileName) !== file)
+      throw new Error(
+        `TypeScript did not take in ${fileName}, so the script cannot tell a local binding from an import there.`,
+      );
+    const checker = program.getTypeChecker();
     const imported = new Set(renamedImportNames.map((name) => checker.getSymbolAtLocation(name)));
     bindsImport = (node) => {
       const parent = node.parent;
