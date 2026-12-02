@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'pathe';
 import { afterAll, describe, expect, it } from 'vitest';
 import { detectionPatterns } from '../guide-detections';
+import { apiLines, exportKeys } from '../published-surface';
 
 const SCRIPT_PATHS = {
   app: 'skills/prisma-8/upgrading/app/upgrades/8.0.0-rc.25-to-8.0.0-rc.26/scripts/platform-paths-an-extension-uses/platform-paths-an-extension-uses.ts',
@@ -53,7 +54,7 @@ const LAST_RELEASE_EXPORTS: Readonly<Record<(typeof PLATFORM)[number], readonly 
 
 /**
  * Each path release 8.0.0-rc.25 published that this change removes or that no longer exports some of
- * its names, with the names it exported at that release. `scripts/generate-platform-paths-tables.mjs` writes it.
+ * its names, with the names it exported at that release. Frozen when 8.0.0-rc.26 shipped this change's script.
  */
 const removedPaths: ReadonlyArray<{ readonly path: string; readonly names: readonly string[] }> =
   JSON.parse(readFileSync(join(here, 'fixtures/removed-paths.json'), 'utf8'));
@@ -106,11 +107,8 @@ function subpathOf(specifier: string): string {
 }
 
 function publishedPaths(packageName: string): ReadonlySet<string> {
-  const manifest: { exports?: Record<string, unknown> } = JSON.parse(
-    readFileSync(join(repoRoot, 'packages/9-public', packageName, 'package.json'), 'utf8'),
-  );
   return new Set(
-    Object.keys(manifest.exports ?? {})
+    exportKeys(packageName)
       .filter((subpath) => subpath !== './package.json')
       .map((subpath) => (subpath === '.' ? packageName : `${packageName}/${subpath.slice(2)}`)),
   );
@@ -121,12 +119,11 @@ const isPublished = (specifier: string) => publishedPaths(packageOf(specifier)).
 const DECLARED_NAME =
   /^(?:export\s+)?(?:type\s+)?(?:abstract\s+)?(?:class|function|const|let|type|interface|enum|namespace)\s+([\w$]+)/;
 
-/** The names `specifier` exports in the build, read from its package's `api.txt`. */
+/** The names `specifier` exports in the build, read from its package's `api.txt` as 8.0.0-rc.26 published it. */
 function exportedNames(specifier: string): ReadonlySet<string> {
-  const apiFile = join(repoRoot, 'packages/9-public', packageOf(specifier), 'api.txt');
   const prefix = `${subpathOf(specifier)}: `;
   const names = new Set<string>();
-  for (const line of readFileSync(apiFile, 'utf8').split('\n')) {
+  for (const line of apiLines(packageOf(specifier))) {
     if (!line.startsWith(prefix)) continue;
     const rest = line.slice(prefix.length);
     const everything = /^everything from (\S+)$/.exec(rest)?.[1];

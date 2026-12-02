@@ -52,7 +52,7 @@ changes:
     script: ./scripts/platform-paths-an-extension-uses/platform-paths-an-extension-uses.ts
   - id: contract-types-exports-types-only
     summary: |
-      The `contract-types` entry of `@prisma/orm-postgres`, `@prisma/orm-sqlite`, `@prisma/orm-mysql`, `@prisma/orm-mariadb` and `@prisma/orm-mongo` now declares types only, as it always exported at run time. Its declarations used to list runtime values, such as `coreHash`, that it never exported, so importing one compiled and then failed when the module loaded. Such an import now fails to compile with TS1362 or TS1361. Import the type with `import type`, or import the value from the path of the same package that exports it: `contract/types`, `family-contract/types` (`family-contract` on MongoDB) or `target/codec-types`. Imports of types do not change, and neither do generated `contract.d.ts` files.
+      The `contract-types` entry of `@prisma/orm-postgres`, `@prisma/orm-sqlite`, `@prisma/orm-mysql`, `@prisma/orm-mariadb` and `@prisma/orm-mongo` now declares types only, as it always exported at run time. Its declarations used to list runtime values, such as `coreHash`, that it never exported, so importing one compiled and then failed when the module loaded. Such an import now fails to compile with TS1362 or TS1361. Import the type with `import type`, or import the value from the path of the same package that exports it: `contract/types` or `family-contract/types` (`family-contract` on MongoDB). Imports of types do not change, and neither do generated `contract.d.ts` files.
     detection:
       glob: "**/*.{ts,mts,cts,tsx,js,mjs,cjs}"
       matches:
@@ -312,6 +312,13 @@ changes:
       glob: "**/*.{ts,tsx,mts,cts}"
       matches:
         - '(?<![\w$])fns\.(?:eq|ne|gte?|lte?|in|notIn)\('
+  - id: update-all-explicit-type-argument
+    summary: |
+      `updateAll` and `updateAndCount` on an ORM collection now have two type parameters, because they also take a callback. A call that passes one explicit type argument, such as `updateAll<typeof posts>({ ... })`, no longer compiles (TS2558). Remove the type argument: TypeScript infers both. Calls without a type argument do not change.
+    detection:
+      glob: "**/*.{ts,mts,cts,tsx}"
+      matches:
+        - '\.(?:updateAll|updateAndCount)\s*<'
   - id: sql-builder-shared-join-column-name-needs-table
     summary: |
       In the SQL builder, a column name that two or more joined tables have is now reached only through its table, such as `f.users.id`, however many tables the query joins. Before, with three or more joined tables, a name that the first two shared but a later one also had, such as `id`, became a top-level field again. In 8.0.0-rc.25, reading that field in a callback, such as `f.id`, type-checked, ran without an error and silently returned the column of the last joined table that has the name; in earlier releases the database refused it as ambiguous. Passing the name as a string, as in `select('id')`, `orderBy('id')`, `groupBy('id')` or `distinctOn('id')`, was refused by the database as ambiguous in every release. Both forms are now a type error, and the string forms throw `ORM.COLUMN_AMBIGUOUS` when `select` (or `orderBy`, `groupBy` or `distinctOn`) is called. Decide which table's column the code means, which may not be the last joined table that has the name, and name that table. Results that the callback form produced in 8.0.0-rc.25 may hold the wrong table's values; so may either form inside a lateral subquery.
@@ -321,14 +328,14 @@ changes:
         - '\.(?:innerJoin|outerLeftJoin|outerRightJoin|outerFullJoin|lateralJoin|outerLateralJoin)\('
   - id: app-middleware-handles-later-activities
     summary: |
-      A middleware's hooks can now receive an activity, an ended result or a value of a kind a later 8.x release adds. `Activity` and `ActivityEndedResult` gain a member whose `kind` is a `FutureCase`, and `ActivityContext.mode` and `.scope`, `TransactionEnded.outcome`, `StatementEnded.outcome` and `.source`, `ClientActivityEnded.outcome` and `.source` and `ActivityFinalizedResult.outcome` accept any string beside their named values. Where a middleware checks every kind or value, with a `switch` or a `never` assignment, give it a branch for the rest, and act there as for a value it does not know: for example, cache nothing or pass the activity on. A middleware that narrows away `'statement'` and `'transaction'` and then reads a client activity's `contentHash` must instead check that the kind is a client kind, whose name always contains a hyphen (such as `orm-call`). `FutureCase` (a type every entry of your facade and of the extensions exports, such as `@prisma/orm-postgres/runtime`) only stands for a later kind in the type, and no code can write it; at run time a later kind arrives under its own name, so check for the kinds the middleware knows. Likewise `StatementActivity.returns` accepts any string beside `'rows'` and `'stats'`, and `StatementEnded` gains a member whose `returns` is a `FutureCase`: read `rowCount` after `returns === 'rows'` and `stats` after `returns === 'stats'`, not in an `else` branch.
+      A middleware's hooks can now receive an activity, an ended result or a value of a kind a later 8.x release adds. `Activity` and `ActivityEndedResult` gain a member whose `kind` is a `FutureCase`, and `ActivityContext.mode` and `.scope`, `TransactionEnded.outcome`, `StatementEnded.outcome` and `.source`, `ClientActivityEnded.outcome` and `.source` and `ActivityFinalizedResult.outcome` accept any string beside their named values. Where a middleware checks every kind or value, with a `switch` or a `never` assignment, give it a branch for the rest, and act there as for a value it does not know: for example, cache nothing or pass the activity on. A middleware that narrows away `'statement'` and `'transaction'` and then reads a client activity's `contentHash` must instead check that the kind is a client kind, whose name always contains a hyphen (such as `orm-call`). `FutureCase` (a type every entry of your database package and of the extensions exports, such as `@prisma/orm-postgres/runtime`) only stands for a later kind in the type, and no code can write it; at run time a later kind arrives under its own name, so check for the kinds the middleware knows. Likewise `StatementActivity.returns` accepts any string beside `'rows'` and `'stats'`, and `StatementEnded` gains a member whose `returns` is a `FutureCase`: read `rowCount` after `returns === 'rows'` and `stats` after `returns === 'stats'`, not in an `else` branch.
     detection:
       glob: "**/*.{ts,mts,cts,tsx,js,mjs,cjs}"
       matches:
         - '\b(?:activity(?:Started|Ended|Finalized)|onQuery|onExecute|onActivity|onRow|beforeEncode)\s*[(:]'
   - id: app-switches-over-later-values
     summary: |
-      Sets of values that a later 8.x release may grow now say so in their types. Each is written `NonExhaustive<…>`. `NonExhaustive` and `FutureCase` are types every entry of your facade and of the extensions exports, so import them as types from the entry you import the union from, such as `import type { ColumnDefault, FutureCase } from '@prisma/orm-postgres/contract-builder'`. A union of strings gains `(string & {})`; a union of objects gains a member whose `kind` (or, for a migration statement, `entity`; for the other unions below, the property named) is a `FutureCase`, a value no release has and no code can write, which stands for one a later release adds. The sets:
+      Sets of values that a later 8.x release may grow now say so in their types. Each is written `NonExhaustive<…>`. `NonExhaustive` and `FutureCase` are types every entry of your database package and of the extensions exports, so import them as types from the entry you import the union from, such as `import type { ColumnDefault, FutureCase } from '@prisma/orm-postgres/contract-builder'`. A union of strings gains `(string & {})`; a union of objects gains a member whose `kind` (or, for a migration statement, `entity`; for the other unions below, the property named) is a `FutureCase`, a value no release has and no code can write, which stands for one a later release adds. The sets:
 
       - a column default (`ColumnDefault`, kinds `'literal'` and `'function'`) and a field's type (`ContractFieldType`, kinds `'scalar'`, `'valueObject'` and `'union'`);
       - the database policies a ref declares (`ChangeStrategy`, `DataLossLevel`, `AccessWideningLevel`);
@@ -380,12 +387,12 @@ This release changes every hash Prisma stores, moves Prisma's own tables, and re
 
 Do the steps in this order, and skip a step that does not apply to the project:
 
-1. Before you upgrade, with the release you are on now, deploy every pending migration, the application's and every extension's, to every database (`contract-hash-inputs`, its step 1). On PostgreSQL, check that every database runs PostgreSQL 15 or later (`postgres-signing-refuses-servers-older-than-15`). Tell the user that every service, deploy script and pipeline that runs a `prisma` command against a database must move to this release at the same time (`prisma-tables-move-to-prisma-schema` on PostgreSQL, `sqlite-prisma-tables-renamed` on SQLite). If the contract declares a namespace `prisma` or `prisma_contract`, settle its new name with the user before anything else (`rename-a-namespace-named-prisma`). On MongoDB, if a relation or a member of a composite type or value object is named `__proto__`, rename it and move its values with the release you are on (`mongo-proto-field-and-relation-names-refused`), so the upgrade carries no change of its own to what is stored.
-2. Upgrade Prisma in a release of the application that carries no new migration of its own. Before you run the install, fix `package.json`: list the platform packages beside the database package (`list-the-platform-packages`), and change the config to import `prisma/config` and remove the `@prisma/cli-engine` line where its section says so (`config-imports-prisma-config`). Then move every `@prisma/orm-*` package, and each extension, to `8.0.0-rc.26` and install.
-3. Run the three scripts that rewrite import paths and names, in this order, and make the changes by hand that each one lists: `facade-paths-an-application-uses`, then `platform-paths-an-extension-uses`, then `contract-signature-names` (`contract-signature-flag` and the entries after it). Each later script reads what the earlier one wrote. Then change any value imported from a database package's `contract-types` (`contract-types-exports-types-only`).
+1. Before you upgrade, with the release you are on now, deploy every pending migration, the application's and every extension's, to every database (`contract-hash-inputs`, its step 1). On PostgreSQL, check that every database runs PostgreSQL 15 or later (`postgres-signing-refuses-servers-older-than-15`). Tell the user that every service, deploy script and pipeline that runs a `prisma` command against a database must move to this release at the same time (`prisma-tables-move-to-prisma-schema` on PostgreSQL, `sqlite-prisma-tables-renamed` on SQLite). If the contract declares a namespace `prisma` or `prisma_contract`, settle its new name with the user before anything else (`rename-a-namespace-named-prisma`). Check every database for what would stop the move of Prisma's own tables in the deploy, as `prisma-tables-move-to-prisma-schema` says under "Check each database before the deploy", and fix what it finds; where you can, run the upgrade's deploy against a staging database first. If an extension the project uses has no release for `8.0.0-rc.26`, such as `@prisma/orm-extension-paradedb`, stop and tell the user: the project cannot upgrade until the extension publishes one. On MongoDB, if a relation or a member of a composite type or value object is named `__proto__`, rename it and move its values with the release you are on (`mongo-proto-field-and-relation-names-refused`), so the upgrade carries no change of its own to what is stored.
+2. Upgrade Prisma in a release of the application that carries no new migration of its own. Before you run the install, fix `package.json`: list the platform packages beside the database package (`list-the-platform-packages`), and change the config to import `prisma/config` and remove the `@prisma/cli-engine` line where its section says so (`config-imports-prisma-config`). Then move every `@prisma/orm-*` package, and each extension released with the ORM, to `8.0.0-rc.26` and install. This is the only step that upgrades the extensions.
+3. Run the three scripts that rewrite import paths and names, in this order, and make the changes by hand that each one lists: `facade-paths-an-application-uses`, then `platform-paths-an-extension-uses`, then `contract-signature-names` (`contract-signature-flag` and the entries after it). Each later script reads what the earlier one wrote. Then change any value imported from a database package's `contract-types` (`contract-types-exports-types-only`). A type check at this step finds the imports to fix (`TS2307`, `TS2305`, `TS1361`, `TS1362`). Until step 5 emits the contract, `contract.d.ts` still has the old shape, so expect errors that name the contract's `capabilities` or `requiredCapabilities`, and do not fix them by hand.
 4. Change the code that reads a contract's capabilities (`code-reads-required-capabilities`, `required-capabilities-as-list`, `postgres-hand-built-contract-lists-capabilities`, `postgres-capability-flags-removed`, `postgres-capability-exports-moved`). On PostgreSQL, write the list of capabilities the contract requires where the contract is written (`postgres-contract-lists-required-capabilities`, `postgres-config-without-define-config-passes-capabilities`, `postgres-transaction-needs-interactive-transactions`). Do not run `prisma contract emit` yet.
-5. Bring the stored files up to date: run the `stored-files-format-version` script, then the `contract-hash-inputs` script, then upgrade the extensions and run `prisma contract emit` once, as `contract-hash-inputs` says in its steps 2 to 4. That one emit also covers `stored-contract-needs-the-upgrade-script`, `stored-required-capabilities-as-list` and `postgres-emitted-contract-is-emitted-again`. Commit the result. If the emitted contract's storage hash differs from the one the script printed, plan the one migration `contract-hash-inputs` describes in its step 4. Rewrite a `__proto__:` key in a `migration.ts` that an earlier release generated before you run that file again (`migration-ts-proto-key-computed`).
-6. Change the rest of the application code: `fragment()` on the client (`fragment-on-the-client`), `fns` comparisons (`orm-fns-comparison-takes-field-input-type`), SQL builder joins (`sql-builder-shared-join-column-name-needs-table`), sets of values that may grow (`app-middleware-handles-later-activities`, `app-switches-over-later-values`, `app-geometry-may-gain-types`), the console logger (`default-logger-console`), and code that caught the signature read errors (`runtime-signature-check-only-warns`). On MongoDB, read what the planner now does with a changed stored name before you plan any migration (`mongo-stored-name-change-is-a-rename` and the entries after it).
+5. Bring the stored files up to date: run the `stored-files-format-version` script, then the `contract-hash-inputs` script, then run `prisma contract emit` once, as `contract-hash-inputs` says in its steps 2 and 4 (step 2 of this order already upgraded the extensions, which is its step 3). That one emit also covers `stored-contract-needs-the-upgrade-script`, `stored-required-capabilities-as-list` and `postgres-emitted-contract-is-emitted-again`. Commit the result. If the emitted contract's storage hash differs from the one the script printed, plan the one migration `contract-hash-inputs` describes in its step 4. Rewrite a `__proto__:` key in a `migration.ts` that an earlier release generated before you run that file again (`migration-ts-proto-key-computed`).
+6. Change the rest of the application code: `fragment()` on the client (`fragment-on-the-client`), `fns` comparisons (`orm-fns-comparison-takes-field-input-type`), `updateAll` and `updateAndCount` with a type argument (`update-all-explicit-type-argument`), SQL builder joins (`sql-builder-shared-join-column-name-needs-table`), sets of values that may grow (`app-middleware-handles-later-activities`, `app-switches-over-later-values`, `app-geometry-may-gain-types`), the console logger (`default-logger-console`), and code that caught the signature read errors (`runtime-signature-check-only-warns`). On MongoDB, read what the planner now does with a changed stored name before you plan any migration (`mongo-stored-name-change-is-a-rename` and the entries after it). Then type-check and test the application.
 7. Change the project's own text that names Prisma's tables or the old commands: SQL, scripts, grants, tests and docs that name `prisma_contract`, the `marker` table, `_prisma_marker` or `_prisma_ledger` (`name-the-prisma-schema`, `marker-table-is-signatures`, `sqlite-prisma-tables-renamed`), CI commands that run `db init` or `db update` (`db-init-db-update-ref-rule`), and scripts that pass a contract argument or match on its error codes, or resolve one through the control API (`contract-argument-one-parser`, `control-api-ref-resolution-takes-migration-dir`). Planned migrations are not edited.
 8. Deploy. Against every database that existed before the deploy, run `prisma db sign --no-advance-ref` and then `prisma db migrate`, as `contract-hash-inputs` says in its step 5. That first command also moves Prisma's own tables (`prisma-tables-move-to-prisma-schema`, `sqlite-prisma-tables-renamed`); if it stops, its section says why and what to do. On PostgreSQL, right after it and before the application on the new release runs, grant a role other than the one that ran the command `SELECT` on `prisma.signatures`, and on `prisma.config` where the role runs Prisma's commands (`name-the-prisma-schema`).
 
@@ -885,7 +892,7 @@ It now fails to compile: `error TS1362: 'coreHash' cannot be used as a value bec
 In each file the detection matches, look at each import from `contract-types`:
 
 - If it imports only types, nothing changes. You may write it as `import type`.
-- If the compiler reports a name in it as a value, import that name from the path of the same database package that exports it. Look for the name in these entries, in this order: `contract/types`, then `family-contract/types` (on MongoDB, `family-contract`), then `target/codec-types`. Keep the type names in the `contract-types` import.
+- If the compiler reports a name in it as a value, import that name from the path of the same database package that exports it. Look for the name in `contract/types`, then in `family-contract/types` (on MongoDB, `family-contract`). No value comes from the codec types entry. Keep the type names in the `contract-types` import.
 
 ```ts
 // before
@@ -910,7 +917,7 @@ If you do nothing:
 - Code that uses the control API's `readMarker`, `readAllMarkers` or the `skipMarker` option no longer type-checks.
 - In TypeScript, `verifyMarker: false` on a client no longer type-checks. In JavaScript, or a project that does not type-check, it is ignored without an error, and the check the client makes on its first use of the database comes back on.
 
-Nothing in the database changes: no table, column, row or grant is renamed, so no SQL and no new grant is needed. On SQLite and MySQL the table is still named `_prisma_marker`.
+The new word renames no table, column, row, lock or grant by itself. Other changes of this release do move Prisma's own tables: on PostgreSQL to `prisma.signatures` and `prisma.config`, which a role other than their owner needs a new grant to read (`prisma-tables-move-to-prisma-schema`, `name-the-prisma-schema`), and on SQLite to `prisma_signatures`, `prisma_config` and `prisma_ledger` (`sqlite-prisma-tables-renamed`). On MySQL and MariaDB the table is still named `_prisma_marker`.
 
 ### `contract-signature-flag`, `contract-signature-error-codes`, `contract-signature-json-fields`, `contract-signature-published-names`
 
@@ -1006,7 +1013,7 @@ Each renamed name the script renames, in a file that imports it or uses it as a 
 Commit your work first, so the script's changes can be reviewed and undone with git. Then run the script that sits beside this guide in the `prisma-8` skill, from the folder that holds the skills copy, usually the project root, and give it the folder to work on; `.` is the working directory, which is also the default. With the copy in `.agents/`:
 
 ```sh
-node .agents/skills/prisma-8/upgrading/app/upgrades/<this upgrade>/scripts/contract-signature-names/contract-signature-names.ts .
+node .agents/skills/prisma-8/upgrading/app/upgrades/8.0.0-rc.25-to-8.0.0-rc.26/scripts/contract-signature-names/contract-signature-names.ts .
 ```
 
 With another copy, replace `.agents` with `.claude`, `.cursor` or `.windsurf`. Run it from that copy, not from `node_modules`, where Node does not strip the types. It walks the folder, skipping `node_modules`, `dist`, `build` and folders whose name starts with a dot other than `.github`, `.circleci`, `.gitlab` and `.buildkite`, prints each file it changed, and a second run changes nothing. It changes:
@@ -1393,7 +1400,7 @@ This release, and every release candidate after it, still reads a `migration.jso
 Commit your work first, so the script's changes can be reviewed and undone with git. Then run the script from the project root:
 
 ```sh
-node <path-to-this-guide>/scripts/stored-files-format-version/stored-files-format-version.ts
+node .agents/skills/prisma-8/upgrading/app/upgrades/8.0.0-rc.25-to-8.0.0-rc.26/scripts/stored-files-format-version/stored-files-format-version.ts
 ```
 
 Node 24 or later runs the TypeScript script directly; it needs no `tsx`. It reads and writes files only and needs no database. It walks the project, skipping `node_modules`, `dist`, `build` and directories whose name starts with a dot, and:
@@ -1436,7 +1443,7 @@ The upgrade signs each database at the newest contract, which is safe only for a
 Upgrade Prisma in a release of its own, with no new migration of your own in it. The script works on files with or without `formatVersion`, and leaves their format as it is, so it does not matter whether you have run the upgrade step for the stored-file format version (`stored-files-format-version`). Commit your work, so the script's changes can be reviewed and undone with git. Then run the script from the project root:
 
 ```sh
-node <path-to-this-guide>/scripts/contract-hash-inputs/contract-hash-inputs.ts
+node .agents/skills/prisma-8/upgrading/app/upgrades/8.0.0-rc.25-to-8.0.0-rc.26/scripts/contract-hash-inputs/contract-hash-inputs.ts
 ```
 
 Node 24 or later runs the TypeScript script directly. It reads and writes files only and needs no database. It walks the project, skipping `node_modules`, `dist`, `build` and directories whose name starts with a dot, and finds the same files the format version script does: every contract (any `*.json` file with `targetFamily` and `storage`, so the emitted `contract.json` and each snapshot), every `migration.json` with an `ops.json` beside it, and every ref file.
@@ -1573,7 +1580,7 @@ The database stays usable, but the commands that compare it with the project see
 - `prisma db migrate` stops before it applies any migration, with `MIGRATION.SIGNATURE_NOT_IN_GRAPH` (on PostgreSQL it has first moved Prisma's own tables, as `prisma-tables-move-to-prisma-schema` describes): "The database is at a contract that is not in the migration graph". Its advice does not apply here; sign the database as this step says.
 - `prisma migration status` warns with `MIGRATION.SIGNATURE_NOT_IN_GRAPH`: "Database was updated outside the migration system".
 - `prisma db verify` fails with `CONTRACT.SIGNATURE_MISMATCH`: "The database is signed with a different contract".
-- At runtime, queries still run. A SQL client that is given a `log` option logs one `CONTRACT.SIGNATURE_MISMATCH` warning; a MongoDB client does not check the signature.
+- At runtime, queries still run. A SQL client logs one `CONTRACT.SIGNATURE_MISMATCH` warning, to the console unless the application passes its own `log` (`default-logger-console`); a MongoDB client does not check the signature.
 
 ##### What `migration status` shows afterwards
 
@@ -1629,7 +1636,7 @@ The command renames the schema first, before its own checks. So a command that t
 
 Commands that only read the database do not rename anything: `prisma db verify`, `prisma migration status`, `prisma migration log`, `prisma db migrate --show` and a dry run of a command. Pointed at a database that still has `prisma_contract`, they stop with `CONTRACT.PRISMA_SPACE_BEHIND`, which says that the records Prisma keeps for itself are not up to date with the installed release of Prisma. It tells the user to run the command the project already uses to change its database: `prisma db migrate` in a project that applies migrations, `prisma db update` in one that changes its database with `db update`, or `prisma db sign` in one that only signs it. Each brings the records up to date before it does its usual work, so `prisma db migrate` also applies the pending migrations. This includes `prisma db verify --schema-only`. Run that command, then run the read again.
 
-The application's check when the client is first used does not stop queries. On such a database it logs a warning with the same code, summary and advice, and runs the query. It logs the warning only when the application gives the client a `log`; by default the client says nothing.
+The application's check when the client is first used does not stop queries. On such a database it logs a warning with the same code, summary and advice, and runs the query. It logs the warning to the console, or to the `log` the application passes (`default-logger-console`).
 
 #### When the command stops
 
@@ -1720,6 +1727,45 @@ Without `CASCADE`, PostgreSQL refuses and names the object when something outsid
 
 **A table in `prisma` is not in the form this release creates.** Prisma reads and writes its tables only in the form it creates. A table of one of its names in `prisma` in another form is named by the check that `prisma` holds only Prisma's own tables, described above: for example the project keeps a table of its own named `signatures`, `config`, `marker`, `ledger` or `contract` in a schema of its own named `prisma`. Stop and tell the user. Do not drop or change the table without asking. If it is the project's own table, it can be moved to another schema with `ALTER TABLE "prisma"."<table>" SET SCHEMA <other schema>`, after which the command can run again; the project's code that names it must then name the other schema.
 
+#### Check each database before the deploy
+
+The checks above run in the deploy of the upgrade, and several need an administrator to fix. Find them before that deploy. The best check is to run the upgrade's deploy against a staging database set up like production first, with the same roles. In addition, or where there is no such database, run these read-only queries against each PostgreSQL database, connected as the role that will run the deploy's `prisma` commands. Each one that returns a row, or `false`, names a condition from the list above; fix it as that paragraph says before you deploy.
+
+```sql
+-- The role must have the privileges of the owner of prisma_contract and of each of its tables
+SELECT 'schema prisma_contract' AS object, nspowner::regrole AS owner FROM pg_namespace
+WHERE nspname = 'prisma_contract' AND NOT pg_has_role(current_user, nspowner, 'USAGE')
+UNION ALL
+SELECT 'table ' || relname, relowner::regrole FROM pg_class
+WHERE relnamespace = to_regnamespace('prisma_contract') AND relkind = 'r' AND NOT pg_has_role(current_user, relowner, 'USAGE');
+
+-- The role must have the CREATE privilege on the database (false means it does not)
+SELECT has_database_privilege(current_database(), 'CREATE');
+
+-- A schema named prisma must not exist yet (a row means it does: see the paragraphs on an existing prisma schema)
+SELECT nspname FROM pg_namespace WHERE nspname = 'prisma';
+
+-- prisma_contract must hold only marker, ledger and contract, with their sequences, indexes and constraints
+SELECT pg_describe_object(classid, objid, objsubid) FROM pg_depend
+WHERE refclassid = 'pg_namespace'::regclass AND refobjid = to_regnamespace('prisma_contract') AND deptype = 'n';
+
+-- No object outside marker may depend on it
+SELECT pg_describe_object(classid, objid, objsubid) FROM pg_depend
+WHERE refobjid = to_regclass('prisma_contract.marker') AND deptype = 'n';
+
+-- Row-level security must not be forced on marker (true means it is)
+SELECT relforcerowsecurity FROM pg_class WHERE oid = to_regclass('prisma_contract.marker');
+
+-- marker must have no column the project added
+SELECT attname FROM pg_attribute
+WHERE attrelid = to_regclass('prisma_contract.marker') AND attnum > 0 AND NOT attisdropped
+  AND attname NOT IN ('space', 'core_hash', 'profile_hash', 'contract_json', 'canonical_version', 'updated_at', 'app_tag', 'meta', 'invariants');
+```
+
+The query of `prisma_contract`'s contents lists `marker`, `ledger`, `contract` and `ledger_id_seq` on every database a release candidate set up; anything else it lists stops the command. A database with no `prisma_contract` returns nothing from the queries that name it, and the command creates `prisma` there.
+
+On SQLite, check each database for what `sqlite-prisma-tables-renamed` lists: a view or trigger that names `_prisma_marker` or `_prisma_ledger`, a foreign key to either, a column the project added to either, and an object named `prisma_signatures`, `prisma_config` or `prisma_ledger`. `sqlite3 <database file> .schema` prints all of them.
+
 #### After the database is brought up to date
 
 A release candidate's application pointed at the database finds no contract signature in `prisma_contract` and keeps running, so instances of the old application that run during a deploy keep working. It logs a warning about the missing signature only when the application gives its client a `log`.
@@ -1763,7 +1809,7 @@ Replace `prisma_contract` with `prisma` in each of these, except planned migrati
 - The contract a space was signed with, its hashes and its invariants: `prisma.signatures`, which has the columns `space`, `core_hash`, `profile_hash`, `invariants` and `signed_at`. Use `signed_at` where it used `updated_at`. The columns `contract_json`, `canonical_version`, `app_tag` and `meta` are gone, and nothing replaces the first three.
 - The change policy and the data protection policy, which it read from `meta` on the application's row (`meta -> 'policies'`): the `policies` column of `prisma.config`, which has at most one row. No row means the default policies.
 
-The application's role reads `prisma.signatures` when the client is first used, to check which contract the database was signed with. It does not read `prisma.config`. Without `SELECT` on `prisma.signatures`, that check cannot read which contract the database was signed with, and queries still run. When the application gives its client a `log`, it logs a warning: `CONTRACT.SIGNATURE_MISSING` ("Contract signature not found in database"), because Prisma looks for the table in `information_schema.tables`, which lists only tables the role has a privilege on. A client created with `verifyContractSignature: false` makes no such check.
+The application's role reads `prisma.signatures` when the client is first used, to check which contract the database was signed with. It does not read `prisma.config`. Without `SELECT` on `prisma.signatures`, that check cannot read which contract the database was signed with, and queries still run. It logs a warning, to the console unless the application passes its own `log`: `CONTRACT.SIGNATURE_MISSING` ("Contract signature not found in database"), because Prisma looks for the table in `information_schema.tables`, which lists only tables the role has a privilege on. A client created with `verifyContractSignature: false` makes no such check.
 
 A role that runs Prisma's commands may read more. `prisma db migrate`, `db migrate --show`, `db update` and `db sign` read the policies from `prisma.config`, so a role that runs them needs `SELECT` on `prisma.signatures` and on `prisma.config`. Without `SELECT` on `prisma.config`, the command stops with `CONTRACT.DATABASE_POLICIES_READ_FAILED` and names `prisma.config`; it never reads the default policies in their place. It stops the same way when row-level security applies to the role on `prisma.config`, because a row that row-level security hides cannot be told apart from no row. `prisma migration status` reports the same code as a warning and still gives its report. `prisma db verify` does not read the policies, so it needs `SELECT` on `prisma.signatures` only.
 
@@ -1932,6 +1978,7 @@ Where a script matched on an old code to detect one of these cases, match on the
 A program that resolves contract arguments through the control API passes the folder a path argument is resolved against, and the space's migrations folder:
 
 ```ts
+import { join } from 'node:path';
 import { resolveContractRef } from '@prisma/orm-toolchain/cli/control-api';
 
 // before
@@ -2162,6 +2209,23 @@ Do not edit such a call and do not remove the condition. Report each call that n
 
 Nothing changes at run time.
 
+## `updateAll` and `updateAndCount` take no explicit type argument
+
+### `update-all-explicit-type-argument`
+
+`updateAll` and `updateAndCount` now take either the object they took before or a callback that returns it, so they have two type parameters: the collection the call is made on, which TypeScript infers from `this`, and the values the callback returns. A call that passed one explicit type argument fails to compile with `TS2558: Expected 2 type arguments, but got 1`.
+
+In each file the detection matches, remove the type argument. TypeScript infers both, and the call does what it did before:
+
+```ts
+// before
+await db.orm.public.Post.where({ draft: true }).updateAll<typeof posts>({ draft: false });
+// after
+await db.orm.public.Post.where({ draft: true }).updateAll({ draft: false });
+```
+
+Nothing changes at run time.
+
 ## A column name that several joined tables share needs its table
 
 ### `sql-builder-shared-join-column-name-needs-table`
@@ -2200,9 +2264,9 @@ Names that only one joined table has stay available at top level.
 
 ### `app-middleware-handles-later-activities`, `app-switches-over-later-values`
 
-A middleware's hooks can now receive an activity, an ended result or a value of a kind a later 8.x release adds. `Activity` and `ActivityEndedResult` gain a member whose `kind` is a `FutureCase`, and `ActivityContext.mode` and `.scope`, `TransactionEnded.outcome`, `StatementEnded.outcome` and `.source`, `ClientActivityEnded.outcome` and `.source` and `ActivityFinalizedResult.outcome` accept any string beside their named values. Where a middleware checks every kind or value, with a `switch` or a `never` assignment, give it a branch for the rest, and act there as for a value it does not know: for example, cache nothing or pass the activity on. A middleware that narrows away `'statement'` and `'transaction'` and then reads a client activity's `contentHash` must instead check that the kind is a client kind, whose name always contains a hyphen (such as `orm-call`). `FutureCase` (a type every entry of your facade and of the extensions exports, such as `@prisma/orm-postgres/runtime`) only stands for a later kind in the type, and no code can write it; at run time a later kind arrives under its own name, so check for the kinds the middleware knows. Likewise `StatementActivity.returns` accepts any string beside `'rows'` and `'stats'`, and `StatementEnded` gains a member whose `returns` is a `FutureCase`: read `rowCount` after `returns === 'rows'` and `stats` after `returns === 'stats'`, not in an `else` branch.
+A middleware's hooks can now receive an activity, an ended result or a value of a kind a later 8.x release adds. `Activity` and `ActivityEndedResult` gain a member whose `kind` is a `FutureCase`, and `ActivityContext.mode` and `.scope`, `TransactionEnded.outcome`, `StatementEnded.outcome` and `.source`, `ClientActivityEnded.outcome` and `.source` and `ActivityFinalizedResult.outcome` accept any string beside their named values. Where a middleware checks every kind or value, with a `switch` or a `never` assignment, give it a branch for the rest, and act there as for a value it does not know: for example, cache nothing or pass the activity on. A middleware that narrows away `'statement'` and `'transaction'` and then reads a client activity's `contentHash` must instead check that the kind is a client kind, whose name always contains a hyphen (such as `orm-call`). `FutureCase` (a type every entry of your database package and of the extensions exports, such as `@prisma/orm-postgres/runtime`) only stands for a later kind in the type, and no code can write it; at run time a later kind arrives under its own name, so check for the kinds the middleware knows. Likewise `StatementActivity.returns` accepts any string beside `'rows'` and `'stats'`, and `StatementEnded` gains a member whose `returns` is a `FutureCase`: read `rowCount` after `returns === 'rows'` and `stats` after `returns === 'stats'`, not in an `else` branch.
 
-Sets of values that a later 8.x release may grow now say so in their types. Each is written `NonExhaustive<…>`. `NonExhaustive` and `FutureCase` are types every entry of your facade and of the extensions exports, so import them as types from the entry you import the union from, such as `import type { ColumnDefault, FutureCase } from '@prisma/orm-postgres/contract-builder'`. A union of strings gains `(string & {})`; a union of objects gains a member whose `kind` (or, for a migration statement, `entity`; for the other unions below, the property named) is a `FutureCase`, a value no release has and no code can write, which stands for one a later release adds. The sets:
+Sets of values that a later 8.x release may grow now say so in their types. Each is written `NonExhaustive<…>`. `NonExhaustive` and `FutureCase` are types every entry of your database package and of the extensions exports, so import them as types from the entry you import the union from, such as `import type { ColumnDefault, FutureCase } from '@prisma/orm-postgres/contract-builder'`. A union of strings gains `(string & {})`; a union of objects gains a member whose `kind` (or, for a migration statement, `entity`; for the other unions below, the property named) is a `FutureCase`, a value no release has and no code can write, which stands for one a later release adds. The sets:
 
 - a column default (`ColumnDefault`, kinds `'literal'` and `'function'`) and a field's type (`ContractFieldType`, kinds `'scalar'`, `'valueObject'` and `'union'`);
 - the database policies a ref declares (`ChangeStrategy`, `DataLossLevel`, `AccessWideningLevel`);

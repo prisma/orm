@@ -1,7 +1,6 @@
 import { spawnSync } from 'node:child_process';
 import {
   cpSync,
-  existsSync,
   mkdtempSync,
   readdirSync,
   readFileSync,
@@ -14,6 +13,12 @@ import { fileURLToPath } from 'node:url';
 import { dirname, join, relative } from 'pathe';
 import { afterAll, describe, expect, it } from 'vitest';
 import { guideChange, patternsOf } from '../guide-detections';
+import {
+  apiLines,
+  memberNames,
+  publishedPackageNames,
+  signatureRenames,
+} from '../published-surface';
 import {
   importedNamesPattern,
   jsonReadersSearch,
@@ -183,29 +188,7 @@ it('ships the same script to applications and extension authors', () => {
 
 describe('the renamed names', () => {
   it('are every rename of the contract signature the break records name, and no other', async () => {
-    const publicDir = join(repoRoot, 'packages/9-public/@prisma');
-    const records = readdirSync(publicDir)
-      .filter((name) => existsSync(join(publicDir, name, 'api-breaks.json')))
-      .flatMap(
-        (name) =>
-          JSON.parse(readFileSync(join(publicDir, name, 'api-breaks.json'), 'utf8')) as {
-            export: string;
-            reason: string;
-          }[],
-      )
-      .filter(({ reason }) =>
-        /contract signature|signing a space|CONTRACT\.SIGNATURE_MISMATCH/.test(reason),
-      );
-    const NAME = '[A-Za-z_$][\\w$]*';
-    const expected: Record<string, string> = {};
-    for (const record of records) {
-      for (const [, old = '', now = ''] of record.reason.matchAll(
-        new RegExp(`\`(${NAME})\` is (?:renamed )?\`(${NAME})\``, 'g'),
-      ))
-        expected[old] = now;
-      const itself = new RegExp(`It is now renamed \`(${NAME})\``).exec(record.reason);
-      if (itself?.[1] !== undefined) expected[record.export] = itself[1];
-    }
+    const expected: Record<string, string> = { ...signatureRenames };
     const { EXPORTS, MEMBERS, VALUES } = await import(join(repoRoot, SCRIPT_PATHS.app));
     for (const value of [...Object.keys(VALUES), 'marker']) delete expected[value];
     const sorted = (record: Record<string, string>) =>
@@ -219,10 +202,7 @@ describe('the renamed names', () => {
   });
 
   it('are exports where a package declares them, and members where an interface or options object holds them', async () => {
-    const publicDir = join(repoRoot, 'packages/9-public/@prisma');
-    const lines = readdirSync(publicDir).flatMap((name) =>
-      readFileSync(join(publicDir, name, 'api.txt'), 'utf8').split('\n'),
-    );
+    const lines = publishedPackageNames.flatMap(apiLines);
     const declared = new Set(
       lines.flatMap(
         (line) =>
@@ -238,9 +218,7 @@ describe('the renamed names', () => {
     expect(exported.filter(([, now]) => !declared.has(now))).toEqual([]);
     expect(
       Object.values(MEMBERS as Record<string, string>).filter(
-        (now) =>
-          declared.has(now) ||
-          !lines.some((line) => new RegExp(`(?:property|method|readonly) ${now}\\b`).test(line)),
+        (now) => declared.has(now) || !memberNames.has(now),
       ),
     ).toEqual([]);
   });
