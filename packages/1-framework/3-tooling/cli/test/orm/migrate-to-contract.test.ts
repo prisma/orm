@@ -419,6 +419,7 @@ describe('migrate --to reserved references and refs', () => {
               expect.objectContaining({
                 label: expect.stringContaining(`Run \`prisma-test ${retry}\``),
               }),
+              expect.objectContaining({ label: expect.stringContaining('No database yet?') }),
             ],
           },
         },

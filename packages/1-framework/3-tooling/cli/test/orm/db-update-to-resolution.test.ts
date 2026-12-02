@@ -234,6 +234,7 @@ describe('db update --to bundle resolution', () => {
                   `Run \`prisma-test ${command} --to ${to}${after} --db $DATABASE_URL\``,
                 ),
               }),
+              expect.objectContaining({ label: expect.stringContaining('No database yet?') }),
             ],
           },
         },

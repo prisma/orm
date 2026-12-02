@@ -293,6 +293,7 @@ describe('migration status with reserved contract references', () => {
                 `migration status --from ${HASH_HEAD} --to @db --db $DATABASE_URL`,
               ),
             }),
+            expect.objectContaining({ label: expect.stringContaining('No database yet?') }),
           ],
         },
       },

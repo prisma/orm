@@ -325,8 +325,12 @@ export function errorFileNotFound(
   });
 }
 
+const WAYS_TO_GET_A_DATABASE =
+  'No database yet? Ways to get one, on this machine or hosted: https://www.prisma.io/docs/prisma-orm/local-database';
+
 /**
- * Database connection is required but not provided.
+ * Database connection is required but not provided. Often the user has no database yet, so the
+ * fix ends with a page that lists ways to get one.
  */
 export function errorDatabaseConnectionRequired(options?: {
   readonly why?: string;
@@ -344,7 +348,7 @@ export function errorDatabaseConnectionRequired(options?: {
     'Database connection is required',
     {
       why: options?.why ?? 'Database connection is required for this command',
-      fix: `${runHint}, or set \`db: { connection: "postgres://…" }\` in prisma.config.ts`,
+      fix: `${runHint}, or set \`db: { connection: "postgres://…" }\` in prisma.config.ts\n${WAYS_TO_GET_A_DATABASE}`,
       ...(options?.missingFlags !== undefined
         ? { meta: { missingFlags: [...options.missingFlags] } }
         : {}),

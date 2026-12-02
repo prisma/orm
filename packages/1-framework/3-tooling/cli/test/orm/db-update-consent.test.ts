@@ -560,6 +560,7 @@ describe('db update questions', () => {
               'prisma-test db update --rename Profile:User --delete Legacy --allow User --db $DATABASE_URL',
             ),
           }),
+          expect.objectContaining({ label: expect.stringContaining('No database yet?') }),
         ],
       },
     });

@@ -298,6 +298,22 @@ describe('Config Errors', () => {
     expect(error.fix).toContain('Run `{bin} db verify --schema-only --strict --db <url>`');
   });
 
+  it.each([
+    [undefined, 'Provide `--db <url>`, or set'],
+    [{ commandName: 'db init' }, 'Run `{bin} db init --db <url>`, or set'],
+    [{ retryCommand: '{bin} db verify --db <url>' }, 'Run `{bin} db verify --db <url>`, or set'],
+  ])(
+    'errorDatabaseConnectionRequired(%o) points to ways to get a database after the fix it has today',
+    (options, todayStart) => {
+      const lines = (errorDatabaseConnectionRequired(options).fix ?? '').split('\n');
+      expect(lines).toHaveLength(2);
+      expect(lines[0]?.startsWith(todayStart)).toBe(true);
+      expect(lines[1]).toBe(
+        'No database yet? Ways to get one, on this machine or hosted: https://www.prisma.io/docs/prisma-orm/local-database',
+      );
+    },
+  );
+
   it('errorQueryRunnerFactoryRequired creates correct error', () => {
     const error = errorQueryRunnerFactoryRequired();
     expect(error.code).toBe('CONFIG.QUERY_RUNNER_FACTORY_REQUIRED');

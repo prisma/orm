@@ -557,6 +557,7 @@ describe('migration status', () => {
                 `migration status --from <contract> --to ${HASH_HEAD}`,
               ),
             }),
+            expect.objectContaining({ label: expect.stringContaining('No database yet?') }),
           ],
         },
       },

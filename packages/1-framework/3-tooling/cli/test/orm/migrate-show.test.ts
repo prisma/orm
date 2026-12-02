@@ -107,6 +107,7 @@ describe('migrate --show', () => {
             expect.objectContaining({
               label: expect.stringContaining('db migrate --show --from @db --db $DATABASE_URL'),
             }),
+            expect.objectContaining({ label: expect.stringContaining('No database yet?') }),
           ],
         },
       },
@@ -321,6 +322,7 @@ describe('migrate --show', () => {
                   `db migrate --show --from ${EMPTY} --to @db --db $DATABASE_URL`,
                 ),
               }),
+              expect.objectContaining({ label: expect.stringContaining('No database yet?') }),
             ],
           },
         },
