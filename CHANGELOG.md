@@ -12,7 +12,7 @@ This release makes the changes to stored files and names that must land before 8
 
 The upgrade guides for this release: the [app guide](https://github.com/prisma/orm/blob/v8.0.0-rc.26/skills/prisma-8/upgrading/app/upgrades/8.0.0-rc.25-to-8.0.0-rc.26/) and the [extension guide](https://github.com/prisma/orm/blob/v8.0.0-rc.26/skills/prisma-8/upgrading/extension/upgrades/8.0.0-rc.25-to-8.0.0-rc.26/). Each opens with the order to do the steps in, which matters this time: some steps run with the release you are on now, and the deploy that ships the upgrade signs every database. Each breaking change below names the change ids to look for in the guides.
 
-The ORM commands of this release need `prisma` `8.0.0-rc.37` or later, which is published shortly after this release. The `prisma` `8.0.0-rc.36` command runs the toolchain of 8.0.0-rc.25, and refuses the project's files once the guides' scripts have upgraded them, with "The contract file has no format version".
+The ORM commands of this release need `prisma` `8.0.0-rc.37` or later, which is published shortly after this release. The `prisma` `8.0.0-rc.36` command runs the toolchain of 8.0.0-rc.25 beside this release's packages. Once the guides' scripts have upgraded a project, its commands fail with `CONTRACT.VALIDATION_FAILED` and "The contract file has no format version".
 
 ## Breaking changes
 
