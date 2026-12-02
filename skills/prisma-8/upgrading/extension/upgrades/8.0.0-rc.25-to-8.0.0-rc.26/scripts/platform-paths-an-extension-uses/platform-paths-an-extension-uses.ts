@@ -1492,6 +1492,7 @@ export function rewriteWith(
   const renamedBindings = new Map<string, string>();
   const renamedImportNames: TS.Identifier[] = [];
   const namespaces = new Map<string, string>();
+  const namespaceImportNames: TS.Identifier[] = [];
   let importsPrisma = false;
   /** Whether a Prisma import binds `InternalError` or `isInternalError` in this file, so a check of the old class name means Prisma's error. */
   let bindsPrismaError = false;
@@ -1618,6 +1619,7 @@ export function rewriteWith(
     const bindings = clause.namedBindings;
     if (bindings !== undefined && ts.isNamespaceImport(bindings)) {
       namespaces.set(bindings.name.text, literal.text);
+      namespaceImportNames.push(bindings.name);
       if (ERROR_PATHS.has(literal.text)) bindsPrismaError = true;
       wholeModule(literal, 'a namespace import');
       return;
@@ -1786,9 +1788,9 @@ export function rewriteWith(
   }
   collect(file);
 
-  // A local binding of a renamed name, such as a parameter, shadows the import and keeps its name.
+  // A local binding of a renamed name or of a namespace import's name, such as a parameter, shadows the import and keeps its name and its members.
   let bindsImport = (_node: TS.Identifier): boolean => true;
-  if (renamedImportNames.length > 0) {
+  if (renamedImportNames.length > 0 || namespaceImportNames.length > 0) {
     const host = ts.createCompilerHost({});
     host.getSourceFile = (name) => (name === file.fileName ? file : undefined);
     host.fileExists = (name) => name === file.fileName;
@@ -1802,7 +1804,11 @@ export function rewriteWith(
         `TypeScript did not take in ${fileName}, so the script cannot tell a local binding from an import there.`,
       );
     const checker = program.getTypeChecker();
-    const imported = new Set(renamedImportNames.map((name) => checker.getSymbolAtLocation(name)));
+    const imported = new Set(
+      [...renamedImportNames, ...namespaceImportNames].map((name) =>
+        checker.getSymbolAtLocation(name),
+      ),
+    );
     bindsImport = (node) => {
       const parent = node.parent;
       const symbol =
@@ -1831,7 +1837,10 @@ export function rewriteWith(
           specifier.parent.parent.moduleSpecifier === undefined &&
           (specifier.propertyName ?? specifier.name) === node
         ) {
-          replace(specifier, `${renamed} as ${specifier.name.text}`);
+          replace(
+            specifier,
+            `${specifier.isTypeOnly ? 'type ' : ''}${renamed} as ${specifier.name.text}`,
+          );
           if (specifier.name.text === node.text)
             left.push(
               `${specifier.name.text}: this file exports it under its old name; it is now ${renamed}, so rename it where the project imports it`,
@@ -1839,7 +1848,12 @@ export function rewriteWith(
         }
       }
     }
-    if (ts.isPropertyAccessExpression(node) && ts.isIdentifier(node.expression)) {
+    if (
+      ts.isPropertyAccessExpression(node) &&
+      ts.isIdentifier(node.expression) &&
+      namespaces.has(node.expression.text) &&
+      bindsImport(node.expression)
+    ) {
       const renamed = RENAMED[node.name.text];
       if (namespaces.has(node.expression.text) && renamed !== undefined)
         replace(node.name, renamed);
@@ -1851,7 +1865,12 @@ export function rewriteWith(
       )
         left.push(`${path}: ${node.name.text}, which no published path exports`);
     }
-    if (ts.isQualifiedName(node) && ts.isIdentifier(node.left) && namespaces.has(node.left.text)) {
+    if (
+      ts.isQualifiedName(node) &&
+      ts.isIdentifier(node.left) &&
+      namespaces.has(node.left.text) &&
+      bindsImport(node.left)
+    ) {
       const renamed = RENAMED[node.right.text];
       if (renamed !== undefined) replace(node.right, renamed);
     }

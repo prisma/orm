@@ -344,6 +344,15 @@ describe.each(AUDIENCES)('the %s script, given every form of import', (audience)
     );
   });
 
+  it('keeps the type modifier of a local re-export it renames', () => {
+    const root = project({ 'src/type-local-alias.ts': fixture('alias/type-local-alias.ts') });
+
+    expect(run(SCRIPT_PATHS[audience], root)).toBe('src/type-local-alias.ts\n');
+    expect(readFileSync(join(root, 'src/type-local-alias.ts'), 'utf8')).toBe(
+      fixture('alias/type-local-alias.output.ts'),
+    );
+  });
+
   it('renames the marker field and a check of the old class name in a file that imports from Prisma', () => {
     const root = project({ 'src/renamed.ts': fixture('renamed/input.ts') });
 
@@ -510,6 +519,14 @@ describe.each(AUDIENCES)('the %s script, given a local binding of a renamed name
     const root = project({ 'src/shadow.ts': fixture('shadow/input.ts') });
     run(SCRIPT_PATHS[audience], root);
     expect(readFileSync(join(root, 'src/shadow.ts'), 'utf8')).toBe(fixture('shadow/output.ts'));
+  });
+
+  it('renames members read through a namespace import and leaves those read through a local binding of its name alone', () => {
+    const root = project({ 'src/namespace.ts': fixture('shadow/namespace.ts') });
+    run(SCRIPT_PATHS[audience], root);
+    expect(readFileSync(join(root, 'src/namespace.ts'), 'utf8')).toBe(
+      fixture('shadow/namespace.output.ts'),
+    );
   });
 
   it.each(['C:\\project\\src\\shadow.ts', '/project/src/lib/../shadow.ts'])(

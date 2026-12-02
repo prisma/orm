@@ -887,7 +887,7 @@ Every other name that is no longer published was a part of how Prisma builds its
 
 #### Check the result
 
-Type-check and test the application. A local binding of the same name as a renamed import, such as a parameter destructured as `{ InternalError }`, keeps its name. Then run the script again: once you have rewritten everything it listed, it changes nothing and lists nothing.
+Type-check and test the application. A local binding of the same name as a renamed import, such as a parameter destructured as `{ InternalError }`, keeps its name, and so does a member read through a local binding that has the name of a namespace import, such as `errors.InternalError` on a parameter `errors`. Then run the script again: once you have rewritten everything it listed, it changes nothing and lists nothing.
 
 ## `contract-types` exports types only
 
